@@ -690,7 +690,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await createPrompt.locator(".internal-prompt-trigger").click();
   const createText = createPrompt.locator(".internal-prompt-text");
   check(
-    (await createText.inputValue()) === "Open the pull request for the already pushed branch with gh using the approved base, head, title and description. Then call propose_merge_pr to check readiness." &&
+    (await createText.inputValue()) === "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description." &&
       (await createText.getAttribute("readonly")) !== null &&
       (await createPrompt.getByRole("button", { name: "More", exact: true }).count()) === 0,
     "each as the app has it, to read: no editing, no menu",
@@ -720,7 +720,6 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const none = { rows: await pastRows.allInnerTexts(), line: await pastRows.first().evaluate((el) => ({ role: el.getAttribute("role"), disabled: el.hasAttribute("data-disabled"), empty: el.classList.contains("empty"), opacity: getComputedStyle(el).opacity })) };
   check(same(none.rows, ["No pull requests"]) && same(none.line, { role: null, disabled: false, empty: true, opacity: "1" }) && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so under Pull requests, in an entry's place but no entry (Empty: not disabled, not faded)", none);
   await page.keyboard.press("Escape");
-
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

@@ -1,8 +1,8 @@
-import type { Approval, EnvRequest, GitStep, KeyScope, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
+import { isConfirmation, type Approval, type EnvRequest, type KeyScope, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
-/** Tool calls waiting for the user: to allow them, to answer questions, for a secret, or a step proposed. */
+/** Tool calls waiting for permission, an answer or a secret. */
 export const pendingRequests = (): UserRequest[] => [...pending.values()].map((p) => p.request);
 
 const ALLOW: Record<string, string> = {
@@ -15,16 +15,11 @@ const ALLOW: Record<string, string> = {
   browser_upload: "Allow an upload",
 };
 
-/** A step proposed, in a few words. */
-const PROPOSED: Record<GitStep, string> = { commit: "Approve a commit", push: "Approve a push", create_pr: "Approve a pull request", merge_pr: "Approve a merge" };
-
 /** A request in a few words, as its notification says it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | { kind: "questions"; questions: Question[] } | { kind: "env"; name: string } | Proposal): string {
+export function requestLabel(request: { kind: "approval"; tool: string } | QuestionRequest | { kind: "env"; name: string }): string {
   switch (request.kind) {
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
-    case "proposal":
-      return request.step === "push" && request.commit ? "Approve a commit and push" : PROPOSED[request.step];
     case "env":
       return `Enter ${request.name}`;
     case "questions":
@@ -68,15 +63,15 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
   switch (request.kind) {
     case "approval":
       return answer === true || (answer === "always" && request.always === true) ? answer : false;
-    case "proposal":
-      return answer === true;
     case "env":
       return envAnswer(request, answer);
     case "questions": {
+      if (typeof answer === "boolean") return isConfirmation(request) ? answer : null;
       const given: Record<string, string> = typeof answer === "object" && answer !== null ? answer : {};
       const answers = Object.fromEntries(
         request.questions.flatMap(({ question }) => {
-          const text = given[question]?.trim();
+          const value = given[question];
+          const text = typeof value === "string" && value.trim();
           return text ? [[question, text.slice(0, 4000)]] : [];
         }),
       );

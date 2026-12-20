@@ -408,8 +408,8 @@ pane's page's crumbs too) are the body's words, `--text-md` at the regular weigh
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. The Main agent
-proposes shipping steps in a card in the conversation (Asks). Submit review is in the PR tab and Merge branches in the row's ⋯.
+only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Questions about
+commits, pushes and pull requests appear in the conversation (Asks). Submit review is in the PR tab and Merge branches in the row's ⋯.
 When you stop a chat, a Spec stops with work left, a reply runs out of steps, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
@@ -1013,11 +1013,10 @@ whose line opens its page.
 
 ### Asks — `Asks`, `.asks`
 
-What an agent asked the user and waits on them for, one step at a time, as other agents' apps ask: a question with options
-(ask_user_options, a step each), a secret (ask_user_env_var), what it waits for in their own words (ask_user_text), a
-tool call to allow (a background agent's too, "A background agent wants to run:"), and a step of shipping its task's work
-that its Main agent proposes for the user's yes (propose_commit, propose_push, propose_create_pr, propose_merge_pr), its icon
-the step's (`GitCommitHorizontal`, `ArrowUp`, `GitPullRequestArrow`, `GitMerge`). A card (`--border`, `--radius-lg`): with
+An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
+(`ask_user_text`) or request a secret (`ask_user_env_var`). Void also asks for permission to run tools,
+including background agents' tools. Git steps set to Ask first use the action layout below.
+A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
 label, the secret's name, what it waits for, the call's line cut short; `--text-sm`, `--muted`), the one shown on
 `--bubble` in `--text`, a question answered but not yet sent with `Check` for its icon; then the step shown, 12 in: what
@@ -1026,31 +1025,38 @@ background agent's call), then its question or line (`--text-lg`, 500), then wha
 are (a radio or a checkbox each, its words, what it means under them), the last Something else…, one more of them, no field
 of its own: its radio or checkbox, and what's typed in it where an option's words are, in theirs (the words before any,
 `--text`); typing in it or clicking into it picks it (one choice: in place of the option picked), and picking another, or
-unpicking it, clears it. Something else… wraps and grows up to 160px. Shift+Enter adds a line. Enter advances
+unpicking it, clears it. The entire Something else… row is clickable, including the padding. It starts at
+`--control-lg` and the text wraps and grows up to 160px. An inset border surrounds the full row and its control,
+using `--accent` while focused and `--border` when selected without focus. Shift+Enter adds a line. Enter advances
 or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
-with Enter to send. A plugin tool shows its input as given (Code). A proposal shows its title and Markdown description.
-Push and Commit and push show the source branch → `origin/destination` above the description. Commit and the optional combined Commit and push show the proposed commit message and file list
-as plain text. Merge PR names the pull request and target. Create PR previews the title and description
-without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
-`--bg` (no strip of a gray of its own), 12 in as its
-words are: the step's buttons at its left, under its words, its main one first: Next and Skip (Submit on its call's last
-question; either only once it's answered), Save or Share and Skip, Allow, Always allow (a plugin's tool) and Deny, a step proposed's
-words (Commit, Push, Create PR, Merge PR) and Not now. PR actions connect GitHub first if needed. No buttons for a field
-to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one except when sharing a key. Answered, a step goes at
+with Enter to send. A plugin tool shows its input as given (Code). The footer uses the card's `--bg` and 12px inset.
+Actions sit on the left with the primary button first. Next visits the next unanswered question, wrapping around
+when the user jumps ahead. Submit replaces Next when the rest have been answered or skipped. Both require an answer.
+Skip affects only the current question. Its tab shows a minus until the user selects an answer. The last decision
+sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
+(when available for a plugin) and Deny. No buttons for a field
+to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
 once, and the next one waiting shows. What a chat-mode reply ended waiting
-for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
+for (ask_user_text) is about "Waiting for you", with 8px above the label and 5px under its last line. The input box answers it, and its
 next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
-with it. This includes questions from a spec and from background agents. Approvals, secrets and proposals
+with it. This includes questions from a spec and from background agents. Tool approvals and secrets
 scroll in a separate card after questions and before the plan. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 In Chat, each submitted answer stays in a user bubble with the question above it, outside groups of tools.
 The bubble lets the user copy the answer. A text prompt appears once on the waiting card, then above the user's reply.
 Sending a regular message skips any choice questions waiting in that chat once the message is saved or queued.
-This and Skip both complete the call and leave no question in the conversation. In Spec mode, answers stay under
+Skipping the whole batch completes the call and leaves no question in the conversation. In Spec mode, answers stay under
 their questions among the item's followups. Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
 Its title and expanded error use the usual `--muted` text. Skipped secrets and denied calls
 keep the tool's icon and open to “Skipped” or “Denied” (`shared/saidNo.ts`). The agent gets the full explanation.
+
+For a single decision, `ask_user_options` can set `layout` to `"actions"`. The question gives all the context.
+Two distinct, short labels become buttons, primary first. Either sends the answer immediately. Omit descriptions,
+multi-select, Next, Submit and Skip. Use a 12px inset with 8px between the question, buttons and full-width
+Something else… row. The buttons wrap when space is tight. Use `MessageCircle` (16px) and the placeholder in
+`--muted`, with the row's inset border always visible. Shift+Enter adds a line. Enter in the field sends only
+the typed reply and does nothing while the field is blank. Keyboard focus on a button uses the accent outline.
 
 The key prompt uses a password field. For eligible credentials, a segmented control below the field offers
 **Local** (`UserRound`) and **Shared** (`UsersRound`). Hover or focus the shared option for the team name.
@@ -1259,7 +1265,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   at the bottom left, taking no room under the words till they've risen, and the words slide the 28 from after it to the
   box's left edge (its placeholder too, while they're empty), not snapping 30 taller and 28 over at once; folding, the
   same backward. Turned back part way, it eases from where it got to. Opened out, its Name field appears above the description (`--text-lg` 600,
-  placeholder "Name"), along its bottom its Status, its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
+  placeholder "Name"). The input is `--control-lg` tall. Clicking anywhere in the row, including the padding above and
+  beside the input, focuses Name. Only the cursor appears. The background and description stay in place.
+  Along the bottom are its Status, its Priority and who's making it (You, your Avatar; only to read), in the box's pills' color (faded
   ones were too dim: the user's call, Dec 17), and Send stays
   at the bottom right; the description uses the full width of the box and is at least a few lines tall. A click in the
   box around its fields (its edge, the room between them, by its buttons and choices) puts the cursor in the nearest by
@@ -1421,41 +1429,39 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access. They're a task's only
   reviewers: there are no reviewer agents (one saved to its project from a task's, while tasks had those, is kept as it
   was, out of sight, never run).
-- **Shipping** (`main/agent/shipping.ts`, `main/agent/mergeWatch.ts`, `main/gitPermissions.ts`). As soon as the
-  requested change is complete, integrated and verified, the Main agent calls `user_git_preferences`. It respects user
-  and project restrictions and skips read-only requests and unrelated changes. It continues through Commit, Push,
-  Create PR and Merge PR in order, skipping completed steps and refreshing preferences after each success.
-  Each tool offers a button in the conversation for Ask first, or returns its command directly when allowed.
+- **Shipping** (`main/agent/shipping.ts`, `main/agent/mergeWatch.ts`, `main/gitPermissions.ts`). In Chat and Spec,
+  the Main agent receives the project's settings and internal prompts with its instructions. As soon as the requested
+  change is complete, integrated and verified, it runs each applicable step separately through Void's `bash` tool.
+  It respects user and project restrictions and skips read-only requests, unrelated changes and completed steps.
   Settings › Internal prompts shows the instructions for Push, Create PR and Merge PR.
-  A disabled step or Not now stops the sequence. The agent leaves declined work alone until asked or the work changes.
-  The approval applies to one matching command in the current turn. The agent runs it with Void's bash tool.
-  - `propose_commit` lists the exact files and message before staging. Other staged changes stay out of the commit.
+  Void checks permissions when the agent submits the command. An allowed step runs automatically. Ask first
+  presents a choice in the conversation, so the agent only needs to ask separately for missing information.
+  Only activating the affirmative button approves the command, once. A typed reply goes to
+  the agent as feedback even if it matches the option word for word. A disabled step, failure, Skip or Not now
+  stops the sequence. When a PR action needs GitHub access, Void helps the user connect the account first.
+  - **Commit** identifies the exact files and message before staging. Other staged changes stay out of the commit.
     Partially staged or conflicted files require separate review. A change to selected files or the branch tip invalidates approval.
-  - `propose_push` takes an optional `destination` branch on origin. It defaults to the task's branch. The card
-    authorizes one push from the reviewed branch tip to the displayed destination. Pushing to a different
-    branch keeps the current upstream and ends the sequence unless the user requested more.
-    When explicitly requested, a combined Commit and push card can cover both steps if each requires approval.
-  - `propose_create_pr` requires a pushed task branch with no open PR. It returns the exact head, base, title and body.
-    Neither PR action authorizes a push.
-  - `propose_merge_pr` checks the current open PR after creation or an update. It requires a matching head and
+  - **Push** shows the source branch and target on origin. Approval covers the reviewed commit and destination.
+    Pushing to a different branch keeps the current upstream and ends the sequence unless the user requested more.
+  - **Create PR** requires a pushed task branch with no open PR. The question identifies the source, target,
+    title and description and omits the attribution footer. Neither PR action authorizes a push.
+  - **Merge PR** checks the current open PR after creation or an update. It requires a matching head and
     base, at least one successful check, no pending or failed checks, and no review or merge blockers. While waiting,
     Void checks that revision every 30 seconds for up to 24 hours, including across restarts. A new request, stop,
     archive or change of target cancels the watch. When checks pass, an internal report wakes the Main agent once to
-    recheck permissions and propose or perform the merge. Void rechecks the PR before the command runs and pins the
+    retry the merge. Void rechecks permissions and the PR before the command runs and pins the
     merge to the checked commit with `--match-head-commit`.
   Void adds `Co-Authored-By: Void <noreply@voideditor.com>` to initial commits and ordinary agent commits with literal messages.
-  The published PR includes the Made with Void link. The preview omits it. Void's shell and terminal
+  The published PR includes the Made with Void link. Void's shell and terminal
   tools add missing credit before approval. Scripts and coding agents' own shells rely on the same instructions in
   the prompt. Commands the user types in their terminal stay unchanged. A task's agent
-  commits on its branch and its Main agent merges it. The manager runs project review bots
-  (run_reviewers, all or those it names, with list_reviewers giving their names),
-  as often as it likes: once its agents' work is merged in, before it proposes or opens a pull request and before a merge;
-  their verdicts come to it together once they're all in, the app's report ("[agent report] Review bots finished"; "Reviewers finished" before Dec 17, shown as "Review bots finished" too; a
-  magnifier its icon, each one's verdict, then what each that failed found), which starts its turn (or its turn waits for
-  them, run_reviewers' `wait`); it fixes what fails and runs them again. Once all asked in its chat is done (shipped as the
-  user wants it, nothing open or waiting on them) and it's sure every reviewer would pass the work as it is (running those
-  its changes could touch, skipping one only when they can't), it says so; where its task is on the board is the user's
-  alone, no tool of its moves it (set_task_status, gone: the user's call, Dec 18; older chats still show its "Marked done").
+  commits on its branch and its Main agent merges it. Once the Main agent has integrated the work, it runs
+  the project's review bots before opening or merging a pull request. It can use `list_reviewers` to find
+  their names and `run_reviewers` for all or selected bots. The app reports their verdicts and findings together
+  under “Review bots finished” with a magnifier icon. Older “Reviewers finished” reports use the same label.
+  The report starts a turn unless the agent waits for results with `run_reviewers`' `wait` option.
+  The agent fixes failures, reruns affected bots and reports completion when the requested work is finished,
+  reviewed and shipped as requested. Only the user moves the task on the board. Older chats may show “Marked done”.
   A saved Done status is independent of whether a pull request has merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall

@@ -70,7 +70,7 @@ interface ComposerProps {
 }
 
 /** What a click in an input box is left to: a control, a field, or a file's card. */
-const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card";
+const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card, .composer-head";
 
 /**
  * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
@@ -147,7 +147,7 @@ export function Composer(composer: ComposerProps) {
         // Clicking around its fields puts the cursor in the nearest (focusNearest).
         onMouseDown={(e) => focusNearest(e, box.current)}
       >
-        {head && <div className="composer-head">{head}</div>}
+        {head && <label className="composer-head">{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
         <textarea

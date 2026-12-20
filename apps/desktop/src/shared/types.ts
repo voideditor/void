@@ -5,8 +5,10 @@ import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { GitPermissions, GitScope, Proposal } from "./shipping";
-export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
+import type { QuestionRequest } from "./questions";
+export { isActionQuestion, isConfirmation, type Question, type QuestionRequest } from "./questions";
+import type { GitPermissions, GitScope } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -212,24 +214,12 @@ export interface AppUpdate {
   downloaded: boolean;
 }
 
-/** A question a reply asks the user, with options to pick from; they can also type their own answer. */
-export interface Question {
-  question: string;
-  /** A short label for it, e.g. "Auth method". */
-  header: string;
-  options: { label: string; description?: string | undefined }[];
-  /** More than one option can be picked. */
-  multiSelect?: boolean | undefined;
-}
-
 /** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
-  | { kind: "questions"; questions: Question[] }
+  | QuestionRequest
   | EnvRequest
-  | Proposal
 );
-
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;

@@ -1,9 +1,9 @@
 import { getToolName, type UIMessage } from "ai";
-import { ArrowUp, Check, GitCommitHorizontal, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
-import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
+import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
-import type { EnvRequest, GitStep, KeyScope, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
+import { isActionQuestion, isConfirmation, type EnvRequest, type KeyScope, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 import { useConnectGitHub, WHY } from "./ConnectGitHub";
 import { Markdown } from "./Markdown";
 import { ReplyField, type Reply } from "./Requests";
@@ -13,11 +13,10 @@ import "./Asks.css";
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | { kind: "questions"; questions: Question[]; messageChat?: boolean; answer: (answer: RequestAnswer) => void }
+  | (QuestionRequest & { messageChat?: boolean; answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
-  | (Proposal & { answer: (answer: RequestAnswer) => void })
 );
 
 type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
@@ -28,8 +27,8 @@ type Step = { key: string; ask: Ask; question: number };
 const stepsOf = (asks: Ask[]): Step[] =>
   asks.flatMap((ask): Step[] => (ask.kind === "questions" ? ask.questions.map((_, question) => ({ key: `${ask.key}:${question}`, ask, question })) : [{ key: ask.key, ask, question: 0 }]));
 
-/** What's picked and typed for each question, by its step. */
-type Answers = { picked: Partial<Record<string, string[]>>; typed: Partial<Record<string, string>> };
+/** A null pick means the user skipped this question. An empty or missing pick still needs a decision. */
+type Answers = { picked: Partial<Record<string, string[] | null>>; typed: Partial<Record<string, string>> };
 type SetAnswers = Dispatch<SetStateAction<Answers>>;
 
 /** Something else, picked: no option's label (those are words), so it's never taken for one. */
@@ -50,7 +49,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
   switch (ask.kind) {
     case "questions": {
       const question = ask.questions[step.question];
-      return [answerOf(answers, step.key) ? Check : MessageCircleQuestion, question?.header || clip(question?.question ?? "")];
+      const icon = answerOf(answers, step.key) ? Check : MessageCircleQuestion;
+      return [answers.picked[step.key] === null ? Minus : icon, question?.header || clip(question?.question ?? "")];
     }
     case "approval":
       return [ask.icon, clip(ask.title)];
@@ -58,14 +58,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       return [KeyRound, ask.name];
     case "text":
       return [Hourglass, ask.what];
-    case "proposal":
-      return [STEP_ICONS[ask.step], clip(ask.title)];
   }
 }
-
-/** A step proposed, by its icon (its tag's, as the board's pull requests have theirs) and its yes's words. */
-const STEP_ICONS: Record<GitStep, LucideIcon> = { commit: GitCommitHorizontal, push: ArrowUp, create_pr: GitPullRequestArrow, merge_pr: GitMerge };
-const YES: Record<GitStep, string> = { commit: "Commit", push: "Push", create_pr: "Create PR", merge_pr: "Merge PR" };
 
 /**
  * What an agent asked the user and waits on them for, a step at a time (docs/design.md, Asks): its steps along its top when
@@ -89,7 +83,7 @@ export function Asks({ asks }: { asks: Ask[] }) {
           {steps.map((s, i) => {
             const [Icon, label] = tabOf(s, answers);
             return (
-              <button key={s.key} type="button" role="tab" aria-selected={i === at} className="asks-step" onClick={() => setShown(s.key)}>
+              <button key={s.key} type="button" role="tab" aria-selected={i === at} aria-description={answers.picked[s.key] === null ? "Skipped" : undefined} className="asks-step" onClick={() => setShown(s.key)}>
                 <Icon size={12} />
                 <span className="asks-step-label">{label}</span>
               </button>
@@ -123,8 +117,6 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
       return <SecretStep ask={ask} count={count} onDone={onDone} />;
     case "text":
       return <TextStep ask={ask} count={count} onDone={onDone} />;
-    case "proposal":
-      return <ProposalStep ask={ask} count={count} onDone={onDone} />;
   }
 }
 
@@ -132,7 +124,7 @@ interface ShellProps {
   about?: string | undefined;
   title: ReactNode;
   count: string | null;
-  /** Its main button's, which Enter presses too. */
+  /** Enter in a field. For actions this sends only the typed reply. */
   onSubmit?: () => void;
   buttons?: ReactNode;
   children?: ReactNode;
@@ -161,35 +153,103 @@ function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps)
   );
 }
 
-/** One of an ask's questions: Next goes on to the next; its last sends them all, once each has an answer. Skip skips them all. */
+/** Only an explicit choice confirms an action, even if the user types the same words in Something else. */
+function submission(ask: QuestionRequest, answers: Answers, keys: string[]): RequestAnswer {
+  const picked = answers.picked[keys[0] ?? ""]?.[0];
+  if (isConfirmation(ask) && picked && picked !== OTHER) return picked === ask.questions[0]?.options[0]?.label;
+  const entries = ask.questions.flatMap((q, i) => {
+    const answer = answerOf(answers, keys[i] ?? "");
+    return answer ? [[q.question, answer] as const] : [];
+  });
+  return entries.length ? Object.fromEntries(entries) : null;
+}
+
+/** Both layouts submit through the same permission checks. Only a button click or an explicit option pick can confirm. */
 function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }: { ask: AskOf<"questions">; index: number } & Omit<ShownProps, "step">) {
+  const connect = useConnectGitHub();
+  const [connecting, setConnecting] = useState(false);
   const keys = ask.questions.map((_, i) => `${ask.key}:${i}`);
   const key = keys[index] ?? "";
   const question = ask.questions[index];
-  const last = index === ask.questions.length - 1;
-  const ready = last ? keys.every((k) => answerOf(answers, k)) : !!answerOf(answers, key);
-  const next = keys[index + 1];
-  const go = () => {
-    if (!ready) return;
-    if (next) return onNext(next);
-    ask.answer(Object.fromEntries(ask.questions.map((q, i) => [q.question, answerOf(answers, keys[i] ?? "")])));
-    onDone();
-  };
-  const skip = () => {
-    ask.answer(null);
+  const send = async (result: Answers) => {
+    if (connecting) return;
+    const value = submission(ask, result, keys);
+    if (value === true && (ask.confirm === "create_pr" || ask.confirm === "merge_pr")) {
+      setConnecting(true);
+      const connected = await connect(ask.confirm === "create_pr" ? WHY.createPr : WHY.mergePr, "cli");
+      setConnecting(false);
+      if (!connected) return;
+    }
+    ask.answer(value);
     onDone();
   };
   if (!question) return null;
+  const type = (text: string) => setAnswers((all) => ({ ...all, typed: { ...all.typed, [key]: text } }));
+  const typed = answers.typed[key] ?? "";
+  if (isActionQuestion(ask)) {
+    const choose = (label: string) => void send({ picked: { [key]: [label] }, typed: answers.typed });
+    const buttons = (
+      <>
+        <div className="question-actions">
+          {question.options.map(({ label }, i) => (
+            <button key={label} type="button" className={i === 0 ? "button primary" : "button"} disabled={connecting} onClick={() => choose(label)}>{label}</button>
+          ))}
+        </div>
+        <label className="question-option question-option-other">
+          <MessageCircle size={16} aria-hidden />
+          <OtherAnswer question={question} value={typed} onType={type} />
+        </label>
+      </>
+    );
+    return <Shell about={ask.about} title={question.question} count={count} onSubmit={() => typed.trim() && choose(OTHER)} buttons={buttons} />;
+  }
+  const pick = (labels: string[]) => setAnswers((all) => ({ ...all, picked: { ...all.picked, [key]: labels } }));
+  const ready = !!answerOf(answers, key);
+  // Visit the next unanswered question, wrapping around when the user jumped ahead using the tabs.
+  const next = [...keys.slice(index + 1), ...keys.slice(0, index)].find((k) => answers.picked[k] !== null && !answerOf(answers, k));
+  const go = (skip: boolean) => {
+    if (!skip && !ready) return;
+    const result = skip ? { picked: { ...answers.picked, [key]: null }, typed: { ...answers.typed, [key]: "" } } : answers;
+    if (next) {
+      if (skip) setAnswers(result);
+      return onNext(next);
+    }
+    void send(result);
+  };
   const buttons = (
     <>
-      <button type="submit" className="button primary" disabled={!ready}>{next ? "Next" : "Submit"}</button>
-      <button type="button" className="button" onClick={skip}>Skip</button>
+      <button type="submit" className="button primary" disabled={!ready || connecting}>{next ? "Next" : "Submit"}</button>
+      <button type="button" className="button" disabled={connecting} onClick={() => go(true)}>Skip</button>
     </>
   );
   return (
-    <Shell about={ask.about} title={ask.messageChat ? <span className="chat-message-confirm">{question.question}</span> : question.question} count={count} onSubmit={go} buttons={buttons}>
-      <Options question={question} answer={key} answers={answers} setAnswers={setAnswers} />
+    <Shell about={ask.about} title={ask.messageChat ? <span className="chat-message-confirm">{question.question}</span> : question.question} count={count} onSubmit={() => go(false)} buttons={buttons}>
+      <Options question={question} chosen={answers.picked[key] ?? []} pick={pick} typed={typed} type={type} />
     </Shell>
+  );
+}
+
+/** A reply in either layout. Enter submits the form, never a sibling action button. */
+function OtherAnswer({ question, value, onType, onPick, ref }: { question: Question; value: string; onType: (text: string) => void; onPick?: () => void; ref?: Ref<HTMLTextAreaElement> }) {
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      className="question-other question-option-label"
+      aria-label={`Your own answer to: ${question.question}`}
+      placeholder="Something else…"
+      value={value}
+      onPointerDown={onPick}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
+      }}
+      onChange={(e) => {
+        onType(e.target.value);
+        onPick?.();
+      }}
+    />
   );
 }
 
@@ -198,11 +258,8 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
  * checkbox), and what's typed in its words' place, no field of its own. Typing in it, or clicking into it, picks it (for one
  * choice, in place of the option picked); picking another option, or unpicking it, clears it.
  */
-function Options({ question: q, answer: key, answers, setAnswers }: { question: Question; answer: string; answers: Answers; setAnswers: SetAnswers }) {
-  const chosen = answers.picked[key] ?? [];
+function Options({ question: q, chosen, pick, typed, type }: { question: Question; chosen: string[]; pick: (labels: string[]) => void; typed: string; type: (text: string) => void }) {
   const typedRef = useRef<HTMLTextAreaElement>(null);
-  const pick = (labels: string[]) => setAnswers((all) => ({ ...all, picked: { ...all.picked, [key]: labels } }));
-  const type = (text: string) => setAnswers((all) => ({ ...all, typed: { ...all.typed, [key]: text } }));
   const toggle = (label: string, on: boolean) => {
     pick(on ? [...chosen, label] : chosen.filter((l) => l !== label));
     if (label === OTHER && !on) type("");
@@ -233,26 +290,18 @@ function Options({ question: q, answer: key, answers, setAnswers }: { question: 
         </span>
       </label>
     )),
-    <div key={OTHER} className="question-option question-option-other">
+    <div
+      key={OTHER}
+      className="question-option question-option-other"
+      onPointerDown={(e) => {
+        if (e.button !== 0 || e.target !== e.currentTarget) return;
+        e.preventDefault();
+        own();
+        typedRef.current?.focus();
+      }}
+    >
       {control(OTHER)}
-      <textarea
-        ref={typedRef}
-        rows={1}
-        className="question-other question-option-label"
-        aria-label={`Your own answer to: ${q.question}`}
-        placeholder="Something else…"
-        value={answers.typed[key] ?? ""}
-        onPointerDown={own}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          e.currentTarget.form?.requestSubmit();
-        }}
-        onChange={(e) => {
-          type(e.target.value);
-          own();
-        }}
-      />
+      <OtherAnswer ref={typedRef} question={q} value={typed} onType={type} onPick={own} />
     </div>,
   ];
   return q.multiSelect ? (
@@ -278,39 +327,6 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
   return (
     <Shell about={ask.about} title={ask.title} count={count} onSubmit={() => answer(true)} buttons={buttons}>
       {ask.input !== undefined && <pre className="code asks-input">{ask.input}</pre>}
-    </Shell>
-  );
-}
-
-/** Show the approved branch names and commit details as literal text, separate from the agent's Markdown. */
-function ProposalStep({ ask, count, onDone }: { ask: AskOf<"proposal">; count: string | null; onDone: () => void }) {
-  const connect = useConnectGitHub();
-  const { commit, push } = ask;
-  const answer = (value: boolean) => {
-    ask.answer(value);
-    onDone();
-  };
-  const label = commit && ask.step === "push" ? "Commit and push" : YES[ask.step];
-  const action = ask.step === "create_pr" ? `${label} into ${ask.base ?? "the default branch"}` : label;
-  const title = push ? <>{label} <bdi>{push.source}</bdi> → <bdi>origin/{push.destination}</bdi></> : ask.title;
-  const yes = () => void (ask.step === "push" || ask.step === "commit" ? Promise.resolve(true) : connect(ask.step === "create_pr" ? WHY.createPr : WHY.mergePr, "cli")).then((connected) => connected && answer(true));
-  const buttons = (
-    <>
-      <button type="submit" className="button primary proposal-action">{action}</button>
-      <button type="button" className="button" onClick={() => answer(false)}>Not now</button>
-    </>
-  );
-  return (
-    <Shell title={title} count={count} onSubmit={yes} buttons={buttons}>
-      {ask.description && <Markdown text={ask.description} />}
-      {commit && (
-        <>
-          <span className="field-about">Commit message</span>
-          <pre className="code asks-input">{commit.message}</pre>
-          <span className="field-about">{commit.files.length} {commit.files.length === 1 ? "file" : "files"}</span>
-          <pre className="code asks-input">{commit.files.join("\n")}</pre>
-        </>
-      )}
     </Shell>
   );
 }
@@ -368,7 +384,7 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
   const { id: key } = request;
   switch (request.kind) {
     case "questions":
-      return { kind: "questions", key, about: request.reviewer, questions: request.questions, messageChat: !!part && getToolName(part) === "message_chat", answer };
+      return { ...request, key, about: request.reviewer, messageChat: !!part && getToolName(part) === "message_chat", answer };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
@@ -379,10 +395,6 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
       const [icon, title] = describeCall(part, "whole", command);
       return { kind: "approval", key, icon, title, input: always ? inputText(part) : undefined, always, answer };
     }
-    case "proposal": {
-      const { id: _id, threadId: _thread, ...proposal } = request;
-      return { ...proposal, key, answer };
-    }
   }
 }
 
@@ -390,8 +402,12 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
 export function specAsks(item: Item, send: Reply, about?: string): Ask[] {
   return item.awaiting.flatMap((f): Ask[] => {
     if (f.kind === "options") {
-      const said = (value: RequestAnswer) => (isRecord(value) ? Object.entries(value).map(([q, a]) => `${q} ${String(a)}`).join("\n") : "Skipped.");
-      return [{ kind: "questions", key: f.key, about, questions: f.questions, answer: (value) => void send(said(value)).catch(() => {}) }];
+      const said = (value: RequestAnswer) => {
+        if (!isRecord(value)) return "Skipped.";
+        const given: Record<string, string> = value;
+        return f.questions.map(({ question }) => `${question} ${given[question] ?? "[skipped]"}`).join("\n");
+      };
+      return [{ kind: "questions", key: f.key, about, layout: f.layout, questions: f.questions, answer: (value) => void send(said(value)).catch(() => {}) }];
     }
     return f.kind === "ask" ? [{ kind: "text", key: f.key, about, what: f.what, message: f.message, send }] : [];
   });

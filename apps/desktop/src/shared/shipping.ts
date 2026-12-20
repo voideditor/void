@@ -1,20 +1,5 @@
-/** What a task's Main agent may do with its work, and a step of it proposed for the user's yes (main/agent/shipping.ts). */
-
-/** Each step has its own permission and proposal. */
+/** A step with its own permission (main/agent/shipping.ts). */
 export type GitStep = "commit" | "push" | "create_pr" | "merge_pr";
-
-/** The title and Markdown description shown in the proposal. The Create PR preview omits the attribution footer. */
-export type Proposal = {
-  kind: "proposal";
-  step: GitStep;
-  title: string;
-  description: string;
-  base?: string | null;
-  /** Short branch names. The remote is always origin. */
-  push?: { source: string; destination: string };
-  /** A commit proposal shows the exact message and paths for approval. */
-  commit?: { message: string; files: string[] };
-};
 
 /** Whether the AI takes a step of its own accord, or asks first (a project's settings: GitHub instructions). */
 export type GitAsk = "allow" | "ask";

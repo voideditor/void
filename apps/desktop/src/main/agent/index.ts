@@ -18,7 +18,6 @@ import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
 import { shellTools, taskTools } from "./shell";
-import { shippingTools } from "./shipping";
 import { teamLines } from "./team";
 import { userTools } from "./user";
 import { webTools } from "./web";
@@ -54,7 +53,7 @@ export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
-    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
+    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree, store), ...terminalTools(worktree) }),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
@@ -65,7 +64,7 @@ export function createTools(ctx: ToolContext, store: Store): ToolSet {
     ...(ctx.review && reviewerTools(ctx.review)),
   };
   if (ctx.background) return { ...tools, ...family };
-  return { ...tools, ...userTools(ctx), ...(ctx.lead && { ...leadTools(ctx, store, ctx.lead), ...shippingTools(ctx, store, ctx.lead) }), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
+  return { ...tools, ...userTools(ctx), ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }
 
 /** The project's instructions for agents (AGENTS.md, read by most of them, and Claude Code's CLAUDE.md), as the system prompt has them. */
@@ -109,7 +108,7 @@ function placeLines(cwd: string | null, label: string, background: boolean): str
     ...(background ? [] : ["You are a coding agent in Void, a desktop app where each chat works in its own git worktree."]),
     `You work in the git worktree at ${cwd} (${label}). Relative paths are inside it, and commands run there.`,
     "Your tools read and change files (images and PDFs too), run shell commands (with background tasks for long-running ones), search and read the web, use the terminal and open browser tabs the user sees, start background agents, and read and search the user's other chats in this app (what was said and run in them).",
-    "Commands and file changes ask the user first. If they decline, don't try the same thing another way; ask what they want instead.",
+    "Void asks for permission when required. If the user declines, don't try the same thing another way.",
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
     ...(marksCommands(userShell) ? [RAN_IN_TERMINAL] : []),
@@ -126,6 +125,7 @@ function workLines(ctx: PromptContext): string[] {
     ...(lead ? LEAD_LINES : []),
     ...(ctx.branch ? [BRANCH_LINE, ...CHILD_LINES] : []),
     ...(ctx.spec ? specLines(ctx.cwd !== null, lead) : chatLines()),
+    'For a simple two-way decision use ask_user_options with layout "actions". Put the context in one question and use two short labels, primary first, such as "Use this plan" and "Keep editing". The user can also reply in their own words. An answer never authorizes a command.',
     lead
       ? `For what needs no branch (research across many files, a review, a check), start background agents (start_background_agent): several at once, where you can go on meanwhile. ${BACKGROUND_REPORTS}`
       : `Start background agents (start_background_agent) for self-contained work: research across many files, a separate change, a review, a check. Start several at once, where you can go on meanwhile. ${BACKGROUND_REPORTS}`,
@@ -159,15 +159,13 @@ const COMMAND_REPORTS =
 const BRANCH_LINE =
   "You're one of a task's agents, on a branch of your own: a git worktree its Main agent (the agent that leads the task, your parent) made for you off the task's branch, with what the task had then, committed or not. The user can talk to you in your tab too. Commit your work on your branch, for the Main agent to merge; pushing, pull requests and merging them are its, not yours. When you end a turn the Main agent began, its report tells the user of your work: put your preview's link in your final message if you made one.";
 
-/**
- * A Main agent's: shipping its task's work as the user lets it (agent/shipping.ts), proposing what they want asked first,
- * its reviewers run as it sees fit, and its task marked done once it's all finished and every reviewer would pass it.
- */
+/** The Main agent uses ordinary shell commands. Void checks each command against the project's current settings. */
 const SHIP_LINES = [
-  "Shipping this task's work is yours. Do what the user requested first. As soon as that change is clearly complete, integrated and checked, assume the user is ready. Call user_git_preferences immediately, even for a small fix or when the last step was an agent report. Don't wait for a request to ship or your final reply. Respect explicit user and project restrictions, including instructions to leave Git alone. Skip read-only tasks, unfinished work and unrelated edits or commits.",
-  "Continue in order through Commit, Push, Create PR and Merge PR. Skip steps already done. After each successful command, refresh user_git_preferences and proceed immediately. For each step use its proposal tool. With yes, take it automatically without asking. With ask first, the tool shows the approval button. Never substitute a chat question, ask_user_options or ask_user_text. Only run an approved command, once, with Void's bash tool. Stop at no, a failure or a decline. If the user picks Not now, leave it alone until they ask or the work changes.",
-  "For completed uncommitted work call propose_commit before staging, with the exact files and message. Then call propose_push for the committed branch. If the user requested a specific push destination, pass its branch name in destination, even if the commit is already published elsewhere. Run the exact returned command. After a push to a different branch, stop unless the user requested more. Once the task branch is pushed and the project's reviewers pass, call propose_create_pr with the title and description if there is no open PR. For a new or updated open PR call propose_merge_pr immediately, even if CI is still running. It checks the current commit and watches pending checks. If watching, finish your turn without polling. When Void reports checks passed, refresh preferences and call propose_merge_pr again. Merge only the checked commit after all checks pass.",
-  "Your reviewers are the project's PR reviewer bots (list_reviewers): none reviews anything unless you run it (run_reviewers), all of them or those you name, as often as you like. Run them when the work's ready for them: once your agents' work is merged into this branch, and before you propose or open a pull request, or merge one. Their verdicts come to you together once they're all in, a message from the app, not the user: \"[agent report] Reviewers finished\", then each one's verdict. Fix what they fail and run those again; tell the user what you can't fix.",
+  "Respect explicit user and project restrictions, including instructions to leave Git alone. As soon as the requested change is complete, integrated and checked, proceed through commit, push, PR creation and merge without waiting for a request or your final reply. Skip read-only tasks, unrelated work and completed steps.",
+  "Use Void's bash tool for each step separately. Void asks the user a question for Ask first and runs allowed steps automatically. Do not ask for permission twice. Use ask_user_options or ask_user_text only for missing decisions, such as an unclear destination. A typed reply is feedback. Address it before continuing. Stop on a disabled step, failure, skip or decline. If the user chooses Not now, leave it alone until they ask or the work changes.",
+  "Commit only the relevant files with `git commit -m 'message' -- file1 file2`. Do not stage first. Push with `git push -u origin HEAD`. For a different requested branch use `git push origin HEAD:refs/heads/<destination>` even if already published elsewhere, then stop unless the user requested more.",
+  "After integrating your agents' work, run the project's review bots before opening or merging a PR. Use list_reviewers and run_reviewers for all or selected bots. Their verdicts arrive together in an app report. Fix failures and rerun those reviewers. Tell the user what you can't fix.",
+  "Once pushed and reviewed, open a PR if none exists with `gh pr create --base <default> --head <branch> --title '...' --body '...'`. For a new or updated PR immediately use `gh pr merge <number> --squash --match-head-commit <full sha>`. Void permits merging only after all checks pass. If Void is watching checks, report the status and finish without polling. When Void reports checks passed, retry the merge for that exact commit.",
 ];
 
 /** A task's branch agent can send messages as it works and include a recap in its report. */

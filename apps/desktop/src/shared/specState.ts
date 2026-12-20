@@ -21,7 +21,7 @@ export type ItemState = "queued" | "in_progress" | "stopped" | "done" | "revoked
 export type Followup =
   | { kind: "note"; key: string; text: string }
   | { kind: "visual"; key: string; html: string }
-  | { kind: "options"; key: string; questions: Question[] }
+  | { kind: "options"; key: string; questions: Question[]; layout?: "actions" | undefined }
   | { kind: "ask"; key: string; what: string; message?: string }
   | { kind: "secret"; key: string; name: string }
   | { kind: "reply"; key: string; text: string; answers?: string[] };
@@ -73,7 +73,8 @@ export function toldText(part: ToolPart): string | null {
 
 /** Chat questions store the user's answers by question. Earlier versions recorded a skip as a tool error. */
 export function questionResult(part: ToolPart): "skipped" | Fields | null {
-  if (toolName(part) !== "ask_user_options") return null;
+  const commandReply = toolName(part) === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
+  if (!commandReply && toolName(part) !== "ask_user_options") return null;
   if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
   if (part.state !== "output-available") return null;
   const { skipped, answers } = fieldsOf(part.output);
@@ -230,7 +231,7 @@ const TOOLS: Partial<Record<string, (item: Item, part: ToolPart, input: Fields) 
     if (part.state === "output-error" || !isQuestions(input.questions)) return;
     // Asked in a chat, not a spec, they wait as a request of their own (Asks); answered there, nothing waits under an item.
     if ((typeof input.id !== "number" && part.state === "input-available") || questionResult(part)) return;
-    item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions });
+    item.awaiting.push({ kind: "options", key: part.toolCallId, questions: input.questions, ...(input.layout === "actions" && { layout: input.layout }) });
   },
   ask_user_text: (item, part, { awaiting, message }) => {
     if (part.state === "output-error" || typeof awaiting !== "string") return;

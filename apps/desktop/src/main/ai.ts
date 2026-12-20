@@ -10,7 +10,7 @@ import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from
 import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, modelSpec, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
-import { gate } from "./agent/shipping";
+import { checkCommand } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
@@ -351,6 +351,7 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 const approval =
   (ctx: ToolContext, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
+    if (!always) checkCommand(ctx, tool, summary);
     // The chat its asks show in (a review's, its task's): its own Full access, as it is now. An unreadable file means asking.
     if (autoApprovedIn(await app().store.thread(ctx.requestTarget.threadId), await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
@@ -373,9 +374,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    // A command shipping a task's work, held to the user's GitHub instructions first (agent/shipping.ts gate): refused, or
-    // run unasked once they've said yes to its step on its card.
-    approve: async (toolCallId, tool, summary) => (await gate(ctx, tool, summary)) === "pass" || (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
+    approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       return ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange);

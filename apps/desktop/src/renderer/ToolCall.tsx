@@ -2,7 +2,7 @@ import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart }
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitCommitHorizontal, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
 import { reportedAs } from "../shared/reports";
@@ -25,7 +25,7 @@ const str = (value: unknown) => (isString(value) ? value : "");
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
 // Keep bookkeeping in the log for the spec and board. A tell_user call shows only its message.
-const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "user_git_preferences", "user_git_permissions", "tell_user"]);
+const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "tell_user"]);
 export const showsToolCall = (part: Part) => !QUIET_TOOLS.has(getToolName(part));
 
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
@@ -195,12 +195,6 @@ const TOOLS: [string, Describe][] = [
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // Proposals that ask the user before shipping the task's work; where it was on the board, in older chats (set_task_status,
-  // gone since Dec 18: only the user moves a task).
-  ["propose_commit", () => named(GitCommitHorizontal, "Proposed a commit")],
-  ["propose_push", () => named(ArrowUp, "Proposed a push")],
-  ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
-  ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],
   // A reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],

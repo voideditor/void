@@ -1690,8 +1690,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in a field focused at their end.
   The original bubble width is the minimum while editing. The box grows with the draft up to 85% of the
-  current column, then wraps. Send and Cancel replace Edit and Copy. The Spec status stays beside the bubble. Both buttons are small (24 tall,
-  as the pencil and Copy are), 4 apart, so nothing under the box moves. ↩ sends, ⇧↩ is a new line, Escape cancels.
+  current column, then wraps. The bubble extends into the space reserved for Copy and Edit so the messages below stay put.
+  Cancel sits to the left of Send inside the bubble at the bottom right, 4px below the field. Both buttons are small (24px tall),
+  4px apart. The Spec status stays in place. ↩ sends, ⇧↩ is a new line, Escape cancels.
   While it's edited, what sending it will take away is dimmed
   (`--dimmed`): in Chat view, all after it (a reply going too) but what waits to be steered in; in Spec mode, what's under it
   in its item and, for an item's own message, the items after it. Nothing is crossed out or hides. Sent, the chat goes back

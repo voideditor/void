@@ -1492,11 +1492,9 @@ svg.interrupted-icon {
 }
 
 /*
- * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
- * down, at its right, Copy, then its pencil, 4 apart (a steer's ×, where the pencil is); while it's edited, at its left, its
- * action and Cancel instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes
- * no room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
- * message). Spec view shows the message's state at its left (SpecView.css).
+ * The user's message sits at the column's right, at least 160 wide and at most 85% of the column.
+ * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
+ * Spec view shows the message's state at its left (SpecView.css).
  */
 .message-row {
   display: grid;
@@ -1514,7 +1512,7 @@ svg.interrupted-icon {
   max-width: none;
 }
 
-/* One that can be edited: its row, then its edit box's buttons or Undo edit under it. */
+/* An editable message can have Undo edit below its row. */
 .user-message {
   display: flex;
   flex-direction: column;
@@ -1576,11 +1574,20 @@ svg.interrupted-icon {
   field-sizing: content;
 }
 
-/* While it's edited, in its row at its left, where nothing else is then: its action and Cancel, small, 4 apart (UserBubble). */
+/* Extend the bubble over the hover controls' row so editing leaves the next message in place. */
+.message-row > .message.editing {
+  grid-row-end: -1;
+}
+
 .message-edit-buttons {
   grid-area: actions;
   display: flex;
   gap: 4px;
+}
+
+.message.editing > .message-edit-buttons {
+  justify-content: flex-end;
+  margin-top: 4px;
 }
 
 .undo-edit {

@@ -534,7 +534,7 @@ async function teamScreens() {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
-  // The last message edited (Editing a message): its edit box as wide as its bubble was, Send and Cancel under it at its left.
+  // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
   if (!ONLY.length || ONLY.includes("chat-edit")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
     await asked.locator(".message").hover();

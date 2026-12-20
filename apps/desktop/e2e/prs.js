@@ -1,6 +1,6 @@
 // Pull requests: a branch's in its Changes tab's picker, under Pull requests (not the sidebar or the Kanban), the PR tab (conversation, files, each drawn
 // whole in the frame its tab shows, line comments kept pending and submitted as one review), nothing over the input box (a
-// branch's pull request is its Main agent's to open and merge), Settings › Skills, the side column's tabs and +, and
+// branch's pull request is its Main agent's to open and merge), Settings › Internal prompts, the side column's tabs and +, and
 // the CI tab.
 // A fake gh answers from fixtures and logs every call; nothing reaches GitHub.
 // Usage: node e2e/prs.js [shots-prefix]
@@ -674,37 +674,32 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side").waitFor();
   check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button hides it, and brings it back on its new tab", await sideTabs());
 
-  // ---- Settings › Skills: each of the app's skills, as built in, to change
+  // ---- Settings › Internal prompts: what the app has an agent follow (Push, Create PR, Merge PR, Merge branches), then the
+  // System prompt, each to read, not to change (the user's call, Dec 19: "the user will never want to change these prompts
+  // really, they should not really be in settings ... For now you can put them in Internal prompts")
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: "Skills" }).click();
-  await page.locator(".skill").first().waitFor();
-  const skillNames = await until(async () => {
-    const names = await page.locator(".skill-name").allInnerTexts();
-    return names.length === 6 && names;
+  await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
+  await page.locator(".internal-prompt").first().waitFor();
+  const promptNames = await until(async () => {
+    const names = await page.locator(".internal-prompt-name").allInnerTexts();
+    return names.length === 5 && names;
   }, 5000);
   check(
-    JSON.stringify(skillNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "Check for overlap", "System prompt"]),
-    "Settings has Skills: Push, Create PR, Merge PR, Merge branches, Check for overlap; then the System prompt, to read",
-    await page.locator(".skill-name").allInnerTexts(),
+    JSON.stringify(promptNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "System prompt"]),
+    "Settings has Internal prompts: Push, Create PR, Merge PR, Merge branches; then the System prompt",
+    await page.locator(".internal-prompt-name").allInnerTexts(),
   );
-  const createSkill = page.locator('.skill[data-skill="create-pr"]');
-  const skillMenu = createSkill.getByRole("button", { name: "More", exact: true });
-  // Each its name at first: opened, its box.
-  await createSkill.locator(".skill-trigger").click();
+  const createPrompt = page.locator('.internal-prompt[data-prompt="create-pr"]');
+  // Each its name at first: opened, its words, to read.
+  await createPrompt.locator(".internal-prompt-trigger").click();
+  const createText = createPrompt.locator(".internal-prompt-text");
   check(
-    (await createSkill.locator(".skill-editor").inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n" &&
-      (await skillMenu.count()) === 0,
-    "each as built in, with no Reset",
+    (await createText.inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes." &&
+      (await createText.getAttribute("readonly")) !== null &&
+      (await createPrompt.getByRole("button", { name: "More", exact: true }).count()) === 0,
+    "each as the app has it, to read: no editing, no menu",
   );
-  await shot("light-skills");
-  await createSkill.locator(".skill-editor").fill("Open a draft pull request for this branch with gh.");
-  // Out of the box: it's saved.
-  await createSkill.locator(".skill-about").click();
-  const skillFile = path.join(DATA, "skills", "create-pr.md");
-  await until(() => fs.existsSync(skillFile));
-  check(fs.existsSync(skillFile) && fs.readFileSync(skillFile, "utf8") === "Open a draft pull request for this branch with gh.\n", "a changed one is kept as a Markdown file", fs.existsSync(skillFile) && fs.readFileSync(skillFile, "utf8"));
-  await until(async () => (await skillMenu.count()) === 1, 3000);
-  check((await skillMenu.count()) === 1, "with a menu to reset the custom skill");
+  await shot("light-internal-prompts");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -730,20 +725,6 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(same(none.rows, ["No pull requests"]) && same(none.line, { role: null, disabled: false, empty: true, opacity: "1" }) && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so under Pull requests, in an entry's place but no entry (Empty: not disabled, not faded)", none);
   await page.keyboard.press("Escape");
 
-  // Reset in Settings: the built-in one again.
-  await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: "Skills" }).click();
-  await skillMenu.click();
-  await page.getByRole("menuitem", { name: "Reset skill", exact: true }).click();
-  await page.getByRole("button", { name: "Reset skill", exact: true }).click();
-  await until(async () => !fs.existsSync(skillFile) && (await skillMenu.count()) === 0, 3000);
-  await createSkill.locator(".skill-trigger").click();
-  check(
-    !fs.existsSync(skillFile) && (await createSkill.locator(".skill-editor").inputValue()).startsWith("Push this branch") && (await skillMenu.count()) === 0,
-    "Reset puts the built-in one back",
-  );
-  await page.keyboard.press("Escape");
-  await page.locator(".page.settings").waitFor({ state: "detached" });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
@@ -542,11 +541,10 @@ const settingsAt = (s: ShellState) => (link: SettingsLink) =>
 export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
-  const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
   const toSettings = settingsAt(s);
   // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
   useEffect(() => followLinksWith(toSettings, () => void readSettings()));
-  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings() };
 }
 
 export type Shell = ReturnType<typeof useShell>;

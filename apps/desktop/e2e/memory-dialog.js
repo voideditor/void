@@ -58,7 +58,7 @@ function bridge() {
         case "getPrivacyMode": return false;
         case "appVersion": return "0.2.32";
         case "ownSystemPrompt": return "The main agent’s instructions.";
-        case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
+        case "getAgentThreads": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
         case "envVarNames": return envVars;
         case "removeEnvVar":
           envVars = envVars.filter((name) => name !== args[0]);

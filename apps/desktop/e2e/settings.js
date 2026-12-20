@@ -2,7 +2,7 @@
 // apart, each its name in a divider over its rows; the one at the page's top chosen in its sidebar as it
 // scrolls (and at its end, the last), and one chosen there scrolled to and kept
 // chosen, then shown again as Settings opens again. About shows the Void version and Check for updates
-// (Update once one's known). Skills'
+// (Update once one's known). Internal prompts'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
 // task later or once it's saved. And no system prompt atop a spec or a chat: Settings has it; the model still gets the
@@ -192,7 +192,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "about"]),
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "plugins", "configurations", "internal-prompts", "archived", "worktrees", "about"]),
     "Team contains the project links and is followed by New projects, Providers and Plugins",
     got.sections.map((s) => s.id),
   );
@@ -344,7 +344,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
 
   // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
-  // A window a little taller here: the last skill's in view at the page's end, over the last few sections (Closed chats on).
+  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Closed chats on).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
   await sleep(300);
   await page.evaluate(() => {
@@ -359,39 +359,46 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await sleep(500);
   got = await layout();
   check(got.end && inView(got, "archived") && same(got.chosen, ["Closed chats"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
-  // something done in the page then, a skill opened over it: nothing moves but the skill
-  const prompted = page.locator('.page.settings .skill[data-skill="system-prompt"]');
-  const was = (await prompted.locator(".skill-trigger").boundingBox()).y;
-  await prompted.locator(".skill-trigger").click();
+  // something done in the page then, an internal prompt opened over it: nothing moves but the prompt
+  const prompted = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
+  const was = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
+  await prompted.locator(".internal-prompt-trigger").click();
   await prompted.locator("textarea").waitFor({ timeout: 5000 });
   await sleep(400);
-  const now = (await prompted.locator(".skill-trigger").boundingBox()).y;
-  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "a skill opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
-  await prompted.locator(".skill-trigger").click();
+  const now = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
+  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
+  await prompted.locator(".internal-prompt-trigger").click();
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
   await scrollTo("plugins", -0.9);
   check(await chosen("Plugins"), "scrolled from there by hand: the one across the line chosen again", await layout());
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   await sleep(300);
 
-  // ---- Skills' System prompt: the app's own part of each agent's, to read
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Skills$/ }).click();
-  // Each skill's its name at first: opened, its box.
-  await page.locator('.page.settings .skill[data-skill="system-prompt"] .skill-trigger').click();
-  const field = page.locator('.page.settings .skill[data-skill="system-prompt"] textarea');
+  // ---- Internal prompts' System prompt: the app's own part of each agent's, to read
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Internal prompts$/ }).click();
+  // Each its name at first: opened, its box.
+  await page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"] .internal-prompt-trigger').click();
+  const field = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"] textarea');
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
     prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.includes("The user works from a spec.") && prompt.trimEnd().endsWith("Be concise."),
-    "Skills has the System prompt: the app's own part, a spec's, its worktree as placeholders",
+    "Internal prompts has the System prompt: the app's own part, a spec's, its worktree as placeholders",
     prompt.slice(0, 300),
+  );
+  // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
+  // prompt always, dont multiplex if user is in a team or not"), its project a placeholder; no team's part out of one.
+  check(
+    prompt.includes("check that no teammate is already on it: list_chats with who others, kind task and project <project>") && !prompt.includes("read them with the user's own"),
+    "and Check for overlap, out of a team all the same (no team's part)",
+    prompt.slice(-900),
   );
   check(!prompt.includes("Keep the cart fast") && !prompt.includes("instructions for agents"), "without any worktree's instructions", prompt.slice(-300));
   check((await field.getAttribute("readonly")) !== null, "read-only");
   await field.click();
   await page.keyboard.type("xyz");
   check((await field.inputValue()) === prompt, "typing in it changes nothing");
-  await field.evaluate((el) => el.closest(".skill").scrollIntoView());
+  await field.evaluate((el) => el.closest(".internal-prompt").scrollIntoView());
   await shot("system-prompt");
 
   // ---- closed chats and archived worktrees: no project named while they're all one project's
@@ -464,7 +471,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- no system prompt atop a spec or a chat (it's in Settings › Skills); the model still gets the whole of it
+  // ---- no system prompt atop a spec or a chat (it's in Settings › Internal prompts); the model still gets the whole of it
   await openTask("shop", "Plan");
   await page.locator(".spec-view .spec-item").first().waitFor({ timeout: 10000 });
   await sleep(500);

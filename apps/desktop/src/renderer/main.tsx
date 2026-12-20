@@ -63,7 +63,6 @@ async function readFirst(): Promise<Welcome | null> {
     ["Default project location", api.getProjectsFolder],
     ["Default worktree location", api.getWorktreesFolder],
     ["New worktree mode", api.getWorktreeMode],
-    ["skills", api.skills],
     // Providers' Add provider: its list there as it opens, not Loading providers… first.
     ["provider-choices", api.providerChoices],
   ];

@@ -1,6 +1,7 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
 import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type Thread } from "../shared/types";
+import { internalPrompt } from "../shared/internalPrompts";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -201,15 +202,14 @@ function taskActions(s: Shell) {
   const instructIn = instructing(s);
   return {
     instructIn,
-    mergeBranches: (projectId: string, task: string) =>
-      void (async () => {
-        const project = s.state.projects.find((p) => p.id === projectId);
-        const worktree = project?.worktrees.find((w) => w.path === task);
-        const skill = (await queryClient.ensureQueryData({ queryKey: ["skills"], queryFn: api.skills })).find((k) => k.id === "merge-worktrees");
-        if (!project || !worktree || !skill) return;
-        const message = skill.content.replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
-        instructIn(projectId, task, message.trim(), []);
-      })().catch(report),
+    // Its internal prompt (internalPrompts.ts), sent to its task's chat as the user's message.
+    mergeBranches: (projectId: string, task: string) => {
+      const project = s.state.projects.find((p) => p.id === projectId);
+      const worktree = project?.worktrees.find((w) => w.path === task);
+      if (!project || !worktree) return;
+      const message = internalPrompt("merge-branches").replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
+      instructIn(projectId, task, message, []);
+    },
     archiveWorktree: (projectId: string, worktreePath: string) =>
       void (async () => {
         const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);

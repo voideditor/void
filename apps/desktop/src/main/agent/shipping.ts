@@ -1,9 +1,9 @@
 import { z } from "zod";
-import type { GitAsk, GitPermissions, GitStep, Proposal, SkillId } from "../../shared/types";
+import { internalPrompt, type InternalPromptId } from "../../shared/internalPrompts";
+import type { GitAsk, GitPermissions, GitStep, Proposal } from "../../shared/types";
 import { git } from "../git";
 import { branchPullRequests } from "../github";
 import { gitPermissions } from "../gitPermissions";
-import { skillText } from "../skills";
 import { baseOf, defaultBranchOf } from "../status";
 import type { Store } from "../store";
 import { createFlags, creditedBody, plainCommands, previewBody } from "./gitCommands";
@@ -30,8 +30,8 @@ function leaves(p: GitPermissions): Record<"commit" | GitStep, Leave> {
   return { commit: p.commits ? "yes" : "no", push: leave(p.commits, p.push), create_pr: leave(prs, p.create), merge_pr: leave(prs, p.merge) };
 }
 
-/** What the AI follows to take each step (Settings › Skills, the user's to change). */
-const SKILLS: Record<GitStep, SkillId> = { push: "push", create_pr: "create-pr", merge_pr: "merge-pr" };
+/** What the AI follows to take each step: its internal prompt (internalPrompts.ts), the app's own. */
+const HOW: Record<GitStep, InternalPromptId> = { push: "push", create_pr: "create-pr", merge_pr: "merge-pr" };
 
 const NOT_NOW = "The user said not now: don't take this step, or propose it again, unless they ask or the work changes.";
 const SAID_YES = "The user said yes: take the step now, yourself, as `how` says; run the approved command once in the task folder. Push with git push -u origin HEAD, open with gh pr create --base ... --title ... --body ... as shown, or merge with gh pr merge NUMBER. A PR approval includes one push of this branch before the PR step.";
@@ -91,7 +91,7 @@ type Proposed = { step: GitStep; card: Omit<Proposal, "kind" | "step">; no: stri
 
 /** The step proposed, as the user lets it be taken: not at all (`no`, why), of its own accord, or on the card's yes. */
 async function propose(ctx: ToolContext & { lead: TaskLead }, toolCallId: string, at: Standing, { step, card, no }: Proposed) {
-  const how = await skillText(SKILLS[step]);
+  const how = internalPrompt(HOW[step]);
   const left = leaves(await gitPermissions(ctx.lead.projectId, ctx.lead.teamId))[step];
   if (no !== null || left === "no") return { approved: false, note: no ?? NEVER[step] };
   if (left === "yes") return { approved: true, note: YOURS, how };

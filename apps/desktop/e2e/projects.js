@@ -293,7 +293,7 @@ const threads = () =>
   await settings.waitFor();
   const nav = await page.locator(".settings-nav-item").evaluateAll((items) => items.map((el) => `${el.textContent}${el.querySelector("svg") ? " +icon" : ""}`));
   check(
-    same(nav, ["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
+    same(nav, ["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "About"]),
     "The app's Settings sidebar lists Team before New projects, with no duplicate project list",
     nav,
   );

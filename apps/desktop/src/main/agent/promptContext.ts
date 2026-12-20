@@ -7,7 +7,7 @@ import type { Store } from "../store";
 import { instructionsIn } from ".";
 import type { PromptContext } from "./context";
 import { memoryPrompt } from "./memories";
-import { taskRepo, teamPrompt } from "./team";
+import { taskProject, teamPrompt } from "./team";
 
 /**
  * What the system prompt says that's the chat's, read for each reply (ai.ts): where it works, its instructions, its mode, the
@@ -19,7 +19,7 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
   if (review) return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions: await instructionsIn(review.cwd), spec: false, lead: null, branch: false, background: null, parent: null, review, team: null };
   const cwd = thread.worktreePath;
   const [team, memories, instructions, lead] = await Promise.all([
-    taskRepo(thread, store).then(teamPrompt),
+    taskProject(thread, store).then(teamPrompt),
     memoryPrompt(thread),
     cwd ? instructionsIn(cwd) : null,
     leadOf(store, thread, model),

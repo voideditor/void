@@ -1300,8 +1300,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   may take of its own accord it takes when it's due (git and the GitHub CLI, as the user); a step the user wants asked
   first it proposes (propose_push, propose_create_pr, propose_merge_pr) whenever the work's at that step, before it ends its
   turn rather than only asking in its reply: a card over the input box (Asks) that its turn waits on (the task Needs you
-  meanwhile); a yes, and it takes the step itself, as its result says (the Push, Create PR and Merge PR skills, Settings ›
-  Skills); Not now, and it neither takes it nor proposes it again unless asked or the work changes. user_git_preferences
+  meanwhile); a yes, and it takes the step itself, as its result says (the Push, Create PR and Merge PR internal prompts,
+  Settings › Internal prompts); Not now, and it neither takes it nor proposes it again unless asked or the work changes. user_git_preferences
   says what the user lets it do (each step yes, ask first or no) and where the work stands (its branch, its Merge into,
   its commits, what's not committed or pushed, its pull request, its agents' branches not merged in). Held to it, not only
   told: a task's chat's commands that push (`git push`), open a pull request (`gh pr create`) or merge one (`gh pr merge`),
@@ -1351,7 +1351,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs
   are in its side column's Background tab (Running). No Past chats: a closed chat is reopened from Settings › Closed chats.
   The system prompt and instruction files aren't shown in chats, specs or tests: the app's own part is in Settings ›
-  Skills. There's no Tests tab. Each of its tabs (Main agent, each agent) has its own column beside it, its folder that
+  Internal prompts. There's no Tests tab. Each of its tabs (Main agent, each agent) has its own column beside it, its folder that
   tab's worktree (The side column); a side chat in one is no tab of the task's (A side chat).
 - **Agents** (`main/agent/agents.ts`, `agentTools.ts`, `reports.ts`): every agent's a chat its parent started (`Thread.parentId`),
   built the same way, two kinds: an agent (start_agent, the Main agent's only: a tab on its task's page, on a branch of its
@@ -1617,9 +1617,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its name (104 wide, 150 in Providers, or as wide as the longest label in New projects), then its control. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
-  shows what it points at in the middle of the page, lit (Lit). A skill is its name at
-  first, a chevron (12, `--faint`) before it that turns down as it opens to its words and its box; no lines between
-  skills. Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
+  shows what it points at in the middle of the page, lit (Lit). Internal prompts (they were Skills, the user's to change,
+  till the user's call, Dec 19: "the user will never want to change these prompts really, they should not really be in
+  settings ... For now you can put them in Internal prompts") lists what the app has an agent follow at set moments
+  (`internalPrompts.ts`: Push, Create PR, Merge PR, Merge branches), then the System prompt, each to read, none to change;
+  each is its name at first, a chevron (12, `--faint`) before it that turns down as it opens to what it's for and its
+  words; no lines between them. "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which review bots go by): its `@login` with ⋯ → Disconnect GitHub (asked first, in
   red: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in."; it does just that, never
   signing out one signed in before), or Not connected with Connect (Connect GitHub, straight to its steps). No GitHub
@@ -1771,7 +1774,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat: an image is itself alone, cut to cover the card (56 to 120 wide, as it's shaped), nothing of its name or where it
   came from; any other file, its icon (`FileText` 16, `--muted`), then its name (`--text-sm`, cut short) over where it came
   from (`--text-xs`, `--muted`, on one line, cut short at its start so the folder it's in shows: …/shelves/plans): a file
-  dropped, its folder, the home folder as ~ (`~/Desktop/notes`); a skill, `Settings › Skills`; another agent's chat, `Claude
+  dropped, its folder, the home folder as ~ (`~/Desktop/notes`); another agent's chat, `Claude
   Code chat`; where that isn't known (a file sent before it was kept, or dragged from a page, on no disk), `Local file`. 160 wide, 10 in, on `--bubble` (inside a message's bubble, sent or edited, on `--raised`, a step lighter than
   the bubble); pointed at, `--hover` over that color, so it only shades, never turns a color of another kind. In a row, 8 apart: over the input
   box's words; in the chat, atop the message inside its bubble, 8 over its words, as in its edit box; a message of files
@@ -1866,8 +1869,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Canceled or Repeats, as determined by `boardGroupOf` in `shared/kanban.ts`. A removed project's chats are
   included only when archived chats are requested, with "removed" after the project name. These tools run without
   prompting. Their activity lines use `MessagesSquare` (Read the team's chats, Searched your chats, Read a chat).
-  Before changing files for a task in a GitHub repository, the agent checks for overlapping work by teammates.
-  Users can edit Check for overlap in Settings › Skills. If the work is the same, the agent asks whether to go ahead
+  Before changing files for a task, the agent checks for overlapping work by teammates: Check for overlap, a paragraph
+  of every task's own system prompt, in a team or not (the user's call, Dec 19: "check for overlap should just go in the
+  system prompt always, dont multiplex if user is in a team or not, its just a paragraph"), its project the task's
+  repository on GitHub, else its name; the app's own, not the user's to change. If the work is the same, the agent asks whether to go ahead
   or stop. For related work it shows a line and continues. Otherwise it continues without a message.
 - **The sidebar's top and bottom** have the team switcher and New (`Plus`, ⌘N) at the top and Settings and any
   available update at the bottom. Open New project with the + by Projects or by right-clicking under the projects.

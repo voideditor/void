@@ -62,7 +62,7 @@ function bridge() {
       if (name === "getState") return state;
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
-      if (["getAgentThreads", "skills", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];
+      if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];
       return null;
     },
   };

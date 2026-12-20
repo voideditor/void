@@ -16,7 +16,7 @@ import { memoryQuery, MemorySetting, projectAccess, ProjectGeneralSettings, proj
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
-import { SkillsSettings } from "./settings/SkillsSettings";
+import { InternalPromptsSettings } from "./settings/InternalPromptsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
 import { NameIn } from "./ui/NameIn";
@@ -63,7 +63,7 @@ export function whenSettingsRead(open: () => void): void {
 }
 
 /** Settings' sections (sectionsOf). */
-export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "skills" | "archived" | "worktrees" | "about";
+export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "worktrees" | "about";
 type ProjectSection = "general" | "env-vars" | "memories" | "git";
 
 /**
@@ -249,7 +249,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
-    { id: "skills", label: "Skills", content: <SkillsSettings /> },
+    { id: "internal-prompts", label: "Internal prompts", content: <InternalPromptsSettings /> },
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: ArchiveRestore }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
     { id: "about", label: "About", content: <UpdateSettings /> },

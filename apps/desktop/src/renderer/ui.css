@@ -95,7 +95,7 @@
 .setting-value,
 .setting-list-name,
 .provider-how,
-.skill-name,
+.internal-prompt-name,
 .tool-call-title,
 .tool-group-title,
 .pr-branches,
@@ -295,7 +295,7 @@
 .setting input,
 .secret-input,
 .reply-field,
-.skill-editor,
+.internal-prompt-text,
 .pr-comment-editor textarea,
 .pr-choose-input {
   border: 1px solid var(--border);
@@ -1217,12 +1217,12 @@
 }
 
 /*
- * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, a
- * skill's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
+ * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, an
+ * internal prompt's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
  * open.
  */
 .caret,
-.skill-chevron,
+.internal-prompt-chevron,
 .tool-call-chevron,
 .changed-file-chevron,
 .file-node-chevron {
@@ -1230,7 +1230,7 @@
 }
 
 .caret.open,
-.skill[data-state="open"] .skill-chevron,
+.internal-prompt[data-state="open"] .internal-prompt-chevron,
 :is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
 .file-node-chevron.open {

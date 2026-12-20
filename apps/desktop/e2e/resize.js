@@ -1,7 +1,7 @@
 // A box that's as tall as its text is so however wide it's made: typed in, then the window made
 // narrower and wider, the side and board panels hidden and shown and their edges dragged, the sidebar's edge
-// dragged. The chat's input box, the Kanban's, the field to reply on under what a spec's agent asked, and Settings' skill
-// editor: each as tall as its text needs (between its least and most), measured against its text
+// dragged. The chat's input box, the Kanban's, the field to reply on under what a spec's agent asked, and Settings' internal
+// prompts' words (to read): each as tall as its text needs (between its least and most), measured against its text
 // laid out at its width; at its most, it scrolls; emptied, it's one line again. And the chat's, in
 // every frame while the window's resized and the panels' edges dragged a step a frame: never a
 // frame behind.
@@ -212,14 +212,13 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("a spec's field to reply on, the window made narrower and wider", add, windows);
   await page.fill(add, "");
 
-  // ---- Settings' skill editor, its skill opened
+  // ---- Settings' internal prompt, opened (Merge branches': long enough to wrap), to read
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: "Skills" }).click();
-  await page.locator(".skill-trigger").first().click();
-  const skill = ".skill-editor";
-  await page.locator(skill).first().waitFor();
-  await page.locator(skill).first().fill(LONG);
-  await through("a skill's editor in Settings, the window made narrower and wider", skill, windows);
+  await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
+  await page.locator('.internal-prompt[data-prompt="merge-branches"] .internal-prompt-trigger').click();
+  const shown = '.internal-prompt[data-prompt="merge-branches"] .internal-prompt-text';
+  await page.locator(shown).waitFor();
+  await through("an internal prompt's words in Settings, the window made narrower and wider", shown, windows);
   await page.keyboard.press("Escape");
 
   await app.close();

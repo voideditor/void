@@ -91,7 +91,7 @@ function finder() {
           const name = nameOf(el);
           const n = nth.get(kind) ?? 0;
           nth.set(kind, n + 1);
-          // A fold's own button (a skill's, named Create PR): it only opens and shuts, whatever it's named.
+          // A fold's own button (an internal prompt's, named Create PR): it only opens and shuts, whatever it's named.
           const disclosure = el.hasAttribute("aria-expanded") && !el.hasAttribute("aria-haspopup");
           out.push({ kind, n, name, takes, ...at, field: el.matches(FIELD), disclosure, text: words(el).slice(0, 40) });
         }
@@ -121,7 +121,7 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
   let done = 0;
   const ensure = async () => {
     await page.evaluate(finder);
-    // A reply something started (a skill a menu runs): ended first, so nothing streams under what's watched next.
+    // A reply something started (an internal prompt a menu runs: Merge branches): ended first, so nothing streams under what's watched next.
     await page.waitForFunction(() => window.api.getState().then((s) => s.replying.length === 0), null, { timeout: 30000, polling: 200 }).catch(() => {});
     if (!(await screen.here().catch(() => false))) {
       await closePopups(page);

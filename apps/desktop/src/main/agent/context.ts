@@ -22,7 +22,7 @@ export interface PromptContext {
   /** The chat that started it (an agent's, a background agent's): its reports and messages go there. */
   parent: string | null;
   review: ReviewAccess | null;
-  /** Signed in to a team: its shared tasks are the agent's to read. */
+  /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
   /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
   memories?: MemoryPrompt | null;
@@ -34,8 +34,9 @@ export interface MemoryPrompt {
   index: string;
 }
 
-/** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */
+/** What the system prompt says of the user's team (`inTeam`: signed in to one) and, in a task's own chat, always, the check that no teammate is on it (`scan`, internalPrompts.ts). */
 export interface TeamPrompt {
+  inTeam: boolean;
   scan: string | null;
 }
 

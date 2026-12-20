@@ -324,7 +324,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
     return !now.replying.includes(ROOT) && chat(ROOT).messages.at(-1).role === "assistant";
   }, 30000);
   const yes = callOf(ROOT, "propose_push")?.output;
-  check(yes?.approved === true && /said yes/.test(yes.note ?? "") && /push this branch/i.test(yes.how ?? ""), "Push: its yes, with how to push (the Push skill)", yes);
+  check(yes?.approved === true && /said yes/.test(yes.note ?? "") && /push this branch/i.test(yes.how ?? ""), "Push: its yes, with how to push (its internal prompt)", yes);
   check(approvals === 0 && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "its push then ran without asking to allow it, the branch on origin", { approvals, origin: onOrigin("notes"), bash: callOf(ROOT, "bash") });
 
   check(!onOrigin("other") && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "the card excludes other branches and another push in the same turn", callOf(ROOT, "bash"));

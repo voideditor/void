@@ -386,19 +386,20 @@
   border-top-width: 1px;
 }
 
-.skill {
+/* One of Settings › Internal prompts: its name, opening to what it's for and its words, to read. */
+.internal-prompt {
   display: flex;
   flex-direction: column;
 }
 
-.skill-head {
+.internal-prompt-head {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 36px;
 }
 
-.skill-trigger {
+.internal-prompt-trigger {
   display: flex;
   flex: 1;
   align-items: center;
@@ -408,7 +409,7 @@
   text-align: left;
 }
 
-.skill-body {
+.internal-prompt-body {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -416,24 +417,24 @@
 }
 
 /* Shut, nothing: Radix keeps it there, hidden, where its padding would leave a gap under its name. */
-.skill-body[hidden] {
+.internal-prompt-body[hidden] {
   display: none;
 }
 
-.skill-name {
+.internal-prompt-name {
   flex: 1;
   min-width: 0;
 }
 
-/* A whole pixel tall a line, so the sections under Skills, taller than the page, start on whole pixels. */
-.skill-about {
+/* A whole pixel tall a line, so the sections under Internal prompts, taller than the page, start on whole pixels. */
+.internal-prompt-about {
   margin: 0;
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: 15px;
 }
 
-.skill-editor {
+.internal-prompt-text {
   min-height: 72px;
   max-height: 360px;
   padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;

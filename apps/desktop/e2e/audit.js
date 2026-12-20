@@ -878,7 +878,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await sleep(500);
-  check((await page.locator('.page.settings .skill[data-skill="system-prompt"]').count()) === 1, "36. The system prompt in Settings › Skills");
+  check((await page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]').count()) === 1, "36. The system prompt in Settings › Internal prompts");
   const settingsText = await words();
   check(!/\borgs?\b/i.test(settingsText), "37. No “org” in Settings", settingsText.match(/.{0,30}\borgs?\b.{0,30}/i)?.[0]);
   await page.keyboard.press("Escape");

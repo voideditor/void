@@ -4,7 +4,7 @@
 // chat ("[agent report] …", a line of the app's: how it ended, its recap, its final message), which starts its turn: none for
 // one the user began in the agent's tab;
 // nothing floats over the task's input box, nor its agent's (what ships its work is its Main agent's); the task's Merge
-// branches sends its chat the Merge branches skill, with its branch filled in.
+// branches sends its chat Merge branches' internal prompt, with its branch filled in.
 // The column beside the chat, a task's with changes, starts on them alone; it ends on a New tab, whose × closes the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
@@ -85,12 +85,12 @@ const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) 
 const savedThreads = () => threadFiles().map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.id}.json`), "utf8"));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
-// What the Merge branches skill says, as built in, for the task's branch and the repository's main one: sent as a chat's
+// What Merge branches' internal prompt says (internalPrompts.ts), for the task's branch and the repository's main one: sent as a chat's
 // messages are, numbered (see isMergeMessage).
 const MERGE_MESSAGE =
   "for each branch you manage, merge all the PRs into the task branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
   "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the task branch into main.";
-/** A message that's the Merge branches skill's, numbered as every message is. */
+/** A message that's Merge branches' internal prompt, numbered as every message is. */
 const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[text \d+\] /, "") === MERGE_MESSAGE;
 
 (async () => {
@@ -445,7 +445,7 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
     "the task's menu has Priority and Mark as read or unread before Merge branches; its Status its row's own button, not in its menu",
     { menu, status },
   );
-  // Its Merge branches sends the skill to the task's chat.
+  // Its Merge branches sends its internal prompt to the task's chat.
   await taskRow("Plan the work").click({ button: "right" });
   await page.getByRole("menuitem").filter({ hasText: /^Merge branches/ }).click();
   const merged = await until(() => savedThreads().find((t) => t.worktreePath === TASK && t.messages.some((m) => m.role === "user" && isMergeMessage(m.text))), 10000);
@@ -454,9 +454,6 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   check(sent && !sent.parts?.some((p) => p.type === "file"), "as the message itself, with nothing attached", sent?.parts);
   check((await page.locator(".kanban").count()) === 1, "from the board, which stays shown");
   if (merged) await until(async () => merged && saved(merged).messages.at(-1).role === "assistant" && !(await replying(merged.id)), 20000);
-  const skills = await page.evaluate(() => window.api.skills());
-  const skill = skills.find((s) => s.id === "merge-worktrees");
-  check(skill?.name === "Merge branches" && skill.content.includes("merge all the PRs into the {branch} branch") && skill.content.includes("into {base}."), "it's the Merge branches skill, with the branches filled in", skill);
 
   // ---- the column beside the chat ends on a New tab, whose × closes the column
   await showChat("Plan the work");

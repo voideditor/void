@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
@@ -226,7 +226,7 @@ export interface Api {
   /** Posts the pending comments as one review; resolves to what's left pending (none). */
   submitReview: (url: string) => Promise<PendingComment[]>;
   ciConfigs: (worktreePath: string) => Promise<CiConfig[]>;
-  /** The app's own part of every system prompt (Settings › Skills). */
+  /** The app's own part of every system prompt (Settings › Internal prompts). */
   ownSystemPrompt: () => Promise<string>;
   setup: () => Promise<SetupState>;
   /** `confirm`: the email isn't confirmed yet, and a code's been sent (verifyCode, "signup"). */
@@ -254,9 +254,6 @@ export interface Api {
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
-  skills: () => Promise<Skill[]>;
-  saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
-  resetSkill: (id: SkillId) => Promise<Skill[]>;
   /** Which of the paths a reply mentions are files, by each path as written. */
   findFiles: (worktreePath: string, paths: string[]) => Promise<Record<string, FoundFile>>;
   fileContents: (file: string) => Promise<FileContents>;

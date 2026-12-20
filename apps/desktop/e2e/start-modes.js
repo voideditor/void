@@ -148,13 +148,13 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.getByRole("option", { name, exact: true }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
     check(!!(await until(() => settings().mode === mode, 3000)) && (await pill.locator(".pill-label").innerText()) === name, "the new task preference is saved as " + mode, settings().mode);
-    const skill = page.locator('.page.settings .skill[data-skill="system-prompt"]');
-    await skill.locator(".skill-trigger").click();
+    const shown = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
+    await shown.locator(".internal-prompt-trigger").click();
     const prompt = await until(async () => {
-      const value = await skill.locator("textarea").inputValue();
+      const value = await shown.locator("textarea").inputValue();
       return value.includes("coding agent in Void") && value.includes("item_status") === (mode === "spec") && value;
     }, 5000);
-    check(!!prompt, "Skills shows the prompt for new tasks in " + mode + " mode");
+    check(!!prompt, "Internal prompts shows the prompt for new tasks in " + mode + " mode");
     await closeSettings();
   };
 

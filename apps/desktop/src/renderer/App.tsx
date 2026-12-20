@@ -360,6 +360,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
+  // Unlike a spec's agentsAtWork, don't count background agents or finished replies whose reports are held for the rest.
+  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
   const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
@@ -375,6 +377,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 transcript={shell.transcripts.shown.get(id)}
                 requests={shown ? requests : noRequests}
                 pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
+                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}

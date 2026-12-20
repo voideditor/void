@@ -974,9 +974,10 @@ own controls stay fixed. Status, requests, suggestions and messages scroll with 
 
 ### Running — `Running`, `RunningTab`
 
-In Chat and Spec, a line after the plan counts background agents and commands, such as "2 background agents and 1 command
-running". It has a spinning `LoaderCircle` before the count and no trailing icon. Clicking it opens the Background tab in the
-side column. The line disappears when the last job finishes.
+In Chat and Spec, running counts follow the plan. The Main chat counts task agents replying in their own tabs on a
+separate line ("2 agents running", not a link). Below it, the chat's background agents and commands share a line
+("2 background agents and 1 command running"). Clicking that line opens the Background tab in the side column.
+Each line has a spinning `LoaderCircle` before the count, no trailing icon, and disappears when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a

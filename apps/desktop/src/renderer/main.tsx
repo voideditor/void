@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import type { SetupState } from "../shared/types";
 import { api, on, platform } from "./api";
 import { App } from "./App";
+import { AppBoundary } from "./AppBoundary";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
@@ -48,10 +49,10 @@ const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (aw
  * fails, for 4s at most. So the window shows with them, nothing popping in after.
  */
 async function readFirst(): Promise<Welcome | null> {
-  const setup = await api.setup().catch(() => null);
+  const setup = await api.setup();
   // Kept for Settings › Account, whose email and Sign out show with it from its first frame.
-  if (setup) queryClient.setQueryData(["setup"], setup);
-  const welcome = setup?.needed ? await welcomeFor(setup) : null;
+  queryClient.setQueryData(["setup"], setup);
+  const welcome = setup.needed ? await welcomeFor(setup) : null;
   const account = queryClient.prefetchQuery(accountQuery);
   // The GitHub account linked, not waited for: what asks for GitHub (Create PR, New GitHub Repo) then knows at once it's connected.
   void queryClient.prefetchQuery(linkedQuery);
@@ -80,7 +81,9 @@ async function readFirst(): Promise<Welcome | null> {
   await Promise.race([Promise.all([...projects, account, update, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
   return welcome;
 }
-const reading = readFirst().catch(() => null);
+// Bring rejected startup reads into render so the same boundary handles them.
+const startupError = (err: unknown) => err instanceof Error ? err : new Error("Void couldn’t start.", { cause: err });
+const reading = readFirst().catch(startupError);
 
 // Once (main.ts waits for it), the frame after next: by then this one's painted.
 let windowShown = false;
@@ -101,7 +104,7 @@ const LOADER_FADE = 200;
  * Void (Settings › Account), getting started again. Meanwhile, if reading takes a moment, the loader.
  */
 function Boot() {
-  const [screen, setScreen] = useState<Welcome | "app" | null>(null);
+  const [screen, setScreen] = useState<Welcome | "app" | Error | null>(null);
   const [loader, setLoader] = useState<"hidden" | "shown" | "going">("hidden");
   const since = useRef(0);
   useEffect(() => {
@@ -115,7 +118,7 @@ function Boot() {
       since.current = performance.now();
       setLoader("shown");
     }, LOADER_AFTER);
-    const off = onGettingStarted((setup) => void welcomeFor(setup).then(setScreen));
+    const off = onGettingStarted((setup) => void welcomeFor(setup).catch(startupError).then(setScreen));
     return () => {
       clearTimeout(later);
       off();
@@ -128,6 +131,7 @@ function Boot() {
     const next = setTimeout(() => setLoader(going ? "going" : "hidden"), going ? Math.max(0, LOADER_AT_LEAST - (performance.now() - since.current)) : LOADER_FADE);
     return () => clearTimeout(next);
   }, [screen, loader]);
+  if (screen instanceof Error) throw screen;
   return (
     <>
       {screen === "app" ? <App /> : screen && <screen.screen state={screen.setup} onDone={() => setScreen("app")} />}
@@ -146,20 +150,22 @@ function Boot() {
 
 createRoot(document.getElementById("root") ?? document.body).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      {/* Icons' lines 1.75 wide, finer than lucide's 2; an icon that sets its own keeps it. */}
-      <LucideProvider strokeWidth={1.75}>
-        {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
-        <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
-          <ConfirmProvider>
-            <ConnectGitHubProvider>
-              <Boot />
-              <TeamLimitDialog />
-              <ErrorPopups />
-            </ConnectGitHubProvider>
-          </ConfirmProvider>
-        </Tooltip.Provider>
-      </LucideProvider>
-    </QueryClientProvider>
+    {/* Icons' lines 1.75 wide, finer than lucide's 2; an icon that sets its own keeps it. */}
+    <LucideProvider strokeWidth={1.75}>
+      <AppBoundary showWindow={showWindow}>
+        <QueryClientProvider client={queryClient}>
+          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
+          <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
+            <ConfirmProvider>
+              <ConnectGitHubProvider>
+                <Boot />
+                <TeamLimitDialog />
+                <ErrorPopups />
+              </ConnectGitHubProvider>
+            </ConfirmProvider>
+          </Tooltip.Provider>
+        </QueryClientProvider>
+      </AppBoundary>
+    </LucideProvider>
   </StrictMode>,
 );

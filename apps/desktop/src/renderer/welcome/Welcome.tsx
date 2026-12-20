@@ -1,11 +1,10 @@
 import { LoaderCircle } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { CodeKind, SetupState } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
-import { drawHalftone } from "./halftone";
-import "./Welcome.css";
+import { WelcomeFrame } from "./WelcomeFrame";
 
 type Connect = ComponentType<{ onDone: () => void }>;
 /** Step 3, AI connections: the Plugins page's ConnectStep, where the app's built with it. */
@@ -23,9 +22,6 @@ function firstStep(state: SetupState, connect: Connect | null) {
 
 /** Getting started: a Void account, then AI connections; each step done skipped. */
 export function Welcome({ state: first, onDone }: { state: SetupState; onDone: () => void }) {
-  const root = useRef<HTMLDivElement>(null);
-  const art = useRef<HTMLCanvasElement>(null);
-  const copy = useRef<HTMLElement>(null);
   const [state, setState] = useState(first);
   const [Connect, setConnect] = useState<Connect | null>(null);
   useEffect(() => {
@@ -45,49 +41,15 @@ export function Welcome({ state: first, onDone }: { state: SetupState; onDone: (
     if (step !== "done" && step !== shown) fade(() => setShown(step));
   }, [step, shown]);
 
-  // Drawn before it's first shown, and again as the window's resized or the theme's colors (its inks) change.
-  useLayoutEffect(() => {
-    const el = root.current;
-    const canvas = art.current;
-    if (!el || !canvas) return;
-    let drawn = "";
-    let frame = 0;
-    const scheme = matchMedia("(prefers-color-scheme: dark)");
-    const draw = () => {
-      const { width: w, height: h } = el.getBoundingClientRect();
-      const dpr = window.devicePixelRatio;
-      if (drawn === `${w}×${h}@${dpr} ${scheme.matches}`) return;
-      drawn = `${w}×${h}@${dpr} ${scheme.matches}`;
-      drawHalftone(canvas, { w, h, dpr, copyRight: copy.current?.getBoundingClientRect().right ?? 0 });
-    };
-    const later = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(draw);
-    };
-    draw();
-    const resized = new ResizeObserver(later);
-    resized.observe(el);
-    scheme.addEventListener("change", later);
-    return () => {
-      resized.disconnect();
-      scheme.removeEventListener("change", later);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
   return (
-    <div ref={root} className="welcome">
-      <div className="titlebar" />
-      <canvas ref={art} className="welcome-art" aria-hidden />
-      <main ref={copy} className="welcome-copy">
-        {shown === "account" && <AccountStep suggestedEmail={state.suggestedEmail} onSignedIn={setState} />}
-        {shown === "connections" && Connect && (
-          <div className="welcome-connections">
-            <Connect onDone={() => void api.finishConnections().then(setState, () => setState({ ...state, connectionsDone: true }))} />
-          </div>
-        )}
-      </main>
-    </div>
+    <WelcomeFrame className="welcome">
+      {shown === "account" && <AccountStep suggestedEmail={state.suggestedEmail} onSignedIn={setState} />}
+      {shown === "connections" && Connect && (
+        <div className="welcome-connections">
+          <Connect onDone={() => void api.finishConnections().then(setState, () => setState({ ...state, connectionsDone: true }))} />
+        </div>
+      )}
+    </WelcomeFrame>
   );
 }
 

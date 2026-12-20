@@ -39,6 +39,7 @@ function bridge() {
         throw Error("Wrong memory scope");
       }
       switch (method) {
+        case "setup": return { needed: false };
         case "getState": return structuredClone(state);
         case "setGitPermissions":
           Object.assign(state.projects[0].gitPermissions, args[0]);

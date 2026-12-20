@@ -27,6 +27,21 @@ export type MemoryRow = {
   updated_at: string;
 };
 
+/** One of a team project's skills (supabase/migrations' project_skills): every member's to read and change. */
+export type SkillRow = {
+  id: string;
+  org_id: string;
+  project_id: string;
+  name: string;
+  description: string;
+  content: string;
+  created_by: string | null;
+  updated_by: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+};
+
 export type TaskRow = {
   id: string;
   project_id: string;
@@ -62,6 +77,7 @@ export type Database = {
       chat_inbox: Columns<InboxRow>;
       memories: Columns<MemoryRow>;
       memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
+      skills: Columns<SkillRow>;
       devices: Columns<{ id: string; install_id: string }>;
       // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
       projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; deleted_before?: string | null; git_project_settings: Partial<GitPermissions> }>;

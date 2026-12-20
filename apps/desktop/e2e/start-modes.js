@@ -148,13 +148,13 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await page.getByRole("option", { name, exact: true }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
     check(!!(await until(() => settings().mode === mode, 3000)) && (await pill.locator(".pill-label").innerText()) === name, "the new task preference is saved as " + mode, settings().mode);
-    const skill = page.locator('.page.settings .skill[data-skill="system-prompt"]');
-    await skill.locator(".skill-trigger").click();
+    const shown = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
+    await shown.locator(".internal-prompt-trigger").click();
     const prompt = await until(async () => {
-      const value = await skill.locator("textarea").inputValue();
+      const value = await shown.locator("textarea").inputValue();
       return value.includes("coding agent in Void") && value.includes("item_status") === (mode === "spec") && value;
     }, 5000);
-    check(!!prompt, "Skills shows the prompt for new tasks in " + mode + " mode");
+    check(!!prompt, "Internal prompts shows the prompt for new tasks in " + mode + " mode");
     await closeSettings();
   };
 
@@ -168,9 +168,11 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
   const modes = await page.getByRole("option").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.dataset.state === "checked"]));
   const lined = await page.evaluate((label) => {
     const pill = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).getBoundingClientRect();
-    const row = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting").getBoundingClientRect();
+    // The row's right: inside its padding (a card's row spans the card, its words and controls 12 in).
+    const rowEl = document.querySelector(`.page.settings .pill[aria-label="${label}"]`).closest(".setting");
+    const rowRight = rowEl.getBoundingClientRect().right - parseFloat(getComputedStyle(rowEl).paddingRight);
     const list = document.querySelector(".select-menu").getBoundingClientRect();
-    return { pillAtRight: Math.round(row.right - pill.right), listAtRight: Math.round(pill.right - list.right) };
+    return { pillAtRight: Math.round(rowRight - pill.right), listAtRight: Math.round(pill.right - list.right) };
   }, label);
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });

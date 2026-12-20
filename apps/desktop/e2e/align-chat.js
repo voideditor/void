@@ -295,8 +295,12 @@ const HELPERS = () => {
       for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
         const [mark, bubble, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => a.box(q(`.spec-message > ${s}`, item)));
         out.right.push(a.round(bubble.right - column.right));
-        // Each of the short messages in this fixture fits the usual minimum width.
-        out.widths.push(a.round(bubble.right - bubble.left));
+        // Each short message as wide as its words, however few (the user's call, Dec 19): its padding and words, nothing more.
+        const message = q(".spec-message > .message", item);
+        const words = document.createRange();
+        words.selectNodeContents(q(".message-text", message));
+        const pad = getComputedStyle(message);
+        out.widths.push(a.round(bubble.right - bubble.left - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - words.getBoundingClientRect().width));
         out.marks.push(a.round(bubble.left - mark.right - 8), a.round(mark.mid - bubble.mid));
         out.controls.push(a.round(pencil.right - bubble.right), a.round(pencil.top - bubble.bottom - 4), a.round(pencil.left - copy.right - 4), a.round(pencil.mid - copy.mid));
         for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
@@ -306,7 +310,7 @@ const HELPERS = () => {
       }
       return out;
     });
-    check(got.right.length === 11 && near(got.right) && got.widths.every((width) => width === 160), `${theme}: short Spec bubbles use Chat's 160px minimum at the right edge`, got);
+    check(got.right.length === 11 && near(got.right) && got.widths.every((spare) => Math.abs(spare) <= 1), `${theme}: short Spec bubbles fit their words, at the right edge`, got);
     check(got.left.length === 4 && near(got.left), `${theme}: followups and pending questions start at the left of the column`, got.left);
     check(got.lines.length === 3 && near(got.lines), `${theme}: every followup's icon aligns with its first line of text`, got.lines);
     check(near(got.marks), `${theme}: each status is centered 8px to the left of its bubble`, got.marks);

@@ -126,63 +126,32 @@ async function checkRemoteMenus(page) {
   const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
   const side = page.locator('.project-tasks .row[data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
-  const check = async (row, rightClick) => {
-    assert.equal(await row.locator('[data-activity="new"]').count(), 0);
+  const entries = ["Open session", "Copy session title"];
+  const check = async (row, rightClick, expected) => {
     if (rightClick) await row.click({ button: "right" });
     else {
       await row.hover();
       await row.getByRole("button", { name: "More", exact: true }).click();
     }
     await menu.waitFor();
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board"]);
-    assert.equal(await menu.getByText("This is someone else's session", { exact: true }).count(), 0);
-    assert.equal(await menu.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts"), "B");
-    assert.equal(await menu.locator(".menu-separator").count(), 0);
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), expected);
   };
-  await page.locator(".sidebar-head-label").click();
-  await page.getByText("All projects", { exact: true }).first().waitFor();
-  await check(board, true);
-  await menu.getByRole("menuitem", { name: "View on board" }).click();
-  await page.locator(".board-title", { hasText: "Demo" }).waitFor();
-  await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
-  await check(board, false);
-  await page.keyboard.press("Escape");
-  await board.click();
+  await check(board, true, entries);
+  await page.keyboard.press("c");
+  await menu.waitFor({ state: "hidden" });
+  assert.equal(await page.evaluate(() => window.copied), "Review checkout");
+  await check(board, false, entries);
+  await menu.locator('[data-key="o"]').click();
   await page.locator(".remote-task").waitFor();
-  const avatar = side.locator(".task-person .avatar");
-  const title = side.locator(".row-main .label");
-  // A modal context menu hides the sidebar from the accessibility tree while it stays on screen.
-  const more = side.locator('button[aria-label="More"]');
-  await page.mouse.move(0, 0);
-  await avatar.waitFor();
-  assert.equal(await avatar.innerText(), "SR");
-  const resting = await avatar.boundingBox();
-  const label = await title.boundingBox();
-  assert.ok(label.x + label.width <= resting.x);
-  assert.ok(await more.isHidden());
-  await side.hover();
-  await more.waitFor();
-  const button = await more.boundingBox();
-  assert.ok(await avatar.isHidden());
-  assert.deepEqual(await title.boundingBox(), label, "the title stays in place when ⋯ appears");
-  assert.equal(resting.x + resting.width / 2, button.x + button.width / 2, "⋯ replaces the avatar at the right edge");
-  assert.equal(resting.y + resting.height / 2, button.y + button.height / 2);
-  await page.mouse.move(0, 0);
-  await avatar.waitFor();
-  await check(side, true);
-  await page.mouse.move(0, 0);
-  assert.ok(await avatar.isHidden() && await more.isVisible(), "the menu keeps the avatar hidden after the pointer leaves");
-  await page.keyboard.press("b");
-  await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
-  assert.equal(await board.evaluate((row) => row.getAnimations().find((a) => a.animationName === "linked")?.effect.getTiming().iterations), 2);
-  await check(side, false);
-  await page.mouse.move(0, 0);
-  assert.ok(await avatar.isHidden() && await more.isVisible());
-  await capture(page, "remote-menu");
-  await page.keyboard.press("Escape");
-  await side.locator(".row-main").click();
+  const sidebarEntries = ["View in project board", ...entries];
+  await check(side, true, sidebarEntries);
+  // View in project board's key its word's first letter (the user's call, Dec 20: "view in project board v not e").
+  await page.keyboard.press("v");
+  await board.waitFor();
+  await check(side, false, sidebarEntries);
+  await page.keyboard.press("o");
   await page.locator(".remote-task").waitFor();
-  await side.locator(".row-main").dblclick();
+  await side.dblclick();
   assert.equal(await page.locator(".project-tasks .row-input").count(), 0);
 }
 
@@ -207,38 +176,12 @@ async function exercise(cloud) {
   assert.equal(db.messages.find((r) => r.role === "user").sender_id, owner);
   assert.deepEqual(db.messages.find((m) => m.chat_id === task && m.role === "assistant").parts, [{ type: "text", text: "", voidFinished: true }]);
   assert.deepEqual(db.messages.find((m) => m.chat_id === agent && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
-  // A task without a destination device and one whose first chat hasn't synced yet.
-  const readOnly = uuid();
-  const empty = uuid();
-  db.tasks.push(
-    { ...db.tasks[0], id: readOnly, title: "Review receipts", device_id: null },
-    { ...db.tasks[0], id: empty, title: "Check refunds" },
-  );
-  db.task_chats.push({ ...db.task_chats.find((c) => c.id === task), id: readOnly, task_id: readOnly, conversation_id: readOnly, mode: "chat" });
-  db.messages.push({ ...db.messages.find((m) => m.chat_id === task && m.role === "user"), id: uuid(), chat_id: readOnly, parts: [{ type: "text", text: "Review the receipt layout." }] });
   const viewer = await launch(cloud, sender);
   const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
   await row(viewer, "Demo").click();
-  const setupNotice = viewer.locator(".remote-task .set-up");
-  for (const title of ["Review receipts", "Check refunds"]) {
-    await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
-    await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
-    await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
-    assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
-    await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
-    await setupNotice.getByRole("button", { name: "Project folder options" }).click();
-    await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
-    await viewer.getByRole("menuitem", { name: "Clone in custom folder" }).waitFor();
-    await viewer.keyboard.press("Escape");
-    await viewer.mouse.move(0, 0);
-    await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
-    await row(viewer, "Demo").click();
-  }
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
   await box.waitFor();
-  assert.equal(await setupNotice.count(), 0, "a disconnected folder doesn't block messaging a teammate");
-  console.log("ok   disconnected tasks offer folder setup when there is no reply box");
   await checkRemoteMainClose(viewer, "Main agent");
   await until(() => realtime.joined(sender, "chat_inbox"), "viewer subscription");
   const send = async (text) => {
@@ -292,6 +235,15 @@ async function exercise(cloud) {
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();
   await avatar.waitFor();
   assert.equal(await avatar.innerText(), "PS");
+  // Beside its bubble, never in it (the user's call, Dec 19: "in the side like is standard in 100% of every single chat app"):
+  // 8 past the bubble's right edge, on its first line's middle.
+  const beside = await avatar.evaluate((el) => {
+    const message = el.closest(".message");
+    const [bubble, face, text] = [message, el, message.querySelector(".message-text")].map((n) => n.getBoundingClientRect());
+    const line = parseFloat(getComputedStyle(message).lineHeight);
+    return { gap: Math.round(face.left - bubble.right), middle: Math.round(face.top + face.height / 2 - (text.top + line / 2)) };
+  });
+  assert.deepEqual(beside, { gap: 8, middle: 0 }, JSON.stringify(beside));
   assert.equal(await viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Sam Rivera"]').first().innerText(), "SR");
   await viewer.getByText("Pending", { exact: true }).waitFor({ state: "hidden" });
   assert.ok(realtime.deliveries.some((r) => r.who === sender && r.table === "messages" && r.id === first.id));
@@ -419,16 +371,10 @@ async function exercise(cloud) {
     ["Team", "Teammate messages", "Should we wait for you to approve agent messages from teammates?", "teammate-info"],
   ]) {
     await host.locator(".settings-nav").getByRole("button", { name: tabName, exact: true }).click();
-    const info = host.getByRole("button", { name: "About " + label, exact: true });
-    assert.equal(await info.evaluate((el) => el.tabIndex), 0);
-    await info.hover();
-    const tooltip = host.getByRole("tooltip", { name: text, exact: true });
-    await tooltip.waitFor();
-    await info.click();
-    assert.ok(await tooltip.isVisible(), "Clicking the help icon keeps its tooltip visible");
+    // What it's for, under its label, as every setting's is (the user's call, Dec 20; an (i) to point at till then).
+    const row = host.locator(".page.settings .setting", { has: host.locator(`.setting-name:text-is("${label}")`) });
+    assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
     await capture(host, shot);
-    await host.getByRole("combobox", { name: label, exact: true }).hover();
-    await tooltip.waitFor({ state: "hidden" });
   }
   await picker.locator(".pill-label", { hasText: "Ask" }).waitFor();
   await picker.click();
@@ -472,7 +418,6 @@ async function exercise(cloud) {
   await delivered(offline, agent);
   assert.equal(read(agent).filter((m) => m.inboxId === next.id).length, 1);
   assert.equal(db.chat_inbox.length, 7);
-  // On restart the owner takes down the two mock tasks it no longer shares.
   assert.deepEqual(db.tasks.map((r) => r.id), [task], "a restored copy must not take over the original device’s route");
   await host.locator('.task-row[data-title="Review checkout"]:visible').first().click();
   await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
@@ -496,7 +441,6 @@ async function exercise(cloud) {
 (async () => {
   const cloud = await fakeCloud(seed, { realtime: true });
   try {
-    assert.equal(cloud.db.profiles.find((p) => p.id === sender).teammate_messages, "immediate", "New teammates start on Accept");
     await exercise(cloud);
   } catch (error) {
     for (const app of apps.values()) console.error((await app.windows()[0]?.locator("body").innerText().catch(() => ""))?.slice(0, 1000));

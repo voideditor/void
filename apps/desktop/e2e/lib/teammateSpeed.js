@@ -118,9 +118,9 @@ async function fixture() {
     within("switching between teammate chats in the sidebar, last reply shown", again);
     // Intentional cold misses. The old page stays usable, and picking a different session cancels the first navigation.
     await sidebar(older.title).click();
-    const opening = sidebarRow(older.title);
-    await opening.locator('.row-mark [aria-label="Opening session"]').waitFor({ timeout: 4000 });
-    check(await opening.locator(".row-buttons button").isVisible(), "the hovered row keeps its menu beside the opening indicator");
+    // Its spinner where its status is, at the row's end (the user's call, Dec 17): under the ⋯ while the row's pointed at, as
+    // the ⋯ never goes (the user's call, Dec 19), so it's there, not necessarily seen.
+    await page.locator(`.project-tasks .row[data-title="${older.title}"] .row-end`).locator('[aria-label="Opening session"]').waitFor({ state: "attached", timeout: 4000 });
     check(await page.evaluate((title) => window.transcriptShown(title), sample.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(sample[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), sample[0].title);

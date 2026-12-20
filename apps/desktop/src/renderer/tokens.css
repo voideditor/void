@@ -117,6 +117,10 @@
   --scrollbar-size: 10px;
   --inset: 16px;
   --inset-row: 8px;
+  /* An input box's widest, a board's and a chat's alike (32 in from their pane's sides till then), and what sits on it; a
+     board's rows the same, so both sit in one column, 760 (the user's call, Dec 20, of the redesign's: "the width of the bar
+     seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
+  --bar-width: 760px;
   --inset-board-row: 12px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */

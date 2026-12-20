@@ -4,10 +4,9 @@ import { canShareKey, type CloudState, type Project, type Team, type TeamKeyInfo
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { Picker } from "../Picker";
-import { MoreMenu } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
-import { envVarsQuery, projectAccess, Setting, SettingScope } from "./ProjectSettings";
+import { IconAction, envVarsQuery, projectAccess, Setting } from "./ProjectSettings";
 
 const scopes = [{ value: "local", label: "Local" }, { value: "shared", label: "Shared" }];
 type Key = { name: string; shared?: TeamKeyInfo };
@@ -63,7 +62,7 @@ function readOnly(label: string, reason: string) {
 }
 
 function RemoveKeyMenu({ pending, remove }: { pending: boolean; remove: () => void }) {
-  return <MoreMenu className="icon-button small" entries={[{ label: "Remove key", icon: <Trash2 size={14} />, run: remove, danger: true, disabled: pending }]} />;
+  return <IconAction label="Remove key" disabled={pending} onClick={remove}><Trash2 size={14} /></IconAction>;
 }
 
 function KeyScope({ item, project, team, collision, change }: {
@@ -163,7 +162,6 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
             ))}
           </ul>
         ) : <span className="setting-value">{local.isError ? "Unavailable" : empty}</span>}
-        {!project.gitScope && <SettingScope scope="local" />}
       </div>
       {shared.unavailable && (
         <div className="setting">

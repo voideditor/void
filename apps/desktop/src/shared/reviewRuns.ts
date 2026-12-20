@@ -10,6 +10,8 @@ export interface ReviewRun {
   /** The task's worktree. */
   task: string;
   commit: { sha: string; subject: string };
+  /** What it was asked to check: its reviewer's instructions as they were when it began (none kept by a run from before runs kept them). */
+  instructions?: string;
   /** Its verdict and feedback: reviewing, passed or failed (what it found), none given, or canceled (a newer commit came). */
   review: Review;
   /** When it started (ms since the epoch). */

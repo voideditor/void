@@ -137,8 +137,9 @@ const CASES = [
           below: r(row.bottom - b.bottom),
           next: next ? r(next.top - base) : null,
           buttons: [...holder.querySelectorAll(".message-edit-buttons button")].map((x) => x.textContent),
-          // Where they are: from the box's left.
+          // Where they are: from the box's left, and their end from its right (a box narrower than them: they end at its right).
           buttonsAt: holder.querySelector(".message-edit-buttons") && r(holder.querySelector(".message-edit-buttons").getBoundingClientRect().left - b.left),
+          buttonsEnd: holder.querySelector(".message-edit-buttons") && r(holder.querySelector(".message-edit-buttons").getBoundingClientRect().right - b.right),
           others: holder.querySelectorAll(".message-edit, .message-copy").length,
           state: mark ? getComputedStyle(mark).visibility : null,
         };
@@ -147,7 +148,7 @@ const CASES = [
     );
   /** As it was, but for what's in its row (its buttons, its state): its box just where it was, as big, what's in it and under it too. */
   const steady = (a, b) => {
-    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, buttonsAt: undefined, others: undefined, state: undefined });
+    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, buttonsAt: undefined, buttonsEnd: undefined, others: undefined, state: undefined });
     return same(keep(a), keep(b));
   };
   const lineHeight = (words, spec) =>
@@ -192,9 +193,10 @@ const CASES = [
         { before, editing },
       );
       check(
-        !!editing && same(editing.buttons, ["Send", "Cancel"]) && editing.buttonsAt === 0 && editing.others === 0 && editing.state === (spec ? "visible" : null),
-        `${what}: in its row, Send and Cancel alone at its left, the main one first (no pencil, no Copy${spec ? ", its state beside the bubble" : ""})`,
-        editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others, state: editing.state },
+        // A bubble as wide as its words (the user's call, Dec 19) can be narrower than them: then they end at its right edge.
+        !!editing && same(editing.buttons, ["Send", "Cancel"]) && (editing.buttonsAt === 0 || (editing.buttonsAt < 0 && editing.buttonsEnd === 0)) && editing.others === 0 && editing.state === (spec ? "visible" : null),
+        `${what}: in its row, Send and Cancel alone at its left (a bubble narrower than them, ending at its right), the main one first (no pencil, no Copy${spec ? ", its state beside the bubble" : ""})`,
+        editing && { buttons: editing.buttons, at: editing.buttonsAt, end: editing.buttonsEnd, others: editing.others, state: editing.state },
       );
       const field = page.locator(".thread .messages:not([hidden]) .message.editing textarea");
       if (c.words === "One line") {
@@ -208,10 +210,11 @@ const CASES = [
         );
         await field.fill(original);
       }
-      // A line typed at its end: the box a line taller, nothing atop its words moved.
+      // A line typed at its end, shorter than its first (a bubble's as wide as its words, so a longer one widens it): the box a
+      // line taller, nothing atop its words moved.
       const line = await lineHeight(c.words, spec);
       await page.keyboard.press("Shift+Enter");
-      await page.keyboard.type("one more");
+      await page.keyboard.type("ok");
       await sleep(100);
       const grown = await measure(c.words, spec);
       const atop = (a, b) => same(a.words, b.words) && same(a.files, b.files) && same(a.title, b.title) && a.below === b.below;

@@ -182,7 +182,8 @@
   padding: 0 32px 6px;
 }
 
+/* As wide as the input box it sits on (--bar-width). */
 .asks-dock > .asks {
-  max-width: 720px;
+  max-width: var(--bar-width);
   margin: 0 auto;
 }

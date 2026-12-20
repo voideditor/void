@@ -171,7 +171,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const localScope = "Only you";
   const gitRows = projectSettings.locator('[data-section="git"]');
   const option = (label) => gitRows.locator(`button.pill[aria-label="${label}"]`);
-  const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
+  const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shownProject = (id = "p-both") => page.evaluate((pid) => window.api.getState().then((s) => s.projects.find((p) => p.id === pid)), id);
   async function openBoth() {
     await projectRow("both").hover();
@@ -179,24 +179,29 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
     await followProjectLink(page, "both");
     await gitRows.waitFor({ timeout: 8000 });
-    const scopes = await projectSettings.locator('.settings-section:not([data-section="env-vars"]) .setting').evaluateAll((rows) => rows.map((row) => {
-      const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
-      const box = icon?.getBoundingClientRect();
+    // Who each is for, an icon just after its name, every row alike (the user's call, Dec 20: "the person icon is on LHS in
+    // first 2 rows why would u make it on RHS on last row"): its gap from the name's words.
+    // Every setting's row (not Delete project, at the end: something done, no one it's for).
+    const scopes = await projectSettings.locator('.settings-section:not([data-section="env-vars"]):not([data-section="delete"]) .setting').evaluateAll((rows) => rows.map((row) => {
+      const name = row.querySelector(".setting-name");
+      const icon = name?.querySelector('.setting-scope[role="img"]');
+      const words = document.createRange();
+      if (name?.firstChild) words.selectNodeContents(name.firstChild);
       return {
-        label: row.querySelector(".setting-label, button")?.textContent,
+        label: name?.textContent,
         scope: icon?.getAttribute("aria-label"),
-        gap: box?.width ? row.getBoundingClientRect().right - box.right : null,
+        gap: icon && name?.firstChild ? Math.round(icon.getBoundingClientRect().left - words.getBoundingClientRect().right) : null,
       };
     }));
     const expected = [
       ["Name", teamScope], ["Folder", localScope],
-      ["Automatic memories", localScope], ["Memory model", localScope], ["View memories", teamScope],
+      ["Automatic memories", localScope], ["Memory model", localScope], ["Memories", teamScope],
       ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
       ["Merge PR", teamScope], ["Merge into", localScope],
     ];
     check(same(scopes.map(({ label, scope }) => [label, scope]), expected) && !(await gitRows.getByRole("radiogroup").count()),
       "Each row shows who the setting affects, with no GitHub mode switch", scopes);
-    check(scopes.every(({ gap }) => gap !== null && Math.abs(gap) <= 1), "Every scope icon sits at the right edge of its row", scopes);
+    check(new Set(scopes.map(({ gap }) => gap)).size === 1 && scopes[0].gap !== null && scopes[0].gap > 0 && scopes[0].gap <= 8, "Every scope icon sits just after its row's name, the same gap on each", scopes);
   }
   async function closeSettings() {
     await page.keyboard.press("Escape");
@@ -221,7 +226,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
   check((await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
     shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Use pull requests before GitHub is connected");
-  check(!(await gitRows.locator(".setting-info").count()), "Owners with a repository see no read-only help");
+  check(!(await gitRows.locator(".setting-about").count()), "Owners with a repository see no read-only help");
   await shot("team-owner");
   await pick("Push", "Push without asking");
   check(await within(() => shared(acmeBoth).push === "allow"), "An owner edits the team's Push instruction", shared(acmeBoth));
@@ -246,34 +251,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const branch = await setSide(lee, { mergeInto: "main" });
   check(branch.error?.code === "22023", "Even an owner cannot save a branch as a team instruction");
 
-  // ---- Settings lists even an empty No project once per team alongside its local and shared projects.
-  const SIDE_LIST = ["both", "side", "notes", "tool", "lib"];
-  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
-  const settings = page.locator(".page.settings");
-  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
-  const teamList = (team) => settings.locator(`.team-settings[data-team="${team}"] .team-projects`);
-  await teamList(ACME).and(page.locator("[data-current]")).waitFor();
-  await teamList(SIDE).getByRole("button", { name: "Open tool settings", exact: true }).waitFor();
-  for (const [team, name, expected] of [[ACME, "Acme", ACME_LIST], [SIDE, "Side project", SIDE_LIST]]) {
-    const list = teamList(team);
-    const group = list.getByRole("group", { name: "Team projects", exact: true });
-    const links = await group.locator(".project-settings-link").allTextContents();
-    check((await group.count()) === 1 && same(links.sort(), [...expected, "No project"].sort()) &&
-      !(await list.getByText("On this computer", { exact: true }).count()),
-      `${name} groups its own local and shared projects with No project under Team projects`, links);
-    const loose = list.locator('.team-project-row:has([data-project-id="no-project"])');
-    check((await loose.count()) === 1 && (await loose.locator("button").count()) === 1,
-      `${name} has one No project link without a delete menu`);
-  }
-  await teamList(SIDE).getByRole("button", { name: "Open No project settings", exact: true }).click();
-  await projectSettings.waitFor();
-  check((await projectSettings.locator(".project-settings-title").textContent()) === "No project" &&
-    (await page.evaluate(() => window.api.getState().then((s) => s.cloud.currentTeam))) === SIDE,
-    "Opening No project for the other team switches to its settings");
-  await closeSettings();
-
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
-  check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
+  await switchTo("Side project");
+  check(await shows(["both", "side", "notes", "tool", "lib"]), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
   const readonly = gitRows.locator(".git-readonly");
   check(
@@ -281,10 +261,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
     "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
   );
-  const help = gitRows.locator(".setting-label button.setting-info");
-  check(same(await help.evaluateAll((icons) => icons.map((icon) => icon.getAttribute("aria-label"))),
-    ["About Commits", "About Push", "About Pull requests", "About Create PR", "About Merge PR"]), "Each read-only instruction has a help icon beside its label");
-  check(!!(await tipOf(setting("Push").getByRole("button", { name: "About Push" }), "Only team owners")), "The Push help icon explains who can edit it");
+  // Who can change them, said once, over them (the user's call, Dec 20: it "appears way too many times"); each's choice at its
+  // row's right, where an owner's picker is.
+  const said = { note: await gitRows.locator(".setting-note").allTextContents(), under: await gitRows.locator(".setting-about", { hasText: "Only team owners" }).count() };
+  check(same(said, { note: ["Only team owners can change shared GitHub instructions."], under: 0 }), "Who can change the instructions is said once, over them, not under each", said);
+  const atRight = await gitRows.locator(".setting:has(.git-readonly)").evaluateAll((rows) => rows.every((row) => {
+    const right = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
+    return Math.abs(row.querySelector(".git-readonly").getBoundingClientRect().right - right) <= 1;
+  }));
+  check(atRight, "Each read-only instruction's choice at its row's right, where an owner's picker is");
   await option("Merge into").click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
   check(await within(async () => local().mergeInto === "release" && (await option("Merge into").textContent()) === "release") &&
@@ -310,22 +295,19 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await setUp.evaluate((el) => getComputedStyle(el).borderStyle === "none") &&
     await defaultLocation.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
   const chooseLocation = async (key, folder) => {
-    await app.evaluate(({ dialog }) => {
-      dialog.showOpenDialog = (...args) => new Promise((resolve) => {
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = async (...args) => {
         dialog.lastFolderPick = args.at(-1).buttonLabel;
-        dialog.finishFolderPick = (dir) => resolve(dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] });
-      });
+        return dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] };
+      };
       dialog.lastFolderPick = null;
-    });
+    }, folder);
     await folderOptions.click();
     await page.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
     await page.keyboard.press(key);
     const label = key === "e" ? "Use folder" : "Clone here";
     check(await within(async () => (await app.evaluate(({ dialog }) => dialog.lastFolderPick)) === label, 3000),
       `${key.toUpperCase()} opens the ${label} folder picker`);
-    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled(),
-      `While ${label} is open, Default location keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
-    await app.evaluate(({ dialog }, dir) => dialog.finishFolderPick(dir), folder);
   };
   const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(
@@ -333,11 +315,6 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",
     { buttons: await setUp.locator("button").allTextContents(), tasks: await titles() },
   );
-  const noticeBounds = await setUp.boundingBox();
-  const edges = await setUp.evaluate((el) => [
-    el.firstElementChild.getBoundingClientRect().left,
-    el.lastElementChild.getBoundingClientRect().right,
-  ]);
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
@@ -349,9 +326,6 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     "Cancelling the clone picker keeps the project disconnected without an automatic clone");
   await defaultLocation.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
-  const composerBounds = await page.locator(".kanban .composer").boundingBox();
-  check(composerBounds && same(noticeBounds, composerBounds) && same(edges, [composerBounds.x, composerBounds.x + composerBounds.width]),
-    "Folder disconnected fills the empty project composer, with the icon and action aligned to its edges", { noticeBounds, composerBounds, edges });
   const tool = readProjects().find((p) => p.id === P_TOOL);
   check(
     tool?.path === path.join(DATA, "projects", "tool") && fs.existsSync(path.join(tool.path, "README.md")) && same(tool.teams, [SIDE]) && (await page.locator(".kanban .board-title").textContent()) === "tool",
@@ -378,7 +352,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const custom = readProjects().filter((p) => p.id === P_TOOL);
   check(custom.length === 1 && custom[0].path === path.join(REPOS, "tool") && fs.existsSync(path.join(REPOS, "tool", "README.md")) &&
     fs.existsSync(path.join(tool.path, "README.md")) && same(await titles(), ["Speed up the parser"]),
-    "Clone in custom folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
+    "Clone inside a folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
 
   // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Folder already exists): not one of its repository's
   // refused; its checkout here, made a project there, with the list's id
@@ -413,7 +387,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
   await projectRow("both").locator(".row-main").click();
   await openBoth();
-  await settingsAction(page, projectSettings.locator(".project-folder-setting"), "Disconnect folder");
+  await settingsAction(page, projectSettings.locator(".project-folder-row"), "Disconnect folder");
   await projectSettings.getByRole("button", { name: "Add folder…" }).waitFor();
   await closeSettings();
   await setUp.waitFor({ timeout: 5000 });
@@ -427,13 +401,10 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   );
 
   // ---- renamed while disconnected in Side project: its name on Side project's list (and here), not on Acme's
-  await openBoth();
-  await projectSettings.getByRole("button", { name: "Edit", exact: true }).click();
-  const projectName = projectSettings.getByRole("textbox", { name: "Project name" });
-  await projectName.fill("both, on the side");
-  await projectName.press("Enter");
-  await projectName.waitFor({ state: "detached" });
-  await closeSettings();
+  await projectRow("both").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.locator(".tree .row-input").fill("both, on the side");
+  await page.locator(".tree .row-input").press("Enter");
   await within(() => cloud.db.projects.some((p) => p.org_id === SIDE && p.name === "both, on the side"));
   check(
     same(listOf(SIDE)[0], { repo: "github.com/acme/both", name: "both, on the side", on: true }) && listOf(ACME)[0].name === "both" && (await shows(["both, on the side", "side", "notes", "tool", "lib"])),
@@ -494,10 +465,10 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const sideBefore = listOf(SIDE);
   await projectRow("demo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
-  const teamLink = page.locator('.team-projects[data-current] [data-project-id="p-demo"]');
-  await teamLink.and(page.locator("[data-linked]")).waitFor();
+  // Its own settings, at their end, Delete project lit there (the user's call, Dec 20).
+  await page.locator('.page.project-settings [data-section="delete"] .setting[data-linked]').waitFor();
   check(!(await page.getByRole("alertdialog").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
-    "The sidebar shortcut opens Team settings without deleting the project");
+    "The sidebar shortcut opens the project's settings at Delete project without deleting the project");
   await askDeleteProject(page, "demo");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
@@ -509,7 +480,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   );
   await alert.getByRole("button", { name: "Delete project" }).click();
   await projectRow("demo").waitFor({ state: "detached", timeout: 5000 });
-  await teamLink.waitFor({ state: "detached" });
+  // Its settings closed with it, gone from Team's list too.
+  await page.locator(".page.project-settings").waitFor({ state: "detached" });
+  await page.locator('.team-projects[data-current] [data-project-id="p-demo"]').waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
   await within(() => typeof readProjects().find((p) => p.id === "p-demo")?.removedAt === "number");

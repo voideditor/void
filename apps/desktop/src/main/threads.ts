@@ -132,10 +132,10 @@ async function nameBotByModel(id: string, was: string, instructions: string): Pr
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
-  // Asking an existing task again keeps its status.
+  // Asked again, where its Status put it (Repeats, or Done, Backlog or Todo meanwhile): nothing moves it (the user's call, Dec 18).
   if (task) return say(task.id, r.text);
   // A task of its own: its Main agent's mode. Only the first ask (nextAt 0) is a person's message; later ones are the app's.
-  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }) };
+  const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }), ...(r.status && { status: r.status }) };
   const threadId = await createThread(input, r.nextAt !== 0);
   if ((await store.need(threadId)).mode !== "spec") replyTo(threadId);
   stateChanged();
@@ -269,8 +269,10 @@ async function dropUnusedBranch(thread: Thread): Promise<void> {
 }
 
 /**
- * Older unstarted tasks get their own worktree when started in a repository. Start session clears the
- * saved status. Sending a message directly keeps it.
+ * A backlog task, started (a message sent to it, or its Status moved to In progress): in a worktree of its own (in a
+ * repository), a task as any. Sent to, it stays where its Status put it (Backlog or Todo, shelved there at work, or Done or
+ * Canceled; the user's call, Dec 18: "running it doesnt automatically bring it to in progress"); its Status moved to In
+ * progress (`to`), in progress. One started already: only moved, if it's to be.
  */
 async function start(threadId: string, to?: "in_progress") {
   const thread = await store.need(threadId);
@@ -332,7 +334,7 @@ export const threadHandlers = {
     await saving;
     return { state: await loadState(), threadId: id };
   },
-  // Sending another message preserves the saved task status.
+  // Written to, a task stays where its Status put it: only the user moves one (the user's call, Dec 18).
   sendMessage: async (...args) => {
     const prepared = await prepare(args);
     const { withFiles } = await send(prepared);
@@ -368,7 +370,7 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
-  // Start session uses the existing status API to run a saved task and clear its old state.
+  // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
     const { unassigned } = await store.need(threadId);
     if (status === "in_progress" && unassigned) return start(threadId, status);
@@ -490,11 +492,12 @@ export const threadHandlers = {
     });
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
-  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast }) => {
+  addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
     if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
     // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's).
     const settings = model ? { model, ...(effort && { effort }), ...(fast && { fast: true as const }) } : {};
-    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings });
+    // Its Priority picked in the box (a task's; its row's ⋯ changes it after).
+    const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...settings, ...(priority && { priority }) });
     // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
     // renamed meanwhile.
     if (bot && !name.trim()) void nameBotByModel(bot.id, bot.name, bot.instructions);

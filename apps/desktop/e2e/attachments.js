@@ -99,6 +99,10 @@ const MORE = onDisk(path.join(HOME, DEEP.slice(2), "more.md"), "# More\n");
 const PLAN = { name: "plan.md", type: "", text: "# Plan\n" };
 const BINARY = { name: "data.bin", type: "application/octet-stream", bytes: [0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe] };
 const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
+// Picked with a chat's + (its file chooser), from the test's own folder: a text file, and one that can't be sent.
+const PICKED = path.join(WORK, "picked");
+const LIST = onDisk(path.join(PICKED, "list.txt"), "milk, eggs, flour\n").disk;
+const JUNK = onDisk(path.join(PICKED, "junk.bin"), Buffer.from(BINARY.bytes)).disk;
 
 function launch() {
   return electron.launch({
@@ -114,6 +118,9 @@ function launch() {
 (async () => {
   let app = await launch();
   let page = await app.firstWindow();
+  // No file's picked from the computer: a chat's + opens no file dialog (a check that picks some listens for the chooser
+  // itself, setFiles), as e2e/lib/world.js has it.
+  page.on("filechooser", () => {});
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
@@ -494,6 +501,7 @@ function launch() {
   );
   app = await launch();
   page = await app.firstWindow();
+  page.on("filechooser", () => {});
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
@@ -503,6 +511,137 @@ function launch() {
   check(kept.src === SHOT_URL && kept.loaded, "kept: its original deleted and the app started again, the image's still in the chat, whole", { loaded: kept.loaded, same: kept.src === SHOT_URL });
   const keptDeep = await words(`${sentRow} .file-card[data-name="more.md"]`);
   check(keptDeep.words === `more.md\n${DEEP}`, "kept: the app started again, a file's card still says where it came from", keptDeep);
+
+  // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
+  // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
+  // edge as Send's is from its right (22), level with Send's, the words 6 after it. Files picked with it go as dropped ones
+  // do: one that can't be sent turned away, the drop's words saying why, no card; a text file, its card, sent with the message.
+  /**
+   * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
+   * the two level; the words, and the drawn hint if there is one, after it; and whether it's on the words' line.
+   */
+  const plusIn = (root) =>
+    page.evaluate((root) => {
+      const box = document.querySelector(`${root} .composer-box`);
+      const add = box.querySelector(".composer-add");
+      const typed = box.querySelector(":scope > textarea");
+      const send = box.querySelector(".composer-actions .send");
+      const hint = box.querySelector(".composer-hint");
+      const [b, a, w, s] = [box, add, typed, send].map((el) => el.getBoundingClientRect());
+      const tenth = (n) => Math.round(n * 10) / 10;
+      const middle = a.top + a.height / 2;
+      return {
+        placeholder: typed.placeholder,
+        label: add.getAttribute("aria-label"),
+        icon: !!add.querySelector("svg.lucide-plus"),
+        before: !!(add.compareDocumentPosition(typed) & Node.DOCUMENT_POSITION_FOLLOWING),
+        in: tenth(a.left + a.width / 2 - b.left),
+        sendIn: tenth(b.right - (s.left + s.width / 2)),
+        level: tenth(middle - (s.top + s.height / 2)),
+        after: tenth(w.left - a.right),
+        wordsIn: tenth(w.left - b.left),
+        under: a.top >= w.bottom - 1,
+        value: typed.value,
+        hintAfter: hint ? tenth(hint.getBoundingClientRect().left - a.right) : null,
+        onLine: middle >= w.top && middle <= w.bottom,
+      };
+    }, root);
+  /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after it (its +'s room to them the same as to the box's edge: the user's call, Dec 20). */
+  const placedWell = (p) => p.label === "Add file or folder" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
+  const plus = page.locator(".thread .composer .composer-add");
+  await plus.waitFor({ timeout: 5000 });
+  const placed = await plusIn(".thread");
+  check(
+    placed.placeholder === "Reply" && placedWell(placed),
+    "chat: its box (Reply) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
+    placed,
+  );
+  // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
+  // picker immediatel open"): files or photos; on a Mac, a screenshot too.
+  await plus.click();
+  await page.getByRole("menu").waitFor();
+  // Each item's words, not its keys (⌘U, drawn beside them).
+  const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  check(same(offered.map((t) => t.trim()), process.platform === "darwin" ? ["Add file or folder", "Take a screenshot"] : ["Add file", "Add folder"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), and on a Mac a screenshot, and on a Mac a screenshot", offered);
+  await page.mouse.move(0, 0);
+  // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
+  // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole
+  // width (16 in, as the board's), its + and Send a row of their own under them, the + at the bottom left; one line again,
+  // the + before them.
+  const typing = page.locator(".thread .composer textarea");
+  await typing.click();
+  await page.keyboard.type("first");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("second");
+  const chatStacked = await plusIn(".thread");
+  await typing.fill("");
+  const chatOneLine = await plusIn(".thread");
+  check(
+    chatStacked.value === "first\nsecond" && near(chatStacked.wordsIn, 16, 0.5) && chatStacked.under && near(chatStacked.in, 22, 0.5) && near(chatStacked.sendIn, 22, 0.5) && near(chatStacked.level, 0, 0.5) && placedWell(chatOneLine),
+    "chat: more than a line (Shift+↩), its words the box's whole width and its + and Send a row under them, as the board's box; one line again, the + before the words",
+    { chatStacked, chatOneLine },
+  );
+  /** Files picked with a box's + (`button`), as the system's file chooser gives them. */
+  // Picked with the system's picker (main/pickAttachments.ts, AttachMenu): its dialog answering with `files`.
+  const pickWith = async (button, ...files) => {
+    await app.evaluate(({ dialog }, picked) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: picked });
+    }, files);
+    await button.click();
+    const item = page.getByRole("menuitem", { name: process.platform === "darwin" ? "Add file or folder" : "Add file", exact: true });
+    await item.waitFor();
+    await item.click();
+  };
+  const pick = (...files) => pickWith(plus, ...files);
+  /** The error popups open: each's title and words. */
+  const openPopups = () =>
+    page.locator('.error-popup[data-state="open"]').evaluateAll((els) => els.map((el) => ({ title: el.querySelector(".error-popup-title")?.textContent ?? null, message: el.querySelector(".error-popup-message")?.textContent ?? null })));
+  await pick(JUNK);
+  let turnedAway = [];
+  for (let i = 0; i < 30 && !turnedAway.some((p) => p.message === TURNED_AWAY); i++) {
+    await sleep(100);
+    turnedAway = await openPopups();
+  }
+  check(
+    turnedAway.some((p) => p.message === TURNED_AWAY) && same(await cards(".thread .composer-files", 0), []),
+    "chat: a file that can't be sent, picked with the +: turned away, the drop's words saying why, and no card",
+    { turnedAway, cards: await cards(".thread .composer-files", 0) },
+  );
+  await pick(LIST);
+  check(same(await cards(".thread .composer-files", 1), ["list.txt"]), "chat: a text file picked with the +: its card in the box, as a dropped one's", await cards(".thread .composer-files", 1));
+  await page.locator(".thread .composer textarea").fill("With the list");
+  await page.locator(".thread .composer textarea").press("Enter");
+  // Sent, and replied to: the chat's last message the user sent is it, a reply after it.
+  for (let i = 0; i < 150; i++) {
+    const messages = savedChats(DATA).find((t) => t.id === chatId())?.messages ?? [];
+    const at = messages.findLastIndex((m) => m.role === "user");
+    if (messages[at]?.text === "With the list" && messages.slice(at + 1).some((m) => m.role === "assistant")) break;
+    await sleep(100);
+  }
+  await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 }).catch(() => {});
+  check(
+    same(await cards(sentRow, 1), ["list.txt"]) && same(savedFrom(), [["list.txt", PICKED]]) && same(await cards(".thread .composer-files", 0), []),
+    "chat: a picked file is sent with the message: its card over it, saved with where it came from; the box empty again",
+    { shown: await cards(sentRow, 1), saved: savedFrom(), box: await cards(".thread .composer-files", 0) },
+  );
+
+  // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also
+  // projectboard"): folded, before its words on their line, placed as a chat's is (its middle 22 in, Send's 22 in from the
+  // right, level with it, the hint and words 6 after it); a text file picked with it, its card in the task box.
+  await page.locator(".page-title .crumb").first().click();
+  const boardPlus = page.locator(".kanban .new-chat .composer .composer-add");
+  await boardPlus.waitFor({ timeout: 5000 });
+  const boardPlaced = await plusIn(".kanban .new-chat");
+  const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
+  check(
+    folded && placedWell(boardPlaced) && boardPlaced.onLine,
+    "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 6 after it",
+    { folded, boardPlaced },
+  );
+  await pickWith(boardPlus, LIST);
+  check(same(await cards(".kanban .new-chat .composer-files", 1), ["list.txt"]), "board: a text file picked with its +: its card in the task box", await cards(".kanban .new-chat .composer-files", 1));
 
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);

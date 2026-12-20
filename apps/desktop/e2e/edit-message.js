@@ -158,9 +158,17 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   });
   const pencils = await shown().locator(".message-edit").count();
   check(unpointed === "0" && pointed && same(placed, { under: 4, right: 0, copy: 4, middles: 0, size: [24, 24] }) && pencils === 3, "a pencil under each message, 4 down, at its very right, Copy 4 before it, their middles on one line, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
-  // As wide as its words, but never narrower than 160 (a short one's no sliver over its row).
-  const widths = await shown().locator(".messages-inner > .user-message .message-row > .message").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
-  check(widths.length === 3 && widths.every((w) => w >= 160), "each message at least 160 wide, however few its words", widths);
+  // As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"): its
+  // words' own width and its padding, nothing more.
+  const fits = await shown().locator(".messages-inner > .user-message .message-row > .message").evaluateAll((els) =>
+    els.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.querySelector(".message-text"));
+      const s = getComputedStyle(el);
+      return Math.round(el.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - range.getBoundingClientRect().width);
+    }),
+  );
+  check(fits.length === 3 && fits.every((spare) => spare >= 0 && spare <= 1), "each message as wide as its words, however few", fits);
   // What's under it, from the bubble's foot to its row's: as it was while it's edited (nothing under it moves).
   const below = (where) => where.evaluate((el) => Math.round(el.querySelector(".message-row").getBoundingClientRect().bottom - el.querySelector(".message-row > .message").getBoundingClientRect().bottom));
   const belowShown = await below(bubble("Second"));

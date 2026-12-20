@@ -33,7 +33,8 @@ export const list = (): Promise<RepoReviewer[]> => file.read();
  * Saved, named (else by its instructions' first line, till the model names it: threads.ts), as one that runs here: the
  * cloud's off for now. Its instructions as typed, its page's message (A bot). Those saved, as saved.
  */
-export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions" | "model" | "effort" | "fast">[]): Promise<RepoReviewer[]> {
+export async function add(...given: Pick<RepoReviewer, "projectId" | "name" | "instructions" | "model" | "effort" | "fast" | "priority">[]): Promise<RepoReviewer[]> {
+  if (given.some((r) => r.priority !== undefined && !PRIORITIES.includes(r.priority))) throw new Error("That's no priority.");
   const added = given.map((r): RepoReviewer => ({ ...r, id: randomUUID(), name: r.name.trim() || (r.instructions.split("\n")[0] ?? "").slice(0, 60), runs: { kind: "local" } }));
   await file.change((all) => [...all, ...added]);
   return added;

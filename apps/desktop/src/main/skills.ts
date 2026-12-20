@@ -1,75 +1,150 @@
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { shell } from "electron";
 import path from "node:path";
-import type { Skill, SkillId } from "../shared/types";
+import { skillName } from "../shared/skillName";
+import type { MemoryScope, ProjectSkill, SkillDraft } from "../shared/types";
+import { ok } from "./account";
+import { cloudSession } from "./cloud";
+import type { SkillRow } from "./cloudRows";
+import type { Session } from "./cloudSync";
 import { store } from "./data";
+import { asFileName, syncFolder, unique } from "./folderSync";
 import type { Handlers } from "./ipc";
+import { oneAtATime } from "./layout";
+import { rowOf } from "./teamProjects";
 
-/** What an agent follows as it ships a task's work (agent/shipping.ts), for a button, and before it starts on a task. */
-const BUILT_IN = [
-  {
-    id: "push",
-    name: "Push",
-    description: "A Main agent follows this to push its task's work.",
-    content: "Commit anything that isn't committed yet, then push this branch to origin with git (its own sign-in: no gh).\n",
-  },
-  {
-    id: "create-pr",
-    name: "Create PR",
-    description: "A Main agent follows this to open its task's pull request.",
-    content: "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n",
-  },
-  {
-    id: "merge-pr",
-    name: "Merge PR",
-    description: "A Main agent follows this to merge its task's pull request.",
-    content: "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.\n",
-  },
-  {
-    id: "merge-worktrees",
-    name: "Merge branches",
-    description: "Merge branches sends this to a task's chat, with {branch} as the task's branch and {base} as the branch its pull request goes into.",
-    content:
-      "for each branch you manage, merge all the PRs into the {branch} branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
-      "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the {branch} branch into {base}.\n",
-  },
-  {
-    id: "check-overlap",
-    name: "Check for overlap",
-    description: "Before an agent first changes anything for a task in a repository on GitHub, it follows this, with {repo} as the repository; only while you're in a team.",
-    content:
-      "Before you first change anything for a task (not when you're only answering a question), check that no teammate is already on it: list_chats with who others, kind task and project {repo}, and if their titles and what each was asked don't settle it, search_chats for the task's key words with who others. A scan, not a report: a call or two. " +
-      "If a teammate is working on the same thing, stop before changing anything and ask the user with ask_user_options whether to go ahead anyway, saying who, their task, and where it stands (its status, and how long ago). " +
-      "If theirs is only related, say so in a line, then go on. If nothing overlaps, say nothing about it.\n",
-  },
-] satisfies Omit<Skill, "custom">[];
+/**
+ * A team project's skills (docs/design.md, Skills): how to do something in it (review its UI, say), which every agent of the
+ * project gets (the user's call, Dec 19: "skills canonically are a list of files that every agent gets by default that
+ * instruct it on how to do things like ui review"), kept on the team's server as its memories are ("we need skills to be
+ * cloud based like memories"), but every member's to read and change. A copy's kept here, synced, a folder for each with
+ * its SKILL.md, as Claude Code keeps them.
+ */
+export interface SkillProject {
+  session: Session;
+  team: string;
+  id: string;
+}
 
-/** Each as built in unless the user changed it in Settings: theirs is kept as a Markdown file, skills/<id>.md. */
-const fileOf = (id: SkillId) => path.join(store.dir, "skills", `${id}.md`);
+const SCOPE_CHANGED = "Connect to the team that owns this project to use its skills.";
+const NOT_KEPT = "Your team’s server doesn’t keep skills yet: it needs supabase/migrations’ project_skills applied.";
+const CONFLICT = "Someone changed or deleted this skill meanwhile. It’s shown as it is now.";
+/** How long a read's good for: a teammate's change shows in at most this, and at once in Settings, read as it's shown. */
+const MAX_AGE = 30_000;
 
-const list = (): Promise<Skill[]> =>
-  Promise.all(
-    BUILT_IN.map(async (skill) => {
-      const custom = await readFile(fileOf(skill.id), "utf8").catch(() => null);
-      return { ...skill, content: custom ?? skill.content, custom: custom !== null };
-    }),
-  );
+function check({ session, team }: SkillProject): void {
+  if (session !== cloudSession() || session.current !== team || !session.teams.some((t) => t.id === team)) throw new Error(SCOPE_CHANGED);
+}
 
-/** A skill's words, as the user has them. */
-export const skillText = async (id: SkillId): Promise<string> => (await list()).find((skill) => skill.id === id)?.content ?? "";
+/** The shared project for a checkout or its sidebar entry on the team (never made by a read). */
+export async function skillProject({ projectId, userId, teamId }: MemoryScope): Promise<SkillProject> {
+  const session = cloudSession();
+  if (!session || session.me.id !== userId || session.current !== teamId) throw new Error(SCOPE_CHANGED);
+  const { row } = await rowOf(teamId, projectId);
+  if (!row) throw new Error("Skills are kept for projects on your team’s list with a GitHub repository.");
+  const project = { session, team: teamId, id: row.id };
+  check(project);
+  return project;
+}
 
-async function reset(id: SkillId): Promise<Skill[]> {
-  await rm(fileOf(id), { force: true });
-  return list();
+/** A Supabase answer's data: the table not there yet, or a name taken, said so. */
+function got<T>(result: Parameters<typeof ok<T>>[0]): T {
+  const code = result.error?.code;
+  if (code === "PGRST205" || code === "42P01") throw new Error(NOT_KEPT);
+  if (code === "23505") throw new Error("This project has a skill with that name already.");
+  return ok(result);
+}
+
+async function namesOf({ session, team }: SkillProject, rows: SkillRow[]): Promise<Map<string, string>> {
+  const people = new Map([[session.me.id, session.me.name]]);
+  if (rows.every((row) => !row.updated_by || people.has(row.updated_by))) return people;
+  for (const member of ok(await session.client.rpc("org_members_of", { org: team }))) people.set(member.user_id, member.display_name || member.github_login || "Teammate");
+  return people;
+}
+
+async function load(project: SkillProject): Promise<ProjectSkill[]> {
+  const { session, team, id } = project;
+  const rows = got(await session.client.from("skills").select("*").eq("project_id", id).eq("org_id", team).order("name"));
+  const people = await namesOf(project, rows);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    content: row.content,
+    version: row.version,
+    updatedBy: (row.updated_by && people.get(row.updated_by)) || "Former member",
+    updatedAt: Date.parse(row.updated_at),
+  }));
+}
+
+/** Only resolved account, org and project ids form its path. */
+function folderOf({ session, team, id }: SkillProject): string {
+  const parts = [session.me.id, team, id];
+  if (parts.some((key) => !/^[a-zA-Z0-9-]+$/.test(key))) throw new Error("Invalid skills folder.");
+  return path.join(store.dir, "skills", ...parts);
+}
+
+const README = "Project skills · Synced by Void. A folder for each, its SKILL.md as Claude Code keeps them: change them in Project settings › Skills. Local edits are overwritten.\n";
+
+function filesOf(skills: ProjectSkill[]): Map<string, string> {
+  const files = new Map([["README.md", README]]);
+  const taken = new Set(["readme.md"]);
+  for (const { name, description, content } of skills) {
+    files.set(path.join(unique(asFileName(name, "skill"), taken), "SKILL.md"), `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n${content}\n`);
+  }
+  return files;
+}
+
+const cache = new Map<string, { at: number; reading: Promise<ProjectSkill[]> }>();
+const disk = oneAtATime();
+const keyOf = ({ session, team, id }: SkillProject) => [session.me.id, team, id].join("/");
+
+/** Its skills, read again once a read's older than MAX_AGE (or `fresh`), its folder synced with each read. */
+export async function cachedSkills(project: SkillProject, fresh = false): Promise<ProjectSkill[]> {
+  check(project);
+  const key = keyOf(project);
+  const entry = cache.get(key);
+  if (!fresh && entry && Date.now() - entry.at < MAX_AGE) return entry.reading;
+  const reading = load(project).then(async (skills) => {
+    await disk(() => syncFolder(folderOf(project), filesOf(skills)));
+    return skills;
+  });
+  cache.set(key, { at: Date.now(), reading });
+  reading.catch(() => cache.get(key)?.reading === reading && cache.delete(key));
+  const skills = await reading;
+  check(project);
+  return skills;
+}
+
+/** One saved: made (`id` null), or changed from `version` (none saved if a teammate's changed it since). */
+async function saveSkill(project: SkillProject, draft: SkillDraft, id: string | null, version: number | null): Promise<ProjectSkill[]> {
+  check(project);
+  const name = skillName(draft.name);
+  if (!name) throw new Error("A skill’s name needs a letter or a digit.");
+  const fields = { name, description: draft.description.replace(/\s+/g, " ").trim().slice(0, 1024), content: draft.content.trim().slice(0, 20000) };
+  const { session, team, id: projectId } = project;
+  const table = session.client.from("skills");
+  const write = id === null ? table.insert({ ...fields, org_id: team, project_id: projectId }) : table.update(fields).eq("id", id).eq("project_id", projectId).eq("org_id", team).eq("version", version ?? -1);
+  const saved = got(await write.select("id"));
+  cache.delete(keyOf(project));
+  if (saved.length !== 1) throw new Error(CONFLICT);
+  return cachedSkills(project, true);
+}
+
+async function deleteSkill(project: SkillProject, id: string): Promise<ProjectSkill[]> {
+  check(project);
+  got(await project.session.client.from("skills").delete().eq("id", id).eq("project_id", project.id).eq("org_id", project.team));
+  cache.delete(keyOf(project));
+  return cachedSkills(project, true);
 }
 
 export const skillHandlers = {
-  skills: list,
-  // The built-in one again if it's the same.
-  saveSkill: async (id, content) => {
-    if (content.trim() === BUILT_IN.find((skill) => skill.id === id)?.content.trim()) return reset(id);
-    await mkdir(path.dirname(fileOf(id)), { recursive: true });
-    await writeFile(fileOf(id), content.endsWith("\n") ? content : `${content}\n`);
-    return list();
+  projectSkills: async (scope) => cachedSkills(await skillProject(scope), true),
+  saveProjectSkill: async (scope, draft, id, version) => saveSkill(await skillProject(scope), draft, id, version),
+  deleteProjectSkill: async (scope, id) => deleteSkill(await skillProject(scope), id),
+  viewSkills: async (scope) => {
+    const project = await skillProject(scope);
+    await cachedSkills(project, true);
+    const error = await shell.openPath(folderOf(project));
+    if (error) throw new Error(error);
   },
-  resetSkill: reset,
 } satisfies Partial<Handlers>;

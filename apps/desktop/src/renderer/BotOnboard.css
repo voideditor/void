@@ -14,9 +14,15 @@
   left: round(50%, 1px);
   z-index: 51;
   display: grid;
+  /*
+   * Its words, its picture, its Next: one height for all three pages, its last's (the tallest), so its Next is in one place
+   * on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same vertical place on page 1 and 2
+   * and 3"); the room left on the first two its picture's, drawn bigger to fill it, not left empty ("instead of having a
+   * ton of whitespace ... make ur animation thing bigger instead").
+   */
   grid-template-rows: auto minmax(160px, 1fr) auto;
   width: min(640px, calc(100vw - 48px));
-  max-height: min(620px, calc(100vh - 48px));
+  height: min(462px, calc(100vh - 48px));
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -28,7 +34,7 @@
   -webkit-app-region: no-drag;
 }
 
-/* Its last page, choices and no picture: as tall as they are. */
+/* Its last page, choices and no picture: its words filling what's over its Next. */
 .onboard[data-page="2"] {
   grid-template-rows: minmax(0, 1fr) auto;
 }
@@ -609,6 +615,8 @@
 
 /* Its way on, centered: Back, then Next (and, last, Start), 220 wide. */
 .onboard-nav {
+  /* The last row, whatever comes before it. */
+  grid-row: -2 / -1;
   display: flex;
   align-items: center;
   justify-content: center;

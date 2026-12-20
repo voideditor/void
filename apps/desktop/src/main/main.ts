@@ -18,6 +18,7 @@ import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { memoryHandlers } from "./memories";
+import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
@@ -35,8 +36,8 @@ import { reviewRunHandlers } from "./reviewRuns";
 import { reviewHandlers } from "./reviews";
 import { stopLeftovers } from "./runaway";
 import { saveImage } from "./saveImage";
+import { takeScreenshot } from "./screenshot";
 import { handleShortcuts } from "./shortcuts";
-import { skillHandlers } from "./skills";
 import { liveProject, stateChanged } from "./state";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
@@ -153,6 +154,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
     ...billingHandlers,
     ...memoryHandlers,
+    ...skillHandlers,
     ...dictationHandlers,
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),
@@ -171,9 +173,9 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...reviewRunHandlers,
     ...prReviewHandlers,
     ...(await caffeinateHandlers()),
-    ...skillHandlers,
     pickAttachments,
     saveImage,
+    takeScreenshot,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
     taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {

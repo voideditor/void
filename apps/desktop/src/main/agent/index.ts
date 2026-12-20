@@ -10,6 +10,7 @@ import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
+import { skillLines, skillTools } from "./skills";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
@@ -25,10 +26,15 @@ export { modelChoices } from "./models";
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
-/** What names a task on a board, by what it asks. */
-export const NAMING = "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, no quotes, no period at its end.";
-/** What names a review bot, by what it checks: as a task's name, its words (the user's call, Dec 18). */
-export const BOT_NAMING = "You name a review bot on a software project by what it checks. Reply with only its name: two to six plain words, no quotes, no period at its end.";
+/** What names a task on a board, by what it asks: in sentence case (the user's call, Dec 19: "sessions should be sentence case too"). */
+export const NAMING =
+  "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, in sentence case (only its first word capitalized, unless a word is always written so, as React or UI are), no quotes, no period at its end.";
+/**
+ * What names a review bot, by what it checks (the user's call, Dec 18): a word or two, in sentence case (the user's call,
+ * Dec 19: "bot names should be 1 or 2 words like UI check; no All Cap Titles, it should be Sentence caps").
+ */
+export const BOT_NAMING =
+  "You name a review bot on a software project by what it checks. Reply with only its name: one or two plain words, in sentence case (only its first word capitalized, unless a word is always written so, as UI or GitHub are), as UI check or Code quality are. No quotes, no period at its end.";
 
 /**
  * Everything a reply can use (docs/design.md, Agents): a background agent's all but starting agents and talking to the user
@@ -38,7 +44,7 @@ export const BOT_NAMING = "You name a review bot on a software project by what i
 export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = { ...listTool(ctx, store), ...((ctx.parent !== null || ctx.branch) && childTools(ctx, store)) };
-  const history = { ...historyTools(ctx, store), ...memoryTools(ctx) };
+  const history = { ...historyTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
@@ -66,7 +72,7 @@ export async function instructionsIn(worktree: string): Promise<string | null> {
 }
 
 export function systemPrompt(ctx: PromptContext): string {
-  if (ctx.review) return [...(ctx.instructions ? [ctx.instructions] : []), ...reviewerPrompt(ctx.review)].join("\n\n");
+  if (ctx.review) return [...(ctx.instructions ? [ctx.instructions] : []), ...reviewerPrompt(ctx.review), ...skillLines(ctx)].join("\n\n");
   const background = ctx.background !== null;
   return [
     ...(ctx.background ? backgroundLines(ctx.background) : []),
@@ -74,6 +80,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(background ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, background) : []),
     ...memoryLines(ctx),
+    ...skillLines(ctx),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");

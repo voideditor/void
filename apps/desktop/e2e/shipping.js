@@ -16,6 +16,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "shipping");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -164,7 +165,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   const rows = () =>
     projectSettings.locator(".setting").evaluateAll(
       (all, names) => all.flatMap((r) => {
-        const label = r.querySelector(".setting-label");
+        const label = r.querySelector(".setting-name");
         const button = r.querySelector("button.pill");
         if (!names.includes(label?.textContent) || !button?.checkVisibility({ opacityProperty: true })) return [];
         return [{
@@ -323,7 +324,7 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
     return !now.replying.includes(ROOT) && chat(ROOT).messages.at(-1).role === "assistant";
   }, 30000);
   const yes = callOf(ROOT, "propose_push")?.output;
-  check(yes?.approved === true && /said yes/.test(yes.note ?? "") && /push this branch/i.test(yes.how ?? ""), "Push: its yes, with how to push (the Push skill)", yes);
+  check(yes?.approved === true && /said yes/.test(yes.note ?? "") && /push this branch/i.test(yes.how ?? ""), "Push: its yes, with how to push (its internal prompt)", yes);
   check(approvals === 0 && onOrigin("notes") === git(TASK, "rev-parse", "HEAD"), "its push then ran without asking to allow it, the branch on origin", { approvals, origin: onOrigin("notes"), bash: callOf(ROOT, "bash") });
 
   check(!onOrigin("other") && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "the card excludes other branches and another push in the same turn", callOf(ROOT, "bash"));
@@ -422,21 +423,22 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await until(async () => !(await replying(ROOT)));
   check(gitHubCommands().length === 2 && JSON.stringify(gitHubCommands()[1]) === JSON.stringify(["pr", "merge", "11", "--squash"]) && /propose_push/.test(callOf(ROOT, "bash")?.error ?? ""), "only the approved PR was merged, no push left on its card", gitHubCommands());
 
-  // The agent cannot set the task's status. A follow-up preserves a previously saved Done state.
+  // ---- where its task is on the board, the user's alone (the user's call, Dec 18): its agent has no tool to move it;
+  // marked Done by its row's status button (the user's call, Dec 19), the user's next message leaves it in Done
   await turn(ROOT, "/tools");
   const offered = chat(ROOT).messages.at(-1).text.split(" ");
   check(offered.includes("propose_create_pr") && !offered.includes("set_task_status"), "its agent has no tool to move its task on the board", offered);
-  await page.evaluate((id) => window.api.setStatus(id, "done"), ROOT);
-  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
-  check(typeof chat(ROOT).doneAt === "number", "the task has a saved Done state", { doneAt: chat(ROOT).doneAt });
   await page.locator(".page-title .crumb").click();
-  const done = page.locator('.kanban-group[data-group="in_progress"] .task-row[data-title="Write the notes"][data-status="done"]');
-  await done.waitFor({ timeout: 8000 });
-  check((await done.locator('.task-state .state-icon[data-state="done"]').count()) === 1, "The task stays in Sessions with its Done checkmark");
-  await done.click();
+  await pickStatus(page, page.locator('.kanban .task-row[data-title="Write the notes"]'), "Done");
+  check(!!(await until(() => typeof chat(ROOT).doneAt === "number", 5000)), "marked Done by its row's status button", { doneAt: chat(ROOT).doneAt });
+  // Done, folded at first, opens as its task's added to it (the user's call, Dec 17).
+  const done = page.locator('.kanban-group[data-group="done"]');
+  const inDone = await done.locator('.task-row[data-title="Write the notes"]').waitFor({ timeout: 8000 }).then(() => true, () => false);
+  check(inDone && (await done.locator('.task-row[data-title="Write the notes"]').count()) === 1, "on the board, in Done, opened as it's added", await page.locator(".kanban .kanban-heading .label").allInnerTexts());
+  await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".messages:not([hidden]):visible").waitFor();
   await turn(ROOT, "One more thing");
-  check(typeof chat(ROOT).doneAt === "number", "a follow-up preserves the Done state", { doneAt: chat(ROOT).doneAt });
+  check(typeof chat(ROOT).doneAt === "number", "written to again: still in Done", { doneAt: chat(ROOT).doneAt });
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

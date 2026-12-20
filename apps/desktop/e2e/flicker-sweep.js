@@ -18,7 +18,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { askDeleteProject, closeSettingsAfterProject, followProjectLink } = require("./lib/projectSettings");
+const { askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "flicker-sweep");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -214,32 +214,28 @@ const RECORDER = `(() => {
   // ---- renaming rows: once the name's typed, the row shows the new one, never the old one again: a project's in the sidebar, a
   // task's on its project's Kanban, a chat in no project's on theirs
   /** Once a name's input has the focus (a frame after it shows), its text selected. */
-  const typing = () => page.waitForFunction(() => document.activeElement?.matches(".row-input, .project-settings .setting-rename") && document.activeElement.selectionEnd === document.activeElement.value.length);
+  const typing = () => page.waitForFunction(() => document.activeElement?.matches(".row-input") && document.activeElement.selectionEnd === document.activeElement.value.length);
   const renamed = async (what, label, open, name) => {
     await open();
     await typing();
     await page.keyboard.type(name);
     const log = await watch(
       () => ({
-        input: !!document.querySelector(".project-settings .setting-rename, .kanban .row-input"),
+        input: !!document.querySelector(".tree .row-input, .kanban .row-input"),
         labels: [...document.querySelectorAll(".tree .row .label, .kanban .task-row .label")].map((l) => l.textContent),
       }),
       async () => {
         await page.keyboard.press("Enter");
-        await page.locator(".project-settings .setting-rename, .kanban .row-input").waitFor({ state: "detached", timeout: 15000 });
+        await page.locator(".tree .row-input, .kanban .row-input").waitFor({ state: "detached", timeout: 15000 });
       },
     );
     const after = values(log).filter((v) => !v.input);
     check(after.length > 0 && after.every((v) => v.labels.includes(name) && !v.labels.includes(label)), `${what}: the row's old name doesn't show again`, values(log));
   };
-  await renamed("a project renamed in Settings", "demo", async () => {
+  await renamed("a project renamed", "demo", async () => {
     await more(row("demo"));
-    await menuItem("Project settings").click();
-    const project = await followProjectLink(page, "demo");
-    await project.getByRole("button", { name: "Edit", exact: true }).click();
+    await menuItem("Rename").click();
   }, "demo2");
-  await page.locator(".page.project-settings .page-back").click();
-  await closeSettingsAfterProject(page);
   await kanban("demo2");
   await renamed("a task renamed, on its project's Kanban: its chat, as its row's named", "Other work", async () => {
     await more(taskRow("Other work"));

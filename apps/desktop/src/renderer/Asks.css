@@ -176,7 +176,7 @@
   user-select: text;
 }
 
-/* In Chat view, over its input box, in its column (6 over it, as Running is). */
+/* In Chat view, 6 above the input box, in its column. */
 .asks-dock {
   flex: none;
   padding: 0 32px 6px;

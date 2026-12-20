@@ -15,22 +15,19 @@ function runningWords(work: WorkItem[]): string {
 }
 
 /**
- * What a chat has running beside its reply (docs/design.md, Running), over its input box, in Chat view and Spec
- * view alike: a line saying how many of each, which opens the side column's Background tab (its cards, with Stop). A task's agents
- * aren't counted: each is a session of its own, in its tab. Nothing running, nothing.
+ * The last line of the chat or spec (docs/design.md, Running): how many background agents and commands
+ * are running. Opens the side column's Background tab. A task's agents have their own tabs and aren't counted.
  */
 export function Running({ work, onOpen }: { work: WorkItem[]; onOpen: () => void }) {
   const going = work.filter((w) => w.background && w.endedAt === null);
   if (going.length === 0) return null;
   return (
     <div className="running">
-      <div className="running-in">
-        <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
-          <LoaderCircle size={13} className="spin" />
-          <span className="tool-call-title">{runningWords(going)}</span>
-          <ArrowUpRight size={12} className="tool-call-chevron" />
-        </button>
-      </div>
+      <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
+        <LoaderCircle size={13} className="spin" />
+        <span className="tool-call-title">{runningWords(going)}</span>
+        <ArrowUpRight size={12} className="tool-call-chevron" />
+      </button>
     </div>
   );
 }

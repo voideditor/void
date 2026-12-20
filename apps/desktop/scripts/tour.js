@@ -545,7 +545,7 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
-  // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
+  // What's running, at the end of the chat (Running): a background command and a background agent, one line; clicked, the side
   // column's Background tab (Background and Bots, the task's reviews in Bots); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {

@@ -1073,10 +1073,7 @@ svg {
   pointer-events: auto;
 }
 
-/*
- * A chat's (ThreadView): no room taken, just over all that's over its input box (what's running, messages
- * waiting), so its suggestion floats 8 over the top of them, never on them.
- */
+/* In a chat (ThreadView), the suggestion floats 8 above the input box or any docked requests, taking no room. */
 .thread-suggestion {
   position: relative;
   /* Over what's under it: its button, sat on the input box as its tab, covers the box's top line. */

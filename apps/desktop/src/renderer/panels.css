@@ -579,25 +579,6 @@
 }
 
 /*
- * What a chat has running (docs/design.md, Running), over its input box as its plan is, in its column: a line saying how many
- * of each, which opens the column's Background tab.
- */
-.running {
-  flex: none;
-  padding: 0 32px 6px;
-}
-
-.running-in {
-  display: flex;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.side-body .running {
-  padding-inline: var(--inset);
-}
-
-/*
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
  * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
  * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading, as a board's is (the user's

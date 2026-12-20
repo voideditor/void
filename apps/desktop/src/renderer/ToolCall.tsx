@@ -336,7 +336,7 @@ function CallLine({ part, pictures, waiting }: CallRow) {
   );
 }
 
-/** A command, as its line and its row over the input box show it: a short preview of it, on one line. */
+/** A command, as its line in the chat and its row in the Background tab show it: a short preview on one line. */
 export const commandPreview = (command: string) => command.replace(/\s+/g, " ").trim();
 
 /**

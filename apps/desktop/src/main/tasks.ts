@@ -14,8 +14,8 @@ export function clip(text: string, max = 30_000): string {
 
 /**
  * A command that works on for a chat after the tool that started it returns (bash's run_in_background, a preview's server), as
- * Claude Code has it. The chat shows its agent's own (AppState.work): over its input box while they go, each in its Background tab
- * (docs/design.md, Running; A run). Background agents are chats of their own (agent/agents.ts), not these.
+ * Claude Code has it. The chat counts its agent's running commands (AppState.work) at the end of its messages and lists each
+ * in its Background tab (docs/design.md, Running; A run). Background agents are chats of their own (agent/agents.ts), not these.
  */
 interface Task {
   threadId: string;
@@ -216,7 +216,7 @@ export function workLog(threadId: string, id: string): WorkLog | null {
   return { item: itemOf(id, task, task.toolCallId), output: visibleOutput(task).slice(-200_000), log: null };
 }
 
-/** The user's Stop of a command (over the input box, or on its card), as stop_background: once it's ended, or a moment's passed. */
+/** The user's Stop of a command in the Background tab, as stop_background: once it's ended, or a moment's passed. */
 export async function stopWork(threadId: string, id: string): Promise<void> {
   const task = taskIn(id, threadId);
   task.stop();

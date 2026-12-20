@@ -115,13 +115,14 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
+  const runningLine = <Running work={work} onOpen={onOpenRunning} />;
   const editing = useChatEditing(saved, !!restore);
   return (
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id}>
           {showChat && (
-            <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}>
+            <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec} footer={runningLine}>
               <ChatLog thread={thread} messages={messages} onRun={run} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})} />
               {replying && isThinking(messages, active, spec || waiting) && <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>}
               {steers}
@@ -131,13 +132,12 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
             </ChatPane>
           )}
           {specTask && (
-            <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
+            <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec} footer={runningLine}>
               <SpecView thread={thread} messages={messages} replying={replying} requests={requests} waiting={waiting} onAnswer={onAnswer} onSend={reply} working={working} />
               {spec && pendingMessages}
             </ChatPane>
           )}
           <Suggestion resume={resume} />
-          <Running work={work} onOpen={onOpenRunning} />
           <AsksDock asks={actions} hidden={spec} />
           <div className="thread-composer">
             <InputOrArchived restore={restore}>
@@ -236,14 +236,15 @@ function ChatLog({ thread, messages, onRun, requests, plan, going, onGitHub }: C
   );
 }
 
-/** A chat's messages (`children`), scrolled by `scroll`; the files they mention, in `worktree`, linked to open; the chat (`chat`) they're in. */
-export function ChatPane({ scroll, chat = null, worktree, onOpenFile, hidden, children }: { scroll: ReturnType<typeof useChatScroll>; chat?: string | null; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; hidden?: boolean; children: ReactNode }) {
+/** The active pane's footer scrolls with its messages. A spec can keep both panes mounted, but only one shows the footer. */
+export function ChatPane({ scroll, chat = null, worktree, onOpenFile, hidden, children, footer }: { scroll: ReturnType<typeof useChatScroll>; chat?: string | null; worktree: string | null; onOpenFile: ThreadViewProps["onOpenFile"]; hidden?: boolean; children: ReactNode; footer?: ReactNode }) {
   return (
     <div className="messages" ref={scroll.scrollRef} hidden={hidden}>
       <RightClickMenus>
         <div className="messages-inner" ref={scroll.contentRef}>
           <ChatOf.Provider value={chat}>
             <FileLinks worktree={worktree} onOpen={onOpenFile}>{children}</FileLinks>
+            {!hidden && footer}
           </ChatOf.Provider>
         </div>
       </RightClickMenus>

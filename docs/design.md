@@ -869,14 +869,14 @@ Chat shows the small animated cube at the end of the conversation while waiting 
 name “Thinking” and no visible label or timer. The cube disappears when text, a tool, a question or compaction shows
 what's happening, or when the reply ends.
 
-Spec shows item status and the current reply's plan below its items. Both layouts show background agents and
-commands above the input box (Running).
+Spec shows item status and the current reply's plan below its items.
 
 ### Running — `Running`, `RunningTab`
 
-What a chat has running beside its reply, over its input box (in its column, 6 over the box), in Chat view
-and Spec mode alike: one line (a call's, `LoaderCircle` turning, `ArrowUpRight` after it) saying how many of each, "2
-background agents and 1 command running", which opens the side column's Background tab on its list. Nothing running, no line.
+In Chat and Spec, Running scrolls with the messages as the last item, after questions and any plan, with the usual
+message spacing. One line, styled like a tool call, shows the chat's counts ("2 background agents and 1 command running")
+with a spinning `LoaderCircle` before them and `ArrowUpRight` after them. Clicking the line opens the side column's
+Background tab on its list. Nothing running, no line.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
@@ -935,9 +935,9 @@ words (Push, Create PR, Merge PR: a pull request's connects GitHub first, if it 
 to reply on; "2 of 5" at its right while there's more than one step. Enter presses the main one except when sharing a key. Answered, a step goes at
 once, and the next one waiting shows. What a chat-mode reply ended waiting
 for (ask_user_text) is about "Waiting for you", its few words its line, with no field: the input box answers it, and its
-next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
-with it. This includes questions from a spec and from background agents. Approvals, secrets and proposals
-stay above the input box, below Running. In Spec mode, each message's own are under it, and those that name none (a tool call
+next message ends it. In Chat, choice and text questions appear together after the messages and scroll
+with them. This includes questions from a spec and from background agents. Approvals, secrets and proposals
+stay above the input box. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 Settled, each stays in the chat as its call's line. In Spec mode it stays among its message's followups with the answer
 under it. A failed call replaces its tool icon with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -1629,8 +1629,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   8px to the left of the bubble, vertically centered. A pending question takes priority and shows an orange dot.
   Completed items show a green check, an active item a spinning loader, and a paused item a pause icon.
   Each item's follow-ups appear directly below it in order, including notes, visuals, questions and answers.
-  They are always visible. Questions awaiting a reply sit below the related message, or at the end for a question
-  without an item. On a shared task other people can read the conversation and the items.
+  They are always visible. Questions awaiting a reply sit below the related message. Questions without an item
+  follow the last item. On a shared task other people can read the conversation and the items.
 - **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, in Chat view and Spec mode alike (an
   answer too, in Chat view: in Spec mode it's a followup; not an agent's report, a command's output, or files sent with no words), has a pencil
   under it (`Pencil` 14, a small icon button, `.message-edit`). In both layouts, Copy and Edit sit on the right.

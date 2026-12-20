@@ -1,5 +1,5 @@
-// What a chat has running (docs/design.md, Running), over its input box, and the side column's Background tab: a background
-// command and a background agent; over the input box, one line, "1 background agent and 1 command running", which opens the
+// What a chat has running (docs/design.md, Running), and the side column's Background tab: a background command and a
+// background agent; one line at the end of the chat, "1 background agent and 1 command running", which opens the
 // Background tab: Running now and Past (folded at first), a card each (its kind's icon named by a tooltip; Stop on those still
 // going), one clicked opening its page in the tab (Back, Background › its name; a command's terminal as it prints, an agent's
 // steps as they come); its line in the chat the same (an arrow where a chevron is, turning while it works); Stop on its card
@@ -89,18 +89,32 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const printed = await ran.locator(".tool-call-body").innerText().catch(() => "");
   check(printed.includes("printed-it") && printed.includes("Exit code 3"), "a command's line opens to what it printed, and its exit code", printed);
 
-  // ---- a command and a background agent, in the background: one line over the input box, how many of each
+  // ---- a command and a background agent, in the background: one line at the end of the chat, how many of each
   await ask(tool("bash", { command: "for i in $(seq 1 20); do echo tick-$i; sleep 0.2; done; sleep 60.4471", run_in_background: true }));
   const command = resultOf("bash")?.id;
   await ask(tool("start_background_agent", { title: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n") }));
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
   const recap = await strip.evaluate((s) => ({ spins: !!s.querySelector(".running-line > .spin"), arrow: !!s.querySelector(".running-line > .lucide-arrow-up-right"), rows: s.querySelectorAll(".list-item").length }));
-  check(said === "1 background agent and 1 command running" && recap.spins && recap.arrow && recap.rows === 0, "over the input box: one line, 1 background agent and 1 command running, turning, an arrow after it, no rows", { said, recap });
+  check(said === "1 background agent and 1 command running" && recap.spins && recap.arrow && recap.rows === 0, "at the end of the chat: one line, 1 background agent and 1 command running, turning, an arrow after it, no rows", { said, recap });
   // Its lines in the chat: an arrow where a chevron is, turning while it works.
   const lines = await chatPane.locator(".tool-call[data-work]").evaluateAll((all) => all.map((l) => ({ work: l.dataset.work, title: l.querySelector(".tool-call-title")?.textContent, preview: l.querySelector(".tool-call-preview")?.textContent ?? null, spins: !!l.querySelector(".spin"), arrow: !!l.querySelector(".lucide-arrow-up-right") })));
   const commandLine = lines.find((l) => l.work === command);
   check(lines.length === 2 && lines.every((l) => l.spins && l.arrow) && commandLine?.title === "Running command" && commandLine.preview?.startsWith("for i in $(seq 1 20)"), "their lines in the chat: an arrow for their page, turning while they work; the command's, Running command and a short preview of it", lines);
+
+  // A long checklist at the end of the reply: Running follows it, in the same scroll.
+  await ask(tool("todo_write", { todos: Array.from({ length: 24 }, (_, i) => ({ content: `Check item ${i + 1}`, status: "pending" })) }));
+  await chatPane.locator(".chat-plan").waitFor();
+  const scrolled = await chatPane.evaluate((pane) => {
+    const line = pane.querySelector(".messages-inner > .running:last-child .running-line");
+    if (!line) return null;
+    const bottom = pane.getBoundingClientRect().bottom;
+    pane.scrollTop = 0;
+    const away = line.getBoundingClientRect().top >= bottom;
+    pane.scrollTop = pane.scrollHeight;
+    return { away, visible: line.getBoundingClientRect().bottom <= bottom };
+  });
+  check(scrolled?.away && scrolled.visible, "Running comes last, after the checklist, and scrolls out of view with the chat", scrolled);
 
   // ---- the line clicked: the side column's Background tab, Running now, a card each, newest first, with Stop
   await strip.locator(".running-line").click();
@@ -190,7 +204,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     steps,
   );
 
-  // ---- Stop on its card: it ends; over the input box, the command alone; its page says Stopped, nothing in it turning
+  // ---- Stop on its card: it ends; at the end of the chat, the command alone; its page says Stopped, nothing in it turning
   await page.locator(".side-body .sub-bar > .crumb").click();
   await page.locator(`.side-body .running-row[data-running="work:${agent}"] button[aria-label="Stop"]`).click();
   const left = await until(async () => ((await stripSays()) === "1 command running" ? stripSays() : null), 6000);
@@ -200,7 +214,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     return text.includes("Stopped") && text;
   }, 6000);
   const stillTurning = await page.locator(".side-body .running-item .run-view .spin").count();
-  check(!!stoppedHead && stillTurning === 0 && left === "1 command running", "Stop on its card: over the input box, the command alone; its page says Stopped, nothing in it turning", { stoppedHead, stillTurning, left });
+  check(!!stoppedHead && stillTurning === 0 && left === "1 command running", "Stop on its card: at the end of the chat, the command alone; its page says Stopped, nothing in it turning", { stoppedHead, stillTurning, left });
 
   // ---- the crumb, back to the list: in Background, what goes first (the command, its Stop), then what's ended (the agent,
   // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
@@ -220,7 +234,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const ended = await cards("Background tasks");
   check(
     !!none && stopped?.every((w) => w.ended && w.stopped) && ended.length === 2 && ended[0].key === `work:${command}` && ended.every((c) => !c.stop),
-    "Stop on its row: the command ends; nothing's running (no line over the input box), both in Background, the latest to end first, no Stop",
+    "Stop on its row: the command ends; nothing's running (no line at the end of the chat), both in Background, the latest to end first, no Stop",
     { stopped, ended },
   );
   // How it was left (Background open) stays as a page is opened and its crumb takes it back.
@@ -286,8 +300,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
   check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps: saved as having run out, a line at its end saying so, and Resume over the input box in Chat view", { ranOut: cut.ranOut, finished: cut.finished, line });
-  // Resume alone floats there (the app takes no step of a task's work by itself: that's its Main agent's), 8 over the box,
-  // nothing running over it now.
+  // Resume alone floats there (the app takes no step of a task's work by itself: that's its Main agent's), 8 over the box.
   const floating = await page.evaluate((chat) => {
     const thread = document.querySelector(`.thread[data-chat="${chat}"]`);
     const resume = thread?.querySelector('.composer-suggestion .pr-suggestion[data-kind="resume"]')?.getBoundingClientRect();

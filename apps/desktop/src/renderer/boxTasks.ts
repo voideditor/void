@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
-import type { AppState, CreateThreadInput, Effort, Priority } from "../shared/types";
+import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
@@ -39,11 +39,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
-  openProject(chat.projectId);
+  const root = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat);
+  if (ownsSession(root, s.state.accountId)) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
-    const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
+    const owner = root.id;
     s.setSides((all) => {
       const boards = all[NEW_TAB];
       if (!boards || tabsOf(boards.panes).length === 0) return all;

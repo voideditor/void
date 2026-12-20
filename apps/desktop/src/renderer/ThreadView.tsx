@@ -22,7 +22,7 @@ import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
-import { openProject } from "./openProjects";
+import { openChatProject } from "./shell";
 import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
@@ -40,7 +40,7 @@ type Send = (text: string, files: FileUIPart[], messageId?: string) => Promise<v
 function useInlineReply(thread: Thread, send: Send) {
   return useStableCallbacks({
     reply: (said: string) => {
-      openProject(thread.projectId);
+      openChatProject(thread);
       return send(said, []);
     },
   });
@@ -104,7 +104,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
       return void chatScroll.scrollToBottom();
     }
     const kind = replying || draft.composer.saving ? "steer" : "chat";
-    openProject(thread.projectId);
+    openChatProject(thread);
     scroll();
     await draft.submit(typed, specTask ? "spec" : kind, async (id, sent) => {
       if (specTask || kind === "steer") return onSendSpec(sent, draft.files, id);

@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
-import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
+import { isSideChat, ownsSession, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type Thread, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB, useSpecTranscripts } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
@@ -11,7 +11,8 @@ import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
 import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
-import { sidebarProjects } from "./openProjects";
+import { openProject } from "./openProjects";
+import { sidebarProjects } from "./Sidebar";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
@@ -79,6 +80,12 @@ export function taskRootOf(state: AppState, chat: Thread): Thread {
   const project = state.projects.find((p) => p.id === chat.projectId);
   const task = project?.git ? taskAt(project, chat) : null;
   return (task && chatsIn(state.threads, task.worktreePath).find((t) => !t.role)) || chat;
+}
+
+/** Sending to a session (including one of its agents) only expands its project if the session is mine. */
+export function openChatProject(chat: Thread) {
+  const state = queryClient.getQueryData<AppState>(stateKey);
+  if (state && ownsSession(taskRootOf(state, chat), state.accountId)) openProject(chat.projectId);
 }
 
 function placeOf(state: AppState, view: View): Target | null {

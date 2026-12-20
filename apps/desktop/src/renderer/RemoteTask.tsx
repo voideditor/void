@@ -249,7 +249,7 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
       return;
     }
     const requestId = draft.retry?.text === text ? draft.retry.id : crypto.randomUUID();
-    openProject(task.projectId);
+    if (task.own) openProject(task.projectId);
     update(() => ({ text: "", saving: true }));
     try {
       const id = await api.sendTeammateMessage(chat.id, text, requestId);

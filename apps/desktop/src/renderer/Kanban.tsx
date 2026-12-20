@@ -17,7 +17,7 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { useRevealing } from "./moved";
-import { openProject } from "./openProjects";
+import { openProject, ownsRow } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
@@ -165,8 +165,8 @@ function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry[], {
 /**
  * A task's row clicked, on a board or in the sidebar: its page; a teammate's, theirs to read.
  */
-export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
-  openProject(row.kind === "remote" ? row.task.projectId : row.chat.projectId);
+export function openRow(row: Row, { state, actions }: MenuContext) {
+  if (ownsRow(row, state)) openProject(row.kind === "remote" ? row.task.projectId : row.chat.projectId);
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else actions.openChat(row.attentionId ?? row.interruptedId ?? row.chat.id);
 }
@@ -242,7 +242,7 @@ function removeOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuC
 export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") {
     const { prUrl } = row.task;
-    const entries: MenuEntry[] = [{ label: "Open session", key: "o", run: () => openRow(row, context.actions) }];
+    const entries: MenuEntry[] = [{ label: "Open session", key: "o", run: () => openRow(row, context) }];
     if (prUrl) entries.push({ label: "Open pull request", key: "p", run: () => openPr(row, prUrl, context.actions) });
     entries.push({ label: "Copy session title", key: "c", run: () => void navigator.clipboard.writeText(row.title).catch(report) });
     return entries;
@@ -345,7 +345,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
           }}
           onOpen={(e) => {
             if (e && order.pick(inGroup, row.key, e)) return;
-            openRow(row, actions);
+            openRow(row, context);
           }}
           {...rowDetails(row, context)}
         />

@@ -4,7 +4,7 @@ import { userCall } from "../shared/spec";
 import type { Message, Thread } from "../shared/types";
 import { api } from "./api";
 import { useChoose } from "./ConfirmDialog";
-import { openProject } from "./openProjects";
+import { openChatProject } from "./shell";
 import { updateState, useStableCallbacks } from "./queries";
 import type { Editing } from "./UserBubble";
 
@@ -35,7 +35,7 @@ export function useChatEditing(thread: Thread, readOnly: boolean): Editing | nul
         })
       : "also";
     if (rewind === null) return false;
-    openProject(thread.projectId);
+    openChatProject(thread);
     await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }, rewind === "action"));
     return true;
   };

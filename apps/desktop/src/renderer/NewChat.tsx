@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
-import { errorMessage, platform } from "./api";
+import { errorMessage } from "./api";
 import { STATUS_OPTIONS } from "./boardStatus";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
@@ -73,13 +73,14 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
-/** What ⌘↩ does, whatever's picked, at the end of the box's placeholder (Ctrl+Enter off a Mac): a Review bot made of what's typed (the user's call, Dec 17). */
-const TO_BOT = `${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} creates a review bot`;
-/** The box's placeholder, as what's picked has ↩ do: a Session, ↩ runs it (Enter off a Mac); a Review bot, what to ask of it. */
+/**
+ * The box's placeholder, a question for what's picked (the user's words, Dec 20). Nothing of its keys: ⌘↩ (Ctrl+Enter off a
+ * Mac) sends it and stays on the board, never said here ("dont mention this in the chatbar").
+ */
 const HINT: Record<Kind, string> = {
-  run: `${platform === "darwin" ? "↩" : "Enter"} to run, ${TO_BOT}`,
-  reviewer: "Check each PR for…",
-  recurring: TO_BOT,
+  run: "What should we work on?",
+  reviewer: "Check each pull request for…",
+  recurring: "What should I repeat?",
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -169,7 +170,9 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
   /** Just me applies to one task and resets when the task is sent. */
-  const submit = (how: Kind) => async (typed: string) => {
+  // ⌘↩ (`stay`): sent, the board stays, its new row on it (the user's call, Dec 20: "cmd+enter to send without going to the
+  // chat"; a review bot made of what's typed, whatever's picked, till then).
+  const submit = (how: Kind, stay = false) => async (typed: string) => {
     setBusy(true);
     setError(null);
     // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
@@ -184,7 +187,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(how === "run" && status !== "in_progress" && { status }) } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
-      await actions.makeTask({ target, send, files }, target, typed, made);
+      await actions.makeTask({ target, send, files }, target, { text: typed, task: made, stay });
       if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
@@ -225,7 +228,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
             </div>
           }
           onSubmit={submit(making)}
-          onSubmitAlt={submit("reviewer")}
+          onSubmitAlt={submit(making, true)}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
@@ -287,12 +290,9 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
   );
 }
 
-/** What the box makes, its keys at their right (↩ the picked one's, ⌘↩ a Review bot's), no tooltips. */
+/** What the box makes, ↩ at the picked one's right, no tooltips. */
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
-  const keysOf = (value: string) => {
-    if (value === kind) return "↩";
-    return value === "reviewer" ? "⌘↩" : undefined;
-  };
+  const keysOf = (value: string) => (value === kind ? "↩" : undefined);
   return (
     <Picker
       label="Makes"

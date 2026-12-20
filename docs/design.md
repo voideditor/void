@@ -1178,9 +1178,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
-  (`--kanban-inset`, `--text-md`). The Session placeholder reads "↩ to run, ⌘↩ creates a review bot".
-  Repeats shows "⌘↩ creates a review bot" and Review bot shows "Check each PR for…".
-  Other platforms use Enter and Ctrl+Enter. Each board keeps its own draft by project and worktree, across
+  (`--kanban-inset`, `--text-md`). Its placeholder a question for what's picked, nothing of its keys (the user's words,
+  Dec 20): Session "What should we work on?", Review bot "Check each pull request for…", Repeats "What should I repeat?"
+  ("↩ to run, ⌘↩ creates a review bot" and "Check each PR for…" till then). Each board keeps its own draft by project and worktree, across
   restarts. Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box (`Maximize2`,
@@ -1238,8 +1238,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chatpage the model name picker shifts afew pixels"; a chat's weren't rounded, putting it 1-2 over).
   Session (`SessionIcon`, two speech bubbles; `Play` till Dec 20) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
   alone: no Backlog (the user's call, Dec 17; a session goes to Backlog or Todo by its board row's status button).
-  ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
-  another kind is selected. No tooltips on its choices (the user's call, Dec 20: "get rid of tooltips for the
+  The menu shows ↩ by the selection. No tooltips on its choices (the user's call, Dec 20: "get rid of tooltips for the
   session/reviewbot/recurring picker menu"; "Adds to In progress", "Reviews new PRs" and "Runs on a schedule" till then).
   A review bot uses its Name, else its first line till the default model names
   it by what it checks (the user's call, Dec 18, "bots are autonamed ... following similar rules to how it works for
@@ -1260,7 +1259,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and label on the box's +'s column, as the choices under the box have theirs (a column of icons down its left; its words
   8 after the +), one picked attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a review bot or a repeating session needs a project). Enter creates the selected kind and opens its page.
-  ⌘Enter (Ctrl+Enter off a Mac) creates a review bot from the draft regardless of the selected kind. A repeating
+  ⌘Enter (Ctrl+Enter off a Mac) creates it too but stays on the board, its row there, the box emptied for the next (the
+  user's call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the
+  chatbar"; it made a review bot, whatever was picked, till then). A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
@@ -1445,7 +1446,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Enter or leaving it saves, as the board row's Rename does, Escape puts its name back, emptied its name stays; its name
   changed elsewhere (the model naming it, a rename on the board) shows while it isn't typed in. Then, 12 down, its words on the
   page itself (no box, no background, no outline, `--text-lg` on `--leading-lg`), filling the tab, as typed,
-  every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a
+  every line (empty, the box's own words for a Review bot as its placeholder, "Check each pull request for…", --faint; a
   `# Instructions` line an earlier version put atop them not shown), typed in at once, nothing to click to edit, pressed
   anywhere in its tab typing in it at their end (the text cursor over all of it), and saved as they're typed (a rest of
   half a second, the box left, or the page: nothing asked, no Save), what's typed kept as typed while it's typed in

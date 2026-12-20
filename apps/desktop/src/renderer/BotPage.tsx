@@ -103,7 +103,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
 }
 
 /** What its instructions say while they're empty: the box's own words for a Review bot (NewChat's HINT; the user's call, Dec 17). */
-const PLACEHOLDER = "Check each PR for…";
+const PLACEHOLDER = "Check each pull request for…";
 
 /** How long typing rests before what's typed in its instructions is saved (as it is when the box is left). */
 const SAVE_AFTER = 500;

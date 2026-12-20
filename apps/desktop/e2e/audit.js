@@ -472,7 +472,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", "⌘↩"], ["Repeats", null]]),
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", null], ["Repeats", null]]),
     "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );

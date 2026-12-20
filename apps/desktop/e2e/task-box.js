@@ -201,9 +201,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".page-title .crumb").click();
   await row("Low thing").waitFor({ timeout: 5000 });
 
-  // ---- its placeholder, Session picked: what ↩ and ⌘↩ do (⌘↩ a review bot, whatever's picked)
+  // ---- its placeholder, a question for what's picked (the user's words, Dec 20), nothing of its keys
   const hint = await page.locator(box).getAttribute("placeholder");
-  check(hint === "↩ to run, ⌘↩ creates a review bot", "the task box's placeholder, Session picked: “↩ to run, ⌘↩ creates a review bot”", hint);
+  check(hint === "What should we work on?", "the task box's placeholder, Session picked: “What should we work on?”", hint);
   const drawnHint = await page.evaluate(() => {
     const shown = document.querySelector(".new-chat .composer-hint");
     if (!shown) return null;
@@ -219,9 +219,22 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     };
   });
   check(
-    drawnHint?.text === hint && drawnHint.icons.join() === "lucide-corner-down-left,lucide-command,lucide-corner-down-left" && drawnHint.centered && drawnHint.own === "rgba(0, 0, 0, 0)" && drawnHint.over,
-    "Both keyboard hints are centered in the placeholder's position",
+    // No keys in it, so nothing drawn over it: the box's own placeholder, seen.
+    drawnHint === null && (await page.evaluate(() => getComputedStyle(document.querySelector(".new-chat .composer textarea"), "::placeholder").color)) !== "rgba(0, 0, 0, 0)",
+    "Its placeholder is the box's own, no keys drawn in it",
     drawnHint,
+  );
+  const placeholders = {};
+  for (const kind of ["Review bot", "Repeats", "Session"]) {
+    await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
+    await page.locator(".select-menu .menu-item", { hasText: kind }).click();
+    await page.locator(".select-menu").waitFor({ state: "detached" });
+    placeholders[kind] = await page.locator(box).getAttribute("placeholder");
+  }
+  check(
+    same(placeholders, { "Review bot": "Check each pull request for…", Repeats: "What should I repeat?", Session: "What should we work on?" }),
+    "Review bot's placeholder “Check each pull request for…”, Repeats' “What should I repeat?”",
+    placeholders,
   );
 
   // ---- The task picker stays beside Send when the title and priority fields open.
@@ -376,8 +389,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  // ⌘↩ creates a review bot even when Session is selected.
-  await page.press(box, "Meta+Enter");
+  // Review bot picked, ↩: a review bot made of what's typed.
+  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  await page.press(box, "Enter");
   const madeBot = await until(() => {
     const file = path.join(DATA, "repo-reviewers.json");
     if (!fs.existsSync(file)) return null;
@@ -387,7 +403,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const botShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Review notes", 5000);
   check(
     !!madeBot && madeBot.instructions === "Check the release notes" && madeBot.priority === "high" && typeof madeBot.model === "string" && !!botShown,
-    "⌘↩: a review bot made of what's typed, its Name and Priority the bot's, the box's model its own, its page opened",
+    "Review bot, ↩: a review bot made of what's typed, its Name and Priority the bot's, the box's model its own, its page opened",
     madeBot,
   );
   // Its few words (under 5): its page opened on its onboarding; closed (Escape), drawn into its Onboard me, which is lit
@@ -679,7 +695,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // The model answering in Title Case: the name saved in sentence case (the user's call, Dec 19: "no All Cap Titles, it
   // should be Sentence caps").
   await page.fill(box, "Check every change has a test\nAI title: Test Coverage");
-  await page.press(box, "Meta+Enter");
+  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  await page.press(box, "Enter");
   const firstNamed = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test")), 5000);
   const renamedBot = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test") && b.name === "Test coverage"), 8000);
   const botTitle = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Test coverage", 5000);
@@ -688,6 +707,16 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "a review bot made with no Name: its first line's at first, then the model's in sentence case (Test Coverage, saved Test coverage), its page's title swapped to it",
     { first: firstNamed?.name ?? null, now: botsSaved().find((b) => b.instructions.startsWith("Check every change has a test"))?.name ?? null, botTitle: !!botTitle },
   );
+
+  // ---- ⌘↩: sent, and the board stays, its row on it (the user's call, Dec 20: "cmd+enter to send without going to the chat";
+  // a review bot made, whatever was picked, till then), the box emptied for the next
+  await page.locator(".page-title .crumb").click();
+  await page.locator(".kanban").waitFor();
+  await page.fill(box, "Tidy the readme");
+  await page.press(box, "Meta+Enter");
+  const keptBoard = await until(async () => (await row("Tidy the readme").count()) === 1 && (await page.locator(".kanban").count()) === 1 && (await page.locator(box).inputValue()) === "", 8000);
+  const chatOpened = await page.locator(".thread-composer").count();
+  check(!!keptBoard && chatOpened === 0, "⌘↩: the session sent, its row on the board, the board still shown, the box empty", { keptBoard: !!keptBoard, chatOpened });
 
   // ---- its buttons (Just me, Makes, dictation, Send) (the user's calls, Dec 18: "session and just me and send button
   // shouldnt push the textbox leftwards ... if its multiline, there should be a footer row with all those buttons",

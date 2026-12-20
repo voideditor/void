@@ -36,7 +36,7 @@ interface ComposerProps {
   onTextChange: (text: string) => void;
   /** The caller clears the draft on submit and restores it if saving fails. */
   onSubmit: (text: string) => Promise<void>;
-  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's creates a review bot. */
+  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's sends what's picked and stays on the board. */
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Sends what's typed as soon as it's drawn. */
   autoSubmit?: boolean | undefined;

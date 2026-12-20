@@ -320,7 +320,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   );
 
   // Empty, it says what to write: the box's own words for a Review bot.
-  check((await page.locator(".bot-page .bot-instructions-box").getAttribute("placeholder")) === "Check each PR for…", "its Instructions, empty, say what to write: Check each PR for… (the box's words for a Review bot)");
+  check((await page.locator(".bot-page .bot-instructions-box").getAttribute("placeholder")) === "Check each pull request for…", "its Instructions, empty, say what to write: Check each pull request for… (the box's words for a Review bot)");
 
   // ---- typed in at once (nothing to click to edit), saved as it's typed: a rest, then saved, the box keeping the focus; no Save
   const box = page.locator(".bot-page .bot-instructions-box");
@@ -1050,10 +1050,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   // ---- a bot with next to nothing written (under 5 words) opens on its onboarding as its Instructions are come to (the
   // user's call, Dec 18: "if the user gets to the instructions page and there's very little text like <5 words, just open
   // the onboarding to begin with"); Escape closes it; one with 5 or more (Docs) doesn't.
-  // Made in the box (⌘↩) of a few words, its page opened on its Instructions.
+  // Made in the box (Review bot picked, ↩) of a few words, its page opened on its Instructions.
   await openBoard();
   await page.fill(".kanban .composer textarea", "Check the lint");
-  await page.press(".kanban .composer textarea", "Meta+Enter");
+  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
+  await page.press(".kanban .composer textarea", "Enter");
   await page.locator(".bot-page .bot-instructions-box").waitFor({ timeout: 8000 });
   const autoOpened = await onboard.waitFor({ timeout: 3000 }).then(() => true, () => false);
   const autoStep = autoOpened ? (await pageLook()).step : null;

@@ -83,7 +83,7 @@ test("background agents can only ask for specific help and never send a separate
   assert.ok(branch.message_parent.inputSchema.safeParse({ message: "Which color?" }).success);
 });
 
-test("the parent sees only a background agent's bounded final answer, including in list_agents", async (t) => {
+test("list_agents gives the full background answer without progress or a recap", async (t) => {
   const { describe } = require("../dist/main/agent/agents");
   t.mock.method(require("../dist/main/previews"), "previewsOf", async () => []);
   const text = (text) => ({ type: "text", text });
@@ -95,9 +95,11 @@ test("the parent sees only a background agent's bounded final answer, including 
   assert.equal((await result()).recap, null);
   answer.parts = [text("Working"), call];
   assert.equal((await result()).finalMessage, "");
-  answer.parts.push(text("Start" + "x".repeat(5000) + "End"));
-  assert.match((await result()).finalMessage, /^Start[\s\S]*characters cut[\s\S]*End$/);
-  assert.ok((await result()).finalMessage.length < 2100);
+  const full = "Start" + "x".repeat(25_000) + "End";
+  answer.parts.push(text(full));
+  assert.equal((await result()).finalMessage, full);
+  chat.messages = [{ role: "assistant", text: full }];
+  assert.equal((await result()).finalMessage, full);
   chat.messages.push({ role: "user", text: "Follow up" });
   assert.equal((await result()).finalMessage, "");
 });

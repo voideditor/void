@@ -22,7 +22,8 @@ fake("ipc", { emit() {} });
 fake("ai", { replyTo: (id) => woken.push(id), isBusy: (id) => replies.has(id), replyFailed: () => false, replyingThreads: () => [...replies.keys()] });
 fake("backgroundChats", { runningSubagents: () => ({}) });
 fake("requests", { pendingRequests: () => [] });
-for (const name of ["backgroundWorktrees", "children", "previews"]) fake(name, {});
+for (const name of ["backgroundWorktrees", "children"]) fake(name, {});
+fake("previews", { previewsOf: async () => [] });
 fake("tasks", { stopCommandsOf() {} });
 fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
 const { deliver, report, reportsHeld } = require("../dist/main/agent/reports");
@@ -114,6 +115,26 @@ for (const worktreePath of ["task", "branch"]) {
     await report(id, "third", 3, "[agent report] Finished after restore");
     assert.deepEqual(woken.filter((key) => key === id), [id]);
     assert.equal((await saved()).messages.at(-1).text, "[agent report] Finished after restore");
+  });
+}
+
+for (const wait of [false, true]) {
+  test(`a long background answer arrives intact exactly once (wait=${wait})`, async (t) => {
+    const { agentTurnEnded, waitFor } = require("../dist/main/agent/agents");
+    const parentId = randomUUID();
+    const result = "Start" + "a".repeat(12_000) + "Important finding" + "b".repeat(12_000) + "End";
+    const parts = [{ type: "text", text: "Checking" }, { type: "tool-read_file", toolCallId: "read" }, { type: "text", text: result }];
+    const { id } = await chat(t, {
+      parentId, title: "Reader", owed: true,
+      messages: [{ id: "reply", role: "assistant", text: "Checking\n\n" + result, parts }],
+    });
+    await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
+    const heard = wait && waitFor(id, new AbortController().signal);
+    await agentTurnEnded(id, "done");
+    const parent = await data.store.need(parentId);
+    assert.equal(parent.messages.length, wait ? 0 : 1);
+    const report = wait ? await heard : parent.messages[0].text;
+    assert.equal(report.split("Its final message:\n\n> ")[1], result);
   });
 }
 

@@ -1282,7 +1282,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   commits and uncommitted files; family, every agent of its family, each how it's related). Each turn a parent starts
   (including `message_agent`) owes it one report. A branch agent can also use `message_parent` as it works and include a
   `wrap_up` recap. A background agent keeps progress in its own chat. Its report includes its id, previews, branch if
-  applicable and a single concise answer drawn from the text after its last tool call (up to 2,000 characters of text).
+  applicable and one final answer. The agent is asked to be concise. The full text after its last tool call is delivered.
   Only when blocked can it use `message_parent`, giving the obstacle and the specific help it needs. This ends its turn
   with one question that reaches the parent immediately, even while other agents work. With `wait`, the question comes
   back in the tool result. The parent can resume it with `message_agent`. Once all children finish their turns, the

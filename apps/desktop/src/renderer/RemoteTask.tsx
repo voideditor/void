@@ -17,7 +17,7 @@ import { showError, useErrorPopup } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { RightClickMenus } from "./RightClickMenu";
 import { SpecView } from "./SpecView";
-import { MessageList } from "./ThreadView";
+import { MessageList, ReplyPending } from "./ThreadView";
 import { UserBubble } from "./UserBubble";
 import { Remote } from "./Widget";
 
@@ -129,10 +129,13 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
         <KeptChats {...kept}>
           {(id) => {
             const chat = chats?.find((c) => c.id === id);
+            if (!chat) return null;
             const showSpec = spec && chat === manager && !transcripts.shown.get(id);
-            return chat && (
+            // A lone chat can be working before it shares any text. With several, only mark the chat actually streaming.
+            const thinking = task.status === "working" && (chats?.length === 1 || chat.streaming);
+            return (
               <>
-                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} />
+                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} thinking={thinking} />
                 {task.canMessage && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
               </>
             );
@@ -146,7 +149,7 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
   );
 }
 
-function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: RemoteChat; spec: boolean; viewer: string }) {
+function SharedChat({ task, chat, spec, viewer, thinking }: RemoteProps & { spec: boolean; thinking: boolean }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
   const { scrollRef, contentRef } = useChatScroll(true);
   return (
@@ -158,7 +161,10 @@ function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: Remo
             {spec ? (
               <SpecView thread={asThread(task, chat)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
             ) : (
-              <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
+              <>
+                <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
+                {thinking && <ReplyPending />}
+              </>
             )}
             <Outbox task={task} chat={chat} viewer={viewer} />
           </div>

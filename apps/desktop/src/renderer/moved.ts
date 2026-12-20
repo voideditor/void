@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { light } from "./ui/light";
 
 /**
  * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
@@ -12,8 +13,9 @@ const FLASH = 3200;
  * another page shows).
  */
 function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
-  const el = document.querySelector<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
-  if (!el || el.getClientRects().length === 0) return null;
+  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
+  const el = [...matches].find((row) => row.getClientRects().length > 0);
+  if (!el) return null;
   return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
 }
 
@@ -73,7 +75,7 @@ export function revealRow(selector: string): void {
   requestAnimationFrame(look);
 }
 
-/** The task whose row its board's to show as it opens (Edit in project board, the sidebar's), till it's shown. */
+/** The task selected with View on board, until its row is visible. */
 let revealing: string | null = null;
 const listeners = new Set<() => void>();
 const told = () => {
@@ -82,7 +84,7 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing); once it's drawn, it's scrolled to and flashes, as a moved row does.
+ * filter (useRevealing). Highlight the visible row with the same two outline flashes as a link into Settings.
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -90,10 +92,14 @@ export function revealOnBoard(key: string, open: () => void): void {
   open();
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = document.querySelector<HTMLElement>(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
-    if (el) flash(el);
-    if (!el && performance.now() < until) return void requestAnimationFrame(look);
-    if (revealing === key) revealing = null;
+    if (revealing !== key) return;
+    const row = rowOf(key);
+    if (!row && performance.now() < until) return void requestAnimationFrame(look);
+    if (row) {
+      light(row.el);
+      row.el.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+    revealing = null;
     told();
   };
   requestAnimationFrame(look);

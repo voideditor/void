@@ -125,6 +125,8 @@ export interface RemoteTask {
 export interface RemoteChat {
   mode?: ChatMode;
   id: string;
+  /** The host has shared an unfinished reply in this particular chat. */
+  streaming: boolean;
   outbox?: OutgoingMessage[];
   kind: "manager" | "agent";
   ordinal: number;

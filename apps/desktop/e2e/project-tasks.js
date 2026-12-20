@@ -1,7 +1,7 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its sessions
 // In progress under it (a dot, or none, at the right), nothing else (the user's call, Dec 19: "sidebar should only show in
 // progress things too"); ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
-// row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
+// row's menu cut short (View on board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too, after Priority (no Status there: its board row's own button); clicked,
 // its page, its row marked (the project's not, while it's open); one shown from elsewhere past the ten, the list goes as far
 // as it, scrolled to it; one not In progress shown, its project's row marked; open kept over a restart. The pointing hand
@@ -164,16 +164,14 @@ const launch = async () => {
     "an empty project, opened from the keyboard: No sessions in progress in exactly one sidebar row, no extra margins, where task titles start", { closed, ...none });
   await toggle.click();
 
-  // As Claude and ChatGPT list chats (the user's call, Dec 17): each title from its row's start, where its project's name starts,
-  // nothing before it; its status at its right end in its ⋯'s box (4 from the row's end), the ⋯ in its place while it's pointed at.
+  // A session keeps its title and status in place as the menu appears in a dedicated slot.
   const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
-      const mid = (el) => Math.round((r(el).left + r(el).width / 2) * 4) / 4;
       const name = r(row.closest(".group").querySelector(":scope > .row .row-main > .label"));
       const end = row.querySelector(".row-end");
-      const mark = end.querySelector(".row-mark");
+      const mark = row.querySelector(".row-mark");
       const more = end.querySelector(".row-buttons");
       return {
         title: Math.round(r(row.querySelector(".row-main > .label")).left - name.left),
@@ -181,7 +179,9 @@ const launch = async () => {
         end: Math.round(r(row).right - r(end).right),
         status: getComputedStyle(mark).visibility,
         more: getComputedStyle(more).visibility,
-        onePlace: mid(mark) === mid(more),
+        separate: r(mark).right <= r(end).left && r(mark).width === 24 && r(end).width === 24,
+        titleWidth: r(row.querySelector(".row-main > .label")).width,
+        statusLeft: r(mark).left,
       };
     });
   const atRest = await rowLook();
@@ -189,8 +189,9 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    same(atRest, { title: 0, before: 1, end: 4, status: "visible", more: "hidden", onePlace: true }) && same(pointed, { ...atRest, status: "hidden", more: "visible" }),
-    "a session's row, as Claude's and ChatGPT's chats: its title where its project's name starts, nothing before it; its status at its right end, the ⋯ in its place while it's pointed at",
+    atRest.title === 0 && atRest.before === 1 && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "an owned session has no avatar and keeps its title and status in place when ⋯ appears beside the status",
     { atRest, pointed },
   );
   await page.locator(".project-tasks .see-more").click();
@@ -204,7 +205,7 @@ const launch = async () => {
     all.slice(18),
   );
 
-  // The sidebar menu starts with Edit in project board, followed by Mark as unread, Rename, Archive and Delete.
+  // The sidebar menu starts with View on board, followed by Mark as unread, Rename, Archive and Delete.
   // On the board, Mark as unread follows Priority for an unscheduled task (no Status there: its row's own button).
   const sideRow = (title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
   const taskThree = sideRow("Task 3");
@@ -219,7 +220,7 @@ const launch = async () => {
   const shown = await taskThree.locator(".row-buttons").evaluate((el) => getComputedStyle(el).visibility);
   const short = await sideMenu("Task 3");
   await page.keyboard.press("Escape");
-  check(shown === "visible" && same(short.labels, ["Edit in project board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ while it's pointed at: Edit in project board (its icon) first, then Mark as unread, Rename, Archive, Delete…", { shown, short });
+  check(shown === "visible" && same(short.labels, ["View on board", "Mark as unread", "Rename", "Archive", "Delete…"]) && short.icon, "a task's ⋯ starts with View on board and keeps local session actions", { shown, short });
   await page.locator(".kanban .task-row", { hasText: "Task 3" }).hover();
   await page.locator('.kanban .task-row[data-title="Task 3"] .row-buttons button[aria-label="More"]').click();
   const boardMenu = await page.locator(".menu .menu-item > .label").allTextContents();
@@ -251,11 +252,12 @@ const launch = async () => {
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
 
-  // ---- Edit in project board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
+  // ---- View on board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
   await sideMenu("Task 20");
-  await page.locator(".menu .menu-item", { hasText: "Edit in project board" }).click();
+  check(await page.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts") === "V", "View on board advertises V");
+  await page.keyboard.press("v");
   const revealed = await until(
     () =>
       page.evaluate(() => {
@@ -263,16 +265,18 @@ const launch = async () => {
         if (!row) return null;
         const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
         const box = row.getBoundingClientRect();
-        const film = document.getAnimations().find((a) => a.effect?.target === row && a.effect?.pseudoElement === "::before");
-        // Slow (3.2 s), its color a soft blue (--flash: --unread's), not the hover's gray.
-        const color = film?.effect.getKeyframes().map((k) => k.backgroundColor).find((c) => c && c !== "transparent" && !/0\)$/.test(c)) ?? null;
-        return { inView: box.top >= scroller.top && box.bottom <= scroller.bottom, flashing: !!film, ms: film?.effect.getTiming().duration ?? null, color };
+        const animations = row.getAnimations();
+        const ring = animations.find((a) => a.animationName === "linked");
+        if (!ring) return null;
+        const { duration, iterations } = ring.effect.getTiming();
+        const overlay = animations.some((a) => a.effect?.pseudoElement === "::before");
+        return { inView: box.top >= scroller.top + 4 && box.bottom <= scroller.bottom - 4, duration, iterations, overlay };
       }),
     3000,
   );
   check(
-    !!revealed && revealed.inView && revealed.flashing && revealed.ms === 3200 && /^rgba?\(9, 105, 218|^rgb\(9 105 218/.test(revealed.color ?? "") && (await page.locator(".kanban").count()) === 1,
-    "Edit in project board: its board, its row in view and flashing, slowly (3.2 s), a soft blue",
+    same(revealed, { inView: true, duration: 800, iterations: 2, overlay: false }) && (await page.locator(".kanban").count()) === 1,
+    "View on board shows the entire outline and flashes it twice without a background fade",
     revealed,
   );
 

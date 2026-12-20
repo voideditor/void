@@ -217,9 +217,31 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await shot("team-owner");
   await closeSettings();
 
+  // Even when empty in the sidebar, No project belongs in each team's list alongside local and shared projects.
+  const SIDE_LIST = ["both", "side", "notes", "tool", "lib"];
+  await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
+  const settings = page.locator(".page.settings");
+  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
+  const teamList = (team) => settings.locator(`.team-settings[data-team="${team}"] .team-projects`);
+  await teamList(ACME).and(page.locator("[data-current]")).waitFor();
+  await teamList(SIDE).getByRole("button", { name: "Open tool settings", exact: true }).waitFor();
+  for (const [team, name, expected] of [[ACME, "Acme", ACME_LIST], [SIDE, "Side project", SIDE_LIST]]) {
+    const group = teamList(team).getByRole("group", { name: "Team projects", exact: true });
+    const links = await group.locator(".project-settings-link").allTextContents();
+    check((await group.count()) === 1 && same(links.sort(), [...expected, "No project"].sort()) &&
+      (await group.locator(".team-project-row button").count()) === links.length,
+      `${name} lists one settings link per project including No project, without extra menus`, links);
+  }
+  await teamList(SIDE).getByRole("button", { name: "Open No project settings", exact: true }).click();
+  await projectSettings.waitFor();
+  check((await projectSettings.locator(".project-settings-title").textContent()) === "No project" &&
+    (await page.evaluate(() => window.api.getState().then((s) => s.cloud.currentTeam))) === SIDE &&
+    (await projectSettings.locator('[data-section="delete"]').count()) === 0,
+    "Opening No project switches teams and offers no project deletion");
+  await closeSettings();
+
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
-  await switchTo("Side project");
-  check(await shows(["both", "side", "notes", "tool", "lib"]), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
+  check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
   await mergeInto.click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
@@ -238,19 +260,22 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await setUp.evaluate((el) => getComputedStyle(el).borderStyle === "none") &&
     await defaultLocation.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
   const chooseLocation = async (key, folder) => {
-    await app.evaluate(({ dialog }, dir) => {
-      dialog.showOpenDialog = async (...args) => {
-        dialog.lastFolderPick = args.at(-1).buttonLabel;
-        return dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] };
-      };
+    await app.evaluate(({ dialog }) => {
       dialog.lastFolderPick = null;
-    }, folder);
+      dialog.showOpenDialog = (...args) => new Promise((resolve) => {
+        dialog.lastFolderPick = args.at(-1).buttonLabel;
+        dialog.finishFolderPick = (dir) => resolve(dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] });
+      });
+    });
     await folderOptions.click();
     await page.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
     await page.keyboard.press(key);
     const label = key === "e" ? "Use folder" : "Clone here";
     check(await within(async () => (await app.evaluate(({ dialog }) => dialog.lastFolderPick)) === label, 3000),
       `${key.toUpperCase()} opens the ${label} folder picker`);
+    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled(),
+      `While ${label} is open, Default location keeps its label and both buttons remain enabled`, await setUp.locator("button").allTextContents());
+    await app.evaluate(({ dialog }, dir) => dialog.finishFolderPick(dir), folder);
   };
   const titles = () => page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => r.dataset.title));
   check(
@@ -258,17 +283,25 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     "tool's board has Lee's task and the disconnected folder notice with Default location and its menu",
     { buttons: await setUp.locator("button").allTextContents(), tasks: await titles() },
   );
+  const noticeBounds = await setUp.boundingBox();
+  const edges = await setUp.evaluate((el) => [el.firstElementChild.getBoundingClientRect().left, el.lastElementChild.getBoundingClientRect().right]);
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
   check(same(choices, [["Folder already exists", "E"], ["Clone in custom folder", "O"]]), "The two checkout choices and shortcuts", choices);
   await shot("set-up-options");
   await page.keyboard.press("Escape");
-  await chooseLocation("o", null);
-  check(await within(async () => await defaultLocation.isVisible() && await defaultLocation.isEnabled()) && !readProjects().some((p) => p.id === P_TOOL) && !fs.existsSync(path.join(DATA, "projects", "tool")),
-    "Cancelling the clone picker keeps the project disconnected without an automatic clone");
+  for (const key of ["o", "e"]) {
+    await chooseLocation(key, null);
+    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled() &&
+      !readProjects().some((p) => p.id === P_TOOL) && !fs.existsSync(path.join(DATA, "projects", "tool")),
+      `Cancelling the ${key === "o" ? "clone" : "existing folder"} picker keeps the project disconnected`);
+  }
   await defaultLocation.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
+  const composerBounds = await page.locator(".kanban .composer").boundingBox();
+  check(composerBounds && same(noticeBounds, composerBounds) && same(edges, [composerBounds.x, composerBounds.x + composerBounds.width]),
+    "Folder disconnected fills the empty project composer with its icon and action aligned to the composer edges", { noticeBounds, composerBounds, edges });
   const tool = readProjects().find((p) => p.id === P_TOOL);
   check(
     tool?.path === path.join(DATA, "projects", "tool") && fs.existsSync(path.join(tool.path, "README.md")) && same(tool.teams, [SIDE]) && (await page.locator(".kanban .board-title").textContent()) === "tool",

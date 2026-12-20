@@ -46,11 +46,16 @@ export async function chatsOf(session: Session | null, taskId: string, names: Ma
       ...(r.role === "user" && agentSource(r)),
     };
   };
-  return chats.map(({ conversation_id, ...chat }) => ({
-    ...chat,
-    ...visibleHistory(chat, rows.filter((r) => r.chat_id === chat.id && (r.role === "user" || r.role === "assistant")).map(messageOf)),
-    outbox: outbox.filter((r) => r.chat_id === chat.id && r.conversation_id === (conversation_id ?? chat.id)),
-  }));
+  return chats.map(({ conversation_id, ...chat }) => {
+    const history = rows.filter((r) => r.chat_id === chat.id && (r.role === "user" || r.role === "assistant"));
+    const last = history.at(-1);
+    return {
+      ...chat,
+      ...visibleHistory(chat, history.map(messageOf)),
+      streaming: last?.role === "assistant" && !last.done,
+      outbox: outbox.filter((r) => r.chat_id === chat.id && r.conversation_id === (conversation_id ?? chat.id)),
+    };
+  });
 }
 
 /** Only the sender sees an outgoing request. A decline is visible in the shared chat, never in the model's history.

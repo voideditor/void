@@ -140,8 +140,10 @@ async function checkRemoteMenus(page) {
   const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
   const side = page.locator('.project-tasks .row[data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
-  const entries = ["Open session", "Copy session title"];
+  const note = "This is someone else's session";
+  const reveal = menu.getByRole("menuitem", { name: "View on board" });
   const check = async (row, rightClick, expected) => {
+    assert.equal(await row.locator('[data-activity="new"]').count(), 0);
     if (rightClick) await row.click({ button: "right" });
     else {
       await row.hover();
@@ -149,23 +151,69 @@ async function checkRemoteMenus(page) {
     }
     await menu.waitFor();
     assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), expected);
+    assert.equal(await menu.locator(".menu-separator").count(), 0);
+    if (expected.includes("View on board")) assert.equal(await reveal.getAttribute("aria-keyshortcuts"), "V");
+    if (expected.includes("Open pull request")) assert.equal(await menu.getByRole("menuitem", { name: "Open pull request" }).getAttribute("aria-keyshortcuts"), "P");
   };
-  await check(board, true, entries);
-  await page.keyboard.press("c");
-  await menu.waitFor({ state: "hidden" });
-  assert.equal(await page.evaluate(() => window.copied), "Review checkout");
-  await check(board, false, entries);
-  await menu.locator('[data-key="o"]').click();
+  const closeMenu = async () => {
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+  };
+  await check(board, true, [note]);
+  const info = menu.getByRole("menuitem", { name: note });
+  assert.ok(await info.isDisabled());
+  assert.equal(await info.locator("svg.lucide-users-round").count(), 1);
+  assert.equal(await info.getAttribute("aria-keyshortcuts"), null);
+  await closeMenu();
+  await check(board, false, [note]);
+  await closeMenu();
+  const withPr = page.locator('.task-row[data-remote][data-title="Review receipts"]:visible');
+  await check(withPr, true, ["Open pull request"]);
+  await closeMenu();
+  await page.locator(".sidebar-head-label").click();
+  await page.getByText("All projects", { exact: true }).first().waitFor();
+  await check(withPr, false, ["View on board", "Open pull request"]);
+  await closeMenu();
+  await check(board, true, ["View on board"]);
+  await reveal.click();
+  await page.locator(".board-title", { hasText: "Demo" }).waitFor();
+  await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
+  await board.click();
   await page.locator(".remote-task").waitFor();
-  const sidebarEntries = ["View in project board", ...entries];
-  await check(side, true, sidebarEntries);
-  // View in project board's key its word's first letter (the user's call, Dec 20: "view in project board v not e").
+  const avatar = side.locator(".task-person .avatar");
+  const title = side.locator(".row-main .label");
+  const more = side.locator('button[aria-label="More"]');
+  const mark = side.locator(".row-mark");
+  await page.mouse.move(0, 0);
+  await avatar.waitFor();
+  assert.equal(await avatar.innerText(), "SR");
+  const resting = await avatar.boundingBox();
+  const status = await mark.boundingBox();
+  const label = await title.boundingBox();
+  assert.ok(label.x + label.width <= status.x && status.x + status.width <= resting.x);
+  assert.ok(await more.isHidden());
+  await side.hover();
+  await more.waitFor();
+  const button = await more.boundingBox();
+  assert.ok(await avatar.isHidden());
+  assert.deepEqual(await title.boundingBox(), label, "the title stays in place when ⋯ appears");
+  assert.deepEqual(await mark.boundingBox(), status, "the status stays beside ⋯");
+  assert.equal(resting.x + resting.width / 2, button.x + button.width / 2, "⋯ replaces the avatar at the right edge");
+  assert.equal(resting.y + resting.height / 2, button.y + button.height / 2);
+  await check(side, true, ["View on board"]);
+  await page.mouse.move(0, 0);
+  assert.ok(await avatar.isHidden() && await more.isVisible(), "the menu keeps the avatar hidden after the pointer leaves");
   await page.keyboard.press("v");
-  await board.waitFor();
-  await check(side, false, sidebarEntries);
-  await page.keyboard.press("o");
+  await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
+  assert.equal(await board.evaluate((row) => row.getAnimations().find((a) => a.animationName === "linked")?.effect.getTiming().iterations), 2);
+  await check(side, false, ["View on board"]);
+  await page.mouse.move(0, 0);
+  assert.ok(await avatar.isHidden() && await more.isVisible());
+  await capture(page, "remote-menu");
+  await closeMenu();
+  await side.locator(".row-main").click();
   await page.locator(".remote-task").waitFor();
-  await side.dblclick();
+  await side.locator(".row-main").dblclick();
   assert.equal(await page.locator(".project-tasks .row-input").count(), 0);
 }
 
@@ -223,7 +271,16 @@ async function checkReceipt(outgoing, status) {
 // Send through the actual tool. Priya's chat has Full access; Sam's laptop chat has it off.
 async function caller(cloud, page, who) {
   await row(page, "Demo").click();
-  await page.locator('.kanban .task-row[data-title="Review checkout"]').waitFor();
+  const remote = page.locator('.kanban .task-row[data-title="Review checkout"]');
+  await remote.waitFor();
+  if (who === "laptop") {
+    await remote.click({ button: "right" });
+    const menu = page.locator('.menu[role="menu"]:visible');
+    await menu.waitFor();
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["View on board"], "a session on your other device is your own");
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden" });
+  }
   await page.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
   const thread = page.locator(".thread[data-chat]:visible");
   await thread.locator('[aria-label="Permissions"]', { hasText: who === sender ? "Full access" : "Ask" }).waitFor();
@@ -488,6 +545,37 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }
 
+// The task can be working between visible messages. Once another agent streams, only its own tab should spin.
+async function checkRemoteThinking({ db, realtime }, viewer) {
+  const id = uuid();
+  const title = "Review shipping";
+  const shared = { ...db.tasks.find((t) => t.id === task), id, title, status: "working" };
+  const main = { id, task_id: id, kind: "manager", mode: "chat", ordinal: 0, title };
+  const reply = { id: uuid(), chat_id: id, seq: 0, role: "assistant", parts: [{ type: "text", text: "Checking shipping." }], done: true, created_at: new Date().toISOString() };
+  realtime.writing(() => {
+    db.tasks.push(shared);
+    db.task_chats.push(main);
+    db.messages.push(reply);
+  });
+  await row(viewer, "Demo").click();
+  await viewer.locator('.task-row[data-title="Review shipping"]').click();
+  const chat = viewer.locator(".remote-task");
+  const cube = chat.getByRole("status", { name: "Thinking" }).locator("canvas.void-braille");
+  await cube.waitFor();
+  await until(() => realtime.joined(sender, "task_chats", "task_id=eq." + id), "remote chat subscription");
+  const child = uuid();
+  realtime.writing(() => {
+    db.task_chats.push({ ...main, id: child, kind: "agent", ordinal: 1 });
+    db.messages.push({ ...reply, id: uuid(), chat_id: child, done: false });
+  });
+  await cube.waitFor({ state: "detached" });
+  await chat.getByRole("tab", { name: "Agent 1" }).click();
+  await cube.waitFor();
+  realtime.writing(() => { shared.status = "ready"; });
+  await cube.waitFor({ state: "detached" });
+  console.log("ok   remote Thinking cube follows the working chat and clears when the task stops");
+}
+
 async function exercise(cloud) {
   const { db, realtime } = cloud;
   setup(cloud, owner);
@@ -500,11 +588,37 @@ async function exercise(cloud) {
   assert.equal(db.messages.find((r) => r.role === "user").sender_id, owner);
   assert.deepEqual(db.messages.find((m) => m.chat_id === task && m.role === "assistant").parts, [{ type: "text", text: "", voidFinished: true }]);
   assert.deepEqual(db.messages.find((m) => m.chat_id === agent && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
+  // A task without a destination device and one whose first chat hasn't synced yet.
+  const readOnly = uuid();
+  const empty = uuid();
+  db.tasks.push(
+    { ...db.tasks[0], id: readOnly, title: "Review receipts", device_id: null, pr_number: 12, pr_url: "https://github.com/demo/shop/pull/12" },
+    { ...db.tasks[0], id: empty, title: "Check refunds" },
+  );
+  db.task_chats.push({ ...db.task_chats.find((c) => c.id === task), id: readOnly, task_id: readOnly, conversation_id: readOnly, mode: "chat" });
+  db.messages.push({ ...db.messages.find((m) => m.chat_id === task && m.role === "user"), id: uuid(), chat_id: readOnly, parts: [{ type: "text", text: "Review the receipt layout." }] });
   const viewer = await launch(cloud, sender);
   await row(viewer, "Demo").click();
+  const setupNotice = viewer.locator(".remote-task .set-up");
+  for (const title of ["Review receipts", "Check refunds"]) {
+    await viewer.locator(`.kanban .task-row[data-remote][data-title="${title}"]`).click();
+    await viewer.getByText(title === "Review receipts" ? "Review the receipt layout." : "Nothing shared yet", { exact: true }).first().waitFor();
+    await setupNotice.getByText("Folder disconnected", { exact: true }).waitFor();
+    assert.equal(await viewer.locator(".remote-task textarea:visible").count(), 0);
+    await setupNotice.getByRole("button", { name: "Default location" }).waitFor();
+    await setupNotice.getByRole("button", { name: "Project folder options" }).click();
+    await viewer.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
+    await viewer.getByRole("menuitem", { name: "Clone in custom folder" }).waitFor();
+    await viewer.keyboard.press("Escape");
+    await viewer.mouse.move(0, 0);
+    await capture(viewer, title === "Review receipts" ? "folder-disconnected" : "folder-empty");
+    await row(viewer, "Demo").click();
+  }
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
   await box.waitFor();
+  assert.equal(await setupNotice.count(), 0, "a disconnected folder doesn't block messaging a teammate");
+  console.log("ok   remote session menus, avatar placement and folder setup for read-only or empty sessions");
   await checkRemoteMainClose(viewer, "Main agent");
   await until(() => realtime.joined(sender, "chat_inbox"), "viewer subscription");
   const send = async (text) => {
@@ -785,6 +899,7 @@ async function exercise(cloud) {
   console.log("ok   offline catch-up on the owning device with no duplicate prompts");
 
   await checkMessageChat(cloud, host, viewer, observer, delivered);
+  await checkRemoteThinking(cloud, viewer);
 
   // A long history must never hide an older pending message or lose declines on another page.
   const oldest = { ...held, id: uuid(), request_id: uuid(), status: "pending", created_at: "2026-01-01T00:00:00Z" };

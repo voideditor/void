@@ -4,14 +4,13 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
+import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
-import { revealOnBoard } from "./moved";
+import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -26,6 +25,7 @@ import type { ShellActions } from "./shellActions";
 import { RowPerson } from "./RowPeople";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
+import { showError } from "./ui/ErrorPopups";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "showProjectDelete"> & BoardActions;
 
@@ -304,7 +304,7 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 
 /**
  * A project's sessions In progress (useInProgress), under its row while it's opened out. Each title from its row's start, its
- * dot (or none) at its right end, its ⋯ in its place while it's pointed at (menuIn; TaskItem).
+ * status at the right before the avatar and menu slot (TaskItem).
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -341,20 +341,16 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
 }
 
 /**
- * A task's menu in the sidebar, short: first Edit in project board (its board opened, `board`, its row shown there:
- * revealOnBoard), then Mark as unread, Rename, Archive and Delete…; none of what only its board shows (Priority, Status,
- * Repeats). A teammate's has the same navigation, then its board's read-only actions.
+ * View on board reveals the session for both local and remote rows. The remaining actions depend on ownership.
  */
-function menuIn(row: TaskRowData, board: () => void, context: MenuContext): MenuEntry[] {
-  // Its key its word's first letter: View's v, Edit's e (the user's call, Dec 20: "view in project board v not e").
-  const reveal: MenuEntry = { label: row.kind === "remote" ? "View in project board" : "Edit in project board", key: row.kind === "remote" ? "v" : "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
-  if (row.kind === "remote") return [reveal, "separator", ...menuOf(row, context)];
+function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
+  if (row.kind === "remote") return menuOf(row, context, "sidebar");
   const edits = [...readOf(row, context), ...renameMenu(row.chat, context)];
-  return [reveal, "separator", ...edits, ...(edits.length ? ["separator" as const] : []), ...awayOf(row, context)];
+  return [viewOnBoard(row, context.actions), "separator", ...edits, ...(edits.length ? ["separator" as const] : []), ...awayOf(row, context)];
 }
 
 /**
- * The title, changes and history, then a teammate's avatar and a fixed slot shared by the status and ⋯.
+ * The title, changes and history, then the status and a fixed slot shared by a teammate's avatar and ⋯.
  * Double-click your session to rename it in place.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
@@ -368,16 +364,16 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end">{mark}</span>}>
+      <RenameRow end={<>{mark}<span className="row-end" /></>}>
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
   }
-  const menu = menuIn(row, () => context.actions.openKanban(row.kind === "remote" ? row.task.projectId : row.chat.projectId), context);
+  const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
   const end = (
     <span className="row-end">
-      {mark}
+      {owner && <RowPerson person={owner} />}
       <span className="row-buttons">
         <MoreMenu entries={menu} />
       </span>
@@ -396,7 +392,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
           <>
             {lines}
             {history}
-            {owner && <RowPerson person={owner} />}
+            {mark}
             {end}
           </>
         }
@@ -416,7 +412,7 @@ function UpdateButton() {
   const install = () => {
     if (updating) return;
     setUpdating(true);
-    void api.installUpdate().catch(() => {}).finally(() => setUpdating(false));
+    void api.installUpdate().catch((err: unknown) => showError("Couldn’t update", err)).finally(() => setUpdating(false));
   };
   return (
     <Tip label={label}>

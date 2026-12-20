@@ -191,6 +191,19 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     const reset = row(label).getByRole("button", { name: "Reset" });
     await reset.waitFor({ timeout: 5000 });
     check(layout && (await pathOf()) === DATA, label + ": its folder's name in its picker at the row's right, its path under the row's name; it accepts a new folder by drop");
+    // Keep the native picker open long enough to check the controls behind it.
+    await app.evaluate(({ dialog }) => {
+      dialog.cancelPick = null;
+      dialog.showOpenDialog = () => new Promise((resolve) => {
+        dialog.cancelPick = () => resolve({ canceled: true, filePaths: [] });
+      });
+    });
+    await picker.click();
+    const picking = await until(() => app.evaluate(({ dialog }) => !!dialog.cancelPick), 3000);
+    check(picking && await picker.isEnabled() && await reset.isEnabled() && (await pathOf()) === DATA,
+      label + " keeps its path and both controls enabled while the native picker is open");
+    await app.evaluate(({ dialog }) => dialog.cancelPick?.());
+    check((await pathOf()) === DATA && await reset.isVisible() && await picker.isEnabled(), label + " keeps the custom folder after cancellation");
     await reset.click();
     await reset.waitFor({ state: "detached", timeout: 5000 });
     check((await pathOf()) === original, label + " resets after a drop");

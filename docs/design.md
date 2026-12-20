@@ -11,9 +11,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session reserves its last 24px button for the avatar or ⋯.** It sits 4px from the end. Changes and
-  history stay to its left, and the status icon stays visible at the left edge.
-- **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
+- **A sidebar session reserves its last 24px for the avatar or ⋯.** It sits 4px from the end. The status stays
+  visible immediately to its left, after the changes and history controls.
+- **A session's title in the sidebar never ends in an ellipsis.** It starts at the left, fills the space up to the
   controls and fades over the last 16px.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs) (the user's call, Dec 17: "everywhere
@@ -41,7 +41,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
-  read, 150ms at most. Never a spinner in the sidebar, a busy input box, or a screen that waits.
+  read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
+  “Opening session” in the requested row’s status slot until the new chat is ready.
 - **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a
   page opened from it) or a page, left and come back to (another tab, another task, the board, the column hidden), is as it
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.
@@ -311,9 +312,9 @@ Dec 19: "if i change the priority and drag it it flashes blue; this is not inten
 dramatically"; till then a row picked from its menu was watched 2 s for any move, a drag too): not a row dragged (only ever
 along its own group), nor a priority picked (a priority never moves a row: dragging, then when it started, order a group),
 nor a board come back to, its row only drawn now (the user's call, Dec 17: "the row acts like it was moved"), nor one not on
-a board in sight as it changed. A row shown on purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
-task's Background tab, its Session crumb clicked atop its Transcript on a bot's page (`revealRow`; the user's call,
-Dec 18: "the corresponding bot row is scrolled to and shows the colored indicator fadeout").
+a board in sight as it changed. A review's Session crumb scrolls to its run in the Background tab and uses the same
+blue fade (`revealRow`). View on board waits for the selected row to be visible, scrolls to it and pulses its
+outline twice, as a link into Settings does. A newer selection cancels the previous reveal.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
 
@@ -940,7 +941,7 @@ of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (Gi
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
 ("GitHub’s connected now. Try that again."). A missing or disconnected folder and a team project without a
 checkout all show the same borderless notice in place of the board composer. It fills the empty composer’s entire
-area, including the picker row (76px tall, 8px from the bottom). The icon and action align with the input’s
+area, including the picker row (76px tall, 12px from the bottom). The icon and action align with the input’s
 outer edges. Allow the notice to grow if its text wraps. Its title is “Folder disconnected” and
 its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
 has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
@@ -1149,18 +1150,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Backlog, Done and Canceled are on its board, archived ones in Settings. With none, it says No sessions in progress
   (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
-  absent. A teammate's avatar follows. Reserve the rightmost 24px slot for the status (`RowState`) or a
-  spinner while a teammate's session opens. On hover or while the menu is open, ⋯ replaces the status or
-  spinner, keeping the title, counts and history in place. Running dots across all projects pulse in sync,
+  absent. The status (`RowState`) or opening spinner stays visible beside the rightmost 24px slot.
+  On hover or while the menu is open, ⋯ replaces the teammate's avatar in that slot. On your own sessions
+  the slot starts empty. The title, counts and history stay in place. Running dots across all projects pulse in sync,
   including dots that appear later. Respect reduced motion.
-  The first menu item is Edit in project
-  board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
-  group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). A teammate’s
-  session offers View in project board (V: its word's first letter, the user's call, Dec 20), Open session (O), Open pull
-  request when available and Copy session title (C);
-  the board offers the same but View in project board. Clicked, its task's page; double-clicked, a local session's name in
-  place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
+  Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
+  expands a folded group, clears a filter hiding the task, scrolls to the row and pulses its outline twice.
+  Local sessions also offer Mark as read or unread, Rename, Archive where available and Delete…. Priority, Status
+  and Repeats stay on the board. A remote session also offers Open pull request (P) when available.
+  All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
+  when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
+  or View on board for your own session on another device. Clicking a row opens the session. Double-click a local session's
+  name to rename it in place and press Enter to save. Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
   not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   Opening a session from a board or sending a message expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
@@ -1369,8 +1370,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
   Pushing a task branch leaves its changes visible until they reach the selected base.
-  Any team member can add a project. Delete project appears in the team’s project row menu and at the bottom
-  of Project settings in a separate card outside the navigation. Both entry points ask for confirmation.
+  Any team member can add a project. Delete project appears at the bottom of Project settings in a separate
+  card outside the navigation. The sidebar shortcut opens that card. Deletion asks for confirmation.
   It deletes the team's shared project data, including its environment variables. Local folders stay on disk.
   The built-in No project entry has no delete action.
   **Environment variables** lists this project's environment variable names and hides their values. An empty list shows **None**.
@@ -1773,9 +1774,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
   and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
-  the project name and a chevron. Each row is 40px tall and spans the card, with its gear aligned to the
-  Team projects heading. The ⋯ sits inside the row, just before the chevron, and opens the menu without
-  following the link. No project has no ⋯, but its chevron lines up with the others.
+  the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
+  the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
+  and the dividers touching its top and bottom edges disappear.
   Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
   the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
   ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
@@ -1874,6 +1875,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.
+  If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
   Void checks for and downloads updates in the background at launch, when reopened, and hourly. If the launch
   check or download fails, Void retries once after a minute. Choosing Update checks again. If that click downloads a newer version,
   Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
@@ -2062,6 +2064,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
   numbered agent tabs. The Main agent tab shows a disabled × on hover. There’s no + or side column.
+  The open chat shows the same Thinking cube as a local chat while the session is working. In a session with
+  several chats, only a chat with a streaming reply shows the cube. Spec keeps its item indicators.
   The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
   or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer

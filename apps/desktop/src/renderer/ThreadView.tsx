@@ -207,6 +207,10 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
   }, [items, requests, calls, onAnswer, reply, log, replying]);
 }
 
+export function ReplyPending() {
+  return <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>;
+}
+
 function ChatStatus({ replying, asks, plan, pending }: { replying: boolean; asks: ReturnType<typeof useChatAsks>; plan: Part | null; pending: ReactNode }) {
   return (
     <>
@@ -214,7 +218,7 @@ function ChatStatus({ replying, asks, plan, pending }: { replying: boolean; asks
       {asks.actions.length > 0 && <Asks asks={asks.actions} />}
       {pending}
       <ChatPlan part={plan} waiting={asks.waiting} />
-      {replying && !asks.waiting && <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>}
+      {replying && !asks.waiting && <ReplyPending />}
     </>
   );
 }

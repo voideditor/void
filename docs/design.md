@@ -639,9 +639,10 @@ a group or supply the current activity label.
 
 ### Tool activity
 
-In Chat, background agent messages and final reports join adjacent tool calls in the same folded group.
-A single update shows as one tool call. Open it to read the report. The launch call still opens the agent's
-chat in the Background tab.
+In Chat, earlier plans and agent reports join adjacent tool calls in the same folded group. This includes messages,
+stop notices and final reports from task and background agents, background command results and review bot verdicts.
+User messages, prose and answers break the group. A single update shows as one tool call. Open each plan or report
+for its steps or full text. A background agent's launch call still opens its chat in the Background tab.
 
 Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
 adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
@@ -1487,8 +1488,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
   own, its worktree its own, which tells it and its manager so. In Chat view, a branch agent's report uses its tab name
   and status, such as “Agent 1 finished” or “Agent 1 says”. The line (`Fold`, `.agent-report`) opens to the full report.
-  Branch agents use `Sparkles` and background commands use `SquareTerminal`. Background agents use the tool activity
-  grouping above. Reports stay out of Spec view. An agent's tab has no menu and its role stays the same.
+  Agents use `Sparkles` and background commands use `SquareTerminal`. All reports use the tool activity grouping
+  above and stay out of Spec view. An agent's tab has no menu and its role stays the same.
   The Main agent runs the project's review bots and gets their verdicts together (Shipping).
   A reviewer agent's chat from while tasks
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs

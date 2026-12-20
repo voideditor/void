@@ -592,7 +592,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 Group headings show a caret without a state icon. `StateIcon` uses the same 14px icons on rows and in menus.
 Done uses `CircleCheck` in `--added`. In progress is a gray dot alone (`--dot`, 8 across, `--muted`; no ring: the user's
 call, Dec 19, "the icon for in progress should be a gray dot not with the circle around it"), in the Status picker and on
-a row's status button. Repeats uses `RotateCw` with a dot and Canceled uses `CircleX`. These icons use `--muted`.
+a row's status button. Repeats uses `RepeatsIcon` (two arrows chasing round a rounded square, solid heads: the user's pick, Dec 20; `RotateCw` till then) with a dot, 4 across inside it and Canceled uses `CircleX`. These icons use `--muted`.
 In progress rows use `ActivityDot` (8px). A working agent shows gray static, still when reduced motion is on.
 A question, approval or plan that needs a response shows `--busy`. A completed task the user has yet to see
 shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show only working and
@@ -1173,7 +1173,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with its icon. The choices are Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), Review bot (the robot) and Repeats (`RotateCw`).
+  in Makes' order, each with its icon. The choices are Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), Review bot (the robot) and Repeats (`RepeatsIcon`, a square of two arrows).
   Picking one focuses the description, keeps the draft and leaves the box folded or expanded as it was.
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
@@ -1236,7 +1236,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   pills (a board's and a chat's alike) are as wide as their words rounded up to a whole pixel, so the model's picker sits
   to the pixel in the same place on a board and in a chat (the user's call, Dec 19: "when i switch between projectpage and
   chatpage the model name picker shifts afew pixels"; a chat's weren't rounded, putting it 1-2 over).
-  Session (`SessionIcon`, two speech bubbles; `Play` till Dec 20) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
+  Session (`SessionIcon`, two speech bubbles; `Play` till Dec 20) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RepeatsIcon`), those three
   alone: no Backlog (the user's call, Dec 17; a session goes to Backlog or Todo by its board row's status button).
   The menu shows ↩ by the selection. No tooltips on its choices (the user's call, Dec 20: "get rid of tooltips for the
   session/reviewbot/recurring picker menu"; "Adds to In progress", "Reviews new PRs" and "Runs on a schedule" till then).

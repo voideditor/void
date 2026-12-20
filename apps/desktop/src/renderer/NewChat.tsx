@@ -1,4 +1,4 @@
-import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Plus, RotateCw, User, X } from "lucide-react";
+import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Plus, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
@@ -12,7 +12,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { BotIcon, SessionIcon, StateIcon } from "./stateIcons";
+import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -33,7 +33,7 @@ export type Kind = "run" | "reviewer" | "recurring";
 const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
   run: { label: "Session", icon: <SessionIcon size={14} /> },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} /> },
-  recurring: { label: "Repeats", icon: <RotateCw size={14} /> },
+  recurring: { label: "Repeats", icon: <RepeatsIcon size={14} /> },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 

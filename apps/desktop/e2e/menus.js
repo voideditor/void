@@ -588,7 +588,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Session", "lucide-session"], ["Review bot", "lucide-bot"], ["Repeats", "lucide-rotate-cw"]]),
+    same(kinds, [["Session", "lucide-session"], ["Review bot", "lucide-bot"], ["Repeats", "lucide-repeats"]]),
     "New offers Session, Review bot and Repeats with the same icons and order as Makes",
     kinds,
   );

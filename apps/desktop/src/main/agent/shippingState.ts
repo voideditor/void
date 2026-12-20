@@ -1,6 +1,7 @@
 import type { GitStep } from "../../shared/types";
 import { git } from "../git";
 import { branchPullRequests } from "../github";
+import { commandShellName } from "../shellEnv";
 import { baseOf, defaultBranchOf } from "../status";
 import type { Store } from "../store";
 import type { TaskLead } from "./context";
@@ -10,6 +11,14 @@ const read = (cwd: string, ...args: string[]) => git(cwd, ...args).then((out) =>
 export const headOf = (task: string) => read(task, "rev-parse", "HEAD");
 export const branchOf = (task: string) => read(task, "symbolic-ref", "--short", "HEAD");
 export const originOf = (task: string) => read(task, "remote", "get-url", "--push", "--all", "origin");
+
+/** Validate a literal branch name, without the previous-checkout expansion of check-ref-format --branch. */
+export async function validDestination(task: string, name: string): Promise<boolean> {
+  if (!name || name === "HEAD" || /^[-+]|^refs\/|[\s\p{Cc}\p{Cf}]/u.test(name)) return false;
+  // PowerShell also interprets smart quotes. Its string escapes differ from the POSIX shell's.
+  if (/^(?:pwsh|powershell)(?:\.exe)?$/i.test(commandShellName) && /['‘’‚‛]/.test(name)) return false;
+  return git(task, "check-ref-format", `refs/heads/${name}`).then(() => true, () => false);
+}
 
 /** Where the task's work stands: its branch, the branch its pull request goes into, what's not committed or pushed, its pull request, its agents' branches not merged in. */
 export async function standing({ repo, task, teamId }: TaskLead, store: Store) {

@@ -10,6 +10,8 @@ export type Proposal = {
   title: string;
   description: string;
   base?: string | null;
+  /** Short branch names. The remote is always origin. */
+  push?: { source: string; destination: string };
   /** A commit proposal shows the exact message and paths for approval. */
   commit?: { message: string; files: string[] };
 };

@@ -10,7 +10,7 @@ const BUILT_IN = [
     id: "push",
     name: "Push",
     description: "A Main agent follows this to push its task's work.",
-    content: "For Commit and push, run the approved command exactly once. For Push, push this branch to origin with git. Leave unrelated files and staged changes alone.\n",
+    content: "For Push or Commit and push, run the returned command exactly once to push this branch to the approved destination on origin. Leave unrelated files and staged changes alone.\n",
   },
   {
     id: "create-pr",

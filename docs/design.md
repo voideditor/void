@@ -936,7 +936,7 @@ of its own: its radio or checkbox, and what's typed in it where an option's word
 unpicking it, clears it. Something else… wraps and grows up to 160px. Shift+Enter adds a line. Enter advances
 or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
 with Enter to send. A plugin tool shows its input as given (Code). A proposal shows its title and Markdown description.
-Push names the branch. Commit and the optional combined Commit and push show the proposed commit message and file list
+Push and Commit and push show the source branch → `origin/destination` above the description. Commit and the optional combined Commit and push show the proposed commit message and file list
 as plain text. Merge PR names the pull request and target. Create PR previews the title and description
 without the attribution footer, with the target branch in its primary button. Each uses the same single card with two buttons. Under it, on the card's own
 `--bg` (no strip of a gray of its own), 12 in as its
@@ -1224,8 +1224,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The approval applies to one matching command in the current turn. The agent runs it with Void's bash tool.
   - `propose_commit` lists the exact files and message before staging. Other staged changes stay out of the commit.
     Partially staged or conflicted files require separate review. A change to selected files or the branch tip invalidates approval.
-  - `propose_push` targets the task branch on origin. When explicitly requested, a combined Commit and push card
-    can cover both steps if each requires approval.
+  - `propose_push` takes an optional `destination` branch on origin. It defaults to the task's branch. The card
+    authorizes one push from the reviewed branch tip to the displayed destination. Pushing to a different
+    branch keeps the current upstream and ends the sequence unless the user requested more.
+    When explicitly requested, a combined Commit and push card can cover both steps if each requires approval.
   - `propose_create_pr` requires a pushed task branch with no open PR. It returns the exact head, base, title and body.
     Neither PR action authorizes a push.
   - `propose_merge_pr` checks the current open PR after creation or an update. It requires a matching head and

@@ -28,6 +28,7 @@ test("a completed change can offer Commit, Push, Create PR and Merge PR in order
     load("./git").git = async (_, name, ...args) => {
       if (name === "symbolic-ref") return "checkout";
       if (name === "remote") return "example";
+      if (name === "check-ref-format") return "";
       if (name === "rev-parse") return "a".repeat(40);
       if (name === "rev-list") return committed && !(pushed && args.includes("--remotes")) ? "1" : "0";
       if (name === "status") return committed ? "" : [" M src/cart.ts", "?? tests/cart totals.ts", ""].join(args.includes("-z") ? "\0" : "\n");
@@ -47,8 +48,10 @@ test("a completed change can offer Commit, Push, Create PR and Merge PR in order
       seen.system = turn.system;
       seen.preferences = await call("user_git_preferences", {});
       const summary = "Refunds now reduce the order total. The checkout tests passed.";
+      seen.combined = await call("propose_push", { summary, commit, destination: "release/refunds" });
       seen.commit = await call("propose_commit", { summary, commit });
       committed = seen.commit.approved;
+      seen.release = await call("propose_push", { summary, destination: "release/refunds" });
       seen.push = await call("propose_push", { summary });
       pushed = seen.push.approved;
       seen.create = await call("propose_create_pr", { title: commit.message, description: summary });
@@ -62,19 +65,33 @@ test("a completed change can offer Commit, Push, Create PR and Merge PR in order
   await input.fill("Fix how checkout handles refunds");
   await input.press("Enter");
   const card = page.locator(".messages:not([hidden]) .messages-inner > .asks");
+  const prefix = shotPrefix();
+  async function capture(suffix) {
+    if (!prefix) return;
+    for (const mode of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: mode });
+      await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+      await card.screenshot({ path: path.join(TMP, "shots", prefix + suffix + "-" + mode + ".png") });
+    }
+  }
+  await card.getByRole("button", { name: "Commit and push", exact: true }).waitFor();
+  assert.equal(await card.locator(".asks-title").textContent(), "Commit and push checkout → origin/release/refunds");
+  assert.deepEqual(await card.locator("pre").allTextContents(), [commit.message, commit.files.join("\n")]);
+  await capture("-combined");
+  await card.getByRole("button", { name: "Not now" }).click();
   const accept = card.getByRole("button", { name: "Commit", exact: true });
   await accept.waitFor();
   assert.equal(await card.locator(".asks-title").textContent(), "Commit to checkout");
   assert.deepEqual(await card.locator("pre").allTextContents(), [commit.message, commit.files.join("\n")]);
   assert.equal(await card.getByRole("button", { name: "Not now" }).count(), 1);
-  const prefix = shotPrefix();
-  if (prefix) for (const mode of ["light", "dark"]) {
-    await page.emulateMedia({ colorScheme: mode });
-    await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
-    await card.screenshot({ path: path.join(TMP, "shots", prefix + "-" + mode + ".png") });
-  }
+  await capture("");
   await accept.click();
-  for (const [action, title] of [["Push", "Push checkout"], ["Create PR into main", commit.message], ["Merge PR", "Merge PR #12 into main"]]) {
+  await card.getByRole("button", { name: "Push", exact: true }).waitFor();
+  assert.equal(await card.locator(".asks-title").textContent(), "Push checkout → origin/release/refunds");
+  await capture("-push");
+  await card.getByRole("button", { name: "Push", exact: true }).click();
+  await card.locator(".asks-title", { hasText: "origin/checkout" }).waitFor();
+  for (const [action, title] of [["Push", "Push checkout → origin/checkout"], ["Create PR into main", commit.message], ["Merge PR", "Merge PR #12 into main"]]) {
     const button = card.getByRole("button", { name: action, exact: true });
     await button.waitFor();
     assert.equal(await card.locator(".asks-title").textContent(), title);
@@ -87,6 +104,10 @@ test("a completed change can offer Commit, Push, Create PR and Merge PR in order
   assert.match(seen.system, /call propose_commit before staging/);
   assert.match(seen.preferences.next, /propose_commit now/);
   assert.doesNotMatch(seen.commit.command, /git push/);
+  assert.equal(seen.combined.approved, false);
+  assert.equal(seen.combined.command, undefined);
+  assert.equal(seen.release.approved, true);
+  assert.equal(seen.release.command, "git push origin 'HEAD:refs/heads/release/refunds'");
   assert.match(seen.push.command, /git push -u origin HEAD$/);
   assert.match(seen.create.command, /^gh pr create/);
   assert.match(seen.merge.command, /^gh pr merge 12 --squash --match-head-commit/);

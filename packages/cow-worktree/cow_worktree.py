@@ -826,8 +826,8 @@ def create_worktree(
 ) -> Path:
     """Create a worktree for `branch` by CoW-cloning the worktree at `source`.
 
-    branch:          existing local branch, a branch that exists on exactly one remote
-                     (a tracking branch is created), or a new branch name.
+    branch:          existing local branch, remote branch to track (checkout.defaultRemote
+                     breaks ties), or a new branch name.
     path:            where to put it (default: <main worktree>.worktrees/<branch>, a sibling dir).
     base:            start point for a *new* branch (default: the source worktree's HEAD).
     source:          worktree to clone from (default: the one containing the cwd).
@@ -867,13 +867,13 @@ def create_worktree(
     else:
         _git(src, "check-ref-format", "--branch", branch)
         remotes = [] if base is not None else _git(
-            src, "for-each-ref", "--format=%(refname:short)", f"refs/remotes/*/{branch}").split()
+            src, "for-each-ref", "--format=%(refname)", f"refs/remotes/*/{branch}").splitlines()
         if len(remotes) > 1:
-            # As git: on several remotes, checkout.defaultRemote may choose one; else it's ambiguous.
             default = _git(src, "config", "checkout.defaultRemote", check=False).strip()
-            chosen = f"{default}/{branch}" if default else ""
+            chosen = f"refs/remotes/{default}/{branch}"
             if chosen not in remotes:
-                raise WorktreeError(f"branch {branch!r} exists on several remotes ({', '.join(remotes)}); "
+                choices = ", ".join(ref[len("refs/remotes/"):] for ref in remotes)
+                raise WorktreeError(f"branch {branch!r} exists on several remotes ({choices}); "
                                     f"pass --base <remote>/{branch}, or set checkout.defaultRemote")
             remotes = [chosen]
         if len(remotes) == 1:

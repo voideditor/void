@@ -31,6 +31,8 @@
 .command-list,
 .model-menu-models:not(:has(> .command)),
 .welcome-connections,
+.connect-step-part > .plugins-list,
+.plugin-imports,
 .message-field,
 .reply-field,
 .internal-prompt-text,
@@ -159,6 +161,8 @@ svg {
 .new-chat-agents-list,
 .menu-scroll,
 .invite-team,
+.connect-step-part > .plugins-list,
+.plugin-imports,
 .command-list,
 .settings-page,
 .changes,
@@ -170,6 +174,11 @@ svg {
   animation-timeline: scroll(self), scroll(self);
   animation-range: 0px 1000000px, calc(100% - 24px) 100%;
   scroll-padding-block: 24px;
+}
+
+/* Five complete import rows fit. Keep the fade off their names and checkboxes. */
+.plugins-list.plugin-imports {
+  mask-image: linear-gradient(transparent, #000 min(8px, var(--fade-start)), #000 calc(100% - min(8px, var(--fade-end))), transparent);
 }
 
 /* With files' rows that stay at the top while their lines scroll under them, or a search over it: only at the end. */
@@ -819,6 +828,7 @@ svg {
   border-bottom-color: transparent;
 }
 
+/* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;
@@ -830,6 +840,23 @@ svg {
   min-width: 120px;
   height: 32px;
   padding: 0 0 0 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font-size: var(--text-md);
+  field-sizing: content;
+  user-select: text;
+}
+
+.bar.page-title > .session-title {
+  -webkit-app-region: no-drag;
+}
+
+/* A session's name typed where it shows (its title bar, double-clicked), as a row's is: no box, picked out to type over. */
+.bar.page-title > .session-rename {
+  width: auto;
+  height: 32px;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--text);

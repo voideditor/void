@@ -5,7 +5,7 @@ export type MarkState = "pending" | "running" | "passed" | "waiting";
 
 /**
  * A check's or a step's mark (review-demo.tsx, autonomy-demo.tsx): a faint ring; running, a short arc of it turning; passed,
- * the arc sweeping round to close it, green, and a tick drawing itself in; waiting for you, the ring orange. `still`, nothing
+ * the arc sweeping round to close it, green, and a tick drawing itself in; waiting for you, an orange dot. `still`, nothing
  * turns (its card not alive yet).
  */
 export function StatusMark({ state, still = false }: { state: MarkState; still?: boolean }) {
@@ -14,7 +14,7 @@ export function StatusMark({ state, still = false }: { state: MarkState; still?:
       <circle className={styles.track} cx="8" cy="8" r="6.25" />
       <circle className={styles.arc} cx="8" cy="8" r="6.25" pathLength="100" />
       <path className={styles.tick} d="M5.3 8.2 7.3 10.1 10.8 6.2" pathLength="1" />
-      <circle className={styles.dot} cx="8" cy="8" r="1.75" />
+      <circle className={styles.dot} cx="8" cy="8" r="4" />
     </svg>
   );
 }

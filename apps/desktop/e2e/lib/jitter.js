@@ -73,6 +73,8 @@ async function sweep(part, names, only = []) {
     }
     const launched = await launch(world, { registryUrl: plugins.url, empty, extra });
     ({ app, page } = launched);
+    // Visit the + menu without blocking on a native dialog. attach-menu.js checks the real picker IPC.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.ipc.handle("pickAttachments", () => []));
     logs.push(launched.errors);
   };
 

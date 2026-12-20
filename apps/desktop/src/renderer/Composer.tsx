@@ -1,13 +1,12 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { Camera, CircleArrowUp, LoaderCircle, Paperclip, Plus, Square } from "lucide-react";
+import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
-import { api, errorMessage, platform } from "./api";
-import { attachmentsOf, TURNED_AWAY } from "./attachments";
+import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
-import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -116,7 +115,8 @@ export function Composer(composer: ComposerProps) {
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
   const form = useStackedForm(text);
-  const dropping = useFileTarget(box, false, onAttach, onError);
+  const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
+  const readOnly = busy || voice.active;
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && !busy && !composer.saving;
   const submit = async (send = onSubmit) => {
@@ -142,7 +142,7 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        <AddFiles onAttach={onAttach} onError={onError} />
+        <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
         <textarea
           ref={input}
           className={hinted(placeholder)}
@@ -150,7 +150,7 @@ export function Composer(composer: ComposerProps) {
           value={text}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          readOnly={busy || voice.active}
+          readOnly={readOnly}
           onBlur={voice.blur}
           onChange={(e) => {
             onTextChange(e.target.value);
@@ -182,53 +182,6 @@ export function Composer(composer: ComposerProps) {
         {trailing}
       </div>
     </form>
-  );
-}
-
-/**
- * Its + (Claude's: the user's calls, Dec 19, "make it so theres a + button to the left of the placeholder like how claude
- * does it too", then "plus button should be on all chat bars ... not just the agent but also projectboard"), on every input
- * box that takes files: the files to pick from, opened (Add files or photos, as Claude's first is), what's picked read as
- * files dropped on it are (text files, images and PDFs; why any others weren't, as a drop's). A box that takes none (a
- * teammate's task's: its messages words alone) has none.
- */
-function AddFiles({ onAttach, onError }: { onAttach: ComposerProps["onAttach"]; onError: (message: string | null) => void }) {
-  const picker = useRef<HTMLInputElement>(null);
-  if (!onAttach) return null;
-  // A part of the screen, picked as the Mac's screenshot picks it (main/screenshot.ts), attached as a dropped image is.
-  const shoot = () =>
-    void api.takeScreenshot().then(
-      (shot) => shot && onAttach([{ type: "file", ...shot }]),
-      (err: unknown) => onError(errorMessage(err)),
-    );
-  // A menu of what it adds, as Claude's + is (the user's call, Dec 20: "+ should open a menu with options, not just have file
-  // system picker immediatel open").
-  const entries: MenuEntry[] = [
-    { label: "Add files or photos", icon: <Paperclip size={14} />, run: () => picker.current?.click() },
-    ...(platform === "darwin" ? [{ label: "Take a screenshot", icon: <Camera size={14} />, run: shoot }] : []),
-  ];
-  return (
-    <>
-      <MoreMenu className="icon-button composer-add" label="Add" align="start" entries={entries}>
-        <Plus size={16} />
-      </MoreMenu>
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        hidden
-        onChange={(e) => {
-          const picked = Array.from(e.currentTarget.files ?? []);
-          // The same files can be picked again.
-          e.currentTarget.value = "";
-          if (picked.length === 0) return;
-          void attachmentsOf(picked).then(({ attached, turnedAway }) => {
-            if (attached.length > 0) onAttach(attached);
-            onError(turnedAway ? TURNED_AWAY : null);
-          });
-        }}
-      />
-    </>
   );
 }
 

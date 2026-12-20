@@ -21,8 +21,8 @@ import type { Construct } from "constructs";
 export const DEFAULT_MODEL_ID = "global.anthropic.claude-sonnet-5-5";
 
 /** The secrets' names, which the README and scripts/create-github-app.ts use too. */
-const GITHUB_APP_SECRET = "dispatch-bots/github-app";
-const SUPABASE_SECRET = "dispatch-bots/supabase";
+const GITHUB_APP_SECRET = "void-bots/github-app";
+const SUPABASE_SECRET = "void-bots/supabase";
 
 /** How long the worker may take on a run; the queue hides a message it's taken for 6 times as long, as Lambda advises. */
 const WORKER_TIMEOUT = Duration.minutes(10);

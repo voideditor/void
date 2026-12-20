@@ -3,6 +3,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { isHiddenChat, NO_PROJECT, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
+import { currentAccount } from "./account";
 import { interrupt, isGoing, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
@@ -72,9 +73,17 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
 /** The branch its own checkout's on, as a worktree's label has it (Project.branch); none with no folder, or its folder gone. */
 const ownBranch = (dir: string | undefined, worktrees: Worktree[]): string | null => (dir && existsSync(dir) ? (worktrees.find((w) => w.isMain)?.label ?? null) : null);
 
+let readingThreads: Promise<Thread[]> | undefined;
+
+/** All projects requests every project's status at once. Share the thread scan only while it's in flight. */
+export function statusWorktrees(project: StoredProject): Promise<Worktree[]> {
+  readingThreads ??= store.threads().finally(() => { readingThreads = undefined; });
+  return shownWorktrees(project, readingThreads);
+}
+
 /** A project's worktrees as the sidebar shows them, not archived. */
-export async function shownWorktrees(project: StoredProject): Promise<Worktree[]> {
-  const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
+export async function shownWorktrees(project: StoredProject, reading = store.threads()): Promise<Worktree[]> {
+  const [threads, layout] = await Promise.all([reading, store.layout()]);
   const { worktrees, archived } = await projectWorktrees(project, threads, layout);
   return worktrees.filter((w) => !archived(w));
 }
@@ -146,7 +155,12 @@ export function loadState(): Promise<AppState> {
     }).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs, background] = await Promise.all([recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store)]);
+    const [recurrings, reviewers, runs, background, localAccount] = await Promise.all([
+      recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store),
+      !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
+    ]);
+    const cloud = cloudState();
+    const accountId = cloud.me?.id ?? localAccount?.id;
     return stateAnswer({
       projects,
       threads: store.restoreAgentModes(threads, new Set(projects.filter((p) => p.git).map((p) => p.id)), layout.branches),
@@ -157,7 +171,8 @@ export function loadState(): Promise<AppState> {
       owing: owing(allThreads),
       work: withBackground(workOf(), background),
       requests: pendingRequests(),
-      cloud: cloudState(),
+      cloud,
+      ...(accountId && { accountId }),
       remoteTasks: remoteTasks(),
       teammateRequests: teammateRequests(),
       recurring: inShown(recurrings),

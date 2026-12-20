@@ -102,5 +102,5 @@
 
 .panel p {
   margin: 4px 10px;
-  color: var(--danger);
+  color: var(--muted);
 }

@@ -2,7 +2,6 @@
 
 import type { User } from "@supabase/supabase-js";
 import { useState } from "react";
-import { supabase } from "../lib/supabase";
 import styles from "./account-menu.module.css";
 import { useHeaderMenu } from "./use-header-menu";
 
@@ -18,6 +17,7 @@ export default function AccountMenu({ user }: { user: User }) {
     setBusy(true);
     setFailed(false);
     try {
+      const { supabase } = await import("../lib/supabase");
       const { error } = await supabase().auth.signOut({ scope: "local" });
       if (error) setFailed(true);
     } catch {
@@ -41,7 +41,7 @@ export default function AccountMenu({ user }: { user: User }) {
           </div>
           <a href="/billing">Manage billing</a>
           <button type="button" onClick={signOut} disabled={busy}>Sign out</button>
-          {failed && <p role="alert">Couldn’t sign out. Try again.</p>}
+          {failed && <p role="alert">Couldn’t sign out.</p>}
         </div>
       )}
     </div>

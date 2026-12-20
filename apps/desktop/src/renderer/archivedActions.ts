@@ -1,5 +1,5 @@
 import { api } from "./api";
-import { lightDeleteOf } from "./lit";
+import { lightDeleteOf } from "./ui/light";
 import { queryClient, stateKey } from "./queries";
 import { whenSettingsRead } from "./SettingsModal";
 import type { Shell } from "./shell";
@@ -32,23 +32,17 @@ export function archivedActions(s: Shell) {
 }
 
 /**
- * Delete project… (a project's menu): its own settings over Settings' Team, at their end, Delete project lit there (the user's
- * call, Dec 20: delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there,
- * till then).
+ * Delete project… (a project's menu): its own settings, alone (no Settings under them: opened with it, Settings took the
+ * focus and clicks, and its Team showed a frame first), at their end, Delete project lit there (the user's call, Dec 20:
+ * delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there, till then).
  */
 export function projectDeleteActions(s: Shell) {
   return {
     showProjectDelete: (projectId: string) =>
       whenSettingsRead(() => {
         s.setInviting(false);
-        s.setSettingsSection("share");
-        s.setSettingsOpen(true);
-        // The project's page once Settings is up, so it's the one on top, its focus and clicks its own (opened with it, Settings
-        // took them, the project's page under it as far as they went), as a link of Team's list opens it.
-        setTimeout(() => {
-          lightDeleteOf(projectId);
-          s.setProjectSettingsFor(projectId);
-        });
+        lightDeleteOf(projectId);
+        s.setProjectSettingsFor(projectId);
       }),
   };
 }

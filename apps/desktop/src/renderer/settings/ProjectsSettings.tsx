@@ -1,24 +1,28 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FolderSetting } from "../../shared/types";
 import { api } from "../api";
-import { useErrorPopup } from "../ui/ErrorPopups";
+import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { FolderPath, FolderPicker, IconAction, Setting } from "./ProjectSettings";
-import "./Settings.css";
 import { DiscardIcon } from "../stateIcons";
+import "./Settings.css";
 
-function FolderRow({ label, get, set }: { label: string; get: () => Promise<FolderSetting>; set: (path?: string | null) => Promise<FolderSetting> }) {
+function FolderRow({ label, get, set }: { label: string; get: () => Promise<FolderSetting>; set: (path: string | null) => Promise<FolderSetting> }) {
   const client = useQueryClient();
   const read = useQuery({ queryKey: [label], queryFn: get });
-  // A dropped path, undefined for the system picker, or null to restore the default.
-  const change = useMutation({ mutationFn: (path: string | null | undefined) => set(path), onSuccess: (next) => client.setQueryData([label], next) });
+  const change = useMutation({ mutationFn: (path: string | null) => set(path), onSuccess: (next) => client.setQueryData([label], next) });
+  // Only a drop or a confirmed pick starts a change. Only Reset sends null.
+  const choose = async (path?: string) => {
+    const picked = path ?? (await api.pickFolder());
+    if (picked) change.mutate(picked);
+  };
   useErrorPopup(read.error ?? change.error, "Couldn’t change the folder");
   const folder = read.data;
   return (
     // Its path under its name (a line kept from the first frame: nothing moves as it's read); at its right, its picker
     // rightmost, its folder's name in it (another chosen, or dropped on it), Reset at its left where it's not the first one.
     <Setting label={label} className="project-folder-row" disabled={!folder} tip={folder ? <FolderPath path={folder.path} /> : "\u00a0"}>
-      {folder?.custom && <IconAction label="Reset" disabled={change.isPending && change.variables !== undefined} onClick={() => change.mutate(null)}><DiscardIcon size={14} /></IconAction>}
-      <FolderPicker path={folder?.path} choose={(path) => change.mutate(path)} disabled={!folder || change.isPending} />
+      {folder?.custom && <IconAction label="Reset" disabled={change.isPending} onClick={() => change.mutate(null)}><DiscardIcon size={14} /></IconAction>}
+      <FolderPicker path={folder?.path} choose={(path) => void choose(path).catch((err: unknown) => showError("Couldn’t change the folder", err))} disabled={!folder || change.isPending} />
     </Setting>
   );
 }

@@ -11,7 +11,7 @@ import { asText } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { ARGS, developer, NOT_ASKED, threadConfig, TOKEN_VAR } from "./codex-tools";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, notHere, notSignedIn, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
+import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
@@ -212,7 +212,9 @@ class CodexTurn {
     }, () => {});
     this.threadId = await thread(codex, { ...turn, settings });
     turn.emit({ type: "session", id: this.threadId });
-    const input = [{ type: "text", text: turn.prompt, text_elements: [] }];
+    const input = promptParts(turn.prompt).map((part) => part.type === "text"
+      ? { ...part, text_elements: [] }
+      : { type: "image", url: `data:${part.mimeType};base64,${part.data}` });
     // Its service tier as the user has it here, fast or (null) its usual speed, whatever Codex's own config says.
     const params = { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
     const begun = await codex.request({ method: "turn/start", params, schema: Begun });

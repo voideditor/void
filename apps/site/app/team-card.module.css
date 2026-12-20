@@ -1,5 +1,6 @@
 /* Start each demo at the top of its shared row, gray until the illustration starts. */
 .card {
+  --demo-width: min(400px, calc(100% - 32px));
   position: relative;
   display: grid;
   align-self: start;
@@ -25,7 +26,7 @@
   --pad: clamp(12px, 4cqw, 24px);
   display: flex;
   flex-direction: column;
-  width: min(400px, calc(100% - 32px));
+  width: var(--demo-width);
   overflow: hidden;
   border: 1px solid var(--pane-line);
   border-radius: 10px;
@@ -37,7 +38,6 @@
 }
 
 .header,
-.header > span,
 .bubble,
 .composer {
   display: flex;
@@ -50,11 +50,6 @@
   padding-inline: 16px;
   border-bottom: 1px solid var(--pane-line);
   font-size: 13px;
-}
-
-.header > span {
-  margin-left: auto;
-  color: var(--pane-muted);
 }
 
 .chat {

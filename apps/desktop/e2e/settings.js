@@ -177,7 +177,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const title = await repo.locator(".project-settings-title").textContent();
     check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
     const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
-    check(same(sections, ["general", "env-vars", "memories", "skills", "git"]), "Project settings lists Environment variables between General and Memories, and Skills after Memories", sections);
+    // Delete project last, its own card under no title (a project but No project).
+    check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills", "git"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists Environment variables between General and Memories, and Skills after Memories", sections);
     await repo.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
     const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment variables"]');
     const heading = repo.locator(".settings-page").getByText("Environment variables", { exact: true });
@@ -485,7 +486,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions and New Task Mode were saved in this fixture.
-  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  // Teammate messages: a new account's is Accept (Andrew's, Dec 20: the server's default).
+  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Accept", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

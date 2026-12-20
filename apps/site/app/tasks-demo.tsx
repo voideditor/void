@@ -174,11 +174,11 @@ export default function TasksDemo() {
         ref={windowRef}
         className={`aw board${live ? " live" : ""}`}
         role="img"
-        aria-label="Void starts each task in In progress alongside teammates’ tasks. Rows show code changes, a request for input, and when work is ready for a pull request or merge."
+        aria-label="The Sessions section shows your work alongside your teammates’ sessions. Rows show code changes, a request for input, and when work is ready for a pull request or merge."
       >
         <Sidebar projects={["web"]} board="web" />
         <TitleBar project="web" />
-        <main className="aw-main">
+        <div className="aw-main">
           <div className="aw-groups">
             {frame.tasks.length === 0 ? (
               <p className="aw-empty">Send a task to get started</p>
@@ -212,7 +212,7 @@ export default function TasksDemo() {
             )}
           </div>
           <TaskBox typed={frame.typed} pressed={frame.pointer === "press"} typedRef={typedRef} />
-        </main>
+        </div>
         <Pointer pointerRef={pointerRef} />
       </div>
       <Replay shown={ended} onClick={replay} />

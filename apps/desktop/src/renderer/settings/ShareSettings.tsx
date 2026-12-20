@@ -1,7 +1,7 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { CloudState, Project, Team, TeamProjectLink } from "../../shared/types";
+import type { CloudState, Project, Team } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { useOwnEscape } from "../NameInput";
@@ -37,20 +37,19 @@ const teamProjectsQuery = (account: string | undefined, teamId: string) => query
 function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & { teamId: string | null }) {
   const current = teamId === cloud.currentTeam;
   const other = useQuery({ ...teamProjectsQuery(cloud.me?.id, teamId ?? ""), enabled: !current && !!teamId });
-  const links = current ? projects : other.data ?? [];
-  const shared = links.filter(({ gitScope }) => gitScope?.teamId === teamId && gitScope.userId === cloud.me?.id);
-  const local = links.filter((p) => !p.gitScope && !("remote" in p && p.remote));
-  const list = (label: string, items: TeamProjectLink[]) => items.length > 0 && (
-    <div className="team-project-list" role="group" aria-label={label}>
-      <div className="team-project-label">{label}</div>
-      <ProjectLinks projects={items} teamId={teamId} actions={actions} current={current} />
-    </div>
+  // Keep the team's project order and ignore stale links during a team or account switch.
+  const links = (current ? projects : other.data ?? []).filter((p) =>
+    p.gitScope ? p.gitScope.teamId === teamId && p.gitScope.userId === cloud.me?.id : !("remote" in p && p.remote),
   );
   return (
     <div className="team-projects" data-current={current || undefined}>
       {!current && other.isError && <p className="setting empty">Couldn’t load team projects</p>}
-      {list("Team projects", shared)}
-      {list("On this computer", local)}
+      {links.length > 0 && (
+        <div className="team-project-list" role="group" aria-label="Team projects">
+          <div className="team-project-label">Team projects</div>
+          <ProjectLinks projects={links} teamId={teamId} actions={actions} current={current} />
+        </div>
+      )}
       {current && <InactiveKeys cloud={cloud} />}
     </div>
   );

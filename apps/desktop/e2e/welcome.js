@@ -32,8 +32,8 @@ const USED = path.join(WORK, "used");
 const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const WELCOME = "Welcome to Void";
-const LOG_IN = "Log in to start working with specs, sessions, and dispatch agents.";
-const SIGN_UP = "Sign up to start working with specs, sessions, and dispatch agents.";
+const LOG_IN = "Log in to start working with specs, sessions, and Void agents.";
+const SIGN_UP = "Sign up to start working with specs, sessions, and Void agents.";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -54,6 +54,26 @@ async function until(fn, ms = 10000) {
 
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
+const config = process.platform === "darwin" ? "Library/Application Support" : process.platform === "win32" ? "AppData/Roaming" : ".config";
+const plugins = (file, data) => {
+  const target = path.join(HOME, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, typeof data === "string" ? data : JSON.stringify(data));
+};
+const posthog = { url: "https://example.org/analytics" };
+plugins(".claude.json", { mcpServers: { yc: { url: "https://example.org/yc" }, posthog } });
+plugins(config + "/Claude/claude_desktop_config.json", { mcpServers: { posthog: { command: "example-search", args: ["--local"] } } });
+plugins(".codex/config.toml", `[mcp_servers.posthog]
+url = "${posthog.url}"
+[mcp_servers.openaiDeveloperDocs]
+url = "https://example.org/docs"
+[mcp_servers.robinhood-app]
+url = "https://example.org/trading"
+[mcp_servers.node_repl]
+command = "example-repl"
+`);
+plugins(".cursor/mcp.json", { mcpServers: { posthog } });
+plugins(config + "/Code/User/mcp.json", { servers: { posthog } });
 for (const dir of [FRESH, SIGNED_OUT, GOOGLE, USED, OUT, BIN, NO_GITHUB]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(NO_GITHUB, "gh"), '#!/bin/sh\ncase "$1 $2" in\n  "auth token") exit 1 ;;\nesac\necho \'[]\'\n', { mode: 0o755 });
@@ -63,6 +83,7 @@ fs.writeFileSync(path.join(USED, "projects.json"), JSON.stringify([{ id: "p-blog
 // `google`: the stand-in Google's way (VOID_FAKE_GOOGLE): "wait", in the browser till it's cancelled; "fail".
 const launch = async (data, { bin = BIN, google } = {}) => {
   const env = { ...process.env, HOME, PATH: `${bin}:${process.env.PATH}`, VOID_DATA_DIR: data };
+  if (data === FRESH) env.VOID_PLUGIN_HOME = HOME;
   if (google) env.VOID_FAKE_GOOGLE = google;
   else delete env.VOID_FAKE_GOOGLE;
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env });
@@ -234,7 +255,57 @@ const pastConnections = async (page) => {
     check((await error(page)) === "That code is wrong or has expired.", "a wrong code says so", await error(page));
     await field(page, "Code").fill("123456");
     await button(page, "Continue").click();
-    // No GitHub step (it's asked for where it's used); AI connections gone past, the app.
+    // A shared server lists both apps. Distinct servers with the same name stay independently selectable.
+    const imports = page.locator(".connect-step-part", { hasText: "In your other apps" });
+    const shared = imports.locator('[data-plugin="claude-code:posthog"]');
+    await shared.waitFor();
+    const sources = await shared.locator(".plugin-source").evaluateAll((icons) => icons.map((icon) => icon.getAttribute("aria-label")));
+    check(sources.join(", ") === "Claude Code, Codex, Cursor, VS Code" && await shared.locator(".plugin-source svg:visible").count() === 4 &&
+      !(await shared.locator(".plugin-sources").innerText()).trim(), "onboarding identifies each app with just an accessible logo", sources);
+    check(await imports.locator(".option > .logo svg:not(.lucide):visible").count() === 6, "known extensions have their own logos");
+    check(!/example\.org|example-search|--local|example-repl/.test(await imports.textContent()), "no destination URLs or local commands in onboarding");
+    await page.mouse.move(10, 10);
+    if (PREFIX) {
+      await sleep(300); // Let the transition from the code step finish.
+      await imports.screenshot({ path: path.join(OUT, PREFIX + "-connections.png") });
+    }
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 800));
+    await page.waitForFunction(() => document.querySelector(".welcome-copy").offsetWidth === 360);
+    const fits = await shared.evaluate((row) => {
+      const icons = row.querySelector(".plugin-sources").getBoundingClientRect();
+      const label = row.querySelector(".label").getBoundingClientRect();
+      return label.right <= icons.left && Math.abs(icons.right - row.getBoundingClientRect().right + parseFloat(getComputedStyle(row).paddingRight)) < 1;
+    });
+    check(fits, "source icons align at the right of the plugin name even in the narrow column");
+    if (PREFIX) await imports.screenshot({ path: path.join(OUT, PREFIX + "-narrow.png") });
+    const boxes = imports.getByRole("checkbox", { name: "posthog", exact: true });
+    await boxes.first().click();
+    check(await boxes.count() === 2 && !(await boxes.first().isChecked()) && await boxes.last().isChecked(), "same-name servers toggle independently");
+    const count = page.locator(".connect-step-actions [role=status]");
+    check(await count.innerText() === "5 selected", "the selection count follows individual changes");
+    await button(page, "Deselect all").click();
+    check(await count.innerText() === "0 selected" && !await imports.getByRole("checkbox", { checked: true }).count(), "Deselect all clears the whole list");
+    await button(page, "Select all").click();
+    check(await count.innerText() === "6 selected" && await imports.getByRole("checkbox", { checked: true }).count() === 6, "Select all restores all six");
+    // Scrolling through all the imports leaves Popular and Continue in place.
+    const list = imports.locator(".plugins-list");
+    check(await list.evaluate((el) => el.clientHeight === el.children[4].getBoundingClientRect().bottom - el.firstElementChild.getBoundingClientRect().top &&
+      el.scrollHeight > el.clientHeight), "the imports list shows exactly five rows before scrolling");
+    check(await page.locator(".connect-step-about").innerText() === "Add plugins for your agents.", "the plugin step uses the short description");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(760, 480));
+    await page.waitForFunction(() => innerHeight === 480);
+    const go = button(page, "Continue");
+    const start = await go.boundingBox();
+    const popular = page.getByRole("heading", { name: "Popular", exact: true });
+    const heading = await popular.boundingBox();
+    const titleY = (await imports.getByRole("heading").boundingBox()).y;
+    await list.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const end = await go.boundingBox();
+    check(await list.evaluate((el) => el.scrollTop > 0) && titleY === (await imports.getByRole("heading").boundingBox()).y &&
+      heading.y === (await popular.boundingBox()).y && start.y === end.y && end.y + end.height <= 480,
+      "only the imports scroll, both headings and Continue stay visible", { start, end });
+    await button(page, "Deselect all").click();
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
     await pastConnections(page);
     const opened = await until(async () => (await shown(page)) === "app");
     check(opened === true, "the code right: the app opens", await shown(page));

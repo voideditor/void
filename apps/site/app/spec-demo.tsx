@@ -208,7 +208,7 @@ export default function SpecDemo() {
         <Sidebar projects={["desktop"]} board={null} />
         <TitleBar project="desktop" title="Auth Improvements" />
 
-        <main className={`aw-main${frame.pr ? " pr" : ""}`}>
+        <div className={`aw-main${frame.pr ? " pr" : ""}`}>
           <div className="aw-tabs">
             <LuArrowLeft className="aw-back" />
             <span className="aw-tab selected">Swarm Manager</span>
@@ -258,7 +258,7 @@ export default function SpecDemo() {
               )
             }
           />
-        </main>
+        </div>
 
         <aside className="aw-side">
           <div className="aw-tabs">

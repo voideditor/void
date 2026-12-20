@@ -2,7 +2,7 @@ import { closestCenter, DndContext, DragOverlay, PointerSensor, pointerWithin, u
 import { horizontalListSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { FileDiff, Files, GitPullRequest, Globe, Layers, MessageSquare, Plus, SquareTerminal, Workflow, X, type LucideIcon } from "lucide-react";
+import { FileDiff, Files, GitPullRequest, Globe, Layers, MessageSquare, Plus, SquareTerminal, Workflow, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useBrowserState } from "./queries";
@@ -10,6 +10,7 @@ import type { SideActions } from "./shellActions";
 import { moveTab, openNew, placeOf, shownTabs, tabsOf, type Half, type Panes, type Place, type SideTab } from "./sideTabs";
 import { DRAG, dropClick } from "./sortableTabs";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
+import { TabClose } from "./ui/TabClose";
 
 /** The kinds a new tab can become as they are; Running and a side chat are made otherwise. */
 export type Kind = Exclude<SideTab["kind"], "new" | "chat" | "running">;
@@ -166,9 +167,7 @@ function SideTabItem({ tab, place, chats, selected, onClose }: { tab: SideTab; p
         {Icon && <Icon size={13} />}
         <span className="label">{label}</span>
       </Tabs.Trigger>
-      <button type="button" className="side-tab-close" aria-label={`Close ${label}`} onClick={onClose}>
-        <X size={12} />
-      </button>
+      <TabClose kind="side" label={label} onClose={onClose} />
     </div>
   );
 }

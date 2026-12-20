@@ -25,6 +25,7 @@ import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
+import { pickAttachments } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
@@ -44,7 +45,7 @@ import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { sendLeftOver } from "./steering";
-import { keepUpdated, updateHandlers } from "./updates";
+import { keepUpdated, prepareUpdateOnQuit, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -110,8 +111,8 @@ function quitWithParent(): void {
 }
 
 /**
- * The name the app's shown by (electron-builder.yml's productName). Electron's own, app.name, is still Dispatch (see there):
- * it would name the menu's About, Hide and Quit, and the About panel. Never Void: its Keychain key would be the Void editor's.
+ * Use the display name from electron-builder.yml for the app menu and About panel.
+ * Electron uses its internal name, Void Desktop, to keep its Keychain entry separate from the original editor.
  */
 const NAME = "Void";
 
@@ -172,6 +173,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...reviewRunHandlers,
     ...prReviewHandlers,
     ...(await caffeinateHandlers()),
+    pickAttachments,
     saveImage,
     takeScreenshot,
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
@@ -321,7 +323,7 @@ if (process.platform !== "darwin" && !hidden) {
   });
 }
 // So Windows shows its notifications as the app's (its id: not the Void editor's, Void.Editor).
-if (process.platform === "win32") app.setAppUserModelId("com.void.dispatch");
+if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 
 void app.whenReady().then(async () => {
   // The NSIS installer registers file associations only.
@@ -343,7 +345,7 @@ void app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  void keepUpdated();
+  if (!hidden) void keepUpdated();
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come
@@ -355,7 +357,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   if (quitting) return;
   stopAllTasks();
-  quitting = Promise.all([closeTerminals(), flushAnalytics()])
+  quitting = Promise.all([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()])
     .then(() => {})
     .finally(() => {
       quitNow = true;

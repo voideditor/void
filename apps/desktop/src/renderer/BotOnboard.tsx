@@ -6,7 +6,7 @@ import { api } from "./api";
 import { BOT_EXAMPLES, type BotExample } from "./botExamples";
 import { ContextArt, MarkIcon, ReviewArt, Tile, type Mark } from "./botOnboardArt";
 import { makeTask } from "./boxTasks";
-import { light } from "./lit";
+import { light } from "./ui/light";
 import { updateState } from "./queries";
 import type { Shell } from "./shell";
 import { projectTarget } from "./target";

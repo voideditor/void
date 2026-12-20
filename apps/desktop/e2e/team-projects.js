@@ -318,7 +318,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
-  check(same(choices, [["Folder already exists", "E"], ["Clone inside a folder", "O"]]), "The two checkout choices and shortcuts", choices);
+  check(same(choices, [["Folder already exists", "E"], ["Clone in custom folder", "O"]]), "The two checkout choices and shortcuts", choices);
   await shot("set-up-options");
   await page.keyboard.press("Escape");
   await chooseLocation("o", null);

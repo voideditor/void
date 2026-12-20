@@ -87,10 +87,11 @@ function remoteTabs(chats: RemoteChat[], shownId: string | null) {
 }
 
 /** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
-export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; viewer: string; crumb: ReactNode }) {
+export function RemoteTaskPage({ task, viewer, crumb, setup }: { task: RemoteTask; viewer: string; crumb: ReactNode; setup: ReactNode }) {
   const chats = useRemoteChats(task, viewer);
   const [shownId, setShownId] = useState<string | null>(null);
   const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
+  const empty = chats?.length === 0;
   const kept = useKeptChats(shown?.id, chats ?? []);
   const transcripts = useSpecTranscripts();
   const spec = manager?.kind === "manager" && manager.mode === "spec";
@@ -108,6 +109,7 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
           mode={tab}
           view={shown && shown !== manager ? agentTabValue(shown.id) : tab}
           onChange={pickMain}
+          onClose={null}
           menu={spec ? transcripts.menu(manager.id, pickMain) : undefined}
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />
@@ -126,7 +128,9 @@ export function RemoteTaskPage({ task, viewer, crumb }: { task: RemoteTask; view
             );
           }}
         </KeptChats>
-        {chats?.length === 0 && <EmptyState>Nothing shared yet</EmptyState>}
+        {empty && <EmptyState>Nothing shared yet</EmptyState>}
+        {/* Messaging a teammate's agent doesn't require a local checkout. */}
+        {(!task.canMessage || empty) && setup}
       </div>
     </div>
   );
@@ -273,10 +277,9 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
         onAttach={null}
         onRemoveFile={noop}
         onError={noop}
+        beside={<span className="field-about" role="status">{draft.saving && "Sending…"}</span>}
         trailing={null}
-      >
-        <span className="field-about" role="status">{draft.saving ? "Sending…" : "The team can see accepted and declined messages."}</span>
-      </Composer>
+      />
     </div>
   );
 }

@@ -61,3 +61,14 @@ test("unknown desktops retain the GitHub releases fallback", () => {
   assert.equal(isMobileDevice("UnknownBrowser", false), false);
   assert.equal(downloadFor("UnknownBrowser", "arm64", false, NAMED), LATEST);
 });
+
+test("a stalled GitHub API leaves the page with working downloads and no star count", async t => {
+  const timeout = t.mock.method(AbortSignal, "timeout", () => AbortSignal.abort());
+  t.mock.method(globalThis, "fetch", async (_url: string, options: RequestInit) => {
+    options.signal?.throwIfAborted();
+    return Response.json({ stargazers_count: 100, assets: [{ name: "Other-arm64.dmg" }] });
+  });
+  assert.equal(await gitHubStars(), null);
+  assert.deepEqual(await latestFiles(), NAMED);
+  assert.equal(timeout.mock.callCount(), 2);
+});

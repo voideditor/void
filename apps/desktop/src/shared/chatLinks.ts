@@ -4,9 +4,9 @@
  */
 export const chatLink = (title: string, id: string) => `[${title.replace(/[\\[\]]/g, "\\$&")}](void-desktop://chat/${id})`;
 
-/** The chat a link's to: its id; null for any other address. Older chats' links say void:// or, from before Void, dispatch://. */
+/** The chat's id for a Void Desktop link, or null for any other address. */
 export function linkedChat(href: string): string | null {
-  return /^(?:void-desktop|void|dispatch):\/\/chat\/([\w-]+)$/.exec(href)?.[1] ?? null;
+  return /^void-desktop:\/\/chat\/([\w-]+)$/.exec(href)?.[1] ?? null;
 }
 
 /**

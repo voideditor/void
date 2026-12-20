@@ -105,5 +105,5 @@ export function failure(error: unknown) {
   console.error("Team billing failed", error instanceof Stripe.errors.StripeError
     ? { type: error.type, code: error.code, requestId: error.requestId }
     : error instanceof Error ? error.name : "unknown");
-  return reply({ error: "Couldn’t update billing. Please try again." }, 502);
+  return reply({ error: "Couldn’t update billing." }, 502);
 }

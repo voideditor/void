@@ -10,14 +10,14 @@ const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HT
  * closes and gives it focus back. Its portal's there only while it's open: a long chat has hundreds. `cut`: only while
  * `children`' words are cut short, to say them whole (a menu's long model name). `align`: "end", its right edge at
  * `children`' (over a row as wide as the sidebar, as Projects is). `offset`: how far from `children` (6; a menu's row's,
- * 6 from its menu's edge).
+ * 6 from its menu's edge). `keyboardOnly`: the tab's × already names the action on hover.
  */
-export function Tip({ label, side = "top", align = "center", cut = false, openOnClick = false, offset = 6, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; openOnClick?: boolean; offset?: number; children: ReactElement }) {
+export function Tip({ label, side = "top", align = "center", cut = false, openOnClick = false, keyboardOnly = false, offset = 6, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; openOnClick?: boolean; keyboardOnly?: boolean; offset?: number; children: ReactElement }) {
   const [open, setOpen] = useState(false);
   // Radix types it a button; whatever it is, its words are measured.
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)))}>
+    <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)) && (!keyboardOnly || !!trigger.current?.matches(":focus-visible")))}>
       <Tooltip.Trigger
         ref={trigger}
         asChild

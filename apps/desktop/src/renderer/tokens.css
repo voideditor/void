@@ -121,6 +121,7 @@
      board's rows the same, so both sit in one column, 760 (the user's call, Dec 20, of the redesign's: "the width of the bar
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
+  --inset-board-row: 12px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);

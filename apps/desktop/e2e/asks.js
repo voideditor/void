@@ -140,7 +140,7 @@ const saved = (t) => JSON.parse(threadFile(t));
     await taskRow(task).waitFor({ timeout: 5000 });
     const got = await taskRow(task).evaluate((el) => {
       const why = el.querySelector(".task-title > .task-why");
-      // Its state: the icon before its title (its group, In progress, says only that it's started).
+      // The icon before the title shows the session’s state..
       return { group: el.dataset.status ?? null, why: why?.textContent ?? null, color: why && getComputedStyle(why).color };
     });
     if (back) await open(back);
@@ -308,10 +308,10 @@ const saved = (t) => JSON.parse(threadFile(t));
   check(await save.isDisabled(), "Save waits for a value");
   const card = await dock.evaluate((el) => ({
     buttons: [...el.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
-    note: el.querySelector(".secret-note")?.textContent,
+    access: el.querySelector('[role="radiogroup"]') !== null,
     reply: el.querySelector(".reply-field") !== null,
   }));
-  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], note: "Encrypted on this computer. Commands in this project can access the key.", reply: false }), "only a local save is offered without a team", card);
+  check(JSON.stringify(card) === JSON.stringify({ buttons: ["Save", "Skip"], access: false, reply: false }), "only a local save is offered without a team", card);
   await shot("light-secret");
   await dock.locator(".secret-input").fill(SECRET);
   await save.click();

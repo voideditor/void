@@ -3,6 +3,18 @@
  * three the same width, the picked one's background sliding to it; under it the agent's steps, each its mark, its name, and its
  * words at the right. In the app's dark colors (app-window.css, .aw).
  */
+/* Keep the waiting dot orange even when the other status colors are muted. */
+.autonomy:not([data-alive]) {
+  filter: none;
+  --status-filter: grayscale(1);
+}
+
+.step > svg:not([data-state="waiting"]),
+.detail {
+  filter: var(--status-filter, none);
+  transition: filter 500ms ease;
+}
+
 .pane {
   --pane: #191817;
   --pane-line: #2b2926;

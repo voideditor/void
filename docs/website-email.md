@@ -10,7 +10,7 @@ The website calls `POST /api/download-email` with a single `email` field. The se
 
 1. Apply the [quota migration](../supabase/migrations/20261218080002_download_email_limits.sql) to the site's Supabase database after the database guardrails and Data API concurrency migrations. Verify it with [the quota tests](../supabase/tests/download_email_limits.sql) in a disposable database.
 2. Use a [verified Resend domain](https://resend.com/domains) and create a [sending-only API key](https://resend.com/api-keys) scoped to that domain. The website uses `notifications@voideditor.com`.
-3. In the [site's Vercel environment](https://vercel.com/glass-devtools/void-dispatch/settings/environment-variables), set the following values before building and deploying. Use separate test credentials and a separate database for previews.
+3. In [Vercel](https://vercel.com/glass-devtools), open the project serving `voideditor.com`. Set the following values under **Settings › Environment Variables** before building and deploying. Use separate test credentials and a separate database for previews.
 
 | Name | Value |
 | --- | --- |

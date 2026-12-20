@@ -85,7 +85,9 @@ export function TeamBilling({ teamId, billing }: { teamId: string; billing: Retu
     <>
       <Setting label="Plan" className="setting-plan" value={free ? freePlan : "Team"}>
         {team.status !== "manual" && (
-          <button type="button" className="button" disabled={open.isPending} onClick={() => open.mutate(free ? "handoff" : "portal")}>
+          <button type="button" className="button" aria-busy={open.isPending} onClick={() => {
+            if (!open.isPending) open.mutate(free ? "handoff" : "portal");
+          }}>
             Manage billing
           </button>
         )}

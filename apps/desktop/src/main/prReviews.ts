@@ -214,6 +214,7 @@ const isStale = async (run: ReviewRun): Promise<boolean> => {
  * own commit), and those whose branch has gone on past them (`passed`).
  */
 async function dueNow(newestOnly: boolean): Promise<{ due: Asked[]; passed: Asked[] }> {
+  if (!wanted.size) return { due: [], passed: [] };
   const live = new Set((await store.threads()).flatMap((t) => (t.worktreePath && !t.archivedAt && !t.reviewRun ? [t.worktreePath] : [])));
   // Each branch's newest read once a look.
   const newest = new Map<string, Promise<string | undefined>>();

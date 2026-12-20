@@ -64,7 +64,7 @@
 .row-button:is(:hover, [aria-expanded="true"]),
 .pill-remove:hover,
 .side-tab-close:hover,
-.main-tab-close:hover,
+.main-tab-close:hover:enabled,
 .file-tab-close:hover,
 .pr-comment-delete:hover,
 .main-tab-item.selected,
@@ -141,6 +141,7 @@
 .setting[aria-disabled="true"],
 .setting[data-disabled] > :not(.setting-label),
 .page-back[aria-disabled="true"],
+.main-tab-item:hover .main-tab-close:disabled,
 .changed-file-toggle[data-disabled] .changed-file-chevron,
 .changed-file-header .row-button:disabled {
   opacity: 0.4;
@@ -1037,13 +1038,9 @@
 
 /*
  * A × that removes or closes something shows only while that thing is pointed at (or holds the keyboard's focus, never just
- * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open), as a tab's does, its room kept:
- * a tab's, Just me's, a file chip's, a pending comment's, an error's, a provider search's, a project setting's.
+ * because it was clicked: nothing stays shown once the pointer's gone; or its menu's open).
  */
-:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button),
-.side-tab-close,
-.main-tab-close,
-.file-tab-close {
+:is(.just-me .pill-remove, .file-card-remove, .pr-comment-delete, .error-popup-close, .command-search > .icon-button, .project-folder-setting > .icon-button, .setting-list li > .icon-button) {
   opacity: 0;
 }
 
@@ -1053,11 +1050,20 @@
 .error-popup:is(:hover, :has(:focus-visible)) .error-popup-close,
 .command-search:is(:hover, :has(:focus-visible)) > .icon-button,
 .project-folder-setting:is(:hover, :has(:focus-visible)) > .icon-button,
-.setting-list li:is(:hover, :has(:focus-visible)) > .icon-button,
-.side-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .side-tab-close,
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-close,
-.file-tab:is(:hover, :has(:focus-visible), [data-state="open"]) .file-tab-close {
+.setting-list li:is(:hover, :has(:focus-visible)) > .icon-button {
   opacity: 1;
+}
+
+/* Only hovering the tab reveals its × and masks the content beneath it, both on the same frame. */
+:is(.side-tab, .main-tab-item, .file-tab):hover {
+  --tab-close-opacity: 1;
+  --tab-mask-position: right;
+}
+
+.side-tab-close,
+.main-tab-close,
+.file-tab-close {
+  opacity: var(--tab-close-opacity, 0);
 }
 
 /* A person: their initials on a circle 20 across, in a soft color picked by their name, in white; a team's mark as big. */
@@ -1119,6 +1125,31 @@
   padding: 0 10px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* A short, mutually exclusive choice. */
+.segmented {
+  display: inline-flex;
+  align-self: flex-start;
+  max-width: 100%;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--radius-md);
+  background: var(--bubble);
+}
+
+.segmented > .tab {
+  flex-shrink: 1;
+  min-height: var(--control-sm);
+  height: auto;
+  padding: 0 8px;
+  white-space: normal;
+  color: var(--muted);
+}
+
+.segmented > .tab[aria-checked="true"] {
+  background: var(--raised);
+  color: var(--text);
 }
 
 /*
@@ -1322,6 +1353,11 @@
 :is(.team-project-row, .settings-card .setting, .team-settings > .setting, .share-member)[data-linked] {
   border-radius: var(--radius-md);
   animation-name: linked-in;
+}
+
+/* Keep the outline inside the visible part of the board when scrolling to a session. */
+.task-row[data-linked] {
+  scroll-margin-block: 4px;
 }
 
 @keyframes linked {
@@ -1781,7 +1817,7 @@
 
 /* An item that can't be chosen now (a model's Effort, where it has no levels): at 40%, as a disabled button is. Radix marks it
    data-disabled=""; cmdk marks every item, "true" or "false". */
-.menu-item:is([data-disabled=""], [data-disabled="true"]) {
+.menu-item:not(.menu-note):is([data-disabled=""], [data-disabled="true"]) {
   opacity: 0.4;
 }
 
@@ -1949,8 +1985,12 @@
 }
 
 /* Radix marks a disabled entry with the attribute; cmdk marks every entry, "false" when it's not. */
-.menu-item[data-disabled]:not([data-disabled="false"]) {
+.menu-item[data-disabled]:not(.menu-note, [data-disabled="false"]) {
   color: var(--faint);
+}
+
+.menu-item.menu-note {
+  color: var(--muted);
 }
 
 .menu-separator {
@@ -2218,15 +2258,16 @@ body[style*="pointer-events: none"]::before {
   margin-top: 16px;
 }
 
-/* Invite people…: the team's settings (Settings › Team's rows), wider to hold them; its rows as close as a list's. */
+/* Invite people uses the alert layout at the regular dialog layer, below its menus and confirmation alerts. */
 .alert.invite,
 .modal {
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
   width: min(560px, calc(100vw - 48px));
 }
 
 .alert.invite {
-  display: flex;
-  flex-direction: column;
   max-height: calc(100vh - 48px);
 }
 
@@ -2308,9 +2349,6 @@ body[style*="pointer-events: none"]::before {
 }
 
 .modal {
-  z-index: 41;
-  display: flex;
-  flex-direction: column;
   max-height: min(640px, calc(100vh - 96px));
   overflow: hidden;
 }

@@ -116,13 +116,13 @@ export const cloudState = (): CloudState => {
 
 export const remoteTasks = (): RemoteTask[] =>
   [...board.others.values()].map((row) => ({
-    id: row.id,
-    teamId: row.org_id,
+    id: row.id, teamId: row.org_id,
     projectId: projectByRepo.get(row.projects?.repo ?? "") ?? null,
     repo: row.projects?.repo ?? "",
     title: row.title,
     status: row.status,
     creatorName: board.names.get(row.creator_id) ?? "Someone",
+    ...(row.creator_id === (session ?? kept)?.me.id && { own: true }),
     canMessage: !!session && !!row.device_id && row.status !== "unassigned" && row.creator_id !== session.me.id,
     prNumber: row.pr_number,
     prUrl: row.pr_url,
@@ -190,7 +190,8 @@ async function startAgain(version = accountVersion): Promise<void> {
     await watching(updateWatch);
   } else if (reached) forgetBoard();
   followInbox(session);
-  changed();
+  // A retry on focus with no previous or new session leaves the local board unchanged.
+  if (previous || session) changed();
 }
 
 /**

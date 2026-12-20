@@ -92,7 +92,8 @@ async function fixture() {
     const expand = page.locator('.tree .row-expand[aria-description="Demo"]');
     if (await expand.getAttribute("aria-expanded") !== "true") await expand.click();
     const board = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-    const sidebar = (title) => page.locator(`.project-tasks .row[data-title="${title}"] .row-main`);
+    const sidebarRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+    const sidebar = (title) => sidebarRow(title).locator(".row-main");
     await board(rows.tasks[0].title).waitFor();
     const deadline = Date.now() + 10_000;
     while (waiting.size && Date.now() < deadline) await sleep(50);

@@ -1,6 +1,6 @@
 // The Electron the app runs from source (node_modules' Electron.app, signed ad hoc) signed as the installed Void is: its
-// identifier, com.void.dispatch, with Glass Devtools' Developer ID. The Keychain then takes the two for one program, so they
-// share their Keychain key (the one Electron files under Dispatch Safe Storage: the sign-in's, provider keys' and plugin
+// identifier, com.void.desktop, with Glass Devtools' Developer ID. The Keychain then takes the two for one program, so they
+// share their Keychain key (the one Electron files under Void Desktop Safe Storage: the sign-in's, provider keys' and plugin
 // tokens', in the data folder both read) without macOS asking for the login password as one reads what the other made.
 // Only on a Mac with that Developer ID in its keychain (none in CI, nor for anyone without it: the app runs signed ad hoc, as
 // before), and only while it isn't signed so already: once for each Electron installed. Never while it's running: signing a
@@ -11,7 +11,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const ID = "com.void.dispatch";
+const ID = "com.void.desktop";
 const TEAM = "ZUZ6WG9BCN";
 const run = (file, args) => execFileSync(file, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 /** codesign -d's word on it (said on stderr): its identifier and team. */

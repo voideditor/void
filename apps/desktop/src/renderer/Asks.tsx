@@ -1,5 +1,5 @@
 import type { UIMessage } from "ai";
-import { ArrowUp, Check, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, type LucideIcon } from "lucide-react";
+import { ArrowUp, Check, GitMerge, GitPullRequestArrow, Hourglass, KeyRound, MessageCircleQuestion, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
@@ -7,6 +7,7 @@ import type { EnvRequest, GitStep, KeyScope, Proposal, Question, RequestAnswer, 
 import { useConnectGitHub, WHY } from "./ConnectGitHub";
 import { Markdown } from "./Markdown";
 import { ReplyField, type Reply } from "./Requests";
+import { Tip } from "./Tip";
 import { backgroundCall, describeCall, inputText, isRecord, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
 
@@ -311,15 +312,6 @@ function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: strin
     onDone();
   };
   const save = () => value && answer({ value, scope });
-  const option = (choice: KeyScope, label: string, detail: string) => (
-    <label className="question-option">
-      <RadioGroup.Item className="radio" value={choice}><RadioGroup.Indicator className="radio-dot" /></RadioGroup.Item>
-      <span className="question-option-text">
-        <span className="question-option-label">{label}</span>
-        <span className="question-option-description">{detail}</span>
-      </span>
-    </label>
-  );
   const buttons = (
     <>
       {scope === "shared" ? (
@@ -334,13 +326,13 @@ function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: strin
   return (
     <Shell about={ask.about} title={ask.reason} count={count} onSubmit={() => scope === "local" && save()} buttons={buttons}>
       <input type="password" className="secret-input" aria-label={ask.name} placeholder={ask.name} value={value} autoComplete="off" spellCheck={false} onChange={(e) => setValue(e.target.value)} />
-      {team ? (
-        <RadioGroup.Root className="question-options secret-scope" aria-label="Key access" value={scope} onValueChange={(next) => setScope(next === "shared" ? "shared" : "local")}>
-          {option("local", "Local", "Only on this computer. Overrides a shared key of the same name for project commands.")}
-          {option("shared", `Shared with ${team}`, "Everyone on the team can use and copy this key. Project commands can read it.")}
+      {team && (
+        <RadioGroup.Root className="segmented" orientation="horizontal" aria-label="Key access" value={scope} onValueChange={(next) => setScope(next === "shared" ? "shared" : "local")}>
+          <RadioGroup.Item className="tab" value="local"><UserRound size={14} aria-hidden />Local</RadioGroup.Item>
+          <Tip label={team}>
+            <RadioGroup.Item className="tab" value="shared" aria-description={team}><UsersRound size={14} aria-hidden />Shared</RadioGroup.Item>
+          </Tip>
         </RadioGroup.Root>
-      ) : (
-        <p className="secret-note">Encrypted on this computer. Commands in this project can access the key.</p>
       )}
     </Shell>
   );

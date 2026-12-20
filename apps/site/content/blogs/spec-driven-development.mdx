@@ -29,11 +29,11 @@ Void was inspired by modifying this paradigm so that context sharding isn't a pr
 ## New spec-based paradigm 
 
 
-One new paradigm people are starting to work on today is a single "dispatch" agent. You send messages to a top-level agent who coordinates other agents.
+One new paradigm people are starting to work on today is a single coordinating agent. You send messages to a top-level agent who coordinates other agents.
 
-We started using this approach to build software, but found ourselves wanting to work in more of a spec-driven development cycle with lots of interruptions. The ideal workflow would be: specify a task to the agent, review the changes on the fly as they are made, and interrupt with new specifications. This is *almost* a dispatch agent, but with a lot of interruption as the AI works, and a focus on the messages sent to the AI rather than the paragraphs of text it wrote back.
+We started using this approach to build software, but found ourselves wanting to work in more of a spec-driven development cycle with lots of interruptions. The ideal workflow would be: specify a task to the agent, review the changes on the fly as they are made, and interrupt with new specifications. This is *almost* a coordinating agent, but with a lot of interruption as the AI works, and a focus on the messages sent to the AI rather than the paragraphs of text it wrote back.
 
-We can upgrade a typical dispatch agent's chat to become spec-driven by making it look like this, where each spec item is a new interruption:
+We can upgrade a coordinating agent's chat to become spec-driven by making it look like this, where each spec item is a new interruption:
 
 <Image
   src="/full-duplex/full-duplex.svg"

@@ -73,7 +73,7 @@ function running(level: number, beat: number): MarkState[] {
 /**
  * Auto-push: an agent's steps for a change, with the level picked over them. Coming to life, the levels are picked in turn:
  * at Manual it's committed and reviewed and waits for you to push; Auto-push, it pushes by itself and waits for you to merge;
- * Auto-merge, it merges. A level clicked, the agent's run at it from the start. Gray and still till it's pointed at (alive.ts).
+ * Auto-merge, it merges. A level clicked, the agent's run at it from the start. The waiting dot stays orange even at rest.
  */
 export default function AutonomyDemo() {
   const ref = useRef<HTMLDivElement>(null);
@@ -97,7 +97,7 @@ export default function AutonomyDemo() {
   const level = picked ? picked.level : beat >= 3 ? 2 : beat >= 1 ? 1 : 0;
   const states = picked ? running(picked.level, picked.beat) : touring(beat);
   return (
-    <div ref={ref} className={card.card} data-alive={alive || undefined}>
+    <div ref={ref} className={`${card.card} ${styles.autonomy}`} data-alive={alive || undefined}>
       <div className={styles.pane}>
         <div className={styles.levels} role="group" aria-label="Level of autonomy" style={{ "--level": level } as CSSProperties}>
           <i />

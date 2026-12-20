@@ -1,4 +1,4 @@
--- Enterprise inquiries: the contact form on void-dispatch.com/enterprise (apps/site/app/enterprise). Anyone can send one,
+-- Enterprise inquiries: the contact form on voideditor.com/enterprise (apps/site/app/enterprise). Anyone can send one,
 -- signed in or not, but only through send_enterprise_inquiry(): nobody reads or changes them through the Data API. They're
 -- read in Supabase's dashboard (Table Editor › enterprise_inquiries), or with the service role.
 

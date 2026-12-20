@@ -547,7 +547,7 @@ function launch() {
       };
     }, root);
   /** Placed as the design has it: 22 in from the box's left as Send's is from its right, level with Send, the words (and hint) 6 after it (its +'s room to them the same as to the box's edge: the user's call, Dec 20). */
-  const placedWell = (p) => p.label === "Add" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
+  const placedWell = (p) => p.label === "Add file or folder" && p.icon && p.before && near(p.in, 22, 0.5) && near(p.sendIn, 22, 0.5) && near(p.level, 0, 0.5) && near(p.after, 6, 0.5) && (p.hintAfter === null || near(p.hintAfter, 6, 0.5));
   const plus = page.locator(".thread .composer .composer-add");
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
@@ -560,10 +560,11 @@ function launch() {
   // picker immediatel open"): files or photos; on a Mac, a screenshot too.
   await plus.click();
   await page.getByRole("menu").waitFor();
-  const offered = await page.getByRole("menuitem").allInnerTexts();
+  // Each item's words, not its keys (⌘U, drawn beside them).
+  const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(same(offered.map((t) => t.trim()), ["Add files or photos", ...(process.platform === "darwin" ? ["Take a screenshot"] : [])]), "chat: the + clicked, a menu of what it adds: files or photos, and on a Mac a screenshot", offered);
+  check(same(offered.map((t) => t.trim()), process.platform === "darwin" ? ["Add file or folder", "Take a screenshot"] : ["Add file", "Add folder"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), and on a Mac a screenshot, and on a Mac a screenshot", offered);
   await page.mouse.move(0, 0);
   // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole
@@ -583,12 +584,15 @@ function launch() {
     { chatStacked, chatOneLine },
   );
   /** Files picked with a box's + (`button`), as the system's file chooser gives them. */
+  // Picked with the system's picker (main/pickAttachments.ts, AttachMenu): its dialog answering with `files`.
   const pickWith = async (button, ...files) => {
+    await app.evaluate(({ dialog }, picked) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: picked });
+    }, files);
     await button.click();
-    const item = page.getByRole("menuitem", { name: "Add files or photos", exact: true });
+    const item = page.getByRole("menuitem", { name: process.platform === "darwin" ? "Add file or folder" : "Add file", exact: true });
     await item.waitFor();
-    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), item.click()]);
-    await chooser.setFiles(files);
+    await item.click();
   };
   const pick = (...files) => pickWith(plus, ...files);
   /** The error popups open: each's title and words. */

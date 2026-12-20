@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { LuArrowUp, LuCopy, LuMessageSquare } from "react-icons/lu";
+import { LuArrowUp, LuCopy } from "react-icons/lu";
 import { useBeats } from "./alive";
 import { Avatar, ME, TEAMMATE, Pointer, movePointer, pressPointer } from "./app-window";
 import card from "./team-card.module.css";
@@ -41,8 +41,7 @@ export default function MessageIllustration() {
     >
       <div className={card.pane} aria-hidden="true">
         <div className={card.header}>
-          <LuMessageSquare /> Checkout
-          <span><Avatar name={ME} /> {ME}</span>
+          <Avatar name={ME} /> {ME}
         </div>
         <div className={card.chat}>
           <div className={card.bubble}>Why did checkout fail?</div>

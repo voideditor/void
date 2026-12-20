@@ -141,7 +141,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     await until(async () => (await active.getAttribute("data-section")) === id, 3000);
   };
   await openSection("Team", "share");
-  check((await active.getByRole("button", { name: "No project settings", exact: true }).isVisible()) && !(await dialog.count()),
+  check((await active.getByRole("button", { name: "Open No project settings", exact: true }).isVisible()) && !(await dialog.count()),
     "Signed out of GitHub, Settings links to No project without asking for sign-in");
   await openSection("New projects", "projects");
   const row = (label) => active.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });

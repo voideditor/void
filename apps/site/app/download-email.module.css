@@ -40,7 +40,6 @@
 }
 
 .content [role="alert"] {
-  color: var(--danger);
   font-size: 14px;
   margin: 0;
 }

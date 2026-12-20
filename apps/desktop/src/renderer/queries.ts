@@ -401,8 +401,8 @@ function folderChanged(projectId: string) {
 /**
  * Set up or reconnect a project. Returns its local id, or null on cancellation or error.
  */
-export const setUpProject = (projectId: string, how: ProjectSetup): Promise<string | null> =>
-  api.setUpProject(projectId, how).then(
+export const setUpProject = (projectId: string, how: ProjectSetup, folder: string | undefined, confirmed: ProjectDestination): Promise<string | null> =>
+  api.setUpProject(projectId, how, folder, confirmed).then(
     ({ state, projectId: here, error }) => {
       queryClient.setQueryData(stateKey, state);
       if (here) folderChanged(here);

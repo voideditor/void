@@ -8,6 +8,7 @@ const path = require("node:path");
 const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
+const { checkTabOverlay } = require("./lib/tabOverlay");
 
 const [owner, sender, teammate, team, project, device, task, agent] = Array.from({ length: 8 }, () => uuid());
 const repo = "github.com/acme/demo";
@@ -16,7 +17,7 @@ const shots = process.argv[2];
 const apps = new Map();
 const seed = {
   profiles: [
-    { id: owner, display_name: "Sam Rivera", email: "sam@example.org" },
+    { id: owner, display_name: "Sam Rivera", email: "sam@example.org", teammate_messages: "ask" },
     { id: sender, display_name: "Priya Shah", email: "priya@example.org" },
     { id: teammate, display_name: "Leo Chen", email: "leo@example.org" },
   ],
@@ -107,6 +108,19 @@ async function checkCopy(page, item, text) {
   assert.equal(await page.evaluate(() => window.copied), text);
 }
 
+async function checkRemoteMainClose(page, selected) {
+  const tab = page.locator(".remote-task .main-tab-item", { hasText: "Main agent" });
+  const close = tab.locator("button.main-tab-close");
+  await close.waitFor();
+  assert.ok(await close.isDisabled(), "a teammate's Main agent × is disabled");
+  await checkTabOverlay(page, tab, assert.ok);
+  // Click the actual location to catch clicks falling through to the tab behind the disabled button.
+  const { x, y, width, height } = await close.boundingBox();
+  await page.mouse.click(x + width / 2, y + height / 2);
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
+}
+
 // Every session gets its own ⋯ and right-click menu, including ones on another computer.
 async function checkRemoteMenus(page) {
   const board = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
@@ -168,6 +182,7 @@ async function exercise(cloud) {
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
   await box.waitFor();
+  await checkRemoteMainClose(viewer, "Main agent");
   await until(() => realtime.joined(sender, "chat_inbox"), "viewer subscription");
   const send = async (text) => {
     await box.fill(text);
@@ -334,6 +349,7 @@ async function exercise(cloud) {
   console.log("ok   the team sees the attributed decline without the pending or revoked prompts");
   console.log("ok   retry preserves the draft and a notification opens the right request");
   await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
+  await checkRemoteMainClose(viewer, "Agent 1");
   const agentRequest = await send("Check refund totals.");
   const tab = host.locator(".main-tab", { hasText: "Agent 1" }).first();
   await tab.locator(dot).waitFor();

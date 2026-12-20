@@ -1,5 +1,7 @@
+import openai from "@lobehub/icons-static-svg/icons/openai.svg?raw";
 import {
   siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGitlab,
+  siAsana, siFigma, siGithub, siNodedotjs, siRobinhood, siYcombinator,
   siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
   siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
 } from "simple-icons";
@@ -45,16 +47,34 @@ const bundled = (light: string, dark?: string): BundledLogo => {
 };
 
 /**
- * The curated plugins' logos, by slug: Simple Icons' (CC0), a brand color that's near black (it'd vanish on dark) in the
+ * Bundled plugin logos, by slug: Simple Icons' (CC0), a brand color that's near black (it'd vanish on dark) in the
  * text's instead; Exa's logomark (its own, from its logo kit).
  */
 export const LOGOS: Record<string, BundledLogo> = {
   ...Object.fromEntries(
     [
       siAirtable, siAtlassian, siBuildkite, siCircleci, siClerk, siCloudflare, siDatadog, siDigitalocean, siGitlab,
+      siAsana, siFigma, siGithub, siNodedotjs, siYcombinator,
       siGooglechrome, siGrafana, siHuggingface, siLinear, siNeon, siNetlify, siNotion, siPagerduty, siPlanetscale, siPostman,
       siPosthog, siPrisma, siRailway, siResend, siSentry, siStripe, siSupabase, siUpstash, siVercel, siZapier,
     ].map((icon) => [icon.slug, bundled(mark(icon.path, luminance(icon.hex) < 0.05 ? "currentColor" : `#${icon.hex}`), DARK[icon.slug])]),
   ),
   exa: bundled(exa, exaDark),
+  openai: bundled(openai),
+  robinhood: bundled(mark(siRobinhood.path, "currentColor"), mark(siRobinhood.path, `#${siRobinhood.hex}`)),
 };
+
+const aliases = new Map([
+  ["yc", "ycombinator"],
+  ["openaideveloperdocs", "openai"],
+  ["noderepl", "nodedotjs"],
+  ["nodejs", "nodedotjs"],
+  ["chromedevtools", "googlechrome"],
+]);
+
+/** Config names vary across apps. Match known extensions locally without requesting icons from private endpoints. */
+export function importedIcon(name: string): string | null {
+  const key = name.toLowerCase().replace(/^mcp[-_]|[-_](?:app|mcp|mcp-server)$/g, "").replace(/[^a-z0-9]/g, "");
+  const slug = aliases.get(key) ?? key;
+  return Object.hasOwn(LOGOS, slug) ? `logo:${slug}` : null;
+}

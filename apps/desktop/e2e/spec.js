@@ -525,13 +525,13 @@ const status = (id, state) => ["item_status", { id, status: state }];
       under: [...el.children].slice(1).map((c) => c.classList[0]),
       reason: asks.querySelector(".asks-title")?.textContent,
       placeholder: asks.querySelector(".secret-input")?.getAttribute("placeholder"),
-      note: asks.querySelector(".secret-note")?.textContent,
+      access: asks.querySelector('[role="radiogroup"]') !== null,
       buttons: [...asks.querySelectorAll(".asks-foot button")].map((b) => b.textContent),
       view: [...document.querySelector(".messages:not([hidden]) .spec-view").children].some((c) => c.matches(".asks")),
     };
   });
   check(
-    same(secretShown, { under: ["asks"], reason: "To deploy it.", placeholder: "SPEC_TOKEN", note: "Encrypted on this computer. Commands in this project can access the key.", buttons: ["Save", "Skip"], view: false }),
+    same(secretShown, { under: ["asks"], reason: "To deploy it.", placeholder: "SPEC_TOKEN", access: false, buttons: ["Save", "Skip"], view: false }),
     "a secret the agent asks for shows under the item its call names, Save and Skip, and not after the items",
     secretShown,
   );

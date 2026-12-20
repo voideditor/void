@@ -1,5 +1,8 @@
 import { gitHubStars } from "../lib/github";
 import { siteUrl } from "../lib/site-url";
+import "./app-window.css";
+// import "./stars.css";
+import "./worktree-race.css";
 import SideStars from "./side-stars";
 import Sky from "./sky";
 import Downloads, { DownloadButton, GitHubButton } from "./downloads";

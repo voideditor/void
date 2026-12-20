@@ -11,10 +11,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar row's end floats.** A project's ⋯ and a session's status and ⋯ sit over the row's words, 4 from its end, not
-  beside them, so a name runs the row's whole width; while the end shows something, the row's own color is under it, fading
-  in over the 16 to its left (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay
-  the stuff with a dropshadow to its left ... that way the text can run whole way through").
+- **A sidebar row's menu floats.** The ⋯ button sits over the row's words, 4px from the end, with a 16px fade.
+  The status icon stays visible at the left.
 - **A session's title in the sidebar never ends in an ellipsis.** It's as wide as its row, as many of its words as fit,
   the last fading out over its last 16 (the user's call, Dec 17: "the session rows in the side never gets ellipses it just
   goes as far as it can").
@@ -176,6 +174,12 @@ steered in (Steering a reply), what an edit will take away (Editing a message). 
 Disabled: 40%. One whose tooltip says why is `aria-disabled` instead, so it can
 still be pointed at.
 
+### Segmented control — `.segmented`
+
+For a short, mutually exclusive choice, put small tabs in a single group on `--bubble`, with 2px around and
+between them. The selected option uses `--raised` behind `--text`. The other options use `--muted`.
+Use a horizontal radio group so the arrow keys change the selection.
+
 ### Icon button — `.icon-button`
 
 28 square (`.small`: 24), `--radius-sm`, its icon in `--muted`; `--hover` behind it when pointed at, its icon's color as
@@ -291,8 +295,8 @@ task's, "Next: Today at 3:15 PM" (Tomorrow, the day's short name within a week, 
 tall as its tabs whatever's picked, so nothing moves. Every so many minutes counts from the minute it was set; the rest
 from the first of its times after it was set (every 2 weeks on Monday and Friday: this week's Friday, then the Monday and
 Friday two weeks on). In Repeats, what's picked is held till Save (`ScheduleDraft`: at the fields' bottom right, a small
-primary button, a menu entry, so it closes the menu; there only once something's changed), so its row moves only once the menu's
-gone (Moved rows); Escape leaves it as it was. Only tasks with an existing schedule have Repeats.
+primary button that appears after a change and closes the menu). Escape cancels the edit.
+Only tasks with an existing schedule have Repeats.
 In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
@@ -373,7 +377,7 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. The × on Just me, file chips, pending comments, errors, search fields and individual settings
-shows on hover, with its space reserved. Tabs reserve room for their × and show it on hover or keyboard focus.
+shows on hover, with its space reserved. Tabs overlay their × on the content.
 
 ### Bar — `.bar`
 
@@ -415,7 +419,7 @@ tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
 board: All projects if it was opened there, else its own. A board shown starts the way back again.
-The project's sidebar row opens its own board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
+The project row in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
 dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
@@ -453,13 +457,15 @@ strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the
 and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
-its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
-shows only while it's pointed at or has the focus, its room kept meanwhile so nothing moves, little room round it (4 from
-the tab's words, 4 from its edge). A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts.
-The × fades in over their end.
-Each tab (and its ×) shows the pointing hand; the bar behind
-them, the arrow. A tab that closes has its × (18 square) at its right, 4 in from its edge, nothing behind it, pointed at or
-not (a main tab with lines, over them, in their slot). A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
+its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
+Agent, side panel and file tabs show their × only while the pointer is over the tab, including when closing is disabled.
+When the keyboard reaches the close button, a tooltip names the action and the tab. The label stays readable.
+The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
+The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
+in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
+A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts.
+Each tab and its × show the pointing hand. The bar behind them shows the arrow.
+A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
 
 ### List item — `.list-item`
@@ -477,8 +483,8 @@ hover (and while its menu is open), their space kept while hidden. The last one 
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
 2 in a changed file's header (28) and 4 in a plugin's (32). On the board, ⋯ takes the timestamp's place,
 just right of the creator. An icon alone at a row's end (the team
-switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Each shows the pointing hand (a project's
-arrow too), as every button on a row that's clicked itself does: its click is its own, not the row's.
+switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Buttons with an action of their own
+show the pointing hand.
 
 ### Add a comment — `.commentable`
 
@@ -557,16 +563,16 @@ buttons (See history, its priority, its ⋯) show the pointing hand and the row 
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
-bottom, the rows touching. In its group, in the order the team dragged them into (each task's rank; a shared one's in the
+bottom, the rows touching. All sessions share the order the team dragged them into (each task's rank; a shared one's in the
 cloud, the same for everyone), those not dragged yet first, newest first by when each was made or started; a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
 requests, its +N −M and its time tell), and a priority doesn't move it either. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row, as the row is there (in its board, over its scroll),
-goes along its group with the pointer, lifted over the
+goes along the list with the pointer, lifted over the
 rows it passes (lifted, as Material, Atlassian and NN/g draw a dragged item: its own surface, `--input`, white in light,
 as a menu's; `--shadow-md` for its lift; no outline and no gray, a hover's at rest), while where it'll land its room's kept
 with nothing in it, so only what's dragged shows; nothing under the pointer's pointed at meanwhile (no row's or heading's
-background, no row's Start, the held one's neither); let go, it stays there. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked, in one
-group, `--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
+background, no row's Start, the held one's neither); let go, it stays there. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked across all
+statuses, `--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the icon's; the user's call, Dec 19: "priority should definitely live in the menu
@@ -580,7 +586,8 @@ worktree has Priority, Repeats if scheduled, Mark as unread, Rename, Archive (it
 row if it belongs to you"): a worktree's deletes it; one in its repository's own checkout deletes its chats, never the
 checkout (and has no Archive: the checkout isn't the app's).
 
-A task goes on as long as it's written to. Written to once it's Done (or Canceled), it's not Done any more (back in In progress).
+A task keeps its board status when the user sends another message. Canceled marks work that was abandoned.
+It keeps the chat and files available. Stop ends a running reply and Archive takes a task off the board.
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
 it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
 as it is) (its name and
@@ -625,10 +632,10 @@ a group or supply the current activity label.
 
 ### Tool activity
 
-Tool labels read as plain text in `--muted`. The icon, label and arrow share the center of the line. A clickable line
-shows the pointing hand and, pointed at, `--hover` behind it, out past its words and icon (6 at the sides, 1 above and
-below), which stay where they are and keep their color, as a `+N` does (the user's rule: hover adds a background, never
-recolors). Keyboard focus underlines the label. A group of calls scrolls past 360px or half the window height, whichever comes first.
+Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
+adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
+and position. The same rule applies to `+N`. Keyboard focus underlines the label.
+A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
@@ -773,15 +780,16 @@ at Low where its model has it, till another's picked in a side chat. A chat from
 saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
 its own is picked, then all of them are its own.
 
-### Add files — `AddFiles`, `.composer-add`
+### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus` 16, an `.icon-button`, named Add), as
+A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
-picker immediatel open"): Add files or photos, the files to pick from; on a Mac, Take a screenshot (the Mac's own, a part
-of the screen picked, `main/screenshot.ts`), attached as a dropped image is. What's
+picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
+Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are), and on a Mac Take a screenshot (the Mac's
+own, a part of the screen picked, `main/screenshot.ts`), attached as a dropped image is. A folder goes as where it is. What's
 picked is read as files dropped on the box are (text files, images and PDFs, shown above the words; any others turned away
 with the drop's "Only text files, images and PDFs can be attached."). Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and
@@ -839,7 +847,8 @@ Cancel first. Its title and words can be selected and copied, as a message's can
 what it does, its branch by name ("Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone.").
 What can't be undone and takes others' work with it (a team's Delete) asks for its name typed first, as GitHub does:
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
-A task's Main agent's × replaces it, asked the same way: "Close Main agent?". With agents, "Deletes its chat. The
+When viewing a teammate’s session, the Main agent × is disabled. It appears at 40% opacity on hover.
+For the owner, the Main agent’s × asks "Close Main agent?". With agents, "Deletes its chat. The
 agent you pick takes over.", its red Replace (a chevron after it) a menu of them (Agent 1, Agent 2…),
 opening as it's pointed at or clicked: the one picked takes over, its conversation the Main agent's (its settings, A chat's settings, and mode
 too), its own chat and tab gone, its branch kept with any work on it. With none, "Deletes its chat and starts a new one.
@@ -884,11 +893,13 @@ In a chat, under the reply it's about, something only the user can do (GitHub is
 of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
 ("GitHub’s connected now. Try that again."). A missing or disconnected folder and a team project without a
-checkout all show the same borderless notice in place of the board composer. Its title is “Folder disconnected” and
+checkout all show the same borderless notice in place of the board composer. It fills the empty composer’s entire
+area, including the picker row (76px tall, 8px from the bottom). The icon and action align with the input’s
+outer edges. Allow the notice to grow if its text wraps. Its title is “Folder disconnected” and
 its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
 has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
 or connects a matching checkout there. The menu offers **Folder already exists** (E) to pick the checkout
-and **Clone inside a folder** (O) to pick its parent folder. With no repository, **Choose folder…** reconnects
+and **Clone in custom folder** (O) to pick its parent folder. With no repository, **Choose folder…** reconnects
 the project and its sessions. Hide the empty board's message prompt
 until setup is complete. No project and older projects created without a folder keep their composer.
 
@@ -997,11 +1008,10 @@ under it. A failed call replaces its tool icon with a yellow `TriangleAlert` (13
 Its title and expanded error use the usual `--muted` text. Skipped questions, skipped secrets and denied calls
 keep the tool's icon and open to “Skipped” or “Denied” (`shared/saidNo.ts`). The agent gets the full explanation.
 
-The key prompt uses a password field. On a team project, eligible credentials have two choices under the
-field, **Local** and **Shared with [team]**. The agent can suggest either choice and defaults to Local when
-unsure. The user can change it before saving. Local keys stay encrypted on the computer. Sharing requires
-activating **Share** and warns that everyone on the named team can use and copy the key. **Skip** saves
-nothing. If sharing is unavailable, the prompt explains that the key stays on this computer.
+The key prompt uses a password field. For eligible credentials, a segmented control below the field offers
+**Local** (`UserRound`) and **Shared** (`UsersRound`). Hover or focus the shared option for the team name.
+The agent suggests a choice and defaults to Local when unsure. The user can change it before saving.
+Sharing requires activating **Share**. **Skip** saves nothing. Without sharing, omit the control and save locally.
 
 ### Empty — `EmptyState`, `.empty`
 
@@ -1176,7 +1186,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
   Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
   a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
-  worktree but for Status and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
+  worktree but for Start session and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first, "Deletes the bot.
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
@@ -1259,10 +1269,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   words lowercased where they're only capitalized, UI, PR or GitHub kept as they are; a Name typed is kept as typed);
   renamed meanwhile, its name's kept; the new name swapped in place on its row
   and its page's title, NameIn), and the description as its instructions, and the box's model (its pill), with that
-  model's effort and fast mode, as its own. Repeats shows its schedule below the box before the model picker, initially every day at
+  model's effort and fast mode, as its own. Repeats defaults to every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
-  turn it off) sits right before Makes, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
+  turn it off) stays inside the input, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
@@ -1381,7 +1391,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   hasn't said yes, or never wants them (and with Don’t commit, a commit); said yes to, they run that turn without being
   asked again (Ask permissions). One approval covers one matching command on the task branch and the named target.
   Approving a PR also covers the push it needs. A separate push follows the user's push setting.
-  Void adds its GitHub bot as a co-author of initial commits and ordinary agent commits with literal messages.
+  Void adds `Co-Authored-By: Void <noreply@voideditor.com>` to initial commits and ordinary agent commits with literal messages.
   The published PR includes the Made with Void link. The preview omits it. Void's shell and terminal
   tools add missing credit before approval. Scripts and coding agents' own shells rely on the same instructions in
   the prompt. Commands the user types in their terminal stay unchanged. A task's agent
@@ -1394,7 +1404,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user wants it, nothing open or waiting on them) and it's sure every reviewer would pass the work as it is (running those
   its changes could touch, skipping one only when they can't), it says so; where its task is on the board is the user's
   alone, no tool of its moves it (set_task_status, gone: the user's call, Dec 18; older chats still show its "Marked done").
-  Done comes from the user's Status menu alone, never from a pull request merged. Its pull request merged, once none of its
+  A saved Done status is independent of whether a pull request has merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right its
@@ -1596,10 +1606,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Main agent's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
-  (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab reserves at least 18 for its × and
-  grows to fit the counts. On hover, keyboard focus or an open menu, the × fades in over the rightmost 18. The numbers
-  fade out over the preceding 12. Both transitions take 120ms, or happen immediately with reduced motion. The tab stays
-  the same width during the fade. Clicking the counts clear of the × selects the tab.
+  (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab grows to fit the counts.
+  The × appears over their rightmost 18px. Clicking the counts clear of the × selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
@@ -1693,7 +1701,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   then the registry's (none twice; more as it's scrolled to its end; a search not answered yet keeps the last one's list
   till its own comes, never a spinner in its place). Each plugin a large list item: its logo, its name, a detail (an added one's state: its tools'
   count, "Connecting…", "Signing in…", "Sign in needed", why it failed, in `--danger`; a listed one's description; another
-  app's, which app and its address or command), and at its right its one action as a small button, rightmost (+ Add,
+  app’s, its source apps' icons at the right before Add), and at its right its one action as a small button, rightmost (+ Add,
   whatever it takes to add: on the web or a package, or from another app; Sign in, Enter key, Retry, Cancel), a spinner while
   it's at it, and an added one's Remove… (a trash, asked first) at the button's left. Its list is read again as any
   plugin connects, fails or wants signing in, whether Plugins is showing or not (main.tsx's `plugins:changed`: read as
@@ -1705,15 +1713,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Connecting plugins, in the first run** (`ConnectStep`): in the column the flow gives it, its title ("Your tools") and
   words as the Welcome screen's other steps have theirs (the display face; `--text-2xl` in `--muted`, 16 under); then, 32
   down and 24 apart, each part under a section label, 4 apart: In your other apps, the servers set up there, each an option
-  (checked), the apps it's in and its command or address as its detail; and Popular, the curated ones' first six, as the
-  Plugins page lists them; Continue (primary, large) last, 32 down, at the left.
+  (checked), with the plugin’s logo beside its name on a single 28px row. Show just the source app icons at the right,
+  14px square and 8px apart, with accessible names. Popular shows the first six curated plugins as the Plugins page lists them.
+  In onboarding and Settings, cap In your other apps at five rows plus their four gaps. Limit the fade to 8px so the
+  first and fifth rows stay legible. Only the rows scroll below the heading, keeping
+  Popular in view. In windows at least 760px tall, allow room for all six Popular rows. With more than five imports,
+  put Deselect all (Select all when empty) at the right of the label and the selected count in `--muted` 12px
+  beside Continue. Keep Continue (primary, large) in view, 32 below the list at the left. In windows under 600px tall,
+  keep the title on one line and use 16px before and after the list.
 - **Setting explanations** are a line under the setting's name, `--text-sm` in `--muted` (`.setting-about`), the same way
   on every setting, never an icon to point at (the user's call, Dec 20: "nonuniform way of doing text and descriptions"; an
   `Info` (i) beside its name till then).
 - **Settings** has a column of sections, with Account first and About last; in its nav each is its icon (14, as a
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
-  and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team’s project links show a
-  folder, its name and a chevron after it, never at the row's far end (the user's call, Dec 20, of the redesign's "long
+  and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
+  folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
+  the project name and a chevron after it, never at the row's far end (the user's call, Dec 20, of the redesign's "long
   rows with a right arrow that looks weird"), each row 40 tall, under its list's label at the column's edge, nothing at
   its right (a project's Delete project is at the end of its own settings: a card under no title, in no nav, its Delete…
   at its right). Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
@@ -1761,7 +1776,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** starts with Teammate messages, Ask by default or Accept. One choice applies to the signed-in account across all
+  **Team** starts with Teammate messages: new accounts start on Accept and can choose Ask (Andrew's, Dec 20: the
+  server's default; existing choices kept). One choice applies to the signed-in account across all
   teams and devices. Under its name: “Should we wait for you to approve agent messages from teammates?” Each team's
   Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
   at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
@@ -1809,6 +1825,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.
+  Void checks at startup, hourly, and when the user chooses Update. If that click downloads a newer version,
+  Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
+  download without waiting for the network.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
   (Settings › Team, New team). The same limit applies to every plan. Joining by invitation uses no slot.
@@ -1904,6 +1923,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
   if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
   arrows between versions, no versions kept but that one.
+- **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
+  icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
+  (`Folder` 14) separately. In the board's expanded or multiline box, the + starts the controls row below the text.
+  The picker leaves the draft in place. Pasting a screenshot into the field or a message edit adds its image card.
+  A folder picked or dropped has a `Folder` 16 icon and carries only its path. Its contents stay on disk.
 - **Attachments** (`FileCards`, `attachments.ts`): a file sent with a message, or to be, is a card (`.file-card`, 56 tall,
   `--radius-lg`, a `--border` line round it), the same in the input box (new task's and chat's), in an edit box and in the
   chat: an image is itself alone, cut to cover the card (56 to 120 wide, as it's shaped), nothing of its name or where it
@@ -1961,7 +1985,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Settings › Team** lists teams in the switcher’s order. Each team’s name has a ⋯ menu. Owners can edit the
   name there or delete the team if they have another one. Other members can leave. Enter or clicking away
   saves an edit. Escape cancels. Reset link and Remove member appear in the corresponding ⋯ menus for owners.
-  Each destructive action asks for confirmation. Add a member lines up with the member avatars and
+  Each destructive action asks for confirmation. Invite link and Members sit above their contents, aligned
+  with the team’s left edge. Add a member lines up with the member avatars and
   highlights the invite link. Invite people shows the team name in its title and omits the name row.
   Settings checks the account's teams and their members when it opens and every 15 seconds while open.
   Invite people refreshes the displayed team's members on the same schedule. Last, a little apart (16), under them at
@@ -1980,10 +2005,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   current account and team, clearing them when access ends. On a cold read, leave the current page in place
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
-  numbered agent tabs. There’s no ×, + or side column. The spec and chat history are read-only. If the session
+  numbered agent tabs. The Main agent tab shows a disabled × on hover. There’s no + or side column.
+  The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
   or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer
-  have no input box. Drafts stay with their sender and chat in the current window. A failed send restores the text.
+  have no input box. When a shared task has no input and its project needs setup, show the board’s Folder disconnected
+  notice and location picker at the bottom of the conversation. Keep an available reply box usable without a local checkout.
+  Drafts stay with their sender and chat in the current window. A failed send restores the text.
   The sender sees Pending, Accepted, Declined or Delivered below each outgoing message until it appears in the
   shared history. Delivered includes messages queued while the agent is working. Revoke on a pending request
   returns the text to the top of the sender’s current draft in that chat. The sender can change it there and
@@ -2001,8 +2029,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
   until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).
   Tool details are available only for local chats. The default scope is the current team. An explicit request
-  can include every team the user belongs to. The current chat is always excluded. Each session's `board` field is its board group, one of In progress, Done,
-  Canceled or Repeats, as determined by `boardGroupOf` in `shared/kanban.ts`. A removed project's chats are
+  can include every team the user belongs to. The current chat is always excluded. Each session's `board` field reports the row's status
+  (In progress, Done, Canceled, Todo, Backlog or Repeats), as determined by `rowStateOf` in `shared/kanban.ts`. A removed project's chats are
   included only when archived chats are requested, with "removed" after the project name. These tools run without
   prompting. Their activity lines use `MessagesSquare` (Read the team's chats, Searched your chats, Read a chat).
   Before changing files for a task, the agent checks for overlapping work by teammates: Check for overlap, a paragraph
@@ -2040,7 +2068,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   side; one that's only buttons, its primary one first. What else a step can do (Send it again, Back) is ghost buttons 12 under it, the first one's words
   in line with the fields; Back, and Cancel while Google's open in the browser, go back to where they came from. An
   error is an error popup. AI connections is the Plugins page's step (Connecting plugins, in the first run) as it draws
-  itself; taller than the window, it scrolls in the column, 40 from the window's top and bottom. From one screen to the
+  itself. Its plugin lists scroll within the column, leaving 40px above the title and below the controls. From one screen to the
   next at once, no fade. Only its top, the title bar's strip, moves the window.
 - **A name being made into something** (a new project, which can take a few seconds): its row keeps the name, a spinner
   (14, `--muted`) at its right, until the row it makes takes its place.

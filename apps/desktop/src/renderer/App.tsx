@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import { isSpecTask } from "../shared/newChat";
-import { NO_PROJECT, type AppState, type UserRequest, type WorkItem } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
@@ -20,7 +20,7 @@ import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, changeSettings, renameProject, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { answer, changeSettings, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
@@ -36,6 +36,7 @@ import { KeptPlace } from "./kept";
 import { openRunning, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { EmptyState } from "./ui/EmptyState";
+import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
@@ -150,7 +151,7 @@ function Page(props: PageProps & ChatProps) {
 function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
   if (scope.kind === "project" && scope.project.needsSetup) {
     const { project } = scope;
-    return <SetUp key={project.id} project={project} onSetUp={(how) => actions.setUpProject(project.id, how)} />;
+    return <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} />;
   }
   return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
 }
@@ -180,10 +181,19 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
   );
 }
 
-function RemotePage({ shell, taskId }: PageProps & { taskId: string }) {
+function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) {
   const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
   const viewer = shell.state.cloud.me?.id;
-  if (remote && viewer) return <RemoteTaskPage key={remote.id} task={remote} viewer={viewer} crumb={<Crumb shell={shell} />} />;
+  const project = shell.here?.kind === "project" ? shell.here.project : null;
+  if (remote && viewer) return (
+    <RemoteTaskPage
+      key={remote.id}
+      task={remote}
+      viewer={viewer}
+      crumb={<Crumb shell={shell} />}
+      setup={project?.needsSetup && <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} inTask />}
+    />
+  );
   return (
     <div className="remote-task">
       <EmptyState>No longer shared</EmptyState>
@@ -205,20 +215,35 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
   );
 }
 
+/** A local session's title also names its agents' tabs as a group. */
+function SessionTitle({ task }: { task: Thread }) {
+  const [editing, setEditing] = useState(false);
+  if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onDoubleClick={() => setEditing(true)} />;
+  return (
+    <NameInput className="bar-title session-rename" label="Session name" value={task.title} onDone={(title) => {
+      setEditing(false);
+      renameThread(task.id, title);
+    }} />
+  );
+}
+
 /**
  * A chat's page: its title bar; under it, the chat, then the column beside it (ChatRow).
  */
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot } = shell;
-  const named = taskRoot ?? agentThread;
   useSeen(state, thread ?? null);
   useChangesFirst(shell);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
         <Crumb shell={shell} />
-        <NameIn id={named?.id ?? ""} className="bar-title" text={named?.title ?? "New session"} />
+        {taskRoot && ownsSession(taskRoot, state.accountId) ? (
+          <SessionTitle key={taskRoot.id} task={taskRoot} />
+        ) : (
+          <NameIn id={taskRoot?.id ?? agentThread?.id ?? ""} className="bar-title" text={taskRoot?.title ?? agentThread?.title ?? "New session"} />
+        )}
         {taskRoot && <TaskFacts state={state} task={taskRoot} />}
       </header>
       <ChatRow {...props} />
@@ -319,10 +344,12 @@ function TaskTabs({ shell, actions }: PageProps) {
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
-      {...(chat && { read: () => readChangesOf(chat.projectId, chat.worktreePath) })}
+      {...(chat && {
+        read: () => readChangesOf(chat.projectId, chat.worktreePath),
+        onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
+      })}
       onChange={pickMain}
       menu={spec ? shell.transcripts.menu(chat.id, pickMain) : undefined}
-      {...(chat && { onClose: actions.closeManager })}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
     />
   );

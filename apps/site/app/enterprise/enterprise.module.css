@@ -196,7 +196,7 @@ textarea.input {
 
 .error {
   margin: 0;
-  color: var(--danger);
+  color: var(--muted);
   font-size: 14px;
   line-height: 1.45;
 }

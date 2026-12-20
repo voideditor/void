@@ -325,8 +325,9 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   );
 
   // ---- a reply that links the branch's chat: a link named as the agent's tab is (Agent 1), no icon, which opens the chat
-  await ask(T, `It's in ${started?.link}, and [a page](https://example.com) isn't`);
-  const chatLink = page.locator(".messages:not([hidden]) .reply .chat-link").last();
+  await ask(T, `It's in ${started?.link}, not [a page](https://example.com) or the [editor](void://chat/${branchChat?.id})`);
+  const chatLink = page.locator(".messages:not([hidden]) .reply").last().locator(".chat-link");
+  check((await chatLink.count()) === 1, "only the desktop link opens a chat, even when the original editor's link has the same id");
   const linked = await chatLink.evaluate((el) => ({ text: el.textContent, icon: el.querySelector("svg.lucide-sparkles") !== null, link: el.classList.contains("link"), web: el.closest(".reply").querySelector('a.link[href="https://example.com"]') !== null }));
   await chatLink.click();
   const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
@@ -335,14 +336,6 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
     "a reply's link to the branch's chat shows as a link named as its tab is, Agent 1, whatever its words, no icon (a web link beside it as ever); clicked, it opens that chat",
     { linked, shown: await shownTab() },
   );
-  // Older chats' links, void:// (not the Void editor's now) and, from before Void, dispatch://: still the chat's, and open it.
-  await showChat("Plan the work");
-  await ask(T, `Was in [Add the page](void://chat/${branchChat?.id}), before that [Add the page](dispatch://chat/${branchChat?.id})`);
-  const older = page.locator(".messages:not([hidden]) .reply").last().locator(".chat-link");
-  const olderLinks = await older.allTextContents();
-  await older.last().click();
-  const olderOpened = await until(async () => (await shownTab()) === "Agent 1", 5000);
-  check(JSON.stringify(olderLinks) === JSON.stringify(["Agent 1", "Agent 1"]) && olderOpened === true, "older chats' void:// and dispatch:// links are the chat's links still, and open it", { olderLinks, shown: await shownTab() });
   await showChat("Plan the work");
 
   // ---- message_agent: its turn on the message, its report after; meanwhile, nothing of the agent over the task's input box:

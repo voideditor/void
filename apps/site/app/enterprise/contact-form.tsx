@@ -2,10 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { LuCircleCheck } from "react-icons/lu";
-import { supabase } from "../../lib/supabase";
 import styles from "./enterprise.module.css";
 
-const FAILED = "Something went wrong: try again.";
+const FAILED = "Sorry, there was a problem.";
 
 /**
  * The enterprise page's contact form: their name, work email and role, and why they're interested if they say. It's kept in
@@ -26,6 +25,7 @@ export default function ContactForm() {
     setBusy(true);
     setError(null);
     try {
+      const { supabase } = await import("../../lib/supabase");
       const { error } = await supabase().rpc("send_enterprise_inquiry", { name, email, role, reason });
       // Show the function’s validation, payload and rate limit messages.
       if (error) setError(["22023", "PT413", "PT429"].includes(error.code) ? error.message : FAILED);

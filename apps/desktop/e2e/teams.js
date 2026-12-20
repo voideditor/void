@@ -295,11 +295,11 @@ const mutedNow = (page) => page.evaluate(() => {
   const projectPage = page.locator(".page.project-settings");
   await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
   await currentList(ACME).waitFor();
-  const tool = projectLinks(SIDE).filter({ hasText: /^tool settings$/ });
+  const tool = projectLinks(SIDE).filter({ hasText: /^tool$/ });
   await tool.waitFor();
   const local = await projectLinks(ACME).allTextContents();
   const shared = await projectLinks(SIDE).allTextContents();
-  check(same(local.sort(), ["No project settings", "demo settings"]) && same(shared, ["tool settings"]), "Projects appear under their own team with No project listed only once", { local, shared });
+  check(same(local.sort(), ["No project", "demo"]) && same(shared, ["No project", "tool"]), "Projects appear under their own team, No project under each (Andrew's, 0.2.46)", { local, shared });
   await tool.click();
   await projectPage.waitFor();
   // Delete project at the end of its own settings, not in Team's list (the user's call, Dec 20).
@@ -309,7 +309,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await projectPage.waitFor({ state: "detached" });
   await currentList(SIDE).waitFor();
   check((await settings.locator(".settings-nav-item[aria-current]").textContent()) === "Team", "Back returns to Team");
-  await projectLinks(ACME).filter({ hasText: /^demo settings$/ }).click();
+  await projectLinks(ACME).filter({ hasText: /^demo$/ }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "demo", "A link in the first team opens that team's project");
   await projectPage.locator(".page-back").click();

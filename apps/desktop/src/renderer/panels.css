@@ -90,22 +90,16 @@
   cursor: pointer;
 }
 
-.main-tab:has(+ :is(.main-tab-close, .main-tab-end)),
-.side-tab-main:has(+ .side-tab-close) {
-  padding-right: 4px;
-}
-
 .main-tab:has(+ .main-tab-end > .main-tab-lines) {
   padding-right: 8px;
 }
 
-/* The counts set the width. The × shares their grid cell, so showing it never moves the tabs. */
+/* When present, counts set the width. The × shares their grid cell. */
 .main-tab-end {
   position: relative;
   display: grid;
   flex: none;
   align-items: center;
-  min-width: 18px;
   width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
   margin-right: 4px;
@@ -117,11 +111,8 @@
   justify-self: end;
 }
 
-.main-tab-end > .main-tab-close {
-  margin-right: 0;
-}
-
 .main-tab-end > .main-tab-lines {
+  --tab-clear: 18px;
   /* With the end's 4px margin, match the 10px before the tab name. */
   padding-right: 6px;
   gap: 4px;
@@ -130,25 +121,28 @@
   white-space: nowrap;
 }
 
-/* Slide the 12px fade over the end of the counts, clearing the 18px under the ×. */
-.main-tab-lines:has(+ .main-tab-close) {
-  mask-image: linear-gradient(to left, transparent 18px, black 30px);
-  mask-size: calc(100% + 30px) 100%;
-  mask-position: left;
+/* Close over the content without widening the tab. The main tab's end already has a 4px margin. */
+.main-tab-end:has(> .main-tab-close:only-child) {
+  position: absolute;
+  right: 0;
 }
 
-.main-tab-item:is(:hover, :has(:focus-visible), [data-state="open"]) .main-tab-lines {
-  mask-position: right;
+.side-tab-close,
+.file-tab-close {
+  position: absolute;
+  right: 4px;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .main-tab-lines {
-    transition: mask-position 120ms ease-out;
-  }
-
-  .main-tab-lines + .main-tab-close {
-    transition: opacity 120ms ease-out;
-  }
+/* The × starts 22px from the edge. Labels end 10px in, counts 4px in, and the file trigger
+   includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
+.main-tab:has(+ .main-tab-end > .main-tab-close:only-child) > .label,
+.main-tab-lines:has(+ .main-tab-close),
+.side-tab-main:has(+ .side-tab-close) > .label,
+.file-tab-main {
+  --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);
+  mask-image: linear-gradient(to left, transparent var(--tab-clear, 12px), black var(--tab-fade-end));
+  mask-size: calc(100% + var(--tab-fade-end)) 100%;
+  mask-position: var(--tab-mask-position, left);
 }
 
 /*
@@ -181,7 +175,7 @@
   min-width: 0;
 }
 
-/* Shown only while its tab's pointed at (or has the focus), its room kept meanwhile, so nothing moves; pointed at, --selected behind it (ui.css). */
+/* All tab close buttons overlay the tab only on hover (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;
@@ -189,10 +183,13 @@
   place-items: center;
   width: 18px;
   height: 18px;
-  margin-right: 4px;
   border-radius: var(--radius-xs);
   color: var(--muted);
   cursor: pointer;
+}
+
+.main-tab-close:disabled {
+  cursor: default;
 }
 
 /* + after the column's tabs: the task tabs' own (a small icon button, Plus 14), looking and pointed at the same; 1 after
@@ -217,8 +214,8 @@
 }
 
 .main-tab-close,
-.side-tab-close {
-  position: relative;
+.side-tab-close,
+.file-tab-close {
   z-index: 1;
 }
 

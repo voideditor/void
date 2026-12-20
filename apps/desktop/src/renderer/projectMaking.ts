@@ -53,7 +53,7 @@ export async function addFolder(s: Shell, path: string | undefined, from?: Box) 
   const team = teams.find((t) => t.id === currentTeam);
   if (currentTeam && !team) throw new Error("The team changed. Try again.");
   const description = team
-    ? `Void will use the folder “${folder}” and add the project to the “${team.name}” team. If the folder is connected to GitHub, teammates will see the project too.`
+    ? `This will add ${name} as a new project on ${team.name}.`
     : `Void will create a project on this computer using the folder “${folder}”.`;
   if (!(await s.confirm({ title: `Add “${name}” as a project?`, description, action: "Add project" }))) return;
 

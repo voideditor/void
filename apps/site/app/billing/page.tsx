@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import styles from "../join/join.module.css";
 import Billing from "./billing";
+import { BillingPrompt } from "./open-void";
+import styles from "./billing.module.css";
 
 export const metadata: Metadata = {
   title: "Team billing · Void",
@@ -10,28 +11,18 @@ export const metadata: Metadata = {
 
 // Desktop can open Stripe in a browser with no Void session. Return links are informational only.
 // A return URL never proves payment or changes anyone’s plan.
-function Return({ from }: { from: "success" | "cancel" | "portal" }) {
-  return (
-    <>
-      <h1 className={styles.title}>{from === "cancel" ? "Checkout canceled" : "Return to Void"}</h1>
-      <p className={styles.text}>
-        {from === "success" && "Once Stripe confirms payment, your Team plan will appear in Void. This can take a moment."}
-        {from === "cancel" && "Your plan hasn’t changed. You can restart checkout in Void."}
-        {from === "portal" && "Any changes you made in Stripe may take a moment to appear in Void."}
-      </p>
-      <a className="button primary" href="void-desktop://billing">Open Void</a>
-      <div className={styles.links}><a className={styles.link} href="/billing">Back to billing</a></div>
-    </>
-  );
-}
+const messages = {
+  success: "Once Stripe confirms payment, your Team plan will appear in Void. This can take a moment.",
+  cancel: "Your plan hasn’t changed. You can restart checkout in Void.",
+  portal: "Any changes you made in Stripe may take a moment to appear in Void.",
+};
 
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ return?: string | string[] }> }) {
   const { return: from } = await searchParams;
+  if (from !== "success" && from !== "cancel" && from !== "portal") return <Billing />;
   return (
-    <main className={styles.page}>
-      <div className={styles.column}>
-        {from === "success" || from === "cancel" || from === "portal" ? <Return from={from} /> : <Billing />}
-      </div>
-    </main>
+    <BillingPrompt title={from === "cancel" ? "Checkout canceled" : "Return to Void"} message={messages[from]}>
+      <a className={styles.link} href="/billing">Back to billing</a>
+    </BillingPrompt>
   );
 }

@@ -3,13 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
+import { NO_IMAGE } from "../agent/stream";
 import { agentIdentity } from "../identity";
 import { asText, parseAs } from "../json";
 import { userShell } from "../shellEnv";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { stdioServer } from "./bridge";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, notHere, notSignedIn, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels, type SignIn } from "./types";
+import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels, type SignIn } from "./types";
 
 /**
  * Agents that speak the Agent Client Protocol (agentclientprotocol.com has it all), as the ACP registry, Conductor and
@@ -43,6 +44,7 @@ const ASKS = new Map([["execute", "Run command"], ["edit", "Edit files"], ["dele
 
 const Capabilities = z.object({
   loadSession: z.boolean().optional(),
+  promptCapabilities: z.object({ image: z.boolean().optional() }).nullish().catch(null),
   mcpCapabilities: z.object({ http: z.boolean().optional() }).optional(),
   sessionCapabilities: z.object({ resume: z.unknown().optional() }).optional(),
   _meta: z.object({ antigravity: z.object({ systemPrompt: z.object({ append: z.boolean().optional() }).optional() }).optional() }).optional(),
@@ -233,8 +235,9 @@ class AcpTurn {
     await pickEffort(acp, { sessionId: id, options, turn, fresh });
     // Where its system prompt can't take it, the app's goes before the conversation's first message.
     const preface = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
+    const content = promptParts(turn.prompt).map((part) => part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part);
     this.live = true;
-    await acp.request({ method: "session/prompt", params: { sessionId: id, prompt: [...preface, { type: "text", text: turn.prompt }] }, schema: z.unknown() });
+    await acp.request({ method: "session/prompt", params: { sessionId: id, prompt: [...preface, ...content] }, schema: z.unknown() });
   }
 
   private updated(said: Said): void {

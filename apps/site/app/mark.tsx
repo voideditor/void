@@ -80,24 +80,30 @@ export default function Stardust() {
     frame.current = requestAnimationFrame(frames);
   };
 
-  // The canvas at the screen's resolution, then the still in it once it's loaded.
+  // Warm the film and its first frame only as the footer approaches the viewport.
   useEffect(() => {
     const c = canvas.current;
-    if (!c) return;
+    const v = video.current;
+    if (!c || !v) return;
     c.width = c.height = Math.round(SIZE * (window.devicePixelRatio || 1));
     let gone = false;
-    const image = new Image();
-    image.src = STILL;
-    image.decode().then(
-      () => {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return;
+      observer.disconnect();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      v.preload = "auto";
+      const image = new Image();
+      image.src = STILL;
+      image.decode().then(() => {
         if (gone) return;
         still.current = image;
         if (!busy.current) draw(image);
-      },
-      () => {},
-    );
+      }, () => {});
+    }, { rootMargin: "400px" });
+    observer.observe(c);
     return () => {
       gone = true;
+      observer.disconnect();
       busy.current = false;
       stopFrames();
     };
@@ -173,7 +179,7 @@ export default function Stardust() {
           src={FILM}
           muted
           playsInline
-          preload="auto"
+          preload="none"
           onError={reset}
           onEnded={() => {
             stopFrames();
@@ -182,7 +188,7 @@ export default function Stardust() {
           }}
         />
         <canvas ref={canvas} className="mark-canvas" aria-hidden="true" />
-        <img ref={cube} className="mark-cube" src={CUBE} alt="" draggable={false} />
+        <img ref={cube} className="mark-cube" src={CUBE} alt="" draggable={false} loading="lazy" />
       </span>
     </button>
   );

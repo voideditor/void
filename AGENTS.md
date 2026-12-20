@@ -14,6 +14,9 @@ and components (`ui.css`, `ui/`). No size, color, corner or font of a screen's o
 there first. After a UI change, build, then run `node apps/desktop/scripts/tour.js <folder>` and look over every screen,
 light and dark.
 
+Keep the underlying UI unchanged while a native file or folder picker is open. Start loading indicators,
+disable buttons and change labels only after the user selects a path. Cancel must leave the original state intact.
+
 ## Checks
 
 - Build with `pnpm --filter @void/desktop build`, then run a test with `node apps/desktop/e2e/<test>.js`. The tests

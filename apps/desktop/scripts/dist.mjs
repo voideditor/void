@@ -25,6 +25,11 @@ const env = { ...process.env };
 const secrets = ["CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_ID", "APPLE_APP_SPECIFIC_PASSWORD", "APPLE_TEAM_ID", "ARTIFACT_SIGNING_ENDPOINT", "ARTIFACT_SIGNING_ACCOUNT", "ARTIFACT_SIGNING_PROFILE"];
 for (const name of secrets) if (!env[name]) delete env[name];
 const signed = !!env.CSC_LINK;
+// A release runner builds one Mac variant. The architecture flag alone would still include the other targets from
+// electron-builder.yml. With no selection, keep the full local build.
+const macArch = platform === "--mac" && env.VOID_MAC_ARCH;
+if (macArch && !["arm64", "x64", "universal"].includes(macArch)) throw new Error(`Unexpected Mac architecture: ${macArch}`);
+const targets = !macArch ? [] : macArch === "universal" ? ["dmg:universal"] : [`dmg:${macArch}`, `zip:${macArch}`];
 const azure = env.ARTIFACT_SIGNING_ACCOUNT && {
   // the name on Glass Devtools' certificate, which the app checks an update's signature for (electron-updater)
   publisherName: "Glass Devtools, Inc.",
@@ -40,7 +45,7 @@ const own = {
 // electron-builder's command, run by node: pnpm's is pnpm.cmd on Windows, which only a shell runs, and a shell would split the
 // publisher's name at its spaces.
 const builder = createRequire(import.meta.url).resolve("electron-builder/cli.js");
-execFileSync(process.execPath, [builder, platform, "--publish", "never", ...own], {
+execFileSync(process.execPath, [builder, platform, ...targets, "--publish", "never", ...own], {
   stdio: "inherit",
   env: { ...env, ...(!signed && { CSC_IDENTITY_AUTO_DISCOVERY: "false" }) },
 });

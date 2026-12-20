@@ -1,4 +1,4 @@
-.review {
+.review:not(:last-child) {
   margin-bottom: clamp(24px, 4vw, 44px);
 }
 

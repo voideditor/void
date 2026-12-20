@@ -42,8 +42,9 @@ async function check(page, cloud) {
   const card = page.locator(".asks-dock .asks");
   const secret = card.locator(".secret-input");
   const button = (name) => card.getByRole("button", { name, exact: true });
-  const local = card.getByRole("radio", { name: /^Local/ });
-  const shared = card.getByRole("radio", { name: /^Shared with Acme/ });
+  const access = card.getByRole("radiogroup", { name: "Key access" });
+  const local = access.getByRole("radio", { name: "Local", exact: true });
+  const shared = access.getByRole("radio", { name: "Shared", exact: true });
   const localKeys = () => page.evaluate(() => window.api.envVarNames("shop"));
   const ask = async (name, scope) => {
     const request = { name, scope, reason: "The checkout tests need a payment API key." };
@@ -63,15 +64,25 @@ async function check(page, cloud) {
   };
 
   await ask("PAYMENT_API_KEY", "shared");
-  await card.getByText("Everyone on the team can use and copy this key. Project commands can read it.").waitFor();
+  assert.deepEqual(await access.getByRole("radio").allTextContents(), ["Local", "Shared"]);
+  assert.equal(await access.locator('[role="radio"] > svg').count(), 2);
+  assert.equal(await shared.getAttribute("aria-description"), "Acme");
   if (out) {
     fs.mkdirSync(out, { recursive: true });
     for (const theme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme: theme });
       await page.screenshot({ path: path.join(out, "prompt-" + theme + ".png"), scale: "css" });
+      await card.screenshot({ path: path.join(out, "switch-" + theme + ".png") });
     }
   }
   await secret.fill("fixture-local-1984");
+  // Radix defers the focus change and checks the new radio while the arrow is held.
+  await shared.focus();
+  for (const [arrow, name] of [["ArrowLeft", "Local"], ["ArrowRight", "Shared"]]) {
+    await page.keyboard.down(arrow);
+    await access.getByRole("radio", { name, checked: true }).waitFor();
+    await page.keyboard.up(arrow);
+  }
   await local.click();
   await finish("Save");
   assert.deepEqual(await localKeys(), ["PAYMENT_API_KEY"]);

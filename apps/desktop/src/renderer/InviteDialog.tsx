@@ -22,7 +22,7 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
   return (
     <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="overlay alert-overlay" />
+        <Dialog.Overlay className="overlay" />
         <Dialog.Content
           className="alert invite"
           onOpenAutoFocus={(e) => {

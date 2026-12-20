@@ -1,11 +1,12 @@
 "use client";
 
-import posthog from "posthog-js";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { FaGithub, FaStar } from "react-icons/fa";
 import { FiDownload, FiMail } from "react-icons/fi";
+import { analytics } from "../lib/analytics";
 import { downloadFor, hintedChip, isMobileDevice, LATEST } from "../lib/download-device";
 import { REPO, formatStars, type Files } from "../lib/github";
+import { googleClick } from "../lib/google-analytics";
 import DownloadEmail from "./download-email";
 
 type DownloadTarget = { href: string } | { email: () => void };
@@ -38,8 +39,11 @@ export function DownloadFiles({ files, children }: { files: Files; children: Rea
   );
 }
 
-/** Tells PostHog (instrumentation-client.ts) of a click on a link that's leaving the page, sent as it goes. */
-export const clicked = (event: string, properties?: Record<string, string>) => posthog.capture(event, properties, { transport: "sendBeacon", send_instantly: true });
+/** Only the action name goes to Google. PostHog also records which installer was offered. */
+export function clicked(event: "download_clicked" | "github_clicked", properties?: Record<string, string>) {
+  void analytics()?.then(client => client?.capture(event, properties, { transport: "sendBeacon", send_instantly: true }));
+  googleClick(event);
+}
 
 export function DownloadButton({ className, placement }: { className: string; placement?: "header" }) {
   const target = useContext(Download);

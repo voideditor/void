@@ -7,6 +7,23 @@
   margin-top: 0;
 }
 
+/* On the billing page, let one continuous sky fade out below the Team card. */
+.page:has(.selected) {
+  position: relative;
+}
+
+.page:has(.selected) > header {
+  position: static;
+  background: none;
+}
+
+.page:has(.selected) > header::after {
+  bottom: -72px;
+  background:
+    linear-gradient(180deg, transparent 62%, var(--bg)),
+    url(/hero/sky.webp) center / cover no-repeat;
+}
+
 .page .plans {
   position: relative;
   display: grid;
@@ -21,6 +38,33 @@
   flex-direction: column;
 }
 
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.plans .selected {
+  grid-column: 1 / -1;
+  justify-self: center;
+  max-width: 440px;
+  border-color: rgb(255 255 255 / 9.5%);
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgb(37 37 40 / 72%), rgb(20 20 22 / 79%) 65%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4.7%), 0 18px 45px -18px rgb(0 0 0 / 55%);
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 14px;
+  color: var(--lead);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
 .plan h2 {
   display: flex;
   align-items: center;
@@ -32,6 +76,8 @@
 }
 
 .price {
+  --billing-gap: 12px;
+  --billing-line: 20px;
   margin: 16px 0 0;
   font-size: clamp(40px, 4vw, 48px);
   letter-spacing: -0.032em;
@@ -39,13 +85,24 @@
   font-variant-numeric: tabular-nums;
 }
 
-.price span {
-  display: inline-block;
-  margin-left: 6px;
+.price span,
+.price small {
   color: var(--muted);
-  font-size: 16px;
   letter-spacing: normal;
   font-weight: 400;
+}
+
+.price span {
+  display: inline-block;
+  margin-left: 5px;
+  font-size: 16px;
+}
+
+.price small {
+  display: block;
+  margin-top: var(--billing-gap);
+  font-size: 14px;
+  line-height: var(--billing-line);
 }
 
 .features {
@@ -58,6 +115,10 @@
   font-size: 15px;
   line-height: 1.5;
   color: var(--lead);
+}
+
+.selected .features {
+  border-top-color: rgb(255 255 255 / 8%);
 }
 
 .features li {
@@ -82,6 +143,11 @@
 @media (min-width: 901px) {
   .plans .plan {
     padding: 28px 24px;
+  }
+
+  /* Keep the three pricing dividers aligned with the per-seat line. */
+  .plan:not(.selected) .price {
+    min-height: calc(1lh + var(--billing-gap) + var(--billing-line));
   }
 }
 

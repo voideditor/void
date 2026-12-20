@@ -74,6 +74,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
+  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible(), "the thinking cube sits directly below the active plan");
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
@@ -146,6 +147,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
   assert.ok(await first.evaluate((node) => node.closest(".messages").querySelector(".reply-pending").getBoundingClientRect().bottom <= node.getBoundingClientRect().top),
     "accepting an interruption without new output keeps it below Thinking");
@@ -159,28 +161,61 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await log.locator(".tool-call .tool-call-head", { hasText: "cart.ts" }).locator(".spin").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during a tool call");
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
-  // A burst from two agents between calls belongs to one group, even while the second call is running.
-  const updates = Array.from({ length: 14 }, (_, i) => `[agent report] Background agent ${i % 2 ? "Shipping" : "Refunds"} says\n\n> Finding ${i}`);
+  // The old plan and Helper's report stay together before the interruptions. After them, another run
+  // mixes calls, a plan update and reports from both task and background agents.
+  const plan = async (done) => {
+    const id = `plan-${done}`;
+    const todos = ["Totals", "Refunds", "Tax", "Shipping", "Fees"].map((content, i) => ({ content, status: i < done ? "completed" : "pending" }));
+    await emit({ type: "tool-start", id, server: null, name: "todo_write", input: { todos } });
+    await emit({ type: "tool-end", id, output: "Done.", error: false });
+  };
+  await plan(3);
+  const updates = [
+    "[agent report] Agent 1 was stopped by the user",
+    "[agent report] Agent 4 says\n\n> Checked the rates",
+    ...Array.from({ length: 14 }, (_, i) => `[agent report] Background agent ${i % 2 ? "Shipping" : "Refunds"} says\n\n> Finding ${i}`),
+  ];
   await control.evaluate(async (c, { id, updates }) => {
     for (const update of updates) await c.deliver(id, update);
   }, { id, updates });
-  const group = log.locator(".tool-group");
+  const group = log.locator(".tool-group").nth(1);
   const toggle = group.locator(".tool-group-head");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   assert.equal(await log.getByText("Background agent Refunds says").count(), 0);
   await toggle.click();
-  await group.locator(".tool-call").nth(updates.length).waitFor({ state: "attached" });
+  await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
   await emit({ type: "tool-start", id: "read2", server: null, name: "read_file", input: { path: "totals.ts" } });
   await toggle.getByText("Running tools").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
   await toggle.getByText("Ran tools").waitFor();
-  const titles = ["Read cart.ts", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
+  await emit({ type: "text", delta: "Checking fees" });
+  await plan(4);
+  await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
+  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible());
+  const titles = ["Read cart.ts", "Plan · 3 of 5 done", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
+  await group.getByText("Plan · 3 of 5 done").click();
+  assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
   await group.getByText("Background agent Refunds says").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
+  assert.deepEqual(await log.locator(".user-message .message-text, .tool-group-title").allTextContents(),
+    ["Review checkout", "Ran tools", "Also check refunds", "First burst", "Second burst", "Ran tools"]);
+  // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
+  for (const path of ["fees.ts", "rates.ts"]) {
+    await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });
+    await emit({ type: "tool-end", id: path, output: "Done.", error: false });
+  }
+  const fees = log.locator(".tool-group").nth(2);
+  const rows = fees.locator(".tool-call-title:visible");
+  await fees.getByText("Ran tools").click();
+  assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
+  await plan(5);
+  await log.locator(".chat-plan").waitFor({ state: "detached" });
+  assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
   await emit({ type: "compaction", state: "started" });
   await log.getByText("Compacting", { exact: true }).waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during compaction");
@@ -201,6 +236,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Next turn");
   await log.getByText("Follow-up complete").waitFor();
   await log.locator(".reply-pending").waitFor({ state: "detached" });
+  assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
   assert.deepEqual(actual.received, [report, "Also check refunds", "First burst", "Second burst", ...updates, "Check shipping too", "[agent report] Helper finished", "Next turn"]);

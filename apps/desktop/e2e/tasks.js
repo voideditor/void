@@ -328,19 +328,20 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   );
   await showChat("Plan the work");
 
-  // ---- message_agent: its turn on the message, its report after; meanwhile, nothing of the agent over the task's input box:
-  // an agent is a session of its own, in its tab (Running lists only the chat's background agents and commands)
+  // ---- message_agent: its turn on the message, counted in the task's chat even without background work; its report after
   /** The Main agent once `n` reports are in, the last answered, and it's done: the last. */
   const reportedAgain = async (n) => (await until(async () => reports().length === n && saved(T).messages.at(-1).role === "assistant" && !(await replying(T.id)) && reports().at(-1).text, 40000)) || "";
   let count = reports().length;
   const asking = ask(T, tool("message_agent", { agent: branch, message: "Also add a footer" }), 60000);
   const working = await until(() => replying(branchChat.id), 20000);
-  const strip = await page.locator(".thread:not([hidden]) .running").count();
+  const strip = page.locator(`.thread[data-chat="${T.id}"] .running:visible`);
+  const counted = await until(() => strip.getByText("1 agent running", { exact: true }).isVisible(), 3000);
+  check(working && counted, "the task's chat shows 1 agent running even with no background work", { working, strip: await strip.allInnerTexts() });
   message = await asking;
-  check(!!working && strip === 0, "while its agent works, nothing of it over the task's input box (it's a session of its own, in its tab)", { working, strip });
   check(outputOf(message, "message_agent")?.sent === true, "message_agent sends the agent a message");
   let after = await reportedAgain(count + 1);
   check(after.startsWith("[agent report] Add the page finished") && after.includes("> > Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
+  check((await strip.count()) === 0, "after the agent finishes, the running count is gone", await strip.allInnerTexts());
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
   check(saved(B).messages.length === 4 && /^(?:\[text \d+\] )?Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
 

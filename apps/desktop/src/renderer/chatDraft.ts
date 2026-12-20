@@ -76,9 +76,16 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
   const submit = async (typed: string, kind: Outgoing["kind"], save: (id: string, sent: string) => Promise<void>) => {
     const id = crypto.randomUUID();
     const createdAt = Date.now();
-    const next: Outgoing = kind === "steer"
-      ? { kind, message: { id, text: typed, files, createdAt } }
-      : { kind, message: userMessage({ id, typed, files, createdAt }, shown.thread.messages, thread.mode) };
+    let next: Outgoing;
+    try {
+      next = kind === "steer"
+        ? { kind, message: { id, text: typed, files, createdAt } }
+        : { kind, message: userMessage({ id, typed, files, createdAt }, shown.thread.messages, thread.mode) };
+    } catch (err) {
+      // Spec can reject an action before there's a write to roll back. Keep the draft intact.
+      setError(errorMessage(err));
+      throw err;
+    }
     setOutgoing((all) => [...all, next]);
     setSaving(true);
     setError(null);

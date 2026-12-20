@@ -710,8 +710,9 @@ level with it (centered on it), Add provider (`Plug`), which shuts the model men
 Each provider button has a tooltip on the left. Clicking a provider filters the list and selects the last model
 picked for that provider on this device, including choices made under All providers. If no saved choice is
 available, the picker uses the app default when it belongs to that provider, otherwise the first available model.
-Clicking All providers shows the full list and keeps the active model. The menu opens on the last filter used across chats, falling back to
-the active model's provider if the saved filter is unavailable. Search applies within the visible list. Typing in
+Clicking All providers shows the full list and keeps the active model. The menu opens on the active model's
+provider unless All providers was explicitly chosen. Only that preference carries across chats. The search list
+starts on the active model. Search applies within the visible list. Typing in
 search keeps the selected model and switching providers keeps the query. A model's name cut short, pointed at, is said whole in a tooltip (`Tip`'s `cut`). After a
 separator, what the one picked can be told, always there, disabled (40%) where it can't be: Effort, its level beside it
 (`.menu-value`; Default where none's known, an agent's own), a small menu (`.effort-menu`, 112 wide) of the model's

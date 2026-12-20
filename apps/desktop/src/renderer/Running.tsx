@@ -1,4 +1,4 @@
-import { LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Layers, LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
@@ -28,7 +28,7 @@ export function Running({ agents = 0, work, onOpen }: { agents: number | undefin
       )}
       {going.length > 0 && (
         <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
-          <LoaderCircle size={13} className="spin" />
+          <Layers size={13} />
           <span className="tool-call-title">{runningWords(going)}</span>
         </button>
       )}

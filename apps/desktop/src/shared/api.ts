@@ -1,11 +1,11 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
+import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -26,16 +26,14 @@ export interface Api {
   /** The team's shared and device-only projects, without switching the active board. */
   teamProjects: (teamId: string) => Promise<TeamProjectLink[]>;
   /** Deletes the confirmed team's project. The checkout stays on disk. */
-  removeProject: (projectId: string, teamId: string | null, scope?: GitScope) => Promise<AppState>;
+  removeProject: (projectId: string, teamId: string | null, scope?: TeamProjectScope) => Promise<AppState>;
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
-  /** The branches its pull requests can go into (its settings' Merge into), its repository's default first, and which that is. */
+  /** Branch choices for Merge into, with the repository default first. */
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
-  /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
+  /** Set the project's local comparison branch. Use null to restore the repository default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
-  setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
   /**
    * Set up a team project or reconnect a local project. `path` is the existing checkout or the chosen parent for a clone.
    * `projectId`: the project here (null on cancellation or a wrong checkout).
@@ -145,6 +143,9 @@ export interface Api {
   getCancelStaleReviews: () => Promise<boolean>;
   setCancelStaleReviews: (on: boolean) => Promise<boolean>;
 
+  /** Credit Void on agent commits and the initial commit in new projects. On by default. */
+  getCommitCredit: () => Promise<boolean>;
+  setCommitCredit: (on: boolean) => Promise<boolean>;
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;
@@ -174,8 +175,8 @@ export interface Api {
   getAiSettings: () => Promise<AiSettings>;
   teamKeys: (teamId: string, userId: string) => Promise<TeamKeyInfo[]>;
   /** null publishes a local key. A specific revision moves that shared key back to this computer. */
-  changeKeyScope: (id: string, scope: GitScope, name: string, version: string | null) => Promise<void>;
-  removeTeamKey: (scope: GitScope, name: string, version: string) => Promise<void>;
+  changeKeyScope: (id: string, scope: TeamProjectScope, name: string, version: string | null) => Promise<void>;
+  removeTeamKey: (scope: TeamProjectScope, name: string, version: string) => Promise<void>;
   /** Connects a provider with an API key, kept encrypted in the main process. */
   saveApiKey: (provider: string, key: string) => Promise<AiSettings>;
   providerChoices: () => Promise<ProviderChoice[]>;

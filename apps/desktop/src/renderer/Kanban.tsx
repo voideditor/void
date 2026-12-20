@@ -132,7 +132,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: Thread }) {
 /** A board's state (its page's, the sidebar's list's): no side chats, which are no task's rows (docs/design.md, A side chat). */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "mergeBranches" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -151,11 +151,8 @@ export function renameMenu(chat: Thread, context: MenuContext): MenuEntry[] {
   return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
 }
 
-/** Merge branches while its agents' branches have work it hasn't; Archive only Void's own; Delete not the repository's checkout. */
-function worktreeMenu(where: Project, worktree: Worktree, rename: MenuEntry[], { statuses, actions, openIn }: MenuContext): MenuEntry[] {
-  const unmerged = where.worktrees.some((w) => w.task === worktree.path && statuses[w.path]?.merge === "unmerged");
+function worktreeMenu(worktree: Worktree, rename: MenuEntry[], { openIn }: MenuContext): MenuEntry[] {
   return [
-    ...(unmerged ? [{ label: "Merge branches", key: "m", run: () => actions.mergeBranches(where.id, worktree.path) }] : []),
     openIn(worktree.path),
     { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) },
     ...(rename.length ? ["separator" as const, ...rename] : []),
@@ -252,7 +249,7 @@ export function menuOf(row: Row, context: MenuContext): MenuEntry[] {
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
   // Archive where it can be, and Delete… on every one of yours, in Delete's part (the user's call, Dec 19).
-  const own = where && worktree ? worktreeMenu(where, worktree, rename, context) : rename;
+  const own = worktree ? worktreeMenu(worktree, rename, context) : rename;
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
   // Priority here (the user's call, Dec 19: "priority should definitely live in the menu"); no Status: it's its row's own
   // button on the board, as Linear's (the user's call, Dec 19).

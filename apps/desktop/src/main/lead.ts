@@ -7,6 +7,6 @@ import type { Store } from "./store";
 export async function leadOf(store: Store, thread: Thread, model: string): Promise<TaskLead | null> {
   const { projectId, worktreePath: task } = thread;
   if (thread.role || !projectId || !task || Object.hasOwn((await store.layout()).branches, task) || !(await isRepository(task))) return null;
-  const repo = (await store.projects()).find((p) => p.id === projectId)?.path;
+  const repo = (await store.projects()).find((p) => p.id === projectId && !p.removedAt)?.path;
   return repo ? { repo, task, projectId, model, ...(thread.teamId && { teamId: thread.teamId }) } : null;
 }

@@ -383,10 +383,10 @@ export async function settingsProject(cloud: AppState["cloud"], teamId: string |
   }
   const state = queryClient.getQueryData<AppState>(stateKey);
   if (!state || state.cloud.currentTeam !== teamId || state.cloud.me?.id !== account) throw new Error("The account or team changed. Try again.");
-  const target = link.gitScope;
+  const target = link.teamScope;
   const project = state.projects.find((p) => target
-    ? p.gitScope?.projectId === target.projectId && p.gitScope.teamId === teamId && p.gitScope.userId === target.userId
-    : !p.gitScope && p.id === link.id);
+    ? p.teamScope?.projectId === target.projectId && p.teamScope.teamId === teamId && p.teamScope.userId === target.userId
+    : !p.teamScope && p.id === link.id);
   if (!project) throw new Error("The project changed. Try again.");
   return project;
 }

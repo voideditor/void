@@ -170,7 +170,6 @@ async function fakeCloud(seed, options = {}) {
   db.team_sends = [...(seed.team_sends ?? [])];
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
   db.projectKeys = (seed.projectKeys ?? []).map(({ owner_id, ...key }) => key);
-  for (const row of db.projects) row.git_project_settings ??= {};
   for (const row of db.profiles) {
     row.teammate_messages ??= "immediate";
     row.outgoing_agent_messages ??= "ask";
@@ -251,7 +250,7 @@ async function fakeCloud(seed, options = {}) {
   const DEFAULTS = {
     profiles: () => ({ teammate_messages: "immediate", outgoing_agent_messages: "ask" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
-    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
+    projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
     memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
     skills: (who) => ({ id: randomUUID(), created_by: who, updated_by: who, created_at: now(), updated_at: now(), version: 1, description: "", content: "" }),
@@ -527,25 +526,6 @@ async function fakeCloud(seed, options = {}) {
       db.org_members = db.org_members.filter((m) => m.org_id !== org);
       db.orgs = db.orgs.filter((o) => o.id !== org);
     },
-    // Only owners may change shared instructions. Merge into stays on the local project.
-    set_project_git_instruction: (who, { p_project_id: id, p_patch: patch, ...other }) => {
-      if (Object.keys(other).length) throw Object.assign(new Error("Unknown function arguments."), { code: "PGRST202", status: 404 });
-      const project = visible("projects", who).find((p) => p.id === id && !p.removed_at);
-      if (!project || !db.org_members.some((m) => m.org_id === project.org_id && m.user_id === who && m.role === "owner")) {
-        throw Object.assign(new Error("Cannot change this project's instructions."), { code: "42501", status: 403 });
-      }
-      const invalid = () => Object.assign(new Error("Invalid GitHub instruction."), { code: "22023", status: 400 });
-      if (!patch || typeof patch !== "object" || Array.isArray(patch)) throw invalid();
-      const next = { ...project.git_project_settings };
-      for (const [key, value] of Object.entries(patch)) {
-        const flag = key === "commits" || key === "prs";
-        if (!flag && !["commit", "push", "create", "merge"].includes(key)) throw invalid();
-        if (value === null) delete next[key];
-        else if (flag ? typeof value === "boolean" : ["allow", "ask"].includes(value)) next[key] = value;
-        else throw invalid();
-      }
-      project.git_project_settings = next;
-    },
     set_task_ranks: (who, { ranks }) => {
       for (const { id, rank } of ranks) {
         const task = visible("tasks", who).find((t) => t.id === id && !t.deleted_at);
@@ -610,13 +590,6 @@ async function fakeCloud(seed, options = {}) {
       throw Object.assign(new Error("Invalid teammate message setting."), { code: "23514", status: 400 });
     const refusal = refusing[reads ? `GET ${name}.${url.searchParams.get("select")}` : name];
     if (refusal) throw Object.assign(new Error(refusal), { code: "P0001", status: 400 });
-    const writesGit = !reads && [body].flat().some((row) => row && Object.hasOwn(row, "git_project_settings"));
-    if (name === "profiles" && (writesGit || url.searchParams.get("select")?.includes("git_project_settings"))) {
-      throw Object.assign(new Error("Column profiles.git_project_settings does not exist."), { code: "42703", status: 400 });
-    }
-    if (name === "projects" && writesGit) {
-      throw Object.assign(new Error("Use set_project_git_instruction to change Git settings."), { code: "42501", status: 403 });
-    }
     let rows;
     if (reads) rows = read(name, url.searchParams, who);
     else if (req.method === "POST") rows = atOnce(name, () => write(name, body, url.searchParams, prefer, who));

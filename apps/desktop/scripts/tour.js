@@ -752,12 +752,12 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await returnToBoard();
   }
-  // A Git project's instructions, ending with its merge branch.
+  // A Git project's General settings include a local merge branch picker.
   if (!ONLY.length || ONLY.includes("project-settings-git")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
-    await projectSettings.locator(".git-settings-label").waitFor();
+    await projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true }).waitFor();
     await shot("project-settings-git");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();

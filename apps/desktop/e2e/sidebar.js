@@ -106,9 +106,8 @@ fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK 
 fs.writeFileSync(
   path.join(DATA, "projects.json"),
   JSON.stringify([
-    // Their pull requests made (their settings' GitHub instructions: the fake gh can't say the account has any).
-    { id: "p-shop", name: "shop", path: shop, gitPermissions: { prs: true } }, // added first, so first in the sidebar: new projects go under
-    { id: "p-blog", name: "blog", path: blog, gitPermissions: { prs: true } },
+    { id: "p-shop", name: "shop", path: shop }, // added first, so first in the sidebar: new projects go under
+    { id: "p-blog", name: "blog", path: blog },
     { id: "p-notes", name: "notes" }, // from before projects had folders: none, so each of its chats is a task of its own
   ]),
 );
@@ -1033,7 +1032,7 @@ const savedThreads = () => savedChats(DATA);
     check(off.length > 0 && bad.length === 0, `${name} row: ${off.length} icons centered`, bad);
   }
 
-  // ---- merging is a task's, from its own row: a project's row has no merge button
+  // ---- a project's row has just its menu and New session
   await shopRow.hover();
   const order = await shopRow.locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
   check(same(order, ["More", "New session"]), "a project's row: ⋯ then +, no gear or merge button", order);

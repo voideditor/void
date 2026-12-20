@@ -5,7 +5,7 @@ import path from "node:path";
 import type { FileUIPart } from "ai";
 import { hasSpecTools, isSpecTask, plainChatMessage } from "../shared/newChat";
 import { callText, itemIds } from "../shared/spec";
-import { NO_PROJECT, type FolderSetting, type GitPermissions, type Thread } from "../shared/types";
+import { NO_PROJECT, type FolderSetting, type Thread } from "../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { asAgentChat } from "./agent/plainChatHistory";
 import { oneAtATime, serialized } from "./layout";
@@ -24,10 +24,8 @@ export interface StoredProject {
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
    */
   teams?: string[];
-  /** The branch its pull requests go into, picked in its settings (Merge into); none, its repository's default. */
+  /** Local comparison branch chosen in Merge into. Omit to use the repository default. */
   mergeInto?: string;
-  /** What its tasks' Main agents may do with their work, each picked in its settings (main/gitPermissions.ts); none, as at first. */
-  gitPermissions?: Partial<GitPermissions>;
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */
@@ -113,7 +111,8 @@ export class Store {
   constructor(readonly dir: string) {}
 
   async projects(): Promise<StoredProject[]> {
-    return (await readJson<StoredProject[]>(this.file("projects.json"))) ?? [];
+    const saved = await readJson<(StoredProject & { gitPermissions?: unknown })[]>(this.file("projects.json"));
+    return saved?.map(({ gitPermissions, ...project }) => project) ?? [];
   }
 
   saveProjects(projects: StoredProject[]): Promise<void> {

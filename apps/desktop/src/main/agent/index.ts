@@ -1,7 +1,6 @@
 import type { ToolSet } from "ai";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { CO_AUTHOR, MADE_WITH } from "../github";
 import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
@@ -53,7 +52,7 @@ export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
-    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree, store), ...terminalTools(worktree) }),
+    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
@@ -112,8 +111,6 @@ function placeLines(cwd: string | null, label: string, background: boolean): str
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
     ...(marksCommands(userShell) ? [RAN_IN_TERMINAL] : []),
-    `When you make a commit, end its message with a blank line and then this line, as it is: ${CO_AUTHOR}`,
-    `When you open a pull request, end its description with a blank line and then this line, as it is: ${MADE_WITH}`,
   ];
 }
 
@@ -135,7 +132,6 @@ function workLines(ctx: PromptContext): string[] {
     ]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write.",
-    ...(lead ? SHIP_LINES : []),
   ];
 }
 
@@ -157,16 +153,7 @@ const COMMAND_REPORTS =
 
 /** A task's agent's: where it works. */
 const BRANCH_LINE =
-  "You're one of a task's agents, on a branch of your own: a git worktree its Main agent (the agent that leads the task, your parent) made for you off the task's branch, with what the task had then, committed or not. The user can talk to you in your tab too. Commit your work on your branch, for the Main agent to merge; pushing, pull requests and merging them are its, not yours. When you end a turn the Main agent began, its report tells the user of your work: put your preview's link in your final message if you made one.";
-
-/** The Main agent uses ordinary shell commands. Void checks each command against the project's current settings. */
-const SHIP_LINES = [
-  "Respect explicit user and project restrictions, including instructions to leave Git alone. As soon as the requested change is complete, integrated and checked, proceed through commit, push, PR creation and merge without waiting for a request or your final reply. Skip read-only tasks, unrelated work and completed steps.",
-  "Use Void's bash tool for each step separately. Void asks the user a question for Ask first and runs allowed steps automatically. Do not ask for permission twice. Use ask_user_options or ask_user_text only for missing decisions, such as an unclear destination. A typed reply is feedback. Address it before continuing. Stop on a disabled step, failure, skip or decline. If the user chooses Not now, leave it alone until they ask or the work changes.",
-  "Commit only the relevant files with `git commit -m 'message' -- file1 file2`. Do not stage first. Push with `git push -u origin HEAD`. For a different requested branch use `git push origin HEAD:refs/heads/<destination>` even if already published elsewhere, then stop unless the user requested more.",
-  "After integrating your agents' work, run the project's review bots before opening or merging a PR. Use list_reviewers and run_reviewers for all or selected bots. Their verdicts arrive together in an app report. Fix failures and rerun those reviewers. Tell the user what you can't fix.",
-  "Once pushed and reviewed, open a PR if none exists with `gh pr create --base <default> --head <branch> --title '...' --body '...'`. For a new or updated PR immediately use `gh pr merge <number> --squash --match-head-commit <full sha>`. Void permits merging only after all checks pass. If Void is watching checks, report the status and finish without polling. When Void reports checks passed, retry the merge for that exact commit.",
-];
+  "You're one of a task's agents. The Main agent (your parent) gave you a separate worktree on your own branch, including the task's local changes at the time. The user can talk to you in your tab too. When you end a turn the Main agent began, its report tells the user of your work. Put your preview's link in your final message if you made one.";
 
 /** A task's branch agent can send messages as it works and include a recap in its report. */
 const CHILD_LINES = [
@@ -179,7 +166,7 @@ function backgroundLines(b: { readOnly: boolean; branch: string | null }): strin
   return [
     "You are a background agent: a helper another agent (your parent) started, with no chat the user reads (they see you as a card in your parent's Background tab, and your parent asks them for what you need allowed). You can't ask the user anything.",
     ...(b.readOnly ? ["You only read and search: files, the web and the user's chats. You can't change files or run commands."] : []),
-    ...(b.branch ? [`This worktree is your own, off the last commit of the agent that started you (its uncommitted changes aren't in it). Commit what you change before you end: it merges your branch, ${b.branch}, to take your work.`] : []),
+    ...(b.branch ? ["Your worktree is separate from your parent's and excludes its uncommitted changes."] : []),
     "Commands you leave running in the background stop as your turn ends.",
     "Work independently. Keep plans, progress, intermediate findings and coordination in your own chat. Never send status updates to your parent.",
     "Only use message_parent if you are genuinely blocked and cannot make further progress on your own. First try reasonable alternatives and finish any independent work. State what prevents you from continuing and exactly what you need. End your turn immediately after asking. Your parent can resume you with message_agent.",
@@ -189,10 +176,10 @@ function backgroundLines(b: { readOnly: boolean; branch: string | null }): strin
 
 /** A task's Main agent's: its work to its agents, wherever it can go; their chats and previews linked. */
 const LEAD_LINES = [
-  "This chat is a task, and you lead it: its work goes to its agents by default, not to you, so start them wherever you can. Each part that can go on side by side gets an agent, and so does a single change that's more than quick. start_agent starts one on a branch of its own off this one: a new git worktree with your work so far in it, committed or not, where it works in a chat of its own, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. It can't see this chat unless you fork it: else its prompt is all it knows. Start them together, then end your turn. When one ends a turn you began (start_agent, message_agent), its report is held till all the agents you set working have ended theirs; then they all come to you at once, each a message from the app, not the user: \"[agent report] Add the settings page finished\", its recap, then its final message. They start one turn of yours, or, if you're working, come once you're done. Go on from them: tell the user what's there to see, merge each finished agent's branch into this one, start what was waiting on them. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
+  "This chat is a task, and you lead it: its work goes to its agents by default, not to you, so start them wherever you can. Each part that can go on side by side gets an agent, and so does a single change that's more than quick. start_agent starts one on a branch of its own off this one: a separate worktree with a copy of your current changes, where it works in a chat of its own, which the user sees as a tab on this task's page (Agent 1, Agent 2…) and can talk to. It can't see this chat unless you fork it: else its prompt is all it knows. Include the user's constraints when delegating. Start them together, then end your turn. When one ends a turn you began (start_agent, message_agent), its report is held till all the agents you set working have ended theirs; then they all come to you at once, each a message from the app, not the user: \"[agent report] Add the settings page finished\", its recap, then its final message. They start one turn of yours, or, if you're working, come once you're done. Go on from them: tell the user what's there to see, check each agent's work and start what was waiting on it. Do yourself only what's quick (a question you can answer, a small fix), or what they all need first.",
   "An agent can message you as it works, a message from the app too: \"[agent report] Add the settings page says\", then its message, which you take in at your next tool call, or which starts your turn. Answer it with message_agent: it takes that in the same way. One the user stopped, archived or deleted, or the app's quitting cut off, leaves you a line saying so instead of a report: don't start it again unless the user asks. stop_agent stops an agent's turn; kill_agent stops all it's doing and closes it (archived: the user can bring it back). list_agents shows how each stands; with family, their background agents too.",
   "When you tell the user of an agent, link its chat as start_agent and list_agents give it, e.g. [Add the settings page](void-desktop://chat/…): the app opens its tab when it's clicked. When an agent's work has something to see (a page or screen it changes, a design, a report), ask it in its prompt to start a preview of it (start_preview), and link that preview instead, as list_agents gives it, e.g. [Settings page](void-desktop://chat/…/preview/…): the app shows it as the agent's tab › the preview (Agent 1 › Settings page), and clicked, it opens the page where it's running beside this chat, where the user is.",
-  "A task's agent and a background agent aren't the same. A task's agent (start_agent) works in a worktree of its own, in a tab the user can open and talk to, and its work is merged into this branch. A background agent (start_background_agent) is a helper with no tab: the user sees it as a line in your reply and a card in the Background tab beside the chat, where its steps and report open. Call each by its name when you tell the user of it: an agent for the one, a background agent for the other.",
+  "A task's agent and a background agent aren't the same. A task's agent (start_agent) works in a worktree of its own, in a tab the user can open and talk to. A background agent (start_background_agent) is a helper with no tab: the user sees it as a line in your reply and a card in the Background tab beside the chat, where its steps and report open. Call each by its name when you tell the user of it: an agent for the one, a background agent for the other.",
 ];
 
 function specLines(folder: boolean, lead: boolean): string[] {
@@ -213,7 +200,7 @@ function specLines(folder: boolean, lead: boolean): string[] {
     "- list_items(states?): the items, with where each stands, as they see them",
     "You can use several of these at once, on one item or on several: each shows under its item, and what you ask them waits there until they answer.",
     lead
-      ? "By default, each item goes to an agent of its own (start_agent, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and one that needs another's work once that's merged. Give each agent the items it's for (start_agent's items; message_agent's, for one you hand more): they show in progress, as its, while it works. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its agent is done and its branch merged."
+      ? "By default, each item goes to an agent of its own (start_agent, as above), unless it's quick (a question you can answer, a small fix) or they say otherwise; items that make one change share one. Start those that can go on side by side together, and start dependent items once the work they need is available. Give each agent the items it's for (start_agent's items; message_agent's, for one you hand more): they show in progress, as its, while it works. Mark each done the moment it's finished, not once you've done them all: one you handed off, once you've verified the result."
       : "Hand items to background agents where they can go on side by side (start_background_agent, with the items it's for: they show in progress, as its, while it works), and work on the rest in order, unless they say otherwise. Mark each done the moment it's finished, not once you've done them all: one you handed off, once its background agent's done.",
     `Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (${folder ? "ask_user_options, ask_user_text or ask_user_env_var" : "ask_user_options or ask_user_text"}), but one you handed off, in progress till its agent's done: a note or a visual alone settles none.`,
   ];

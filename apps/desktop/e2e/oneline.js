@@ -210,7 +210,7 @@ fs.writeFileSync(
   }));
   check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
   // Its memories always the team's (Memories' folder, synced across it); every other row this computer's alone.
-  check(labels.every((l) => l.scope === (l.text === "Memories" ? "Syncs across the team" : "Only you")), "An unshared project's name, folder, environment variables and GitHub instructions are all local", labels);
+  check(labels.every((l) => l.scope === (l.text === "Memories" ? "Syncs across the team" : "Only you")), "An unshared project's name, folder, merge target and environment variables are all local", labels);
   check(labels.every((l) => l.gap !== null && l.gap === labels[0].gap) && labels[0].gap > 0 && labels[0].gap <= 8, "Long paths and variable names keep each scope icon just after its name, the same gap on each", labels);
   await shot("light-settings");
   await page.evaluate(() => window.api.setTheme("dark"));
@@ -219,10 +219,10 @@ fs.writeFileSync(
 
   await settingsAction(page, active.locator(".project-folder-row"), "Disconnect folder");
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
-  const mergeInto = active.locator(".setting", { has: page.locator('.setting-name:text-is("Merge into")') });
+  const mergeInto = active.locator('[data-section="general"] .setting', { has: page.locator('.setting-name:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));
   const branchPicker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
-  check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
+  check(target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

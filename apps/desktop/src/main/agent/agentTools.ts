@@ -87,7 +87,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   return {
     start_agent: tool({
       description:
-        "Start an agent for a part of this task that can go on beside the others. It gets a branch of its own: a new git worktree of this branch as it is now, with your work so far in it, committed or not (a copy: what you do after isn't in it), and a chat of its own there, whose first message is `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. It can't see this chat unless you fork it. Its report comes to you once its turn ends ([agent report]): its recap, then its final message, with those of the others you set working once they've all ended theirs; it can message you meanwhile. When it's done, merge its branch into this one. Gives its id, and its chat's link: put the link in what you tell the user of it, and it opens its chat.",
+        "Start an agent for a part of this task that can go on beside the others. It gets a branch of its own: a separate worktree with a copy of your current changes, and a chat of its own there, whose first message is `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. It can't see this chat unless you fork it. Its report comes to you once its turn ends ([agent report]): its recap, then its final message, with those of the others you set working once they've all ended theirs; it can message you meanwhile. Gives its id, and its chat's link: put the link in what you tell the user of it, and it opens its chat.",
       inputSchema: z.object({
         title: TITLE.describe('What it\'s for, in a few words, e.g. "Add the settings page": its name, and its branch\'s'),
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
@@ -118,13 +118,13 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   return {
     start_background_agent: tool({
       description:
-        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Background tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It works in your worktree as you see it, or, with worktree new, in a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: it commits there, and you merge its branch. It returns one concise result automatically with the others when they finish. Keep working or end your turn. Only a blocker should interrupt you. Answer it with message_agent. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
+        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Background tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It shares your worktree by default. With worktree new it works separately, without your uncommitted changes. It returns one concise result automatically with the others when they finish. Keep working or end your turn. Only a blocker should interrupt you. Answer it with message_agent. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
       inputSchema: z.object({
         title: TITLE.describe('What it does, in a few words, e.g. "Find the callers": its name, shown to the user'),
         prompt: z.string().describe("Everything it needs to know: it can't see this chat unless you fork it"),
         fork: FORK,
         model: z.string().optional().describe(`Its model, if not this chat's: one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
-        worktree: z.enum(["here", "new"]).optional().describe("Where it works: here (the default), in your worktree; or new, a git worktree of its own off your last commit, whose branch you merge"),
+        worktree: z.enum(["here", "new"]).optional().describe("Use here (the default) to share your worktree or new for a separate worktree."),
         read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
         wait: z.boolean().optional().describe("Your turn waits for its report, this call's result: only for a quick answer you can't go on without"),
         ...(ctx.spec && { items: ITEMS }),
@@ -257,7 +257,7 @@ export function childTools(ctx: ToolContext, store: Store): ToolSet {
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({
-      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task. Use run_reviewers to ask them for a review.",
+      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task.",
       inputSchema: z.object({}),
       execute: async () => ({ reviewers: await listed(lead) }),
     }),

@@ -1,10 +1,10 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { NO_PROJECT, type GitPermissions, type GitScope } from "../shared/types";
+import { NO_PROJECT, type TeamProjectScope } from "../shared/types";
 import { ok } from "./account";
+import type { ProjectRow } from "./cloudRows";
 import { projectRepo, projectRow, repoOf, replaceProjectRow, type Session } from "./cloudSync";
 import { store } from "./data";
-import { resolveGitPermissions } from "./gitPermissions";
 import { projectRoot } from "./git";
 import { cloneRepo } from "./github";
 import { oneAtATime, serialized } from "./layout";
@@ -18,15 +18,7 @@ import type { StoredProject } from "./store";
 // (StoredProject's teams). One on a team's list that isn't on this computer is shown too, to set up.
 
 /** A deleted repository keeps a fresh, empty marker so older clients cannot automatically add it back. */
-export interface TeamProject {
-  id: string;
-  org_id: string;
-  repo: string;
-  name: string;
-  removed_at: string | null;
-  deleted_before?: string | null;
-  git?: { defaults: Partial<GitPermissions> };
-}
+export type TeamProject = Required<ProjectRow>;
 
 /** A project of the team shown's list: by its name in the list; one not on this computer, its repository (`remote`). */
 export interface Listed {
@@ -34,20 +26,22 @@ export interface Listed {
   name: string;
   remote: string | null;
   deletedBefore?: number;
+  teamScope?: TeamProjectScope;
 }
 
 /** The account's teams' projects, as they were last read (as the app starts, as they were kept: cloud.ts). */
 let rows: TeamProject[] = [];
 
 export const teamProjects = (): TeamProject[] => rows;
-/** Keep only supported permissions from earlier cloud caches, including when starting offline. */
-export function keepTeamProjects(kept: TeamProject[]): void {
-  rows = kept.map(({ git, ...project }) => ({ ...project, git: { defaults: resolveGitPermissions(git?.defaults ?? {}) } }));
+/** Keep the same project fields from the server and from older offline caches. */
+export function keepTeamProjects(kept: ProjectRow[]): void {
+  rows = kept.map((r) => ({
+    id: r.id, org_id: r.org_id, repo: r.repo, name: r.name, removed_at: r.removed_at ?? null, deleted_before: r.deleted_before ?? null,
+  }));
 }
 const onList = (row: TeamProject) => row.removed_at === null;
 const NOT_REACHED = "Can’t reach Void’s servers right now, so the team’s list can’t be changed.";
 
-/** The project subscription carries all shared permissions. */
 const reading = oneAtATime();
 export const readTeamProjects = ({ client, teams }: Session): Promise<void> =>
   reading(async () => {
@@ -56,11 +50,7 @@ export const readTeamProjects = ({ client, teams }: Session): Promise<void> =>
       rows = [];
       return;
     }
-    const projects = ok(await client.from("projects").select("*").in("org_id", ids));
-    rows = projects.map((r) => ({
-      id: r.id, org_id: r.org_id, repo: r.repo, name: r.name, removed_at: r.removed_at ?? null, deleted_before: r.deleted_before ?? null,
-      git: { defaults: r.git_project_settings },
-    }));
+    keepTeamProjects(ok(await client.from("projects").select("*").in("org_id", ids)));
     for (const row of rows) if (row.deleted_before) replaceProjectRow(row);
   });
 
@@ -129,8 +119,9 @@ const isOn = (project: StoredProject, team: string, row: TeamProject | undefined
  * The team's list, as the sidebar shows it: the projects here on it (No project on every team's; one not sorted into teams
  * yet, on each, as before), each by its name there, a repository's first project alone; then those not on this computer.
  */
-export async function listedIn(team: string, stored: StoredProject[]): Promise<Listed[]> {
+export async function listedIn(team: string, stored: StoredProject[], userId?: string): Promise<Listed[]> {
   const ofTeam = rows.filter((r) => r.org_id === team);
+  const scope = (row?: TeamProject) => row && userId ? { teamScope: { projectId: row.id, teamId: team, userId } } : {};
   const here = new Set<string>();
   const listed: Listed[] = [];
   for (const project of stored) {
@@ -138,9 +129,9 @@ export async function listedIn(team: string, stored: StoredProject[]): Promise<L
     const row = repo === null ? undefined : ofTeam.find((r) => r.repo === repo);
     if (!isOn(project, team, row) || (repo !== null && here.has(repo))) continue;
     if (repo !== null) here.add(repo);
-    listed.push({ project, name: row?.name ?? project.name, remote: null, ...(row?.deleted_before && { deletedBefore: Date.parse(row.deleted_before) }) });
+    listed.push({ project, name: row?.name ?? project.name, remote: null, ...scope(row), ...(row?.deleted_before && { deletedBefore: Date.parse(row.deleted_before) }) });
   }
-  for (const r of ofTeam) if (onList(r) && !here.has(r.repo)) listed.push({ project: { id: r.id, name: r.name }, name: r.name, remote: r.repo });
+  for (const r of ofTeam) if (onList(r) && !here.has(r.repo)) listed.push({ project: { id: r.id, name: r.name }, name: r.name, remote: r.repo, ...scope(r) });
   return listed;
 }
 
@@ -178,7 +169,7 @@ export async function joinTeam(s: Session | null, team: string | null, projectId
   await readTeamProjects(s);
 }
 
-async function deleteShared(s: Session | null, row: TeamProject, scope?: GitScope): Promise<void> {
+async function deleteShared(s: Session | null, row: TeamProject, scope?: TeamProjectScope): Promise<void> {
   if (!s) throw new Error(NOT_REACHED);
   if (s.current !== row.org_id || scope?.teamId !== row.org_id || scope.userId !== s.me.id) throw new Error("The account or team changed. Try again.");
   const result = await s.client.rpc("delete_team_project", { p_org: row.org_id, p_project: row.id });
@@ -194,7 +185,7 @@ async function deleteShared(s: Session | null, row: TeamProject, scope?: GitScop
 }
 
 /** Delete only the confirmed team project. A local checkout's variables are still needed by any other team using it. */
-export async function deleteFromTeam(session: () => Session | null, team: string, projectId: string, scope?: GitScope): Promise<boolean> {
+export async function deleteFromTeam(session: () => Session | null, team: string, projectId: string, scope?: TeamProjectScope): Promise<boolean> {
   const { row, stored } = await rowOf(team, projectId);
   if (scope?.projectId !== row?.id || (!row && !stored)) throw new Error("The project changed. Try again.");
   if (row) await deleteShared(session(), row, scope);

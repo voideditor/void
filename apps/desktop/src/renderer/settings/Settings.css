@@ -59,19 +59,6 @@
   color: var(--muted);
 }
 
-/* A member's GitHub instruction, read only: its choice at the row's right, in --muted. */
-.git-readonly {
-  flex: none;
-  color: var(--muted);
-}
-
-/* A line over a card's rows saying something of all of them (who can change them): small, in --muted. */
-.settings-card > .setting-note {
-  margin-block: 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
 .folder-name {
   min-width: 0;
 }
@@ -459,12 +446,6 @@
   display: flex;
   gap: 8px;
   margin-top: 4px;
-}
-
-/* A dependent setting (Push under Commits): its label 16 in, nothing drawn to it (the user's call, Dec 19: "this thing |_
-   symbol is bad"; a tree's elbow till then). */
-.setting-sub > .setting-label {
-  padding-left: 16px;
 }
 
 /* One of Settings › Internal prompts: its name, opening to what it's for and its words, to read. */

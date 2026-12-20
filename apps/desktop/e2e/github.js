@@ -303,7 +303,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const made = {
     saved: projects().find((p) => p.name === "Hello World")?.path,
     readme: fs.existsSync(path.join(folder, "README.md")) ? fs.readFileSync(path.join(folder, "README.md"), "utf8") : null,
-    log: fs.existsSync(folder) ? git(folder, "log", "--format=%s") : null,
+    log: fs.existsSync(folder) ? git(folder, "log", "--format=%B") : null,
     branch: fs.existsSync(folder) ? git(folder, "branch", "--show-current") : null,
     origin: fs.existsSync(folder) ? git(folder, "remote", "get-url", "origin") : null,
     pushed: fs.existsSync(path.join(REMOTES, "Hello-World.git")) ? git(REMOTES, "--git-dir", "Hello-World.git", "log", "--format=%s", "main") : null,
@@ -311,7 +311,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     kanban: await page.locator(".kanban .board-title").textContent(),
   };
   check(
-    made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit" && made.branch === "main" && made.kanban === "Hello World",
+    made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit\n\nCo-Authored-By: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>" && made.branch === "main" && made.kanban === "Hello World",
     "New project: a folder of its name (as a repository's: Hello-World) in the folder chosen, a git repository on main with its README committed, and its Kanban shown",
     made,
   );

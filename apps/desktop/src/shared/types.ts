@@ -6,9 +6,7 @@ import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { QuestionRequest } from "./questions";
-export { isActionQuestion, isConfirmation, type Question, type QuestionRequest } from "./questions";
-import type { GitPermissions, GitScope } from "./shipping";
-export type { GitAsk, GitPermissions, GitScope, GitStep } from "./shipping";
+export { isActionQuestion, type Question, type QuestionRequest } from "./questions";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -106,14 +104,12 @@ export interface Project {
   path: string | null;
   /** Its folder is a git repository, where each new chat gets a worktree; a plain folder's chats work in it. */
   git: boolean;
-  /** The branch its pull requests go into (its Merge into, else its repository's default); null without a folder, or when there's none to tell. */
+  /** Current base for comparisons. Null if no base is available. */
   defaultBranch: string | null;
-  /** The branch picked in its settings for its pull requests to go into (Merge into); none, its repository's default. */
+  /** Local Merge into override, retained even while its branch is unavailable. */
   mergeInto?: string;
-  /** What its tasks' Main agents may do with their work (its settings' GitHub instructions), each as picked or as at first. */
-  gitPermissions: GitPermissions;
-  /** The team project and account for shared GitHub instructions. */
-  gitScope?: GitScope;
+  /** The linked project on the team shown. A local checkout can belong to several teams. */
+  teamScope?: TeamProjectScope;
   /**
    * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
    * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
@@ -138,8 +134,15 @@ export interface Project {
   remote?: true;
 }
 
+/** The account, team and cloud project shown at the time of an edit. */
+export interface TeamProjectScope {
+  projectId: string;
+  teamId: string;
+  userId: string;
+}
+
 /** A link in Settings for any of the signed-in account's teams, even one whose board isn't open. */
-export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "gitScope">;
+export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope">;
 
 /** The account and team shown when confirming a suggested folder. Both are null when signed out. */
 export type ProjectDestination = { userId: string | null; teamId: string | null };

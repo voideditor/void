@@ -13,14 +13,6 @@ export interface QuestionRequest {
   questions: Question[];
   /** Display one simple decision as two actions and a separate reply. This does not grant permission. */
   layout?: "actions" | undefined;
-  /** Set by the app when the first option authorizes a command. A typed answer is always feedback. */
-  confirm?: true | "create_pr" | "merge_pr";
-}
-
-/** Only one question with two distinct choices can authorize a command. */
-export function isConfirmation({ confirm, questions }: QuestionRequest): boolean {
-  const [q] = questions;
-  return !!confirm && questions.length === 1 && !!q && !q.multiSelect && q.options.length === 2 && q.options[0]?.label !== q.options[1]?.label;
 }
 
 /** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */

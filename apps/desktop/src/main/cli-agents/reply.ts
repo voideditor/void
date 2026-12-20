@@ -269,7 +269,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           ephemeral: false,
           signal: ctx.signal,
-          // A command the user's GitHub instructions refuse (agent/shipping.ts gate) is declined: the agent's own shell can't be told why.
+          // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           // Keep Cursor's new session only if there's a partial reply for Retry to continue.
           keepPartial: async (id) => {

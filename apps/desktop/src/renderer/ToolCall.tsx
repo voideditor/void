@@ -214,10 +214,13 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approvedCommand?: string): [LucideIcon, string] {
+export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
   const name = getToolName(part);
-  const input = inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(approvedCommand ? { ...input, command: approvedCommand } : input) ?? named(Blocks, part.title || name);
+  // Approvals show the command the runner will receive, including any co-author trailer.
+  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
+    ? { ...inputOf(part), command: approval.summary }
+    : inputOf(part);
+  const { icon, verb, what, full } = tools.get(name)?.(input) ?? named(Blocks, part.title || name);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];

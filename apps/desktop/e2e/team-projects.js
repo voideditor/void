@@ -12,7 +12,6 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
-const { createClient } = require("@supabase/supabase-js");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -159,18 +158,16 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     teamsOf(),
   );
 
-  // ---- The same local checkout has two teams' settings. In Acme I'm the owner, in Side project a member.
+  // ---- The same local checkout belongs to two teams. In Acme I'm the owner, in Side project a member.
   const bothRepo = "github.com/acme/both";
   const bothId = (team) => cloud.db.projects.find((p) => p.org_id === team && p.repo === bothRepo).id;
   const acmeBoth = bothId(ACME);
   const sideBoth = bothId(SIDE);
-  const shared = (id) => cloud.db.projects.find((p) => p.id === id).git_project_settings;
   const local = () => readProjects().find((p) => p.id === "p-both");
   const projectSettings = page.locator(".page.project-settings");
   const teamScope = "Syncs across the team";
   const localScope = "Only you";
-  const gitRows = projectSettings.locator('[data-section="git"]');
-  const option = (label) => gitRows.locator(`button.pill[aria-label="${label}"]`);
+  const mergeInto = projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true });
   const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shownProject = (id = "p-both") => page.evaluate((pid) => window.api.getState().then((s) => s.projects.find((p) => p.id === pid)), id);
   async function openBoth() {
@@ -178,7 +175,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await projectRow("both").getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
     await followProjectLink(page, "both");
-    await gitRows.waitFor({ timeout: 8000 });
+    await mergeInto.waitFor({ timeout: 8000 });
     // Who each is for, an icon just after its name, every row alike (the user's call, Dec 20: "the person icon is on LHS in
     // first 2 rows why would u make it on RHS on last row"): its gap from the name's words.
     // Every setting's row (not Delete project, at the end: something done, no one it's for).
@@ -194,23 +191,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope],
+      ["Name", teamScope], ["Folder", localScope], ["Merge into", localScope],
       ["Automatic memories", localScope], ["Memory model", localScope], ["Memories", teamScope],
-      ["Commit", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
-      ["Merge PR", teamScope], ["Merge into", localScope],
     ];
-    check(same(scopes.map(({ label, scope }) => [label, scope]), expected) && !(await gitRows.getByRole("radiogroup").count()),
-      "Each row shows who the setting affects, with no GitHub mode switch", scopes);
+    check(same(scopes.map(({ label, scope }) => [label, scope]), expected), "Each row shows who the setting affects", scopes);
     check(new Set(scopes.map(({ gap }) => gap)).size === 1 && scopes[0].gap !== null && scopes[0].gap > 0 && scopes[0].gap <= 8, "Every scope icon sits just after its row's name, the same gap on each", scopes);
   }
   async function closeSettings() {
     await page.keyboard.press("Escape");
     await closeSettingsAfterProject(page);
-  }
-  async function pick(label, name) {
-    await option(label).click();
-    await page.getByRole("option", { name, exact: true }).click();
-    await page.getByRole("listbox").waitFor({ state: "detached" });
   }
   async function tipOf(target, words) {
     await target.hover();
@@ -220,73 +209,24 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
 
   await openBoth();
-  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope]]) {
+  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope], ["Merge into", localScope]]) {
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check((await option("Commit").textContent()) === "Ask first" && (await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
-    shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Use pull requests before GitHub is connected");
-  check(!(await gitRows.locator(".setting-about").count()), "Owners with a repository see no read-only help");
+  check(await mergeInto.isEnabled() && (await mergeInto.textContent()) === "main", "An owner sees the local repository's default branch");
   await shot("team-owner");
-  await pick("Commit", "Commit without asking");
-  check(await within(() => shared(acmeBoth).commit === "allow") && (await option("Push").textContent()) === "Ask first",
-    "An owner enables automatic commits while Push still asks first", shared(acmeBoth));
-  await pick("Push", "Push without asking");
-  check(await within(() => shared(acmeBoth).push === "allow"), "An owner edits the team's Push instruction", shared(acmeBoth));
-  await pick("Pull requests", "Push only");
-  check(await within(() => shared(acmeBoth).prs === false && shared(acmeBoth).push === "allow") && (await option("Create PR").isDisabled()),
-    "The team's PR choice preserves Push and disables Create PR", shared(acmeBoth));
-  check(!local().gitPermissions && cloud.db.profiles.every((p) => !Object.hasOwn(p, "git_project_settings")),
-    "Team instructions are stored on the project alone");
   await closeSettings();
-  const other = await shownProject("p-demo");
-  check(other.gitScope?.teamId === ACME && other.gitPermissions.push === "ask" && other.gitPermissions.prs, "A second project in Acme keeps its own instructions", other);
-
-  // Lee owns Side project. Use the same API against the local stand-in.
-  const client = (sub) => createClient(cloud.url, "test", { accessToken: async () => "test." + Buffer.from(JSON.stringify({ sub })).toString("base64url") + ".test" });
-  const lee = client(LEE);
-  const me = client(ME);
-  const setSide = (as, patch) => as.rpc("set_project_git_instruction", { p_project_id: sideBoth, p_patch: patch });
-  await setSide(lee, { push: "ask", prs: true, create: "allow", merge: "ask" }).throwOnError();
-  const denied = await setSide(me, { push: "allow" });
-  const direct = await me.from("projects").update({ git_project_settings: {} }).eq("id", sideBoth);
-  check(denied.error?.code === "42501" && direct.error?.code === "42501", "A member cannot change instructions through the RPC or the table");
-  const branch = await setSide(lee, { mergeInto: "main" });
-  check(branch.error?.code === "22023", "Even an owner cannot save a branch as a team instruction");
 
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
   await switchTo("Side project");
   check(await shows(["both", "side", "notes", "tool", "lib"]), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
-  const readonly = gitRows.locator(".git-readonly");
-  check(
-    same(await readonly.allTextContents(), ["Ask first", "Ask first", "Use pull requests", "Create without asking", "Ask first"]) &&
-      (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
-    "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
-  );
-  // Who can change them, said once, over them (the user's call, Dec 20: it "appears way too many times"); each's choice at its
-  // row's right, where an owner's picker is.
-  const said = { note: await gitRows.locator(".setting-note").allTextContents(), under: await gitRows.locator(".setting-about", { hasText: "Only team owners" }).count() };
-  check(same(said, { note: ["Only team owners can change shared GitHub instructions."], under: 0 }), "Who can change the instructions is said once, over them, not under each", said);
-  const atRight = await gitRows.locator(".setting:has(.git-readonly)").evaluateAll((rows) => rows.every((row) => {
-    const right = row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight);
-    return Math.abs(row.querySelector(".git-readonly").getBoundingClientRect().right - right) <= 1;
-  }));
-  check(atRight, "Each read-only instruction's choice at its row's right, where an owner's picker is");
-  await option("Merge into").click();
+  await mergeInto.click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
-  check(await within(async () => local().mergeInto === "release" && (await option("Merge into").textContent()) === "release") &&
-    !Object.hasOwn(shared(sideBoth), "mergeInto"), "A member's branch is saved only on the local project");
+  check(await within(async () => local().mergeInto === "release" && (await mergeInto.textContent()) === "release") &&
+    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "A member's branch is saved only on the local project");
   await page.mouse.move(10, 10);
   await shot("team-member");
-  await setSide(lee, { commits: false, create: "ask", merge: "allow" }).throwOnError();
-  await app.evaluate(({ app: electronApp }) => electronApp.emit("browser-window-focus"));
-  check(await within(async () => (await option("Merge into").isDisabled()) && (await setting("Merge PR").textContent()).includes("Merge without asking")),
-    "Refreshing after the owner turns commits off disables the local branch picker and shows the updated team instructions");
-  await setSide(lee, { commits: true }).throwOnError();
-  await app.evaluate(({ app: electronApp }) => electronApp.emit("browser-window-focus"));
-  check(await within(async () => (await option("Merge into").isEnabled()) && (await option("Merge into").textContent()) === "release"),
-    "Restoring commits brings back the same local branch");
   await closeSettings();
   await projectRow("tool").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "tool");
@@ -370,7 +310,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // An existing automatic memory preference belongs to the team project across local folder changes.
   cloud.db.memory_preferences.push({ id: id(710), project_id: sideBoth, org_id: SIDE, user_id: ME });
   const keepsMemories = async () => {
-    const scope = (await shownProject())?.gitScope;
+    const scope = (await shownProject())?.teamScope;
     return cloud.db.memory_preferences.some((p) => p.project_id === scope?.projectId && p.org_id === scope.teamId && p.user_id === scope.userId);
   };
   async function checkBothFolder(folder) {
@@ -382,9 +322,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     );
     const project = rows[0];
     check(
-      project?.gitScope?.projectId === sideBoth && project.gitScope.userId === ME && project.gitScope.teamId === SIDE &&
-        project.gitPermissions.merge === "allow" && project.gitPermissions.create === "ask" && project.mergeInto === "release",
-      "The team's instructions and the local merge target survive folder changes",
+      project?.teamScope?.projectId === sideBoth && project.teamScope.userId === ME && project.teamScope.teamId === SIDE && project.mergeInto === "release",
+      "The team association and local merge target survive folder changes",
       project,
     );
   }
@@ -455,8 +394,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["demo", "both", "scratch"]), "Acme's: in its order as it was, both by Acme's name for it", await names());
   const back = await shownProject();
   check(
-    back.gitScope?.projectId === acmeBoth && back.gitPermissions.commit === "allow" && back.gitPermissions.push === "allow" && !back.gitPermissions.prs && back.gitPermissions.merge === "ask" && back.mergeInto === "release",
-    "The same checkout uses Acme's own instructions again and keeps its local branch",
+    back.teamScope?.projectId === acmeBoth && back.mergeInto === "release",
+    "The same checkout returns to Acme's team project and keeps its local branch",
     back,
   );
   // tool's board was shown: not Acme's, so Acme's first project's is, its box sending there (not to tool).
@@ -464,7 +403,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(same(board, { title: "demo", picker: 0 }), "switched to Acme from tool's board: Acme's first project's board, not tool's", board);
 
   // ---- permanent deletion removes this team's copy for everyone. Local files and the other team's projects remain.
-  const demoId = (await shownProject("p-demo")).gitScope.projectId;
+  const demoId = (await shownProject("p-demo")).teamScope.projectId;
   const sideBefore = listOf(SIDE);
   await projectRow("demo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
@@ -504,7 +443,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["notes", "both", "scratch", "demo"]), "Acme's sidebar: notes and demo added to it", await names());
   check(
     same(teamsOf()["p-notes"], [ACME, SIDE]) && listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === true && listOf(ACME).length === 3 &&
-      (await shownProject("p-demo")).gitScope.projectId !== demoId,
+      (await shownProject("p-demo")).teamScope.projectId !== demoId,
     "notes remains in both teams here and adding demo again creates a fresh team project",
     { notes: readProjects().find((p) => p.id === "p-notes"), acme: listOf(ACME) },
   );
@@ -525,7 +464,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // An older build kept personal overrides and a team merge target in the same cache entry.
   const kept = cached();
   kept.teamProjects.find((p) => p.id === acmeBoth).git = {
-    userId: ME, defaults: { ...shared(acmeBoth), mergeInto: "main" }, picks: { mode: "personal", push: "ask", prs: true, mergeInto: "stale" },
+    userId: ME, defaults: { mergeInto: "main" }, picks: { mode: "personal", push: "ask", prs: true, mergeInto: "stale" },
   };
   fs.writeFileSync(cache, JSON.stringify(kept));
   const again = await electron.launch({
@@ -539,9 +478,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const first = await offline.locator(".tree .row .label").allTextContents();
   check(same(first, ["notes", "both", "scratch", "demo"]), "started again offline: Acme's list as it was kept, from the first", first);
   const restored = await offline.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-both")));
-  check(restored.gitScope?.projectId === acmeBoth && restored.gitPermissions.push === "allow" && !restored.gitPermissions.prs &&
-    restored.mergeInto === "release" && !Object.hasOwn(restored.gitScope, "mode"),
-    "Offline startup reads shared instructions from an older cache and ignores obsolete picks and branch values", restored);
+  check(restored.teamScope?.projectId === acmeBoth && restored.mergeInto === "release" && !Object.hasOwn(restored, "gitPermissions"),
+    "Offline startup keeps the team association and local branch and ignores legacy Git settings", restored);
   await again.close();
   console.log(`\n${failures === 0 ? "all passed" : `${failures} failed`}`);
   process.exit(failures === 0 ? 0 : 1);

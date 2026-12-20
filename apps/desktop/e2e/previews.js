@@ -270,7 +270,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("end each turn with wrap_up") && told.includes("your preview's link") && !told.includes("start_agent"), "an agent is told its report (its recap, its final message) goes to the Main agent, its preview's link in it", told.slice(-1600));
+  check(told.includes("You're one of a task's agents") && told.includes("end each turn with wrap_up") && told.includes("your preview's link") && !told.includes("start_agent"), "an agent is told its report (its recap, its final message) goes to the Main agent, its preview's link in it", told.slice(-1600));
 
   // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it

@@ -20,10 +20,9 @@ import { closedSide, closeSide, noPanes, openChat, tabsOf, withChats, withFirstT
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
-/** A board's box: where it makes a task (a project's, or a chat in the worktree picked in it), its files, a message it sends as it opens. */
+/** The board's task destination and attached files. */
 export interface Box {
   target: Target;
-  send: { id: number; text: string; worktreeName: string } | null;
   files: FileUIPart[];
 }
 
@@ -42,7 +41,7 @@ export type View =
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target; files?: FileUIPart[] };
 
-export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPart[] = []): View => ({ kind: "new", target, send, files });
+export const boxAt = (target: Target, files: FileUIPart[] = []): View => ({ kind: "new", target, files });
 
 /** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
 export type BotTab = "instructions" | "runs";
@@ -168,8 +167,8 @@ export function boxOf(state: AppState, view: View): Box | null {
   if (view.kind !== "all") return null;
   // Keep attachments with their target only while it belongs to the team shown.
   const { pick } = view;
-  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: pick, send: null, files: view.files ?? [] };
-  return { target: lastProject(state), send: null, files: [] };
+  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: pick, files: view.files ?? [] };
+  return { target: lastProject(state), files: [] };
 }
 
 /** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
@@ -413,10 +412,10 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (all.has(key) === on) return all;
       return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
     });
-  const startNew = (target: Target, send: Box["send"] = null, files: FileUIPart[] = [], panes = noPanes) => {
-    updatePanes(() => panes, NEW_TAB);
+  const startNew = (target: Target, files: FileUIPart[] = []) => {
+    updatePanes(() => noPanes, NEW_TAB);
     markBox(target, true);
-    s.setView(boxAt(target, send, files));
+    s.setView(boxAt(target, files));
   };
   /** A chat shown; a side chat, its chat, its column open on it (docs/design.md, A side chat). */
   const openThread = (threadId: string) => {

@@ -5,16 +5,12 @@ import path from "node:path";
 import { z } from "zod";
 import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
 import { adopt, exec, release } from "./children";
+import { CO_AUTHOR, commitCreditHandlers } from "./commitCredit";
 import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
-import { APP_NAME, APP_WEBSITE } from "./identity";
 import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
-/** Credit Void on commits and link to it in pull request descriptions. */
-export const CO_AUTHOR_EMAIL = "noreply@voideditor.com";
-export const CO_AUTHOR = `Co-Authored-By: ${APP_NAME} <${CO_AUTHOR_EMAIL}>`;
-export const MADE_WITH = `Made with [Void](${APP_WEBSITE})`;
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
 
 /**
@@ -146,7 +142,8 @@ export async function createProjectRepo(name: string, folder: string, github: bo
     await git("init", "--initial-branch", "main");
     await writeFile(path.join(folder, "README.md"), `# ${name}\n`);
     await git("add", "README.md");
-    await git(...(await identity(folder)), "commit", "--message", `Initial commit\n\n${CO_AUTHOR}`);
+    const initial = (await commitCreditHandlers.getCommitCredit()) ? `Initial commit\n\n${CO_AUTHOR}` : "Initial commit";
+    await git(...(await identity(folder)), "commit", "--message", initial);
     if (github) await gh(["repo", "create", path.basename(folder), "--private", "--source", ".", "--remote", "origin"], { cwd: folder, timeout: 120_000 });
   } catch (err) {
     await rm(folder, { recursive: true, force: true });
@@ -196,8 +193,6 @@ const Summary = z.object({
   mergedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
 });
 const Listed = z.array(Summary.extend({ isCrossRepository: z.boolean() }));
-const BranchPR = Summary.extend({ baseRefName: z.string() });
-const BranchList = z.array(BranchPR.extend({ isCrossRepository: z.boolean() }));
 const Note = z.object({ id: z.string(), author, body: z.string() });
 const Viewed = Summary.extend({
   body: z.string(),
@@ -232,61 +227,6 @@ export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   );
   listed.set(repo, { at: Date.now(), prs });
   return prs;
-}
-
-const Check = z.union([
-  z.object({ status: z.string(), conclusion: z.string().nullish() }),
-  z.object({ state: z.enum(["SUCCESS", "PENDING", "EXPECTED", "FAILURE", "ERROR"]) }),
-]);
-const Checked = BranchPR.pick({ number: true, url: true, state: true, isDraft: true, headRefName: true, baseRefName: true }).extend({
-  isCrossRepository: z.boolean(),
-  headRefOid: z.string().min(1),
-  mergeStateStatus: z.string(),
-  reviewDecision: z.enum(["", "APPROVED", "CHANGES_REQUESTED", "REVIEW_REQUIRED"]).nullable(),
-  statusCheckRollup: z.array(Check).nullable(),
-});
-
-// A rerun can have a previous conclusion. Only a completed run's conclusion counts.
-function checkResult(check: z.infer<typeof Check>) {
-  if ("status" in check && check.status !== "COMPLETED") {
-    return ["REQUESTED", "QUEUED", "PENDING", "WAITING", "IN_PROGRESS"].includes(check.status) ? "pending" : "unavailable";
-  }
-  const result = "state" in check ? check.state : check.conclusion;
-  if (result === "SUCCESS") return "passed";
-  if (result === "PENDING" || result === "EXPECTED") return "pending";
-  if (result === "SKIPPED" || result === "NEUTRAL") return "skipped";
-  if (["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"].includes(result ?? "")) return "failed";
-  return "unavailable";
-}
-
-function mergeReadiness({ statusCheckRollup, mergeStateStatus, reviewDecision }: z.infer<typeof Checked>) {
-  const checks = (statusCheckRollup ?? []).map(checkResult);
-  if (checks.includes("failed") || mergeStateStatus === "DIRTY" || reviewDecision === "CHANGES_REQUESTED") return "failed";
-  if (checks.includes("unavailable")) return "unavailable";
-  if (["BLOCKED", "BEHIND", "UNSTABLE"].includes(mergeStateStatus) || reviewDecision === "REVIEW_REQUIRED") return "pending";
-  if (mergeStateStatus !== "CLEAN" && mergeStateStatus !== "HAS_HOOKS") return "unavailable";
-  if (checks.includes("pending") || !checks.includes("passed")) return "pending";
-  return "ready";
-}
-
-/** Read the head and checks together, both when proposing a merge and when using the approval. */
-export async function pullRequestChecks(
-  task: string,
-  target: { number: number; url: string; base: string; branch: string; head: string },
-): Promise<"ready" | "pending" | "failed" | "changed" | "unavailable"> {
-  const fields = Object.keys(Checked.shape).join(",");
-  const pr = await json(Checked, ["pr", "view", String(target.number), "--json", fields], { cwd: task, timeout: 15_000 }).catch(() => null);
-  if (!pr) return "unavailable";
-  if (pr.state !== "OPEN" || pr.isDraft || pr.mergeStateStatus === "DRAFT" || pr.isCrossRepository) return "changed";
-  if (pr.number !== target.number || pr.url !== target.url || pr.baseRefName !== target.base || pr.headRefName !== target.branch || pr.headRefOid !== target.head) return "changed";
-  return mergeReadiness(pr);
-}
-
-/** A branch's pull requests, newest first, not forks'; null if GitHub can't be asked (signed out, offline, no GitHub remote). */
-export async function branchPullRequests(repo: string, branch: string): Promise<z.infer<typeof BranchPR>[] | null> {
-  const fields = "number,title,url,state,isDraft,author,headRefName,baseRefName,createdAt,mergedAt,isCrossRepository";
-  const all = await json(BranchList, ["pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", fields], { cwd: repo, timeout: 15_000 }).catch(() => null);
-  return all?.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository || pr.headRefName !== branch ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt) ?? null;
 }
 
 /** One may have been opened or merged, say by an agent. */

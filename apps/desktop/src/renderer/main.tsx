@@ -56,7 +56,7 @@ async function readFirst(): Promise<Welcome | null> {
   queryClient.setQueryData(["setup"], setup);
   const welcome = setup.needed ? await welcomeFor(setup) : null;
   const account = queryClient.prefetchQuery(accountQuery);
-  // The GitHub account linked, not waited for: what asks for GitHub (Create PR, New GitHub Repo) then knows at once it's connected.
+  // Prefetch the linked account for the PR pane and New GitHub Repo.
   void queryClient.prefetchQuery(linkedQuery);
   // The state asked for first, as before: the settings read after it never hold it up.
   const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
@@ -66,6 +66,7 @@ async function readFirst(): Promise<Welcome | null> {
     ["Search engine", api.getSearchEngine],
     ["privacy-mode", api.getPrivacyMode],
     ["cancel-stale-reviews", api.getCancelStaleReviews],
+    ["commit-credit", api.getCommitCredit],
     ["caffeinate", api.getCaffeinate],
     ["Default project location", api.getProjectsFolder],
     ["Default worktree location", api.getWorktreesFolder],

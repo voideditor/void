@@ -423,22 +423,12 @@ const threads = () =>
   await projectRow("Launch").hover();
   await projectSettings("Launch");
   const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
-  const push = projectPage.locator('button.pill[aria-label="Push"]');
-  const commits = projectPage.locator('button.pill[aria-label="Commit"]');
-  await push.click();
-  await page.getByRole("option", { name: "Push without asking", exact: true }).click();
   await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
-  check((await push.textContent()) === "Push without asking" && launch().gitPermissions?.push === "allow", "unlinking keeps the project's GitHub instructions visible and saved");
-  const mergeInto = projectPage.locator(".setting", { has: page.locator('.setting-name:text-is("Merge into")') });
+  const mergeInto = projectPage.locator('[data-section="general"] .setting', { has: page.locator('.setting-name:text-is("Merge into")') });
   const branch = mergeInto.getByRole("button", { name: "Merge into", exact: true });
   check((await mergeInto.locator(".saved-merge-target").textContent()) === "Repository default" && !(await branch.count()) &&
     !!(await mergeInto.locator(".setting-label > .setting-about").textContent())?.length, "without a checkout the merge target and what it's for (under its name) stay visible without a branch picker");
-  await commits.click();
-  await page.getByRole("option", { name: "Don’t commit", exact: true }).click();
-  await projectPage.locator('button.pill[aria-label="Push"]:disabled').waitFor({ timeout: 3000 });
-  check((await push.textContent()) === "Push without asking" && (await mergeInto.isVisible()) && (await mergeInto.textContent()).includes("Repository default"),
-    "turning commits off with no folder keeps the disabled Push choice and the merge target visible");
   await pickFolder(MAIN);
   await add.click();
   // Said in a popup (docs/design.md, Error popup): what failed, and why.
@@ -449,7 +439,7 @@ const threads = () =>
   // Its × closes it (Escape would too, before the settings under it).
   await taken.locator(".error-popup-close").click();
   await page.locator(".error-popup").waitFor({ state: "detached", timeout: 3000 });
-  check(!("path" in launch()) && launch().gitPermissions?.commits === false, "changes to GitHub instructions are saved without a folder");
+  check(!("path" in launch()) && !(await branch.count()), "rejecting an existing project's folder leaves the project disconnected");
 
   // Real paths through Electron's file bridge, with the picker still set to the wrong folder.
   const cdp = await page.context().newCDPSession(page);
@@ -472,8 +462,8 @@ const threads = () =>
   await drop(OTHER);
   await projectFolder.waitFor({ timeout: 5000 });
   await cdp.detach();
-  check(launch().path === OTHER && (await commits.textContent()) === "Don’t commit" && (await branch.isVisible()) && (await branch.isDisabled()),
-    "dropping a folder keeps commits off and Merge into visible but disabled");
+  check(launch().path === OTHER && (await branch.isVisible()) && (await branch.isEnabled()) && (await branch.textContent()) === "main",
+    "dropping a repository enables Merge into with its default branch");
   await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
   await closeProjectPage();
@@ -491,8 +481,8 @@ const threads = () =>
   await pickFolder(OTHER);
   await setUp.getByRole("button", { name: "Choose folder…" }).click();
   await page.locator(".kanban .composer").waitFor({ timeout: 5000 });
-  check(launch().path === OTHER && launch().gitPermissions?.commits === false && (await taskRow("plan the launch").isVisible()) && !(await setUp.count()),
-    "Choose folder… restores the original project's composer with its chats and settings intact");
+  check(launch().path === OTHER && (await taskRow("plan the launch").isVisible()) && !(await setUp.count()),
+    "Choose folder… restores the original project's composer with its chats intact");
 
   // ---- deleting a project without a folder asks first too
   await projectSettings("Launch");

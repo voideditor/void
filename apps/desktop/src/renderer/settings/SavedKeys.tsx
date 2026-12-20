@@ -6,7 +6,7 @@ import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { Picker } from "../Picker";
 import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
-import { IconAction, envVarsQuery, projectAccess, Setting } from "./ProjectSettings";
+import { IconAction, envVarsQuery, hasTeamAccess, Setting } from "./ProjectSettings";
 
 const scopes = [{ value: "local", label: "Local" }, { value: "shared", label: "Shared" }];
 type Key = { name: string; shared?: TeamKeyInfo };
@@ -69,7 +69,7 @@ function KeyScope({ item, project, team, collision, change }: {
   item: Key; project: Project; team: Team | undefined; collision: boolean; change: ReturnType<typeof useKeyChange>;
 }) {
   const { name, shared } = item;
-  const scope = project.gitScope;
+  const scope = project.teamScope;
   if (!canShareKey(name)) return readOnly("Local", "Only credential names such as API_KEY can be shared.");
   if (!team || !scope) return readOnly("Local", "Sharing requires an available team project.");
   const move = () => change.ask(changeQuestion(team, name, !!shared), () => api.changeKeyScope(project.id, scope, name, shared?.version ?? null));
@@ -131,11 +131,10 @@ export function InactiveKeys({ cloud }: { cloud: CloudState }) {
 export function ProjectKeys({ project, cloud }: { project: Project; cloud: CloudState }) {
   const client = useQueryClient();
   const local = useQuery(envVarsQuery(project.id));
-  const access = projectAccess(project, cloud);
-  const shared = useTeamKeys(cloud, access === "owner" || access === "member");
+  const shared = useTeamKeys(cloud, hasTeamAccess(project, cloud));
   const change = useKeyChange();
   const names = local.data ?? [];
-  const teamKeys = shared.keys.filter((k) => k.projectId === project.gitScope?.projectId && !k.removedProject);
+  const teamKeys = shared.keys.filter((k) => k.projectId === project.teamScope?.projectId && !k.removedProject);
   const entries: Key[] = [...names.map((name) => ({ name })), ...teamKeys.map((key) => ({ name: key.name, shared: key }))];
   const collisions = new Set(teamKeys.filter((k) => names.includes(k.name)).map((k) => k.name));
   const remove = (name: string) => change.ask({
@@ -156,7 +155,7 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
               <li key={item.name + (item.shared ? ":shared" : ":local")} className="saved-project-key">
                 <KeyRound size={14} />
                 <Tip label={item.name} cut><span className="setting-list-name">{item.name}</span></Tip>
-                {project.gitScope && <KeyScope item={item} project={project} team={shared.ready ? shared.team : undefined} collision={collisions.has(item.name)} change={change} />}
+                {project.teamScope && <KeyScope item={item} project={project} team={shared.ready ? shared.team : undefined} collision={collisions.has(item.name)} change={change} />}
                 {!item.shared && <RemoveKeyMenu pending={change.pending} remove={() => remove(item.name)} />}
               </li>
             ))}

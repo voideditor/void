@@ -155,7 +155,7 @@ function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; b
       justMeFor={shell.justMeFor}
       actions={actions}
       suggestions={!setup && <AgentChats target={box.target} onContinue={actions.attachAgentChat} />}
-      composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />}
+      composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat shell={shell} box={box} actions={actions} />}
     />
   );
 }

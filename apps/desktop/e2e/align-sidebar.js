@@ -66,7 +66,7 @@ git(MAIN, "worktree", "add", "-qb", "task", TASK);
 write(path.join(TASK, "plan.md"), "# Plan\n");
 git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
-// A branch with work its task hasn't taken in (the task's next step: merging it), and one with lines uncommitted.
+// A branch with work its task hasn't taken in, and one with lines uncommitted.
 git(MAIN, "worktree", "add", "-qb", "task-api", API, "task");
 write(path.join(API, "api.ts"), "export {};\n");
 git(API, "add", ".");

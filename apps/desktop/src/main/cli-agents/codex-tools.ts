@@ -62,7 +62,7 @@ export function threadConfig(env: Record<string, string>, mcp: McpServer | null)
 
 /** Told its model (its developer instructions), with the app's tools: what's left of its own isn't for them. */
 export const developer = (mcp: McpServer | null) =>
-  mcp && `Call the ${mcp.name} server's tools directly, never through exec. Ask questions with ask_user_options or ask_user_text, never send_message_to_user_async. Use the server's bash tool for Git commands. Void asks for permission when required.`;
+  mcp && `Call the ${mcp.name} server's tools directly, never through exec. Ask questions with ask_user_options or ask_user_text, never send_message_to_user_async. Void asks for permission when required.`;
 
 /** What its own question's answered with (or, said as its words, followed by): Void shows only its own tools' questions. */
 export const NOT_ASKED = "The user didn't see that question: Void shows only its own tools' questions. Ask it with ask_user_options.";

@@ -292,6 +292,9 @@ const short = (sha) => sha.slice(0, 7);
     return all.length === 3 && all.every((r) => r.review.state !== "running") && all;
   }, 40000);
   check(!!docsRuns && same(docsRuns.map((r) => r.commit.sha), [lone, first, before]), "asked, it reviews each commit made before it was, newest first (they take turns in one queue)", docsRuns && docsRuns.map((r) => r.commit.subject));
+  // Each keeps the instructions it was asked against, its bot's as it began, for its first message to list (the user's call,
+  // Dec 19: "should also list instructions here").
+  check(!!docsRuns && docsRuns.every((r) => r.instructions === "Check the notes read well."), "each run keeps the instructions it was asked against (its bot's as it began)", docsRuns && docsRuns.map((r) => r.instructions));
 
   // ---- an agent of feature's (+), on a branch of its own: its commit is reviewed by all four, as a run on feature's task;
   // merged into feature's branch, it's not reviewed again, nor is the merge
@@ -388,6 +391,25 @@ const short = (sha) => sha.slice(0, 7);
   const kindTip = await page.locator(".tooltip").first().innerText().catch(() => null);
   check(kindTip === "Bot", "a review's kind, named by its tooltip: Bot", kindTip);
   await page.mouse.move(0, 0);
+  // A bot with a long name, as a run keeps it (the user's call, Dec 19: "overflow issues if bot title too long? check on
+  // this"): its row's name, made that long here, cut short with an ellipsis, every row inside its box, its commit and when
+  // in line with the other rows'; then its own name back.
+  const longRows = await page.locator(pastCards).evaluateAll((all) => {
+    const label = all[0].querySelector(".label");
+    const was = label.textContent;
+    label.textContent = "Bot: Functionality Verification Check With A Name Longer Than Its Row";
+    const rows = all.map((c, i) => {
+      const box = c.getBoundingClientRect();
+      const name = c.querySelector(".label");
+      const meta = c.querySelector(".running-meta")?.getBoundingClientRect();
+      const time = c.querySelector(".list-time")?.getBoundingClientRect();
+      // Its commit's right end (its words right-aligned before when's column): where every row's ends.
+      return { i, cut: name.scrollWidth > name.clientWidth, inside: !!time && time.right <= box.right + 0.5, meta: meta ? Math.round(box.right - meta.right) : null };
+    });
+    label.textContent = was;
+    return rows;
+  });
+  check(longRows[0].cut && longRows.every((r) => r.inside) && new Set(longRows.map((r) => r.meta)).size === 1, "a bot's long name: cut short with an ellipsis, every row inside its box, every commit in line", longRows);
 
   // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,
   // only to read; Back, the list again, another picked, its page
@@ -404,7 +426,8 @@ const short = (sha) => sha.slice(0, 7);
       return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
     })(),
     given: document.querySelector(".side-body .run-view .message")?.textContent ?? "",
-    calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group)").length,
+    // Its calls, not its first message's Instructions.md (a call's line, closed: ReviewRunView's InstructionsFile).
+    calls: document.querySelectorAll(".side-body .run-view :is(.tool-call, .tool-group):not(.void-message *)").length,
     composer: document.querySelectorAll(".side-body .run-view .thread-composer").length,
   }));
   const firstName = listed[0]?.name;
@@ -413,8 +436,9 @@ const short = (sha) => sha.slice(0, 7);
     "a review picked: its page in the side column's Background tab (Background › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
-  // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's).
-  const steps = await page.locator(".side-body .run-view .tool-call-title").allInnerTexts();
+  // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's); not its
+  // first message's Instructions.md.
+  const steps = await page.locator(".side-body .run-view .tool-call-title:not(.void-message *)").allInnerTexts();
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
   await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
   await page.locator(pastCards).last().click();

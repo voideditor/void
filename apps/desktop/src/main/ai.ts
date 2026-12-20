@@ -27,7 +27,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, failed, going, isClosing, outcomeOf, replies, saveStop, type Going, type ReplyOutcome } from "./replies";
+import { askPage, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -64,17 +64,10 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
-  if (reply?.state === "asked") {
-    replies.delete(threadId);
-    if (!keepSteers) await saveStop(app().store, threadId);
-    app().onChange();
-    return;
-  }
-  if (reply?.state !== "going") return;
-  reply.stopped = true;
-  reply.keepSteers = keepSteers;
-  reply.controller.abort();
-  for (let waited = 0; replies.get(threadId) === reply && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  if (reply?.state !== "asked") return stopGoing(threadId, reply, keepSteers);
+  replies.delete(threadId);
+  if (!keepSteers) await saveStop(app().store, threadId);
+  app().onChange();
 }
 
 /** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
@@ -177,7 +170,18 @@ export async function quickAsk(system: string, prompt: string, ms: number, task?
 export async function nameTask(text: string, bot = false): Promise<string | null> {
   const asked = await quickAsk(bot ? BOT_NAMING : NAMING, text.slice(0, 4000), 60_000).catch(() => null);
   const line = asked?.split("\n").map((l) => l.trim()).find(Boolean) ?? "";
-  return line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80) || null;
+  const name = line.replace(/^["'`*#\s]+|["'`*.\s]+$/g, "").slice(0, 80);
+  return (bot ? sentenceCase(name) : name) || null;
+}
+
+/**
+ * A bot's name in sentence case, as asked of the model, should it answer in Title Case (the user's call, Dec 19: "no All
+ * Cap Titles, it should be Sentence caps"): its first word capitalized, a later word lowercased where it's only capitalized
+ * (Coverage), not where it's more (UI, PR, GitHub).
+ */
+export function sentenceCase(name: string): string {
+  const [first = "", ...rest] = name.split(" ");
+  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest.map((word) => (/^[A-Z][a-z]+$/.test(word) ? word.toLowerCase() : word))].join(" ");
 }
 
 /** The checks' environment for finding providers: never the developer's own keys. */
@@ -251,7 +255,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: (await defaultChatMode()) === "spec", lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: await teamPrompt("<owner/repository>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: (await defaultChatMode()) === "spec", lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 

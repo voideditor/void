@@ -31,6 +31,10 @@ on("window:drag-pressed", () => {
   const field = document.activeElement;
   if (field instanceof HTMLElement && field.matches("textarea, input, [contenteditable='true']")) field.blur();
 });
+// Plugins' list read again as one connects, fails or wants signing in, whether Plugins is showing or not: read as Settings is
+// reached (readSettings), while each was still connecting, it was kept as it was then, Connecting… forever, where they were
+// done before Plugins was opened (the user's call, Dec 20: "plugins seem to load forever connecting").
+on("plugins:changed", () => void queryClient.invalidateQueries({ queryKey: ["plugins"] }));
 
 interface Welcome {
   screen: ComponentType<{ state: SetupState; onDone: () => void }>;
@@ -63,7 +67,6 @@ async function readFirst(): Promise<Welcome | null> {
     ["Default project location", api.getProjectsFolder],
     ["Default worktree location", api.getWorktreesFolder],
     ["New worktree mode", api.getWorktreeMode],
-    ["skills", api.skills],
     // Providers' Add provider: its list there as it opens, not Loading providers… first.
     ["provider-choices", api.providerChoices],
   ];

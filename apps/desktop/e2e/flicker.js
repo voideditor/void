@@ -928,18 +928,18 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // Select Review bot and give it enough instructions to open its page directly.
+  // A review bot made (Review bot picked in the board's box, ↩): its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.locator('.new-chat .composer-settings > [aria-label="Makes"]').click();
+  await page.fill(".new-chat .composer textarea", "Plan the launch");
+  await page.locator('.new-chat .composer-actions > [aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  await page.fill(".new-chat .composer textarea", "Review every change before launch");
   await sleep(300);
   await show(
-    "Enter with Review bot selected opens the new bot's page immediately",
+    "Review bot, ↩ in the board's box: a review bot made, its page",
     () => page.press(".new-chat .composer textarea", "Enter"),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Review every change before launch", null],
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
     { bottom: false },
   );
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats

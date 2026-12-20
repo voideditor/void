@@ -1,11 +1,13 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
 import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type Thread } from "../shared/types";
+import { internalPrompt } from "../shared/internalPrompts";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
+import { archivedActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
@@ -67,7 +69,7 @@ function boxActions(s: Shell) {
       s.markBox(target, true);
       s.setView(boxAt(target, box.send, box.files));
     },
-    makeTask: (box: Box, target: Target, text: string, task: NewTask) => makeTask(s, box, target, { text, task }),
+    makeTask: (box: Box, target: Target, sent: { text: string; task: NewTask; stay?: boolean }) => makeTask(s, box, target, sent),
   };
 }
 
@@ -140,9 +142,8 @@ function projectActions(s: Shell) {
         if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "This will delete the bot and its instructions. It can't be undone.", action: "Delete", danger: true }))) return;
         await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
       })().catch(report),
-    /** A bot renamed in its row on the board: at once, then saved. */
-    renameBot: (id: string, name: string) =>
-      void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
+    /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
+    renameBot,
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
@@ -157,6 +158,7 @@ function projectActions(s: Shell) {
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
+    newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,
   };
@@ -204,15 +206,14 @@ function taskActions(s: Shell) {
   const instructIn = instructing(s);
   return {
     instructIn,
-    mergeBranches: (projectId: string, task: string) =>
-      void (async () => {
-        const project = s.state.projects.find((p) => p.id === projectId);
-        const worktree = project?.worktrees.find((w) => w.path === task);
-        const skill = (await queryClient.ensureQueryData({ queryKey: ["skills"], queryFn: api.skills })).find((k) => k.id === "merge-worktrees");
-        if (!project || !worktree || !skill) return;
-        const message = skill.content.replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
-        instructIn(projectId, task, message.trim(), []);
-      })().catch(report),
+    // Its internal prompt (internalPrompts.ts), sent to its task's chat as the user's message.
+    mergeBranches: (projectId: string, task: string) => {
+      const project = s.state.projects.find((p) => p.id === projectId);
+      const worktree = project?.worktrees.find((w) => w.path === task);
+      if (!project || !worktree) return;
+      const message = internalPrompt("merge-branches").replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
+      instructIn(projectId, task, message, []);
+    },
     archiveWorktree: (projectId: string, worktreePath: string) =>
       void (async () => {
         const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);
@@ -410,11 +411,15 @@ const withoutBrowser = (s: Shell, id: string) =>
     return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
 
+/** A bot renamed, in its row on the board or its title on its page: at once, then saved. */
+export const renameBot = (id: string, name: string) =>
+  void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
+
 export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
-  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
+  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...archivedActions(s), ...projectDeleteActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
   // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
   useBackKeys(s);
   const sideActions = useStableCallbacks({

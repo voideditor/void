@@ -130,10 +130,16 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   assert.deepEqual(Object.keys(api).sort(), ["getMemorySettings", "setMemorySettings", "viewMemories"]);
   await api.viewMemories(scope);
   assert.equal(opened, path.join(dir, "memories", "me", "one", "a"));
-  const target = path.join(opened, "Project memories.txt");
+  // A folder for each teammate, their memories in it, a file each (the user's call, Dec 19: "memory folder with a subfolder
+  // per person"), and a README saying so.
+  const target = path.join(opened, "Jo", "Entry first.md");
   const text = () => fs.readFileSync(target, "utf8");
-  assert.match(text(), /Entry first\nJo · .*\nDetails first/);
-  assert.doesNotMatch(text(), /other-team|other-project/);
+  /** Every file the opened folder holds: its path in it, then its text. */
+  const all = () =>
+    fs.readdirSync(opened, { recursive: true }).filter((f) => fs.statSync(path.join(opened, f)).isFile()).sort().map((f) => `${f}\n${fs.readFileSync(path.join(opened, f), "utf8")}`).join("\n");
+  assert.match(text(), /^# Entry first\n\nJo · \w+ · .*\n\nDetails first\n$/);
+  assert.match(fs.readFileSync(path.join(opened, "README.md"), "utf8"), /A folder for each teammate/);
+  assert.doesNotMatch(all(), /other-team|other-project/);
   assert.equal(fs.statSync(target).mode & 0o777, 0o600);
   fs.writeFileSync(target, "local changes");
   assert.equal((await read())[0].content, "Details first");
@@ -142,15 +148,15 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   const remote = note("new");
   fake.db.memories.push(remote);
   channel.change("INSERT", remote);
-  await until(() => text().includes("Details new"));
+  await until(() => all().includes("Details new") && fs.existsSync(path.join(opened, "Jo", "Entry new.md")));
   assert.equal((await read()).length, 2);
   remote.content = "Revised";
   channel.change("UPDATE", remote);
-  await until(() => text().includes("Revised"));
+  await until(() => all().includes("Revised"));
   assert.equal((await read()).find((m) => m.id === remote.id).content, remote.content);
   fake.db.memories.pop();
   channel.change("DELETE", remote);
-  await until(() => !text().includes("Revised"));
+  await until(() => !all().includes("Revised") && !fs.existsSync(path.join(opened, "Jo", "Entry new.md")));
   assert.equal((await read()).length, 1);
   channel.status("CLOSED");
   fake.db.memories[0].content = "During disconnect";
@@ -193,7 +199,7 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   assert.deepEqual(calls, []);
   thread.doneAt = Date.now();
   await sendShared(session, { replying: () => [] });
-  await until(() => text().includes("Shared result") && text().includes("Local cache"));
+  await until(() => all().includes("Shared result") && all().includes("Local cache"));
   assert.deepEqual(calls, ["project-memory"]);
   assert.equal(fake.requests.filter((r) => r === "POST memories").length, 1);
   const generated = (await read()).find((m) => m.sourceTaskId === "chat" && m.name === "Setup");
@@ -235,7 +241,7 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   assert.ok(old.removed);
   await api.viewMemories({ ...scope, teamId: "two" });
   assert.equal(opened, path.join(dir, "memories", "me", "two", "c"));
-  assert.match(fs.readFileSync(path.join(opened, "Project memories.txt"), "utf8"), /other-team/);
+  assert.match(all(), /other-team/);
   assert.equal(fs.existsSync(target), false);
   await assert.rejects(memoriesForThread("chat"), /team/);
   const before = reads();

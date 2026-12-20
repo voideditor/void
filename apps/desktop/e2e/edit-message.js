@@ -158,30 +158,41 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   });
   const pencils = await shown().locator(".message-edit").count();
   check(unpointed === "0" && pointed && same(placed, { under: 4, right: 0, copy: 4, middles: 0, size: [24, 24] }) && pencils === 3, "a pencil under each message, 4 down, at its very right, Copy 4 before it, their middles on one line, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
-  // As wide as its words, but never narrower than 160 (a short one's no sliver over its row).
-  const widths = await shown().locator(".messages-inner > .user-message .message-row > .message").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().width)));
-  check(widths.length === 3 && widths.every((w) => w >= 160), "each message at least 160 wide, however few its words", widths);
+  // As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"): its
+  // words' own width and its padding, nothing more.
+  const fits = await shown().locator(".messages-inner > .user-message .message-row > .message").evaluateAll((els) =>
+    els.map((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el.querySelector(".message-text"));
+      const s = getComputedStyle(el);
+      return Math.round(el.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight) - range.getBoundingClientRect().width);
+    }),
+  );
+  check(fits.length === 3 && fits.every((spare) => spare >= 0 && spare <= 1), "each message as wide as its words, however few", fits);
   // Editing uses the space previously reserved for the hover buttons.
   const rowHeight = (where) => where.locator(".message-row").evaluate((el) => el.getBoundingClientRect().height);
   const height = await rowHeight(bubble("Second"));
   const wide = await bubble("Second").locator(".message-row > .message").evaluate((el) => Math.round(el.getBoundingClientRect().width));
 
-  // ---- clicked: the editor keeps the bubble's width and puts Cancel and Send inside it.
+  // ---- clicked: allow a short bubble to widen just enough for Cancel and Send inside it.
   await bubble("Second").locator(".message-edit").click();
   const editingHeight = await rowHeight(shown().locator(".user-message", { has: page.locator(".message.editing") }));
   check(editingHeight === height, "editing keeps the message row the same height", { height, editingHeight });
   const box = await page.evaluate((wide) => {
     const field = document.querySelector(".messages:not([hidden]) .message.editing textarea");
+    const el = field.closest(".message");
+    const [cancel, send] = [...el.querySelectorAll(".message-edit-buttons button")].map((button) => button.getBoundingClientRect());
+    const controls = send.right - cancel.left + 28;
     return {
       text: field?.value,
       focused: document.activeElement === field,
       end: field?.selectionStart === field?.value.length,
-      width: Math.round(field?.closest(".message").getBoundingClientRect().width ?? 0) === wide,
+      width: Math.abs(el.getBoundingClientRect().width - Math.max(wide, controls)) <= 1,
       buttons: [...document.querySelectorAll(".messages:not([hidden]) .message-edit-buttons button")].map((b) => b.textContent),
       messages: document.querySelectorAll(".messages:not([hidden]) .messages-inner > .user-message").length,
     };
   }, wide);
-  check(same(box, { text: "Second (quiet)", focused: true, end: true, width: true, buttons: ["Cancel", "Send"], messages: 3 }), "clicked, the message is its edit box in place: as wide as the bubble was, focused at its end, Cancel and Send with it, the rest as it was", { ...box, wide });
+  check(same(box, { text: "Second (quiet)", focused: true, end: true, width: true, buttons: ["Cancel", "Send"], messages: 3 }), "clicked, the message is its edit box in place: wide enough for its words and controls, focused at its end, Cancel and Send with it, the rest as it was", { ...box, wide });
   const actions = await shown().locator(".message.editing").evaluate((el) => {
     const edited = el.getBoundingClientRect();
     const field = el.querySelector("textarea").getBoundingClientRect();

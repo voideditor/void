@@ -13,6 +13,7 @@ const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
+const { openStatus, pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -141,21 +142,28 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(projectRow.marks === 0 && projectRow.label === "demo", "1. Projects in the sidebar: their names alone, no letter on a square", projectRow);
   const sizes = { row: (await style(".kanban .task-row", "fontSize")).fontSize, title: (await style(".kanban .board-title", "fontSize", "fontWeight")) };
   check(sizes.row === "13px" && sizes.title.fontSize === "13px", "2. Smaller text: the board's rows and its title 13px", sizes);
+  const doneHeading = page.locator('.kanban-group[data-group="done"] > .kanban-heading');
+  await doneHeading.click();
   await row(FINISHED.title).waitFor();
-  const heading = page.locator('.kanban-group[data-group="in_progress"] > .kanban-heading');
-  const resting = await heading.evaluate((h) => getComputedStyle(h, "::before").backgroundColor);
-  await heading.hover();
+  await page.locator(".kanban-heading").first().hover();
   const looks = await page.evaluate(() => {
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no priority (these checks' tasks have none): nothing where its priority goes.
       noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // The row's first column carries its status. Only Just me belongs by the title, after its change counts.
+      // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
+      // icon, under its heading's (the user's call, Dec 17: icons on both). No icon by its title but Just me's, right after its
+      // change counts.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
       rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (["backlog", "todo", "done", "canceled", "recurring"].includes(r.dataset.status) ? !!r.querySelector(".task-state > .state-icon") : !r.querySelector(".task-state > .state-icon"))),
+      // Its status button's own icon, over that, while no row's pointed at: hidden (faded out).
+      statusAtRest: [...document.querySelectorAll(".kanban .task-row")].map((r) => {
+        const icon = r.querySelector(".task-state > .task-status > .state-icon");
+        return icon ? getComputedStyle(icon).opacity : null;
+      }),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
     };
@@ -165,20 +173,26 @@ const byId = (id) => saved().find((t) => t.id === id);
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
       looks.rowIcons &&
-      resting === "rgba(0, 0, 0, 0)" &&
-      looks.headings.length === 1 && looks.headings[0] !== resting,
-    "3. Rows show priority only when set and keep state icons in the first column. The heading highlights on hover",
+      looks.headings.length > 1 &&
+      looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
+      looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
+    "3. Rows show priority only when set and keep state icons in the first column. Only the hovered heading is highlighted",
     looks,
   );
-  // This project has no bots. Done, unstarted and active sessions share the same heading and sort by creation time.
-  const headings = await page.locator(".kanban .kanban-heading .label").allTextContents();
-  const sessions = await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) =>
-    rows.map((row) => row.dataset.title),
+  // The board's groups top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the user's
+  // call, Dec 17).
+  const statuses = await page.evaluate(() =>
+    [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
+  // Done and Canceled at the very bottom (the user's call, Dec 19: "done and canceled should go at the very bottom done
+  // shouldnt go above inprogress").
+  const GROUPS = { Bots: "bots", Repeats: "recurring", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Done: "done", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
   // --busy (orange), one new to you --unread (blue), one at work the void's static on --running.
   const COLOR = {
+    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
+    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -188,27 +202,69 @@ const byId = (id) => saved().find((t) => t.id === id);
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
     running: ["rgb(154, 148, 140)", "rgb(188, 185, 179)"],
   };
-  // Icon and dot colors follow each session's own status.
+  const names = Object.keys(GROUPS);
+  // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
+  // in its color), as the sidebar's rows. (Its status button's own icon, over it, is another: hidden.)
   const rowIcons = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .task-state .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".task-row").dataset.status]),
+    [...document.querySelectorAll(".kanban .task-row .task-state > .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
   );
+  // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".task-row").dataset.status]),
+    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group, !!d.closest(".state-icon")]),
   );
   check(
-    same(headings, ["Sessions"]) &&
-      same(sessions, [FINISHED.title, UNSTARTED.title, MANAGER.title]) &&
-      same(rowIcons.map(([state]) => state), ["done", "backlog"]) &&
-      rowIcons.every(([state, color, status]) => state === status && COLOR[state]?.includes(color)) &&
-      dots.every(([state, color, status]) => status !== "done" && status !== "canceled" && COLOR[state]?.includes(color)),
-    "45. Sessions lists every session newest first. Its rows show status icons and activity colors",
-    { headings, sessions, rowIcons, dots },
+    statuses.length > 1 &&
+      statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
+      statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
+      rowIcons.length > 0 &&
+      rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
+      // A dot alone in In progress; over its icon in Todo or Backlog; never in Repeats, Done or Canceled (the user's calls,
+      // Dec 18-19: "dont show the status indicator dot if its anything but inprogress", then "todo/backlog should show the dot
+      // overlayed on the status symbol keep that").
+      dots.every(([state, color, group, overIcon]) => (group === "in_progress" ? !overIcon : (group === "todo" || group === "backlog") && overIcon) && COLOR[state]?.includes(color)),
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, In progress, Todo, Backlog, Done, Canceled (Bots and Repeats over all the sessions' groups, Done and Canceled at the very bottom: the user's calls, Dec 19); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, never one in Repeats, Done or Canceled",
+    { statuses, rowIcons, dots },
   );
+  // Its status button's icon (a Done row's, over its check): never shown over an icon already there, its row pointed at or
+  // the button itself (the user's calls, Dec 19: "only appear when you hover directly over the exact spot", "when i click on
+  // the status it shouldnt change appearance unless there is nothing there"): read two frames on, no fade begun.
+  const firstRow = page.locator('.kanban .kanban-group[data-group="done"] .task-row').first();
+  const spotLook = () => firstRow.evaluate((r) => {
+    const look = (q) => {
+      const el = r.querySelector(q);
+      return el && { opacity: getComputedStyle(el).opacity, fading: el.getAnimations().length };
+    };
+    return { title: r.dataset.title, status: look(".task-status > .state-icon"), state: look(".task-state > .state-icon") };
+  });
+  await firstRow.locator(".task-title").hover();
+  await frames(2);
+  const rowPointed = await spotLook();
+  await firstRow.locator(".task-status").hover();
+  await frames(2);
+  const spotPointed = await spotLook();
+  const pointed = { row: rowPointed, spot: spotPointed };
+  await doneHeading.click();
+  // A row's menu (right-click, as its ⋯'s): its Priority first, no Status, its row's own button (the user's calls, Dec 19).
   await row(MANAGER.title).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Priority" }).waitFor();
-  const rowActions = await page.locator(".menu .menu-item .label").allInnerTexts();
-  check(!rowActions.includes("Status") && !rowActions.includes("Start session"), "A started session has no status picker or start action", rowActions);
+  await page.locator(".menu .menu-item").first().waitFor();
+  const rowMenu = await menu();
   await page.keyboard.press("Escape");
+  await page.locator(".menu").first().waitFor({ state: "detached" });
+  check(rowMenu[0] === "Priority" && !rowMenu.includes("Status"), "A row's menu: Priority first, no Status (its row's own button)", rowMenu);
+  // Its status button, where its status goes, its picker opened from it.
+  await openStatus(page, row(MANAGER.title));
+  const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
+  await statusMenu.waitFor();
+  const moves = await statusMenu.locator(".menu-item").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent, item.querySelector(".menu-key")?.textContent]));
+  check(
+    same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]) &&
+      looks.statusAtRest.length === looks.rows && looks.statusAtRest.every((opacity) => opacity === "0") &&
+      pointed.row.status?.opacity === "0" && pointed.row.status.fading === 0 && pointed.row.state?.opacity === "1" &&
+      pointed.spot.status?.opacity === "0" && pointed.spot.status.fading === 0 && pointed.spot.state?.opacity === "1",
+    "Status: its row's button where its status goes, its icon never over its own icon there, pointed at or not; its picker Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them",
+    { moves, statusAtRest: looks.statusAtRest, pointed },
+  );
+  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
   // A row with none: its priority's menu from its right-click menu's Priority.
   await page.locator(".kanban .task-row").first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Priority" }).click();
@@ -283,9 +339,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
   const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
-  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in Sessions, then turns Just me off", { visibility: tidy?.visibility, group, after });
+  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in In progress, then turns Just me off", { visibility: tidy?.visibility, group, after });
   check(
-    (await row("Tidy the footer").locator('.task-title > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
+    (await row("Tidy the footer").locator('.task-person > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
       (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),
     "8. Private tasks show one person. Shared tasks have an accessible description and no icon",
   );
@@ -313,7 +369,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const desc = page.locator(".kanban .composer textarea");
   const toggle = page.locator(".kanban .composer-options > .composer-more");
   const props = page.locator(".kanban .composer-props");
-  const makePicker = page.locator('.kanban .composer-settings > [aria-label="Makes"]');
+  const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
   const optionsState = async () => ({
     label: await toggle.getAttribute("aria-label"),
     expanded: await toggle.getAttribute("aria-expanded"),
@@ -341,8 +397,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
   };
   check(
-    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["No priority", "You"]) && box.maker === 1,
-    "11. The expanded composer shows Name above the message and Priority and You below it",
+    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["In progress", "No priority", "You"]) && box.maker === 1,
+    "11. Opened out: the title atop, its Status (In progress at first), its Priority and who's making it (You) along its bottom",
     box,
   );
   await desc.fill("Add a receipt page");
@@ -370,12 +426,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  const byModel = await makePicker.evaluate((picker) => {
+  const byAction = await makePicker.evaluate((picker) => {
     const makes = picker.getBoundingClientRect();
-    const next = picker.parentElement.querySelector('[aria-label="Model"]').getBoundingClientRect();
+    const next = picker.parentElement.querySelector(".dictation, .send").getBoundingClientRect();
     return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
   });
-  check(byModel.gap === 2 && Math.abs(byModel.level) <= 0.5, "46. Session sits 2px left of the model picker and is centered with it in the footer", byModel);
+  check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
   // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
   const wide = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
@@ -417,8 +473,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   );
   // Out still, for Just me in its options.
   check(
-    makes === "Session" && same(kinds, [["Session", process.platform === "darwin" ? "↩" : "Enter"], ["Review bot", null], ["Repeats", null]]),
-    "13. The task menu defaults to Session and shows Enter only beside the selected mode",
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", null], ["Repeats", null]]),
+    "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
   check(
@@ -426,9 +482,10 @@ const byId = (id) => saved().find((t) => t.id === id);
     "42. Its menu shows the one picked by a darker background, not a check",
     shades,
   );
-  // Just me stays beside the send controls when the box opens or folds.
+  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes,
+  // opened out or one line (the user's call, Dec 18: "expanding/collapsing jitters just me ... should be just consistent look
+  // like how session option picker looks"), and only turns it off.
   const chip = () => page.locator(".kanban .composer .just-me");
-  const chipBySend = page.locator(".kanban .composer-actions > .just-me + :is(.dictation, .send)");
   const offFirst = { chip: await chip().count(), choice: await page.locator('.kanban .pill[aria-label="Who sees it"]').count() };
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
@@ -436,19 +493,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   const openedOut = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
-    bySend: await chipBySend.isVisible(),
+    byMakes: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').isVisible(),
   };
   await toggle.click();
   await props.waitFor({ state: "detached" });
   await chip().locator(".pill-label").hover();
-  const oneLine = { bySend: await chipBySend.isVisible(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
+  const oneLine = { chip: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
   await page.mouse.move(700, 300);
   await chip().locator('button[aria-label="Turn off Just me"]').click();
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.bySend && oneLine.bySend && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me appears by the send controls only when enabled from the board menu. Its × turns it off.",
+    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.byMakes && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears only when enabled from the board menu, right before Makes, opened out or one line. Its × turns it off.",
     { offFirst, openedOut, oneLine, removed },
   );
   // Opening and folding ease the box (its arrows, a line more): typed in opened out, or narrowed by Just me, its description
@@ -528,19 +585,18 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").click();
   await row("Footer links tidy").waitFor();
 
-  // Older unstarted sessions have a direct menu action and no extra row button.
+  // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its status button's In progress
+  // (the user's call, Dec 19), a task of its own (no subtasks, no row under another)
   await row("Show a receipt on the checkout page").hover();
   const runs = await row("Show a receipt on the checkout page").locator('[aria-label="Run"], svg.lucide-play').count();
   check(runs === 0, "14. A backlog row pointed at: no Run (▶)", runs);
-  await row("Show a receipt on the checkout page").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Start session" }).click();
-  await page.locator(".menu").first().waitFor({ state: "detached" });
+  await pickStatus(page, row("Show a receipt on the checkout page"), "In progress");
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
-  const own = await until(async () => (await row(UNSTARTED.title).count()) === 1 && row(UNSTARTED.title).evaluate((r) => r.closest(".kanban-group").dataset.group === "in_progress" && r.dataset.status !== "backlog"), 5000);
+  const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(
     !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Setting In progress starts a session in its own worktree and updates the status of its single board row",
+    "15. Its status button's In progress: a task of its own (its own worktree, no role), its row a row of its own out of Backlog; no row under another, no branch",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 
@@ -548,7 +604,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const projectSettings = await followProjectLink(page, "demo");
-  const repo = await projectSettings.locator(".settings-page .setting-label").allInnerTexts();
+  const repo = await projectSettings.locator(".settings-page .setting-name").allInnerTexts();
   // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
   const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
     pills.flatMap((p) => {
@@ -561,7 +617,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Commit", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into"]) &&
+    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Commit", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
       (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),
@@ -571,25 +627,23 @@ const byId = (id) => saved().find((t) => t.id === id);
   await projectSettings.locator(".page-back").click();
   await closeSettingsAfterProject(page);
 
-  // ---- Project names are labels. A session can still be renamed in place.
+  // ---- Renaming in place
   await page.locator(".kanban .board-title").dblclick();
-  check(!(await page.locator(".kanban .board-bar input").count()) && (await page.locator(".kanban .board-title").allTextContents()).join("") === "demo",
-    "double-clicking a board's title leaves it a label");
+  const name = page.locator(".kanban .board-rename");
+  await name.waitFor();
+  await until(() => name.evaluate((el) => el === document.activeElement));
+  const nameLook = await name.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
+  await page.keyboard.press("Escape");
   await page.locator(".tree .row-main", { hasText: "site" }).dblclick();
-  await page.locator('.kanban .board-title:text-is("site")').waitFor();
-  check(!(await page.locator(".tree .row-input").count()), "double-clicking a project name opens its board without entering rename mode");
-  const demoArrow = page.locator('.tree .row-expand[aria-description="demo"]');
-  if ((await demoArrow.getAttribute("aria-expanded")) !== "true") await demoArrow.click();
-  await page.locator(`.project-tasks .row[data-title="${MANAGER.title}"] .row-main`).dblclick();
-  const rowName = page.locator(".project-tasks .row-input");
+  const rowName = page.locator(".tree .row-input");
   await rowName.waitFor();
   await until(() => rowName.evaluate((el) => el === document.activeElement));
   const rowLook = await rowName.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
   await page.keyboard.press("Escape");
   check(
-    rowLook.border === "0px" && rowLook.background === "rgba(0, 0, 0, 0)" && rowLook.picked,
-    "17. Double-clicking a session selects its whole title in place without a box or background",
-    rowLook,
+    [nameLook, rowLook].every((l) => l.border === "0px" && l.background === "rgba(0, 0, 0, 0)" && l.picked),
+    "17. A project double-clicked (its row, its board's name): typed in place, no box or white, all of it picked out",
+    { nameLook, rowLook },
   );
 
   // ---- Every project's tasks
@@ -696,7 +750,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const title = await page.evaluate(() => [...document.querySelector(".page-title").children].map((el) => (el.matches(".bar-back") ? "back" : el.matches(".crumb") ? `crumb:${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.className)));
   const backs = await page.locator(".main-header .bar-back").count();
   const arrow = await page.locator(".page-title > .crumb .crumb-arrow").count();
-  check(same(title, ["crumb:demo", "›", "bar-title session-title", "task-facts"]) && arrow === 1 && backs === 0, "19. A task's title: ← its project (Back's arrow in its first crumb) › its editable title, then its facts; no Back in the bar under it", { title, arrow, backs });
+  check(same(title, ["crumb:demo", "›", "bar-title session-title", "task-facts"]) && arrow === 1 && backs === 0, "19. A task's title: ← its project (Back's arrow in its first crumb) › its title, then its facts; no Back in the bar under it", { title, arrow, backs });
   // Its facts at its title bar's right, as its row on the board has them: its priority (its menu changes it), who made it; no status.
   const facts = await page.evaluate(() => {
     const bar = document.querySelector(".page-title").getBoundingClientRect();
@@ -814,7 +868,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await sleep(500);
-  check((await page.locator('.page.settings .skill[data-skill="system-prompt"]').count()) === 1, "36. The system prompt in Settings › Skills");
+  check((await page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]').count()) === 1, "36. The system prompt in Settings › Internal prompts");
   const settingsText = await words();
   check(!/\borgs?\b/i.test(settingsText), "37. No “org” in Settings", settingsText.match(/.{0,30}\borgs?\b.{0,30}/i)?.[0]);
   await page.keyboard.press("Escape");

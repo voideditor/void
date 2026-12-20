@@ -1,4 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
+import type { WorkState } from "./kanban";
 import type { ReviewRun } from "./reviewRuns";
 import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
@@ -38,12 +39,9 @@ export interface Worktree {
 /** A worktree's merge state and pull requests (shared/pullRequests.ts). */
 export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequestDetails, PullRequestState, PullRequestSummary, ReviewComment, WorktreeStatus } from "./pullRequests";
 
-/** One of the app's skills: what it has an agent do for one of its buttons, or before it starts on a task (check-overlap). */
-export type SkillId = "push" | "create-pr" | "merge-pr" | "merge-worktrees" | "check-overlap";
-
 /**
  * A file sent with a message, or to be (the AI SDK's), and where it came from, under its name on its card (docs/design.md,
- * Attachments): a file dropped, its folder (the home folder as ~); a skill, SKILL_FROM; another agent's chat, "Claude Code chat".
+ * Attachments): a file dropped, its folder (the home folder as ~); another agent's chat, "Claude Code chat".
  * None for a file that wasn't on disk (dragged from a page, say), or one sent before this was kept: its card says Local file.
  */
 export type Attachment = FileUIPart & { from?: string };
@@ -51,19 +49,22 @@ export type Attachment = FileUIPart & { from?: string };
 /** What the native attachment picker returns. A directory contributes its location alone. */
 export type PickedAttachment = { kind: "folder"; path: string } | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
 
-/** Where a skill sent as a file comes from: where it's changed. */
-export const SKILL_FROM = "Settings › Skills";
-
-/** A skill as the app uses it: as built in, or as the user changed it in Settings. */
-export interface Skill {
-  id: SkillId;
+/**
+ * A project's skill as written (docs/design.md, Skills): how to do something in it (review its UI, say). Its name (made a
+ * skill's: lowercase letters, digits, hyphens), when to use it, and what it says.
+ */
+export interface SkillDraft {
   name: string;
-  /** When the app uses it. */
   description: string;
-  /** Markdown, sent with the message that asks for it. */
   content: string;
-  /** The user's, not the built-in one. */
-  custom: boolean;
+}
+
+/** One of a team project's skills, as its server keeps them, every member's to read and change: who changed it last, when. */
+export interface ProjectSkill extends SkillDraft {
+  id: string;
+  version: number;
+  updatedBy: string;
+  updatedAt: number;
 }
 
 /** A file a reply mentions. */
@@ -341,13 +342,16 @@ export interface Thread {
   mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
-  /** The user chose Todo for an unstarted or shelved task. Otherwise its row shows Backlog. */
+  /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
   todo?: true;
-  /** A started task marked Backlog or Todo keeps its worktree and chats. Replies leave the chosen status unchanged. */
+  /**
+   * Started, and put in the Backlog (or Todo, `todo`) by its Status: its worktree, chats and work kept as they are, at work
+   * all the same; written to, it stays there: only its Status moves it (the user's call, Dec 18).
+   */
   shelved?: true;
-  /** When the user marked the task Done. A new message leaves it Done. */
+  /** When it was marked done (the Kanban's Done): only ever yours to mark (its Status); written to, it stays done. */
   doneAt?: number;
-  /** When the user marked the task Canceled. */
+  /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
   /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
   finishedAt?: number;
@@ -357,7 +361,7 @@ export interface Thread {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** The schedule that runs this task again every hour, day or week and gives its row the Repeats state. */
+  /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
    * Where it is on its board, as it was dragged there: a fractional index (fractional-indexing's), compared as text; unset,
@@ -444,6 +448,8 @@ export interface Recurring extends Schedule {
   title: string;
   text: string;
   priority?: Priority;
+  /** Where its task starts on its board, made (the box's Status); In progress (Repeats) if not given. */
+  status?: WorkState;
   visibility: Visibility;
   /** When it's next asked (ms since the epoch). */
   nextAt: number;
@@ -615,6 +621,8 @@ export interface CreateThreadInput {
   /** Its name; else its message's first line. */
   title?: string;
   priority?: Priority;
+  /** Where it starts on its board (the box's Status, opened out): In progress if not given. */
+  status?: WorkState;
   /** The recurring task making it. */
   recurringId?: string;
 }

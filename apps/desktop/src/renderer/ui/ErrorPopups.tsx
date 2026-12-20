@@ -119,8 +119,9 @@ export function ErrorPopups() {
           className="error-popup"
           open={open}
           duration={Infinity}
-          // Clickable over a dialog opened after it, which would turn it off with the rest of the window.
-          style={{ pointerEvents: "auto" }}
+          // Clickable over a dialog opened after it, which would turn it off with the rest of the window. Going (faded, till it's
+          // taken away), never: what's under it takes a click or a dropped folder at once.
+          style={{ pointerEvents: open ? "auto" : "none" }}
           // Never swiped away, so a drag over its words selects them: Radix's swipe, which nothing turns off, goes by the
           // pointer's moves, and skips one called off; the browser selects on regardless.
           onPointerMove={(event) => event.preventDefault()}

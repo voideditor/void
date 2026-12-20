@@ -1,15 +1,17 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
+import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
+import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
 import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
-/** Keyboard icons in a placeholder. */
+/** A placeholder's keys (the task box's ↩ and ⌘↩). */
 const KEYS = /([⌘⇧⌥↩]+)/;
 /** Its own unseen, where Hint draws it. */
 const hinted = (placeholder: string) => (KEYS.test(placeholder) ? "hinted" : undefined);
@@ -34,6 +36,8 @@ interface ComposerProps {
   onTextChange: (text: string) => void;
   /** The caller clears the draft on submit and restores it if saving fails. */
   onSubmit: (text: string) => Promise<void>;
+  /** ⌘Enter (Ctrl+Enter off a Mac): the task box's sends what's picked and stays on the board. */
+  onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Sends what's typed as soon as it's drawn. */
   autoSubmit?: boolean | undefined;
   /** Takes the focus as it's drawn (unless told not to). */
@@ -59,13 +63,44 @@ interface ComposerProps {
   head?: ReactNode;
   props?: ReactNode;
   beside?: ReactNode;
+  kindPicker?: ReactNode;
   /** Under the box, at its left (pickers) and at its right (the model's). */
   children?: ReactNode;
   trailing: ReactNode;
 }
 
+/** What a click in an input box is left to: a control, a field, or a file's card. */
+const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card";
+
+/**
+ * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
+ * nearest it by height, its title or its description, never lost (the user's call, Dec 19: "in the expanded view often
+ * clicking title or around it unfocuses it when it should focus the title or whatever is nearest of title/desc"). One on a
+ * control, as it is.
+ */
+function focusNearest(e: ReactMouseEvent, box: HTMLElement | null) {
+  const on = e.target instanceof Element ? e.target : null;
+  if (!box || e.button !== 0 || on?.closest(CONTROLS)) return;
+  e.preventDefault();
+  let nearest: HTMLElement | null = null;
+  let gap = Infinity;
+  for (const field of box.querySelectorAll<HTMLElement>("input:not([type=file]), textarea")) {
+    const { top, bottom, height } = field.getBoundingClientRect();
+    const off = Math.max(top - e.clientY, e.clientY - bottom, 0);
+    if (height > 0 && off < gap) [nearest, gap] = [field, off];
+  }
+  nearest?.focus();
+}
+
+/** Its form, .stacked while its words need more than a line beside its buttons (useStacked): every box's, the same way. */
+function useStackedForm(text: string) {
+  const form = useRef<HTMLFormElement>(null);
+  useStacked(form, text);
+  return form;
+}
+
 /** The ref keeps StrictMode's second run from sending a task twice. */
-function useAutoSubmit(autoSubmit: boolean | undefined, submit: () => Promise<void>) {
+function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
   const autoSubmitted = useRef(false);
   const autoSend = useEffectEvent(() => void submit());
   useEffect(() => {
@@ -78,26 +113,28 @@ function useAutoSubmit(autoSubmit: boolean | undefined, submit: () => Promise<vo
 const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && (!saving || !!allowWhileSaving);
 
 export function Composer(composer: ComposerProps) {
-  const { text, onTextChange, onSubmit, autoSubmit, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { text, onTextChange, onSubmit, onSubmitAlt, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
   const voice = useDictation(input, composer);
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
+  const form = useStackedForm(text);
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
-  const filled = text.trim().length > 0 || files.length > 0;
   const readOnly = busy || voice.active;
+  const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && canSend(composer);
   const empty = !filled && !voice.active;
-  const submit = async () => {
+  const submit = async (send = onSubmit) => {
     if (!ready) return;
     voice.stopForSend();
-    await onSubmit(text.trim()).catch(() => {});
+    await send(text.trim()).catch(() => {});
   };
   useAutoSubmit(autoSubmit, submit);
   return (
     <form
+      ref={form}
       className="composer"
       onSubmit={(e) => {
         e.preventDefault();
@@ -107,16 +144,12 @@ export function Composer(composer: ComposerProps) {
       <div
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
-        // Clicking around the text still puts the cursor in it.
-        onMouseDown={(e) => {
-          if (e.target !== e.currentTarget) return;
-          e.preventDefault();
-          input.current?.focus();
-        }}
+        // Clicking around its fields puts the cursor in the nearest (focusNearest).
+        onMouseDown={(e) => focusNearest(e, box.current)}
       >
         {head && <div className="composer-head">{head}</div>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        {onAttach && <AttachMenu box={box} disabled={readOnly} />}
+        <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
         <textarea
           ref={input}
           className={hinted(placeholder)}
@@ -132,12 +165,13 @@ export function Composer(composer: ComposerProps) {
           }}
           onKeyDown={(e) => {
             if (voice.keyDown(e)) return;
+            const command = platform === "darwin" ? e.metaKey : e.ctrlKey;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
             } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
-              if (!e.repeat) void submit();
+              if (!e.repeat) void submit(command ? onSubmitAlt : onSubmit);
             }
           }}
         />
@@ -145,6 +179,7 @@ export function Composer(composer: ComposerProps) {
         {props && <div className="composer-props">{props}</div>}
         <div className="composer-actions">
           {beside}
+          {composer.kindPicker}
           {voice.button}
           <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>

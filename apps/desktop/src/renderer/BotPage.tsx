@@ -10,10 +10,12 @@ import { BotOnboard } from "./BotOnboard";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
+import { useOwnEscape } from "./NameInput";
 import { queryClient, updateState } from "./queries";
 import { ReviewRunView } from "./ReviewRunView";
 import { runEntry, RunningList, type Folds } from "./RunningTab";
 import { botPage, type BotTab, type Shell, type View } from "./shell";
+import { renameBot } from "./shellActions";
 import { openCommit, openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
@@ -103,16 +105,18 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
 }
 
 /** What its instructions say while they're empty: the box's own words for a Review bot (NewChat's HINT; the user's call, Dec 17). */
-const PLACEHOLDER = "Check each PR for…";
+const PLACEHOLDER = "Check each pull request for…";
 
 /** How long typing rests before what's typed in its instructions is saved (as it is when the box is left). */
 const SAVE_AFTER = 500;
 
 /**
- * What it checks (docs/design.md, A bot): its instructions, a box filling
- * its page, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box left, or the page);
- * under it its model (BotModel; the user's calls, Dec 18: "at the bottom near the description only on the instructions
- * page", then "one row right above 'runs when session finishes'"), then what it does.
+ * What it checks (docs/design.md, A bot), as a document, Linear's issue's way (the user's call, Dec 19, version C of the bot
+ * page's: "redo the instructions page in a minimalistic descriptions and ui way"): its name as the page's title, its
+ * instructions right under it, typed in at once (nothing to click to edit), saved as they're typed (a rest, or the box
+ * left, or the page); at the tab's very bottom one line of what it is (when it runs, its model: BotModel, its Onboard me),
+ * as a box's model sits under what's typed in it (the user's call, Dec 19: "this row shouldnt go between title and
+ * instructions ... either on top or very bottom").
  */
 function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell: Shell; onOpenSettings: () => void }) {
   // What's typed, as typed, while it's typed in (what's saved is trimmed: a line just begun would go as it saves, the user's
@@ -148,23 +152,66 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
     const field = box.current;
     // Its Onboard me and its model's picker take their own press; so does a dialog or menu opened from one, whose
     // presses come here too (React's, through its portal) though it's drawn elsewhere.
-    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, .bot-onboard")) return;
+    if (!field || e.target === field || !(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest("button, input, .bot-onboard")) return;
     e.preventDefault();
     field.focus();
     field.setSelectionRange(field.value.length, field.value.length);
   };
   return (
     <div className="bot-instructions" onMouseDown={typeAtEnd}>
-      <BotOnboard bot={bot} shell={shell} />
+      <BotTitle bot={bot} />
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
-        <BotModel bot={bot} onOpenSettings={onOpenSettings} />
-        <div className="bot-instructions-note">
+        <span className="bot-instructions-note">
           <BotIcon color={undefined} size={14} />
-          Runs when sessions finish. Checks changes based on your instructions.
-        </div>
+          <span className="label">Runs when sessions finish</span>
+        </span>
+        <BotModel bot={bot} onOpenSettings={onOpenSettings} />
+        <BotOnboard bot={bot} shell={shell} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Its name, its page's title, typed in place as Linear's issue title is (the user's call, Dec 19: "you can't edit the title of
+ * the bot? fix"): always a field, no mode to go into, looking as the title does; Enter or leaving it saves (renameBot, as its
+ * board row's Rename does), Escape puts its name back, emptied its name stays. Its name changed elsewhere (the model naming
+ * it, a rename on the board) shows while it isn't being typed in.
+ */
+function BotTitle({ bot }: { bot: RepoReviewer }) {
+  const field = useRef<HTMLInputElement>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  // Escape's: left, nothing saved.
+  const kept = useRef(false);
+  useOwnEscape(field);
+  const leave = (raw: string) => {
+    setTyped(null);
+    if (kept.current) {
+      kept.current = false;
+      return;
+    }
+    const name = raw.replace(/\s+/g, " ").trim();
+    if (name && name !== bot.name) renameBot(bot.id, name);
+  };
+  return (
+    <input
+      ref={field}
+      className="bot-instructions-title"
+      aria-label="Name"
+      placeholder="Name"
+      spellCheck={false}
+      value={typed ?? bot.name}
+      onChange={(e) => setTyped(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+        else if (e.key === "Escape") {
+          kept.current = true;
+          e.currentTarget.blur();
+        }
+      }}
+      onBlur={(e) => leave(e.currentTarget.value)}
+    />
   );
 }
 

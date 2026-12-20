@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
@@ -107,6 +107,17 @@ export interface Api {
   getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
   setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
+  /** A team project's skills (Project settings › Skills), read again from its server, by name. */
+  projectSkills: (scope: MemoryScope) => Promise<ProjectSkill[]>;
+  /**
+   * One saved: made (`id` null) or changed, from the `version` read (a teammate's change since is never overwritten unseen):
+   * the project's skills then.
+   */
+  saveProjectSkill: (scope: MemoryScope, skill: SkillDraft, id: string | null, version: number | null) => Promise<ProjectSkill[]>;
+  /** One deleted: the project's skills then. */
+  deleteProjectSkill: (scope: MemoryScope, id: string) => Promise<ProjectSkill[]>;
+  /** Their synced folder (each a SKILL.md, as Claude Code keeps them) shown in Finder. */
+  viewSkills: (scope: MemoryScope) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;
@@ -115,7 +126,7 @@ export interface Api {
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
-  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean }) => Promise<AppState>;
+  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean; priority?: Priority }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (their Background tabs). */
@@ -226,7 +237,7 @@ export interface Api {
   /** Posts the pending comments as one review; resolves to what's left pending (none). */
   submitReview: (url: string) => Promise<PendingComment[]>;
   ciConfigs: (worktreePath: string) => Promise<CiConfig[]>;
-  /** The app's own part of every system prompt (Settings › Skills). */
+  /** The app's own part of every system prompt (Settings › Internal prompts). */
   ownSystemPrompt: () => Promise<string>;
   setup: () => Promise<SetupState>;
   /** `confirm`: the email isn't confirmed yet, and a code's been sent (verifyCode, "signup"). */
@@ -254,9 +265,6 @@ export interface Api {
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
-  skills: () => Promise<Skill[]>;
-  saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
-  resetSkill: (id: SkillId) => Promise<Skill[]>;
   /** Which of the paths a reply mentions are files, by each path as written. */
   findFiles: (worktreePath: string, paths: string[]) => Promise<Record<string, FoundFile>>;
   fileContents: (file: string) => Promise<FileContents>;
@@ -270,6 +278,8 @@ export interface Api {
   pickAttachments: (kind?: "file" | "folder") => Promise<PickedAttachment[]>;
   /** Save the image in a chat's data URL to a location chosen in the system dialog. */
   saveImage: (filename: string, url: string) => Promise<void>;
+  /** A part of the screen picked as the Mac's screenshot picks it, as a PNG to attach (main/screenshot.ts); null if called off. */
+  takeScreenshot: () => Promise<{ filename: string; mediaType: string; url: string } | null>;
   /** Opens a web page in the system's browser. */
   openExternal: (url: string) => Promise<void>;
   /** A newer release found (updates.ts); null with none, or run from source. */

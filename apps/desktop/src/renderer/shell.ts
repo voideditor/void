@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
@@ -10,7 +9,7 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { agentBeingMade, startMaking } from "./making";
-import { askBox } from "./NewChat";
+import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
@@ -195,6 +194,7 @@ function locate(state: AppState, view: View) {
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
   const board = boardOf(view, project);
+  // Where the page is, for the sidebar: its board, or the project of the task (or chat) it shows.
   const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
@@ -431,16 +431,17 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** A project's + picks its board; + New and ⌘N use the current project or the first available one. */
-  const newTask = (requested?: string) => {
-    const projectId = requested ?? s.at?.projectId ?? s.listedProjects.at(0)?.id;
-    askBox("run", projectId);
-    // On its own board, + focuses the mounted box without resetting its worktree or attachments.
-    if (s.board?.kind === "project" && s.board.project.id === requested) return;
+  /** A project's board (none: All projects), its box making `kind`, focused, folded or out as it was (the user's call, Dec 17). */
+  const newTaskIn = (projectId: string | undefined, kind: Kind = "run") => {
+    askBox(kind, projectId);
+    // Keep the current board's worktree and attachments when focusing its own composer.
+    if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
   };
+  /** + New and ⌘N focus the session composer on the current board or the first available project. */
+  const newTask = () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id);
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
    * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
@@ -467,7 +468,8 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, pickThread, showBoard, newTask, goBack, goForward,
+    markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
+    newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
@@ -540,11 +542,10 @@ const settingsAt = (s: ShellState) => (link: SettingsLink) =>
 export function useShell(state: AppState) {
   const s = useShellState(state);
   const side = sideColumn(s);
-  const skills = useQuery({ queryKey: ["skills"], queryFn: api.skills, staleTime: Infinity }).data;
   const toSettings = settingsAt(s);
   // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
   useEffect(() => followLinksWith(toSettings, () => void readSettings()));
-  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings(), skills };
+  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings() };
 }
 
 export type Shell = ReturnType<typeof useShell>;

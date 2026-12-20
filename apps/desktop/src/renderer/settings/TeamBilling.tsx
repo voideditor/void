@@ -45,16 +45,24 @@ function Requests({ team }: { team: BillingTeam }) {
     });
     if (yes) review.mutate({ action: "approve", userId: person.userId, seats: team.seats });
   };
-  return team.requests.map((person, i) => (
-    <Setting key={person.userId} label={i === 0 ? "Join requests" : ""}>
-      <span className="setting-value share-person">
-        <Avatar name={person.name} />
-        <span className="share-name">{person.name}</span>
-      </span>
-      <button type="button" className="button ghost" disabled={review.isPending} onClick={() => review.mutate({ action: "decline", userId: person.userId, seats: team.seats })}>Decline</button>
-      <button type="button" className="button" disabled={review.isPending || team.status !== "active"} onClick={() => void approve(person)}>Approve</button>
+  if (!team.requests.length) return null;
+  // A list under its name, as Members is (the user's call, Dec 20: nothing floating).
+  return (
+    <Setting label="Join requests" className="list-setting share-requests">
+      <ul className="setting-list">
+        {team.requests.map((person) => (
+          <li key={person.userId} className="share-request">
+            <span className="share-person">
+              <Avatar name={person.name} />
+              <span className="share-name">{person.name}</span>
+            </span>
+            <button type="button" className="button ghost" disabled={review.isPending} onClick={() => review.mutate({ action: "decline", userId: person.userId, seats: team.seats })}>Decline</button>
+            <button type="button" className="button" disabled={review.isPending || team.status !== "active"} onClick={() => void approve(person)}>Approve</button>
+          </li>
+        ))}
+      </ul>
     </Setting>
-  ));
+  );
 }
 
 /** Owners alone. A browser visit never grants a seat or turns on sync locally. */
@@ -67,21 +75,15 @@ export function TeamBilling({ teamId, billing }: { teamId: string; billing: Retu
     onSettled: () => client.invalidateQueries({ queryKey: billingKey }),
   });
   if (!team || billing.isError) return (
-    <Setting label="Plan" className="setting-plan">
-      {!billing.isPending && (
-        <>
-          <span className="setting-value">Billing unavailable</span>
-          <button type="button" className="button" onClick={() => void billing.refetch()} disabled={billing.isFetching}>Retry</button>
-        </>
-      )}
+    <Setting label="Plan" className="setting-plan" value={billing.isPending ? undefined : "Billing unavailable"}>
+      {!billing.isPending && <button type="button" className="button" onClick={() => void billing.refetch()} disabled={billing.isFetching}>Retry</button>}
     </Setting>
   );
   const free = team.status === "free" || team.status === "checkout";
   const freePlan = team.trialEndsAt ? "Free trial" : "Free";
   return (
     <>
-      <Setting label="Plan" className="setting-plan">
-        <span className="setting-value">{free ? freePlan : "Team"}</span>
+      <Setting label="Plan" className="setting-plan" value={free ? freePlan : "Team"}>
         {team.status !== "manual" && (
           <button type="button" className="button" aria-busy={open.isPending} onClick={() => {
             if (!open.isPending) open.mutate(free ? "handoff" : "portal");

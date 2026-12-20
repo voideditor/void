@@ -227,6 +227,9 @@ async function launch(world, { width = 1280, height = 800, registryUrl = null, e
     timeout: 30000,
   });
   const page = await app.firstWindow();
+  // No file's picked from the computer: a chat's + (its input box's Add files or photos) opens no file dialog (a check that
+  // picks some listens for the chooser itself, setFiles).
+  page.on("filechooser", () => {});
   const errors = [];
   page.on("pageerror", (e) => errors.push(`[pageerror] ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`[error] ${m.text()}`));

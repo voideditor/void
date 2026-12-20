@@ -1,9 +1,9 @@
 // The chat's AI reads the team's shared tasks' chats with the user's own: list_chats (filtered by who, teams, project, status,
 // kind, branch, title, since, until, limit), search_chats (what was said and run), read_chat (paged, through a hit); never
-// another team's (the user's not in), never a deleted task, never the chat itself; no approvals. The system prompt has the team's part and, in a task in
-// a repository on GitHub, Check for overlap (Settings › Skills, as the user changed it), only while signed in to a team.
+// another team's (the user's not in), never a deleted task, never the chat itself; no approvals. The system prompt has the team's part while signed in
+// to a team; a task's own, Check for overlap always (internalPrompts.ts), its project the repository on GitHub, else its name.
 // Drives the built app, hidden, with --mock-ai and scratch data, against a stand-in for the cloud (e2e/fakes/cloud.js).
-// Usage: node e2e/team-chats.js [shots-dir]   (with one, the chat's team calls and the skill captured, light and dark)
+// Usage: node e2e/team-chats.js [shots-dir]   (with one, the chat's team calls captured, light and dark)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -346,27 +346,15 @@ const threads = () =>
   await reply.locator(".tool-group-head").scrollIntoViewIfNeeded();
   await shot("team-calls");
 
-  // ---- Settings › Skills: Check for overlap, as built in, to change; the System prompt there has the team's part
+  // ---- Settings › Internal prompts: its System prompt, signed in to a team, has the team's part, and Check for overlap
   await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Skills$/ }).click();
-  const overlap = page.locator('.page.settings .skill[data-skill="check-overlap"]');
-  await overlap.locator(".skill-trigger").click();
-  const editor = overlap.locator(".skill-editor");
-  await shot("skills-overlap");
-  check((await overlap.locator(".skill-name").textContent()) === "Check for overlap" && (await editor.inputValue()).startsWith("Before you first change anything for a task"), "Settings › Skills has Check for overlap, as built in", await editor.inputValue());
-  const shownPrompt = page.locator('.page.settings .skill[data-skill="system-prompt"]');
-  await shownPrompt.locator(".skill-trigger").click();
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Internal prompts$/ }).click();
+  const shownPrompt = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
+  await shownPrompt.locator(".internal-prompt-trigger").click();
   const ownPrompt = await shownPrompt.locator("textarea").inputValue();
-  check(ownPrompt.includes("list_chats, search_chats and read_chat read them with the user's own") && ownPrompt.includes("project <owner/repository>"), "and the System prompt there, signed in to a team, has the team's part", ownPrompt.slice(-700));
-  await editor.fill("Scan {repo} for a teammate on the same thing first.");
-  await overlap.locator(".skill-about").click();
-  await until(() => fs.existsSync(path.join(DATA, "skills", "check-overlap.md")), "the changed skill saved");
+  check(ownPrompt.includes("list_chats, search_chats and read_chat read them with the user's own") && ownPrompt.includes("project <project>"), "the System prompt in Settings › Internal prompts, signed in to a team, has the team's part and Check for overlap", ownPrompt.slice(-700));
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
-  await openOwn();
-  ({ reply } = await ask("/system"));
-  system = await reply.locator(".markdown").last().textContent();
-  check(system.includes("Scan acme/demo for a teammate on the same thing first.") && !system.includes("Before you first change anything"), "changed there, it's what agents get, with this repository", system.slice(-500));
 
   // ---- signed out (no cloud): neither the team's part nor its tools. What shows then is what's in no team (a task made in a
   // team stays the team's, out of sight): a new task, sent from the board.
@@ -381,7 +369,13 @@ const threads = () =>
   // Shown whole, as ask's is.
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
   system = await page.locator(".reply").last().locator(".markdown").last().textContent();
-  check(!system.includes("read them with the user's own") && !system.includes("Scan acme/demo"), "not in a team: nothing of the team in the system prompt", system.slice(-500));
+  // Check for overlap all the same, in a team or not (the user's call, Dec 19: "check for overlap should just go in the
+  // system prompt always, dont multiplex if user is in a team or not").
+  check(
+    !system.includes("read them with the user's own") && system.includes("list_chats with who others, kind task and project acme/demo"),
+    "not in a team: no team's part in the system prompt, but Check for overlap all the same",
+    system.slice(-900),
+  );
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

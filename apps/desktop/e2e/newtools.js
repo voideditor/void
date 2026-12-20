@@ -246,7 +246,7 @@ const server = http.createServer((req, res) => {
   };
 
   // ---- AGENTS.md and CLAUDE.md: the model is told to follow them (the system prompt isn't shown atop the chat: it's in
-  // Settings › Skills)
+  // Settings › Internal prompts)
   await open("feature", "Read the docs");
   await drawn(A);
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop the chat, no instructions or system prompt");

@@ -27,6 +27,15 @@ export const replies = new Map<string, Reply>();
 /** A parent can stop a child's turn. All other Stop actions come from the user. */
 export const stopping = new Map<string, StopBy>();
 
+/** Abort a running reply and let it finish saving before an edit can rewind the chat. */
+export async function stopGoing(threadId: string, reply: Going | undefined, keepSteers: boolean): Promise<void> {
+  if (!reply) return;
+  reply.stopped = true;
+  reply.keepSteers = keepSteers;
+  reply.controller.abort();
+  for (let waited = 0; replies.get(threadId) === reply && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+}
+
 /** Save the stop before publishing an idle chat. A later reply can then clear it without racing the old turn's reports. */
 export function saveStop(store: Store, id: string) {
   const stopped = { at: Date.now(), by: stopping.get(id) ?? "you" };

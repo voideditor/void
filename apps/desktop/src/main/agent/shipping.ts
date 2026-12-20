@@ -1,8 +1,8 @@
 import { z } from "zod";
-import type { GitAsk, GitPermissions, GitStep, Proposal, SkillId } from "../../shared/types";
+import { internalPrompt, type InternalPromptId } from "../../shared/internalPrompts";
+import type { GitAsk, GitPermissions, GitStep, Proposal } from "../../shared/types";
 import { branchPullRequests, pullRequestChecks } from "../github";
 import { gitPermissions } from "../gitPermissions";
-import { skillText } from "../skills";
 import { defaultBranchOf } from "../status";
 import type { Store } from "../store";
 import { COMMIT, commitPush, pushCommand, quote, type CommitPush } from "./commitPush";
@@ -32,8 +32,8 @@ function leaves(p: GitPermissions): Record<GitStep, Leave> {
   return { commit: leave(p.commits, p.commit), push: leave(p.commits, p.push), create_pr: leave(prs, p.create), merge_pr: leave(prs, p.merge) };
 }
 
-/** What the AI follows to take each step (Settings › Skills, the user's to change). */
-const SKILLS: Record<Exclude<GitStep, "commit">, SkillId> = { push: "push", create_pr: "create-pr", merge_pr: "merge-pr" };
+/** What the AI follows to take each step: its internal prompt (internalPrompts.ts), the app's own. */
+const HOW: Record<Exclude<GitStep, "commit">, InternalPromptId> = { push: "push", create_pr: "create-pr", merge_pr: "merge-pr" };
 
 const NOT_NOW = "The user said not now: don't take this step, or propose it again, unless they ask or the work changes.";
 const AFTER: Record<GitStep, string> = {
@@ -66,7 +66,7 @@ async function propose(ctx: ToolContext & { lead: TaskLead }, toolCallId: string
     return { approved: false, note: "Call propose_commit first, then propose_push. Each step has its own permission." };
   }
   const commit = card.commit ? await commitPush(ctx.lead.task, card.commit, card.push) : null;
-  const how = step === "commit" ? "Commit only the files shown. Leave other staged work alone." : await skillText(SKILLS[step]);
+  const how = step === "commit" ? "Commit only the files shown. Leave other staged work alone." : internalPrompt(HOW[step]);
   const automatic = left[step] === "yes";
   yeses.delete(ctx.threadId);
   if (!automatic) {

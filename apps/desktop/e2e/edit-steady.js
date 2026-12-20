@@ -1,6 +1,6 @@
-// Editing a message moves nothing (docs/design.md, Editing a message): its pencil clicked, the message is its edit box in
+// Editing a message keeps its row height (docs/design.md, Editing a message): the message becomes its edit box in
 // place, its files, its name and its words just where they were in it. The bubble extends into the space used by Copy
-// and Edit, with Cancel and Send inside at the right. In Spec view the status remains beside the bubble.
+// and Edit and widens only if needed for Cancel and Send. In Spec view the status remains beside the bubble.
 // The box grows with the draft up to its usual limit, then wraps, and never shrinks below its original width;
 // Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first message (its name over two lines), a
 // one-line message, one with two files, one of three lines with a file, and a long one over two lines (its words wrapped just
@@ -140,6 +140,7 @@ const CASES = [
           next: next ? r(next.top - base) : null,
           buttons: buttons.map((x) => x.textContent),
           buttonsAt: buttons.length && r(b.right - buttons.at(-1).getBoundingClientRect().right),
+          controls: buttons.length && r(buttons.at(-1).getBoundingClientRect().right - buttons[0].getBoundingClientRect().left + 28),
           others: holder.querySelectorAll(".message-edit, .message-copy").length,
           state: mark ? getComputedStyle(mark).visibility : null,
           statusY: status && r(status.top + status.height / 2 - b.top),
@@ -150,8 +151,8 @@ const CASES = [
   /** Compare the full row, including the space below the bubble that the editor takes over. */
   const steady = (a, b) => {
     const keep = ({ box, below, words, title, files, cards, next, statusY }) =>
-      ({ box: { ...box, height: box.height + below }, words, title, files, cards, next, statusY });
-    return a.below === 28 && b.below === 0 && same(keep(a), keep(b));
+      ({ top: box.top, right: box.right, height: box.height + below, words, title, files, cards, next, statusY });
+    return a.below === 28 && b.below === 0 && Math.abs(b.box.width - Math.max(a.box.width, b.controls)) <= 0.5 && same(keep(a), keep(b));
   };
   const lineHeight = (words, spec) =>
     page.evaluate(
@@ -211,10 +212,11 @@ const CASES = [
         );
         await field.fill(original);
       }
-      // A line typed at its end: the box a line taller, nothing atop its words moved.
+      // A line typed at its end, shorter than its first (a bubble's as wide as its words, so a longer one widens it): the box a
+      // line taller, nothing atop its words moved.
       const line = await lineHeight(c.words, spec);
       await page.keyboard.press("Shift+Enter");
-      await page.keyboard.type("one more");
+      await page.keyboard.type("ok");
       await sleep(100);
       const grown = await measure(c.words, spec);
       const atop = (a, b) => same(a.words, b.words) && same(a.files, b.files) && same(a.title, b.title) && a.below === b.below;
@@ -234,8 +236,8 @@ const CASES = [
       await field.fill(c.words);
       const shorter = await measure(c.words, spec);
       check(
-        !!shorter && shorter.box.width === before.box.width && shorter.box.right === before.box.right,
-        `${what}: a shorter draft returns to the original width`,
+        !!shorter && shorter.box.width === editing.box.width && shorter.box.right === before.box.right,
+        `${what}: a shorter draft returns to the initial edit width`,
         { before: before.box, shorter: shorter?.box },
       );
       // Left by Escape or by Cancel, in turn.

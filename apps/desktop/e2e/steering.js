@@ -74,6 +74,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
+  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible(), "the thinking cube sits directly below the active plan");
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();

@@ -10,7 +10,7 @@ import { IncomingMessage, messageAuthor } from "./ChatMessage";
 import { Markdown } from "./Markdown";
 import { MessageSender } from "./MessageText";
 import { Tip } from "./Tip";
-import { inputOf, isTodo, PlanSteps, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { inputOf, PlanSteps, type OnAnswer, type Part, type Reply } from "./ToolCall";
 import { UserBubble } from "./UserBubble";
 import { Widget } from "./Widget";
 import "./SpecView.css";
@@ -36,6 +36,8 @@ interface SpecViewProps {
   messages: UIMessage[];
   replying: boolean;
   requests: UserRequest[];
+  /** The same checklist as in this chat's transcript. */
+  plan?: Part | null;
   waiting?: boolean;
   onAnswer: OnAnswer;
   /** A message about an item: an answer to what the agent asked about it. */
@@ -51,7 +53,7 @@ interface SpecViewProps {
  * under it (what the agent put to them about it, and what they said back), and what it asks about it (Asks); then what it asks
  * that names no message.
  */
-export function SpecView({ thread, messages, replying, requests, waiting = false, onAnswer, onSend, readOnly = false, working = nobody }: SpecViewProps) {
+export function SpecView({ thread, messages, replying, requests, plan, waiting = false, onAnswer, onSend, readOnly = false, working = nobody }: SpecViewProps) {
   // The reply going, or one just ended until the chat as saved has it: else what it did would drop out of the items for a moment.
   const last = messages.at(-1);
   const live = last?.role === "assistant" ? last : null;
@@ -76,7 +78,6 @@ export function SpecView({ thread, messages, replying, requests, waiting = false
   // After the last message: what names none, and what a chat's last reply ended waiting for (the input box answers it), unless
   // an item has it (an earlier version's, with no number).
   const after = readOnly ? [] : [...rest.map((request) => requestAsk(request, calls.get(request.id), onAnswer)), ...waitingAsk(log, replying, items)];
-  const plan = replying && !readOnly ? live?.parts.filter(isToolUIPart).reverse().find(isTodo) : undefined;
   return (
     <div className="spec-view">
       {items.map((item) => (

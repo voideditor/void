@@ -26,7 +26,6 @@ export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input
 export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
 // Keep bookkeeping in the log for the spec and board. A tell_user call shows only its message.
 const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "tell_user"]);
-export const showsToolCall = (part: Part) => !QUIET_TOOLS.has(getToolName(part));
 
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
 const pick = (i: Input, keys: string) => str(keys.split(" ").map((key) => i[key]).find((value) => value !== undefined && value !== null));
@@ -88,9 +87,11 @@ const waitedFor = (i: Input) => {
   return isString(i.gone) ? `"${clip(i.gone)}" to go` : `${typeof i.seconds === "number" ? i.seconds : 1} s`;
 };
 const filesOf = (i: Input) => (Array.isArray(i.files) ? i.files.map(str) : []);
-const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord).map((t) => ({ content: str(t.content), status: str(t.status) }));
+const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord)
+  .map((t) => ({ content: str(t.content), status: str(t.status) })).filter((t) => t.content.trim());
 const plan: Describe = (i) => {
   const todos = todosOf(i);
+  if (!todos.length) return step(ListTodo, "Update", "the plan");
   return named(ListTodo, `Plan · ${todos.filter((t) => t.status === "completed").length} of ${todos.length} done`);
 };
 const questions: Describe = (i) => {
@@ -230,6 +231,12 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
+
+export function showsToolCall(part: Part): boolean {
+  // Don't show a partial checklist, even inline: the agent may still fail to write it.
+  if (isTodo(part)) return part.state === "output-available" && todosOf(inputOf(part)).length > 0;
+  return !QUIET_TOOLS.has(getToolName(part));
+}
 
 const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 

@@ -128,9 +128,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
           {(!specTask || transcript !== undefined) && (
             <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}>
               <ChatLog thread={thread} messages={messages} onRun={run} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
-                <ChatStatus replying={replying && !spec} asks={asks} />
-                {!spec && pendingMessages}
-                <ChatPlan part={plan} waiting={asks.waiting} />
+                <ChatStatus replying={replying && !spec} asks={asks} plan={plan} pending={!spec && pendingMessages} />
                 {!spec && activity}
               </ChatLog>
               {steers}
@@ -138,7 +136,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
           )}
           {specTask && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
-              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} waiting={asks.waiting} onAnswer={onAnswer} onSend={reply} working={working} />
+              <SpecView thread={thread} messages={messages} replying={replying} requests={requests} plan={plan} waiting={asks.waiting} onAnswer={onAnswer} onSend={reply} working={working} />
               {spec && pendingMessages}
               {spec && activity}
             </ChatPane>
@@ -209,12 +207,14 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
   }, [items, requests, calls, onAnswer, reply, log, replying]);
 }
 
-function ChatStatus({ replying, asks }: { replying: boolean; asks: ReturnType<typeof useChatAsks> }) {
-  if (!asks.waiting) return replying && <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>;
+function ChatStatus({ replying, asks, plan, pending }: { replying: boolean; asks: ReturnType<typeof useChatAsks>; plan: Part | null; pending: ReactNode }) {
   return (
     <>
       {asks.questions.length > 0 && <Asks asks={asks.questions} />}
       {asks.actions.length > 0 && <Asks asks={asks.actions} />}
+      {pending}
+      <ChatPlan part={plan} waiting={asks.waiting} />
+      {replying && !asks.waiting && <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>}
     </>
   );
 }
@@ -264,22 +264,24 @@ export function ChatPane({ scroll, chat = null, worktree, onOpenFile, hidden, ch
   );
 }
 
-const withTodos = new WeakMap<UIMessage, boolean>();
+const plans = new WeakMap<UIMessage, Part | null>();
 /** Read once a message: a chat's messages stay the same objects as it grows. */
-function hasTodo(m: UIMessage): boolean {
-  const has = withTodos.get(m) ?? (m.role === "assistant" && m.parts.some((part) => isToolUIPart(part) && isTodo(part)));
-  withTodos.set(m, has);
-  return has;
+function planOf(m: UIMessage): Part | null {
+  if (m.role !== "assistant") return null;
+  const cached = plans.get(m);
+  if (cached !== undefined) return cached;
+  let plan: Part | null = null;
+  for (const part of m.parts) if (isToolUIPart(part) && isTodo(part) && showsToolCall(part)) plan = part;
+  plans.set(m, plan);
+  return plan;
 }
 
-/** Show the latest exchange's checklist at the end of the conversation. */
+/** Only a new checklist replaces the current one, not another message, steer or turn. */
 export function latestPlan(messages: UIMessage[]): Part | null {
-  for (const m of [...messages].reverse()) {
-    if (m.role === "user") return null;
-    for (const part of [...m.parts].reverse()) {
-      if (part.type === "steering-message") return null;
-      if (isToolUIPart(part) && isTodo(part)) return part;
-    }
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    const plan = m && planOf(m);
+    if (plan) return plan;
   }
   return null;
 }
@@ -323,7 +325,7 @@ export function MessageList({ messages, incoming, saved, children, planId = null
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={m.role === "user" ? shown[i - 1] : undefined}
-      planId={hasTodo(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} {...props} />
   ));
   return saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{children}</Fragment>) : rows;
 }

@@ -650,7 +650,9 @@ A group of calls scrolls past 360px or half the window height, whichever comes f
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
-Its checklist scrolls internally above 168px. Earlier plans stay folded in the replies that created them.
+It stays there across messages and replies, even when complete, until the agent successfully writes a new checklist.
+Folding it by hand keeps it folded. Chat's thinking cube appears below the plan. Spec shows the same plan's steps
+without a toggle. The checklist scrolls internally above 168px. Earlier plans stay folded in the replies that created them.
 
 While waiting for a response, an active plan step shows a steady orange `ActivityDot` in the spinner's place.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows

@@ -10,7 +10,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Void",
-  icons: { icon: { url: "/brand/void-icon-64.png", type: "image/png", sizes: "64x64" } },
+  icons: { icon: { url: "/brand/void-cube-64.png", type: "image/png", sizes: "64x64" } },
   description: "Void is an experimental AI coding tool.",
 };
 

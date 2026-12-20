@@ -572,7 +572,8 @@ copy is its row alone, with how many go (a Count where its title's in from). Esc
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the icon's; the user's call, Dec 19: "priority should definitely live in the menu
 not be a button"), no Status (its row's own button: the user's call, Dec 19), Repeats (only for a task with a schedule),
 Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
-back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet), Merge
+back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet, nor on
+a Repeats one, whose row never shows it: the user's call, Dec 20), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
 worktree has Priority, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete…. Every row of yours has Delete… (the user's call, Dec 19: "u should always have the ability to delete a
@@ -592,7 +593,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 Group headings show a caret without a state icon. `StateIcon` uses the same 14px icons on rows and in menus.
 Done uses `CircleCheck` in `--added`. In progress is a gray dot alone (`--dot`, 8 across, `--muted`; no ring: the user's
 call, Dec 19, "the icon for in progress should be a gray dot not with the circle around it"), in the Status picker and on
-a row's status button. Repeats uses `RepeatsIcon` (a media player's repeat: two arrows round a rounded rectangle, solid heads, the gallery's 22: the user's pick, Dec 20; `RotateCw` till then) with a dot, 4 across inside it and Canceled uses `CircleX`. These icons use `--muted`.
+a row's status button. Repeats uses `RepeatsIcon` (a media player's repeat: two arrows round a rounded rectangle, solid heads, the gallery's 22: the user's pick, Dec 20; `RotateCw` till then), its arrows alone, no dot in them (the user's call, Dec 20: "the repeats shouldnt have a dot in it"), and Canceled uses `CircleX`. These icons use `--muted`.
 In progress rows use `ActivityDot` (8px). A working agent shows gray static, still when reduced motion is on.
 A question, approval or plan that needs a response shows `--busy`. A completed task the user has yet to see
 shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show only working and
@@ -1324,7 +1325,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   now. New skill, an Add's row under them, makes one (new-skill), opened; Open skills folder, at the section's title's right
   (as Closed chats' Delete all), opens their synced folder. Read again as the
   section's shown and as the app's come back to, so a teammate's change shows. A project not on the team's list (or
-  signed out) has none: a line saying skills are the team's.
+  signed out) has none: None, greyed, as Environment variables' with none (a line saying skills are the team's till the
+  user's call, Dec 20: "a bit wordy").
   On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
   A remote project without access to its team’s GitHub settings shows all six rows disabled.
   Local projects outside a team keep their GitHub instructions locally. **Merge into** is always local and can be

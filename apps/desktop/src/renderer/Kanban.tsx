@@ -192,6 +192,9 @@ function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: Menu
  * its chats as if never shown); while it's unread, Mark as read. None on one with nothing finished yet.
  */
 export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
+  // None on a Repeats one: its row never shows it (its icon alone, no dot: the user's call, Dec 20: "you shouldnt be able to
+  // mark a repeats as read/unread right in menu since it doesnt show it").
+  if (row.repeats) return [];
   const chats = taskChats(state, row.chat);
   if (!chats.some((t) => t.finishedAt)) return [];
   if (row.unread) return [{ label: "Mark as read", key: "u", run: () => markRead(row.chat.id) }];

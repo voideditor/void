@@ -70,8 +70,6 @@ const ICONS: Record<Exclude<BoardState, "in_progress">, LucideIcon> = {
   canceled: CircleX,
   bots: BotIcon,
 };
-/** Those with a dot in them: Recurring's cycle. */
-const DOTTED: ReadonlySet<BoardState> = new Set(["recurring"]);
 
 /**
  * A board state's icon: on a row where its status goes (a task's not in progress: its group's; a bot's, Bots'), as the
@@ -92,7 +90,8 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
   return (
     <span className="state-icon" data-state={state} role="img" aria-label={label}>
       <Icon size={14} />
-      {activity ? <ActivityDot activity={activity} /> : DOTTED.has(state) && <span className="state-icon-dot" />}
+      {/* Repeats' arrows alone, no dot in them (the user's call, Dec 20: "the repeats shouldnt have a dot in it"). */}
+      {activity && <ActivityDot activity={activity} />}
     </span>
   );
 }

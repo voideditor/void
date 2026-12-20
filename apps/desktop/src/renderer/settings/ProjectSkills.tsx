@@ -133,10 +133,14 @@ function SkillList({ scope }: { scope: MemoryScope }) {
  * memories"), every member's to read and change. A project not on the team's list has none.
  */
 export function ProjectSkills({ scope }: { scope: MemoryScope | null }) {
+  // None, greyed, as Environment variables' with none: skills are the team's, kept only for projects on its list with a GitHub
+  // repository, so this one can't have any (the user's call, Dec 20: the line saying so was "a bit wordy").
   if (!scope) {
     return (
       <div className="settings-card">
-        <p className="empty">Skills are your team’s, kept for projects on its list with a GitHub repository.</p>
+        <div className="setting" aria-disabled="true">
+          <span className="setting-value">None</span>
+        </div>
       </div>
     );
   }

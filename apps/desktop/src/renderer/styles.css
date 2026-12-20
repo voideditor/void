@@ -978,20 +978,6 @@ svg {
   color: var(--added);
 }
 
-/* In progress's and Recurring's: a dot in their ring, 6 across, their color. */
-.state-icon-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: currentColor;
-}
-
-/* Repeats' arrows round a rectangle have less room inside than a ring: its dot 4 across, clear of its lines. */
-.state-icon[data-state="recurring"] .state-icon-dot {
-  width: 4px;
-  height: 4px;
-}
-
 /* In progress's own icon: a gray dot alone, a row's dot's size (--dot, 8), no ring (the user's call, Dec 19). */
 .state-icon-progress {
   width: var(--dot);

@@ -282,12 +282,11 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- a reply that runs out of steps (6 here): Resume in Chat view, which goes on with it to its end
   await ask(Array.from({ length: 9 }, () => view("README.md")).join("\n"), 60000);
   const cut = saved().messages.at(-1);
-  const resume = chatPane.locator('.messages-inner > [data-kind="resume"]');
+  const resume = page.locator(`.thread[data-chat="${CHAT}"] .thread-composer .send[aria-label="Resume"]`);
   const offered = await until(() => resume.count(), 5000);
   const line = await chatPane.locator(".ran-out .tool-call-title").innerText().catch(() => null);
-  check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps offers Resume in the conversation", { ranOut: cut.ranOut, finished: cut.finished, line });
-  check(await resume.evaluate((button) => getComputedStyle(button).position === "static" && !button.nextElementSibling),
-    "Resume is the final item in the scrolling conversation");
+  check(cut.ranOut === true && !cut.finished && !!offered && line === "Ran out of steps", "a reply out of steps offers Resume in the composer", { ranOut: cut.ranOut, finished: cut.finished, line });
+  check(await chatPane.locator(".ran-out .lucide-circle-pause").count() === 1, "the step limit retains its pause icon");
   await resume.click();
   const done = await until(async () => {
     const last = saved().messages.at(-1);

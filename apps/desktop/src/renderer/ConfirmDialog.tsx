@@ -34,10 +34,6 @@ const ChooseContext = createContext<Choose>(async () => null);
 export const useConfirm = () => useContext(ConfirmContext);
 export const useChoose = () => useContext(ChooseContext);
 
-// The browser, a view of its own drawn over the app, hides while it's open, or it would hide the dialog.
-const ConfirmingContext = createContext(false);
-export const useConfirming = () => useContext(ConfirmingContext);
-
 /** Its action as a menu of its choices, at the dialog's right, the menu lined up with it: pointed at or clicked, it opens. */
 function ChoicesAction({ question, onPick }: { question: Confirmation; onPick: (value: string) => void }) {
   const [open, setOpen] = useState(false);
@@ -132,9 +128,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const cancel = () => answer(false);
   return (
     <ConfirmContext.Provider value={confirm}>
-      <ChooseContext.Provider value={choose}>
-        <ConfirmingContext.Provider value={question !== null}>{children}</ConfirmingContext.Provider>
-      </ChooseContext.Provider>
+      <ChooseContext.Provider value={choose}>{children}</ChooseContext.Provider>
       <AlertDialog.Root open={question !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" onClick={question?.cancelOnBackdrop ? cancel : undefined} />

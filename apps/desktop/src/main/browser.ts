@@ -210,6 +210,10 @@ export async function browserHandlers(dir: string) {
     },
     browserOpen: (owner) => openTab(owner).id,
     browserClose: closeTab,
+    browserFrame: async (id) => {
+      const image = await tabs.get(id)?.view.webContents.capturePage();
+      return !image || image.isEmpty() ? null : `data:image/jpeg;base64,${image.toJPEG(95).toString("base64")}`;
+    },
     browserBounds: (id, r) => {
       if (r && r.width > 0 && r.height > 0 && tabs.has(id)) {
         // The box is in the page's pixels, the window's only at 100%: zoomed (⌘+, ⌘-), they're that many times as big.

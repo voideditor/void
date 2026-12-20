@@ -181,7 +181,7 @@ export interface Message {
 
 /**
  * Input waiting for the current reply (docs/design.md, Steering a reply). Agents take messages in order when they can
- * accept them. Any left at the end go together into a follow-up. Only human messages appear in the queue.
+ * accept them. Any left at the end go together into a follow-up. Only messages from people get an immediate preview.
  */
 export interface Steer {
   id: string;

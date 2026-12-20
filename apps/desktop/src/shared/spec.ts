@@ -100,17 +100,21 @@ export function weave<M extends { id: string }>(arrived: M[], parts: Parts): ({ 
   const waiting = new Map(arrived.map((m) => [m.id, m]));
   const out: ({ user: M } | { parts: Parts })[] = [];
   let run: Parts = [];
+  const flush = () => {
+    // An SDK step can start and end without output. Its marker alone doesn't answer a steer.
+    if (run.some((part) => part.type !== "step-start")) out.push({ parts: run });
+    run = [];
+  };
   for (const part of parts) {
     const user = part.type === "steering-message" ? waiting.get(part.id) : undefined;
     if (!user) {
       if (part.type !== "steering-message") run.push(part);
       continue;
     }
-    if (run.length > 0) out.push({ parts: run });
-    run = [];
+    flush();
     out.push({ user });
     waiting.delete(user.id);
   }
-  if (run.length > 0) out.push({ parts: run });
+  flush();
   return [...out, ...[...waiting.values()].map((user) => ({ user }))];
 }

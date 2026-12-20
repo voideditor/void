@@ -31,13 +31,14 @@
   --on-danger: #ffffff;
   --warning: var(--bot-yellow);
   --busy: #ea7a0c;
+  --running: var(--faint);
   --added: #1a7f37;
   --removed: #cf222e;
   --tooltip: #262422;
   --on-tooltip: #f4f2ee;
   --scrollbar: rgb(0 0 0 / 0.16);
   --scrollbar-hover: rgb(0 0 0 / 0.3);
-  /* GitHub's colors for open, merged and closed pull requests, and the Resume button. */
+  /* GitHub's colors for open, merged and closed pull requests. */
   --pr-open: #1a7f37;
   --pr-merged: #8250df;
   --pr-closed: #cf222e;
@@ -154,6 +155,7 @@
     --danger: #f97066;
     --on-danger: #2b0b08;
     --busy: #f59a3c;
+    --running: var(--text);
     --added: #3fb950;
     --removed: #f85149;
     --tooltip: #3a3835;

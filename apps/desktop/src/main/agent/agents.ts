@@ -8,6 +8,7 @@ import { isBackgroundWorktree } from "../backgroundWorktrees";
 import { exec } from "../children";
 import * as data from "../data";
 import { previewsOf } from "../previews";
+import { stopping } from "../replies";
 import { pendingRequests } from "../requests";
 import type { Store } from "../store";
 import { clip, stopCommandsOf, stopTasksOf } from "../tasks";
@@ -26,7 +27,6 @@ import { line, reportAll, reportBlocker, reportsHeld } from "./reports";
 const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
 /** Who's stopping a chat's turn, said as it's stopped (its parent: stop_agent, kill_agent, a wait given up); none said, you. */
-const stopping = new Map<string, StopBy>();
 export const stoppedBy = (id: string, by: StopBy): void => void stopping.set(id, by);
 
 /** A background agent its parent's turn waits on (start_background_agent's wait): what hears its report as its turn ends. */
@@ -305,18 +305,17 @@ async function stoppedTurn(chat: Thread, parent: string, o: { by: StopBy; at: nu
 
 /**
  * A chat's reply ended (main.ts): the reports held for it as it replied (agent/reports.ts), and its children's, if none goes on;
- * then, a background agent's, its commands stop with its turn; stopped, it's marked so, and by whom; a turn its parent began,
+ * then, a background agent's, its commands stop with its turn; a turn its parent began,
  * its report or line.
  */
 export async function agentTurnEnded(threadId: string, outcome: ReplyOutcome): Promise<void> {
   const at = Date.now();
-  await reportsHeld(threadId, outcome);
   const by = stopping.get(threadId) ?? "you";
   stopping.delete(threadId);
+  await reportsHeld(threadId, outcome);
   const store = data.store;
   const chat = await store.thread(threadId);
   if (!chat) return;
-  if (outcome === "stopped") await store.update(threadId, (t) => void (t.stopped = { at, by }));
   // Its children's reports, held while it was busy, if none of them goes on (stopped, they wake nothing).
   await sendBatch(store, threadId);
   if (chat.role === "background" && !isBusy(threadId)) stopCommandsOf(threadId);
@@ -411,7 +410,7 @@ function itemOf(chat: Thread): WorkItem {
   const ended = busy ? null : (chat.messages.at(-1)?.createdAt ?? chat.updatedAt);
   let exitCode: number | null = null;
   if (!busy) exitCode = replyFailed(chat.id) || chat.stopped ? 1 : 0;
-  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped };
+  return { id: chat.id, kind: "agent", title: chat.title, toolCallId: chat.startCall ?? chat.id, background: !chat.waited, startedAt: chat.createdAt, endedAt: ended, exitCode, stopped: !busy && !!chat.stopped, interrupted: !busy && chat.stopped?.by === "quit" };
 }
 
 /** Each chat's background agents, as its Background tab lists them (AppState.work, beside its commands). */

@@ -199,11 +199,10 @@
   border-left-color: color-mix(in srgb, currentColor 24%, transparent);
 }
 
-/* Pointed at, a button in its own color (Resume, the update button too) has a film of its words' color
+/* Pointed at, a button in its own color has a film of its words' color
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.pr-suggestion:hover:not(:disabled),
 .update-button:hover:not(:disabled) {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
@@ -1322,13 +1321,15 @@
   position: fixed;
   /* Under the title bar and the tab bar under it. */
   top: calc(var(--title-bar) + 1px + var(--bar) + 1px + 8px);
-  right: 16px;
+  /* A native browser page draws above the window. Keep the stack on the chat side of its edge. */
+  right: calc(anchor(--browser-page left, 0px) + 16px);
+  left: 16px;
   z-index: 70;
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
-  width: min(320px, calc(100vw - 32px));
-  margin: 0;
+  max-width: 320px;
+  margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
   pointer-events: auto;
@@ -1359,7 +1360,7 @@
 @keyframes error-popup-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(16px);
   }
 }
 

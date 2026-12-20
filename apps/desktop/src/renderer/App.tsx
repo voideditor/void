@@ -7,13 +7,11 @@ import { isSpecTask } from "../shared/newChat";
 import { ownsSession, type AppState, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
+import { ImageViewer, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
-import { useConfirming } from "./ConfirmDialog";
-import { useConnectingGitHub } from "./ConnectGitHub";
+import { agentsAtWork, agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
@@ -304,10 +302,6 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
 }
 
 function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
-  const asking = useConfirming();
-  const connecting = useConnectingGitHub();
-  const viewingImage = useImageViewerOpen();
-  const projectSettingsOpen = shell.projectSettingsFor && shell.state.projects.some((p) => p.id === shell.projectSettingsFor);
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
   const canChat = !!thread && thread.worktreePath !== null && !thread.making;
@@ -316,12 +310,10 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
       <Separator className="split-handle" />
       <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="220px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
-          {/* The page is a native view drawn over the app: it hides while a dialog's open. */}
           <SidePanel
             panes={shell.panes}
             toggles={toggles}
             at={columnOf(shell, actions)}
-            browserVisible={!shell.settingsOpen && !projectSettingsOpen && !shell.inviting && !viewingImage && !asking && !connecting}
             chats={shell.sideChats}
             coming={!!thread?.making && shell.state.projects.some((p) => p.id === thread.projectId && !!p.path)}
             canChat={canChat}
@@ -345,7 +337,7 @@ function TaskTabs({ shell, actions }: PageProps) {
   return (
     <MainTabs
       manager={!!chat || !agentThread}
-      asking={shell.state.teammateRequests.some((request) => request.chatId === chat?.id)}
+      attention={tabAttention(shell.state, chat)}
       mode={tab}
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.

@@ -1,6 +1,6 @@
 // A reply's start and end, every frame (lib/frames.js's atoms), as a spec's message, "hi", is sent and answered: in Spec view,
 // the frame its message shows its reply's going (its mark turning), never a frame of it paused, Resume
-// over the input box or Thinking; and from the frame the reply's over, everything's as it stays: its mark done
+// in the input box or Thinking; and from the frame the reply's over, everything's as it stays: its mark done
 // (the agent ended its turn, and with it what it left open), Send, its task's row in the sidebar beside it at
 // work no more, nothing between (a reply ends here before the app has it saved and over: the chat waits for the app's word).
 // In Chat view, Thinking when it starts, then from the frame its last words are drawn, the next is as it stays, its reply where it was
@@ -22,7 +22,7 @@ const TURNING = /^I\|[^|]*\|[^|;]*lucide-loader-circle[^|;]*spec-mark/;
 const PAUSED = /^I\|[^|]*\|[^|;]*lucide-circle-pause[^|;]*spec-mark/;
 const DONE = /^I\|[^|]*\|[^|;]*lucide-check spec-mark done/;
 const WORKING = /^T\|[^|]*\|[^|]*;Thinking;/;
-const RESUME = /^T\|[^|]*\|[^|]*;Resume;/;
+const RESUME = /^I\|[^|]*\|[^|;]*lucide-circle-play/;
 const STOP = /^I\|[^|]*\|lucide lucide-square;/;
 const has = (atoms, re) => [...atoms.keys()].some((a) => re.test(a));
 const many = (atoms, re) => [...atoms].reduce((n, [a, k]) => n + (re.test(a) ? k : 0), 0);

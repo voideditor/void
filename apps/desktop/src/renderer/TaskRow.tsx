@@ -15,7 +15,7 @@ import { readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPerson, RowShare } from "./RowPeople";
-import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
+import { ActivityDot, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
@@ -26,12 +26,12 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
 
 /**
- * A local task opens its main chat unless a chat needs attention (`attentionId`). A remote task opens the shared view.
+ * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
  * `status` is the live activity. `rowState` determines its status icon. `shared` null: a task never shared.
  * Only local tasks track unread replies. `history`: its pushes and pull requests, newest first.
  */
 export type Row = { key: string; title: string; rowState: TaskRowState; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; history: RowEvent[] } & (
-  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined; unread: boolean }
+  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined; unread: boolean }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -158,6 +158,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
+  if (row.kind === "local" && row.interruptedId && !row.attentionId) return <InterruptedIcon />;
   if (row.rowState === "in_progress" || (row.kind === "local" && row.attentionId)) return <ActivityDot activity={activityOf(row)} />;
   const iconOnly = row.rowState === "done" || row.rowState === "canceled";
   return <StateIcon state={row.rowState} activity={iconOnly ? null : activityOf(row)} />;

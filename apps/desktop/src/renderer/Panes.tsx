@@ -41,8 +41,6 @@ interface SidePanelProps {
   panes: Panes;
   /** The column's folder (the shown chat's: its changes, CI and terminal are its), project, chat and actions (columnOf). */
   at: Column;
-  /** False while a dialog covers the app: the browser's page is drawn over it. */
-  browserVisible: boolean;
   /** The header's buttons, at the right of the column's tabs. */
   toggles: ReactNode;
   /** Its side chats, oldest first (Side Chat 1, Side Chat 2…); and whether there can be another (beside a chat with a worktree). */
@@ -95,13 +93,13 @@ function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProp
   );
 }
 
-function SideBody({ tab, at: { column, cwd, projectId, actions, owner }, browserVisible, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
+function SideBody({ tab, at: { column, cwd, projectId, actions, owner }, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
     case "terminal":
       return cwd !== null && <TerminalView key={cwd} cwd={cwd} />;
     case "browser":
-      return <SideBrowser key={tab.id} id={tab.id} visible={browserVisible} />;
+      return <SideBrowser key={tab.id} id={tab.id} />;
     case "chat":
       return chat(tab.id);
     case "new":
@@ -157,9 +155,9 @@ export function KeptTabViews({ kept: { kept, boxes, shown, tabOf }, at }: { kept
 }
 
 /** A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). */
-function SideBrowser({ id, visible }: { id: string; visible: boolean }) {
+function SideBrowser({ id }: { id: string }) {
   const dragging = useDragging();
-  return <BrowserView id={id} visible={visible && !dragging} />;
+  return <BrowserView id={id} visible={!dragging} />;
 }
 
 /** A choice of the New tab's: a large list item, its icon and name; what it shows read as the pointer (or the focus) comes to it. */

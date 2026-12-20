@@ -77,6 +77,18 @@ test("quit before the first words keeps the prompt without an empty reply", asyn
   assert.equal(saved.stopped.by, "quit");
 });
 
+test("another instance cannot take over a live draft", async () => {
+  const { store, thread, file, restart } = await fixture();
+  const draft = new ReplyDraft(store, thread);
+  draft.update({ id: "a", parts: [words("Still writing")] }, false);
+  await draft.flush();
+  const snapshot = JSON.parse(await fs.readFile(file, "utf8"));
+  await fs.writeFile(file, JSON.stringify({ ...snapshot, pid: process.ppid }));
+  assert.deepEqual(await restart(), thread);
+  assert.ok(await fs.stat(file));
+  await draft.discard();
+});
+
 test("a draft cannot revive a deleted chat or overwrite a replacement conversation", async () => {
   const { store, thread, id, restart } = await fixture();
   const draft = new ReplyDraft(store, thread);

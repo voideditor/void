@@ -937,8 +937,7 @@ svg {
   height: 6px;
 }
 
-/* A row's dot (ActivityDot), Claude's size (--dot): asking you, --busy; done since you last looked, --unread; at work, the
-   void's static: --faint, specks moving through it, breathing. */
+/* A row's dot uses --busy for a question, --unread for a new result and pulsing static over --running while at work. */
 .activity-dot {
   width: var(--dot);
   height: var(--dot);
@@ -954,7 +953,7 @@ svg {
 }
 
 .activity-dot[data-activity="running"] {
-  background-color: var(--faint);
+  background-color: var(--running);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.3'/%3E%3C/filter%3E%3Crect width='16' height='16' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 12px 12px;
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
@@ -1050,25 +1049,8 @@ svg {
   position: relative;
 }
 
-/* A stopped turn's Resume scrolls with the conversation. */
-.pr-suggestion {
-  display: flex;
-  align-self: center;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--radius-full);
-  background: var(--banner-create);
-  color: var(--on-banner);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
-}
-
-.pr-suggestion:disabled {
-  opacity: 0.7;
+svg.interrupted-icon {
+  color: var(--warning);
 }
 
 /* One line, growing with the text; ↵ stays at the bottom right, as far in from the right as from the bottom. */

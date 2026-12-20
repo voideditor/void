@@ -1013,22 +1013,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or All projects when none are visible.
   A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
   The 5px gap after the label matches the button’s top inset. It points down when expanded.
-  An empty list adds no rows or placeholder. Sessions appear in board order.
-  Their status uses a 14px slot before the title, left blank when there is no indicator. While a teammate’s session opens,
-  its spinner stays visible in that slot even when the ⋯ menu appears on the right on hover or right-click.
+  The sidebar lists only your sessions, including those on your other computers, in board order.
+  An empty list adds no rows or placeholder. Status uses a 14px slot before the title, left blank when there is no indicator.
+  While a session on another computer opens, its spinner stays visible in that slot even when the ⋯ menu appears.
   The first action is View on board (`ArrowUpRight`, B). It opens the
   project board, reveals the task and flashes its row. Local sessions also offer Mark as read or unread when
   applicable, Rename, Archive where available and Delete…. Sessions on another computer have no read state.
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).
-  Only if a teammate’s menu would otherwise be empty, show a disabled “This is someone else's session” with a `UsersRound` icon.
-  Use `--muted` at full opacity for menu notes so people can read them even though they can’t select them.
-  Show a teammate’s avatar in the rightmost slot. On hover, keyboard focus or while the menu is open,
-  replace it with ⋯ in the same position. Keep the session title in place.
-  Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.
-  Ten at a time, See more (in --muted, where a title starts) for ten more. An open list marks the active session
-  with --selected and scrolls to show it. A collapsed list highlights the project row while a session is open.
-  A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
-  scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
+  Click a row to open a session. Double-click a local session in the sidebar or its page title to rename it in place.
+  Show ten at a time, with See more (in `--muted`, where a title starts) for ten more. An open list marks the active
+  session with `--selected` and scrolls to show it. A collapsed list highlights the project row while your session is open.
+  Opening your session from a board expands its project in the sidebar (`openProjects.ts`). Opening a teammate’s
+  session leaves nothing highlighted in the sidebar and doesn't expand the project. Void remembers which projects are open.
+  At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
@@ -1738,10 +1735,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Chat mode belongs to the chat record so an incoming first message keeps its exact sender and text.
   Live replies and saved history use the same filter. On reconnect, Void rereads the board and the open chat.
   A missed write confirmation triggers a fresh read of the affected task before retrying.
-- **A teammate’s session** opens from the board or sidebar. The board preloads up to eight recent sessions,
-  two at a time. Pointing at or focusing another row starts its read. Keep transcripts in memory for the
-  current account and team, clearing them when access ends. On a cold read, leave the current page in place
-  until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
+- **A teammate’s session** opens from the board, not the sidebar. If its board menu would otherwise be empty,
+  show a disabled “This is someone else's session” with a `UsersRound` icon. Use `--muted` at full opacity for menu notes.
+  The board preloads up to eight recent sessions, two at a time. Pointing at or focusing another row starts its read.
+  Keep transcripts in memory for the current account and team, clearing them when access ends.
+  On a cold read, leave the current page in place until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
   numbered agent tabs. The Main agent tab shows a disabled × on hover. There’s no + or side column.
   The spec and chat history are read-only. If the session

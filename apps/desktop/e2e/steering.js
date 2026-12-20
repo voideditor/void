@@ -146,6 +146,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
   assert.ok(await first.evaluate((node) => node.closest(".messages").querySelector(".reply-pending").getBoundingClientRect().bottom <= node.getBoundingClientRect().top),
     "accepting an interruption without new output keeps it below Thinking");

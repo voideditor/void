@@ -73,10 +73,6 @@ export default async function Home() {
             <DownloadButton className="button primary" />
             <GitHubButton label="GitHub" stars={null} />
           </div>
-          <p className="subtext">
-            If you sign in with Google, Void uses your email and profile to identify you and connect
-            you with your team. <a href="/privacy">Privacy</a>
-          </p>
         </section>
       </div>
     </main>

@@ -445,20 +445,6 @@ h1 {
   text-wrap: pretty;
 }
 
-.subtext {
-  max-width: 30em;
-  margin: max(8px, 0.5cqw) 0 0;
-  color: var(--muted);
-  font-size: clamp(14px, 0.85cqw, 17px);
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.subtext a {
-  color: var(--text);
-  text-underline-offset: 3px;
-}
-
 /* Download and GitHub, stacked, in the middle of the copy's column, 240 wide (less where the column is narrower). */
 .downloads {
   display: flex;
@@ -650,11 +636,6 @@ button.button {
   padding: 0 22px;
   border-radius: 10px;
   font-size: 15px;
-}
-
-.closing .subtext {
-  margin-top: var(--inset);
-  text-align: center;
 }
 
 @media (max-width: 600px) {

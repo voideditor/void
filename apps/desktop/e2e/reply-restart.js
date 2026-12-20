@@ -111,7 +111,8 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.equal(fs.existsSync(draft), false);
   const row = page.locator(".kanban .task-row");
   await row.getByRole("img", { name: "Interrupted" }).waitFor();
-  assert.equal(await row.locator(".activity-dot, .state-icon").count(), 0);
+  // The hover button has its own status icon. Only the interruption should show in the row itself.
+  assert.equal(await row.locator(".task-state > :is(.activity-dot, .state-icon)").count(), 0);
   await row.click();
   const log = page.locator(".messages:not([hidden])");
   const resume = page.locator(resumeButton);
@@ -291,7 +292,8 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await agent(app, false);
   const row = page.locator('.kanban .task-row[data-title="Review changes"]');
   await row.locator(".interrupted-icon").waitFor();
-  await page.locator('.kanban .task-row[data-title="Canceled task"] .state-icon[data-state="canceled"]').waitFor({ state: "attached" });
+  await page.locator('.kanban-group[data-group="canceled"] .kanban-heading[aria-expanded="false"]').click();
+  await page.locator('.kanban .task-row[data-title="Canceled task"] .task-state > .state-icon[data-state="canceled"]').waitFor();
   await row.click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();

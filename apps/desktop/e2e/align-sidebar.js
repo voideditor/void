@@ -139,6 +139,8 @@ write(
   ]),
 );
 write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-notes"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [API]: TASK, [UI]: TASK } }));
+// The task used to check inline renaming belongs to the signed-in account.
+write(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-ada", email: "ada@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 let n = 0;
 /** A chat, Ada's (its task's row's avatar): waiting on the user (its last reply says so), closed, or its last reply finished (as its agent ended it). */
 const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility } = {}) => {

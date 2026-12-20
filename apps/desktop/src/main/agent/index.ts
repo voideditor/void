@@ -124,7 +124,7 @@ function workLines(ctx: PromptContext): string[] {
 
 /** How background agents report to the chat that started them, and how it steers them (agent/agents.ts). */
 const BACKGROUND_REPORTS =
-  "Each reports to you once its turn ends, a message from the app, not the user: \"[agent report] Background agent Find the callers finished\", its recap, then its final message. When several are at work, their reports come together once all have ended their turns, and start one turn of yours (or, if you're working, come once you're done). So don't wait on them: go on, or end your turn, and keep your own turns for deciding, going on from their reports, and what's left. Wait (start_background_agent's wait, its report then the call's result) only for a quick answer you can't go on without. message_agent asks one more, any time (it takes it in at its next tool call, or it starts its turn); stop_agent stops its turn; kill_agent stops all it's doing and closes it; list_agents shows how each stands. One can message you as it works: \"[agent report] Background agent Find the callers says\", then its message.";
+  'Each sends one concise final result automatically, e.g. "[agent report] Background agent Find the callers finished". Do not request progress updates. Results arrive together when the agents finish and start one turn of yours, or come after your current turn. Keep working or end your turn. Use wait only for a quick answer you cannot proceed without. It returns the result in the tool call. A blocked background agent can ask for help before the others finish ("[agent report] Background agent Find the callers says"). Answer with message_agent to resume it. Use message_agent for follow-up work, list_agents to check status, stop_agent to stop a turn, or kill_agent to close an agent.';
 
 /** What a command the user ran with a reply's button printed (agent/reports.ts terminalRan): context, not a turn. */
 const RAN_IN_TERMINAL =
@@ -149,7 +149,7 @@ const SHIP_LINES = [
   "Your reviewers are the project's PR reviewer bots (list_reviewers): none reviews anything unless you run it (run_reviewers), all of them or those you name, as often as you like. Run them when the work's ready for them: once your agents' work is merged into this branch, and before you propose or open a pull request, or merge one. Their verdicts come to you together once they're all in, a message from the app, not the user: \"[agent report] Reviewers finished\", then each one's verdict. Fix what they fail and run those again; tell the user what you can't fix.",
 ];
 
-/** A child's (an agent's, a background agent's): its report, and its messages to its parent (agent/agents.ts). */
+/** A task's branch agent can send messages as it works and include a recap in its report. */
 const CHILD_LINES = [
   "When you end a turn your parent began, your report goes to it: end each turn with wrap_up (your recap: what you did, where it stands, what isn't done or checked), then your final message, as full as it needs to be: they're all your parent sees, unless it reads your chat.",
   "To ask your parent something as you work (what only it can answer, a decision that's its to make), or tell it what it needs to know before your turn ends, message it (message_parent): if it's working, it takes it in at its next tool call, else it starts its turn. Its messages come to you the same way, a message from the app, not the user. list_agents with family shows every agent in your family: the one that started you, your siblings, your children and theirs.",
@@ -158,11 +158,13 @@ const CHILD_LINES = [
 /** A background agent's: what it is, that it only reads, that its worktree's its own, and how it reports. */
 function backgroundLines(b: { readOnly: boolean; branch: string | null }): string[] {
   return [
-    "You are a background agent: a helper another agent (your parent) started, with no chat the user reads (they see you as a card in your parent's Background tab, and your parent asks them for what you need allowed). You can't ask the user anything: ask your parent.",
+    "You are a background agent: a helper another agent (your parent) started, with no chat the user reads (they see you as a card in your parent's Background tab, and your parent asks them for what you need allowed). You can't ask the user anything.",
     ...(b.readOnly ? ["You only read and search: files, the web and the user's chats. You can't change files or run commands."] : []),
     ...(b.branch ? [`This worktree is your own, off the last commit of the agent that started you (its uncommitted changes aren't in it). Commit what you change before you end: it merges your branch, ${b.branch}, to take your work.`] : []),
     "Commands you leave running in the background stop as your turn ends.",
-    ...CHILD_LINES,
+    "Work independently. Keep plans, progress, intermediate findings and coordination in your own chat. Never send status updates to your parent.",
+    "Only use message_parent if you are genuinely blocked and cannot make further progress on your own. First try reasonable alternatives and finish any independent work. State what prevents you from continuing and exactly what you need. End your turn immediately after asking. Your parent can resume you with message_agent.",
+    "When done, give one concise final answer with the result, essential evidence and any important limitations. Aim for a few sentences. Your parent receives it automatically. Do not send a separate completion message.",
   ];
 }
 

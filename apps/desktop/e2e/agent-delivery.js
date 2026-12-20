@@ -117,6 +117,27 @@ for (const worktreePath of ["task", "branch"]) {
   });
 }
 
+test("a blocker steers a busy parent once while another child is still working", async (t) => {
+  const { agentTurnEnded } = require("../dist/main/agent/agents");
+  const parentId = randomUUID();
+  const question = { type: "tool-message_parent", toolCallId: "one", state: "output-available", input: { blocker: "No credentials", needed: "Authorize the test account" } };
+  const { id, saved } = await chat(t, {
+    parentId, title: "Reader", owed: true,
+    messages: [{ id: "reply", role: "assistant", text: "Waiting", parts: [question, { ...question, toolCallId: "two" }, { type: "text", text: "Waiting" }] }],
+  });
+  await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
+  await data.store.saveThread({ id: randomUUID(), role: "background", mode: "chat", parentId, owed: true, messages: [] });
+  replies.set(parentId, { state: "going" });
+  t.after(() => replies.delete(parentId));
+  await agentTurnEnded(id, "done");
+  await agentTurnEnded(id, "done");
+  const parent = await data.store.need(parentId);
+  assert.equal(parent.steers.length, 1);
+  assert.match(parent.steers[0].text, /Reader says[\s\S]*Blocked: No credentials\n> Need: Authorize the test account/);
+  assert.doesNotMatch(parent.steers[0].text, /finished|Waiting/);
+  assert.equal((await saved()).owed, undefined);
+});
+
 test("a finishing turn cannot consume the report owed for a newer instruction", async (t) => {
   const { agentTurnEnded } = require("../dist/main/agent/agents");
   const { id, saved } = await chat(t, {

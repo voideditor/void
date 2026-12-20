@@ -115,6 +115,9 @@ export const line = (chat: string, of: string, at: number, text: string): Promis
  */
 export const deliver = (chat: string, text: string, parentId?: string): Promise<void> => post(chat, text, true, parentId ? { parentId } : "child");
 
+/** A blocked child's question can steer the parent immediately, even while siblings are still working. */
+export const reportBlocker = (chat: string, text: string): Promise<void> => post(chat, text, true);
+
 /** A chat's reply ended: the reports held as it replied, of what it hasn't been shown since; stopped, they wait for its next turn. */
 export async function reportsHeld(chat: string, outcome: ReplyOutcome): Promise<void> {
   const reports = held.get(chat) ?? [];

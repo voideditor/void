@@ -1,5 +1,6 @@
 import { chatLink } from "../../shared/chatLinks";
 import { CUT, ENDED, SAYS } from "../../shared/reports";
+import { fieldsOf } from "../../shared/specState";
 import type { StopBy, Thread, WorkItem, WorkLog } from "../../shared/types";
 import { interrupt, isBusy, liveReply, replyFailed, type ReplyOutcome } from "../ai";
 import { forgetBackgroundChat, knowBackgroundChats, runningSubagents } from "../backgroundChats";
@@ -10,13 +11,13 @@ import { previewsOf } from "../previews";
 import { pendingRequests } from "../requests";
 import type { Store } from "../store";
 import { clip, stopCommandsOf, stopTasksOf } from "../tasks";
-import { line, reportAll, reportsHeld } from "./reports";
+import { line, reportAll, reportBlocker, reportsHeld } from "./reports";
 
 /**
  * Agents (docs/design.md, Agents): each a chat its parent started: an agent (a tab on a branch of its own, the Swarm
  * Manager's: start_agent) or a background agent (no tab, any chat's helper: start_background_agent). Each turn of a child's
  * its parent began (its start, message_agent: `owed`) ends with its report in its parent's chat, "[agent report] Add the page
- * finished", its recap (wrap_up), then its final message: held till none of the turns the parent began goes on, then all at
+ * finished", its final message (a branch agent's recap first): held till none of the turns the parent began goes on, then all at
  * once, one turn for them all; a background agent its parent's turn waits on (wait), that call's result instead. One stopped
  * by you, archived, deleted or cut off as the app quit leaves its parent a line, which wakes nothing; one its parent stopped or
  * killed, nothing. A stopped one stays so till a message (yours, or its parent's) starts it again.
@@ -43,17 +44,43 @@ const unreported = new Set<string>();
 export const owing = (threads: readonly Thread[]): string[] => threads.filter((t) => !t.archivedAt && (t.owed === true || unreported.has(t.id))).map((t) => t.id);
 
 /** Where a child is (list_agents, its report). */
-export type AgentState = "working" | "waiting" | "stopped" | "failed" | "done";
+export type AgentState = "working" | "waiting" | "blocked" | "stopped" | "failed" | "done";
 
 /**
  * Where a chat is: waiting on you (it, or a background agent of its, asks you something); working (busy, or its background
- * agents are, whose reports start its next turn); stopped (and by whom); failed (its reply couldn't go on); or done.
+ * agents are, whose reports start its next turn); stopped (and by whom); failed; blocked on its parent; or done.
  */
 export function stateOf(chat: Thread): AgentState {
   if (pendingRequests().some((r) => r.threadId === chat.id)) return "waiting";
   if (isBusy(chat.id) || (runningSubagents()[chat.id] ?? 0) > 0) return "working";
   if (chat.stopped) return "stopped";
-  return replyFailed(chat.id) ? "failed" : "done";
+  if (replyFailed(chat.id)) return "failed";
+  return blockerOf(chat) ? "blocked" : "done";
+}
+
+/** Read only the current reply. A parent instruction starts a new turn, so an old blocker can't be sent again. */
+function blockerOf(chat: Thread): string | null {
+  const last = chat.messages.at(-1);
+  if (chat.role !== "background" || last?.role !== "assistant") return null;
+  for (const part of last.parts ?? []) {
+    if (part.type !== "tool-message_parent" && !(part.type === "dynamic-tool" && part.toolName === "message_parent")) continue;
+    if (part.state !== "output-available") continue;
+    const { blocker, needed } = fieldsOf(part.input);
+    if (typeof blocker === "string" && typeof needed === "string") return `Blocked: ${blocker}\nNeed: ${needed}`;
+  }
+  return null;
+}
+
+/** Saved message text also contains progress before tool calls. Only the final answer goes to the parent. */
+function backgroundResult(chat: Thread, state: AgentState): string {
+  const last = chat.messages.at(-1);
+  if (state !== "done" || last?.role !== "assistant") return "";
+  const answer: string[] = [];
+  for (const part of last.parts ?? []) {
+    if ("toolCallId" in part) answer.length = 0;
+    if (part.type === "text") answer.push(part.text);
+  }
+  return clip(last.parts?.length ? answer.join("\n\n").trim() : last.text, 2000);
 }
 
 /**
@@ -148,13 +175,15 @@ export async function describe(store: Store, chat: Thread, more: { relation?: st
 /** How a child stands: its state (who stopped it, if it's stopped), its background agents at work, its recap and its final message (and whether it ran out of steps). */
 function standing(chat: Thread) {
   const state = stateOf(chat);
-  const last = [...chat.messages].reverse().find((m) => m.role === "assistant");
+  const background = chat.role === "background";
+  const last = background ? chat.messages.at(-1) : [...chat.messages].reverse().find((m) => m.role === "assistant");
   return {
     state,
+    ...(state === "blocked" && { blocker: blockerOf(chat) }),
     ...(state === "stopped" && chat.stopped && { stoppedBy: chat.stopped.by }),
     backgroundAgentsWorking: runningSubagents()[chat.id] ?? 0,
-    recap: chat.recap ?? null,
-    finalMessage: clip(last?.text ?? "", 4000),
+    recap: background ? null : chat.recap ?? null,
+    finalMessage: background ? backgroundResult(chat, state) : clip(last?.text ?? "", 4000),
     ...(last?.ranOut && { ranOutOfSteps: true }),
   };
 }
@@ -172,14 +201,14 @@ const whose = (chat: Thread, d: { link: string | null }) => (d.link ? `- Chat: $
 
 /** A child's report: how its turn ended, whose it is, its branch and previews, its recap, then its final message. */
 function reportOf(chat: Thread, d: Described): string {
-  const last = [...chat.messages].reverse().find((m) => m.role === "assistant")?.text ?? "";
+  const last = chat.role === "background" ? d.finalMessage : [...chat.messages].reverse().find((m) => m.role === "assistant")?.text ?? "";
   return [
     `[agent report] ${nameOf(chat)} ${ENDS[d.state] ?? ENDED.done}`,
     "",
     whose(chat, d),
     ...(d.previews.length > 0 ? [`- Previews: ${d.previews.map((p) => p.link).join(", ")}`] : []),
     ...(d.branch !== undefined ? [`- Branch: ${d.branch} (${counted(d.commitsAhead, "commit")} your branch doesn't have, ${counted(d.uncommitted, "uncommitted file")})`] : []),
-    ...(chat.recap ? ["", "Its recap:", "", quoted(chat.recap)] : []),
+    ...(d.recap ? ["", "Its recap:", "", quoted(d.recap)] : []),
     ...(last.trim() ? ["", "Its final message:", "", quoted(clip(last, 20_000))] : []),
     ...(d.ranOutOfSteps ? ["", "[It ran out of steps before it finished.]"] : []),
   ].join("\n");
@@ -232,21 +261,29 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
   if (!by && stateOf(chat) === "working") return;
   // Recheck inside the write queue. A parent can send another instruction after the read above.
   if (!(await claimReport(store, chat, by))) return;
-  if (!by) unreported.add(id);
   const heard = waiting.get(id);
   waiting.delete(id);
   if (by) await stoppedTurn(chat, chat.parentId, { by, at, heard });
-  else {
-    const text = reportOf(chat, await describe(store, chat));
-    // Its parent's turn waits on it: the report's that call's result, now.
-    if (heard) {
-      unreported.delete(id);
-      heard(text);
-    } else batches.set(chat.parentId, [...(batches.get(chat.parentId) ?? []).filter((r) => r.of !== id), { of: id, at, text }]);
-  }
+  else await sendResult(store, chat, chat.parentId, { at, heard });
   await sendBatch(store, chat.parentId);
   const parent = await store.thread(chat.parentId);
   if (parent?.owed && !isBusy(parent.id) && stateOf(parent) !== "working") await settleOwed(store, parent.id, null, Date.now());
+}
+
+/** A wait gets exactly one tool result. Otherwise a blocker goes straight through and only completions are batched. */
+async function sendResult(store: Store, chat: Thread, parent: string, { at, heard }: { at: number; heard: ((report: string) => void) | undefined }): Promise<void> {
+  const blocker = blockerOf(chat);
+  if (blocker) {
+    // A follow-up can block before a previous result has left the parent's batch.
+    if (unreported.delete(chat.id)) batches.set(parent, (batches.get(parent) ?? []).filter((r) => r.of !== chat.id));
+    const text = saysText(chat, blocker);
+    return heard ? heard(text) : reportBlocker(parent, text);
+  }
+  if (!heard) unreported.add(chat.id);
+  const text = reportOf(chat, await describe(store, chat));
+  if (heard) return heard(text);
+  const others = (batches.get(parent) ?? []).filter((r) => r.of !== chat.id);
+  batches.set(parent, [...others, { of: chat.id, at, text }]);
 }
 
 function claimReport(store: Store, chat: Thread, by: StopBy | null) {

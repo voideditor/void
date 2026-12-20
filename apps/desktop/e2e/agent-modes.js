@@ -64,6 +64,44 @@ test("only successful question answers and known skips replace tool lines", () =
   assert.equal(questionResult({ ...legacy, errorText: "Invalid input" }), null);
 });
 
+test("background agents can only ask for specific help and never send a separate recap", () => {
+  const child = { ...ctx, lead: null, parent: "parent" };
+  for (const readOnly of [false, true]) {
+    const context = { ...child, background: { readOnly, branch: null } };
+    const tools = createTools(context, {});
+    assert.equal(tools.wrap_up, undefined);
+    const schema = tools.message_parent.inputSchema;
+    assert.equal(schema.safeParse({ message: "Starting work" }).success, false);
+    assert.equal(schema.safeParse({ blocker: "Missing file", needed: " " }).success, false);
+    assert.equal(schema.safeParse({ blocker: "x".repeat(501), needed: "Which file?" }).success, false);
+    assert.equal(schema.safeParse({ blocker: "Missing file", needed: "Which file?" }).success, true);
+    assert.match(systemPrompt(context), /one concise final answer/);
+    assert.doesNotMatch(systemPrompt(context), /wrap_up/);
+  }
+  const branch = createTools({ ...child, branch: true }, {});
+  assert.ok(branch.wrap_up);
+  assert.ok(branch.message_parent.inputSchema.safeParse({ message: "Which color?" }).success);
+});
+
+test("the parent sees only a background agent's bounded final answer, including in list_agents", async (t) => {
+  const { describe } = require("../dist/main/agent/agents");
+  t.mock.method(require("../dist/main/previews"), "previewsOf", async () => []);
+  const text = (text) => ({ type: "text", text });
+  const call = { type: "tool-read_file", toolCallId: "1", state: "output-available" };
+  const answer = { role: "assistant", text: "Starting\n\nDone", parts: [text("Starting"), call, text("Done")] };
+  const chat = { id: "child", role: "background", messages: [answer], recap: "Old recap" };
+  const result = () => describe({}, chat);
+  assert.equal((await result()).finalMessage, "Done");
+  assert.equal((await result()).recap, null);
+  answer.parts = [text("Working"), call];
+  assert.equal((await result()).finalMessage, "");
+  answer.parts.push(text("Start" + "x".repeat(5000) + "End"));
+  assert.match((await result()).finalMessage, /^Start[\s\S]*characters cut[\s\S]*End$/);
+  assert.ok((await result()).finalMessage.length < 2100);
+  chat.messages.push({ role: "user", text: "Follow up" });
+  assert.equal((await result()).finalMessage, "");
+});
+
 test("only a Spec thread enables the item protocol", async () => {
   const store = { projects: async () => [] };
   for (const mode of ["chat", undefined, "spec"]) {

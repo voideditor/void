@@ -207,7 +207,7 @@ const TOOLS: [string, Describe][] = [
   ["stop_agent", on(X, "Stop", field("agent"), clip)],
   ["kill_agent", on(X, "Close", field("agent"), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
-  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message)}`)],
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message ?? i.needed)}`)],
   ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];

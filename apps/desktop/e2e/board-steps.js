@@ -353,18 +353,19 @@ const reviewers = () => {
   );
   const restWidth = (await agentTab.boundingBox()).width;
   await agentTab.hover();
-  const hovered = await until(() => agentTab.evaluate((t) => {
+  const hovered = await agentTab.evaluate((t) => {
     const lines = t.querySelector(".main-tab-lines");
     const close = t.querySelector(".main-tab-close");
     const style = getComputedStyle(lines);
     return style.maskImage.includes("gradient") && style.maskPosition.startsWith("100%") && getComputedStyle(close).opacity === "1" &&
+      !lines.getAnimations().length && !close.getAnimations().length &&
       close.getBoundingClientRect().right === lines.getBoundingClientRect().right;
-  }), 2000);
+  });
   const hoverWidth = (await agentTab.boundingBox()).width;
   await page.mouse.move(0, 0);
   check(
     same(tabLines, [["Main agent", "+3", "−0"], ["Agent 1", "+2", "−0"]]) && sideBySide && hovered && Math.abs(hoverWidth - restWidth) < 0.5,
-    "each tab shows its uncommitted counts at 11px and fades their end under the × without changing width",
+    "each tab shows its uncommitted counts at 11px and instantly fades their end under the × without changing width",
     { tabLines, sideBySide, hovered, restWidth, hoverWidth },
   );
   // The part of the counts clear of the × picks the tab, as its words do.

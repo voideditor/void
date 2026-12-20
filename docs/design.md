@@ -347,7 +347,7 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. The × on Just me, file chips, pending comments, errors, search fields and individual settings
-shows on hover, with its space reserved. Tabs reserve room for their × and show it on hover or keyboard focus.
+shows on hover, with its space reserved. Tabs overlay their × on the content.
 
 ### Bar — `.bar`
 
@@ -424,13 +424,14 @@ strip of the bar, the insets inside what scrolls. Their scrollbar VS Code's (the
 and out as soon as the pointer leaves them (scrolled while not pointed at, a moment after); a wheel turned up or down scrolls them sideways. The tab shown is kept in sight, whole (its × and its lines too),
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
-its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll). Its ×
-shows only while it's pointed at or has the focus, its room kept meanwhile so nothing moves, little room round it (4 from
-the tab's words, 4 from its edge). A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts.
-The × fades in over their end.
-Each tab (and its ×) shows the pointing hand; the bar behind
-them, the arrow. A tab that closes has its × (18 square) at its right, 4 in from its edge, nothing behind it, pointed at or
-not (a main tab with lines, over them, in their slot). A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
+its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
+Agent, side panel and file tabs show their × immediately on hover or keyboard focus and while a menu is open.
+The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
+The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
+in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
+A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts.
+Each tab and its × show the pointing hand. The bar behind them shows the arrow.
+A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
 
 ### List item — `.list-item`
@@ -1020,7 +1021,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).
   Only if a teammate’s menu would otherwise be empty, show a disabled “This is someone else's session” with a `UsersRound` icon.
   Use `--muted` at full opacity for menu notes so people can read them even though they can’t select them.
-  Show a teammate’s avatar immediately before the sidebar ⋯, including while the menu is hidden.
+  Show a teammate’s avatar in the rightmost slot. On hover, keyboard focus or while the menu is open,
+  replace it with ⋯ in the same position. Keep the session title in place.
   Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.
   Ten at a time, See more (in --muted, where a title starts) for ten more. An open list marks the active session
   with --selected and scrolls to show it. A collapsed list highlights the project row while a session is open.
@@ -1408,10 +1410,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   some: each tab its own worktree's alone (an agent's, its branch's; never its task's, which is the Main agent's), and
   none till that worktree's status is read (one still being made has none, so a new agent never shows another's counts
   first). Both counts share one line at `--text-xs` (11), using tabular digits and the same compact numbers as the board
-  (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab reserves at least 18 for its × and
-  grows to fit the counts. On hover, keyboard focus or an open menu, the × fades in over the rightmost 18. The numbers
-  fade out over the preceding 12. Both transitions take 120ms, or happen immediately with reduced motion. The tab stays
-  the same width during the fade. Clicking the counts clear of the × selects the tab.
+  (+132 −17, +1.2k −345). Their exact values are in the accessible label. The tab grows to fit the counts.
+  The × appears over their rightmost 18px. Clicking the counts clear of the × selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
   its worktree's lines (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
@@ -1731,7 +1731,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   current account and team, clearing them when access ends. On a cold read, leave the current page in place
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
-  numbered agent tabs. There’s no ×, + or side column. The spec and chat history are read-only. If the session
+  numbered agent tabs. The Main agent × stays visible and disabled beside its label. There’s no + or side column.
+  The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
   or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer
   have no input box. Drafts stay with their sender and chat in the current window. A failed send restores the text.

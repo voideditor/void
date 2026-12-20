@@ -116,6 +116,8 @@ async function checkRemoteMainClose(page, selected) {
     "a teammate's Main agent × is disabled and visible without hovering");
   // Click the actual location to catch clicks falling through to the tab behind the disabled button.
   const { x, y, width, height } = await close.boundingBox();
+  const label = await tab.locator(".label").boundingBox();
+  assert.ok(label.x + label.width <= x, "the always-visible disabled × leaves the teammate's tab label readable");
   await page.mouse.click(x + width / 2, y + height / 2);
   assert.equal(await page.getByRole("dialog").count(), 0);
   assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
@@ -150,22 +152,34 @@ async function checkRemoteMenus(page) {
   await board.click();
   await page.locator(".remote-task").waitFor();
   const avatar = side.locator(".task-person .avatar");
+  const title = side.locator(".row-main .label");
+  // A modal context menu hides the sidebar from the accessibility tree while it stays on screen.
+  const more = side.locator('button[aria-label="More"]');
+  await page.mouse.move(0, 0);
   await avatar.waitFor();
   assert.equal(await avatar.innerText(), "SR");
   const resting = await avatar.boundingBox();
+  const label = await title.boundingBox();
+  assert.ok(label.x + label.width <= resting.x);
+  assert.ok(await more.isHidden());
   await side.hover();
-  const more = side.getByRole("button", { name: "More", exact: true });
   await more.waitFor();
-  const icon = await avatar.boundingBox();
   const button = await more.boundingBox();
-  const label = await side.locator(".row-main .label").boundingBox();
-  assert.deepEqual(icon, resting, "the session owner's avatar stays put when ⋯ appears");
-  assert.ok(label.x + label.width <= icon.x && icon.x + icon.width <= button.x, "the avatar sits between the session title and ⋯");
+  assert.ok(await avatar.isHidden());
+  assert.deepEqual(await title.boundingBox(), label, "the title stays in place when ⋯ appears");
+  assert.equal(resting.x + resting.width / 2, button.x + button.width / 2, "⋯ replaces the avatar at the right edge");
+  assert.equal(resting.y + resting.height / 2, button.y + button.height / 2);
+  await page.mouse.move(0, 0);
+  await avatar.waitFor();
   await check(side, true);
+  await page.mouse.move(0, 0);
+  assert.ok(await avatar.isHidden() && await more.isVisible(), "the menu keeps the avatar hidden after the pointer leaves");
   await page.keyboard.press("b");
   await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
   assert.equal(await board.evaluate((row) => row.getAnimations().find((a) => a.animationName === "linked")?.effect.getTiming().iterations), 2);
   await check(side, false);
+  await page.mouse.move(0, 0);
+  assert.ok(await avatar.isHidden() && await more.isVisible());
   await capture(page, "remote-menu");
   await page.keyboard.press("Escape");
   await side.locator(".row-main").click();

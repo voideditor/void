@@ -12,6 +12,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { checkTabOverlay } = require("./lib/tabOverlay");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "files");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -171,6 +172,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await choose("Files");
   await page.locator(".file-node").first().waitFor({ timeout: 10000 });
   check(same(await sideTabs(), ["Changes", "Terminal", "Files"]) && (await shownSideTab()) === "Files", "Files is a tab of its own", await sideTabs());
+  await checkTabOverlay(page, page.locator('.side-tab[data-side-tab="files"]'), check);
   check(same(await nodes(), ["src", ".gitignore", "notes.txt", "README.md"]), "it lists the worktree's files, folders first, without what git ignores", await nodes());
   await node("src").click();
   await until(async () => (await nodes()).includes("src/app.ts"));
@@ -178,6 +180,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await node("src/app.ts").click();
   await page.locator(".code-editor .cm-content").waitFor({ timeout: 10000 });
   check(same(await fileTabs(), ["app.ts *"]), "clicking a file opens it, as a tab of its own", await fileTabs());
+  await checkTabOverlay(page, page.locator(".file-tab"), check);
   check((await editorText()).startsWith('import { start } from "./util/start";'), "in an editor", (await editorText()).slice(0, 80));
   await until(async () => (await page.locator(".code-editor .tok-keyword").count()) > 0, 5000);
   const colors = await page.evaluate(() => ({
@@ -296,9 +299,11 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-main").click();
   await until(async () => (await editorText()).startsWith("# Demo"));
   check((await editorText()).includes("How to run it. Quickly.") && same(await fileTabs(), ["app.ts", "README.md • *"]), "an unsaved edit is kept while another file's in front", await fileTabs());
+  // Move keyboard focus off the tab before checking pointer-only behavior.
+  await page.locator(".code-editor .cm-content").click();
+  await checkTabOverlay(page, page.locator(".file-tab", { hasText: "README.md" }), check);
   // Its ×, pointed at: a background behind it, as every ×. Closing it asks first.
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").hover();
-  await page.waitForTimeout(150);
   const fileX = await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").evaluate((el) => getComputedStyle(el).backgroundColor);
   check(fileX !== "rgba(0, 0, 0, 0)", "a file tab's × pointed at: a background behind it, as every ×", fileX);
   await page.locator(".file-tab", { hasText: "README.md" }).locator(".file-tab-close").click();

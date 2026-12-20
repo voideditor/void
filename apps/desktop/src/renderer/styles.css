@@ -471,9 +471,6 @@ svg {
 
 /* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at). */
 .row:hover .row-keys,
-.row:hover .row-buttons,
-.row[data-state="open"] .row-buttons,
-.row:has(.row-button[aria-expanded="true"]) .row-buttons,
 :is(.task-row, .bot-row):hover .row-buttons,
 :is(.task-row, .bot-row)[data-state="open"] .row-buttons,
 :is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
@@ -529,21 +526,25 @@ svg {
   --row-tint: transparent;
 }
 
-.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) {
+.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"], :focus-visible)) {
   --row-tint: var(--hover);
+  --row-more: visible;
+  --row-owner: hidden;
 }
 
 .sidebar .row.selected {
   --row-tint: var(--selected);
 }
 
-/* The owner stays visible next to the floating menu, without shifting on hover. */
+/* Both controls share the rightmost slot. Keep it in the layout when the avatar is hidden. */
 .project-tasks .row > .task-person {
-  flex: none;
-  margin-right: calc(var(--control-sm) + var(--inset-row));
+  flex: 0 0 var(--control-sm);
+  margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
+  visibility: var(--row-owner, visible);
 }
 
 .sidebar .row > .row-buttons {
+  visibility: var(--row-more, hidden);
   position: absolute;
   top: 50%;
   right: calc((var(--row-bg) - var(--control-sm)) / 2);
@@ -552,7 +553,7 @@ svg {
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
 }
 
-/* A fade would cover a teammate's avatar or the project's chevron. */
+/* Only rows without a dedicated avatar slot need the title fade. */
 .project-tasks .row > .row-main + .row-buttons::before {
   content: "";
   position: absolute;

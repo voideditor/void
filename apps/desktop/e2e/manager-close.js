@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { checkTabOverlay } = require("./lib/tabOverlay");
 const WORK = path.join(TMP, "manager-close");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -84,8 +85,13 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
   const tabs = () => page.locator(".main-header .main-tab-item .label").allInnerTexts();
   await until(async () => same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]));
+  const manager = page.locator(".main-header .main-tab-item", { hasText: "Main agent" });
+  await checkTabOverlay(page, manager, check);
+  await checkTabOverlay(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), check);
+  await manager.getByRole("tab").press("Tab");
+  check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "1"),
+    "keyboard focus reveals the Main agent × with the pointer away");
   const close = async () => {
-    const manager = page.locator(".main-header .main-tab-item", { hasText: "Main agent" });
     await manager.hover();
     await manager.locator(".main-tab-close").click();
     const ask = page.getByRole("alertdialog");

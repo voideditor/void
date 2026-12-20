@@ -14,17 +14,26 @@ export type BoardState = BoardGroup | "bots";
 export type Activity = "running" | "asking" | "new";
 
 /**
- * Bots' robot, our own, drawn as Claude's icons are: one soft rounded head (radius 5 of its 17 across), a short antenna with
- * a dot on it, two upright eyes; round caps and joins, lucide's weight (2 on 24). Its head in its box's middle (12.5, as
- * words' lowercase letters are beside it; the antenna light above): drawn 1.5 lower till the user's call, Dec 20, "review
- * bot picker and icon dont seem v aligned properly". Made a lucide icon, so it's drawn as theirs are wherever a robot is (an
- * agent's chat linked, a subagent's step).
+ * Bots' robot, our own, drawn as Claude's icons are: a squircle head (17 by 12.5, between a square and an oval, curved all
+ * the way round: the user's pick, Dec 20, robot 20 of the icon gallery), a short antenna with a dot on it, two upright eyes;
+ * round caps and joins, lucide's weight. Its head in its box's middle (12.5, as words' lowercase letters are beside it; the
+ * antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly"). Made a lucide
+ * icon, so it's drawn as theirs are wherever a robot is (an agent's chat linked, a subagent's step).
  */
 export const BotIcon = createLucideIcon("Bot", [
-  ["rect", { x: "3.5", y: "6.5", width: "17", height: "12", rx: "5", key: "head" }],
-  ["path", { d: "M12 6.5V3.75", key: "antenna" }],
-  ["circle", { cx: "12", cy: "2.25", r: "1.5", fill: "currentColor", stroke: "none", key: "tip" }],
+  ["path", { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z", key: "head" }],
+  ["path", { d: "M12 6.25V3.5", key: "antenna" }],
+  ["circle", { cx: "12", cy: "2", r: "1.5", fill: "currentColor", stroke: "none", key: "tip" }],
   ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
+]);
+
+/**
+ * A Session's (what the box makes, a chat that runs: Makes', New ›'s): two speech bubbles, one over the other (the user's
+ * pick, Dec 20: "two bubbles is good we should use that"; lucide's Play till then). Drawn as Claude's icons are.
+ */
+export const SessionIcon = createLucideIcon("Session", [
+  ["path", { d: "M6 8.5h6a3.5 3.5 0 0 1 3.5 3.5v2a3.5 3.5 0 0 1-3.5 3.5H8.5l-3 2.5v-2.6A3.5 3.5 0 0 1 2.5 14v-2A3.5 3.5 0 0 1 6 8.5Z", key: "front" }],
+  ["path", { d: "M9 8.5V7a3.5 3.5 0 0 1 3.5-3.5h5.5A3.5 3.5 0 0 1 21.5 7v2A3.5 3.5 0 0 1 18 12.5h-2.5", key: "back" }],
 ]);
 
 const ACTIVITY: Record<Activity, string> = { running: "Running", asking: "Needs feedback", new: "New" };

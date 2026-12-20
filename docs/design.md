@@ -504,7 +504,8 @@ another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubbl
 
 ### Bot icon — `BotIcon`, `.bot-icon`
 
-A review bot, wherever its name is: our robot (`BotIcon`; its head in its box's middle, so it sits level with the words
+A review bot, wherever its name is: our robot (`BotIcon`: a squircle head, between a square and an oval, its antenna and
+upright eyes, the user's pick, Dec 20, robot 20 of the icon gallery; its head in its box's middle, so it sits level with the words
 beside it, the antenna light above: the user's call, Dec 20, "review bot picker and icon dont seem v aligned properly";
 1.5 lower till then) (14; 13 on a tab, as its icons are) before it, in `--muted`,
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
@@ -1172,7 +1173,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with its icon. The choices are Session (`Play`), Review bot (the robot) and Repeats (`RotateCw`).
+  in Makes' order, each with its icon. The choices are Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), Review bot (the robot) and Repeats (`RotateCw`).
   Picking one focuses the description, keeps the draft and leaves the box folded or expanded as it was.
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
@@ -1235,7 +1236,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   pills (a board's and a chat's alike) are as wide as their words rounded up to a whole pixel, so the model's picker sits
   to the pixel in the same place on a board and in a chat (the user's call, Dec 19: "when i switch between projectpage and
   chatpage the model name picker shifts afew pixels"; a chat's weren't rounded, putting it 1-2 over).
-  Session (`Play`) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
+  Session (`SessionIcon`, two speech bubbles; `Play` till Dec 20) is the default. The other choices are Review bot (`BotIcon`) and Repeats (`RotateCw`), those three
   alone: no Backlog (the user's call, Dec 17; a session goes to Backlog or Todo by its board row's status button).
   ⌘↩ creates a review bot of what's typed, whatever's picked. The menu shows ↩ by the selection and ⌘↩ by Review bot when
   another kind is selected. The respective tooltips read "Adds to In progress",

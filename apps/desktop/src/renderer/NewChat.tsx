@@ -1,4 +1,4 @@
-import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Plus, RotateCw, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
@@ -12,7 +12,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { BotIcon, StateIcon } from "./stateIcons";
+import { BotIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -31,7 +31,7 @@ const NEW_WORKTREE = "__new_worktree__";
 export type Kind = "run" | "reviewer" | "recurring";
 // Each its tooltip in Makes' menu: what it makes.
 const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Session", icon: <Play size={14} />, tip: "Adds to In progress" },
+  run: { label: "Session", icon: <SessionIcon size={14} />, tip: "Adds to In progress" },
   reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
   recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
 };

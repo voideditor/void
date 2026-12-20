@@ -584,11 +584,11 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const root = { on: at.on, entries: await entries(), sub: await page.getByRole("menuitem", { name: "New", exact: true }).getAttribute("aria-haspopup"), dx: Math.round(shown.x - at.x), dy: Math.round(shown.y - at.y) };
   check(same(root, { on: true, entries: projectMenu, sub: "menu", dx: 2, dy: 0 }), "the board right-clicked where it has nothing: its own menu, at the pointer (2 right of it, its top level with it), New first, with a submenu", root);
   await closeMenu();
-  // New ›: what the box makes, in Makes' order, each with Makes' icon (Start's ▶ for a task).
+  // New ›: what the box makes, in Makes' order, each with Makes' icon (a Session's two bubbles).
   const sub = await openNew(at);
   const kinds = await sub.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.textContent, [...(item.querySelector("svg")?.classList ?? [])].find((c) => c.startsWith("lucide-")) ?? null]));
   check(
-    same(kinds, [["Session", "lucide-play"], ["Review bot", "lucide-bot"], ["Repeats", "lucide-rotate-cw"]]),
+    same(kinds, [["Session", "lucide-session"], ["Review bot", "lucide-bot"], ["Repeats", "lucide-rotate-cw"]]),
     "New offers Session, Review bot and Repeats with the same icons and order as Makes",
     kinds,
   );

@@ -335,7 +335,8 @@ light starts over; another lit, the one before is out at once. The links: the mo
 input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
-replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). In Settings itself, Team's Add a
+replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A bot's Onboard me is lit too
+as its onboarding's closed into it (A bot; `lit.ts`). In Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
 middle first, at once; in sight, lit where it is (`e2e/teams.js`).
 
@@ -1168,10 +1169,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the user's call, Dec 18: "when expanded let the user choose the linear status") shows its group's icon and name,
   starting at In progress; its menu is a board row's status button's picker's (Backlog, Todo, In progress, Done, Canceled,
   keys 0 to 4), Done and Canceled too (the user's call, Dec 19: "you SHOULD be able to send as done or canceled or anything
-  ... it actually makes sense for organization"). The session made starts there, at work all the same; a repeating one's
-  task too. A review bot has none (it's in its board's Bots, in no status's group): with Review bot picked, the box shows
-  only its Priority and You, and the bot made keeps that Priority, as its row's ⋯ sets it (the user's call, Dec 19: "review
-  bot shouldnt be able to specify priority / status ... oh wait priority yes, but in progress no"). Priority shows its
+  ... it actually makes sense for organization"). The session made starts there, at work all the same. A review bot has
+  none (it's in its board's Bots, in no status's group), nor has a repeating one (its place is its schedule's, Repeats):
+  with Review bot or Repeats picked, the box shows only its Priority and You, and what's made keeps that Priority, as its
+  row's ⋯ sets it (the user's calls, Dec 19: "review bot shouldnt be able to specify priority / status ... oh wait
+  priority yes, but in progress no", "for repeats u shouldnt be able to change its status in the chatbar"); a Status
+  picked before is left out. Priority shows its
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
   of two to six words, in sentence case (the user's call, Dec 19: "sessions should be sentence case too": asked of the

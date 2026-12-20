@@ -4,6 +4,7 @@ import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, typ
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
+import { light } from "./lit";
 import { api } from "./api";
 import { queryClient } from "./queries";
 import { MoreMenu } from "./RightClickMenu";
@@ -284,26 +285,6 @@ function ArchivedList({ items, empty, back }: { items: Archived[]; empty: string
 
 /** Where the line that picks the section in view is, down the page: a divider's height (ui.css's .divider). */
 const LINE = 36;
-
-/** What's lit, put out by this: one thing at a time. */
-let putOut: (() => void) | null = null;
-
-/** Restart the two flashes on each visit and clear the previous link immediately. */
-function light(el: HTMLElement): null {
-  putOut?.();
-  // A layout between, so its animation starts over.
-  el.getBoundingClientRect();
-  el.setAttribute("data-linked", "");
-  const out = () => {
-    el.removeAttribute("data-linked");
-    el.removeEventListener("animationend", ended);
-    if (putOut === out) putOut = null;
-  };
-  const ended = (e: AnimationEvent) => e.target === el && out();
-  el.addEventListener("animationend", ended);
-  putOut = out;
-  return null;
-}
 
 const sectionAt = (view: HTMLElement, id: string) => view.querySelector<HTMLElement>(`[data-section="${CSS.escape(id)}"]`);
 const topOf = (view: HTMLElement, el: HTMLElement) => el.getBoundingClientRect().top - view.getBoundingClientRect().top;

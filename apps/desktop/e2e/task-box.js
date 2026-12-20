@@ -265,12 +265,16 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   };
   await pickKind("Review bot");
   const asBot = await choices();
+  // Nor a repeating one (its place is its schedule's, Repeats: the user's call, Dec 19, "for repeats u shouldnt be able to
+  // change its status in the chatbar").
+  await pickKind("Repeats");
+  const asRepeats = await choices();
   await pickKind("Session");
   const asSession = await choices();
   check(
-    same(asBot, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
-    "a review bot picked: no Status, its Priority and You along its bottom; Session again, its Status again",
-    { asBot, asSession },
+    same(asBot, ["No priority", "You"]) && same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
+    "a review bot or a repeating one picked: no Status, its Priority and You along its bottom; Session again, its Status again",
+    { asBot, asRepeats, asSession },
   );
   // A click in it around its fields: the cursor in the nearest by height, its title or its description, never lost (the
   // user's call, Dec 19: "in the expanded view often clicking title or around it unfocuses it when it should focus the
@@ -394,10 +398,27 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "⌘↩: a review bot made of what's typed, its Name and Priority the bot's, the box's model its own, its page opened",
     madeBot,
   );
-  // Its few words (under 5): its page opened on its onboarding; closed.
+  // Its few words (under 5): its page opened on its onboarding; closed (Escape), drawn into its Onboard me, which is lit
+  // then (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so
+  // the user knows they can click it again"). Its drawing caught at its end (paused), so it's checked alike however busy
+  // the machine is.
   await page.locator(".onboard").waitFor({ timeout: 3000 });
-  await page.keyboard.press("Escape");
+  const intoButton = await page.evaluate(() => {
+    const dialog = document.querySelector(".onboard");
+    const button = document.querySelector(".bot-onboard > .button");
+    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const run = dialog.getAnimations().find((a) => a.id === "into-onboard-me");
+    if (!run || !button) return null;
+    run.pause();
+    run.currentTime = run.effect.getComputedTiming().endTime - 1;
+    const [d, b] = [dialog.getBoundingClientRect(), button.getBoundingClientRect()];
+    run.play();
+    const near = (a, z) => Math.abs(a - z) <= 3;
+    return { landed: near(d.left, b.left) && near(d.top, b.top) && near(d.width, b.width) && near(d.height, b.height), dialog: [d.left, d.top, d.width, d.height].map(Math.round), button: [b.left, b.top, b.width, b.height].map(Math.round) };
+  });
   await page.locator(".onboard").waitFor({ state: "detached" });
+  const litAfter = await page.locator(".bot-onboard > .button[data-linked]").count();
+  check(!!intoButton?.landed && litAfter === 1, "its onboarding closed (Escape): drawn into its Onboard me, which is lit then", { intoButton, litAfter });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   await props.waitFor({ state: "detached" });

@@ -181,7 +181,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     };
     if (how === "run") shut();
     const { title, priority, status } = box.fields;
-    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(status !== "in_progress" && { status }) } as const;
+    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(how === "run" && status !== "in_progress" && { status }) } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask({ target, send, files }, target, typed, made);
@@ -254,14 +254,16 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
 /**
  * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
  * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes. A review
- * bot's no Status (it's in its board's Bots, in no status's group); its Priority it keeps, as a bot row's (the user's call,
- * Dec 19: "review bot shouldnt be able to specify priority / status ... oh wait priority yes, but in progress no").
+ * bot's no Status (it's in its board's Bots, in no status's group), nor a repeating one's (its place is its schedule's,
+ * Repeats); their Priority they keep, as their rows' (the user's calls, Dec 19: "review bot shouldnt be able to specify
+ * priority / status ... oh wait priority yes, but in progress no", "for repeats u shouldnt be able to change its status in
+ * the chatbar").
  */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
   const { status, priority, kind } = fields;
   return (
     <>
-      {kind !== "reviewer" && (
+      {kind === "run" && (
         <Picker
           label="Status"
           icon={<StateIcon state={status} />}

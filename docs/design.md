@@ -1892,7 +1892,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.
-  Void checks at startup, hourly, and when the user chooses Update. If that click downloads a newer version,
+  Void checks for and downloads updates in the background at launch, when reopened, and hourly. If the launch
+  check or download fails, Void retries once after a minute. Choosing Update checks again. If that click downloads a newer version,
   Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
   download without waiting for the network. If sessions are running, Void asks before interrupting them to install
   the update. Cancel is the default and leaves them running. Interrupt and Update saves progress before restarting.

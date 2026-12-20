@@ -36,6 +36,8 @@ on("window:drag-pressed", () => {
 // reached (readSettings), while each was still connecting, it was kept as it was then, Connecting… forever, where they were
 // done before Plugins was opened (the user's call, Dec 20: "plugins seem to load forever connecting").
 on("plugins:changed", () => void queryClient.invalidateQueries({ queryKey: ["plugins"] }));
+// A launch download can finish between the first read and the sidebar mounting.
+on("update:changed", (update) => queryClient.setQueryData(["update"], update));
 
 interface Welcome {
   screen: ComponentType<{ state: SetupState; onDone: () => void }>;

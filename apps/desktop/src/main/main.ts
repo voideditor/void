@@ -336,6 +336,8 @@ if (process.platform !== "darwin" && !hidden) {
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 
 void app.whenReady().then(async () => {
+  // Let the download run alongside account setup and the first window's load.
+  if (!hidden) void keepUpdated();
   // The NSIS installer registers file associations only.
   if (process.platform === "win32" && app.isPackaged && !hidden) app.setAsDefaultProtocolClient(billingScheme);
   // Run from source, the Dock would show Electron's icon.
@@ -355,7 +357,6 @@ void app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  if (!hidden) void keepUpdated();
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come

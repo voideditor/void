@@ -1,7 +1,7 @@
 // Background agents (docs/design.md, Agents) through the mock model (--mock-ai), in the built desktop app, hidden: each a
 // chat of its own its parent started (start_background_agent), never among the state's chats, a card in its parent's
 // Background tab whose page is its chat. Its turn's end reports to its parent, "[agent report] Background agent … finished",
-// its recap (wrap_up) and its final message: two started at once report together, one turn for both; one waited for (wait),
+// with one final answer. Two started at once report together, one turn for both. One waited for (wait) reports
 // as that call's result, nothing after. message_agent asks one more (its conversation goes on), and reaches a busy one at its
 // next tool call; stop_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
 // kill_agent archives it, off its card; message_parent reaches its parent; list_agents lists its parent's children, or its
@@ -174,13 +174,22 @@ const firstLine = (m) => m.text.split("\n")[0];
   r = await ask(tool("kill_agent", { agent: "Doomed" }), "kill_agent");
   check(same(r.out?.killed, ["Doomed"]) && !!saved(doomed).archivedAt && !(await replying(doomed)) && !(await cards(M))["Doomed"], "kill_agent stops it and archives it: its card's gone", { out: r.out, archived: saved(doomed).archivedAt });
 
-  // ---- message_parent and wrap_up: its message reaches its parent; its recap opens its report
+  // ---- A blocker ends the turn with a single question. Only the resumed child sends a result.
   count = reports().length;
-  await send(background("Talker", `${tool("message_parent", { message: "Which color?" })}\n${tool("wrap_up", { recap: "Asked which color." })}`));
-  await reported(count + 2, "the talker's message and its report");
-  const [says, done] = reports().slice(count);
-  check(says.text.startsWith("[agent report] Background agent Talker says\n") && says.text.includes("Its message:\n\n> Which color?"), "message_parent: its parent gets its message", says.text);
-  check(done.text.startsWith("[agent report] Background agent Talker finished") && done.text.includes("Its recap:\n\n> Asked which color.") && done.text.indexOf("Its recap:") < done.text.indexOf("Its final message:"), "wrap_up: its recap opens its report, its final message after", done.text);
+  const question = tool("message_parent", { blocker: "Two required colors conflict.", needed: "Which color should I use?" });
+  await send(background("Talker", question));
+  await reported(count + 1, "the question alone");
+  const says = reports().at(-1);
+  check(says.text.startsWith("[agent report] Background agent Talker says\n") && says.text.includes("> Blocked: Two required colors conflict.\n> Need: Which color should I use?"), "its parent gets the obstacle and the decision needed", says.text);
+  r = await ask(tool("list_agents", {}), "list_agents");
+  const blocked = r.out?.agents?.find((a) => a.agent === "Talker");
+  check(blocked?.state === "blocked" && blocked.blocker.includes("Which color") && !blocked.finalMessage, "a blocker stays visible until answered", blocked);
+  await send(tool("message_agent", { agent: "Talker", message: "Use blue." }));
+  await reported(count + 2, "one result after the answer");
+  const done = reports().at(-1);
+  check(done.text.startsWith("[agent report] Background agent Talker finished") && done.text.includes("Use blue.") && !/Its recap:|Which color/.test(done.text), "the resumed agent sends only its final answer", done.text);
+  r = await ask(background("Blocked reader", question, { wait: true, read_only: true }), "start_background_agent");
+  check(r.out?.report?.includes("Blocked reader says") && r.out.report.includes("Which color") && reports().length === count + 2, "wait returns a blocker in the tool result alone", r);
 
   // ---- list_agents: its children, both how each stands; from a child, its whole family
   r = await ask(tool("list_agents", {}), "list_agents");

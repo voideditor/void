@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { ToolSet } from "ai";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { inheritedSettings } from "../../shared/chatSettings";
@@ -117,7 +118,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   return {
     start_background_agent: tool({
       description:
-        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Background tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It works in your worktree as you see it, or, with worktree new, in a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: it commits there, and you merge its branch. Its report comes to you once its turn ends ([agent report]): its recap, then its final message, with those of the others you set working once they've all ended theirs, so go on, or end your turn. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
+        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Background tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It works in your worktree as you see it, or, with worktree new, in a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: it commits there, and you merge its branch. It returns one concise result automatically with the others when they finish. Keep working or end your turn. Only a blocker should interrupt you. Answer it with message_agent. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
       inputSchema: z.object({
         title: TITLE.describe('What it does, in a few words, e.g. "Find the callers": its name, shown to the user'),
         prompt: z.string().describe("Everything it needs to know: it can't see this chat unless you fork it"),
@@ -201,7 +202,7 @@ export function listTool(ctx: ToolContext, store: Store) {
   return {
     list_agents: tool({
       description:
-        "Your agents and background agents (those you started): for each, its id, title (and tab's name), kind, whether it's working, waiting on the user, stopped (and by whom), failed or done, how many background agents of its own are at work, its recap and final message, its chat's link and previews, and, with a worktree of its own, its branch, the commits on it yours doesn't have, and its uncommitted files. With family, every agent in your family instead (the one that started you, your siblings, your children and theirs), each with how it's related to you: you can message, stop or kill only your own; reach the others through the agent that started them.",
+        "Your agents and background agents (those you started): for each, its id, title (and tab's name), kind, whether it's working, waiting on the user, blocked on you, stopped (and by whom), failed or done, how many background agents of its own are at work, its blocker or final message and any branch agent recap, its chat's link and previews, and, with a worktree of its own, its branch, the commits on it yours doesn't have, and its uncommitted files. With family, every agent in your family instead (the one that started you, your siblings, your children and theirs), each with how it's related to you: you can message, stop or kill only your own; reach the others through the agent that started them.",
       inputSchema: z.object({ family: z.boolean().optional().describe("Every agent in your family, not only yours") }),
       execute: async ({ family }) => {
         const me = await store.need(ctx.threadId);
@@ -214,8 +215,19 @@ export function listTool(ctx: ToolContext, store: Store) {
   };
 }
 
-/** A child's (an agent's, a background agent's): a message to its parent as it works, and the recap its report opens with. */
-export function childTools(ctx: ToolContext, store: Store) {
+/** A blocked background turn ends here. Settlement delivers the question once, including for a parent using wait. */
+const blocked = tool({
+  description: "Use only when you cannot proceed without your parent's help after trying reasonable alternatives. Give the obstacle and the specific decision or input you need. This ends your turn. Never send plans, progress, findings or completion here.",
+  inputSchema: z.object({
+    blocker: z.string().trim().min(1).max(500).describe("What prevents further work and what you tried"),
+    needed: z.string().trim().min(1).max(500).describe("The specific action or answer required from your parent"),
+  }),
+  execute: async () => ({ note: "End your turn now. Your question goes to your parent when this turn ends. Its answer will resume your work." }),
+});
+
+/** Only a task's branch agent can send free-form messages and write a separate recap. */
+export function childTools(ctx: ToolContext, store: Store): ToolSet {
+  if (ctx.background) return { message_parent: blocked };
   return {
     message_parent: tool({
       description:

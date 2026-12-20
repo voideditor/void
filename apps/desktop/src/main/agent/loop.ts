@@ -135,8 +135,8 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     tools,
     compactions,
     steering,
-    // A reply ends once it says it waits on the user; a spec's goes on with the other items.
-    stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL)],
+    // A background agent blocked on its parent pauses here, just as a chat asking the user does.
+    stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL || (ctx.background && r.toolName === "message_parent"))],
     onStepFinish: async ({ toolCalls, usage: used }) => {
       if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       usage = (used.inputTokens ?? 0) + (used.outputTokens ?? 0) || undefined;

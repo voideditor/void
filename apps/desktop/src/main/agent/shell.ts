@@ -30,23 +30,23 @@ export function shellTools(ctx: WorktreeContext) {
   };
 }
 
-/** A task as the chat's shown it: ended, a subagent's report given, so the app's report of it (agent/reports.ts) isn't sent too. */
+/** A command whose result the chat has already seen needs no automatic report. */
 function given<T extends { id: string; running: boolean }>(status: T): T {
   if (!status.running) shown(status.id);
   return status;
 }
 
-/** Following and stopping what works on in the background (the Background tab's): commands and background agents alike. */
+/** Following and stopping background commands. Agents have their own tools. */
 export function taskTools(ctx: ToolContext) {
   return {
     check_background: tool({
       description:
-        "What a background command or background agent of yours has done: a command's output so far, a background agent's words so far or its report once it's done, and whether it's still working. Either's report comes to you anyway as it ends. wait_seconds first waits that long for it to finish.",
+        "Check a background command's output and whether it's still running. wait_seconds waits up to that long for it to finish. Background agents report automatically.",
       inputSchema: z.object({ id: z.string().describe("Its id, e.g. bg-1"), wait_seconds: z.number().int().min(0).max(600).optional() }),
       execute: async ({ id, wait_seconds = 0 }) => given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)),
     }),
     stop_background: tool({
-      description: "Stop a background command of yours and everything it started, or a background agent of yours (message_background_agent goes on with it later). Stopped, it sends you no report.",
+      description: "Stop a background command of yours and everything it started. A stopped command sends no report. For a background agent use stop_agent.",
       inputSchema: z.object({ id: z.string().describe("Its id, e.g. bg-1") }),
       execute: async ({ id }) => given(stopTask(id, ctx.threadId)),
     }),

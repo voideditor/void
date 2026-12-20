@@ -196,7 +196,7 @@ const ASK_FIRST: Record<GitStep, string> = {
   merge_pr: "The user's GitHub instructions say to ask before you merge a pull request: propose it first (propose_merge_pr), and merge it once they say yes.",
 };
 const NO_COMMITS = "The user's GitHub instructions say you don't commit this task's work: leave it uncommitted (bring your agents' work in with git merge --squash, without committing).";
-const AGENTS_DONT = "Pushing and pull requests are your Main agent's: when your work's ready, say so in your report (or message_parent).";
+const AGENTS_DONT = "Pushing and pull requests are your Main agent's: when your work's ready, say so in your report.";
 
 /** The commands subject to GitHub instructions, including commands with global options and shell wrappers. */
 const GIT = String.raw`\bgit(?:\.exe)?(?:\s+(?:-[cC]\s*(?:"[^"]*"|'[^']*'|[^'"\s]\S*)|--[\w.-]+(?:=\S+)?|-(?![cC])[\w.-]+))*\s+`;

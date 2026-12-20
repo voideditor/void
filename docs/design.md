@@ -1279,13 +1279,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or stopped one, it starts its turn), stop_agent (its turn only, as its Stop would: what it started goes on), kill_agent (it
   and all under it stopped and archived, its chat, worktree and branch kept), list_agents (its children: kind, how each stands
   and who stopped it, its background agents at work, its recap and final message, link, previews, its own worktree's branch,
-  commits and uncommitted files; family, every agent of its family, each how it's related). A child reaches its parent:
-  message_parent ("[agent report] Add the page says", during its reply or starting its turn) and its report, the app's,
-  as a turn its parent began (its start, message_agent: `owed`) ends: "[agent report] Add the page finished" (failed, is
-  waiting on the user), its chat's link or a background agent's id, its previews, its branch, then its recap (wrap_up, which
-  it ends each turn with) and its final message, quoted. Reports are held till none of the turns the parent began goes on,
-  then come together, starting one turn of its (as Claude's sessions' notes wake the one that started them); while it's
-  replying, once it's done. A child with background agents at work isn't done till their reports are in and that turn's
+  commits and uncommitted files; family, every agent of its family, each how it's related). Each turn a parent starts
+  (including `message_agent`) owes it one report. A branch agent can also use `message_parent` as it works and include a
+  `wrap_up` recap. A background agent keeps progress in its own chat. Its report includes its id, previews, branch if
+  applicable and a single concise answer drawn from the text after its last tool call (up to 2,000 characters of text).
+  Only when blocked can it use `message_parent`, giving the obstacle and the specific help it needs. This ends its turn
+  with one question that reaches the parent immediately, even while other agents work. With `wait`, the question comes
+  back in the tool result. The parent can resume it with `message_agent`. Once all children finish their turns, the
+  completion reports start a single parent turn. If the parent is busy, they wait for it to finish.
+  A child with background agents at work isn't done till their reports are in and that turn's
   over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
   killed, nothing. A stopped chat (`Thread.stopped`: when, by whom) stays so: nothing but a message from you or its parent

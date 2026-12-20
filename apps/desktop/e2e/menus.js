@@ -177,7 +177,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.getByRole("menuitem", { name: "Project settings" }).click();
   const settings = await followProjectLink(page, "shop");
   check((await settings.locator(".project-settings-title").innerText()) === "shop", "The board opens its own project's settings");
-  await settings.getByRole("button", { name: "Close" }).click();
+  await settings.getByRole("button", { name: "Back" }).click();
   await closeSettingsAfterProject(page);
   await boardMenu();
   await page.getByRole("menuitem", { name: "Just me" }).click();

@@ -117,6 +117,8 @@
   --scrollbar-size: 10px;
   --inset: 16px;
   --inset-row: 8px;
+  /* An input box's widest, a board's and a chat's alike (32 in from their pane's sides till then), and what sits on it. */
+  --bar-width: 1100px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);

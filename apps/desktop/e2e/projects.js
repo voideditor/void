@@ -305,9 +305,9 @@ const threads = () =>
   await active.getByRole("button", { name: "No project settings", exact: true }).click();
   await projectPage.waitFor();
   check((await projectPage.locator(".project-settings-title").textContent()) === "No project", "No project has its own settings page");
-  await projectPage.locator(".dialog-close").click();
+  await projectPage.locator(".page-nav > .page-back").click();
   await projectPage.waitFor({ state: "detached" });
-  check((await settings.isVisible()) && (await activeSection()) === "Team", "Close returns to the project links under Team");
+  check((await settings.isVisible()) && (await activeSection()) === "Team", "Back returns to the project links under Team");
   await closeSettings();
 
   // ---- no project to pick: a Kanban's box starts a task in its project; a worktree picked in it, the Kanban stays, the box set

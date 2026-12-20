@@ -788,7 +788,7 @@ svg {
  * different location from agent slightly fix"); then the new task's input box, as wide and as far in, kept at the bottom.
  */
 .kanban {
-  --kanban-width: 1100px;
+  --kanban-width: var(--bar-width);
   --kanban-inset: 32px;
 }
 
@@ -1147,7 +1147,7 @@ svg {
   left: 32px;
   flex-direction: column;
   gap: 0;
-  max-width: 720px;
+  max-width: var(--bar-width);
   margin: 0 auto;
 }
 
@@ -1894,8 +1894,10 @@ svg {
   padding: 0 32px 12px;
 }
 
+/* As long as a board's box (--bar-width; the user's call, Dec 19: "the chatbar seems slightly less long in session vs
+   projectboard fix"), wider than the messages' 720 once there's room: the same bar in both places. */
 .thread-composer > * {
-  max-width: 720px;
+  max-width: var(--bar-width);
   margin-right: auto;
   margin-left: auto;
 }

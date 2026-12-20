@@ -241,13 +241,11 @@ function install() {
   };
   function settingsHeader(page) {
     const bar = page.querySelector(".page-main > .titlebar");
-    const back = bar.querySelector(":scope > .page-back");
-    const close = bar.querySelector(":scope > .dialog-close");
+    const back = page.querySelector(".page-nav > .page-back");
     return {
-      bar: box(bar),
-      back: box(back), icon: box(back.querySelector("svg")), label: text(back.querySelector(".label")),
-      close: box(close),
-      regions: [back, close].map((button) => getComputedStyle(button).webkitAppRegion),
+      barButtons: bar.querySelectorAll("button").length,
+      back: back && box(back), icon: back && box(back.querySelector("svg")), label: back && text(back.querySelector(".label")),
+      region: back && getComputedStyle(back).webkitAppRegion,
       navBar: box(page.querySelector(".page-nav > .titlebar")),
       firstSection: box(page.querySelector(".page-nav > .settings-nav-item")),
     };
@@ -817,21 +815,25 @@ function checkNewChat(theme, nc) {
   check(off.length === 0, `${theme}: the new chat's other agents' chats and its arrows line up with its box's + (a column of icons down its left), logos on their words; its words 8 after the +`, off);
 }
 
-/** Both settings pages put Back and Close at opposite ends of the header. */
+/**
+ * Both settings pages: Back the column's first row, under its title bar, a section's row's size and where they start, 8
+ * more under it before them (the user's call, Dec 19: "shouldnt Back be in the sidebar not the top bar?"); no × at all, the
+ * header over the content empty ("there shouldnt be an x button in settings").
+ */
 function checkSettingsHeader(name, h) {
-  const off = [
-    ...offPixels([["Back", h.back, "xyh"], ["Back's arrow", h.icon], ["Close", h.close]]),
+  const off = !h.back ? ["no Back in the column"] : [
+    ...offPixels([["Back", h.back, "xyh"], ["Back's arrow", h.icon]]),
     ...offCenter([["Back's arrow", h.icon, h.label]]),
     ...offBy([
-      ["Back left inset", h.back.x - h.bar.x, 14],
-      ["Close right inset", h.bar.r - h.close.r, 14],
-      ["Back center", h.back.cy, h.bar.cy],
-      ["Close center", h.close.cy, h.bar.cy],
-      ["top of sections", h.firstSection.y, h.navBar.b],
+      ["Back under the column's title bar", h.back.y, h.navBar.b],
+      ["Back's left, the sections'", h.back.x, h.firstSection.x],
+      ["Back's width, a section's", h.back.w, h.firstSection.w],
+      ["Back's height, a section's", h.back.h, h.firstSection.h],
+      ["the sections 10 under Back (8, and the column's 2)", h.firstSection.y - h.back.b, 10],
     ], 0.01),
   ];
-  check(!off.length && h.label.text === "Back" && h.regions.every((region) => region === "no-drag"),
-    `${name} centers Back and Close in the header outside the drag area, with sections just below the navigation title bar`, { off, regions: h.regions });
+  check(!off.length && h.label?.text === "Back" && h.region === "no-drag" && h.barButtons === 0,
+    `${name}: Back atop its column of sections, a section's row's size, outside the drag area; nothing in the header (no ×)`, { off, region: h.region, barButtons: h.barButtons });
 }
 
 function checkProjectSettings(theme, s) {

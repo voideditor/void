@@ -137,7 +137,9 @@ menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
 ### Space
 
 Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) in from its edge, so a list's words line
-up with a bar's title. A chat's messages and input box are 32 in from its pane's sides; a side chat's, in the column beside
+up with a bar's title. A chat's messages and input box are 32 in from its pane's sides (its messages 720 wide at most; its input
+box, as a board's, `--bar-width`, 1100, at most, and what sits on it, its asks, what's running, a suggestion: the same bar on
+a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 
 Project lists, boards, chats, input boxes, settings, dialogs, menus, file views and side panels reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
@@ -299,7 +301,10 @@ A task's row moved by what was picked (its status button's picker, its menu's Pr
 goes to it at once if it's out of view (no smooth scroll), and a film of `--flash` over it, a soft blue (`--unread`'s, faint:
 not `--hover`'s gray, which is everywhere else), holds a moment and fades away over 3.2 s, ease-out, slowly enough to follow
 to where it went, as Apple's lists show a moved item. One that stays put
-doesn't flash; one moved again as its change is saved flashes again where it went. Only a move seen is one: drawn before
+doesn't flash, but one in another group is moved however far down it is (Done's only row to the top of In progress, Done's
+heading gone and In progress's in its place: the user's call, Dec 19, "when moving something from done to inprogress why
+doesnt it show blue fade"); one row flashes once for one move, however many watches see it (two moves in a row); one moved
+again as its change is saved flashes again where it went. Only a move seen is one: drawn before
 and after on the same board, in sight; a board come back to (Back from the task's page, after changing its Priority
 there), its row only drawn now, doesn't flash (the user's call, Dec 17: "the row acts like it was moved"). A row shown on
 purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
@@ -855,10 +860,11 @@ until setup is complete. No project and older projects created without a folder 
 
 ### Page — `.page`
 
-Settings and Project settings fill the window. The header above the content has Back on the left
-(14px arrow in `--muted`) and × on the right, each inset 14px. The space between them moves the window.
-The sidebar lists the sections below its title bar. The header stays visible as the content scrolls.
-Back and × return to an unsaved sign-in if one needs attention. Escape steps back from a provider form
+Settings and Project settings fill the window. Back (14px arrow in `--muted`) is the sidebar's first row, under its
+title bar, as a section's row is, 8 more under it before the sections (the user's call, Dec 19: "in settings shouldnt Back
+be in the sidebar not the top bar?"). No ×: Back and Escape leave (the user's call, Dec 19: "there shouldnt be an x button
+in settings"); the header above the content, empty, moves the window. The sidebar lists the sections below Back. The header stays visible as the content scrolls.
+Back returns to an unsaved sign-in if one needs attention. Escape steps back from a provider form
 to the list before closing Settings.
 
 ### Braille cube — `VoidBraille`, `.void-braille`
@@ -1107,7 +1113,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Dec 17: "if something gets added to a category ... it should always do this"). The sidebar's lists go in the board's
   order (In progress, Repeats, Todo, Backlog, then Done and Canceled). An archived
   task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
-  sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats); one shown (from a link) opens only to
+  sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats: each Restore with the one restore
+  icon, `ArchiveRestore`, in both lists; the user's call, Dec 19, "just use the typical restore icon"); one shown (from a link) opens only to
   read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task never moves on its own: only its Status
   moves it (yours, or a teammate's on theirs). Its state as it's worked out and shared with the team (`TaskStatus`:
   working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
@@ -1381,7 +1388,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   brighter (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing hand, no background; at once with
   less motion asked for.
   Pressed, its onboarding: a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
-  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, on the app's own colors,
+  in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
+  its Next in the same place on each, the room left on the first two under their picture (kept at its 160; the user's
+  call, Dec 19: "the Next button in this flow ought to be in the same vertical place on page 1 and 2 and 3"), on the app's own colors,
   lit a little from its top (5% of `--text` into `--bg`), its words centered over its picture, "1 of 3" over them
   (`--faint`), × at its top right. Its own marks, drawn for it (`botOnboardArt.tsx`: a 24 grid, 1.6 wide, each on a tile
   lit from above, as Cursor's and Devin's are: "not generic icons"). Page 1, the bot's mark, "Bots review changes before

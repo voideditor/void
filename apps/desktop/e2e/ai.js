@@ -239,11 +239,14 @@ const litIn = (page, selector) =>
   // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
   check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
-  const closeSettings = page.locator(".page-main > .titlebar .dialog-close");
+  // No × (the user's call, Dec 19: "there shouldnt be an x button in settings"): Back, pressed anyway, keeps it open, on its
+  // unsaved sign-in.
+  check((await page.locator(".page .dialog-close").count()) === 0, "settings: no ×, Back and Escape its ways out");
+  const closeSettings = page.locator(".page-nav > .page-back");
   await section("Toggles");
   await closeSettings.click({ force: true });
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
-  check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: the X also protects an unsaved sign-in");
+  check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: Back, pressed anyway, protects an unsaved sign-in");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
   await page.hover(".page-back");
   const why = page.getByRole("tooltip").filter({ hasText: "Save or cancel" });

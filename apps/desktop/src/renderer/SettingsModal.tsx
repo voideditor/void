@@ -1,4 +1,4 @@
-import { ArchiveRestore, ArrowLeft, Trash2, Undo2, type LucideIcon } from "lucide-react";
+import { ArchiveRestore, ArrowLeft, Trash2, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
@@ -19,7 +19,6 @@ import { TeamsSettings } from "./settings/ShareSettings";
 import { SkillsSettings } from "./settings/SkillsSettings";
 import type { SettingsLink } from "./settingsLinks";
 import { Tip } from "./Tip";
-import { DialogClose } from "./ui/DialogClose";
 import { NameIn } from "./ui/NameIn";
 
 declare module "react" {
@@ -203,15 +202,14 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
   );
 }
 
-function SettingsExit({ back, unsaved }: { back?: boolean; unsaved: boolean }) {
+/** Back, Settings' one way out but Escape: no × (the user's call, Dec 19: "there shouldnt be an x button in settings"). */
+function SettingsExit({ unsaved }: { unsaved: boolean }) {
   const exit = (
     <Dialog.Close asChild>
-      {back ? (
-        <button type="button" className="page-back" aria-disabled={unsaved || undefined}>
-          <ArrowLeft size={14} />
-          <span className="label">Back</span>
-        </button>
-      ) : <DialogClose aria-disabled={unsaved || undefined} />}
+      <button type="button" className="page-back" aria-disabled={unsaved || undefined}>
+        <ArrowLeft size={14} />
+        <span className="label">Back</span>
+      </button>
     </Dialog.Close>
   );
   return unsaved ? <Tip label="Save or cancel first">{exit}</Tip> : exit;
@@ -252,7 +250,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
-    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
+    { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: ArchiveRestore }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },
     { id: "about", label: "About", content: <UpdateSettings /> },
   ];
@@ -412,6 +410,8 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
     <>
       <nav className="page-nav settings-nav" aria-label="Sections">
         <div className="titlebar" />
+        {/* Back atop its sections (the user's call, Dec 19: "shouldnt Back be in the sidebar not the top bar?"). */}
+        <SettingsExit unsaved={unsaved} />
         {sections.map((s) => (
           <button key={s.id} type="button" className="settings-nav-item" data-state={state(s.id)} aria-current={s.id === shown || undefined} onClick={() => choose(s.id)}>
             <span className="label">{s.label}</span>
@@ -419,10 +419,7 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
         ))}
       </nav>
       <div className="page-main">
-        <div className="titlebar">
-          <SettingsExit back unsaved={unsaved} />
-          <SettingsExit unsaved={unsaved} />
-        </div>
+        <div className="titlebar" />
         <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
           {sections.map((s) => (
             <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>

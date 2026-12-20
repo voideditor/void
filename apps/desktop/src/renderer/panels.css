@@ -592,7 +592,8 @@
 
 .running-in {
   display: flex;
-  max-width: 720px;
+  /* As wide as the input box under it (--bar-width). */
+  max-width: var(--bar-width);
   margin: 0 auto;
 }
 

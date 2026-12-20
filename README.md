@@ -16,7 +16,9 @@ Void lets you sync your team's chats and memories in realtime, and bring any mod
 
 This repo contains Void's full sourcecode. If you're new, welcome!
 
-- 🚀 [Website](https://voideditor.com)
+- 🧭 [Website](https://voideditor.com)
+
+- 🚀 [Download](https://voideditor.com)
 
 - 💬 [Discord](https://discord.gg/RSNjgaugJs)
 

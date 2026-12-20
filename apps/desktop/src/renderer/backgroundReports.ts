@@ -7,7 +7,7 @@ const prefix = callText({ name: "report", text: "" });
 function isBackgroundReport(message: UIMessage): boolean {
   if (message.role !== "user" || message.parts.length !== 1) return false;
   const { metadata } = message;
-  if (metadata && typeof metadata === "object" && ("inboxId" in metadata || "viaChat" in metadata || "sender" in metadata)) return false;
+  if (metadata && typeof metadata === "object" && ("inboxId" in metadata || "viaChat" in metadata || "sender" in metadata || "fromAgent" in metadata)) return false;
   const part = message.parts[0];
   return part?.type === "text" && part.text.startsWith(`${prefix}Background agent `);
 }

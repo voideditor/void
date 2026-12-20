@@ -69,6 +69,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
 
 /** Only Spec sends item numbers. A bracketed prefix in Chat is part of the user's words. */
 function userWords(call: MockCall, text: string): string {
+  // Test commands belong to the payload, not the app's sender and assignment line.
+  if (text.startsWith("[Agent message from ")) return text.slice(text.indexOf("\n") + 1);
   if (!call.tools?.some((tool) => tool.name === "item_status")) return text;
   return text.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
 }

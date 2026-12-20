@@ -27,6 +27,7 @@ fake("previews", { previewsOf: async () => [] });
 fake("tasks", { stopCommandsOf() {} });
 fake("teamSync", { noteTeamSend: (_, message) => metered.push(message) });
 const { deliver, report, reportsHeld } = require("../dist/main/agent/reports");
+const fromMain = { fromAgent: { id: "parent", name: "Main" }, parentId: "parent" };
 const { takeSteers } = require("../dist/main/steering");
 
 async function chat(t, extra = {}) {
@@ -47,12 +48,13 @@ for (const [phase, since, steering] of [["startup", null, null], ["CLI", 1, null
     const { id, saved } = await chat(t);
     replies.set(id, { state: "going", since, steering });
     const words = ["Check the build", "Report any errors"];
-    for (const text of words) await deliver(id, text, "parent");
+    for (const text of words) await deliver(id, text, fromMain);
     const before = await saved();
     assert.equal(woken.includes(id), false);
     assert.deepEqual(before.messages, []);
     assert.equal(before.owed, true);
-    assert.equal(before.parentId, "parent");
+    assert.equal(before.parentId, fromMain.parentId);
+    assert.deepEqual(before.steers[0].fromAgent, fromMain.fromAgent);
     assert.deepEqual(before.steers.map((s) => s.text), words);
     assert.ok(before.steers.every((s) => s.app && !s.sender));
     // A tool finishing and settlement may both check for pending instructions.
@@ -69,7 +71,7 @@ for (const [phase, since, steering] of [["startup", null, null], ["CLI", 1, null
 test("a message during settlement is saved for the next turn, outside the drained queue", async (t) => {
   const { id, saved } = await chat(t);
   replies.set(id, { state: "going", over: true });
-  await deliver(id, "Next step", "parent");
+  await deliver(id, "Next step", fromMain);
   assert.deepEqual(await takeSteers(id), []);
   assert.deepEqual(woken.filter((chatId) => chatId === id), [id]);
   const { messages } = await saved();
@@ -78,18 +80,26 @@ test("a message during settlement is saved for the next turn, outside the draine
   assert.equal(messages[0].app, true);
 });
 
-test("only a parent instruction wakes a stopped chat", async (t) => {
-  const { id, saved } = await chat(t, { stopped: { at: 1, by: "parent" } });
-  await deliver(id, "[agent report] Finished");
+test("a message cannot override the user's Stop", async (t) => {
+  const { id, saved } = await chat(t, { stopped: { at: 1, by: "you" } });
+  assert.equal(await deliver(id, "Continue", fromMain), "saved");
   assert.equal(woken.includes(id), false);
-  await deliver(id, "Continue", "parent");
+  assert.equal((await saved()).owed, undefined);
+  assert.deepEqual((await saved()).messages[0].fromAgent, fromMain.fromAgent);
+});
+
+test("a direct message, not an automatic report, resumes an interrupted turn", async (t) => {
+  const { id, saved } = await chat(t, { stopped: { at: 1, by: "parent" } });
+  await report(id, "finished", 1, "[agent report] Finished");
+  assert.equal(woken.includes(id), false);
+  await deliver(id, "Continue", fromMain);
   assert.deepEqual(woken.filter((chatId) => chatId === id), [id]);
   assert.equal((await saved()).messages.length, 2);
 });
 
 test("a direct message cannot report success after its agent is archived", async (t) => {
   const { id, saved } = await chat(t, { archivedAt: 1 });
-  await assert.rejects(deliver(id, "Continue", "parent"), /no longer available/);
+  await assert.rejects(deliver(id, "Continue", fromMain), /no longer available/);
   assert.deepEqual((await saved()).messages, []);
   assert.equal(woken.includes(id), false);
 });
@@ -108,7 +118,7 @@ for (const worktreePath of ["task", "branch"]) {
     await report(id, "second", 2, "[agent report] Finished after archive");
     assert.equal(woken.includes(id), false);
     assert.deepEqual((await saved()).messages.map((m) => m.text), ["[agent report] Finished during the reply", "[agent report] Finished after archive"]);
-    await assert.rejects(deliver(id, "Continue", "parent"), /no longer available/);
+    await assert.rejects(deliver(id, "Continue", fromMain), /no longer available/);
     assert.equal((await saved()).owed, undefined);
 
     await store.saveLayout(layout);
@@ -134,28 +144,43 @@ for (const wait of [false, true]) {
     const parent = await data.store.need(parentId);
     assert.equal(parent.messages.length, wait ? 0 : 1);
     const report = wait ? await heard : parent.messages[0].text;
-    assert.equal(report.split("Its final message:\n\n> ")[1], result);
+    assert.equal(report, `[agent report] Background agent Reader finished\n\n- Id: ${id}\n\n${result}`);
   });
 }
 
-test("a blocker steers a busy parent once while another child is still working", async (t) => {
-  const { agentTurnEnded } = require("../dist/main/agent/agents");
-  const parentId = randomUUID();
-  const question = { type: "tool-message_parent", toolCallId: "one", state: "output-available", input: { blocker: "No credentials", needed: "Authorize the test account" } };
-  const { id, saved } = await chat(t, {
-    parentId, title: "Reader", owed: true,
-    messages: [{ id: "reply", role: "assistant", text: "Waiting", parts: [question, { ...question, toolCallId: "two" }, { type: "text", text: "Waiting" }] }],
-  });
-  await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
-  await data.store.saveThread({ id: randomUUID(), role: "background", mode: "chat", parentId, owed: true, messages: [] });
-  replies.set(parentId, { state: "going" });
-  t.after(() => replies.delete(parentId));
-  await agentTurnEnded(id, "done");
-  await agentTurnEnded(id, "done");
-  const parent = await data.store.need(parentId);
-  assert.equal(parent.steers.length, 1);
-  assert.match(parent.steers[0].text, /Reader says[\s\S]*Blocked: No credentials\n> Need: Authorize the test account/);
-  assert.doesNotMatch(parent.steers[0].text, /finished|Waiting/);
+test("direct messages steer Main without waiting, reparenting it or creating a Spec item", async (t) => {
+  const { id, saved } = await chat(t, { role: undefined, mode: "spec" });
+  const fromAgent = { id: randomUUID(), name: "Reader", background: true };
+  await data.store.saveThread({ id: fromAgent.id, role: "background", mode: "chat", parentId: id, owed: true, messages: [] });
+  replies.set(id, { state: "going" });
+  assert.equal(await deliver(id, "Which color?", { fromAgent }), "queued");
+  const [sent] = await takeSteers(id);
+  assert.equal(sent.text, "Which color?");
+  assert.deepEqual(sent.fromAgent, fromAgent);
+  assert.equal((await saved()).owed, undefined);
+  assert.equal((await saved()).parentId, undefined);
+});
+
+test("siblings can address each other, not control each other or reach another task", async (t) => {
+  const { familyOf, namedAgent, findChild } = require("../dist/main/agent/agents");
+  const { id, saved } = await chat(t, { role: undefined, title: "Task" });
+  const store = data.store;
+  const page = randomUUID(), api = randomUUID(), tests = randomUUID(), other = randomUUID();
+  let createdAt = 0;
+  for (const [key, title, parentId, role] of [[page, "Page", id, "agent"], [api, "API", id, "agent"], [randomUUID(), "Tests", page, "background"], [tests, "Tests", api, "background"], [other, "Another", randomUUID(), "agent"]]) {
+    await store.saveThread({ id: key, title, parentId, role, createdAt: ++createdAt, mode: "chat", messages: [] });
+  }
+  const a = await store.need(page);
+  const family = await familyOf(store, a);
+  assert.equal(namedAgent(family, "Main").chat.id, id);
+  assert.equal(namedAgent(family, "Agent 2").chat.id, api);
+  assert.equal(namedAgent(family, "API").relation, "your sibling");
+  assert.throws(() => namedAgent(family, "Tests"), /More than one/);
+  assert.throws(() => namedAgent(family, other), /No available agent/);
+  await assert.rejects(findChild(store, a, api), /No available agent/);
+  const target = namedAgent(family, tests);
+  await deliver(target.chat.id, "Try again", { parentId: target.parentId, fromAgent: { id: a.id, name: "Agent 1" } });
+  assert.equal((await store.need(tests)).parentId, api);
   assert.equal((await saved()).owed, undefined);
 });
 
@@ -170,7 +195,7 @@ test("a finishing turn cannot consume the report owed for a newer instruction", 
   let raced = false;
   store.update = async (key, apply) => {
     store.update = update;
-    await deliver(id, "New request", "parent");
+    await deliver(id, "New request", fromMain);
     raced = true;
     return update(key, apply);
   };

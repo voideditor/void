@@ -1481,10 +1481,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
-  own, its worktree its own, which tells it and its manager so. In Chat view, a branch agent's report uses its tab name
-  and status, such as “Agent 1 finished” or “Agent 1 says”. The line (`Fold`, `.agent-report`) opens to the full report.
-  Branch agents use `Sparkles` and background commands use `SquareTerminal`. Background agents use the tool activity
-  grouping above. Reports stay out of Spec view. An agent's tab has no menu and its role stays the same.
+  own. In Chat view, messages in either direction have one quiet line (`AgentLine`): “Messaged Agent 1”, “Agent 1 says”,
+  “Main says”. The name opens that chat or Background card when available; the rest of the line opens just the message,
+  as Markdown. No routing ids, duplicate Chat links or quotation wrappers. The initial assignment starts open. A branch
+  agent's completion uses the same line (“Agent 1 finished”). Incoming lines use `Sparkles`, outgoing `MessagesSquare`.
+  Background commands use `SquareTerminal`. Background results use the tool activity grouping above. Neither agent
+  messages nor reports become Spec items. An agent's tab has no menu and its role stays the same.
   The Main agent runs the project's review bots and gets their verdicts together (Shipping).
   A reviewer agent's chat from while tasks
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs
@@ -1497,28 +1499,25 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   own) and a background agent (start_background_agent, any chat's but a background agent's or a PR review's: `role`
   "background", no tab, never among the state's chats; a card in its parent's Background tab, its page its chat; in its
   parent's worktree, or, worktree new, a git worktree of its own off its parent's last commit, in the app's own folder, never
-  among a project's worktrees, which lives as long as its chat; read_only, its reading and searching tools alone; wait, its
+  among a project's worktrees, which lives as long as its chat; read_only, only reading, searching and task messaging; wait, its
   parent's turn waits on it, its report that call's result, its card not on the list). Both take a title (its name, unique
   among its parent's), a prompt, fork (its chat starts as a copy of its parent's, then the prompt) and a model (any the user
   has). Two levels: the Main agent's agents and background agents, their background agents; a background agent starts
-  nothing and asks the user nothing (its approvals are asked in its parent's chat, as a background agent's call). A parent
-  reaches its own children, by id, title or tab's name: message_agent (a busy one takes it in when it can accept input, an idle
-  or stopped one, it starts its turn), stop_agent (its turn only, as its Stop would: what it started goes on), kill_agent (it
-  and all under it stopped and archived, its chat, worktree and branch kept), list_agents (its children: kind, how each stands
-  and who stopped it, its background agents at work, its recap and final message, link, previews, its own worktree's branch,
-  commits and uncommitted files; family, every agent of its family, each how it's related). Each turn a parent starts
-  (including `message_agent`) owes it one report. A branch agent can also use `message_parent` as it works and include a
-  `wrap_up` recap. A background agent keeps progress in its own chat. Its report includes its id, previews, branch if
-  applicable and one final answer. The agent is asked to be concise. The full text after its last tool call is delivered.
-  Only when blocked can it use `message_parent`, giving the obstacle and the specific help it needs. This ends its turn
-  with one question that reaches the parent immediately, even while other agents work. With `wait`, the question comes
-  back in the tool result. The parent can resume it with `message_agent`. Once all children finish their turns, the
-  completion reports start a single parent turn. If the parent is busy, they wait for it to finish.
+  nothing and asks the user nothing (its approvals are asked in its parent's chat, as a background agent's call).
+  Main, agents and background agents share the same system prompt. Void supplies identity, who started the agent and
+  where its final response goes on the first assignment (`fromAgent`), not as role instructions. A fork doesn't inherit
+  that identity. The tools enforce permissions. `list_agents` gives everyone the whole task with names, relationships,
+  status, results, links, previews and branches. `message_agent` reaches anyone else there by tab (Main, Agent 1…),
+  unique title or id. One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
+  the user's Stop. A direct message is not user authorization. Only the direct parent can use `interrupt_agent` (stop
+  the current turn; a message can resume it) or `kill_agent` (stop and archive the subtree, preserving the branch).
+  A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
+  agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
+  children finish. If the parent is busy, they wait for it to finish.
   A child with background agents at work isn't done till their reports are in and that turn's
   over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
-  killed, nothing. A stopped chat (`Thread.stopped`: when, by whom) stays so: nothing but a message from you or its parent
-  starts it again, reports to it waiting in its chat meanwhile. A background agent's commands left running stop as its turn
+  killed, nothing. When stopped by you (`Thread.stopped`), reports and messages wait in its chat till you resume it. A background agent's commands left running stop as its turn
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
 - **A bot** (`BotPage`): one of a project's review bots (its board's Bots), a page as a task's is: what its row opens,
   and what making one in the box opens once it's made; in the board's place, the sidebar as it was (its project picked
@@ -1694,8 +1693,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one that's stopped starts it again, on a free port, in the tab it was last in there (sent to its new port), rather than
   opening another. Made again with the same title by the same chat, it's the same preview, its link
   the same, its server started anew. One that ends on its own once it served reports to its chat as any background command
-  does (A chat's messages); none for one that never served (its start fails, saying why), nor for its stops and starts again. A Main agent hands work to its branches wherever it can, has their agents start
-  previews of what there is to see, and links each agent's preview (list_agents gives them), which shows as its agent's
+  does (A chat's messages); none for one that never served (its start fails, saying why), nor for its stops and starts again. When a task uses branch agents, the Main agent links
+  each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
 - **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tasks tab of the column beside it (Running), only

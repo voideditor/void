@@ -132,7 +132,7 @@ export function savedLog(messages: Thread["messages"]): UIMessage[] {
   return messages.map((m) => {
     const metadata = {
       ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.app && { app: true }),
-      ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
+      ...(m.fromAgent && { fromAgent: m.fromAgent }), ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
     };
     return { id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(Object.keys(metadata).length > 0 && { metadata }) };
   });
@@ -358,7 +358,10 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
     if (fieldsOf(m.metadata).finished === true) endTurn();
   };
 
-  for (const m of log) (m.role === "user" ? userSaid : agentDid)(m);
+  for (const m of log) {
+    if (fieldsOf(m.metadata).fromAgent) continue; // Neither a Spec item nor a command, whatever the text.
+    (m.role === "user" ? userSaid : agentDid)(m);
+  }
   if (!replying) for (const item of items) if (item.state === "in_progress") item.state = "stopped";
   return items;
 }

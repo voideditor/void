@@ -10,11 +10,20 @@ import { checkedGitCommand } from "./shipping";
 /** The project's environment variables: commands get them, and their values are hidden from what they print. */
 const envOf = async (ctx: ToolContext) => (await ctx.env?.values()) ?? {};
 
+/** Only the task's own shell can ship. checkedGitCommand enforces the project's permissions. */
+const SHIPPING = [
+  "Respect explicit user and project restrictions. After integrating and checking a change, proceed through commit, push, review, PR creation and merge without waiting for another request. Skip read-only tasks, unrelated work and completed steps.",
+  "Use bash separately for each step. Void asks for permission when required; don't ask twice. Stop on a disabled step, failure, skip or decline. Address feedback before continuing. If the user chooses Not now, wait for their request or a change in the work.",
+  "Commit only relevant files with `git commit -m 'message' -- file1 file2`, without staging. Push with `git push -u origin HEAD`. For a different requested branch use `git push origin HEAD:refs/heads/<destination>` and stop unless asked for more.",
+  "Before opening or merging a PR use list_reviewers and run_reviewers. Fix failures and rerun those bots. Tell the user what you can't fix.",
+  "If no PR exists use `gh pr create --base <default> --head <branch> --title '...' --body '...'`. Immediately use `gh pr merge <number> --squash --match-head-commit <full sha>` on a new or updated PR. If Void is watching checks, report status without polling. Retry that exact commit when checks pass.",
+].join("\n");
+
 export function shellTools(ctx: WorktreeContext, store: Store) {
   return {
     bash: tool({
       description:
-        "Run a shell command in the worktree and return its output and exit code. For commands that keep running (dev servers, watchers, long test runs) set run_in_background: when one ends on its own, its report comes to you ([agent report]), and check_background shows its output meanwhile. Read, write and search files with the file tools, not cat, sed, echo or heredocs. Void asks for permission when required.",
+        "Run a shell command in the worktree and return its output and exit code. For commands that keep running (dev servers, watchers, long test runs) set run_in_background: when one ends on its own, its report comes to you ([agent report]), and check_background shows its output meanwhile. Read, write and search files with the file tools, not cat, sed, echo or heredocs. Void asks for permission when required." + (ctx.lead ? `\n${SHIPPING}\n${ctx.gitSettings ?? ""}` : ""),
       inputSchema: z.object({
         command: z.string().describe(`Run by ${commandShellName}`),
         timeout_seconds: z.number().int().min(1).max(600).optional().describe("Default 120"),
@@ -52,7 +61,7 @@ export function taskTools(ctx: ToolContext) {
       execute: async ({ id, wait_seconds = 0 }) => given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)),
     }),
     stop_background: tool({
-      description: "Stop a background command of yours and everything it started. A stopped command sends no report. For a background agent use stop_agent.",
+      description: "Stop a background command of yours and everything it started. A stopped command sends no report. For a background agent use interrupt_agent.",
       inputSchema: z.object({ id: z.string().describe("Its id, e.g. bg-1") }),
       execute: async ({ id }) => given(stopTask(id, ctx.threadId)),
     }),

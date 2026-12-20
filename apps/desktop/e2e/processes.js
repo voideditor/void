@@ -1,6 +1,6 @@
 // What the app starts ends with it, however it goes: a command in the background, a terminal's
 // shell and what it's running, a background agent working and its command. A background agent's command stops with its
-// turn (stop_agent), and the chat says it's at work, over its input box. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
+// turn (interrupt_agent), and the chat says it's at work, over its input box. Then the app quits, and none is left; then, the app killed outright (SIGKILL), the
 // reaper leaves none either. Told to quit from outside (Cmd-Q, a signal), it ends. Started for the checks (hidden), what
 // started it killed outright, it ends too.
 // Usage: node e2e/processes.js
@@ -99,7 +99,7 @@ const launch = async () => {
 (async () => {
   let { app, page, ask, start } = await launch();
 
-  // ---- a background agent at work, its command running: the chat says so over its input box; stop_agent stops its turn, and
+  // ---- a background agent at work, its command running: the chat says so over its input box; interrupt_agent stops its turn, and
   // its command with it
   await ask(tool("start_background_agent", { title: "Look around", prompt: tool("bash", { command: "sleep 16180" }) }));
   const started = resultOf("start_background_agent");
@@ -108,11 +108,11 @@ const launch = async () => {
   const runningSaid = async () => ((await page.locator(".thread:not([hidden]) .running").count()) ? await page.locator(".thread:not([hidden]) .running .tool-call-title").innerText() : null);
   const said = await until(runningSaid, 5000);
   check(started?.agent === "Look around" && /^[0-9a-f-]{36}$/.test(started.id ?? "") && !!working && said === "1 background agent running", "a background agent at work (its command running), over the chat's input box: 1 background agent running", { started, working, said });
-  await ask(tool("stop_agent", { agent: "Look around" }));
-  const stopped = resultOf("stop_agent");
+  await ask(tool("interrupt_agent", { agent: "Look around" }));
+  const stopped = resultOf("interrupt_agent");
   const gone = await until(() => !running("sleep 16180"), 5000);
   await until(async () => (await runningSaid()) === null, 3000);
-  check(stopped?.stopped === true && stopped.agent?.state === "stopped" && stopped.agent.stoppedBy === "parent" && !!gone && (await runningSaid()) === null, "stop_agent stops its turn, and its command: nothing running any more", { stopped, gone });
+  check(stopped?.stopped === true && stopped.agent?.state === "stopped" && stopped.agent.stoppedBy === "parent" && !!gone && (await runningSaid()) === null, "interrupt_agent stops its turn, and its command: nothing running any more", { stopped, gone });
 
   // ---- a runaway: a command in the background that starts 400 processes is stopped, all of it, within a check or two
   // (every 5 s, runaway.ts), its report to the chat saying why

@@ -3,9 +3,9 @@
 // …", held till all the agents it set working have ended theirs, then sent together, starting one turn; one that finishes
 // while the Main agent works on comes once that turn ends, not into it; a turn the user stopped leaves it a line, which starts
 // no turn; the Main agent stopped with one waiting, it's left in its chat for its next turn, which it doesn't start. A
-// message to a busy agent (message_agent) goes in at its next tool call; stop_agent stops its turn (and a background agent it
+// message to a busy agent (message_agent) goes in at its next tool call; interrupt_agent stops its turn (and a background agent it
 // waited on), what it set going going on, no report; kill_agent stops all of it and archives it; an agent's message to its
-// Main agent (message_parent), "[agent report] … says", starts its turn. Another chat reads a report as the app's, not the
+// Main agent (message_agent) starts its turn. Another chat reads a report as the app's, not the
 // user's; Spec mode shows no item for it. (tasks.js checks its words and its line in the chat; previews.js, none after a turn
 // the user began in the agent's tab.)
 // Usage: node e2e/reports.js
@@ -129,6 +129,14 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(same(kinds(turn), ["message", "reply", "report", "reply"]) && turn[2].text.startsWith("[agent report] Quick one finished"), "an agent that finished while the Main agent worked: its report after that turn, starting the next", kinds(turn));
   check(quickDone.text.includes("> Say hi again") && quickDone.createdAt < turn[1].createdAt && !turn[1].parts?.some((p) => p.type === "steering-message"), "it finished before that turn ended, and wasn't put into it", { quickDone: quickDone.createdAt, turnEnded: turn[1].createdAt });
 
+  // ---- a sibling can send directly, without taking over the recipient's final answer
+  had = reports().length;
+  await send(tool("message_agent", { agent: "Agent 1", message: tool("message_agent", { agent: "Agent 2", message: "Check the footer" }) }));
+  await reported(had + 2, "both sibling results delivered to Main");
+  const footer = saved(slow.id).messages.find((m) => m.text === "Check the footer");
+  check(footer?.fromAgent?.id === quick.id && footer.fromAgent.name === "Agent 1" && saved(slow.id).parentId === M, "a sibling can message by tab without becoming the parent", footer);
+  check(reports().slice(had).some((m) => m.text.startsWith("[agent report] Slow one finished") && m.text.includes("Check the footer")), "the original parent receives the sibling's result");
+
   // ---- a turn the user stops: a line for the Main agent, which starts no turn
   had = reports().length;
   await send(tool("message_agent", { agent: slow.worktreeLabel, message: LONG }));
@@ -140,6 +148,14 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   // is): nothing in the app's state says when that's done.
   await sleep(2000);
   check(reports().length === had + 1 && reports().at(-1).text.startsWith("[agent report] Slow one was stopped by the user\n") && saved(M).messages.at(-1).id === reports().at(-1).id && !(await replying(M)), "a turn the user stopped: a line for the Main agent, no report, no turn", reports().slice(had).map((m) => m.text.split("\n")[0]));
+
+  await send(tool("message_agent", { agent: slow.id, message: "Can you go on?" }));
+  await until(async () => saved(slow.id).messages.at(-1).text === "Can you go on?" && !(await replying(M)), "message saved while paused");
+  check(!(await replying(slow.id)) && saved(slow.id).stopped?.by === "you" && !saved(slow.id).owed, "even the parent cannot undo the user's Stop");
+  await openTab("Agent 2");
+  await send("Resume");
+  await until(async () => saved(slow.id).messages.at(-1).text.includes("> Resume") && !(await replying(slow.id)), "the user resumes the chat");
+  await openTab("Main agent");
 
   // ---- the Main agent stopped with a report waiting for its turn to end: the report's in its chat, for its next turn,
   // which it doesn't start
@@ -170,11 +186,11 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   fs.writeFileSync(path.join(slow.worktreePath, ".test-directive"), "ready");
   await reported(had + 1, "the slow one's report");
   const slowTurns = saved(slow.id).messages.slice(slowHad);
-  check(sentOut?.sent === true && /next tool call/.test(sentOut.note ?? ""), "messaged as it worked: it takes it in at its next tool call", sentOut);
+  check(sentOut?.sent === true && sentOut.status === "queued", "messaged as it worked: it takes it in at its next tool call", sentOut);
   check(same(kinds(slowTurns), ["reply", "message", "reply"]) && slowTurns[1].text.endsWith("And this now") && slowTurns[2].text.includes("> And this now"), "taken in at its next tool call: the same turn goes on from it", slowTurns.map((m) => `${m.role}:${m.text.slice(0, 40)}`));
-  check(reports().length === had + 1 && reports().at(-1).text.includes("> > And this now"), "one report after, its final message on the message", reports().slice(had).map((m) => m.text.slice(0, 200)));
+  check(reports().length === had + 1 && reports().at(-1).text.includes("> And this now"), "one report after, its final message on the message", reports().slice(had).map((m) => m.text.slice(0, 200)));
 
-  // ---- stop_agent: its turn stops (a background agent it waited on too), what it set going goes on, no report; kill_agent: it
+  // ---- interrupt_agent: its turn stops (a background agent it waited on too), what it set going goes on, no report; kill_agent: it
   // and all under it stopped, and closed (archived)
   had = reports().length;
   const helped = `${tool("start_background_agent", { title: "Slow helper", prompt: LONG })}\n${tool("start_background_agent", { title: "Think it over", prompt: LONG, wait: true })}`;
@@ -183,13 +199,13 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await until(async () => (await replying(slow.id)) && (await atWork(slow.id)) > 1, "the slow one at work, its helpers too");
   await until(async () => !(await replying(M)), "the Main agent's turn over");
   turn2 = saved(M).messages.length;
-  await send(tool("stop_agent", { agent: "Slow one" }));
+  await send(tool("interrupt_agent", { agent: "Slow one" }));
   await until(async () => saved(M).messages.length >= turn2 + 2 && !(await replying(M)), "the Main agent's turn that stopped it");
-  const stoppedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-stop_agent")?.output;
+  const stoppedOut = saved(M).messages.at(-1).parts?.find((p) => p.type === "tool-interrupt_agent")?.output;
   const helper = threads().find((t) => t.role === "background" && t.title === "Slow helper");
   const waited = threads().find((t) => t.role === "background" && t.title === "Think it over" && t.parentId === slow.id);
   await sleep(1500);
-  check(stoppedOut?.stopped === true && !(await replying(slow.id)) && (await replying(helper?.id)) && !(await replying(waited?.id)), "stop_agent stops its turn, and the background agent it waited on; the one it set going goes on", { stoppedOut: stoppedOut?.agent?.state, helper: await replying(helper?.id), waited: await replying(waited?.id) });
+  check(stoppedOut?.stopped === true && !(await replying(slow.id)) && (await replying(helper?.id)) && !(await replying(waited?.id)), "interrupt_agent stops its turn, and the background agent it waited on; the one it set going goes on", { stoppedOut: stoppedOut?.agent?.state, helper: await replying(helper?.id), waited: await replying(waited?.id) });
   check(reports().length === had && saved(slow.id).stopped?.by === "parent", "no report of the turn it stopped; it's marked stopped by its parent", { reports: reports().slice(had).map((m) => m.text.slice(0, 60)), stopped: saved(slow.id).stopped });
   turn2 = saved(M).messages.length;
   await send(tool("kill_agent", { agent: "Slow one" }));
@@ -199,12 +215,13 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const lines = await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Slow one" }).allTextContents();
   check(lines.includes("Stopped Slow one") && lines.includes("Closed Slow one"), "their lines in the Main agent's chat", lines);
 
-  // ---- message_parent: an agent's message to its Main agent as it works, starting a turn of its, then its report
+  // ---- the very same tool to Main, separate from completion
   had = reports().length;
-  await send(tool("message_agent", { agent: "Quick one", message: tool("message_parent", { message: "Which color?" }) }));
-  await reported(had + 2, "the quick one's message, then its report, each answered");
-  const [says, done] = reports().slice(had);
-  check(says.text.startsWith("[agent report] Quick one says\n") && says.text.includes(`- Chat: [Quick one](void-desktop://chat/${quick.id})`) && says.text.includes("Its message:\n\n> Which color?"), "its message: from the app, the agent named, its message quoted", says.text);
+  await send(tool("message_agent", { agent: quick.id, message: tool("message_agent", { agent: "Main", message: "Which color?" }) }));
+  await reported(had + 1, "the quick one's message, then its report, each answered");
+  const says = saved(M).messages.findLast((m) => m.fromAgent?.id === quick.id);
+  const done = reports().at(-1);
+  check(says?.app && says.text === "Which color?" && says.fromAgent.name === "Agent 1", "its message has structured attribution and no report wrapper", says);
   check(done.text.startsWith("[agent report] Quick one finished") && done.createdAt > says.createdAt, "then its report, once its turn's over", done.text.slice(0, 80));
   const saysIndex = saved(M).messages.findIndex((m) => m.id === says.id);
   check(saved(M).messages[saysIndex + 1]?.role === "assistant" && saved(M).messages[saysIndex + 1].text.includes("> Which color?"), "its message starts a turn of the Main agent's", kinds(saved(M).messages.slice(saysIndex)));
@@ -213,7 +230,15 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- another chat reads a report as the app's, not the user's (read_chat); a turn the user begins in an agent's tab, none
   had = reports().length;
-  await openTab("Agent 1");
+  const outgoing = page.locator(".messages:not([hidden]) .agent-message").last();
+  check(await outgoing.locator(".tool-call-title").textContent() === "Messaged Agent 1", "the outgoing label resolves a UUID to the same tab name");
+  const incoming = page.locator(".messages:not([hidden]) .agent-report").filter({ hasText: "Agent 1 says" }).last();
+  await incoming.locator(".chat-message-toggle").click();
+  check(await incoming.locator(".agent-message-body").innerText() === "Which color?" && await incoming.locator(".chat-link").count() === 1, "the disclosure opens just the message, without a second link");
+  await incoming.locator(".chat-link").click();
+  const reverse = page.locator(".messages:not([hidden]) .agent-message").last();
+  await reverse.getByText("Main", { exact: true }).waitFor();
+  check(await reverse.locator(".tool-call-title").textContent() === "Messaged Main", "the name opens the sender's tab, with the reverse message to Main");
   const before = saved(quick.id).messages.length;
   await send(tool("read_chat", { id: M, limit: 4 }));
   await until(async () => saved(quick.id).messages.length >= before + 2 && saved(quick.id).messages.at(-1).role === "assistant" && !(await replying(quick.id)), "the read");

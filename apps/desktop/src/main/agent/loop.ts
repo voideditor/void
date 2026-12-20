@@ -44,6 +44,11 @@ function from({ viaChat, sender }: Message): string {
 
 /** Keep a Spec’s host-assigned item number first. Chat input is literal. Only the agent's copy carries this explanation of who sent it. */
 export function modelParts(message: Message, spec: boolean, inline: (type: string) => boolean = inlineFile): UIMessage["parts"] {
+  if (message.fromAgent) {
+    const { name, assignment } = message.fromAgent;
+    const context = message.inheritedFromFork ? "" : assignment;
+    return [{ type: "text", text: `[Agent message from ${JSON.stringify(name)}]${context ? ` ${context}` : ""}\n${message.text}` }];
+  }
   if (!message.inboxId && !message.viaChat) {
     const parts = message.parts ?? [{ type: "text" as const, text: message.text }];
     return parts.map((part, index) => {
@@ -151,8 +156,8 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     tools,
     compactions,
     steering,
-    // A background agent blocked on its parent pauses here, just as a chat asking the user does.
-    stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL || (ctx.background && r.toolName === "message_parent"))],
+    // Asking the user for a reply ends the turn. Messaging an agent does not.
+    stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL)],
     onStepFinish: async ({ toolCalls, usage: used }) => {
       if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       usage = (used.inputTokens ?? 0) + (used.outputTokens ?? 0) || undefined;

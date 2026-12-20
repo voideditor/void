@@ -8,7 +8,7 @@ import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
-import { AgentReport, Compacted, TerminalRan } from "./AppLines";
+import { agentMessage, AgentReport, Compacted, SentToAgent, TerminalRan } from "./AppLines";
 import { Asks, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
 import { groupBackgroundReports } from "./backgroundReports";
 import { chatFor, isReplying, retryReply } from "./chat";
@@ -232,7 +232,7 @@ function ChatLog({ thread, messages, onRun, requests, plan, going, onGitHub, chi
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
   const incoming = useMemo(() => {
-    const queued = thread.steers?.filter((s) => s.viaChat).map((s) => ({ ...s, role: "user" as const })) ?? [];
+    const queued = thread.steers?.filter((s) => s.viaChat || s.fromAgent).map((s) => ({ ...s, role: "user" as const })) ?? [];
     const saved = thread.messages.filter((m) => m.inboxId || m.viaChat || m.steered);
     return new Map(savedLog([...queued, ...saved]).map((m) => [m.id, m]));
   }, [thread.messages, thread.steers]);
@@ -351,6 +351,8 @@ function UserMessage({ message: m, spec, previous }: Pick<ItemProps, "message" |
   const { sender, viaChat } = messageAuthor(m, useContext(Remote));
   const said = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
   const text = spec ? said.replace(/^\[(?:text )?\d+\] ?/, "") : said;
+  const agent = agentMessage(m.metadata, said);
+  if (agent) return agent;
   if (viaChat) return <IncomingMessage viaChat={viaChat} sender={sender} text={text} />;
   const files = m.parts.filter((part) => part.type === "file");
   const call = isRecord(m.metadata) && m.metadata.inboxId ? null : userCall(said);
@@ -367,6 +369,14 @@ function UserMessage({ message: m, spec, previous }: Pick<ItemProps, "message" |
 /** A tool call that's a line of its group (see partShown). */
 const IN_GROUP = Symbol("in group");
 
+/** A sent message splits the tools around it from its first frame, even while its input streams. */
+function sentMessage(name: string, part: Part) {
+  if (name === "message_chat") return <OutgoingMessage key={part.toolCallId} part={part} />;
+  const parent = name === "message_parent" || name === "message_manager";
+  if (parent || name === "message_agent" || name === "message_branch" || name === "message_background_agent") return <SentToAgent key={part.toolCallId} part={part} parent={parent} />;
+  return null;
+}
+
 /**
  * What a reply's part shows as on its own: text, what the agent told the user, a visual, a checklist (where the chat was
  * compacted, MessageItem's); IN_GROUP for another tool call, shown in its group of the calls in a row; nothing for steps and reasoning.
@@ -375,9 +385,9 @@ function partShown(part: UIMessage["parts"][number], i: number, planId: string |
   if (!isToolUIPart(part)) {
     return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
   }
-  // A message splits the tools around it from its first frame, even while its input is still streaming.
   const name = getToolName(part);
-  if (name === "message_chat") return <OutgoingMessage key={part.toolCallId} part={part} />;
+  const sent = sentMessage(name, part);
+  if (sent) return sent;
   const told = toldText(part);
   if (told) return <Markdown key={`told-${i}`} text={told} onRun={onRun} />;
   // A text prompt appears on the waiting card, then above the reply in its bubble.

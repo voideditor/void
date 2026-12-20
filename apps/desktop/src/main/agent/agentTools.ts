@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import type { ToolSet } from "ai";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { inheritedSettings } from "../../shared/chatSettings";
@@ -15,14 +14,12 @@ import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
 import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
-import { childrenOf, describe, familyOf, findChild, killTree, parentOf, saysText, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
+import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
 import { plainChatHistory } from "./plainChatHistory";
 import { deliver } from "./reports";
 
-/** The tools agents talk to each other with (docs/design.md, Agents): a parent's to its children, a child's to its parent. */
-
-const AGENT = z.string().describe("Its id, its title, or its tab's name (Agent 1)");
+const AGENT = z.string().trim().min(1).describe("Main, a tab name (Agent 1), a unique title or an id from list_agents");
 const FORK = z.boolean().optional().describe("It starts as a copy of this chat, then the prompt, so it knows all you do (else only its prompt)");
 const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the settings page": its name');
 /** The spec's items handed to it, read back from the call by the page (shared/specState.ts): in progress while it works. */
@@ -40,16 +37,24 @@ function forkMessages(messages: Message[]): Message[] {
     const message = structuredClone(original);
     message.id = idOf(message.id);
     message.inheritedFromFork = true;
+    if (message.fromAgent) delete message.fromAgent.assignment;
     for (const part of message.parts ?? []) if (part.type === "steering-message") part.id = idOf(part.id);
     return message;
   });
 }
 
-/** Agents work in Chat. A fork keeps its parent's history, including tool calls, without numbering the agent's messages. */
-export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, now: number): Message[] {
+function address(chat: Thread, tab?: string) {
+  return { id: chat.id, name: tab ?? chat.title, ...(chat.role === "background" && { background: true as const }) };
+}
+
+/** Keep the assignment with the message, not in the system prompt or a fork's inherited instructions. */
+export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, who: { now: number; name: string; parent: string; branch: boolean }): Message[] {
   const copied = fork ? forkMessages(parent.messages) : [];
   const history = parent.mode === "spec" ? plainChatHistory(copied) : copied;
-  return [...history, appMessage(prompt, [], now, { mode: "chat", messages: history })];
+  const message = appMessage(prompt, [], who.now, { mode: "chat", messages: history });
+  const assignment = `You are ${who.name}, started by ${who.parent}. Your final response goes to ${who.parent} automatically.${who.branch ? " Commit your changes here for them to merge." : ""}`;
+  message.fromAgent = { ...address(parent, who.parent), assignment };
+  return [...history, message];
 }
 
 /** A child's title: its first line, cut short; refused if another of the parent's has it, so each can be named. */
@@ -87,7 +92,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   return {
     start_agent: tool({
       description:
-        "Start an agent for a part of this task that can go on beside the others. It gets a branch of its own: a new git worktree of this branch as it is now, with your work so far in it, committed or not (a copy: what you do after isn't in it), and a chat of its own there, whose first message is `prompt`. The user sees it as a tab on this task's page (Agent 1, Agent 2…) and can talk to it there. It can't see this chat unless you fork it. Its report comes to you once its turn ends ([agent report]): its recap, then its final message, with those of the others you set working once they've all ended theirs; it can message you meanwhile. When it's done, merge its branch into this one. Gives its id, and its chat's link: put the link in what you tell the user of it, and it opens its chat.",
+        "Start an agent in a visible tab on its own branch, copied from this worktree including uncommitted changes. Merge its branch when done. Link its preview or chat when mentioning it. Final responses arrive together after all your agents finish; direct messages arrive immediately.",
       inputSchema: z.object({
         title: TITLE.describe('What it\'s for, in a few words, e.g. "Add the settings page": its name, and its branch\'s'),
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
@@ -100,13 +105,19 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const name = await titleFor(store, me, title);
         const on = modelFrom(ctx, model, lead.model);
         const worktree = await branchOf(store, repo, task, name);
-        const now = Date.now();
-        const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode: "chat", role: "agent", parentId: me.id, owed: true, ...(await origin(lead)), messages: firstMessages(me, prompt, fork, now) };
-        await store.saveThread(thread);
+        const source = await origin(lead);
+        const { thread, tab } = await serialized(async () => {
+          const tab = `Agent ${tabNamesOf(await childrenOf(store, me)).size + 1}`;
+          const now = Date.now();
+          const messages = firstMessages(me, prompt, fork, { now, name: tab, parent: "Main", branch: true });
+          const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode: "chat", role: "agent", parentId: me.id, owed: true, ...source, messages };
+          await store.saveThread(thread);
+          return { thread, tab };
+        });
         track("branch_started");
         emit("state:changed");
         replyTo(thread.id);
-        return { agent: name, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
+        return { agent: name, tab, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
     ...reviewerTools(ctx, lead),
@@ -118,7 +129,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   return {
     start_background_agent: tool({
       description:
-        "Start a background agent: a helper with no tab (the user sees it as a card in this chat's Background tab), for a self-contained piece of work: research across many files, a separate change, a review, a check. It has your tools, but starting agents and talking to the user, and can't see this chat unless you fork it. It works in your worktree as you see it, or, with worktree new, in a git worktree of its own off your last commit (not your uncommitted changes), for a change of its own beside yours: it commits there, and you merge its branch. It returns one concise result automatically with the others when they finish. Keep working or end your turn. Only a blocker should interrupt you. Answer it with message_agent. With wait, your turn waits here instead, its report this call's result: only for a quick answer you can't go on without (several waited for in one step run side by side). message_agent asks it more, any time; stop_agent stops its turn; kill_agent stops all it's doing and closes it.",
+        "Start a helper in this chat's Background tab. It can message agents but can't start them or ask the user. Its final response arrives with the others when all finish, or as the tool result with wait. Direct messages arrive immediately.",
       inputSchema: z.object({
         title: TITLE.describe('What it does, in a few words, e.g. "Find the callers": its name, shown to the user'),
         prompt: z.string().describe("Everything it needs to know: it can't see this chat unless you fork it"),
@@ -138,7 +149,10 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const made = input.worktree === "new" && ctx.cwd ? await backgroundWorktree(id, ctx.cwd, name) : null;
         const now = Date.now();
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
-        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "chat", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages: firstMessages(me, input.prompt, input.fork, now) };
+        const parent = me.role === "agent" ? namedAgent(await familyOf(store, me), me.id).tab ?? me.title : "Main";
+        const kind = input.read_only ? "read-only background agent" : "background agent";
+        const messages = firstMessages(me, input.prompt, input.fork, { now, name: `${kind} ${JSON.stringify(name)}`, parent, branch: !!made && !input.read_only });
+        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "chat", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
         emit("state:changed");
@@ -151,24 +165,11 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   };
 }
 
-/** A parent's say over its children (agents and background agents alike) as they work: messaging, stopping, killing, listing. */
+/** Only the agent that started a child can interrupt or close it. */
 export function parentTools(ctx: ToolContext, store: Store) {
   return {
-    message_agent: tool({
-      description:
-        "Message one of your agents or background agents: to steer it, answer what it asked you, ask more of it, or have it try again. If it's working, it takes it in at its next tool call or starts a follow-up turn. Otherwise it starts a turn, even if it was stopped. Its report comes to you once that turn ends.",
-      inputSchema: z.object({ agent: AGENT, message: z.string(), ...(ctx.spec && { items: ITEMS }) }),
-      execute: async ({ agent, message }) => {
-        const me = await store.need(ctx.threadId);
-        const child = await findChild(store, me, agent);
-        const busy = isBusy(child.id);
-        await deliver(child.id, message, me.id);
-        return { sent: true, id: child.id, ...(busy && { note: "It will take this in at its next tool call or start a follow-up turn." }) };
-      },
-    }),
-    stop_agent: tool({
-      description:
-        "Stop one of your agents' or background agents' turn, as the Stop button in its chat would: what it started (its own background agents, its commands) goes on. It sends you no report for that turn, and stays stopped till a message starts it again (message_agent). To stop all it's doing and close it: kill_agent.",
+    interrupt_agent: tool({
+      description: "Stop a direct child's turn without a report. Its own agents and commands continue. Resume with message_agent.",
       inputSchema: z.object({ agent: AGENT }),
       execute: async ({ agent }) => {
         const child = await findChild(store, await store.need(ctx.threadId), agent);
@@ -185,69 +186,41 @@ export function parentTools(ctx: ToolContext, store: Store) {
     }),
     kill_agent: tool({
       description:
-        "Stop one of your agents or background agents and everything under it (its own background agents, its commands), and close it: archived, its chat, worktree and branch kept (an agent, the user can bring back or delete from Settings › Archived; a background agent goes with this chat). It sends you no report.",
+        "Stop and archive a direct child, its agents and commands without a report. Its chat, worktree and branch are kept.",
       inputSchema: z.object({ agent: AGENT }),
       execute: async ({ agent }) => {
         const child = await findChild(store, await store.need(ctx.threadId), agent);
         const gone = await killTree(store, child);
         emit("state:changed");
-        return { killed: gone.map((t) => t.title) };
+        return { ...address(child), killed: gone.map((t) => t.title) };
       },
     }),
   };
 }
 
-/** Every agent's, background agents' too: its children, or its whole family, as they stand. */
-export function listTool(ctx: ToolContext, store: Store) {
+/** Every participant uses the same addresses, even when it can't start or control other agents. */
+export function familyTools(ctx: ToolContext, store: Store) {
   return {
     list_agents: tool({
-      description:
-        "Your agents and background agents (those you started): for each, its id, title (and tab's name), kind, whether it's working, waiting on the user, blocked on you, stopped (and by whom), failed or done, how many background agents of its own are at work, its blocker or final message and any branch agent recap, its chat's link and previews, and, with a worktree of its own, its branch, the commits on it yours doesn't have, and its uncommitted files. With family, every agent in your family instead (the one that started you, your siblings, your children and theirs), each with how it's related to you: you can message, stop or kill only your own; reach the others through the agent that started them.",
-      inputSchema: z.object({ family: z.boolean().optional().describe("Every agent in your family, not only yours") }),
-      execute: async ({ family }) => {
-        const me = await store.need(ctx.threadId);
-        if (family) return { agents: await Promise.all((await familyOf(store, me)).map((f) => describe(store, f.chat, { relation: f.relation }))) };
-        const children = await childrenOf(store, me);
-        const tabs = tabNamesOf(children);
-        return { agents: await Promise.all(children.map((c) => describe(store, c, { tab: tabs.get(c.id) }))) };
+      description: "List the other agents in this task, their names, relationships, status, results, previews and branches.",
+      inputSchema: z.object({}),
+      execute: async () => {
+        const family = await familyOf(store, await store.need(ctx.threadId));
+        const you = namedAgent(family, ctx.threadId);
+        const agents = await Promise.all(family.filter((m) => m !== you).map((m) => describe(store, m.chat, m)));
+        return { you: you.tab ?? you.chat.title, agents };
       },
     }),
-  };
-}
-
-/** A blocked background turn ends here. Settlement delivers the question once, including for a parent using wait. */
-const blocked = tool({
-  description: "Use only when you cannot proceed without your parent's help after trying reasonable alternatives. Give the obstacle and the specific decision or input you need. This ends your turn. Never send plans, progress, findings or completion here.",
-  inputSchema: z.object({
-    blocker: z.string().trim().min(1).max(500).describe("What prevents further work and what you tried"),
-    needed: z.string().trim().min(1).max(500).describe("The specific action or answer required from your parent"),
-  }),
-  execute: async () => ({ note: "End your turn now. Your question goes to your parent when this turn ends. Its answer will resume your work." }),
-});
-
-/** Only a task's branch agent can send free-form messages and write a separate recap. */
-export function childTools(ctx: ToolContext, store: Store): ToolSet {
-  if (ctx.background) return { message_parent: blocked };
-  return {
-    message_parent: tool({
-      description:
-        "Message the agent that started you (your parent) as you work: a question only it can answer, a decision that's its to make, something that blocks you, or what it needs to know before your turn ends. If it's working, it takes it in at its next tool call; if not, it starts its turn. It answers with a message of its own, which you take in the same way. Your report still goes to it as your turn ends: don't send that here.",
-      inputSchema: z.object({ message: z.string() }),
-      execute: async ({ message }) => {
-        const me = await store.need(ctx.threadId);
-        const parent = await parentOf(store, me);
-        if (!parent) throw new Error("This chat has no parent to message.");
-        await deliver(parent.id, saysText(me, message));
-        return { sent: true };
-      },
-    }),
-    wrap_up: tool({
-      description:
-        "End each turn with this, then your final message: your recap of the turn for the agent that started you, in two or three sentences: what you did, where it stands, and what isn't done or checked yet. It opens your report to it.",
-      inputSchema: z.object({ recap: z.string().describe("Two or three sentences: what you did, where it stands, what isn't done") }),
-      execute: async ({ recap }) => {
-        await store.update(ctx.threadId, (t) => void (t.recap = recap.trim()));
-        return { kept: true, note: "Now end your turn with your final message." };
+    message_agent: tool({
+      description: "Message anyone else in this task, including Main. It steers a working agent or starts a turn unless the user stopped it. Final responses go automatically to the agent that started the recipient, not the sender. Don't resend a final response here.",
+      inputSchema: z.object({ agent: AGENT, message: z.string().trim().min(1), ...(ctx.spec && { items: ITEMS }) }),
+      execute: async ({ agent, message }) => {
+        const family = await familyOf(store, await store.need(ctx.threadId));
+        const me = namedAgent(family, ctx.threadId);
+        const target = namedAgent(family, agent);
+        if (target === me) throw new Error("Choose another agent from list_agents.");
+        const status = await deliver(target.chat.id, message, { fromAgent: address(me.chat, me.tab), parentId: target.parentId });
+        return { sent: true, ...address(target.chat, target.tab), status, ...(status === "saved" && { note: "Saved without restarting the stopped chat." }) };
       },
     }),
   };

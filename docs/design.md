@@ -80,7 +80,7 @@ new, and GitHub's for pull requests.
 | `--warning` | The yellow triangle on a failed tool call |
 | `--added`, `--removed` | Lines added and removed; reviews passed and failed |
 | `--busy` | Waiting on the user, or a reply going |
-| `--running` | Base under the static on a working agent’s dot. Uses `--faint` in light mode and `--text` in dark mode |
+| `--running` | Base under the static on a working agent’s dot. Uses `--faint` in light mode and a lighter warm gray in dark mode |
 
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,

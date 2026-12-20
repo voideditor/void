@@ -120,10 +120,10 @@ async function fixture() {
     await sidebar(older.title).click();
     // Its spinner where its status is, at the row's end (the user's call, Dec 17): under the ⋯ while the row's pointed at, as
     // the ⋯ never goes (the user's call, Dec 19), so it's there, not necessarily seen.
-    await page.locator(`.project-tasks .row[data-title="${older.title}"] .row-end`).locator('[aria-label="Opening session"]').waitFor({ state: "attached", timeout: 4000 });
-    check(await page.evaluate((title) => window.transcriptShown(title), sample.at(-1).title), "a cold read keeps the current transcript visible");
-    await sidebar(sample[0].title).click();
-    await page.waitForFunction((title) => window.transcriptShown(title), sample[0].title);
+    await sidebarRow(older.title).locator('.row-end [aria-label="Opening session"]').waitFor({ state: "attached", timeout: 4000 });
+    check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
+    await sidebar(own[0].title).click();
+    await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);
     await sidebar(oldest.title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), oldest.title, { timeout: 5000 });
     check(await page.evaluate((title) => window.transcriptShown(title), oldest.title), "an older read cannot replace a later selection");

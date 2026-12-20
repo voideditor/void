@@ -32,6 +32,7 @@ const seed = {
 const dir = (who) => path.join(root, who);
 const read = (id) => JSON.parse(fs.readFileSync(path.join(dir(owner), "threads", id + ".json"), "utf8")).messages;
 const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
+const demoArrow = (page) => page.locator('.tree .row-expand[aria-description="Demo"]');
 function setup(cloud, who) {
   const data = dir(who);
   const account = who === "laptop" ? owner : who;
@@ -130,37 +131,26 @@ async function checkRemoteMainClose(page, selected) {
   assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
 }
 
-// A teammate's session still has its ⋯ and right-click menu on the board.
+// A teammate's session still has its ⋯ and right-click menu on the board. team-chats.js checks the sidebar menu on our own remote session.
 async function checkRemoteMenus(page) {
-  const row = page.locator('.task-row[data-remote][data-title="Review checkout"]:visible');
+  const board = page.locator('.kanban .task-row[data-remote][data-title="Review checkout"]');
   const menu = page.locator('.menu[role="menu"]:visible');
-  const entries = ["Open session", "Copy session title"];
-  const check = async (row, rightClick, expected) => {
-    if (rightClick) await row.click({ button: "right" });
-    else {
-      await row.hover();
-      await row.getByRole("button", { name: "More", exact: true }).click();
-    }
+  const check = async () => {
     await menu.waitFor();
-    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), expected);
+    assert.deepEqual(await menu.locator(".menu-item > .label").allTextContents(), ["Open session", "Copy session title"]);
   };
-  await check(board, true, entries);
+  assert.equal(await board.locator(".task-person .avatar").innerText(), "SR");
+  await board.click({ button: "right" });
+  await check();
   await page.keyboard.press("c");
   await menu.waitFor({ state: "hidden" });
   assert.equal(await page.evaluate(() => window.copied), "Review checkout");
-  await check(board, false, entries);
+  await board.hover();
+  await board.getByRole("button", { name: "More", exact: true }).click();
+  await check();
   await menu.locator('[data-key="o"]').click();
-  await page.locator(".remote-task").waitFor();
-  const sidebarEntries = ["View in project board", ...entries];
-  await check(side, true, sidebarEntries);
-  // View in project board's key its word's first letter (the user's call, Dec 20: "view in project board v not e").
-  await page.keyboard.press("v");
-  await board.waitFor();
-  await check(side, false, sidebarEntries);
-  await page.keyboard.press("o");
-  await page.locator(".remote-task").waitFor();
-  await side.dblclick();
-  assert.equal(await page.locator(".project-tasks .row-input").count(), 0);
+  await page.locator('.remote-task[data-title="Review checkout"]').waitFor();
+  assert.equal(await demoArrow(page).getAttribute("aria-expanded"), "false", "Open session on a teammate's board row leaves the project closed");
 }
 
 async function declined(page, request) {
@@ -427,6 +417,8 @@ async function exercise(cloud) {
   const first = await send(prompt);
   await row(host, "Chat requests").waitFor();
   await viewer.getByText("Pending", { exact: true }).waitFor();
+  assert.equal(await demoArrow(viewer).getAttribute("aria-expanded"), "false", "sending to a teammate leaves the project closed");
+  assert.equal(await viewer.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]').count(), 0, "sending to a teammate leaves nothing selected");
   assert.equal(first.status, "pending");
   assert.equal(first.via_chat, false);
   assert.equal(await host.evaluate(async () => (await window.api.getState()).teammateRequests[0].viaChat), undefined);
@@ -505,6 +497,9 @@ async function exercise(cloud) {
   await row(observer, "Demo").click();
   await observer.locator('.task-row[data-title="Review checkout"]:visible').first().click();
   await observer.locator('.messages:visible .message-sender[aria-label="Priya Shah"]').first().waitFor();
+  assert.equal(await demoArrow(observer).getAttribute("aria-expanded"), "false", "clicking a teammate's board row leaves the project closed");
+  await demoArrow(observer).click();
+  await observer.locator('.project-tasks-none:text-is("No sessions in progress")').waitFor();
   await until(() => realtime.joined(teammate, "chat_inbox", "task_id=eq." + task), "third teammate subscribed");
   for (const request of [held, another, withdrawn]) {
     assert.equal(await observer.locator(".messages:visible").getByText(request.text, { exact: true }).count(), 0);

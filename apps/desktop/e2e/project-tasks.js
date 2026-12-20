@@ -1,4 +1,4 @@
-// A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; its sessions
+// A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; my sessions
 // In progress under it (a dot, or none, at the right), nothing else (the user's call, Dec 19: "sidebar should only show in
 // progress things too"); ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (Edit in project board first: its board, its row shown there; then Mark as unread, Rename, Archive,
@@ -49,10 +49,10 @@ const thread = (title, extra = {}) => {
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
   return id;
 };
-// Each made a minute before the last. Of 22 tasks in progress, the second has an unseen reply; Task 8, saved before its first
-// run, is in the Backlog (after them). Two completed tasks (Done 1 made between Task 18 and Task 19: Done's last all the same)
-// and one canceled task follow. Six archived tasks stay hidden. A session that repeats, the newest of all, is in Repeats
-// (after In progress, before the Backlog, as the board has them).
+// Each made a minute before the last. Sam's is first In progress on the board, but must not take one of the ten places
+// in the sidebar. Of my 22 in progress, the second has an unseen reply. Task 8, saved before its first run, is in Backlog.
+const creator = { id: "another-account", name: "Sam" };
+thread("Sam's session", { creator });
 const one = thread("Started one");
 const two = thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
@@ -62,8 +62,10 @@ for (let i = 1; i <= 20; i++) {
 }
 thread("Done 2", { doneAt: at + 7 });
 thread("Canceled 1", { canceledAt: at + 9 });
+thread("Todo 1", { todo: true, shelved: true });
 for (let i = 1; i <= 6; i++) thread(`Archived ${i}`, { archivedAt: at + i });
 thread("Archived without a project", { projectId: null, archivedAt: at });
+thread("Sam's unfiled session", { projectId: null, creator });
 // Asked again next week (never while the checks run).
 fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify([{ id: "r-weekly", projectId: "p-demo", title: "Weekly report", text: "Weekly report", every: "week", visibility: "shared", from: at, nextAt: Date.now() + 7 * 86400_000 }]));
 thread("Weekly report", { recurringId: "r-weekly", createdAt: at, updatedAt: at });
@@ -131,7 +133,9 @@ const launch = async () => {
   );
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
-  // ---- opening the project shows the first ten tasks and See more
+  // ---- opening the project shows my first ten tasks and See more
+  const top = await page.locator('.kanban-group[data-group="in_progress"] .task-row').first().getAttribute("data-title");
+  check(top === "Sam's session", "another account's local session still leads In progress on the board", top);
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
@@ -145,8 +149,8 @@ const launch = async () => {
     { first, turned },
   );
 
-  // ---- No project is hidden with only archived sessions (Andrew's). A project with none, opened out, says No sessions in progress.
-  check((await page.locator('.tree .row-main > .label:text-is("No project")').count()) === 0, "an archived session alone does not show No project");
+  // ---- No project stays hidden without an unarchived session of my own. A project with none says No sessions in progress.
+  check((await page.locator('.tree .row-main > .label:text-is("No project")').count()) === 0, "neither my archived session nor another account's session reveals No project");
   const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("empty")') });
   const toggle = empty.getByRole("button", { name: "Sessions", exact: true });
   const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
@@ -200,7 +204,7 @@ const launch = async () => {
   const all = await listed();
   check(
     same(all, active) && (await seeMore()) === 0,
-    "again: the rest In progress, and nothing else (no Repeats, Backlog, Done or Canceled: those are on its board), none archived, and no See more",
+    "again: the rest of mine In progress (no Repeats, Todo, Backlog, Done or Canceled: those are on its board), none archived, and no See more",
     all.slice(18),
   );
 

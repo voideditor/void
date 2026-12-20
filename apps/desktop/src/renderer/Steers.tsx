@@ -47,8 +47,8 @@ export function withSent(messages: UIMessage[], saved: Message[], going: boolean
   return sent.length > 0 ? [...messages, ...savedLog(sent)] : messages;
 }
 
-/** Keep activity above the interruption across the save and provider acknowledgement. Only subsequent
- * output should advance the transcript past it. A stream can arrive before the persisted copy. */
+/** Keep the plan and requests above interruptions across the save and provider acknowledgement.
+ * The thinking cube follows even the messages still waiting for delivery. */
 export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; messages: UIMessage[]; saved: Message[] }, activity: ReactElement) {
   const { shown, messages, saved } = log;
   let at = shown.length;

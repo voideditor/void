@@ -9,9 +9,10 @@ import { exec } from "../children";
 import { asText } from "../json";
 import { isProgram, pathDirs } from "../which";
 import { codexEnv, CodexHome, initialize } from "./codex-home";
+import { CodexMessages } from "./codex-messages";
 import { ARGS, developer, NOT_ASKED, threadConfig } from "./codex-tools";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
+import { Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type Placement, type SignIn } from "./types";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
@@ -52,6 +53,7 @@ const McpResult = z.object({ content: z.array(z.object({ type: z.string(), text:
 /** What a turn does: its words, its commands, its edits, its MCP tool calls, and its other tool calls (a web search, a subagent, an image), shown by their type. */
 const Item = z.union([
   z.discriminatedUnion("type", [
+    z.object({ type: z.literal("userMessage"), id: z.string(), clientId: z.string().nullish() }),
     // `questions`: its own question's (request_user_input_async), said as its words.
     z.object({ type: z.literal("agentMessage"), id: z.string(), text: z.string(), questions: z.array(z.unknown()).nullish() }),
     z.object({ type: z.literal("contextCompaction"), id: z.string() }),
@@ -144,11 +146,8 @@ class CodexTurn {
   private turnId: string | null = null;
   private readState: z.infer<typeof ReadState> | null = null;
   private readonly calls = new Calls((event) => this.emit(event));
-  /** Each message's words as they've streamed, and each edit's files. */
-  private readonly said = new Map<string, string>();
+  private readonly messages = new CodexMessages((event) => this.emit(event));
   private readonly files = new Map<string, string[]>();
-  /** The message last said, with nothing since but words (emit): another's words come a paragraph after it. */
-  private lastSaid: string | null = null;
   /** Its compactions said to start. */
   private readonly compactions = new Set<string>();
   private lastError: TurnError | null = null;
@@ -171,21 +170,15 @@ class CodexTurn {
     void this.codex.exited.then(() => this.fail(this.codex.failure ?? new Error("Codex stopped unexpectedly.")));
   }
 
-  /** A message's words: a paragraph after another message's, so two never run together ("BothSent"). */
-  private say(id: string, words: string): void {
-    if (!words) return;
-    const after = this.lastSaid !== null && this.lastSaid !== id;
-    this.lastSaid = id;
-    this.emit({ type: "text", delta: after ? `\n\n${words}` : words });
-  }
-
   /** Only an acknowledgement for this turn counts. It can end between queuing and delivery. */
-  private async steer(prompt: AgentTurn["prompt"]): Promise<boolean> {
+  private async steer(prompt: AgentTurn["prompt"], placement?: Placement): Promise<boolean | "queued"> {
     const { threadId, turnId } = this;
     if (!threadId || !turnId || this.turn.signal.aborted) return false;
-    const params = { threadId, input: inputOf(prompt), expectedTurnId: turnId };
+    if (placement) this.messages.queue(placement);
+    const params = { threadId, input: inputOf(prompt), expectedTurnId: turnId, ...(placement && { clientUserMessageId: placement.id }) };
     const sent = this.codex.request({ method: "turn/steer", params, schema: z.object({ turnId: z.string() }) });
-    return within(sent, ASK_MS).then((ack) => ack.turnId === turnId, () => false);
+    const ok = await within(sent, ASK_MS).then((ack) => ack.turnId === turnId, () => false);
+    return placement ? this.messages.acknowledged(placement.id, ok) : ok;
   }
 
   async run(): Promise<void> {
@@ -221,7 +214,7 @@ class CodexTurn {
     const params = { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
     const begun = await codex.request({ method: "turn/start", params, schema: Begun });
     this.turnId = begun.turn.id;
-    turn.steerable?.((prompt) => this.steer(prompt), "immediate");
+    turn.steerable?.((prompt, placement) => this.steer(prompt, placement), "immediate");
     await this.done;
     // Codex publishes its local unread marker before turn/completed. Only acknowledge this reply, never
     // earlier unread turns or a newer manual mark. A revision conflict must leave the reply intact.
@@ -233,8 +226,6 @@ class CodexTurn {
   }
 
   private emit(event: AgentEvent): void {
-    // Anything but words (a call, a compaction) starts the reply's words afresh.
-    if (event.type !== "text") this.lastSaid = null;
     // Stopped, only how what was under way ended.
     if (this.turn.signal.aborted && event.type !== "tool-end") return;
     this.turn.emit(event);
@@ -250,6 +241,8 @@ class CodexTurn {
   private startItem(item: Item): void {
     const start = (name: string, input: unknown, server: string | null = null) => void this.calls.start(item.id, { name, server, input });
     switch (item.type) {
+      case "userMessage":
+        return this.messages.user(item);
       case "agentMessage":
         return;
       // Codex compacting its conversation (docs/design.md, Compacted): once, however often it's said to start.
@@ -270,8 +263,7 @@ class CodexTurn {
 
   /** A message's end: what of it didn't come streamed. Its own question said as its words, it's told to ask with the app's. */
   private endMessage(item: Extract<Item, { type: "agentMessage" }>): void {
-    const sent = this.said.get(item.id) ?? "";
-    if (item.text !== sent) this.say(item.id, item.text.startsWith(sent) ? item.text.slice(sent.length) : item.text);
+    this.messages.complete(item.id, item.text);
     // None's offered (codex-tools.ts), so this would be one a newer Codex had another way.
     if (item.questions?.length) void this.steer(NOT_ASKED);
   }
@@ -279,6 +271,8 @@ class CodexTurn {
   private endItem(item: Item): void {
     this.startItem(item);
     switch (item.type) {
+      case "userMessage":
+        return;
       case "agentMessage":
         return this.endMessage(item);
       case "contextCompaction":
@@ -309,8 +303,7 @@ class CodexTurn {
         this.readState = note.params.readState;
         return;
       case "item/agentMessage/delta":
-        this.said.set(note.params.itemId, (this.said.get(note.params.itemId) ?? "") + note.params.delta);
-        return this.say(note.params.itemId, note.params.delta);
+        return this.messages.delta(note.params.itemId, note.params.delta);
       case "item/fileChange/patchUpdated":
         return this.startEdit(note.params.itemId, note.params.changes);
       case "item/started":

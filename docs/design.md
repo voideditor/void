@@ -2016,12 +2016,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
 - **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, pressing Enter immediately clears the input and
-  shows an ordinary message at the bottom of the transcript, below Thinking, questions, requests, the plan and
-  background activity. Interruptions scroll with the conversation and use the usual spacing, with no queue animation.
+  shows an ordinary message below questions, requests and the plan. The thinking cube and running counts
+  follow the latest message immediately, even while it waits for delivery. Interruptions scroll with the
+  conversation and use the usual spacing, with no queue animation.
   You can send again while earlier sends are saving. If a save fails, the unsent text and files return ahead of your draft.
   Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the draft,
   or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
-  Codex accepts input as soon as its turn starts, including while thinking. Claude Code takes it with its next tool
+  Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
+  reports the user message, keeping completed output before it and dropping any draft Codex abandoned.
+  Claude Code takes it with its next tool
   result (`priority: "next"`), API models at the end of a step, and ACP agents on the next turn. Each accepted message
   appears where it joined the conversation. When a reply finishes, stops or fails, the remaining messages go in order
   into one follow-up. A turn that accepts a message just before finishing without answering it also gets a follow-up.

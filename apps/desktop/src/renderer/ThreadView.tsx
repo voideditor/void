@@ -3,6 +3,7 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
 import { Fragment, memo, startTransition, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { callText, userCall, weave } from "../shared/spec";
+import { discardedText } from "../shared/compacting";
 import { logOf, questionResult, savedLog, specOf, textPrompt, toldText, waitingFor } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
@@ -128,17 +129,16 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
           {(!specTask || transcript !== undefined) && (
             <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}>
               <ChatLog thread={thread} messages={messages} onRun={run} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
-                <ChatStatus replying={replying && !spec} asks={asks} plan={plan} pending={!spec && pendingMessages} />
-                {!spec && activity}
+                <ChatStatus asks={asks} plan={plan} pending={!spec && pendingMessages} />
               </ChatLog>
               {steers}
+              {!spec && <>{replying && !asks.waiting && <ReplyPending />}{activity}</>}
             </ChatPane>
           )}
           {specTask && (
             <ChatPane scroll={specScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={!spec}>
               <SpecView thread={thread} messages={messages} replying={replying} requests={requests} plan={plan} waiting={asks.waiting} onAnswer={onAnswer} onSend={reply} working={working} />
-              {spec && pendingMessages}
-              {spec && activity}
+              {spec && <>{pendingMessages}{activity}</>}
             </ChatPane>
           )}
           <div className="thread-composer">
@@ -211,14 +211,13 @@ export function ReplyPending() {
   return <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>;
 }
 
-function ChatStatus({ replying, asks, plan, pending }: { replying: boolean; asks: ReturnType<typeof useChatAsks>; plan: Part | null; pending: ReactNode }) {
+function ChatStatus({ asks, plan, pending }: { asks: ReturnType<typeof useChatAsks>; plan: Part | null; pending: ReactNode }) {
   return (
     <>
       {asks.questions.length > 0 && <Asks asks={asks.questions} />}
       {asks.actions.length > 0 && <Asks asks={asks.actions} />}
       {pending}
       <ChatPlan part={plan} waiting={asks.waiting} />
-      {replying && !asks.waiting && <ReplyPending />}
     </>
   );
 }
@@ -336,7 +335,7 @@ export function MessageList({ messages, incoming, saved, children, planId = null
 
 /** Split the live reply exactly as it will be saved, even when a steering chunk beats its saved message here. */
 function steered(m: UIMessage, incoming?: ReadonlyMap<string, UIMessage>): UIMessage[] {
-  if (m.role !== "assistant" || !m.parts.some((part) => part.type === "steering-message")) return [m];
+  if (m.role !== "assistant" || !m.parts.some((part) => part.type === "steering-message" || discardedText(part))) return [m];
   const arrived = m.parts.flatMap<UIMessage>((part) => part.type === "steering-message"
     ? [incoming?.get(part.id) ?? { id: part.id, role: "user", parts: part.parts }]
     : []);

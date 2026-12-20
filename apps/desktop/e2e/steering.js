@@ -12,6 +12,16 @@ async function enter(page, text) {
   await input.press("Enter");
 }
 
+async function capture(app, page, suffix = "") {
+  const prefix = shotPrefix();
+  if (!prefix) return;
+  for (const mode of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: mode });
+    await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+    await page.screenshot({ path: path.join(TMP, "shots", prefix + suffix + "-" + mode + ".png") });
+  }
+}
+
 test("steering during startup, thinking and turn completion", async (t) => {
   const { app, page, errors } = await folderless(t);
   // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact.
@@ -78,6 +88,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
+  const startupCube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
@@ -98,22 +109,20 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.equal(await helper.count(), 0);
   assert.ok(await first.evaluate((q) => {
     const pane = q.closest(".messages");
-    const { top } = q.getBoundingClientRect();
+    const { top, bottom } = q.getBoundingClientRect();
     const gap = parseFloat(getComputedStyle(q.closest(".messages-inner")).rowGap);
+    const plan = pane.querySelector(".chat-plan").getBoundingClientRect();
+    const thinking = pane.querySelector(".reply-pending").getBoundingClientRect();
     const running = pane.querySelector(".running").getBoundingClientRect();
-    return !q.nextElementSibling && Math.abs(top - running.bottom - gap) < 1
-      && [".reply-pending", ".chat-plan"].every((sel) => pane.querySelector(sel)?.getBoundingClientRect().bottom < top);
-  }), "the interruption follows thinking, the plan and background activity with normal spacing");
+    return Math.abs(top - plan.bottom - gap) < 1 && Math.abs(thinking.top - bottom - gap) < 1 && running.top > thinking.bottom;
+  }), "the interruption sits between the plan and Thinking with normal spacing");
+  assert.ok(await startupCube.isVisible(), "the same cube moves below an interruption during startup");
+  await capture(app, page, "-thinking");
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
   await card.getByText("Run the checkout tests").waitFor();
   assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count(), 0);
-  const prefix = shotPrefix();
-  if (prefix) for (const mode of ["light", "dark"]) {
-    await page.emulateMedia({ colorScheme: mode });
-    await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
-    await page.screenshot({ path: path.join(TMP, "shots", prefix + "-" + mode + ".png") });
-  }
+  await capture(app, page);
   // Even a long interruption can be expanded, scrolled and taken back while waiting for delivery.
   const long = Array.from({ length: 35 }, (_, i) => "Detail " + i).join("\n");
   await send(long);
@@ -127,7 +136,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   });
   assert.ok(await log.evaluate((pane) => {
     const top = (selector) => pane.closest(".thread").querySelector(selector).getBoundingClientRect().top;
-    const selectors = [".asks", ".running", ".messages-inner > :last-child"];
+    const selectors = [".asks", ".running", ".steers"];
     const before = selectors.map(top);
     const input = top(".thread-composer");
     const distance = pane.scrollTop;
@@ -143,16 +152,17 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
   await card.waitFor({ state: "detached" });
+  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   await burstDuringSave(app, page, log, id);
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
   assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
-  assert.ok(await first.evaluate((node) => node.closest(".messages").querySelector(".reply-pending").getBoundingClientRect().bottom <= node.getBoundingClientRect().top),
-    "accepting an interruption without new output keeps it below Thinking");
+  assert.ok(await sent("Second burst").evaluate((node) => node.nextElementSibling?.matches(".reply-pending")),
+    "Thinking stays below the last interruption after acceptance without waiting for new output");
   // A new canvas would restart the animation at each change of activity.
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  assert.ok(await cube.isVisible(), "the same cube stays visible through saving and delivery");
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   await emit({ type: "text", delta: "Checking checkout" });
   await log.getByText("Checking checkout").waitFor();
@@ -268,11 +278,13 @@ async function burstDuringSave(app, page, log, id) {
         const messages = [...document.querySelectorAll(".messages:not([hidden]) .message-text")].filter((el) => el.textContent === text);
         const bubble = messages[0]?.closest(".message");
         const style = bubble && getComputedStyle(bubble);
-        resolve([input.value, messages.length, style?.opacity, style?.outlineStyle, bubble?.getAnimations().length]);
+        const thinking = bubble?.closest(".messages").querySelector(".reply-pending");
+        const below = thinking && thinking.getBoundingClientRect().top >= bubble.getBoundingClientRect().bottom;
+        resolve([input.value, messages.length, style?.opacity, style?.outlineStyle, bubble?.getAnimations().length, below]);
       }), { once: true });
     }) }), text);
     await box.press("Enter");
-    assert.deepEqual(await frame.evaluate((f) => f.first), ["", 1, "1", "none", 0]);
+    assert.deepEqual(await frame.evaluate((f) => f.first), ["", 1, "1", "none", 0, true]);
   }
   const args = await block.evaluate((save) => save.args);
   const result = await page.evaluate((args) => window.api.sendSpec(...args), args);
@@ -368,6 +380,92 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
   const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
   assert.equal(saved.steers, undefined);
+  assert.deepEqual(errors, []);
+});
+
+test("Codex places input at the user item and retracts only the abandoned draft, live and on disk", { timeout: 30000 }, async (t) => {
+  const { app, page, errors } = await folderless(t);
+  // Stand in for the app-server only. Exercise the Codex adapter, IPC, both SDK readers and the real save.
+  const server = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const { codex } = load("./cli-agents/codex");
+    const run = codex.run;
+    codex.run = (found, turn) => turn.ephemeral ? turn.emit({ type: "text", delta: "Checkout" }) : run(found, turn);
+    const received = [Promise.withResolvers(), Promise.withResolvers(), Promise.withResolvers()];
+    const ids = [];
+    const rpc = {
+      start: { env: {} }, exited: new Promise(() => {}), stop: async () => {},
+      async request({ method, params }) {
+        if (method === "thread/start") return { thread: { id: "chat" } };
+        if (method === "turn/start") {
+          user(null);
+          message("progress", "Checking totals.");
+          delta("abandoned", "Done. **Git");
+          return { turn: { id: "turn" } };
+        }
+        if (method === "turn/steer") {
+          const i = ids.length;
+          ids.push(params.clientUserMessageId);
+          received[i].resolve();
+          return { turnId: "turn" };
+        }
+        throw new Error(method);
+      },
+    };
+    const notify = (method, params) => rpc.onNotification({ method, params: { threadId: "chat", turnId: "turn", ...params } });
+    const delta = (itemId, delta) => notify("item/agentMessage/delta", { itemId, delta });
+    const message = (id, text) => notify("item/completed", { item: { type: "agentMessage", id, text } });
+    const user = (clientId) => {
+      const item = { type: "userMessage", clientId, id: "item-" + clientId };
+      notify("item/started", { item });
+      notify("item/completed", { item });
+    };
+    load("./cli-agents/codex-home").CodexHome = class {
+      separate = true;
+      codex = rpc;
+      async connect() {}
+      sessionId(id) { return id; }
+    };
+    return { received, ids, user, delta, message, notify };
+  });
+  const log = page.locator(".messages:not([hidden])");
+  const rows = log.locator(".user-message .message-text, .reply");
+  await enter(page, "Review checkout");
+  await log.getByText("Done. **Git", { exact: true }).waitFor();
+  await enter(page, "Include shipping");
+  await server.evaluate((s) => s.received[0].promise);
+  await server.evaluate((s) => {
+    s.user(s.ids[0]);
+    s.delta("abandoned", " late fragment");
+    s.delta("next", "Checking shipping");
+  });
+  await log.getByText("Checking shipping", { exact: true }).waitFor();
+  const start = ["Review checkout", "Checking totals.", "Include shipping"];
+  assert.deepEqual(await rows.allTextContents(), [...start, "Checking shipping"]);
+  // Multiple steers can be queued before either takes effect. A genuine completion that arrives
+  // after the RPC acknowledges both inputs still belongs before them.
+  await enter(page, "And tax");
+  await enter(page, "And refunds");
+  await server.evaluate((s) => s.received[2].promise);
+  await server.evaluate((s) => {
+    s.message("next", "Checking shipping now.");
+    s.delta("stale", "Done. **Git");
+    s.user(s.ids[1]);
+    s.user(s.ids[2]);
+    s.delta("stale", " late fragment");
+    s.message("final", "Done. All totals checked.");
+    s.message("final", "Done. All totals checked.");
+  });
+  const expected = [...start, "Checking shipping now.", "And tax", "And refunds", "Done. All totals checked."];
+  await log.getByText(expected.at(-1), { exact: true }).waitFor();
+  assert.deepEqual(await rows.allTextContents(), expected);
+  assert.ok(await log.locator(".reply-pending").isVisible());
+  await capture(app, page, "-order");
+  await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
+  const saved = await page.evaluate(async () => (await window.api.getState()).threads.find((t) => t.messages[0]?.text === "Review checkout"));
+  assert.deepEqual(saved.messages.map((m) => m.text), expected);
+  assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.id), await server.evaluate((s) => s.ids));
   assert.deepEqual(errors, []);
 });
 

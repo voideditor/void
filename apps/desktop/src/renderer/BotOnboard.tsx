@@ -103,19 +103,22 @@ const INTO_ONBOARD_ME = "into-onboard-me";
 /**
  * The onboarding closed (its ×, Escape, a click off it): drawn smaller into its Onboard me, its dimming fading with it, and
  * that button lit then (Lit), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show
- * the Onboard me thing move back to its location so the user knows they can click it again"). At once, lit all the same,
- * with less motion asked for. Finished instead (a bot to start from picked), it goes as it did.
+ * the Onboard me thing move back to its location so the user knows they can click it again"; the ring kept for now: "we
+ * need something like a ring flash keep it for now we will probably redesign ring flash later"). At once, lit all the
+ * same, with less motion asked for. Finished (a bot to start from picked), the same, then that's done (`after`: the
+ * user's call, Dec 19: "if u pick an option the same fadeout should appear with the onboarding modal").
  */
 function useCloseInto(back: RefObject<HTMLButtonElement | null>, onClose: () => void) {
   const content = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
-  const dismiss = () => {
+  const dismiss = (after?: () => void) => {
     if (closing.current) return;
     closing.current = true;
     void drawInto(content.current, overlay.current, back.current).then(() => {
       onClose();
       if (back.current) light(back.current);
+      after?.();
     });
   };
   return { content, overlay, dismiss };
@@ -166,9 +169,10 @@ function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: S
     if (page < PAGES - 1) setPage(page + 1);
     else {
       started.current = pick;
-      onClose();
-      if (pick === BUILD) buildForMe(bot, shell);
-      else void startFrom(bot, STARTERS.find(([, s]) => s.name === pick)?.[1]).then(focusInstructions);
+      dismiss(() => {
+        if (pick === BUILD) buildForMe(bot, shell);
+        else void startFrom(bot, STARTERS.find(([, s]) => s.name === pick)?.[1]).then(focusInstructions);
+      });
     }
   };
   const keys = (e: KeyboardEvent) => {

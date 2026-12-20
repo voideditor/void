@@ -14,6 +14,7 @@ import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySetting
 import { GitSettings } from "./settings/GitSettings";
 import { MemoryControls } from "./settings/MemorySettings";
 import { memoryQuery, MemorySetting, projectAccess, ProjectGeneralSettings, projectMemoryScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
@@ -65,7 +66,7 @@ export function whenSettingsRead(open: () => void): void {
 
 /** Settings' sections (sectionsOf). */
 export type SettingsSection = "account" | "share" | "projects" | "providers" | "plugins" | "configurations" | "internal-prompts" | "archived" | "worktrees" | "about";
-type ProjectSection = "general" | "env-vars" | "memories" | "git";
+type ProjectSection = "general" | "env-vars" | "memories" | "skills" | "git";
 
 /**
  * Where a link goes (SettingsLink): its section, and the part it points at there, which is shown in the page's middle and lit
@@ -176,6 +177,8 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
         </Fragment>
       ),
     },
+    // Its skills, every agent of it gets (docs/design.md, Skills), its team's, kept on its server as its memories are.
+    { id: "skills", label: "Skills", content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} /> },
     { id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} access={access} /> },
   ];
   return (

@@ -3,7 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
-import type { EnvRequest, KeyScope, Proposal, Question, RequestAnswer, Review } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, Proposal, Question, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -26,6 +26,14 @@ export interface PromptContext {
   team: TeamPrompt | null;
   /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
   memories?: MemoryPrompt | null;
+  /** Its project's skills (agent/skills.ts): its folder, and the list of them the system prompt has. */
+  skills?: SkillsPrompt | null;
+}
+
+/** A team project's skills for a reply: the project (read_skill reads them from its team's server) and their list. */
+export interface SkillsPrompt {
+  scope: MemoryScope;
+  index: string;
 }
 
 export interface MemoryPrompt {

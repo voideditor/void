@@ -387,19 +387,22 @@
 }
 
 /* One of Settings › Internal prompts: its name, opening to what it's for and its words, to read. */
-.internal-prompt {
+.internal-prompt,
+.skill {
   display: flex;
   flex-direction: column;
 }
 
-.internal-prompt-head {
+.internal-prompt-head,
+.skill-head {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 36px;
 }
 
-.internal-prompt-trigger {
+.internal-prompt-trigger,
+.skill-trigger {
   display: flex;
   flex: 1;
   align-items: center;
@@ -409,7 +412,8 @@
   text-align: left;
 }
 
-.internal-prompt-body {
+.internal-prompt-body,
+.skill-body {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -417,11 +421,13 @@
 }
 
 /* Shut, nothing: Radix keeps it there, hidden, where its padding would leave a gap under its name. */
-.internal-prompt-body[hidden] {
+.internal-prompt-body[hidden],
+.skill-body[hidden] {
   display: none;
 }
 
-.internal-prompt-name {
+.internal-prompt-name,
+.skill-name {
   flex: 1;
   min-width: 0;
 }
@@ -434,7 +440,8 @@
   line-height: 15px;
 }
 
-.internal-prompt-text {
+.internal-prompt-text,
+.skill-text {
   min-height: 72px;
   max-height: 360px;
   padding: 8px calc(10px - var(--scrollbar-size)) 8px 10px;
@@ -492,4 +499,25 @@
 /* Settings › Team's teams, each its rows, apart from the one before it. */
 .team-settings + .team-settings {
   margin-top: 16px;
+}
+
+/* A skill's when-to-use-it after its name, cut short to the row (Project settings › Skills). */
+.skill-description {
+  overflow: hidden;
+  flex: 0 1 auto;
+  min-width: 0;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.skill-trigger > .skill-name {
+  flex: none;
+}
+
+/* New skill, and its folder opened, under them. */
+.skill-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px 0 4px;
 }

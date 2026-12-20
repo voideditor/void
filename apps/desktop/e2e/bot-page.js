@@ -853,8 +853,23 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
 
   // Build for me: an ordinary session in its project, opened, its first message asking its Main agent to build the bot with
   // you (its name, what's written for it so far), and no skill of its own in its system prompt (the user's call, Dec 18:
-  // "dont add this skill"); its call saves the instructions to the bot, said in its chat.
-  await page.locator(".onboard-next").click();
+  // "dont add this skill"); its call saves the instructions to the bot, said in its chat. Picked, the onboarding's drawn into
+  // its Onboard me as it closes, as when it's closed (the user's call, Dec 19: "if u pick an option the same fadeout should
+  // appear with the onboarding modal"), caught at its end (paused), then the session's made.
+  const intoOnPick = await page.evaluate(() => {
+    const dialog = document.querySelector(".onboard");
+    const button = document.querySelector(".bot-onboard > .button");
+    document.querySelector(".onboard-next").click();
+    const run = dialog?.getAnimations().find((a) => a.id === "into-onboard-me");
+    if (!run || !button) return null;
+    run.pause();
+    run.currentTime = run.effect.getComputedTiming().endTime - 1;
+    const [d, b] = [dialog.getBoundingClientRect(), button.getBoundingClientRect()];
+    run.play();
+    const near = (a, z) => Math.abs(a - z) <= 3;
+    return near(d.left, b.left) && near(d.top, b.top) && near(d.width, b.width) && near(d.height, b.height);
+  });
+  check(intoOnPick === true, "Build for me picked: the onboarding drawn into its Onboard me as it closes, as when it's closed", intoOnPick);
   const askedChat = () =>
     fs.readdirSync(path.join(DATA, "threads")).flatMap((f) => {
       try {

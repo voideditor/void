@@ -177,7 +177,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const title = await repo.locator(".project-settings-title").textContent();
     check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
     const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
-    check(same(sections, ["general", "env-vars", "memories", "git"]), "Project settings lists Environment variables between General and Memories", sections);
+    check(same(sections, ["general", "env-vars", "memories", "skills", "git"]), "Project settings lists Environment variables between General and Memories, and Skills after Memories", sections);
     await repo.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
     const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment variables"]');
     const heading = repo.locator(".settings-page").getByText("Environment variables", { exact: true });

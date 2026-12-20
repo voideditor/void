@@ -18,6 +18,7 @@ import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { memoryHandlers } from "./memories";
+import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
 import { blockPageMicrophone, dictationHandlers, dictationWindow } from "./dictation";
 import { editorHandlers } from "./editors";
@@ -151,6 +152,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
     ...billingHandlers,
     ...memoryHandlers,
+    ...skillHandlers,
     ...dictationHandlers,
     ...terminalHandlers,
     ...(await browserHandlers(store.dir)),

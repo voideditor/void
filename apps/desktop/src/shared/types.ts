@@ -46,6 +46,24 @@ export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequ
  */
 export type Attachment = FileUIPart & { from?: string };
 
+/**
+ * A project's skill as written (docs/design.md, Skills): how to do something in it (review its UI, say). Its name (made a
+ * skill's: lowercase letters, digits, hyphens), when to use it, and what it says.
+ */
+export interface SkillDraft {
+  name: string;
+  description: string;
+  content: string;
+}
+
+/** One of a team project's skills, as its server keeps them, every member's to read and change: who changed it last, when. */
+export interface ProjectSkill extends SkillDraft {
+  id: string;
+  version: number;
+  updatedBy: string;
+  updatedAt: number;
+}
+
 /** A file a reply mentions. */
 export interface FoundFile {
   /** Absolute. */

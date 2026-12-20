@@ -400,8 +400,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   // Its few words (under 5): its page opened on its onboarding; closed (Escape), drawn into its Onboard me, which is lit
   // then (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so
-  // the user knows they can click it again"). Its drawing caught at its end (paused), so it's checked alike however busy
-  // the machine is.
+  // the user knows they can click it again"; the ring kept for now: "keep it for now we will probably redesign ring flash
+  // later"). Its drawing caught at its end (paused), so it's checked alike however busy the machine is.
   await page.locator(".onboard").waitFor({ timeout: 3000 });
   const intoButton = await page.evaluate(() => {
     const dialog = document.querySelector(".onboard");

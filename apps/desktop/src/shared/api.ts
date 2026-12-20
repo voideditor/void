@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
@@ -107,6 +107,17 @@ export interface Api {
   getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
   setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
+  /** A team project's skills (Project settings › Skills), read again from its server, by name. */
+  projectSkills: (scope: MemoryScope) => Promise<ProjectSkill[]>;
+  /**
+   * One saved: made (`id` null) or changed, from the `version` read (a teammate's change since is never overwritten unseen):
+   * the project's skills then.
+   */
+  saveProjectSkill: (scope: MemoryScope, skill: SkillDraft, id: string | null, version: number | null) => Promise<ProjectSkill[]>;
+  /** One deleted: the project's skills then. */
+  deleteProjectSkill: (scope: MemoryScope, id: string) => Promise<ProjectSkill[]>;
+  /** Their synced folder (each a SKILL.md, as Claude Code keeps them) shown in Finder. */
+  viewSkills: (scope: MemoryScope) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;

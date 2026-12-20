@@ -10,6 +10,7 @@ import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
+import { skillLines, skillTools } from "./skills";
 import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
@@ -43,7 +44,7 @@ export const BOT_NAMING =
 export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = { ...listTool(ctx, store), ...((ctx.parent !== null || ctx.branch) && childTools(ctx, store)) };
-  const history = { ...historyTools(ctx, store), ...memoryTools(ctx) };
+  const history = { ...historyTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
@@ -71,7 +72,7 @@ export async function instructionsIn(worktree: string): Promise<string | null> {
 }
 
 export function systemPrompt(ctx: PromptContext): string {
-  if (ctx.review) return [...(ctx.instructions ? [ctx.instructions] : []), ...reviewerPrompt(ctx.review)].join("\n\n");
+  if (ctx.review) return [...(ctx.instructions ? [ctx.instructions] : []), ...reviewerPrompt(ctx.review), ...skillLines(ctx)].join("\n\n");
   const background = ctx.background !== null;
   return [
     ...(ctx.background ? backgroundLines(ctx.background) : []),
@@ -79,6 +80,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...(background ? [] : workLines(ctx)),
     ...(ctx.team ? teamLines(ctx.team, background) : []),
     ...memoryLines(ctx),
+    ...skillLines(ctx),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
   ].join("\n");

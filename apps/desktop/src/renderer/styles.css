@@ -33,7 +33,8 @@
 .welcome-connections,
 .message-field,
 .reply-field,
-.internal-prompt-text {
+.internal-prompt-text,
+.skill-text {
   scrollbar-gutter: stable;
 }
 
@@ -410,6 +411,7 @@ svg {
 :is(.row-main, .menu-item, .settings-nav-item, .page-back, .new-chat-agent, .archived li) > :is(.label, .menu-key, .menu-value, .where),
 :is(.list-item, .task-title, .run-head, .plugin-open) > :is(.label, .list-detail, .list-time),
 .internal-prompt-trigger > .internal-prompt-name,
+.skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
 .task-time,

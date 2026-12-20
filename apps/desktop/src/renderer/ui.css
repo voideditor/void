@@ -96,6 +96,7 @@
 .setting-list-name,
 .provider-how,
 .internal-prompt-name,
+.skill-name,
 .tool-call-title,
 .tool-group-title,
 .pr-branches,
@@ -296,6 +297,7 @@
 .secret-input,
 .reply-field,
 .internal-prompt-text,
+.skill-text,
 .pr-comment-editor textarea,
 .pr-choose-input {
   border: 1px solid var(--border);
@@ -1229,6 +1231,7 @@
  */
 .caret,
 .internal-prompt-chevron,
+.skill-chevron,
 .tool-call-chevron,
 .changed-file-chevron,
 .file-node-chevron {
@@ -1237,6 +1240,7 @@
 
 .caret.open,
 .internal-prompt[data-state="open"] .internal-prompt-chevron,
+.skill[data-state="open"] .skill-chevron,
 :is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
 .file-node-chevron.open {

@@ -324,6 +324,25 @@ the caret or selection where it was; an edit after drops what's left to redo; th
 A box the app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set,
 and what was sent, is never put back. 100 steps kept a box, the field's own words at each.
 
+### Skills — `skills` (the team's server), `read_skill`
+
+A project's skills say how to do something in it (review its UI, write its release notes), and every agent of the project
+gets them by default (the user's call, Dec 19: "skills canonically are a list of files that every agent gets by default
+that instruct it on how to do things like ui review ... real skills per each project, similar to how we have memories per
+project"). They're the team's, kept on its server as its memories are ("we need skills to be cloud based like memories",
+not in the repository), for projects on its list with a GitHub repository; but where a memory is only its author's to
+change, a skill is every member's to read, add, change and delete (`supabase/migrations`' project_skills: its table,
+rules and realtime; until a team's server has it applied, Project settings › Skills says it doesn't keep skills yet, and
+agents get none). Each has a name (lowercase letters, digits and hyphens, as Claude Code names a skill's; typed otherwise,
+made so: UI review, ui-review), when to use it (a line), and what it says; who changed it last, and when. A change is from
+the version read: a teammate's since, none's saved over it, it's said so, and it's shown as it is now. A copy's kept on
+this computer, synced as it's read (a folder for each, its `SKILL.md` as Claude Code keeps them, and a README; local edits
+overwritten): Project settings › Skills' View skills opens it. Every agent of the project (a task's Main agent and its
+agents, background agents, review bots), while signed in to its team, gets their list in its system prompt
+(`<project_skills>`, a line each, its name and when to use it, 4000 characters at most; read again at most 30 s apart,
+and waited on 1.5 s at most), and `read_skill`, which reads one by name: what it says, and who changed it last; its line
+in the chat Read the <name> skill.
+
 ### Lit — `[data-linked]`, `SettingsLink`
 
 What a link sends the user to, shown and lit. A link into Settings (`SettingsLink`) opens it once it's read (as its row
@@ -1262,7 +1281,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   GitHub repository is on the selected team's list. On team projects, **Automatic memories** and **Memory model** each start
   on **Use global** with the current default in parentheses. Each can be overridden independently for this
   account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
-  visible and disabled. **View memories** opens the team’s synced folder even when saving is off.
+  visible and disabled. **View memories** opens the team’s synced folder even when saving is off: in it a folder for each
+  teammate, named for them, their agents' memories in this project in it, one file each, named for it (its name, its
+  author, how it was made and when, then what it says), and a README saying so (the user's call, Dec 19: "memory folder
+  with a subfolder per person with that person's agent's memories which are writeonly by the person and readonly by
+  all": the team's database lets each person change only their own and everyone read all; the folder is a copy, synced
+  in place, its local edits overwritten).
+  **Skills** (Skills) lists the team's skills for the project by name, each its name then when to use it (`--muted`, cut
+  short), its ⋯ Delete skill… (asked first: no agent of the project gets it then, teammates' too); opened, its Name, When
+  to use it and What it says, each saved as it's left, all three together, one after another (one saved a moment before
+  never undone); a teammate's change meanwhile, none saved over it, an error popup saying so, and the skill shown as it is
+  now. New skill under them makes one (new-skill), opened; View skills opens their synced folder. Read again as the
+  section's shown and as the app's come back to, so a teammate's change shows. A project not on the team's list (or
+  signed out) has none: a line saying skills are the team's.
   On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
   A remote project without access to its team’s GitHub settings shows all six rows disabled.
   Local projects outside a team keep their GitHub instructions locally. **Merge into** is always local and can be
@@ -1421,7 +1452,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   last page from then on): closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
   its dimming fading with it, and Onboard me is lit then (Lit), so where it opens again is seen (the user's call, Dec 19:
   "if u close out of it it should show the Onboard me thing move back to its location so the user knows they can click
-  it again"; at once with less motion asked for); finished (a bot to start from picked), it goes at once. It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
+  it again"; the ring kept for now, "we will probably redesign ring flash later"; at once with less motion asked for);
+  finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
+  with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
   its Next in the same place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
   vertical place on page 1 and 2 and 3"), the room left on the first two their picture's, drawn bigger to fill it (at

@@ -535,7 +535,7 @@ svg {
   rotate: 90deg;
 }
 
-/* Keep the status or opening spinner visible beside the slot shared by the avatar and menu. */
+/* Keep the status or opening spinner visible beside the menu. */
 .row-mark,
 .row-end {
   display: grid;
@@ -555,10 +555,6 @@ svg {
 
 .row-end > .row-buttons {
   margin-right: 0;
-}
-
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end > .task-person {
-  visibility: hidden;
 }
 
 /* The hover buttons sit on the row's own background. Only project rows let them cover the name. */

@@ -11,7 +11,7 @@ import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread }
 import { api } from "./api";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
-import { toggleProject, useOpenProjects } from "./openProjects";
+import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
@@ -300,7 +300,7 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 
 /**
  * A project's sessions In progress (useInProgress), under its row while it's opened out. Each title from its row's start, its
- * status at the right before the avatar and menu slot (TaskItem).
+ * status at the right before the menu slot (TaskItem).
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -346,8 +346,8 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 }
 
 /**
- * The title, changes and history, then the status and a fixed slot shared by a teammate's avatar and ⋯.
- * Double-click your session to rename it in place.
+ * The title, changes and history, then the status and a fixed slot for ⋯.
+ * Double-click a local session to rename it in place.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, context, renaming, onRenamed, onRename } = props;
@@ -368,7 +368,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   const { lines, history } = rowDetails(row, context);
   const end = (
     <span className="row-end">
-      {owner && <RowPerson person={owner} />}
       <span className="row-buttons">
         <MoreMenu entries={menu} />
       </span>

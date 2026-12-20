@@ -17,7 +17,7 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { revealOnBoard, useRevealing } from "./moved";
-import { openProject } from "./openProjects";
+import { openProject, ownsRow } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
@@ -167,8 +167,8 @@ export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
 }
 
 /** Clicking a row opens the session itself. */
-export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
-  openProject(projectOf(row));
+export function openRow(row: Row, { state, actions }: MenuContext) {
+  if (ownsRow(row, state)) openProject(projectOf(row));
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else actions.openChat(row.attentionId ?? row.interruptedId ?? row.chat.id);
 }

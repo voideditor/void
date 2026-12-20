@@ -11,7 +11,7 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session reserves its last 24px for the avatar or ⋯.** It sits 4px from the end. The status stays
+- **A sidebar session reserves its last 24px for ⋯.** It sits 4px from the end. The status stays
   visible immediately to its left, after the changes and history controls.
 - **A session's title in the sidebar never ends in an ellipsis.** It starts at the left, fills the space up to the
   controls and fades over the last 16px.
@@ -1152,8 +1152,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The status (`RowState`) or opening spinner stays visible beside the rightmost 24px slot.
-  On hover or while the menu is open, ⋯ replaces the teammate's avatar in that slot. On your own sessions
-  the slot starts empty. The title, counts and history stay in place. Running dots across all projects pulse in sync,
+  The slot starts empty and shows ⋯ on hover or while the menu is open. The title, counts and history stay
+  in place. Running dots across all projects pulse in sync,
   including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   expands a folded group, clears a filter hiding the task, scrolls to the row and pulses its outline twice.
@@ -1162,9 +1162,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
   when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
   or View on board for your own session on another device. Clicking a row opens the session. Double-click a local session's
-  name to rename it in place and press Enter to save. Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
-  not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
-  Opening a session from a board or sending a message expands its project (`openProjects.ts`). Incoming replies leave
+  name to rename it in place and press Enter to save. Show ten at a time, with See more (in `--muted`, where a title
+  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it. If the list is
+  closed or your session isn't listed (not In progress, or archived), mark the project instead.
+  Opening or messaging a teammate’s session leaves nothing selected in the sidebar and doesn't expand the project.
+  Opening your session from a board or sending a message in it expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.

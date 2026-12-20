@@ -20,7 +20,7 @@ export default function TeamFeatures() {
       <div className="feature" id="team-features">
         <div className={styles.columns}>
           <section className={styles.column} id="teammate-messages">
-            <h2>Message from anywhere</h2>
+            <h2>Shared messages</h2>
             <p className="feature-line">View and message any agent: even the ones running on your teammate&apos;s machine.</p>
             <MessageIllustration />
           </section>
@@ -36,7 +36,7 @@ export default function TeamFeatures() {
           </section>
           <section className={styles.column} id="voice-dictation">
             <h2>Voice dictation</h2>
-            <p className="feature-line">Dictate tasks and replies on Apple silicon Macs running macOS 26 or later.</p>
+            <p className="feature-line">Talk to your agents.</p>
             <DictationDemo />
           </section>
         </div>

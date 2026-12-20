@@ -38,7 +38,6 @@
 }
 
 .header,
-.header > span,
 .bubble,
 .composer {
   display: flex;
@@ -51,11 +50,6 @@
   padding-inline: 16px;
   border-bottom: 1px solid var(--pane-line);
   font-size: 13px;
-}
-
-.header > span {
-  margin-left: auto;
-  color: var(--pane-muted);
 }
 
 .chat {

@@ -418,6 +418,8 @@ svg {
 .side-tab-main > .label,
 .pill .pill-label,
 .review-bar .pill-label,
+.bot-instructions-note > .label,
+.bot-onboard > .button > .label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
 .file-node-name,
@@ -1598,6 +1600,63 @@ svg {
  */
 .message.with-sender {
   position: relative;
+}
+
+/*
+ * A review's first message, the app's own to its bot (ReviewRunView's SentByVoid; the user's call, Dec 19, version 5): where a
+ * message of yours is, but outlined, not filled, its words --muted; what its commit changed under them (--text-sm, its lines
+ * in --added and --removed); "Sent by Void" under its right edge, 4 down, --text-sm in --faint, where a message's Copy is.
+ */
+.void-message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  width: fit-content;
+  max-width: 85%;
+  margin-left: auto;
+  /* All of it selectable, as a message's words are (the user's call, Dec 19: "should be able to select the sent by void part"). */
+  cursor: auto;
+  user-select: text;
+}
+
+.message.void-message-said {
+  max-width: none;
+  border: 1px solid var(--border);
+  background: none;
+  color: var(--muted);
+}
+
+.void-message-files {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.void-message-added {
+  color: var(--added);
+}
+
+.void-message-removed {
+  color: var(--removed);
+}
+
+/*
+ * Under them, the instructions it was asked against (the user's call, Dec 19: "should also list instructions here"), as
+ * typed, set off as a quote in a chat's words is (Markdown's blockquote: 12 in past a 3 wide --border rule), 8 down.
+ */
+.void-message-instructions {
+  display: block;
+  margin-top: 8px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+}
+
+.void-message-from {
+  color: var(--faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 /* Room for its face (8, then its 20) beside the bubble, the row's (its Copy and pencil stay under the bubble's edge)... */

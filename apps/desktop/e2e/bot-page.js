@@ -67,6 +67,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000003", null, "Write the docs", { unassig
 // Two bots of demo's: Tests, with two runs (its instructions two paragraphs, as typed), and Docs, with none (its instructions
 // as an earlier version saved them, under a `# Instructions` line).
 const TESTS = "Ensure every change has a test.\n\nRun the ones it touches, and say which.";
+// What its failed run was asked against: Tests' instructions as they were then, kept with it (one paragraph; two since).
+const ASKED = "Ensure every change has a test.";
 fs.writeFileSync(
   path.join(DATA, "repo-reviewers.json"),
   JSON.stringify([
@@ -85,7 +87,7 @@ fs.writeFileSync(
   JSON.stringify([
     run("run-receipt", "b-tests", "Tests", RECEIPT, { sha: SHA.receipt, subject: "Add the receipt page" }, { state: "passed", summary: "Its page has a test" }, 10),
     run("run-old", "b-gone", "Old", RECEIPT, { sha: SHA.receipt, subject: "Add the receipt page" }, { state: "passed", summary: "Fine" }, 20),
-    run("run-totals", "b-tests", "Tests", TOTALS, { sha: SHA.totals, subject: "Round totals to cents" }, { state: "failed", summary: "Nothing tests the rounding", critique: "Add a test for half-cent totals." }, 30),
+    { ...run("run-totals", "b-tests", "Tests", TOTALS, { sha: SHA.totals, subject: "Round totals to cents" }, { state: "failed", summary: "Nothing tests the rounding", critique: "Add a test for half-cent totals." }, 30), instructions: ASKED },
   ]),
 );
 thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-f0e1d2c"), "Tests · f0e1d2c", {
@@ -147,9 +149,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     });
   const pickedOut = () => page.locator(".tree .row.selected .row-main .label").allInnerTexts();
   /**
-   * Its Instructions as they show: the editor's words, the note under it, and whether it's as Linear's issue description is:
-   * its words on the page (no outline, no background), in the tab's middle, 720 wide at most and 24 in from its sides at least,
-   * down most of its height, the note's left at its words'.
+   * Its Instructions as they show, as Linear's issue page is (version C, the user's call, Dec 19): its name right over its
+   * words, its words on the page (no outline, no background), in the tab's middle, 720 wide at most and 24 in from its sides
+   * at least, down most of its height, its name's left at its words'; the line of what it is (its note's words) under them,
+   * at the tab's foot ("this row shouldnt go between title and instructions").
    */
   const instructionsOf = () =>
     page.evaluate(() => {
@@ -158,17 +161,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const r = box.getBoundingClientRect();
       const main = box.closest(".bot-main").getBoundingClientRect();
       const look = getComputedStyle(box);
-      // Its foot (its model's picker, then its note) in the same column as its words.
+      // Its name over its words, in the same column as them; the line of what it is under them.
+      const title = document.querySelector(".bot-page .bot-instructions-title")?.getBoundingClientRect();
       const foot = document.querySelector(".bot-page .bot-instructions-foot")?.getBoundingClientRect();
       const [left, right] = [r.left - main.left, main.right - r.right];
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
-        Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!foot && Math.abs(foot.left - r.left) <= 0.5 && Math.abs(foot.width - r.width) <= 0.5;
+        Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!title && title.bottom <= r.top && Math.abs(title.left - r.left) <= 0.5 && Math.abs(title.width - r.width) <= 0.5 && !!foot && foot.top >= r.bottom;
       // Its note's own words.
-      const noteWords = [...(document.querySelector(".bot-page .bot-instructions-note")?.childNodes ?? [])].filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.textContent).join("").trim();
-      return { text: box.value, note: noteWords || null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
+      const noteWords = document.querySelector(".bot-page .bot-instructions-note")?.textContent.trim() ?? "";
+      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
     });
-  const NOTE = "Runs when sessions finish. Checks changes based on your instructions.";
+  const NOTE = "Runs when sessions finish";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -229,37 +233,41 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const botBars = await bars();
   const instructions = await instructionsOf();
   check(
-    same(instructions, { text: TESTS, note: NOTE, robot: true, fills: true }),
-    "its Instructions: what it checks, as typed, every line, plain words on the page as Linear's description (no box, no background), in a column in the tab's middle; under it, its robot and what it does; no input box",
+    same(instructions, { title: "Tests", text: TESTS, note: NOTE, robot: true, fills: true }),
+    "its Instructions: its name as the page's title, right under it what it checks, as typed, every line, plain words on the page as Linear's description (no box, no background), in a column in the tab's middle; its robot and when it runs under them, at the tab's foot; no input box",
     instructions,
   );
 
-  // Its robot and words under the box, centered (the user's call, Dec 17).
-  const noteCentered = await page.evaluate(() => {
-    const note = document.querySelector(".bot-page .bot-instructions-note");
-    const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
-    const parts = [...note.childNodes].flatMap((n) => {
-      const r = document.createRange();
-      r.selectNode(n);
-      return [...r.getClientRects()];
-    }).filter((q) => q.width > 0);
-    const middle = (Math.min(...parts.map((q) => q.left)) + Math.max(...parts.map((q) => q.right))) / 2;
-    return Math.round((middle - (box.left + box.right) / 2) * 100) / 100;
-  });
-  check(Math.abs(noteCentered) <= 1, "under its Instructions, its robot and words centered under the box", noteCentered);
-
-  // ---- its model at its Instructions' foot (the model picker every box has; the user's call, Dec 18), a row of its own right
-  // above its note, centered under the box (the user's call, Dec 18: "one row right above 'runs when session finishes'"): one
-  // made before bots had their own shows your default chat model (its reviews reply with it); one picked, its own, saved
-  const modelRow = await page.evaluate(() => {
+  // Its words 12 under its name; at the tab's very bottom, under its words, one line of what it is (the user's call, Dec 19:
+  // "this row shouldnt go between title and instructions ... either on top or very bottom"): its robot where its name and
+  // words start and when it runs, its model's picker, its Onboard me, 12 under its words and 16 over the tab's bottom.
+  const footLine = await page.evaluate(() => {
+    const tab = document.querySelector(".bot-page .bot-instructions").getBoundingClientRect();
+    const title = document.querySelector(".bot-page .bot-instructions-title").getBoundingClientRect();
     const foot = document.querySelector(".bot-page .bot-instructions-foot");
-    const pill = foot?.querySelector('button[aria-label="Model"]')?.getBoundingClientRect();
-    const row = foot?.firstElementChild?.getBoundingClientRect();
-    const note = document.querySelector(".bot-page .bot-instructions-note").getBoundingClientRect();
+    const line = foot.getBoundingClientRect();
+    const robot = foot.querySelector(".bot-instructions-note svg").getBoundingClientRect();
     const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
-    return pill && { above: Math.round((note.top - row.bottom) * 10) / 10, centered: Math.abs((pill.left + pill.right) / 2 - (box.left + box.right) / 2) <= 1, inNote: !!document.querySelector('.bot-page .bot-instructions-note button[aria-label="Model"]') };
+    const parts = [...foot.querySelectorAll(":scope > .bot-instructions-note, :scope button")].map((el) => (el.matches(".bot-instructions-note") ? "note" : el.getAttribute("aria-label") ?? el.textContent.trim()));
+    // Its three parts' words on one level, each a pixel up as words beside icons are.
+    const bottoms = [".bot-instructions-note > .label", 'button[aria-label="Model"] .pill-label', ".bot-onboard > .button > .label"].map((q) => foot.querySelector(q)?.getBoundingClientRect().bottom ?? NaN);
+    const level = Math.max(...bottoms) - Math.min(...bottoms) <= 0.5;
+    return { wordsUnder: Math.round(box.top - title.bottom), robotAtName: Math.round(robot.left - title.left), parts, level, underWords: Math.round(line.top - box.bottom), overBottom: Math.round(tab.bottom - line.bottom) };
   });
-  check(same(modelRow, { above: 4, centered: true, inNote: false }), "its model's picker: a row of its own right above its note (4 over it), centered under the box", modelRow);
+  check(
+    same(footLine, { wordsUnder: 12, robotAtName: 0, parts: ["note", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
+    "its words 12 under its name; at the tab's very bottom, 12 under its words, one line: its robot (where its name starts) and when it runs, its model's picker, Onboard me, their words on one level",
+    footLine,
+  );
+
+  // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
+  // picker every box has; the user's call, Dec 19): one made before bots had their own shows your default chat model (its
+  // reviews reply with it); one picked, its own, saved
+  const modelRow = await page.evaluate(() => ({
+    inFoot: !!document.querySelector('.bot-page .bot-instructions-foot button[aria-label="Model"]'),
+    others: document.querySelectorAll('.bot-page .bot-instructions button[aria-label="Model"]').length,
+  }));
+  check(same(modelRow, { inFoot: true, others: 1 }), "its model's picker: in the line at the tab's foot, the only one", modelRow);
   const modelPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="Model"]');
   const unsetSays = (await modelPill.textContent())?.trim();
   await modelPill.click();
@@ -271,8 +279,35 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const pillSays = (await modelPill.textContent())?.trim();
   check(
     !!unsetSays && unsetSays !== "Session's model" && unsetSays !== "Add provider" && typeof savedModel === "string" && !!chosen && !!pillSays?.startsWith(chosen),
-    "its model at its Instructions' foot: your default chat model till one's picked; picked, saved as its own, its pill saying it",
+    "its model in the line at the tab's foot: your default chat model till one's picked; picked, saved as its own, its pill saying it",
     { unsetSays, chosen, savedModel, pillSays },
+  );
+
+  // ---- its name, its page's title, typed in place (the user's call, Dec 19: "you can't edit the title of the bot? fix"):
+  // Enter saves it (its title bar's crumb says it too); Escape puts it back; emptied, its name stays. Then back as it was.
+  const title = page.locator(".bot-page .bot-instructions-title");
+  const nameOf = () => reviewers().find((r) => r.id === "b-tests")?.name ?? null;
+  await title.click();
+  await title.fill("Tests 2");
+  await title.press("Enter");
+  const renamedTo = await until(() => nameOf() === "Tests 2" && nameOf(), 3000);
+  const crumbSays = await until(() => page.evaluate(() => document.querySelector(".page-title .bar-title")?.textContent === "Bot: Tests 2"), 3000);
+  await title.click();
+  await title.fill("Nope");
+  await title.press("Escape");
+  const afterEscape = { field: await title.inputValue(), saved: nameOf() };
+  await title.click();
+  await title.fill("");
+  await title.press("Enter");
+  const afterEmpty = { field: await title.inputValue(), saved: nameOf() };
+  await title.click();
+  await title.fill("Tests");
+  await title.press("Enter");
+  const back = await until(() => nameOf() === "Tests", 3000);
+  check(
+    renamedTo === "Tests 2" && crumbSays === true && same(afterEscape, { field: "Tests 2", saved: "Tests 2" }) && same(afterEmpty, { field: "Tests 2", saved: "Tests 2" }) && back === true,
+    "its name, its page's title, typed in place: Enter saves it (its title bar's crumb says it too); Escape puts it back; emptied, its name stays",
+    { renamedTo, crumbSays, afterEscape, afterEmpty, back },
   );
 
   // Empty, it says what to write: the box's own words for a Review bot.
@@ -350,12 +385,13 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     }),
   );
   const parts = await page.locator(".bot-page .running-part > .kanban-heading").evaluateAll((all) => all.map((f) => [f.closest(".running-part")?.dataset.part, f.getAttribute("aria-expanded")]));
-  // Its column 560 wide at most, in the page's middle (the user's call, Dec 18).
+  // Its column 440 wide at most, in the page's middle (the user's calls, Dec 18; Dec 19: "the runs box ought to have a smaller
+  // maxwidth ... the rows are still way too big").
   const runsColumn = await page.evaluate(() => {
     const [page, column] = [document.querySelector(".bot-page .running-page").getBoundingClientRect(), document.querySelector(".bot-page .running-page > .messages-inner").getBoundingClientRect()];
     return { width: Math.round(column.width), centered: Math.abs(page.left + page.width / 2 - (column.left + column.width / 2)) <= 1 };
   });
-  check(runsColumn.width <= 560 && runsColumn.centered, "Runs: its column 560 wide at most, in the page's middle", runsColumn);
+  check(runsColumn.width <= 440 && runsColumn.centered, "Runs: its column 440 wide at most, in the page's middle", runsColumn);
   const runsPicked = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent();
   check(
     same(listed.map(({ when: _, metaEnd: __, ...r }) => r), [
@@ -385,12 +421,18 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const after = v && [...document.querySelectorAll(".bot-page .bot-transcript .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);
       return v && { outcome: v.querySelector(".review-verdict-outcome")?.textContent ?? null, said: v.querySelector(".review-verdict-said")?.textContent ?? null, label: v.querySelector(".review-verdict-label")?.textContent ?? null, after, text: v.textContent };
     })(),
-    said: document.querySelector(".bot-page .bot-transcript .run-view .message")?.textContent?.includes("Review commit f0e1d2c") ?? false,
+    // Its first message, the app's own to its bot, drawn as Void's (version 5, the user's call, Dec 19): outlined, not filled,
+    // what it asked in plain words, "Sent by Void" under it.
+    said: (() => {
+      const v = document.querySelector(".bot-page .bot-transcript .run-view .void-message");
+      const said = v?.querySelector(".message.void-message-said");
+      return !!said && said.querySelector(".void-message-ask")?.textContent === "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions." && getComputedStyle(said).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(said).borderTopWidth === "1px" && v.querySelector(".void-message-from")?.textContent === "Sent by Void";
+    })(),
     page: document.querySelector(".page-title .bar-title")?.textContent ?? null,
   }));
   check(
     same({ ...shown, verdict: shown.verdict && { outcome: shown.verdict.outcome, said: shown.verdict.said, label: shown.verdict.label, after: shown.verdict.after } }, { tab: "Transcript", right: true, cards: 2, picked: ["run:run-totals"], verdict: { outcome: "Failed", said: "Nothing tests the rounding", label: "Verdict:", after: true }, said: true, page: "Bot: Tests" }),
-    "a run clicked: its Transcript at the list's right (its review chat from its first message, then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
+    "a run clicked: its Transcript at the list's right (its review chat from its first message, Void's: outlined, in plain words, Sent by Void; then at its end its Verdict: Failed, what it found), the list staying, its row picked out, the bot's page still",
     shown,
   );
   // Its Verdict's head: "Verdict:", then how it came out, its icon and word together (a status's, as on its row).
@@ -409,6 +451,38 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return { top: Math.round(scroller.scrollTop), scrolls: scroller.scrollHeight > scroller.clientHeight + 100 };
   });
   check(same(atTop, { top: 0, scrolls: true }), "its Transcript opens at its top (its first message), not at its Verdict, though it's long enough to scroll", atTop);
+
+  // ---- its first message lists the instructions it was asked against (the user's call, Dec 19: "should also list
+  // instructions here"): its run's own, kept as it began (not its bot's since), last, under what it asked
+  const firstSays = await page.evaluate(() => {
+    const said = document.querySelector(".bot-page .bot-transcript .run-view .void-message-said");
+    return { ask: said?.querySelector(".void-message-ask")?.textContent ?? null, instructions: said?.querySelector(".void-message-instructions")?.textContent ?? null, last: !!said?.lastElementChild?.matches(".void-message-instructions") };
+  });
+  check(
+    same(firstSays, { ask: "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions.", instructions: ASKED, last: true }),
+    "its first message lists the instructions it was asked against, its run's own (kept as it began, not its bot's since), under what it asked",
+    firstSays,
+  );
+  // What it says and its Verdict selectable (the user's call, Dec 19: "should be able to select the sent by void part and the
+  // verdict text"): a drag from its first words to Sent by Void takes all of it; one across its Verdict, its words.
+  const dragAcross = async (from, to) => {
+    const [a, b] = [await page.locator(from).boundingBox(), await page.locator(to).boundingBox()];
+    await page.mouse.move(a.x + 1, a.y + 4);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width - 1, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const got = await page.evaluate(() => window.getSelection()?.toString() ?? "");
+    await page.evaluate(() => window.getSelection()?.removeAllRanges());
+    return got;
+  };
+  const voidTaken = await dragAcross(".bot-page .bot-transcript .void-message-ask", ".bot-page .bot-transcript .void-message-from");
+  await page.locator(".bot-page .bot-transcript .review-verdict").scrollIntoViewIfNeeded();
+  const verdictTaken = await dragAcross(".bot-page .bot-transcript .review-verdict-label", ".bot-page .bot-transcript .review-verdict-said");
+  check(
+    voidTaken.startsWith("Review Commit: f0e1d2c") && voidTaken.includes(ASKED) && voidTaken.trim().endsWith("Sent by Void") && verdictTaken.startsWith("Verdict:") && verdictTaken.includes("Failed") && verdictTaken.trim().endsWith("Nothing tests the rounding"),
+    "what its first message says, Sent by Void with it, selectable; so are its Verdict's words",
+    { voidTaken, verdictTaken },
+  );
 
   // ---- a column at the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level
   // with the page's (the tabs over the list alone), the split's handle between, down to the page's foot
@@ -463,9 +537,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.locator('[data-pane="side"] .running-item .run-view .message').first().waitFor({ timeout: 5000 });
   const runOpened = await page.evaluate(() => ({
     run: document.querySelector('[data-pane="side"] .running-item .sub-bar .bar-title')?.textContent ?? null,
-    said: document.querySelector('[data-pane="side"] .running-item .run-view .message')?.textContent?.includes("Review commit f0e1d2c") ?? false,
+    said: document.querySelector('[data-pane="side"] .running-item .run-view .void-message .void-message-ask')?.textContent === "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions." && document.querySelector('[data-pane="side"] .running-item .run-view .void-message-from')?.textContent === "Sent by Void",
   }));
-  check(same(runOpened, { run: "Bot: Tests", said: true }), "the review's row there clicked: its run's page, its review chat (Bot: its bot)", runOpened);
+  check(same(runOpened, { run: "Bot: Tests", said: true }), "the review's row there clicked: its run's page, its review chat (Bot: its bot), its first message Void's, as on the bot's page", runOpened);
   // There, its bot (its robot and name) a crumb too (the user's call, Dec 18): clicked, the bot's page on its Runs (the user's
   // call, Dec 18: "it should link u to Runs not instructions tab"); ⌘←, the task's page again.
   const botCrumb = page.locator('[data-pane="side"] .running-item .sub-bar > button.crumb.bot-crumb');
@@ -586,11 +660,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     { viaBack, viaClose, viaName, viaNext, allCrumbs, viaAll, forward, viaAllCrumb },
   );
 
-  // ---- its Instructions' Onboard me (the user's calls, Dec 18: "it should just be a Onboard me (recommended)", over the
-  // words as its suggestions were, "only fade in on focus not on hover"): one text button (no border or fill, --muted, its
-  // hat mark), "(recommended)" --faint, its mark where the words start, 16 under the tab bar and 12 over the words (52
-  // under it either way); always shown, with no fade in or out: at rest, its words pointed at, or typed in, the same;
-  // pointed at itself, a little brighter, the hand, no background; none on Runs.
+  // ---- its Instructions' Onboard me (the user's calls, Dec 18: "it should just be a Onboard me"; Dec 19, version C: the last
+  // of the line under its name, no "(recommended)"): one text button (no border or fill, --muted, its hat mark); always
+  // shown, with no fade in or out: at rest, its words pointed at, or typed in, the same; pointed at itself, a little
+  // brighter, the hand, no background; none on Runs.
   await openBoard();
   await botRow("Tests").click();
   await tab("Instructions").click();
@@ -598,26 +671,20 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const onboardLook = () =>
     page.evaluate(() => {
       const shownTab = [...document.querySelectorAll(".bot-page .bot-instructions")].find((el) => el.getClientRects().length > 0);
-      const bar = document.querySelector(".bot-page .main-header").getBoundingClientRect();
-      const words = shownTab.querySelector(".bot-instructions-box").getBoundingClientRect();
       const probe = document.createElement("span");
       probe.style.color = "var(--muted)";
       document.body.append(probe);
       const muted = getComputedStyle(probe).color;
       probe.remove();
-      const button = shownTab.querySelector(":scope > .bot-onboard > button");
+      const button = shownTab.querySelector(".bot-instructions-foot > .bot-onboard > button");
       const st = button && getComputedStyle(button);
-      const at = button?.getBoundingClientRect();
       return {
         words: button?.textContent ?? null,
         mark: !!button?.querySelector("svg.onboard-mark"),
         shown: st?.visibility === "visible" && Number(st.opacity) === 1 && st.transform === "none",
         hidden: st?.visibility === "hidden",
         quiet: st?.borderTopColor === "rgba(0, 0, 0, 0)" && st?.backgroundColor === "rgba(0, 0, 0, 0)" && st?.color === muted,
-        markAtWords: button ? Math.round(button.querySelector("svg").getBoundingClientRect().left - words.left) : null,
-        underBar: at ? Math.round(at.top - bar.bottom) : null,
-        overWords: at ? Math.round(words.top - at.bottom) : null,
-        wordsUnderBar: Math.round(words.top - bar.bottom),
+        last: !!button && shownTab.querySelector(".bot-instructions-foot").lastElementChild === button.parentElement,
       };
     });
   await page.locator(".bot-page .main-header").hover();
@@ -655,14 +722,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const onboardOnRuns = await page.locator(".bot-page .bot-onboard:visible").count();
   await tab("Instructions").click();
   await page.locator(".bot-page .bot-instructions-box").waitFor();
-  const ONBOARD = { words: "Onboard me (recommended)", mark: true, shown: true, hidden: false, quiet: true, markAtWords: 0, underBar: 16, overWords: 12, wordsUnderBar: 52 };
+  const ONBOARD = { words: "Onboard me", mark: true, shown: true, hidden: false, quiet: true, last: true };
   check(
     same(onboardRest, ONBOARD) &&
       same(onboardPointed, ONBOARD) &&
       same(onboardTyping, ONBOARD) &&
       same(onboardHover, { words: true, cursor: "pointer", background: "rgba(0, 0, 0, 0)" }) &&
       onboardOnRuns === 0,
-    "on its Instructions, right over its words: Onboard me (recommended), a text button (no border or fill, --muted, its hat mark where the words start), 16 under the tab bar and 12 over the words (52 under it either way); always shown, no fade (at rest, its words pointed at, or typed in, the same); pointed at: a little brighter, the hand, no background; none on Runs",
+    "on its Instructions, the last of the line under its name: Onboard me, a text button (no border or fill, --muted, its hat mark); always shown, no fade (at rest, its words pointed at, or typed in, the same); pointed at: a little brighter, the hand, no background; none on Runs",
     { onboardRest, onboardPointed, onboardTyping, onboardHover, onboardOnRuns },
   );
 

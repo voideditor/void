@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { UIMessage } from "ai";
 import { useMemo } from "react";
+import { asTyped } from "../shared/instructions";
 import type { Review, ReviewRun } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
@@ -15,21 +16,71 @@ const chatQuery = (run: ReviewRun) => queryOptions({ queryKey: ["review-chat", r
 export const readRun = (run: ReviewRun) => queryClient.ensureQueryData(chatQuery(run));
 
 /**
- * A review's run in the Background tab (A run), only to read: its chat from its first message (the commit and its files it was
- * given), what it read; no line over it (the user's call, Dec 17); and at its end, where it ends, its Verdict. Opened at its
- * top, not its Verdict (the user's call, Dec 18: "start at the top").
+ * A review's run in the Background tab (A run) and a bot's Transcript, only to read: its chat from its first message (the commit
+ * and its files it was given, as Void's: SentByVoid), what it read; no line over it (the user's call, Dec 17); and at its end,
+ * where it ends, its Verdict. Opened at its top, not its Verdict (the user's call, Dec 18: "start at the top").
  */
 export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string | null; onOpenFile: (file: string, line: number | null) => void }) {
   const run = useAppState()?.reviewRuns.find((r) => r.id === id);
   const { data } = useQuery({ ...chatQuery(run ?? NO_RUN), enabled: !!run });
-  const messages = useMemo((): UIMessage[] => (data ?? []).map((m) => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] })), [data]);
+  // Its first message is the app's own to its bot (prReviews.ts begin): drawn apart, as Void's (SentByVoid); the rest as a chat's.
+  const { asked, messages } = useMemo(() => {
+    const all = (data ?? []).map((m): UIMessage => ({ id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }] }));
+    const first = all[0];
+    if (first?.role !== "user") return { asked: null, messages: all };
+    return { asked: first.parts.map((part) => (part.type === "text" ? part.text : "")).join(""), messages: all.slice(1) };
+  }, [data]);
   if (!run) return null;
   return (
     <RunView cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined} fromTop>
+      {asked !== null && <SentByVoid run={run} asked={asked} />}
       <MessageList messages={messages} openCalls />
       <Verdict review={run.review} />
     </RunView>
   );
+}
+
+/**
+ * A review's first message, the app's own to its bot, drawn as the app's, not as yours (the user's call, Dec 19, version 5:
+ * "it should either show the user message differently since ... that doesn't really make sense"): where a message of yours
+ * is, outlined, not filled, its words --muted, "Sent by Void" under its edge; what it asked in plain words, the commit
+ * named as the Runs rows name it ("Review Commit: <sha>", the user's call, Dec 19: "this should say Review Commit:
+ * 65cba49, ...") and its subject, then what it changed, without the tools the bot was told to use (still sent to it, as
+ * they were); then the instructions it was asked against ("should also list instructions here"): its run's own, kept as it
+ * began, or, a run from before runs kept them, its bot's now; as typed. All of it selectable (styles.css).
+ */
+function SentByVoid({ run, asked }: { run: ReviewRun; asked: string }) {
+  const changed = changedOf(asked);
+  const bot = useAppState()?.repoReviewers.find((r) => r.id === run.reviewerId);
+  const instructions = asTyped(run.instructions ?? bot?.instructions ?? "").trim();
+  return (
+    <div className="void-message">
+      <div className="message void-message-said">
+        <span className="void-message-ask">
+          Review Commit: {run.commit.sha.slice(0, 7)}, “{run.commit.subject}”, against your instructions.
+        </span>
+        {changed && (
+          <span className="void-message-files">
+            {changed.name} <span className="void-message-added">+{changed.added}</span> <span className="void-message-removed">−{changed.removed}</span>
+          </span>
+        )}
+        {instructions && <span className="void-message-instructions">{instructions}</span>}
+      </div>
+      <span className="void-message-from">Sent by Void</span>
+    </div>
+  );
+}
+
+/**
+ * What a review's first message says its commit changed (git's --stat, status.ts commitFiles): its one file's path, or how
+ * many files, and the lines added and removed; none said (it changed no file), nothing.
+ */
+function changedOf(asked: string): { name: string; added: number; removed: number } | null {
+  const total = /(\d+) files? changed(?:, (\d+) insertions?\(\+\))?(?:, (\d+) deletions?\(-\))?/.exec(asked);
+  if (!total) return null;
+  const count = Number(total[1]);
+  const only = count === 1 ? /^\s*(\S.*?)\s+\|\s/m.exec(asked)?.[1] : undefined;
+  return { name: only ?? `${count} files`, added: Number(total[2] ?? 0), removed: Number(total[3] ?? 0) };
 }
 
 /** For a run that's gone (its task deleted): a query that's never made. */

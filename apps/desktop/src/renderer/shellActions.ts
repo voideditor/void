@@ -137,9 +137,8 @@ function projectActions(s: Shell) {
         if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "Deletes the bot. Can’t be undone.", action: "Delete", danger: true }))) return;
         await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
       })().catch(report),
-    /** A bot renamed in its row on the board: at once, then saved. */
-    renameBot: (id: string, name: string) =>
-      void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
+    /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
+    renameBot,
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
@@ -406,6 +405,10 @@ const withoutBrowser = (s: Shell, id: string) =>
     if (!Object.values(sides).some(has)) return sides;
     return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? { ...side, panes: closeSide(side.panes, key) } : side]));
   });
+
+/** A bot renamed, in its row on the board or its title on its page: at once, then saved. */
+export const renameBot = (id: string, name: string) =>
+  void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
 
 export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's

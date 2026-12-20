@@ -63,11 +63,12 @@ function markSeen() {
 const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
 
 /**
- * A bot's Instructions' Onboard me (docs/design.md, A bot; the user's calls, Dec 18: "it should just be a Onboard me
- * (recommended)"): one text button right over its words, always there, still (panels.css; the user's call, Dec 19: "the
- * onboard me shouldnt fade in and out it should just permanently be there"), opening its onboarding. A bot with next to nothing written (under 5 words) opens on it as its
- * Instructions are come to ("if the user gets to the instructions page and there's very little text like <5 words, just
- * open the onboarding to begin with").
+ * A bot's Instructions' Onboard me (docs/design.md, A bot): one text button, the last of the line of what the bot is at its
+ * tab's very bottom (the user's call, Dec 19, version C: no "(recommended)"; "this row shouldnt go between title and
+ * instructions"), always there, still (panels.css; "the onboard me shouldnt fade
+ * in and out it should just permanently be there"), opening its onboarding. A bot with next to nothing written (under 5
+ * words) opens on it as its Instructions are come to (Dec 18: "if the user gets to the instructions page and there's very
+ * little text like <5 words, just open the onboarding to begin with").
  */
 export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
   const [open, setOpen] = useState(() => wordsIn(asTyped(bot.instructions)) < 5);
@@ -76,7 +77,7 @@ export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) 
     <div className="bot-onboard" data-open={open || undefined}>
       <button ref={button} type="button" className="button ghost small" onClick={() => setOpen(true)}>
         <MarkIcon mark="hat" size={14} />
-        Onboard me <span className="bot-onboard-rec">(recommended)</span>
+        <span className="label">Onboard me</span>
       </button>
       {open && <Onboarding bot={bot} shell={shell} back={button} onClose={() => setOpen(false)} />}
     </div>

@@ -1387,30 +1387,36 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   two tabs, no +, each as it was left, and the
   page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, picked as it first opens (after,
-  the tab it was last on), what it checks: its words on the page itself, as Linear's issue description is (no box, no
-  background, no outline; a column 720 wide at most in the tab's middle, its Onboard me over it, the words 52
-  under the tab bar, 24 in from its sides at least, `--text-lg` on `--leading-lg`), as typed, every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a `# Instructions` line an earlier
-  version put atop them not shown), typed in at once, nothing to click to edit, pressed anywhere in its tab typing in it at their end (the text
-  cursor over all of it), and saved as they're typed (a rest of half a second, the box left, or the page: nothing asked,
-  no Save), what's typed kept as typed while it's typed in (what's saved is trimmed: a line just begun never cut as it
-  saves; the user's call, Dec 17); under it, 12 down, centered under the box, its model, a row of its own (the model
-  picker every box has, `ModelPicker`, `BotModel`: the model its reviews reply with, and that model's effort and fast mode,
-  saved as they're picked; a bot is made with your default chat model, the box's, and one made before bots had their own
-  replies with your default too and shows it; on Instructions alone, the user's calls, Dec 18: "at the bottom near the
-  description only on the instructions page", then "one row right above 'runs when session finishes'"), and 4 under it
-  its robot (14) and "Runs when sessions finish. Checks changes based on your instructions." (`--muted`, `--text-sm`,
-  centered; the user's calls, Dec 17: "should be centered horizontally"; Dec 18: "Reviews changes based on your
-  instructions -> Checks changes based on your instructions", back from Dec 17's "Checks changes -> Reviews changes"; as a chat it
-  looked like a message, and the Main agent only starts it, never talks to it); no input box.
-  Right over its words, on Instructions alone, its Onboard me (`BotOnboard`; the user's calls, Dec 18: "add suggestions
-  ... in a good looking subtle way", then, after a day of trying where two should go, "it should just be a Onboard me
-  (recommended)"): one text button (`.button.ghost.small`: no border or fill), its hat mark and "Onboard me" `--muted`,
-  "(recommended)" `--faint`, its mark where the words start (what lines up is what's seen), 16 under the tab bar and 12
-  over the words (52 under the tab bar). Always there, still: no fading in or out (the user's call, Dec 19: "the onboard
-  me shouldnt fade in and out it should just permanently be there"); pointed at, a little
-  brighter (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing hand, no background; at once with
-  less motion asked for.
-  Pressed, its onboarding: a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
+  the tab it was last on), what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the bot page's:
+  "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
+  middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's
+  issue title is (the user's call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box;
+  Enter or leaving it saves, as the board row's Rename does, Escape puts its name back, emptied its name stays; its name
+  changed elsewhere (the model naming it, a rename on the board) shows while it isn't typed in. Then, 12 down, its words on the
+  page itself (no box, no background, no outline, `--text-lg` on `--leading-lg`), filling the tab, as typed,
+  every line (empty, the box's own words for a Review bot as its placeholder, "Check each PR for…", --faint; a
+  `# Instructions` line an earlier version put atop them not shown), typed in at once, nothing to click to edit, pressed
+  anywhere in its tab typing in it at their end (the text cursor over all of it), and saved as they're typed (a rest of
+  half a second, the box left, or the page: nothing asked, no Save), what's typed kept as typed while it's typed in
+  (what's saved is trimmed: a line just begun never cut as it saves; the user's call, Dec 17); no input box. Nothing
+  between its name and its words (the user's call, Dec 19: "this row shouldnt go between title and instructions ... either
+  on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
+  what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
+  (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
+  to the next): its robot (14) and "Runs when sessions finish"; its model (the model picker every box has, `ModelPicker`,
+  `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a bot is
+  made with your default chat model, the box's, and one made before bots had their own replies with your default too and
+  shows it; on Instructions alone); and its Onboard me (below).
+  Its Onboard me (`BotOnboard`), the last of that line, on Instructions alone: one text button (`.button.ghost.small`: no
+  border or fill), its hat mark and "Onboard me" `--muted`, no "(recommended)" (version C). Always there, still: no fading
+  in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it should just permanently be there");
+  pointed at, a little brighter (35% of the way from `--muted` to `--text`, fading 250ms) with the pointing hand, no
+  background; at once with less motion asked for.
+  Pressed, its onboarding (it opens itself, too, as a bot with under 5 words is come to; read once, it opens on its
+  last page from then on): closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
+  its dimming fading with it, and Onboard me is lit then (Lit), so where it opens again is seen (the user's call, Dec 19:
+  "if u close out of it it should show the Onboard me thing move back to its location so the user knows they can click
+  it again"; at once with less motion asked for); finished (a bot to start from picked), it goes at once. It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
   its Next in the same place on each (the user's call, Dec 19: "the Next button in this flow ought to be in the same
   vertical place on page 1 and 2 and 3"), the room left on the first two their picture's, drawn bigger to fill it (at
@@ -1558,11 +1564,23 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `--added`, or `CircleX` in `--removed`), how it stands (Working, Running; Done, Failed, Stopped, Exited with 1; `--muted`),
   and how long (`--faint`, ticking while it goes), no Stop (that's its row's); a review's has no line atop it, its chat from
   its first message (the user's call, Dec 17: "just start with the user-looking message"), and ends with its Verdict.
+  That first message is the app's own to the bot, so it's drawn as Void's, not yours (`SentByVoid`; the user's call, Dec 19,
+  version 5: "it should either show the user message differently since ... that doesn't really make sense"): where a
+  message of yours is, outlined, not filled, its words `--muted`: "Review Commit: a5a88ba, “its subject”, against your
+  instructions." (the commit named as the Runs rows name it; the user's call, Dec 19: "this should say Review Commit:
+  65cba49, ..."), under them its one file's path, or how many files, and its lines added and removed (`--text-sm`, in
+  `--added` and `--removed`); then the instructions it was asked against (the user's call, Dec 19: "should also list
+  instructions here"), as typed, 8 down, set off as a quote in a chat's words is (12 in past a 3 wide `--border` rule):
+  its run's own, kept with it as it began (`ReviewRun.instructions`), or, a run from before runs kept them, its bot's now;
+  "Sent by Void" under its right edge, 4 down (`--text-sm`, `--faint`). All of it selectable, as a message's words are
+  ("should be able to select the sent by void part and the verdict text"). The tools the bot is told to use
+  (commit_diff, finish_review) aren't shown; they're still sent to it.
   Under it, what it did: a background agent's chat (what it was asked, then its turns, the one
   going as it's written), as a chat with no input box, kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
   chat (nothing over it: the user's call, Dec 17, "the gray line there means absolutely nothing"), then at its end, where
-  the review ends, its Verdict ("indicate it is the verdict"): a block (outlined, `--radius-md`, 10 by 12 in), its head
+  the review ends, its Verdict ("indicate it is the verdict"): a block (outlined, `--radius-md`, 10 by 12 in, its words
+  selectable), its head
   "Verdict:" (`--muted`), then how it came out, its verdict's magnifier (in its color) and its word right after it (500,
   the text's own color: a status's icon and words together, as on a bot's Runs; the user's call, Dec 18), then what it found (a fail's all of it under that; canceled, "Canceled due to a newer commit"); none
   while it's still reviewing (the commit and its files it was given, what it read: the commit's changes, files; its

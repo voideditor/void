@@ -292,6 +292,9 @@ const short = (sha) => sha.slice(0, 7);
     return all.length === 3 && all.every((r) => r.review.state !== "running") && all;
   }, 40000);
   check(!!docsRuns && same(docsRuns.map((r) => r.commit.sha), [lone, first, before]), "asked, it reviews each commit made before it was, newest first (they take turns in one queue)", docsRuns && docsRuns.map((r) => r.commit.subject));
+  // Each keeps the instructions it was asked against, its bot's as it began, for its first message to list (the user's call,
+  // Dec 19: "should also list instructions here").
+  check(!!docsRuns && docsRuns.every((r) => r.instructions === "Check the notes read well."), "each run keeps the instructions it was asked against (its bot's as it began)", docsRuns && docsRuns.map((r) => r.instructions));
 
   // ---- an agent of feature's (+), on a branch of its own: its commit is reviewed by all four, as a run on feature's task;
   // merged into feature's branch, it's not reviewed again, nor is the merge

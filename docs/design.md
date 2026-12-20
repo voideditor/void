@@ -397,7 +397,8 @@ share one button that returns to the board. When opened from All projects, the a
 first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
 inset 4px from the bar’s edges. Use `CrumbSeparator` in every breadcrumb, including pane headers, preview
 links and closed chat locations. Leave 14px on each side of the visible chevron, measured to the edge of
-the button’s hover background or the adjacent text or icon.
+the button’s hover background or the adjacent text or icon. Inside a single preview link, use a 12px chevron
+with 4px margins instead: 8px on each side of the visible stroke.
 The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at

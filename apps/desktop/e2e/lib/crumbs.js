@@ -1,5 +1,5 @@
 /** Measure to the visible chevron stroke, including the rounded cap. Inline crumbs can be text nodes. */
-async function checkCrumbSpacing(separator, name, check) {
+async function checkCrumbSpacing(separator, name, check, expected = 14) {
   const gaps = await separator.evaluate((svg) => {
     function edge(node, side) {
       if (node.nodeType === Node.TEXT_NODE) {
@@ -17,7 +17,7 @@ async function checkCrumbSpacing(separator, name, check) {
     const { left, right } = path.getBoundingClientRect();
     return [left - cap - edge(svg.previousSibling, "right"), edge(svg.nextSibling, "left") - right - cap];
   });
-  check(gaps.every((x) => Math.abs(x - 14) < 0.1), `${name} leaves 14px on each side of the visible breadcrumb chevron`, gaps);
+  check(gaps.every((x) => Math.abs(x - expected) < 0.1), `${name} leaves ${expected}px on each side of the visible breadcrumb chevron`, gaps);
 }
 
 module.exports = { checkCrumbSpacing };

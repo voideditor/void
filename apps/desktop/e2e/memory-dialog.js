@@ -15,7 +15,7 @@ function bridge() {
   const models = [{ id: "primary", label: "Primary" }, { id: "small", label: "Small" }].map((m) => ({ ...m, provider: "mock", efforts: [] }));
   let ai = { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
-  const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
+  const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, commit: "ask", push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
   let envVars = ["SHOP_REGION"];
@@ -39,7 +39,11 @@ function bridge() {
         throw Error("Wrong memory scope");
       }
       switch (method) {
+        case "setup": return { needed: false };
         case "getState": return structuredClone(state);
+        case "setGitPermissions":
+          Object.assign(state.projects[0].gitPermissions, args[0]);
+          return structuredClone(state);
         case "getAiSettings": return ai;
         case "disconnectProvider":
           ai = { ...ai, model: null, providers: [], models: [] };
@@ -158,6 +162,16 @@ async function check(page) {
   assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
   await checkHelp(mergeInto, "Merge into", "Add a Git repository to choose a branch.");
   console.log("ok a remote project explains why there is no branch picker before folder setup");
+  const commit = projectSettings.getByRole("combobox", { name: "Commit", exact: true });
+  const push = projectSettings.getByRole("combobox", { name: "Push", exact: true });
+  assert.equal(await commit.innerText(), "Ask first");
+  await pick(commit, "Commit without asking");
+  assert.equal(await push.innerText(), "Ask first");
+  await pick(commit, "Don’t commit");
+  assert.ok(await push.isDisabled());
+  await pick(commit, "Ask first");
+  assert.ok(await push.isEnabled());
+  console.log("ok commit approval is independent of Push and Don’t commit disables Push");
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 1);
   assert.deepEqual(await page.evaluate(() => window.memories.opened), [{ userId: "me", teamId: "team", projectId: "project" }]);
@@ -221,7 +235,7 @@ async function check(page) {
   await configure({ project: { gitScope: null } });
   await checkUnavailableMemories();
   const instructions = projectSettings.locator('[data-section="git"]');
-  await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commits" }).waitFor();
+  await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commit" }).waitFor();
   assert.equal(await instructions.locator('.setting:is([aria-disabled="true"], [data-disabled])').count(), 6);
   assert.equal(await instructions.locator("button:enabled:not(.setting-info)").count(), 0);
   assert.ok(await instructions.getByRole("heading", { name: "AI GitHub instructions" }).isVisible());
@@ -230,7 +244,7 @@ async function check(page) {
   await checkUnavailableMemories();
   await screenshots("project-settings-unavailable");
   await configure({ project: { remote: false, gitScope: null } });
-  await instructions.getByRole("combobox", { name: "Commits" }).and(instructions.locator("button:enabled")).waitFor();
+  await instructions.getByRole("combobox", { name: "Commit" }).and(instructions.locator("button:enabled")).waitFor();
   await checkUnavailableMemories();
   await configure({ project: { remote: false, gitScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
   await automatic.and(projectSettings.locator("button:enabled")).waitFor();

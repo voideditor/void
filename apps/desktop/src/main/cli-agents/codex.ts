@@ -6,12 +6,12 @@ import { app } from "electron";
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
 import { exec } from "../children";
-import { agentIdentity } from "../identity";
 import { asText } from "../json";
 import { isProgram, pathDirs } from "../which";
-import { ARGS, developer, NOT_ASKED, threadConfig, TOKEN_VAR } from "./codex-tools";
+import { codexEnv, CodexHome, initialize } from "./codex-home";
+import { ARGS, developer, NOT_ASKED, threadConfig } from "./codex-tools";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
-import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
+import { Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentEvent, type AgentModel, type AgentTurn, type Found, type SignIn } from "./types";
 
 /**
  * Codex on the user's ChatGPT plan: OpenAI's own `codex app-server` (`codex app-server generate-ts` has its protocol), one
@@ -20,11 +20,10 @@ import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, 
  * Anything of its own left that would change the machine asks the user first.
  */
 
-/** What would sign Codex in some other way than the user's login, and other agents' variables. */
-const DROP = ["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_", "CLAUDE", "ANTHROPIC_"];
 const FALLBACK: AgentModel[] = [{ id: "gpt-6.2-sol", label: "GPT-6.2-Sol" }, { id: "gpt-6.2-astra", label: "GPT-6.2-Astra" }];
 const ASK_MS = 20_000;
 const INTERRUPT_MS = 1500;
+const MARK_READ_MS = 500;
 const MODELS_LISTED = 100;
 const SIGNED_OUT = signInAgain("Codex");
 
@@ -68,13 +67,16 @@ type Item = z.infer<typeof Item>;
 /** An item, if it's one of those. */
 const SomeItem = Item.optional().catch((): undefined => {});
 const Thread = { threadId: z.string().optional() };
+const Completed = z.object({ id: z.string(), status: z.string(), error: TurnError.nullish() });
+const ReadState = z.object({ revision: z.string(), firstUnread: z.object({ type: z.literal("turn"), turnId: z.string() }).nullable().catch(null) });
 const Notification = z.discriminatedUnion("method", [
+  z.object({ method: z.literal("thread/readState/changed"), params: z.object({ threadId: z.string(), readState: ReadState }) }),
   z.object({ method: z.literal("item/agentMessage/delta"), params: z.object({ ...Thread, itemId: z.string(), delta: z.string() }) }),
   z.object({ method: z.literal("item/fileChange/patchUpdated"), params: z.object({ ...Thread, itemId: z.string(), changes: z.array(FileUpdate) }) }),
   z.object({ method: z.literal("item/started"), params: z.object({ ...Thread, item: SomeItem }) }),
   z.object({ method: z.literal("item/completed"), params: z.object({ ...Thread, item: SomeItem }) }),
   z.object({ method: z.literal("error"), params: z.object({ ...Thread, error: TurnError, willRetry: z.boolean().default(false) }) }),
-  z.object({ method: z.literal("turn/completed"), params: z.object({ ...Thread, turn: z.object({ id: z.string(), status: z.string(), error: TurnError.nullish() }) }) }),
+  z.object({ method: z.literal("turn/completed"), params: z.object({ ...Thread, turn: Completed }) }),
 ]);
 type Notification = z.infer<typeof Notification>;
 const Asked = z.discriminatedUnion("method", [
@@ -87,16 +89,6 @@ const Asked = z.discriminatedUnion("method", [
 type Asked = z.infer<typeof Asked>;
 type Params<M extends Asked["method"]> = Extract<Asked, { method: M }>["params"];
 const ERRORS = new Map([["unauthorized", SIGNED_OUT], ["modelNotFound", "Codex can't use this model."], ["usageLimitExceeded", "You've hit your ChatGPT plan's Codex limit."]]);
-
-function codexEnv(env: Record<string, string>, extra: Record<string, string> = {}): Record<string, string> {
-  return { ...agentEnv(env, DROP), ...(env.CODEX_HOME ? { CODEX_HOME: env.CODEX_HOME } : {}), ...extra };
-}
-
-async function initialize(codex: RpcProcess): Promise<void> {
-  // Experimental: for its base instructions (the app's system prompt in place of its own).
-  await codex.request({ method: "initialize", params: { clientInfo: agentIdentity(), capabilities: { experimentalApi: true, requestAttestation: false } }, schema: z.unknown() });
-  codex.notify({ method: "initialized", params: {} });
-}
 
 /** The thread it goes on with: the session's, or (none, or one Codex doesn't have) a new one. */
 async function thread(codex: RpcProcess, turn: AgentTurn & { settings: Record<string, Json> }): Promise<string> {
@@ -141,10 +133,16 @@ function mcpOutcome(item: Extract<Item, { type: "mcpToolCall" }>): { output: str
   return { output, error: item.status === "failed" || result?.isError === true };
 }
 
+/** Initial and mid-turn input have the same text and inline image format. */
+const inputOf = (prompt: AgentTurn["prompt"]) => promptParts(prompt).map((part) => part.type === "text"
+  ? { ...part, text_elements: [] }
+  : { type: "image", url: `data:${part.mimeType};base64,${part.data}` });
+
 /** One turn on its own app-server: its notifications into events, its asks to the user. */
 class CodexTurn {
   private threadId: string | null = null;
   private turnId: string | null = null;
+  private readState: z.infer<typeof ReadState> | null = null;
   private readonly calls = new Calls((event) => this.emit(event));
   /** Each message's words as they've streamed, and each edit's files. */
   private readonly said = new Map<string, string>();
@@ -158,6 +156,7 @@ class CodexTurn {
   private fail: (error: Error) => void = () => {};
   /** Settles as the turn ends. Failed before it's awaited, it isn't unhandled. */
   private readonly done = new Promise<void>((resolve, reject) => Object.assign(this, { finish: resolve, fail: reject }));
+  private readonly home: CodexHome;
   private readonly codex: RpcProcess;
 
   constructor(
@@ -165,7 +164,8 @@ class CodexTurn {
     private readonly turn: AgentTurn,
   ) {
     this.done.catch(() => {});
-    this.codex = new RpcProcess({ name: "Codex", file: found.path, args: ARGS, cwd: turn.cwd, env: codexEnv(turn.env, turn.mcp ? { [TOKEN_VAR]: turn.mcp.token } : {}) });
+    this.home = new CodexHome(found, turn);
+    this.codex = this.home.codex;
     this.codex.onNotification = (said) => this.notified(said);
     this.codex.onRequest = (said) => this.requested(said);
     void this.codex.exited.then(() => this.fail(this.codex.failure ?? new Error("Codex stopped unexpectedly.")));
@@ -179,11 +179,13 @@ class CodexTurn {
     this.emit({ type: "text", delta: after ? `\n\n${words}` : words });
   }
 
-  /** Tells its model `text` as its turn goes on, before it next calls the model. */
-  private steer(text: string): void {
+  /** Only an acknowledgement for this turn counts. It can end between queuing and delivery. */
+  private async steer(prompt: AgentTurn["prompt"]): Promise<boolean> {
     const { threadId, turnId } = this;
-    if (!threadId || !turnId) return;
-    this.codex.request({ method: "turn/steer", params: { threadId, input: [{ type: "text", text, text_elements: [] }], expectedTurnId: turnId }, schema: z.unknown() }).catch(() => {});
+    if (!threadId || !turnId || this.turn.signal.aborted) return false;
+    const params = { threadId, input: inputOf(prompt), expectedTurnId: turnId };
+    const sent = this.codex.request({ method: "turn/steer", params, schema: z.object({ turnId: z.string() }) });
+    return within(sent, ASK_MS).then((ack) => ack.turnId === turnId, () => false);
   }
 
   async run(): Promise<void> {
@@ -203,23 +205,31 @@ class CodexTurn {
   /** Starts the turn on its thread, and waits for it to end. */
   private async converse(): Promise<void> {
     const { codex, turn } = this;
-    const config = threadConfig(turn.env, turn.mcp);
+    const config = threadConfig(codex.start.env, turn.mcp);
     const settings: Record<string, Json> = { cwd: turn.cwd, model: turn.model || null, approvalPolicy: "untrusted", sandbox: "workspace-write", config, baseInstructions: turn.system, developerInstructions: developer(turn.mcp), ephemeral: turn.ephemeral };
-    await initialize(codex);
-    // Signed out, Codex would retry for a while before failing: it's told at once.
-    codex.request({ method: "account/read", params: {}, schema: Account }).then((answer) => {
-      if (!answer.account && answer.requiresOpenaiAuth) this.fail(new Error(SIGNED_OUT));
-    }, () => {});
-    this.threadId = await thread(codex, { ...turn, settings });
-    turn.emit({ type: "session", id: this.threadId });
-    const input = promptParts(turn.prompt).map((part) => part.type === "text"
-      ? { ...part, text_elements: [] }
-      : { type: "image", url: `data:${part.mimeType};base64,${part.data}` });
+    await this.home.connect();
+    // Private chats already checked the login in connect(). Detect sign-out early on older chats too.
+    if (!this.home.separate) {
+      codex.request({ method: "account/read", params: {}, schema: Account }).then((answer) => {
+        if (!answer.account && answer.requiresOpenaiAuth) this.fail(new Error(SIGNED_OUT));
+      }, () => {});
+    }
+    this.threadId = await thread(codex, { ...turn, session: this.home.session, settings });
+    turn.emit({ type: "session", id: this.home.sessionId(this.threadId) });
+    const input = inputOf(turn.prompt);
     // Its service tier as the user has it here, fast or (null) its usual speed, whatever Codex's own config says.
     const params = { threadId: this.threadId, input, model: turn.model || null, effort: turn.effort, serviceTier: turn.fast, summary: "detailed" };
     const begun = await codex.request({ method: "turn/start", params, schema: Begun });
     this.turnId = begun.turn.id;
+    turn.steerable?.((prompt) => this.steer(prompt), "immediate");
     await this.done;
+    // Codex publishes its local unread marker before turn/completed. Only acknowledge this reply, never
+    // earlier unread turns or a newer manual mark. A revision conflict must leave the reply intact.
+    const { readState } = this;
+    if (!this.home.separate && !turn.ephemeral && !turn.signal.aborted && readState?.firstUnread?.turnId === this.turnId) {
+      const mark = { threadId: this.threadId, operation: { type: "read" }, expectedRevision: readState.revision };
+      await within(codex.request({ method: "thread/readState/update", params: mark, schema: z.unknown() }), MARK_READ_MS).catch(() => {});
+    }
   }
 
   private emit(event: AgentEvent): void {
@@ -263,7 +273,7 @@ class CodexTurn {
     const sent = this.said.get(item.id) ?? "";
     if (item.text !== sent) this.say(item.id, item.text.startsWith(sent) ? item.text.slice(sent.length) : item.text);
     // None's offered (codex-tools.ts), so this would be one a newer Codex had another way.
-    if (item.questions?.length) this.steer(NOT_ASKED);
+    if (item.questions?.length) void this.steer(NOT_ASKED);
   }
 
   private endItem(item: Item): void {
@@ -295,6 +305,9 @@ class CodexTurn {
 
   private handle(note: Notification): void {
     switch (note.method) {
+      case "thread/readState/changed":
+        this.readState = note.params.readState;
+        return;
       case "item/agentMessage/delta":
         this.said.set(note.params.itemId, (this.said.get(note.params.itemId) ?? "") + note.params.delta);
         return this.say(note.params.itemId, note.params.delta);
@@ -309,16 +322,19 @@ class CodexTurn {
       case "error":
         if (!note.params.willRetry) this.lastError = note.params.error;
         return;
-      case "turn/completed": {
-        const { turn } = note.params;
-        if (this.turnId !== null && turn.id !== this.turnId) return;
-        if (turn.status === "failed") this.fail(turnError(turn.error ?? this.lastError));
-        else this.finish();
-      }
+      case "turn/completed":
+        return this.endTurn(note.params.turn);
     }
   }
 
+  private endTurn(turn: z.infer<typeof Completed>): void {
+    if (this.turnId !== null && turn.id !== this.turnId) return;
+    if (turn.status === "failed") this.fail(turnError(turn.error ?? this.lastError));
+    else this.finish();
+  }
+
   private async requested(said: Said): Promise<Json> {
+    if (said.method === "account/chatgptAuthTokens/refresh") return this.home.refresh(said.params);
     const parsed = Asked.safeParse(said);
     if (!parsed.success) throw notHandled(said.method);
     const asked = parsed.data;

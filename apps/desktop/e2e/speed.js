@@ -17,8 +17,8 @@
 // pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
 // two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
 // set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
-// In a second client signed into the loopback test cloud, time showing a teammate's messages while fresh reads are held.
-// Usage: node e2e/speed.js [--teammates]  (with the flag, only the teammate checks, no local repositories)
+// In separate clients, time Play through the command's visible output, then a teammate's messages while fresh reads are held.
+// Usage: node e2e/speed.js [--teammates | --terminal]  (either flag runs just those checks, no local repositories)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -87,7 +87,9 @@ const AWAY = 6000;
 const REFERENCE = 23;
 
 const teammatesOnly = process.argv.includes("--teammates");
-if (teammatesOnly) {
+const terminalOnly = process.argv.includes("--terminal");
+if (teammatesOnly && terminalOnly) throw new Error("Choose either --terminal or --teammates.");
+if (teammatesOnly || terminalOnly) {
   run().catch(failed);
   return;
 }
@@ -506,7 +508,7 @@ async function run() {
     slower = Math.max(1, calibrated / REFERENCE);
     console.log(`This computer's calibration: ${calibrated}ms (${REFERENCE}ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}`);
   };
-  if (!teammatesOnly) {
+  if (!teammatesOnly && !terminalOnly) {
     const local = await client({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA });
     try {
       await localTimings(local, calibrate, within);
@@ -514,18 +516,21 @@ async function run() {
       await local.close();
     }
   }
-  const team = await require("./lib/teammateSpeed").fixture();
-  try {
-    const viewer = await client(team.env);
+  const measure = async (fixture, limits) => {
     try {
-      if (teammatesOnly) await calibrate(viewer.page);
-      await team.time(viewer, check, (what, times) => within(what, times, SWITCH));
+      const viewer = await client(fixture.env);
+      try {
+        if (calibrated === undefined) await calibrate(viewer.page);
+        await fixture.time(viewer, check, (what, times) => within(what, times, limits));
+      } finally {
+        await viewer.close();
+      }
     } finally {
-      await viewer.close();
+      fixture.close();
     }
-  } finally {
-    team.close();
-  }
+  };
+  if (!teammatesOnly) await measure(require("./lib/terminalSpeed").fixture(), MAKE);
+  if (!terminalOnly) await measure(await require("./lib/teammateSpeed").fixture(), SWITCH);
   console.log(`\n${results.map((r) => `${r.what.slice(0, 86).padEnd(88)} median ${String(r.median).padStart(5)}ms  slowest ${String(r.worst).padStart(5)}ms`).join("\n")}`);
   console.log(`\nLimits × ${slower.toFixed(2)}: the calibration took ${calibrated}ms here, ${REFERENCE}ms on the Mac they're for.`);
   if (PASSED) fs.writeFileSync(PASSED, JSON.stringify([...passedNow]));
@@ -734,14 +739,13 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts hidden (a
   // chat with changes opens with them beside it).
   await show(heavyC);
-  // Its changes' tab closed (a new tab in its place), or the column shown by its button (on a new tab): the column's only tab,
-  // as the checks below start from.
+  // Close Changes if it opened with the chat, then show the column on a new tab for the checks below.
   await sleep(300);
   const changesTab = page.locator('.side .side-tab[data-side-tab="changes"]');
   if ((await changesTab.count()) > 0) {
     await changesTab.hover();
     await changesTab.locator(".side-tab-close").click();
-    await sleep(300);
+    await page.locator(".side").waitFor({ state: "detached" });
   }
   if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));

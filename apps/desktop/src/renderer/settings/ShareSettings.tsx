@@ -110,7 +110,9 @@ export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
   const account = cloud.me?.id;
   useEffect(() => {
-    if (account) void client.prefetchQuery(teammateSettingsQuery(account));
+    if (!account) return;
+    void client.prefetchQuery(teammateSettingsQuery(account, "outgoing"));
+    void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
   }, [account, client]);
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;
@@ -175,7 +177,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
   const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
   const asked = (question: Confirmation, failed: string, action: () => Promise<unknown>) => void confirm(question).then((yes) => yes && attempt(failed, action));
   const reset = () =>
-    asked({ title: "Reset the invite link?", description: "The current link stops working.", action: "Reset link" }, "Couldn’t reset the link", async () =>
+    asked({ title: "Reset the invite link?", description: "The current link will stop working.", action: "Reset link" }, "Couldn’t reset the link", async () =>
       client.setQueryData(["invite-link", team.id], await api.resetInvite(team.id)),
     );
   const remove = (userId: string, name: string) =>
@@ -184,7 +186,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
       await Promise.all([client.invalidateQueries({ queryKey: ["team-members", team.id] }), client.invalidateQueries({ queryKey: billingKey }), client.invalidateQueries({ queryKey: ["saved-keys", "team", team.id] })]);
     });
   const deleteTeam = () =>
-    asked({ title: `Delete ${team.name}?`, description: "Deletes everything in it, for everyone. Can’t be undone.", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
+    asked({ title: `Delete ${team.name}?`, description: "This will delete everything in the team, and can't be undone. Are you sure?", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
       await api.deleteTeam(team.id);
       await client.invalidateQueries({ queryKey: stateKey });
     });

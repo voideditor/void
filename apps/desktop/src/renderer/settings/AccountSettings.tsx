@@ -11,7 +11,7 @@ import "./Settings.css";
 
 const DISCONNECT = {
   title: "Disconnect GitHub?",
-  description: "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in.",
+  description: "We'll unlink Void from your GitHub account. You can always reconnect your account later.",
   action: "Disconnect",
   danger: true,
 };

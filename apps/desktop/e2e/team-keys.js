@@ -119,7 +119,7 @@ async function checkMemberAccess({ section, page, answer, cloud }) {
   const scope = other.getByRole("combobox", { name: "Scope of TEAM_TOKEN in Storefront" });
   await scope.filter({ hasText: "Shared" }).waitFor();
   const dialog = await askRemoveKey(page, other);
-  assert.match(await dialog.innerText(), /from Storefront for everyone on the team/);
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will delete the variable from Storefront, for everyone on the team.");
   await answer("Cancel");
   await dialog.waitFor({ state: "detached" });
   await scope.click();

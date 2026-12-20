@@ -329,8 +329,9 @@ const litIn = (page, selector) =>
   }
   console.log("  reply length while streaming:", lengths.join(" → "));
   check(lengths.some((n, i) => i > 0 && n > lengths[i - 1]), "reply grows while streaming");
-  check(!(await activity.isVisible()), "the cube disappears when the text starts streaming");
+  check(await activity.isVisible(), "the cube stays visible as text streams");
   await settled(page);
+  check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");
@@ -579,7 +580,7 @@ const litIn = (page, selector) =>
     { repliesBefore, replies: await page.locator(".messages-inner > .reply").count() },
   );
 
-  // Sent while the reply goes: a steer (docs/design.md, Steering a reply), dimmed and dashed at the chat's end (nothing over
+  // Sent while the reply goes: a steer (docs/design.md, Steering a reply), an ordinary bubble at the chat's end (nothing over
   // the input box), its × at its left; × puts it back atop what's in the input box; dragged, it moves. The reply takes them all
   // in, in their order, as its tool call ends: then each the user's message there, and the reply goes on to them. (Its
   // command runs without asking, for this: the chat's own Full access.)
@@ -598,8 +599,8 @@ const litIn = (page, selector) =>
   const boxAfter = await page.locator(".composer textarea").inputValue();
   const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
-    firstSteer.last && firstSteer.opacity === "0.5" && firstSteer.outline === "dashed" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
-    `sent while the reply goes: a steer at the chat's end, dimmed and dashed, its × there; not a message yet, nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
+    firstSteer.last && firstSteer.opacity === "1" && firstSteer.outline === "none" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
+    `sent while the reply goes: a full-contrast message at the chat's end, with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
   await send(page, "Then a header");
   await send(page, "Drop this one");

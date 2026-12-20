@@ -1,4 +1,4 @@
-import { ArrowUpRight, ChevronRight, ScrollText } from "lucide-react";
+import { ArrowUpRight, ScrollText } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
@@ -20,6 +20,7 @@ import { openCommit, openFile, openRunning, type Panes } from "./sideTabs";
 import { useTabScrollbar } from "./tabScrollbar";
 import { chatsIn, folderName } from "./target";
 import { BotIcon, botColor } from "./ui/BotIcon";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { TabClose } from "./ui/TabClose";
@@ -337,7 +338,7 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
                   <NameIn id={run.task} className="label" text={`Session: ${task}`} />
                   <ArrowUpRight size={14} aria-hidden />
                 </button>
-                <ChevronRight size={14} className="crumb-sep" aria-hidden />
+                <CrumbSeparator />
                 <button type="button" className="crumb go-to go-to-commit" onClick={onCommit}>
                   <span className="label">Commit: {run.commit.sha.slice(0, 7)}</span>
                   <ArrowUpRight size={14} aria-hidden />

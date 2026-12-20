@@ -1,8 +1,8 @@
-import type { Approval, EnvRequest, GitStep, KeyScope, Proposal, Question, RequestAnswer, UserRequest } from "../shared/types";
+import { isConfirmation, type Approval, type EnvRequest, type KeyScope, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
-/** Tool calls waiting for the user: to allow them, to answer questions, for a secret, or a step proposed. */
+/** Tool calls waiting for permission, an answer or a secret. */
 export const pendingRequests = (): UserRequest[] => [...pending.values()].map((p) => p.request);
 
 const ALLOW: Record<string, string> = {
@@ -15,16 +15,11 @@ const ALLOW: Record<string, string> = {
   browser_upload: "Allow an upload",
 };
 
-/** A step proposed, in a few words. */
-const PROPOSED: Record<GitStep, string> = { push: "Approve a push", create_pr: "Approve a pull request", merge_pr: "Approve a merge" };
-
 /** A request in a few words, as its notification says it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | { kind: "questions"; questions: Question[] } | { kind: "env"; name: string } | Proposal): string {
+export function requestLabel(request: { kind: "approval"; tool: string } | QuestionRequest | { kind: "env"; name: string }): string {
   switch (request.kind) {
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
-    case "proposal":
-      return PROPOSED[request.step];
     case "env":
       return `Enter ${request.name}`;
     case "questions":
@@ -37,7 +32,8 @@ export function ask(request: UserRequest, signal: AbortSignal, onChange: () => v
   return new Promise((resolve) => {
     if (signal.aborted) return resolve(null);
     const settle = (answer: RequestAnswer) => {
-      if (!pending.delete(request.id)) return;
+      if (pending.get(request.id)?.resolve !== settle) return;
+      pending.delete(request.id);
       resolve(answer);
       onChange();
     };
@@ -67,15 +63,15 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
   switch (request.kind) {
     case "approval":
       return answer === true || (answer === "always" && request.always === true) ? answer : false;
-    case "proposal":
-      return answer === true;
     case "env":
       return envAnswer(request, answer);
     case "questions": {
+      if (typeof answer === "boolean") return isConfirmation(request) ? answer : null;
       const given: Record<string, string> = typeof answer === "object" && answer !== null ? answer : {};
       const answers = Object.fromEntries(
         request.questions.flatMap(({ question }) => {
-          const text = given[question]?.trim();
+          const value = given[question];
+          const text = typeof value === "string" && value.trim();
           return text ? [[question, text.slice(0, 4000)]] : [];
         }),
       );
@@ -87,6 +83,14 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
 export function answerRequest(id: string, answer: RequestAnswer): void {
   const waiting = pending.get(id);
   waiting?.resolve(taken(waiting.request, answer));
+}
+
+/** Capture only the questions waiting when the user sent a chat message. Release them once that message is saved. */
+export function questionsAtSend(threadId: string): () => void {
+  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && request.kind === "questions");
+  return () => {
+    for (const question of questions) question.resolve(null);
+  };
 }
 
 /** The user turned asking off in a chat: every tool call waiting there to be allowed is (a review's too, shown in its task). */

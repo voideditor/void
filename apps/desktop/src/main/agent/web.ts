@@ -1,12 +1,11 @@
 import { z } from "zod";
+import { inlineFile } from "../../shared/attachmentTypes";
 import { normalizeUrl } from "../browser";
 import { clip } from "../tasks";
 import { tool, type ToolContext } from "./context";
 import { asModelOutput, type FileOutput } from "./files";
 
 const MAX_BYTES = 20 * 1024 * 1024;
-/** Kinds of file that go to the model as files, not text. */
-const AS_FILE = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 /** The provider's own web search, run on its servers, and reading a page here (a local dev server's too). */
 export function webTools(ctx: ToolContext) {
@@ -37,7 +36,7 @@ async function fetchPage(input: string, signal: AbortSignal): Promise<FileOutput
   const bytes = await readUpTo(response, MAX_BYTES);
   if (!bytes) throw new Error(`${response.url} is more than ${MAX_BYTES / 1024 / 1024} MB, too big to read.`);
   const type = (response.headers.get("content-type") ?? "").replace(/;.*/, "").trim().toLowerCase();
-  if (AS_FILE.has(type)) return { url: response.url, mediaType: type, data: bytes.toString("base64") };
+  if (inlineFile(type)) return { url: response.url, mediaType: type, data: bytes.toString("base64") };
   const text = bytes.toString("utf8");
   if (type !== "text/html" && type !== "application/xhtml+xml") return { url: response.url, content: clip(text, 60_000), truncated: text.length > 60_000 };
   const { title, markdown } = await htmlToMarkdown(text, response.url);

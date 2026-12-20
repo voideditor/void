@@ -16,7 +16,7 @@ import { readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { RowPerson } from "./RowPeople";
-import { ActivityDot, StateIcon, type Activity } from "./stateIcons";
+import { ActivityDot, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
@@ -27,12 +27,12 @@ export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
 
 /**
- * A local task opens its main chat unless a chat needs attention (`attentionId`). A remote task opens the shared view.
+ * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined }
+  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -89,21 +89,18 @@ interface TaskRowProps {
   onRenamed: (title: string | null) => void;
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
-  /** One of its pull requests, opened beside its chat. */
-  onOpenPr: (url: string) => void;
-  /** Its Changes, beside its chat: what a push in its history pushed. */
-  onOpenChanges: () => void;
+  /** Its pushes and pull requests, if any. */
+  history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
 }
 
 /**
  * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
- * its uncommitted lines and who sees it (Just me) right after. Line counts end at the same edge with or without history.
- * Then its pull requests, priority, who made it and when it last changed. The ⋯ covers the time on hover, leaving Just me
- * visible. No Run (the user's call, Dec 18).
+ * its uncommitted lines right after. Line counts end at the same edge with or without history.
+ * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
+export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {
   const read = () => row.kind === "local" ? readChangesOf(row.chat.projectId, row.worktreePath) : readRemote(row.task);
   const line = (
     <div
@@ -140,10 +137,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <span className="task-history">
-        <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
-      </span>
-      {/* Its priority after its history, where it was (the user's call, Dec 19: "move priority back to where it was before"). */}
+      <span className="task-history">{history}</span>
       <RowPriority row={row} />
       <RowPerson person={row.person} shared={row.shared} />
       <RowTime at={row.at} />
@@ -164,6 +158,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
+  if (row.kind === "local" && row.interruptedId && !row.attentionId) return <InterruptedIcon />;
   if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
   const overlaid = row.group === "todo" || row.group === "backlog";
   return <StateIcon state={row.group} activity={overlaid ? activityOf(row) : null} />;
@@ -190,7 +185,7 @@ const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <
  * name, "See history", for screen readers); a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N`
  * and its title, each opening it), newest first, how long ago at their right.
  */
-function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
+export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const [newest] = history;

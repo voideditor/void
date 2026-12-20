@@ -47,13 +47,14 @@ const thread = (title, extra = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
+  return id;
 };
 // Each made a minute before the last. Of 22 tasks in progress, the second has an unseen reply; Task 8, saved before its first
 // run, is in the Backlog (after them). Two completed tasks (Done 1 made between Task 18 and Task 19: Done's last all the same)
 // and one canceled task follow. Six archived tasks stay hidden. A session that repeats, the newest of all, is in Repeats
 // (after In progress, before the Backlog, as the board has them).
-thread("Started one");
-thread("Started two", { finishedAt: at + 5, seenAt: at });
+const one = thread("Started one");
+const two = thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
 for (let i = 1; i <= 20; i++) {
   thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
@@ -292,13 +293,28 @@ const launch = async () => {
   await page.locator(".project-tasks").waitFor({ state: "detached" });
   check(await projectMarked(), "closed: the project's row marked");
 
-  // ---- one shown from its board, past the ten, its project closed: its project opened out (as its arrow would), the list
-  // going as far as it, scrolled to it, marked
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   check(same(await listed().then((l) => l.length), 10), "opened again: ten, as at first");
   await arrow().click();
   await page.locator(".project-tasks").waitFor({ state: "detached" });
+
+  // ---- both projects closed: send from the empty project's board, close it again, then send in the same session
+  await empty.locator(".row-main").click();
+  for (const [i, text] of ["First message", "Follow-up"].entries()) {
+    const box = page.locator(i ? ".thread-composer textarea:visible" : ".kanban .new-chat textarea");
+    await box.fill(`${text} (quiet)`);
+    check((await toggle.getAttribute("aria-expanded")) === "false", `${text}: typing leaves the project closed`);
+    await box.press("Enter");
+    await page.locator(".messages:not([hidden]) .message-text", { hasText: text }).waitFor();
+    const open = (await toggle.getAttribute("aria-expanded")) === "true";
+    check(open && (await arrow().getAttribute("aria-expanded")) === "false" && (await empty.locator(".project-tasks > .row.selected:only-child").count()) === 1,
+      `${text}: sending opens only the session's project and selects its row`, await listed());
+    if (open) await toggle.click();
+  }
+
+  // ---- one shown from its board, past the ten, its project closed: its project opened out (as its arrow would), the list
+  // going as far as it, scrolled to it, marked
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   await page.locator('.kanban .task-row[data-title="Task 17"]').click();
@@ -426,6 +442,27 @@ const launch = async () => {
   ({ app, page } = await launch());
   await page.locator(".project-tasks").waitFor({ timeout: 5000 }).catch(() => {});
   check((await page.locator(".project-tasks").count()) === 1 && (await arrow().getAttribute("aria-expanded")) === "true", "opened, it stays open over a restart");
+
+  // Start the second reply only after the first dot is animating. The mock quotes the message word by word.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  const run = (id) => page.evaluate(async (chat) => {
+    await window.api.sendMessage(chat, "working ".repeat(500));
+    await window.api.reply(chat);
+  }, id);
+  const running = page.locator('.project-tasks .activity-dot[data-activity="running"]');
+  await run(one);
+  const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
+  await run(two);
+  const synced = await until(() => running.evaluateAll((dots) => dots.length === 2 && ["void-breathe", "void-static"].every((name) => {
+    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === name));
+    return a?.startTime != null && a.startTime === b?.startTime;
+  })));
+  check(firstRunning && synced, "sidebar dots pulse together even when their sessions start at different times");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await until(() => running.evaluateAll((dots) => dots.length === 2 && dots.every((dot) => !dot.getAnimations().length)));
+  check(still, "reduced motion keeps both running dots still");
+  await page.evaluate((ids) => Promise.all(ids.map((id) => window.api.stopReply(id))), [one, two]);
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

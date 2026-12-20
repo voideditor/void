@@ -89,9 +89,6 @@
   padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
 }
 
-/* A team's projects (Team projects, On this computer): a list under its label, as every list in Settings; a project's arrow
-   by its name, never at the row's far end (the user's call, Dec 20, of the redesign's: "long rows with a right arrow that
-   looks weird"). */
 /* Its name a row, then its projects', each 40 tall: nothing under the last, so one pointed at is darkened to the card's edge
    (the user's call, Dec 20: "this hilight on hover doesnt go all the way down the whole row"). */
 .team-project-list {
@@ -105,39 +102,37 @@
   color: var(--text);
 }
 
-/* A project's row: the card's whole width (its words 12 in), all of it darkened pointed at, its trash's room too (the user's
-   call, Dec 20: "hover over rows only darkens part of it not the whole row"); a hairline over it. */
-.team-project-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
+/* The link spans the card, with a separate menu between the name and the chevron. */
+.list-item.team-project-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  width: auto;
+  height: 40px;
   margin-inline: calc(-1 * var(--card-in));
-  padding-inline: var(--card-in);
+  padding: 0;
+  border-radius: 0;
   background-image: linear-gradient(var(--card-line), var(--card-line));
   background-repeat: no-repeat;
   background-position: var(--card-in) 0;
   background-size: calc(100% - 2 * var(--card-in)) 1px;
 }
 
-.team-project-row:hover {
-  background: var(--hover);
-}
-
-.settings-page .team-project-row > .list-item.project-settings-link:hover {
-  background: none;
-}
-
-/* Its link a row of the card's: its words on the card's text edge, 40 tall as every row is, nothing behind it pointed at (its
-   row is). */
 .team-project-row > .project-settings-link {
-  flex: 1;
-  height: 40px;
-  padding-inline: 0;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-area: 1 / 1 / 2 / -1;
+  gap: inherit;
+  padding-inline: var(--card-in);
   border-radius: 0;
 }
 
-.team-project-row > .project-settings-link:hover {
-  background: none;
+.project-settings-link > svg:last-child {
+  grid-column: -2;
+}
+
+.team-project-row > .row-button {
+  grid-area: 1 / 3;
+  cursor: pointer;
 }
 
 .setting-list:has(> .saved-project-key) {

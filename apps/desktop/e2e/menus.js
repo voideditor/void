@@ -331,7 +331,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await project("shop").hover();
   await project("shop").getByRole("button", { name: "More" }).waitFor({ timeout: 15000 });
   await rows("hovered project");
-  check(same(await buttons(project("shop")), ["More"]), "a project's buttons: just ⋯ (no gear: its settings are in ⋯; merging is a task's; clicked, it opens its Kanban)", await buttons(project("shop")));
+  check(same(await buttons(project("shop")), ["More", "New session"]), "a project's buttons: ⋯ then + for a new session", await buttons(project("shop")));
   const shopRight = await rightClickMenu(project("shop"));
   await rows("right-clicked project");
   await closeMenu();
@@ -447,7 +447,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Delete “Loose ends”?" &&
-      (await alert.locator(".alert-description").textContent()) === "Deletes its chat. Can’t be undone.",
+      (await alert.locator(".alert-description").textContent()) === "Deletes the chat. Can’t be undone.",
     "D asks to delete it, by its title; with no branch, it names just its chat",
     await alert.textContent(),
   );
@@ -615,6 +615,10 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await pickNew(await emptyOn(".kanban"), "Review bot");
   const typed = await boxNow();
   check(same(typed, { out: true, makes: "Review bot", text: "Add a receipt page", focused: true }), "Switching from Repeats to Review bot keeps the draft, focus and open options", typed);
+  await project("Shop").hover();
+  await project("Shop").getByRole("button", { name: "New session" }).click();
+  const session = await boxNow();
+  check(same(session, { ...typed, makes: "Session" }), "the current project’s + switches to Session and refocuses the draft with options still open", session);
   await page.locator(`${boxOf} textarea`).fill("");
   await fold();
   // No project's board: the same.

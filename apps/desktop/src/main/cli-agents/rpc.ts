@@ -1,4 +1,5 @@
 import type { ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { stripVTControlCharacters } from "node:util";
 import { z } from "zod";
@@ -58,7 +59,12 @@ export class RpcProcess {
     this.child = spawnChild(start.file, start.args, { cwd: start.cwd, env: start.env, stdio: ["pipe", "pipe", "pipe"] });
     this.exited = new Promise((resolve) => {
       this.child.once("error", (error) => {
-        this.fail(new Error(`Couldn't start ${start.name} (${start.file}): ${error.message}`));
+        // Node names the executable even when the working folder disappeared.
+        const missingFolder = "code" in error && error.code === "ENOENT" && !existsSync(start.cwd);
+        const message = missingFolder
+          ? `Couldn't start ${start.name}. Restore the missing working folder “${start.cwd}” and retry. For an archived worktree, use Settings › Archived worktrees.`
+          : `Couldn't start ${start.name} (${start.file}): ${error.message}`;
+        this.fail(new Error(message));
         resolve();
       });
       this.child.once("exit", (code, sig) => {

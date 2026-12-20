@@ -5,8 +5,10 @@ import type { CloudState, RemoteTask, TeammateRequest } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { GitPermissions, GitScope, Proposal } from "./shipping";
-export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
+import type { QuestionRequest } from "./questions";
+export { isActionQuestion, isConfirmation, type Question, type QuestionRequest } from "./questions";
+import type { GitPermissions, GitScope } from "./shipping";
+export type { GitAsk, GitPermissions, GitScope, GitStep } from "./shipping";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -46,8 +48,11 @@ export type { DiffSide, MergeState, PendingComment, PullRequestComment, PullRequ
  */
 export type Attachment = FileUIPart & { from?: string };
 
-/** What the native attachment picker returns. A directory contributes its location alone. */
-export type PickedAttachment = { kind: "folder"; path: string } | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
+/** Directories and large files contribute a location or a signed link, without sending contents over IPC. */
+export type PickedAttachment = { kind: "unreadable" }
+  | { kind: "folder"; path: string }
+  | { kind: "link"; path: string; url: string }
+  | { kind: "file"; path: string; bytes: Uint8Array; mediaType: string };
 
 /**
  * A project's skill as written (docs/design.md, Skills): how to do something in it (review its UI, say). Its name (made a
@@ -150,7 +155,9 @@ export interface Message {
   inheritedFromFork?: true;
   /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
   sender?: { id: string; name: string };
-  /** A teammate's message, delivered by this inbox entry. Its text and sender stay together. */
+  /** Sent by another chat's agent (message_chat). Only local delivery keeps that chat's identity. */
+  viaChat?: true | { id: string; title: string };
+  /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
   text: string;
@@ -181,14 +188,14 @@ export interface Message {
 }
 
 /**
- * What the user sent a chat while its reply went, not taken in yet (docs/design.md, Steering a reply): as typed, with its
- * files. The reply takes them all in, in their order, as its next tool call ends; what's left as it ends is sent then, all at
- * once. Till then each can be taken back (to the input box) or moved.
+ * Input waiting for the current reply (docs/design.md, Steering a reply). Agents take messages in order when they can
+ * accept them. Any left at the end go together into a follow-up. Only messages from people get an immediate preview.
  */
 export interface Steer {
   id: string;
   /** Capture the sender when queued, even if another account is active when the agent takes it in. */
   sender?: NonNullable<Message["sender"]>;
+  viaChat?: NonNullable<Message["viaChat"]>;
   inboxId?: string;
   text: string;
   files?: FileUIPart[];
@@ -207,24 +214,12 @@ export interface AppUpdate {
   downloaded: boolean;
 }
 
-/** A question a reply asks the user, with options to pick from; they can also type their own answer. */
-export interface Question {
-  question: string;
-  /** A short label for it, e.g. "Auth method". */
-  header: string;
-  options: { label: string; description?: string | undefined }[];
-  /** More than one option can be picked. */
-  multiSelect?: boolean | undefined;
-}
-
 /** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
-  | { kind: "questions"; questions: Question[] }
+  | QuestionRequest
   | EnvRequest
-  | Proposal
 );
-
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;

@@ -97,7 +97,7 @@ save("plugin-secrets", {
     const stripe = variables.locator(".saved-project-key", { hasText: "STRIPE_TEST_KEY" });
     const dialog = await askRemoveKey(page, stripe);
     assert.match(await dialog.innerText(), /Remove STRIPE_TEST_KEY\?/);
-    assert.match(await dialog.innerText(), /from Storefront on this computer/);
+    assert.equal(await dialog.locator(".alert-description").innerText(), "This will delete the variable from Storefront.");
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await dialog.waitFor({ state: "detached" });
     assert.ok(await stripe.isVisible());

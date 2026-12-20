@@ -27,6 +27,7 @@ function placeOf(thread: Thread, id: string): number {
 function messageAt(thread: Thread, id: string): Message {
   const message = thread.messages.find((m) => m.id === id && m.role === "user");
   if (!message) throw new Error("That message is gone.");
+  if (message.viaChat) throw new Error("A message from another chat can’t be edited.");
   if (message.inboxId) throw new Error("A teammate’s message can’t be edited.");
   return message;
 }

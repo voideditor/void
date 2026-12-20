@@ -5,8 +5,8 @@ import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
-import { terminalRan } from "./agent/reports";
-import { turnOver } from "./agent/shipping";
+import { watchMerges } from "./agent/mergeWatch";
+import { report, terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -25,10 +25,12 @@ import { editorHandlers } from "./editors";
 import { createWorktree } from "./git";
 import { gitHubHandlers } from "./github";
 import { appWindow, emit, serve, type Handlers } from "./ipc";
-import { pickAttachments } from "./pickAttachments";
+import { pickAttachments, registerAttachmentLinks } from "./pickAttachments";
 import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
+import { flushReplies, recoverReplies } from "./replyDrafts";
+import { stopRepliesOnQuit } from "./replies";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
@@ -45,7 +47,7 @@ import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { sendLeftOver } from "./steering";
-import { keepUpdated, prepareUpdateOnQuit, updateHandlers } from "./updates";
+import { confirmUpdateOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -118,6 +120,7 @@ const NAME = "Void";
 
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
+  await recoverReplies(store);
   recurring.start(makeRecurring);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
@@ -131,7 +134,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
-    turnOver(threadId);
     // A task's chat may have opened or merged a pull request; its task's chats all done, one merged, it goes on past it (taskLife.ts).
     void turnEnded(threadId, replyingThreads()).then(stateChanged, () => {});
     // The agents' reports held for it as it replied, and its own to its parent, if it has one (agent/reports.ts, agent/agents.ts).
@@ -141,6 +143,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
   watchAsks();
+  watchMerges(report);
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -239,6 +242,12 @@ function createWindow(): BrowserWindow {
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
   });
+  // Closing the last window quits on Windows and Linux. Keep it open until the user decides.
+  if (process.platform !== "darwin") win.on("close", (event) => {
+    if (quitNow || !updateReady() || !replyingThreads().length) return;
+    event.preventDefault();
+    if (!quitting) setImmediate(() => app.quit());
+  });
   win.webContents.setWindowOpenHandler(({ url }) => {
     openOutside(url);
     return { action: "deny" };
@@ -255,6 +264,7 @@ function createWindow(): BrowserWindow {
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
   handleShortcuts(win.webContents, false);
+  registerAttachmentLinks(win);
   dictationWindow.watch(win);
   void win.loadFile(path.join(__dirname, "..", "renderer", "index.html"));
   if (smokeTest) win.webContents.once("did-finish-load", () => void runSmokeTest(win));
@@ -350,20 +360,30 @@ void app.whenReady().then(async () => {
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come
 // while it can take them), and usage data still to send; killed outright, the reaper stops the rest.
-let quitting: Promise<void> | null = null;
+let quitting = false;
 let quitNow = false;
+async function prepareQuit(): Promise<void> {
+  if (!(await confirmUpdateOnQuit())) {
+    quitting = false;
+    return;
+  }
+  stopRepliesOnQuit();
+  stopAllTasks();
+  await Promise.allSettled([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()]);
+  await flushReplies().catch((err: unknown) => console.error("Couldn’t save replies on quit:", err));
+  quitNow = true;
+  // On a later turn: within the quit being put off, quitting again would be undone with it.
+  setImmediate(() => app.quit());
+}
 app.on("before-quit", (event) => {
   if (quitNow) return;
   event.preventDefault();
   if (quitting) return;
-  stopAllTasks();
-  quitting = Promise.all([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()])
-    .then(() => {})
-    .finally(() => {
-      quitNow = true;
-      // On a later turn: within the quit being put off, quitting again would be undone with it.
-      setImmediate(() => app.quit());
-    });
+  quitting = true;
+  void prepareQuit().catch((err: unknown) => {
+    quitting = false;
+    console.error("Couldn’t prepare to quit:", err);
+  });
 });
 // What's left of commands whose first process ended (runaway.ts) too: stopChildren no longer reaches them.
 const stopEverything = () => {

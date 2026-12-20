@@ -171,7 +171,10 @@ async function fakeCloud(seed, options = {}) {
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
   db.projectKeys = (seed.projectKeys ?? []).map(({ owner_id, ...key }) => key);
   for (const row of db.projects) row.git_project_settings ??= {};
-  for (const row of db.profiles) row.teammate_messages ??= "immediate";
+  for (const row of db.profiles) {
+    row.teammate_messages ??= "immediate";
+    row.outgoing_agent_messages ??= "ask";
+  }
   const people = new Map(db.profiles.map((p) => [p.id, p]));
   const member = (who, org) => db.org_members.some((m) => m.org_id === org && m.user_id === who);
   const shared = (task) => task && !task.deleted_at && db.projects.some((p) => p.id === task.project_id && !p.removed_at);
@@ -246,14 +249,14 @@ async function fakeCloud(seed, options = {}) {
   }
 
   const DEFAULTS = {
-    profiles: () => ({ teammate_messages: "immediate" }),
+    profiles: () => ({ teammate_messages: "immediate", outgoing_agent_messages: "ask" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
     memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
     skills: (who) => ({ id: randomUUID(), created_by: who, updated_by: who, created_at: now(), updated_at: now(), version: 1, description: "", content: "" }),
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0, conversation_id: null }),
-    messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null }),
+    messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null, via_chat: false }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),
     pr_bots: () => ({ id: randomUUID(), created_at: now(), enabled: true }),
   };
@@ -274,29 +277,36 @@ async function fakeCloud(seed, options = {}) {
   }
 
   /** Resolve the route from the chat every time, including when an offline host comes back. */
-  function chatRoute(id, sender) {
+  function chatRoute(id, sender, viaChat, sending = false) {
     const chat = db.task_chats.find((c) => c.id === id);
     const task = chat && db.tasks.find((t) => t.id === chat.task_id);
     if (!shared(task) || !member(sender, task.org_id) || !member(task.creator_id, task.org_id)) return;
+    const own = sender === task.creator_id;
+    if (sending && (viaChat ? task.status === "unassigned" : own)) return;
     const profile = people.get(task.creator_id);
     if (!profile || !task.device_id || !db.devices.some((d) => d.id === task.device_id && d.user_id === task.creator_id)) return;
     return {
       chat_id: chat.id, conversation_id: conversation(chat), task_id: task.id, org_id: task.org_id,
-      owner_id: task.creator_id, device_id: task.device_id, sender_id: sender, auto_send: profile.teammate_messages === "immediate",
+      owner_id: task.creator_id, device_id: task.device_id, sender_id: sender, auto_send: (viaChat && own) || profile.teammate_messages === "immediate",
     };
   }
 
-  function sendChatMessage(who, { chat, body, request_id }) {
+  function sendChatMessage(who, { chat, body, request_id, ...args }) {
     if (!request_id || typeof body !== "string" || !body.trim() || Array.from(body).length > 16_000) throw invalid("Enter a message of up to 16,000 characters.");
-    const route = chatRoute(chat, who);
-    if (!route || route.owner_id === who) throw denied("This team chat is unavailable.");
+    // Only the agent overload can send to another device on the same account. It pins the approved route, even on retry.
+    const extras = Object.keys(args).length;
+    const via_chat = extras > 0;
+    const matches = (r) => extras === 3 && args.expected_owner === r.owner_id
+      && args.expected_device === r.device_id && args.expected_conversation === r.conversation_id;
+    const route = chatRoute(chat, who, via_chat, true);
+    if (!route || (via_chat && !matches(route))) throw denied("This team chat is unavailable.");
     const previous = db.chat_inbox.find((r) => r.sender_id === who && r.request_id === request_id);
     if (previous) {
-      if (previous.chat_id !== chat || previous.text !== body) throw invalid("Message request already used.");
+      if (previous.chat_id !== chat || previous.text !== body || !!previous.via_chat !== via_chat || (via_chat && !matches(previous))) throw invalid("Message request already used.");
       return previous.id;
     }
     const id = randomUUID();
-    db.chat_inbox.push({ ...route, id, request_id, text: body, status: "pending", share_decline: true, created_at: now() });
+    db.chat_inbox.push({ ...route, id, request_id, via_chat, text: body, status: "pending", share_decline: true, created_at: now() });
     return id;
   }
 
@@ -311,7 +321,7 @@ async function fakeCloud(seed, options = {}) {
 
   function respondChatMessage(who, { request_id, device, decision }) {
     const row = db.chat_inbox.find((r) => r.id === request_id);
-    const route = row && chatRoute(row.chat_id, row.sender_id);
+    const route = row && chatRoute(row.chat_id, row.sender_id, row.via_chat);
     if (!route || route.owner_id !== who || row.owner_id !== who || route.device_id !== device || row.device_id !== device
       || row.conversation_id !== route.conversation_id || (decision === "auto" && !(row.auto_send && route.auto_send))) {
       throw denied("This message can’t be delivered.");
@@ -500,7 +510,7 @@ async function fakeCloud(seed, options = {}) {
       db.org_members = db.org_members.filter((m) => m.org_id !== org);
       db.orgs = db.orgs.filter((o) => o.id !== org);
     },
-    // Only owners may change these five shared instructions. Merge into stays on the local project.
+    // Only owners may change shared instructions. Merge into stays on the local project.
     set_project_git_instruction: (who, { p_project_id: id, p_patch: patch, ...other }) => {
       if (Object.keys(other).length) throw Object.assign(new Error("Unknown function arguments."), { code: "PGRST202", status: 404 });
       const project = visible("projects", who).find((p) => p.id === id && !p.removed_at);
@@ -512,7 +522,7 @@ async function fakeCloud(seed, options = {}) {
       const next = { ...project.git_project_settings };
       for (const [key, value] of Object.entries(patch)) {
         const flag = key === "commits" || key === "prs";
-        if (!flag && !["push", "create", "merge"].includes(key)) throw invalid();
+        if (!flag && !["commit", "push", "create", "merge"].includes(key)) throw invalid();
         if (value === null) delete next[key];
         else if (flag ? typeof value === "boolean" : ["allow", "ask"].includes(value)) next[key] = value;
         else throw invalid();
@@ -579,7 +589,7 @@ async function fakeCloud(seed, options = {}) {
     if (!TABLES.includes(name) || missing.has(name)) throw Object.assign(new Error(`Could not find the table 'public.${name}'`), { code: "PGRST205", status: 404 });
     const reads = req.method === "GET" || req.method === "HEAD";
     if (name === "chat_inbox" && !reads) throw denied("Use the chat message functions.");
-    if (name === "profiles" && body && Object.hasOwn(body, "teammate_messages") && !["ask", "immediate"].includes(body.teammate_messages))
+    if (name === "profiles" && body && ["teammate_messages", "outgoing_agent_messages"].some((key) => Object.hasOwn(body, key) && !["ask", "immediate"].includes(body[key])))
       throw Object.assign(new Error("Invalid teammate message setting."), { code: "23514", status: 400 });
     const refusal = refusing[reads ? `GET ${name}.${url.searchParams.get("select")}` : name];
     if (refusal) throw Object.assign(new Error(refusal), { code: "P0001", status: 400 });

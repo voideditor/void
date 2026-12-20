@@ -6,11 +6,11 @@ import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, menuOf, openRow, readOf, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { revealOnBoard } from "./moved";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
@@ -23,6 +23,7 @@ import { readSettings } from "./SettingsModal";
 import { readRemote } from "./remoteReads";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
+import { RowPerson } from "./RowPeople";
 import { RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 
@@ -30,6 +31,14 @@ type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openSh
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
+
+/** Start each loading animation at the document timeline's origin so later arrivals join the same cycle. */
+function syncLoading({ target, animationName }: AnimationEvent) {
+  if (!(target instanceof Element) || !target.matches(".activity-dot, .spin")) return;
+  for (const animation of target.getAnimations()) {
+    if (animation instanceof CSSAnimation && animation.animationName === animationName) animation.startTime = 0;
+  }
+}
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
@@ -39,7 +48,6 @@ const VERTICAL = [restrictToVerticalAxis];
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
-  // Opened out: by its arrow, or as one of its tasks is opened from a board (openProjects.ts).
   const opened = useOpenProjects();
   const { teammateRequests } = state;
   const newProjectMenu = useNewProjectMenu(actions.askNewProject);
@@ -58,7 +66,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
     reorderProjects(next);
   };
   return (
-    <nav className="sidebar">
+    <nav className="sidebar" onAnimationStart={syncLoading}>
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
@@ -182,7 +190,16 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
             }
             onClick={() => actions.openKanban(project.id)}
             onDoubleClick={() => setRenaming(project.id)}
-            buttons={<MoreMenu entries={menu} />}
+            buttons={
+              <>
+                <MoreMenu entries={menu} />
+                <Tip label="New session">
+                  <button type="button" className="row-button" aria-label="New session" aria-description={project.name} onClick={() => actions.newTaskIn(project.id)}>
+                    <Plus size={14} />
+                  </button>
+                </Tip>
+              </>
+            }
           />
         )}
       </RightClickMenu>
@@ -195,6 +212,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 type RowProps = {
   icon?: ReactNode;
   label: string;
+  /** Show the full title when it doesn't fit. */
+  tipWhenCut?: boolean;
   selected?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
@@ -215,18 +234,21 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
-function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+  const main = (
+    <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
+      {icon}
+      <span className="label">{label}</span>
+    </button>
+  );
   return (
     <div
       {...trigger}
       className={clsx("row", selected && "selected", className)}
       onClick={(e) => onRow(e, "button") && onClick?.()}
-      onDoubleClick={(e) => onRow(e, ".row-buttons, .row-expand") && onDoubleClick?.()}
+      onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={onClick}>
-        {icon}
-        <span className="label">{label}</span>
-      </button>
+      {tipWhenCut ? <Tip label={label} cut>{main}</Tip> : main}
       {after}
       {after !== undefined && <span className="row-fill" {...fill} />}
       {end}
@@ -301,14 +323,13 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
           key={row.key}
           row={row}
           selected={row.key === current}
-          menu={menuIn(row, () => actions.openKanban(project.id), context)}
+          context={context}
           renaming={renaming === row.key}
           onRenamed={(title) => {
             setRenaming(null);
             if (title) renameThread(row.key, title);
           }}
-          onOpen={() => openRow(row, actions)}
-          onRename={() => setRenaming(row.key)}
+          onRename={row.kind === "local" && ownsSession(row.chat, board.accountId) ? () => setRenaming(row.key) : undefined}
         />
       ))}
       {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
@@ -325,31 +346,32 @@ function menuIn(row: TaskRowData, board: () => void, context: MenuContext): Menu
   // Its key its word's first letter: View's v, Edit's e (the user's call, Dec 20: "view in project board v not e").
   const reveal: MenuEntry = { label: row.kind === "remote" ? "View in project board" : "Edit in project board", key: row.kind === "remote" ? "v" : "e", icon: <ArrowUpRight size={14} />, run: () => revealOnBoard(row.key, board) };
   if (row.kind === "remote") return [reveal, "separator", ...menuOf(row, context)];
-  const rename: MenuEntry = { label: "Rename", key: "r", run: () => context.rename(row.chat.id) };
-  return [reveal, "separator", ...readOf(row, context), rename, "separator", ...awayOf(row, context)];
+  const edits = [...readOf(row, context), ...renameMenu(row.chat, context)];
+  return [reveal, "separator", ...edits, ...(edits.length ? ["separator" as const] : []), ...awayOf(row, context)];
 }
 
 /**
- * A session in its project's list, as Claude and ChatGPT have a chat in theirs (the user's call, Dec 17): its title from the
- * row's start, nothing before it; at its right end its status (its dot while In progress, else its group's icon) in its ⋯'s
- * box, the ⋯ in its place while the row's pointed at or its menu's open, a teammate's too (its ⋯ Andrew's: open, its pull
- * request, copy its title). Double-clicked, only a local session's name is typed over in place.
+ * The title, changes and history, then a teammate's avatar and a fixed slot shared by the status and ⋯.
+ * Double-click your session to rename it in place.
  */
-function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[]; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: () => void }) {
-  const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
+function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
+  const { row, selected, context, renaming, onRenamed, onRename } = props;
+  const owner = row.kind === "remote" ? !row.task.own && row.person : !onRename && row.chat.creator?.name;
   // Where its status goes, as its board row's (RowState).
   const mark = (
     <span className="row-mark">
       <RowState row={row} />
     </span>
   );
-  if (renaming && row.kind === "local") {
+  if (renaming && onRename) {
     return (
       <RenameRow end={<span className="row-end">{mark}</span>}>
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
   }
+  const menu = menuIn(row, () => context.actions.openKanban(row.kind === "remote" ? row.task.projectId : row.chat.projectId), context);
+  const { lines, history } = rowDetails(row, context);
   const end = (
     <span className="row-end">
       {mark}
@@ -362,11 +384,19 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
     <RightClickMenu entries={menu}>
       <Row
         label={row.title}
+        tipWhenCut
         selected={selected}
-        onClick={onOpen}
+        onClick={() => openRow(row, context.actions)}
         {...(row.kind === "remote" && { onPointerEnter: () => readRemote(row.task), onFocus: () => readRemote(row.task) })}
-        {...(row.kind === "local" && { onDoubleClick: onRename })}
-        end={end}
+        {...(onRename && { onDoubleClick: onRename })}
+        end={
+          <>
+            {lines}
+            {history}
+            {owner && <RowPerson person={owner} />}
+            {end}
+          </>
+        }
         data-title={row.title}
         data-group={row.group}
       />
@@ -383,7 +413,7 @@ function UpdateButton() {
   const install = () => {
     if (updating) return;
     setUpdating(true);
-    void api.installUpdate().catch(() => setUpdating(false));
+    void api.installUpdate().catch(() => {}).finally(() => setUpdating(false));
   };
   return (
     <Tip label={label}>

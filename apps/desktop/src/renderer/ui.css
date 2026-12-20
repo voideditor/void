@@ -198,11 +198,10 @@
   border-left-color: color-mix(in srgb, currentColor 24%, transparent);
 }
 
-/* Pointed at, a button in its own color (Resume over the input box, the update button too) has a film of its words' color
+/* Pointed at, a button in its own color has a film of its words' color
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.pr-suggestion:hover:not(:disabled),
 .update-button:hover:not(:disabled) {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
@@ -552,10 +551,11 @@
  * right, 4 apart. Where nothing's in it, it moves the window.
  */
 .bar {
+  --bar-gap: 4px;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--bar-gap);
   height: calc(var(--bar) + 1px);
   padding: 0 6px 0 8px;
   border-bottom: 1px solid var(--border);
@@ -597,14 +597,6 @@
 /* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
 .bar-back {
   margin-left: -6px;
-}
-
-/*
- * A pane's page opened from its list (one of its Background tab's): a bar of its own atop it, a pane's, Back at its very left,
- * then the list's name › its title, as a page's Project › title is.
- */
-.bar.sub-bar > .bar-back + .crumb {
-  margin-left: 0;
 }
 
 /*
@@ -651,29 +643,25 @@
   display: flex;
   flex: none;
   align-items: center;
-  margin-left: -2px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
 
+/* Only the first button sits closer to the edge of the pane. */
+.bar.sub-bar > .crumb:first-child {
+  margin-left: -2px;
+}
+
 /*
- * The title bar's crumbs (Back's arrow and its project's name, a page's way back): pointed at, a box 32 tall, 4 from all
- * that's round it: under the bar's ceiling (under the window's edge's pixel), over its line, from its left, and from the
- * chevron's ink after it (the user's calls, Dec 17: a tab's 28, then 2 from the bar's walls (36), then "smaller but still
- * larger than before" (32), then "the top/bottom gap ... use it for left and right too"). In it, the arrow's ink as far from
- * its left, top and bottom (10.67: 8, then the arrow's own 2.67), the words' end 10 from its right. Its whole height the
- * bar's room (40) to point at, the background inside a clear border (4 over and under, 2 beside: background-clip), round
- * inside it (a radius each way, --radius-sm within). The chevron after it (14: its ink 14/3 in from its box's left, and as
- * far from its right) 14 from the words on each side: from the crumb's end and to what follows (Title, or a crumb's words).
- * Put back over 0.2.41's even margins round the chevron, which forgot the crumb's own 10 and left 24 before it (the user's
- * call, Dec 19: "the breadcrumbs on top of the page have very large space").
+ * The arrow and project name share a 32px hover background, inset 4px from the bar's top, bottom and left.
+ * Transparent borders extend the hit area to the full bar height. Discount the 2px side border beside a chevron
+ * so spacing starts at the visible edge of the button.
  */
 .bar.page-title > .crumb {
   top: 0;
   height: var(--title-bar);
-  /* The chevron's ink 4 after its box: its own clear border (2) and the bar's gap (4) less the chevron's -4, less its ink's 14/3. */
-  margin-right: calc(2px - 14px / 3);
+  margin-right: -2px;
   margin-left: -4px;
   padding: 0 10px 0 8px;
   border: solid transparent;
@@ -697,23 +685,20 @@
   top: 0;
 }
 
-/*
- * What follows a title bar's chevron, its words 14 from the chevron's ink (its box ends 14/3 past that ink): its title, or a
- * bot's robot where a task's title starts (its name after it)...
- */
-.bar.page-title > .crumb-sep + :is(.bar-title, .bot-icon) {
-  margin-left: calc(14px - (2px + 4px + 14px / 3));
-}
-
-/* ...or a crumb (a page opened from All projects: its project's), its box 4 from that ink and its words 10 in, no arrow in it. */
-.bar.page-title > .crumb-sep + .crumb {
-  margin-left: calc(4px - 2px - (2px + 4px + 14px / 3));
-  padding-left: 10px;
-}
-
+/* Leave 14px on each side of the visible chevron, including its SVG inset and any gap the bar provides. */
 .crumb-sep {
-  margin: 0 2px 0 -4px;
+  margin-inline: calc(14px - 14px / 3 - var(--bar-gap, 0px));
+  vertical-align: -2px;
+}
+
+.bar > .crumb-sep {
   color: var(--faint);
+}
+
+/* A second button follows the All projects chevron. */
+.bar.page-title > .crumb-sep + .crumb {
+  margin-left: -2px;
+  padding-left: 10px;
 }
 
 /*
@@ -1433,13 +1418,15 @@
   position: fixed;
   /* Under the title bar and the tab bar under it. */
   top: calc(var(--title-bar) + 1px + var(--bar) + 1px + 8px);
-  right: 16px;
+  /* A native browser page draws above the window. Keep the stack on the chat side of its edge. */
+  right: calc(anchor(--browser-page left, 0px) + 16px);
+  left: 16px;
   z-index: 70;
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
-  width: min(320px, calc(100vw - 32px));
-  margin: 0;
+  max-width: 320px;
+  margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
   /* Its popups take the pointer, not the list: nothing between or after them catches a click or a drop. */
@@ -1471,7 +1458,7 @@
 @keyframes error-popup-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(16px);
   }
 }
 

@@ -141,7 +141,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     const seen = (window.__floatSeen = { commits: 0, floating: 0 });
     window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
-      if (document.querySelector(".composer-suggestion")) seen.floating++;
+      if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer)")) seen.floating++;
     });
     window.__floatWatch.observe(document.body, { childList: true, subtree: true });
   });

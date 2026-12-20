@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
@@ -7,18 +7,15 @@ import { isSpecTask } from "../shared/newChat";
 import { NO_PROJECT, ownsSession, type AppState, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
+import { ImageViewer, useWindowDrops } from "./FileCards";
 import { KeptBots } from "./BotPage";
-import { boardState } from "./Kanban";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
-import { useConfirming } from "./ConfirmDialog";
-import { useConnectingGitHub } from "./ConnectGitHub";
+import { agentsAtWork, agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
-import { Kanban, TaskFacts, type Scope } from "./Kanban";
+import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
-import { NewChat } from "./NewChat";
+import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { answer, changeSettings, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
@@ -35,6 +32,7 @@ import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_
 import { KeptPlace } from "./kept";
 import { openRunning, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
@@ -129,11 +127,10 @@ function Shell({ state }: { state: AppState }) {
 function Page(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { view, board, box } = shell;
-  const boards = useMemo(() => boardState(shell.state), [shell.state]);
   switch (view.kind) {
     case "new":
     case "all":
-      return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<BoardBox {...props} scope={board} box={box} />} />;
+      return board && box && <BoardPage shell={shell} actions={actions} scope={board} box={box} />;
     case "remote":
       return <RemotePage taskId={view.taskId} {...props} />;
     // Kept as it was left, as the last few are (KeptBots).
@@ -148,12 +145,19 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** New sessions require setup when a project's folder is disconnected or hasn't been checked out yet. */
-function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
-  if (scope.kind === "project" && scope.project.needsSetup) {
-    const { project } = scope;
-    return <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} />;
-  }
-  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
+function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; box: Box }) {
+  const state = useMemo(() => boardState(shell.state), [shell.state]);
+  const setup = scope.kind === "project" && scope.project.needsSetup ? scope.project : null;
+  return (
+    <Kanban
+      state={state}
+      scope={scope}
+      justMeFor={shell.justMeFor}
+      actions={actions}
+      suggestions={!setup && <AgentChats target={box.target} onContinue={actions.attachAgentChat} />}
+      composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />}
+    />
+  );
 }
 
 /** The arrow and first board name share a button. Each name opens its own board. */
@@ -168,14 +172,14 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
               {arrow}
               All projects
             </button>
-            <ChevronRight size={14} className="crumb-sep" aria-hidden />
+            <CrumbSeparator />
           </>
         )}
         <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
           {!allBoard && arrow}
           {back.name}
         </button>
-        <ChevronRight size={14} className="crumb-sep" aria-hidden />
+        <CrumbSeparator />
       </>
     )
   );
@@ -298,10 +302,6 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
 }
 
 function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
-  const asking = useConfirming();
-  const connecting = useConnectingGitHub();
-  const viewingImage = useImageViewerOpen();
-  const projectSettingsOpen = shell.projectSettingsFor && shell.state.projects.some((p) => p.id === shell.projectSettingsFor);
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
   const canChat = !!thread && thread.worktreePath !== null && !thread.making;
@@ -310,12 +310,10 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
       <Separator className="split-handle" />
       <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="220px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
-          {/* The page is a native view drawn over the app: it hides while a dialog's open. */}
           <SidePanel
             panes={shell.panes}
             toggles={toggles}
             at={columnOf(shell, actions)}
-            browserVisible={!shell.settingsOpen && !projectSettingsOpen && !shell.inviting && !viewingImage && !asking && !connecting}
             chats={shell.sideChats}
             coming={!!thread?.making && shell.state.projects.some((p) => p.id === thread.projectId && !!p.path)}
             canChat={canChat}
@@ -339,7 +337,7 @@ function TaskTabs({ shell, actions }: PageProps) {
   return (
     <MainTabs
       manager={!!chat || !agentThread}
-      asking={shell.state.teammateRequests.some((request) => request.chatId === chat?.id)}
+      attention={tabAttention(shell.state, chat)}
       mode={tab}
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.

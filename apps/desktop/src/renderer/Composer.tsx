@@ -1,12 +1,13 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { CircleArrowUp, LoaderCircle, Square } from "lucide-react";
+import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
 import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
+import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -42,10 +43,13 @@ interface ComposerProps {
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
   busy: boolean;
-  /** A message already shown, still being saved. The next draft can be typed, but not sent yet. */
+  /** An earlier save is in flight. A local chat can still take follow-ups in order, even before the reply starts. */
   saving?: boolean;
+  allowWhileSaving?: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
+  /** Only an explicit activation of the empty box's Resume button continues a stopped reply. */
+  onResume?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
   error: string | null;
   onClearError: () => void;
@@ -66,7 +70,7 @@ interface ComposerProps {
 }
 
 /** What a click in an input box is left to: a control, a field, or a file's card. */
-const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card";
+const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card, .composer-head";
 
 /**
  * A click in an input box around its fields (its padding, the room between them, by its buttons): the cursor in the field
@@ -106,6 +110,8 @@ function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
   }, [autoSubmit]);
 }
 
+const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && (!saving || !!allowWhileSaving);
+
 export function Composer(composer: ComposerProps) {
   const { text, onTextChange, onSubmit, onSubmitAlt, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
@@ -118,7 +124,8 @@ export function Composer(composer: ComposerProps) {
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
   const readOnly = busy || voice.active;
   const filled = text.trim().length > 0 || files.length > 0;
-  const ready = filled && !busy && !composer.saving;
+  const ready = filled && canSend(composer);
+  const empty = !filled && !voice.active;
   const submit = async (send = onSubmit) => {
     if (!ready) return;
     voice.stopForSend();
@@ -140,7 +147,7 @@ export function Composer(composer: ComposerProps) {
         // Clicking around its fields puts the cursor in the nearest (focusNearest).
         onMouseDown={(e) => focusNearest(e, box.current)}
       >
-        {head && <div className="composer-head">{head}</div>}
+        {head && <label className="composer-head">{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
         <textarea
@@ -174,7 +181,7 @@ export function Composer(composer: ComposerProps) {
           {beside}
           {composer.kindPicker}
           {voice.button}
-          <SendButton ready={ready} busy={busy} onStop={filled || voice.active ? undefined : onStop} />
+          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>
       </div>
       <div className="composer-footer">
@@ -189,12 +196,21 @@ export function Composer(composer: ComposerProps) {
  * While a reply goes, Stop; Send once something's typed (more can go meanwhile), and as it goes: neither the click that sent
  * it nor a double-click's second stops the reply.
  */
-function SendButton({ ready, busy, onStop }: { ready: boolean; busy: boolean; onStop: (() => void) | undefined }) {
-  if (onStop && !ready && !busy) {
+function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean }) {
+  if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => e.detail <= 1 && onStop()}>
         <Square size={12} fill="currentColor" strokeWidth={0} />
       </button>
+    );
+  }
+  if (onResume && !busy) {
+    return (
+      <Tip label="Resume">
+        <button type="button" className="send" aria-label="Resume" onClick={(e) => e.detail <= 1 && onResume()}>
+          <CirclePlay size={22} />
+        </button>
+      </Tip>
     );
   }
   return (

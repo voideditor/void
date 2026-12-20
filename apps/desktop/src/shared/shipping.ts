@@ -1,10 +1,5 @@
-/** What a task's Main agent may do with its work, and a step of it proposed for the user's yes (main/agent/shipping.ts). */
-
-/** A step of shipping a task's work that the AI proposes (propose_push, propose_create_pr, propose_merge_pr). */
-export type GitStep = "push" | "create_pr" | "merge_pr";
-
-/** The title and Markdown description shown in the proposal. The Create PR preview omits the attribution footer. */
-export type Proposal = { kind: "proposal"; step: GitStep; title: string; description: string; base?: string | null };
+/** A step with its own permission (main/agent/shipping.ts). */
+export type GitStep = "commit" | "push" | "create_pr" | "merge_pr";
 
 /** Whether the AI takes a step of its own accord, or asks first (a project's settings: GitHub instructions). */
 export type GitAsk = "allow" | "ask";
@@ -16,6 +11,7 @@ export type GitAsk = "allow" | "ask";
  */
 export interface GitPermissions {
   commits: boolean;
+  commit: GitAsk;
   push: GitAsk;
   prs: boolean;
   create: GitAsk;
@@ -23,7 +19,7 @@ export interface GitPermissions {
 }
 
 /** Initial settings for local projects and team defaults, before any explicit choices. */
-export const DEFAULT_GIT_PERMISSIONS: GitPermissions = { commits: true, push: "ask", prs: true, create: "ask", merge: "ask" };
+export const DEFAULT_GIT_PERMISSIONS: GitPermissions = { commits: true, commit: "ask", push: "ask", prs: true, create: "ask", merge: "ask" };
 
 /** The account, team and cloud project shown at the time of an edit. */
 export interface GitScope {

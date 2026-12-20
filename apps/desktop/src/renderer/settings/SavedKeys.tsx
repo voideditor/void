@@ -84,7 +84,7 @@ function KeyScope({ item, project, team, collision, change }: {
           pending={change.pending}
           remove={() => change.ask({
             title: `Remove ${name} from ${team.name}?`,
-            description: `This removes the variable from ${project.name} for everyone on the team.`,
+            description: `This will delete the variable from ${project.name}, for everyone on the team.`,
             action: "Remove key", danger: true,
           }, () => api.removeTeamKey(scope, name, shared.version))}
         />
@@ -140,7 +140,7 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
   const collisions = new Set(teamKeys.filter((k) => names.includes(k.name)).map((k) => k.name));
   const remove = (name: string) => change.ask({
     title: `Remove ${name}?`,
-    description: `This removes the local variable from ${project.name} on this computer.`,
+    description: `This will delete the variable from ${project.name}.`,
     action: "Remove key", danger: true,
   }, async () => {
     const left = await api.removeEnvVar(project.id, name);

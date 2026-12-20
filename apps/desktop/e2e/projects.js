@@ -267,10 +267,9 @@ const threads = () =>
   await projectRow("Research").hover();
   const buttons = await projectRow("Research").evaluate((row) => ({
     labels: [...row.querySelectorAll(".row-buttons button")].map((e) => e.getAttribute("aria-label")),
-    // From ⋯'s right to the row's.
-    atRight: Math.round(row.getBoundingClientRect().right - row.querySelector('.row-buttons button[aria-label="More"]').getBoundingClientRect().right),
+    atRight: Math.round(row.getBoundingClientRect().right - row.querySelector('.row-buttons button[aria-label="New session"]').getBoundingClientRect().right),
   }));
-  check(same(buttons.labels, ["More"]) && buttons.atRight <= 4, "its buttons: just ⋯ (its settings in it), at its right (the row, clicked, opens its Kanban)", buttons);
+  check(same(buttons.labels, ["More", "New session"]) && buttons.atRight === 4, "the project's + is at the right edge, after ⋯", buttons);
   await projectSettings("Research");
   check((await projectPage.locator(".project-settings-title").textContent()) === "Research", "Project settings shows the project name", await projectPage.locator(".project-settings-title").textContent());
   // Its name a field typed in where it is (no Edit: the user's call, Dec 20: "JUST LET ME EDIT IT"); with no folder, Add folder…
@@ -425,7 +424,7 @@ const threads = () =>
   await projectSettings("Launch");
   const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
   const push = projectPage.locator('button.pill[aria-label="Push"]');
-  const commits = projectPage.locator('button.pill[aria-label="Commits"]');
+  const commits = projectPage.locator('button.pill[aria-label="Commit"]');
   await push.click();
   await page.getByRole("option", { name: "Push without asking", exact: true }).click();
   await settingsAction(page, projectFolderRow, "Disconnect folder");

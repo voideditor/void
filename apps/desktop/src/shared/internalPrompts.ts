@@ -8,20 +8,20 @@ export const INTERNAL_PROMPTS = [
   {
     id: "push",
     name: "Push",
-    about: "A Main agent follows this to push its task's work, once it may (its propose_push's answer).",
-    text: "Commit anything that isn't committed yet, then push this branch to origin with git (its own sign-in: no gh).",
+    about: "A Main agent follows this to push its task's work.",
+    text: "Push only this task's commits to origin. Confirm the destination with the user if it's unclear. Never force push.",
   },
   {
     id: "create-pr",
     name: "Create PR",
-    about: "A Main agent follows this to open its task's pull request, once it may (its propose_create_pr's answer).",
-    text: "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.",
+    about: "A Main agent follows this to open its task's pull request.",
+    text: "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description.",
   },
   {
     id: "merge-pr",
     name: "Merge PR",
-    about: "A Main agent follows this to merge its task's pull request, once it may (its propose_merge_pr's answer).",
-    text: "Push any commits GitHub doesn't have yet with git, then merge the pull request with gh.",
+    about: "A Main agent follows this to merge its task's pull request.",
+    text: "Merge only the checked pull request with gh pr merge and --match-head-commit for the exact passing revision. Follow the repository's merge strategy. Never push as part of a merge.",
   },
   {
     id: "merge-branches",

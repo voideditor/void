@@ -319,14 +319,13 @@ const HELPERS = () => {
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row
   await open("Conversation");
-  // Opened by its button, on a new tab; or, a chat with changes opening with them beside it, their tab closed, a new tab in
-  // its place.
+  // Close Changes if it opened with the chat, then show the column on a new tab.
   await page.waitForTimeout(500);
-  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
-  else {
+  if ((await page.locator('.side .side-tab[data-side-tab="changes"]').count()) > 0) {
     await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
     await page.locator('.side button[aria-label="Close Changes"]').click();
   }
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
   const choose = async (kind) => {
     if ((await page.locator(".side-new-option").count()) === 0) await page.click('.side-tabs button[aria-label="New tab"]');

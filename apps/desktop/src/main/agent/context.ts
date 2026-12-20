@@ -3,7 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
-import type { EnvRequest, KeyScope, MemoryScope, Proposal, Question, RequestAnswer, Review } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -51,14 +51,16 @@ export interface TeamPrompt {
 /** What every tool knows of the chat it's working for. */
 export interface ToolContext extends PromptContext {
   threadId: string;
+  /** Private copies requested by this reply for use in commands. Removed when the reply ends. */
+  attachmentDir?: Promise<string>;
   /** A hidden chat waits for permission in the visible chat that started it. */
   requestTarget: { threadId: string; reviewer?: string };
   model: ProviderModel;
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** Questions, a secret or a step proposed (its yes: true), waited for; null if the user skips it or the reply stops. */
-  ask: (toolCallId: string, request: { kind: "questions"; questions: Question[] } | EnvRequest | Proposal) => Promise<RequestAnswer>;
+  /** Questions or a secret, waited for. Skipping or stopping the reply returns null. */
+  ask: (toolCallId: string, request: QuestionRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;

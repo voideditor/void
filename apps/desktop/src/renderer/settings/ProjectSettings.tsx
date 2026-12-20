@@ -1,11 +1,12 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderMinus, FolderPlus, Settings, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, Folder, FolderMinus, FolderPlus, Settings, Trash2, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
-import type { CloudState, MemoryScope, Project, TeamProjectLink } from "../../shared/types";
+import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { useOwnEscape } from "../NameInput";
 import { useReadChoice } from "../queries";
+import { MoreMenu } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -121,10 +122,10 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
     await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
   };
   return projects.map((project) => (
-    <div key={project.id} className="team-project-row">
+    <div key={project.id} className="list-item team-project-row">
       <button
         type="button"
-        className="list-item project-settings-link"
+        className="row-main project-settings-link"
         data-project-id={project.id}
         aria-label={`Open ${project.name} settings`}
         aria-busy={choice.loading === project.id || undefined}
@@ -137,6 +138,9 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
         <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
         <ChevronRight size={14} />
       </button>
+      {project.id !== NO_PROJECT && (
+        <MoreMenu entries={[{ label: "Delete project", icon: <Trash2 size={14} />, danger: true, run: () => actions.deleteProject(teamId, project) }]} />
+      )}
     </div>
   ));
 }
@@ -245,9 +249,7 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
 }
 
 /**
- * Project settings' last card, after its sections (the user's call, Dec 20: "we shouldnt have the delete button to the right [of
- * Team's list] it should be in that project's settings and at the bottom"): Delete project, its button at its right, which
- * asks first (shellActions' deleteProject).
+ * The last card in Project settings. Both this button and the Team project menu ask for confirmation in shellActions.
  */
 export function DeleteProject({ onDelete }: { onDelete: () => void }) {
   return (

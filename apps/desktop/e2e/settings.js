@@ -273,8 +273,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
       return [pill.parentElement.querySelector(".setting-name").textContent, words.textContent, right(pill) === rowRight(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
     });
   });
-  const firstTeamRow = page.locator('.page.settings [data-section="share"] .setting').first();
-  check((await firstTeamRow.locator(".setting-name").textContent()) === "Teammate messages", "Teammate messages comes first in Team");
+  const teamRows = await page.locator('.page.settings [data-section="share"] .setting-name').allTextContents();
+  check(same(teamRows.slice(0, 2), ["My AI can message teammates", "Teammates can message my AI"]), "Both message permissions come first in Team", teamRows);
   // A switch where its label names what's on (Interrupt review bots, Analytics: the user's call, Dec 20, Cursor's, black and
   // white); every other choice a dropdown in words.
   const switches = await page.locator('.page.settings [data-section="configurations"] .setting').evaluateAll((rows) => rows
@@ -447,7 +447,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "Teammate messages", "While agents are running", "Theme", "Search engine", "New worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
   // Each switch, clicked: off at once and saved so; clicked again, on.
   for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
@@ -486,8 +486,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions and New Task Mode were saved in this fixture.
-  // Teammate messages: a new account's is Accept (Andrew's, Dec 20: the server's default).
-  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Accept", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "My AI can message teammates": "Ask", "Teammates can message my AI": "Allow", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

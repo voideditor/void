@@ -98,8 +98,7 @@ const MORE = onDisk(path.join(HOME, DEEP.slice(2), "more.md"), "# More\n");
 // Made in the page, as one dragged from a page is: on no disk, so its card says Local file.
 const PLAN = { name: "plan.md", type: "", text: "# Plan\n" };
 const BINARY = { name: "data.bin", type: "application/octet-stream", bytes: [0x7f, 0x45, 0x4c, 0x46, 0x00, 0x01, 0xff, 0xfe] };
-const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
-// Picked with a chat's + (its file chooser), from the test's own folder: a text file, and one that can't be sent.
+// Picked with the system dialog, from the test’s own folder.
 const PICKED = path.join(WORK, "picked");
 const LIST = onDisk(path.join(PICKED, "list.txt"), "milk, eggs, flour\n").disk;
 const JUNK = onDisk(path.join(PICKED, "junk.bin"), Buffer.from(BINARY.bytes)).disk;
@@ -225,11 +224,6 @@ function launch() {
   };
   const marked = () =>
     page.evaluate(() => ({ boxes: [...document.querySelectorAll(".composer-box.dropping")].map((b) => (b.closest(".new-chat") ? "task" : "chat")), edit: document.querySelectorAll(".message.editing.dropping").length }));
-  const popups = async (title, n) => {
-    const words = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: title }) }).locator(".error-popup-message");
-    for (let i = 0; i < 30 && (await words.count()) !== n; i++) await sleep(100);
-    return words.allTextContents();
-  };
   const blur = () => page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   const replied = async (count) => {
     await page.waitForFunction((n) => document.querySelectorAll(".thread .reply").length >= n, count, { timeout: 15000 }).catch(() => {});
@@ -443,24 +437,27 @@ function launch() {
   check(same(await cards(editRow, 4), ["notes.txt", "shot.png", "more.md", "plan.md"]) && same(await cards(".thread .composer-files", 0), []), "edit: with neither focused, the message being edited takes them", await cards(editRow, 4));
   const level = await Promise.all(["notes.txt", "more.md", "plan.md"].map((name) => words(`${editRow} .file-card[data-name="${name}"]`)));
   check(new Set(level.map((w) => w.nameAt)).size === 1 && level.every((w) => w.line === 14), "edit: in a row, the cards' names level, over a folder or Local file", level);
-  // What can't be sent is turned away, and the edit box says so.
   await drop(".sidebar", [BINARY]);
-  check(same(await popups("Couldn’t attach", 1), [TURNED_AWAY]) && same(await cards(editRow, 4), ["notes.txt", "shot.png", "more.md", "plan.md"]), "edit: a file that can't be sent is turned away, a popup saying so", await popups("Couldn’t attach", 1));
+  const editedFiles = ["shot.png", "more.md", "plan.md", "data.bin"];
+  check(same(await cards(editRow, 5), ["notes.txt", ...editedFiles]), "edit: a binary file can be added too", await cards(editRow, 5));
+  check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "edit: no error for a binary file");
   await shot("edit-files");
   await page.locator(`${editRow} .file-card[data-name="notes.txt"]`).hover();
   await page.locator(`${editRow} .file-card[data-name="notes.txt"] .file-card-remove`).click();
-  check(same(await cards(editRow, 3), ["shot.png", "more.md", "plan.md"]), "edit: × takes a file off the edit", await cards(editRow, 3));
+  check(same(await cards(editRow, 4), editedFiles), "edit: × takes a file off the edit", await cards(editRow, 4));
   await page.locator(".thread .message-edit-buttons .button.primary").click();
   await replied(2);
   await page.waitForFunction(() => !document.querySelector(".thread .message.editing"), null, { timeout: 10000 });
   const edited = savedChats(DATA).find((t) => t.id === chatId())?.messages.findLast((m) => m.role === "user");
   check(
-    !!edited && same((edited.parts ?? []).map((p) => (p.type === "file" ? p.filename : `${p.type}:${p.text}`)), ["shot.png", "more.md", "plan.md", `text:${edited.text}`]) && edited.text === "Like these",
+    !!edited && same((edited.parts ?? []).map((p) => (p.type === "file" ? p.filename : `${p.type}:${p.text}`)), [...editedFiles, `text:${edited.text}`]) && edited.text === "Like these",
     "edit: sent with its files as the edit box left them, then its words",
     edited && edited.parts,
   );
-  check(same(await cards(sentRow, 3), ["shot.png", "more.md", "plan.md"]), "edit: and the chat shows them over it", await cards(sentRow, 3));
-  check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["plan.md", null]]), "edit: each file kept where it came from through the edit (plan.md, on no disk, none: its card says Local file)", savedFrom());
+  const binary = edited?.parts?.find((p) => p.type === "file" && p.filename === BINARY.name);
+  check(binary?.mediaType === BINARY.type && binary.url === `data:${BINARY.type};base64,${Buffer.from(BINARY.bytes).toString("base64")}`, "edit: binary bytes are saved intact", binary);
+  check(same(await cards(sentRow, 4), editedFiles), "edit: and the chat shows them over it", await cards(sentRow, 4));
+  check(same(savedFrom(), [["shot.png", ORIGINALS], ["more.md", DEEP], ["plan.md", null], ["data.bin", null]]), "edit: each file keeps where it came from through the edit", savedFrom());
 
   // ---- text dragged is left alone, to drop into a field as usual
   const [overText, dropText] = await drag(".thread .composer textarea", [], ["dragover", "drop"]);
@@ -469,7 +466,7 @@ function launch() {
   check(same(await marked(), { boxes: [], edit: 0 }), "text dragged over the window marks no box", await marked());
   await drag(".sidebar", [], ["dragleave"]);
 
-  // ---- A new Spec task shows the same three files inside its first bubble.
+  // ---- A new Spec task shows its three files inside its first bubble.
   await page.evaluate(() => window.api.setChatMode("spec"));
   await page.reload();
   await page.locator(".new-chat .composer textarea").waitFor();
@@ -514,8 +511,8 @@ function launch() {
 
   // ---- a chat's + (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude
   // does it too"): before its words, Add files or photos (its name and its tooltip), its middle as far in from the box's left
-  // edge as Send's is from its right (22), level with Send's, the words 6 after it. Files picked with it go as dropped ones
-  // do: one that can't be sent turned away, the drop's words saying why, no card; a text file, its card, sent with the message.
+  // edge as Send's is from its right (22), level with Send's, the words 6 after it. Both binary and text files
+  // picked with it have cards and are sent with the message.
   /**
    * The + in the box under `root`: its name and icon, before the words; its middle from the box's left, Send's from its right,
    * the two level; the words, and the drawn hint if there is one, after it; and whether it's on the words' line.
@@ -595,22 +592,10 @@ function launch() {
     await item.click();
   };
   const pick = (...files) => pickWith(plus, ...files);
-  /** The error popups open: each's title and words. */
-  const openPopups = () =>
-    page.locator('.error-popup[data-state="open"]').evaluateAll((els) => els.map((el) => ({ title: el.querySelector(".error-popup-title")?.textContent ?? null, message: el.querySelector(".error-popup-message")?.textContent ?? null })));
-  await pick(JUNK);
-  let turnedAway = [];
-  for (let i = 0; i < 30 && !turnedAway.some((p) => p.message === TURNED_AWAY); i++) {
-    await sleep(100);
-    turnedAway = await openPopups();
-  }
-  check(
-    turnedAway.some((p) => p.message === TURNED_AWAY) && same(await cards(".thread .composer-files", 0), []),
-    "chat: a file that can't be sent, picked with the +: turned away, the drop's words saying why, and no card",
-    { turnedAway, cards: await cards(".thread .composer-files", 0) },
-  );
-  await pick(LIST);
-  check(same(await cards(".thread .composer-files", 1), ["list.txt"]), "chat: a text file picked with the +: its card in the box, as a dropped one's", await cards(".thread .composer-files", 1));
+  await pick(JUNK, LIST);
+  const pickedNames = ["junk.bin", "list.txt"];
+  check(same(await cards(".thread .composer-files", 2), pickedNames), "chat: the picker accepts binary and text files together", await cards(".thread .composer-files", 2));
+  check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "chat: no error for a picked binary file");
   await page.locator(".thread .composer textarea").fill("With the list");
   await page.locator(".thread .composer textarea").press("Enter");
   // Sent, and replied to: the chat's last message the user sent is it, a reply after it.
@@ -622,9 +607,9 @@ function launch() {
   }
   await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 }).catch(() => {});
   check(
-    same(await cards(sentRow, 1), ["list.txt"]) && same(savedFrom(), [["list.txt", PICKED]]) && same(await cards(".thread .composer-files", 0), []),
-    "chat: a picked file is sent with the message: its card over it, saved with where it came from; the box empty again",
-    { shown: await cards(sentRow, 1), saved: savedFrom(), box: await cards(".thread .composer-files", 0) },
+    same(await cards(sentRow, 2), pickedNames) && same(savedFrom(), pickedNames.map((name) => [name, PICKED])) && same(await cards(".thread .composer-files", 0), []),
+    "chat: picked files keep their cards and original folder when sent, and the box clears",
+    { shown: await cards(sentRow, 2), saved: savedFrom(), box: await cards(".thread .composer-files", 0) },
   );
 
   // ---- the board's task box has one too (the user's call, Dec 19: "plus button should be on all chat bars ... also

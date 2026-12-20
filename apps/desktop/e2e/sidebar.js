@@ -338,7 +338,7 @@ const savedThreads = () => savedChats(DATA);
   const loginRow = taskRow("Add login");
 
   // ---- The first project's tasks are In progress. A merged task stays Ready until marked Done.
-  // Each heading has a caret, name and count. The sidebar's rows show no line counts or next steps.
+  // Each heading has a caret, name and count. Only sessions can have change counts or history in the sidebar.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
@@ -357,7 +357,7 @@ const savedThreads = () => savedChats(DATA);
     "the board's groups' headings: each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
     headings,
   );
-  check((await page.locator(".sidebar .tree :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's project rows show no line counts or next steps (a board's rows do: board-steps.js)");
+  check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 
@@ -500,12 +500,52 @@ const savedThreads = () => savedChats(DATA);
     "on its Kanban, the project's row is the selected one",
     await selected(),
   );
+  await page.mouse.move(0, 0);
+  const picked = await shopRow.evaluate((row) => ({
+    name: getComputedStyle(row.querySelector(".row-main")).backgroundColor,
+    row: getComputedStyle(row, "::before").backgroundColor,
+  }));
+  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)", "the whole project row is highlighted", picked);
+  const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
+  const wasOpen = await expanded();
+  await blogRow.locator(".row-expand").click();
+  check((await expanded()) !== wasOpen && (await titleIs("shop")), "the arrow toggles the project's sessions without changing boards");
+  await blogRow.locator(".row-expand").click();
+  check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the arrow again restores its expansion");
+  await blogRow.locator(".row-fill").click();
+  check((await titleIs("blog")) && (await expanded()) === wasOpen && same(await selected(), ["blog"]), "clicking the space after the name opens the board without toggling sessions");
+  await openKanban("shop");
+  await blogRow.locator(".row-main").click();
+  check((await titleIs("blog")) && (await expanded()) === wasOpen, "clicking a project's name opens its board without toggling sessions");
+  await page.locator(".kanban .new-chat textarea").fill("Draft a new post");
   await showTab("Plan the shop", "Agent 1");
   check(
     same(await selected(), ["Plan the shop"]),
     "on its tasks' pages, whichever of their tabs shows: opened from its board, its project opened out here, the task's row the selected one (the project's not)",
     await selected(),
   );
+  const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
+  const header = page.locator(".page-title .session-title");
+  await header.dblclick();
+  await titleField.waitFor({ timeout: 5000 });
+  check((await titleField.inputValue()) === "Plan the shop", "double-clicking a session title in an agent tab edits the session");
+  await titleField.fill("Planning");
+  await titleField.press("Enter");
+  check((await titleIs("Planning")) && same(await selected(), ["Planning"]), "renaming from the title updates the sidebar");
+  await header.dblclick();
+  await titleField.fill("Plan the shop");
+  await titleField.press("Enter");
+  await titleIs("Plan the shop");
+  const boxReady = () => page
+    .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
+    .then(() => true, () => false);
+  for (const from of ["another project's session", "its own board"]) {
+    await blogRow.hover();
+    await blogRow.getByRole("button", { name: "New session" }).click();
+    check((await boxReady()) && (await titleIs("blog")) && (await page.inputValue(".kanban .new-chat textarea")) === "Draft a new post" && (await expanded()) === wasOpen,
+      `from ${from}, blog's + focuses its draft without toggling its sessions`);
+  }
+  await page.locator(".kanban .new-chat textarea").fill("");
   await openTask("Blog chat", "blog");
   check(same(await selected(), ["Blog chat"]), "another project's task: its row in that project's list, then", await selected());
   await page.locator(".sidebar-top .row-main", { has: page.locator('.label:text-is("New")') }).click();
@@ -613,7 +653,7 @@ const savedThreads = () => savedChats(DATA);
   const projectRights = [];
   for (const name of ["shop", "blog", "notes"]) projectRights.push(Math.round((await box(projectRow(name).locator(".row-buttons > button").last())).right));
   const rowRight = Math.round((await box(shopRow)).right);
-  check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 4, "project menus line up at the right edge of the sidebar rows", { projectRights, rowRight });
+  check(new Set(projectRights).size === 1 && rowRight - projectRights[0] <= 4, "project + buttons line up at the right edge of the sidebar rows", { projectRights, rowRight });
   check((await page.locator('[aria-label$="purple dot"], .dot').count()) === 0, "no purple dots or their buttons anywhere");
   await away();
   check((await visibility(longRow.locator(".row-buttons"))) === "hidden", "hover buttons are hidden until hover");
@@ -668,14 +708,11 @@ const savedThreads = () => savedChats(DATA);
     .waitForFunction(() => document.querySelectorAll(".changes .diff-code-insert").length === 5, null, { timeout: 15000 })
     .then(() => true, () => false);
   check(updated, "and it updates as files change");
-  // A tab's × shows while it's hovered. Changes, the column's last tab, closed: a new tab in its place.
+  // A tab's × shows while it's hovered. Closing Changes, the column's last tab, hides the column.
   await page.locator('.side-tabs [data-side-tab="changes"]').hover();
   await page.click('button[aria-label="Close Changes"]');
-  await page.locator('.side-tabs [data-side-tab="new"]').hover();
-  check((await page.locator('button[aria-label="Close New tab"]').count()) === 1, "the column's last tab, a new one, has an × (it closes the column)");
-  await page.click('button[aria-label="Close New tab"]');
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  check((await page.locator(".side").count()) === 0, "which, clicked, closes it");
+  check((await page.locator(".side").count()) === 0, "closing Changes hides the column");
 
   // ---- a task's row on its Kanban is its first chat's; its agents (its other chats) have no rows: they're its page's tabs
   await openKanban("shop");
@@ -708,9 +745,7 @@ const savedThreads = () => savedChats(DATA);
   check(wrapped, "and wrap around at the ends");
   check(same(await selected(), ["Plan the shop"]), "its row in its project's list the selected one, whichever of its chats shows", await selected());
   await shortcut("N", "meta");
-  const boxFocused = await page
-    .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
-    .then(() => true, () => false);
+  const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);
   check(
     boxFocused && boardTitle === "shop" && same(await selected(), ["shop"]),
@@ -965,7 +1000,7 @@ const savedThreads = () => savedChats(DATA);
   const drawn = await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
   await page.locator(".side .side-tab.selected", { hasText: "Changes" }).waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
-  const floating = await page.locator(".thread .composer-suggestion > *").count();
+  const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
   check(
     openedByAction &&
       drawn &&
@@ -1001,7 +1036,7 @@ const savedThreads = () => savedChats(DATA);
   // ---- merging is a task's, from its own row: a project's row has no merge button
   await shopRow.hover();
   const order = await shopRow.locator(".row-buttons > button").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")));
-  check(JSON.stringify(order) === JSON.stringify(["More"]), "a project's row: just ⋯, no gear (its settings are in ⋯) and no merge button", order);
+  check(same(order, ["More", "New session"]), "a project's row: ⋯ then +, no gear or merge button", order);
 
   // ---- no row looks hovered unless it is (or its menu is open)
   const highlighted = () =>
@@ -1046,7 +1081,7 @@ const savedThreads = () => savedChats(DATA);
   const asked = await alertText();
   check(
     asked.title === "Delete “Refactor the DB”?" &&
-      asked.detail === "Deletes branch db-refactor and its chat. Can’t be undone." &&
+      asked.detail === "You're about to delete branch db-refactor and its chat. This can't be undone." &&
       JSON.stringify(asked.buttons) === JSON.stringify(["Cancel", "Delete"]),
     "it asks first, in the app's own dialog, by the task's title, its branch by name, and says it can't be undone",
     asked,
@@ -1084,7 +1119,7 @@ const savedThreads = () => savedChats(DATA);
   await closeAgent.click();
   await alert.waitFor({ timeout: 5000 });
   const chatAsk = await alertText();
-  check(chatAsk.title === "Delete Agent 1?" && chatAsk.detail === "Deletes its chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
+  check(chatAsk.title === "Delete Agent 1?" && chatAsk.detail === "Deletes the chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
   await page.keyboard.press("Escape");
   await alert.waitFor({ state: "detached" });
   check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Main agent", "Agent 1 *"]), "Escape keeps it", await chatTabs());
@@ -1193,7 +1228,7 @@ const savedThreads = () => savedChats(DATA);
   const archiveAsk = await alertText();
   check(
     archiveAsk.title === "Archive “login-feature”?" &&
-      archiveAsk.detail === "Its uncommitted changes (+1 −0) stay in its folder." &&
+      archiveAsk.detail === "This will archive the chat, but the +1 -0 changes will stay in the folder." &&
       JSON.stringify(archiveAsk.buttons) === JSON.stringify(["Cancel", "Archive"]),
     "archiving a worktree with uncommitted changes asks first",
     archiveAsk,
@@ -1218,7 +1253,7 @@ const savedThreads = () => savedChats(DATA);
   const deleteAsk = await alertText();
   check(
     deleteAsk.title === `Delete “${savedThreads().filter((t) => t.worktreeLabel === "login-feature" && t.role !== "side").sort((a, b) => a.createdAt - b.createdAt)[0]?.title}”?` &&
-      deleteAsk.detail === "Deletes branch login-feature and its 2 chats. Can’t be undone." &&
+      deleteAsk.detail === "You're about to delete branch login-feature and its 2 chats. This can't be undone." &&
       JSON.stringify(deleteAsk.buttons) === JSON.stringify(["Cancel", "Delete"]),
     "an archived worktree's More → Delete asks first",
     deleteAsk,

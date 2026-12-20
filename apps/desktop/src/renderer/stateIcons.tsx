@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, type LucideIcon } from "lucide-react";
+import { Circle, CircleCheck, CircleDashed, CircleX, createLucideIcon, TriangleAlert, type LucideIcon } from "lucide-react";
 import { boardGroupName, type BoardGroup } from "../shared/kanban";
 
 /**
@@ -103,4 +103,8 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
  */
 export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
   return activity && <span className={tab ? "activity-dot tab-icon" : "activity-dot"} data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
+}
+
+export function InterruptedIcon({ tab = false }: { tab?: boolean }) {
+  return <TriangleAlert size={14} className={tab ? "interrupted-icon tab-icon" : "interrupted-icon"} role="img" aria-label="Interrupted" />;
 }

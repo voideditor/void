@@ -4,6 +4,7 @@ import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { MessageDirection } from "../shared/teams";
 import type { Database, Device } from "./cloudRows";
 import { NO_PROJECT, type CodeKind, type SetupState, type TeammateMessages } from "../shared/types";
 import { identify, installId, onPrivacyChange, privacyMode, track, usageAsked } from "./analytics";
@@ -47,6 +48,18 @@ export function ok<T>(response: { data: T; error: null } | { error: { message: s
     throw Object.assign(said(code, message), { status: response.status, details });
   }
   return response.data;
+}
+
+type MessageColumn = "teammate_messages" | "outgoing_agent_messages";
+type MessagePreferences = Partial<Record<MessageColumn, TeammateMessages>>;
+
+/** Read or change one direction at a time, so changing it never overwrites a choice made on another device. */
+export async function profileMessages(client: Cloud, account: string, column: MessageColumn, value?: TeammateMessages): Promise<TeammateMessages> {
+  const profiles = client.from("profiles");
+  const change: MessagePreferences | undefined = value && { [column]: value };
+  const query = change ? profiles.update(change).eq("id", account).select(column) : profiles.select(column).eq("id", account);
+  const row: MessagePreferences = ok(await query.single());
+  return row[column] === "immediate" ? "immediate" : "ask";
 }
 
 const device = () => ({ install: installId(), platform: process.platform, arch: process.arch, os_version: process.getSystemVersion(), app_version: app.getVersion() });
@@ -178,12 +191,10 @@ function supabase(dir: string, encryptor: Encryptor) {
       const u = await user();
       if (u) ok(await client.from("profiles").update({ analytics_enabled: enabled }).eq("id", u.id));
     },
-    teammateMessages: async (value?: TeammateMessages): Promise<TeammateMessages> => {
+    teammateMessages: async (column: MessageColumn, value?: TeammateMessages) => {
       const u = await user();
-      if (!u) throw new Error("Sign in to change how teammates send messages.");
-      const profiles = client.from("profiles");
-      const row = value ? profiles.update({ teammate_messages: value }).eq("id", u.id).select("teammate_messages") : profiles.select("teammate_messages").eq("id", u.id);
-      return ok(await row.single()).teammate_messages === "immediate" ? "immediate" : "ask";
+      if (!u) throw new Error("Sign in to change message permissions.");
+      return profileMessages(client, u.id, column, value);
     },
     /** Its login copied to the profile, where PR reviewers find whose pull requests are whose. */
     linkGitHub: async () => ((await user()) ? ok(await client.rpc("link_github")) : null),
@@ -204,7 +215,7 @@ function supabase(dir: string, encryptor: Encryptor) {
 function standIn(dir: string, setUpBefore: boolean): Backend {
   interface Fake {
     user: Account | null;
-    profile: { analytics_enabled?: boolean; teammate_messages?: TeammateMessages };
+    profile: { analytics_enabled?: boolean } & MessagePreferences;
     devices: Device[];
     pending?: { email: string; kind: CodeKind };
     known?: string[];
@@ -267,9 +278,9 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     unlinkGitHub: (keepNewest) => (keepNewest ? Promise.resolve() : edit(({ github: _gone, ...f }) => f)),
     signOut: () => edit((f) => ({ ...f, user: null })),
     analytics: (enabled) => edit((f) => ({ ...f, profile: { ...f.profile, analytics_enabled: enabled } })),
-    teammateMessages: async (value) => {
-      if (value) await edit((f) => ({ ...f, profile: { ...f.profile, teammate_messages: value } }));
-      return (await fake.read()).profile.teammate_messages ?? "immediate";
+    teammateMessages: async (column, value) => {
+      if (value) await edit((f) => ({ ...f, profile: { ...f.profile, [column]: value } }));
+      return (await fake.read()).profile[column] ?? (column === "outgoing_agent_messages" ? "ask" : "immediate");
     },
     linkGitHub: async () => (await fake.read()).github ?? null,
     deviceSeen: () => edit((f) => ({ ...f, devices: [...f.devices.filter((d) => d.install !== installId()), device()] })),
@@ -282,7 +293,10 @@ export const currentAccount = (): Promise<Account | null> => backend.current().c
 
 export const cloudClient = (): Cloud | null => backend.client;
 export const registerDevice = (): Promise<void> => backend.deviceSeen();
-export const teammateMessages = (value?: TeammateMessages): Promise<TeammateMessages> => backend.teammateMessages(value);
+export function teammateMessages(direction: MessageDirection = "incoming", value?: TeammateMessages): Promise<TeammateMessages> {
+  if (!["incoming", "outgoing"].includes(direction)) throw new Error("Unknown message direction.");
+  return backend.teammateMessages(direction === "outgoing" ? "outgoing_agent_messages" : "teammate_messages", value);
+}
 
 export const onAccountChange = (listener: () => void): void => void (accountChanged = listener);
 

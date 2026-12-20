@@ -5,7 +5,7 @@
 // one the user began in the agent's tab;
 // nothing floats over the task's input box, nor its agent's (what ships its work is its Main agent's); the task's Merge
 // branches sends its chat Merge branches' internal prompt, with its branch filled in.
-// The column beside the chat, a task's with changes, starts on them alone; it ends on a New tab, whose × closes the column.
+// The column beside a task with changes starts on them alone. Closing its last tab hides the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -406,8 +406,7 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
-  /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
-  const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
   const sideAfter = await halves();
   check(
@@ -448,7 +447,7 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   check((await page.locator(".kanban").count()) === 1, "from the board, which stays shown");
   if (merged) await until(async () => merged && saved(merged).messages.at(-1).role === "assistant" && !(await replying(merged.id)), 20000);
 
-  // ---- the column beside the chat ends on a New tab, whose × closes the column
+  // ---- the last tab's × closes the column, whether it's Changes or a new tab
   await showChat("Plan the work");
   if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
@@ -460,9 +459,11 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();
-  await page.locator('.side button[aria-label="Close Changes"]').waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  check(await page.locator(".side").isVisible(), "closing its last tab leaves the column open");
-  check(JSON.stringify(await page.locator(".side .side-tab").allInnerTexts()) === JSON.stringify(["New tab"]), "on a New tab", await page.locator(".side .side-tab").allInnerTexts());
+  await page.locator(".side").waitFor({ state: "detached" });
+  await showChat("Plan the work");
+  check((await page.locator(".side").count()) === 0, "the column stays closed when returning to a task with changes");
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  check(JSON.stringify(await page.locator(".side .side-tab").allInnerTexts()) === JSON.stringify(["New tab"]), "reopening the column shows a new tab", await page.locator(".side .side-tab").allInnerTexts());
   check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");
   await page.locator('.side button[aria-label="New tab"]').click();
   check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 2, "with another beside it, both have one");

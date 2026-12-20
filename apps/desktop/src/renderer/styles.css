@@ -16,6 +16,7 @@
 .todo .todo-list,
 .tool-group-body,
 .tool-call-body,
+.chat-message .tool-call-error,
 .compacted-summary,
 .agent-report-body,
 .terminal-ran-body,
@@ -384,9 +385,7 @@ svg {
 }
 
 /*
- * A session's title in the sidebar: never an ellipsis (the user's call, Dec 17: "the session rows in the side never gets
- * ellipses it just goes as far as it can"): as wide as its row, as many of its words as fit, the last of them fading out over
- * its last 16 (the row's end, over it, fading in over its own).
+ * The title fills the space before the right-hand controls, fading over its last 16px.
  */
 .project-tasks .row > .row-main > .label {
   flex: 1;
@@ -423,6 +422,7 @@ svg {
 .skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
+.project-tasks .row > .line-counts,
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -498,12 +498,7 @@ svg {
   visibility: visible;
 }
 
-/*
- * A project's arrow, right after its name (Sidebar): its tasks under it while it points down. Its name's button as wide as
- * its name, the arrow's box (16 wide, 24 tall to click, no background of its own) right after its words, its chevron about
- * 6 from them (the user's call, Dec 17: "too much space between projectname and downarrow"); the room after it still the
- * row's (`.row-fill`: clicked, the project's board; dragged, the project).
- */
+/* The arrow follows the project name. Leave room for ⋯ and + even on long names. */
 .row-main.fit {
   flex: 0 1 auto;
   padding-right: 0;
@@ -513,7 +508,7 @@ svg {
 .row-fill {
   flex: 1;
   align-self: stretch;
-  min-width: calc(var(--control-sm) + var(--inset-row));
+  min-width: calc(2 * var(--control-sm) + var(--inset-row));
 }
 
 /*
@@ -576,13 +571,7 @@ svg {
   visibility: hidden;
 }
 
-/*
- * A sidebar row's end (a project's ⋯, a session's status and ⋯) over its words, not beside them, so its name runs the row's
- * whole width (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay the stuff with a
- * dropshadow to its left ... that way the text can run whole way through"): 4 from the row's end, as it was. While it shows
- * something, the row's own color under it (the sidebar's, the row's tint over it: pointed at, --hover; picked, --selected),
- * fading in over the 16 to its left, over the words there.
- */
+/* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
 .sidebar .row {
   --row-tint: transparent;
 }
@@ -595,7 +584,20 @@ svg {
   --row-tint: var(--selected);
 }
 
-.sidebar .row > :is(.row-buttons, .row-end) {
+/* Changes and history take only the space they need, ahead of the fixed avatar and menu slot. */
+.project-tasks .row > .line-counts {
+  margin-right: 4px;
+}
+
+.project-tasks .row > .row-pr {
+  flex: none;
+}
+
+.project-tasks .row > .task-person {
+  flex: 0 0 var(--control-sm);
+}
+
+.sidebar .row > .row-buttons {
   position: absolute;
   top: 50%;
   right: calc((var(--row-bg) - var(--control-sm)) / 2);
@@ -603,22 +605,8 @@ svg {
   translate: 0 -50%;
 }
 
-.sidebar .row > :is(.row-buttons, .row-end:has(.row-mark > *)),
-.sidebar .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons) {
+.sidebar .row > .row-buttons {
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
-}
-
-/* Only a session's title runs under its end (Andrew's: a fade on a project's row would cover its arrow). */
-.project-tasks .row > :is(.row-buttons, .row-end:has(.row-mark > *))::before,
-.project-tasks .row:where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) > .row-end:has(.row-buttons)::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 100%;
-  bottom: 0;
-  width: 16px;
-  background: linear-gradient(to right, transparent, var(--row-tint)), linear-gradient(to right, transparent, var(--sidebar));
-  pointer-events: none;
 }
 
 .see-more .label {
@@ -898,11 +886,17 @@ svg {
   margin-bottom: 0;
 }
 
-/* Over all of it, Bots (its only group then) at its top and clickable through it. */
+/* Bots stay clickable through the empty state. */
 .kanban-tasks > .empty-state {
   position: absolute;
   inset: -12px 0 -16px;
   pointer-events: none;
+}
+
+/* With suggestions on an otherwise empty board, center the hint in the space below them. */
+.kanban-tasks:has(> .new-chat-agents) > .empty-state {
+  position: static;
+  order: 1;
 }
 
 /* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
@@ -1020,8 +1014,7 @@ svg {
   height: 6px;
 }
 
-/* A row's dot (ActivityDot), Claude's size (--dot): asking you, --busy; done since you last looked, --unread; at work, the
-   void's static: --faint, specks moving through it, breathing. */
+/* A row's dot uses --busy for a question, --unread for a new result and pulsing static over --running while at work. */
 .activity-dot {
   width: var(--dot);
   height: var(--dot);
@@ -1037,7 +1030,7 @@ svg {
 }
 
 .activity-dot[data-activity="running"] {
-  background-color: var(--faint);
+  background-color: var(--running);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.3'/%3E%3C/filter%3E%3Crect width='16' height='16' filter='url(%23n)'/%3E%3C/svg%3E");
   background-size: 12px 12px;
   animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
@@ -1106,12 +1099,9 @@ svg {
   padding-inline: var(--inset-row);
 }
 
-/* Over the input box, 8 above it: the worktree's chats from other agents, three at most, each to go on with here; their icons
-   on its +'s (a column of icons down the box's left, as the pills under it have theirs; its words 8 after the +: the user's
-   call, Dec 19, "plus button should be on all chat bars"). */
+/* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
 .new-chat-agents {
-  max-width: var(--kanban-width);
-  margin-bottom: 8px;
+  margin-top: 8px;
   padding: 0 8px;
 }
 
@@ -1134,64 +1124,8 @@ svg {
   position: relative;
 }
 
-/* Floating over the input box, centered, as a suggestion: the task's next step. Only the pill takes clicks, not the row it's centered in. */
-.composer-suggestion {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.composer-suggestion > * {
-  pointer-events: auto;
-}
-
-/*
- * A chat's (ThreadView): no room taken, just over all that's over its input box (its pinned plan, what's running, messages
- * waiting), so its suggestion floats 8 over the top of them, never on them.
- */
-.thread-suggestion {
-  position: relative;
-  /* Over what's under it: its button, sat on the input box as its tab, covers the box's top line. */
-  z-index: 1;
-  flex: none;
-  height: 0;
-  padding: 0 32px;
-}
-
-/* As wide as the input box, so what's in it lines up with the box's edges. */
-.thread-suggestion > .composer-suggestion {
-  right: 32px;
-  left: 32px;
-  flex-direction: column;
-  gap: 0;
-  max-width: var(--bar-width);
-  margin: 0 auto;
-}
-
-/* A stopped turn's Resume, floating over the input box. */
-.pr-suggestion {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 12px;
-  border-radius: var(--radius-full);
-  background: var(--banner-create);
-  color: var(--on-banner);
-  font-size: var(--text-md);
-  font-weight: var(--weight-medium);
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16);
-}
-
-.pr-suggestion:disabled {
-  opacity: 0.7;
+svg.interrupted-icon {
+  color: var(--warning);
 }
 
 /*
@@ -1259,6 +1193,11 @@ svg {
 
 .composer-box > .composer-head {
   grid-row: 1;
+  /* Extend the label through the box's padding. Keep the input aligned with the description. */
+  margin: -5px -5px 0 -15px;
+  padding: 5px 5px 0 15px;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  cursor: text;
 }
 
 .composer-box > .composer-files {
@@ -1367,11 +1306,6 @@ svg {
   overflow: hidden;
 }
 
-/* Its title as far under the box's top as the box's words are under it opened out; a gap, then the description. */
-.composer-head > * {
-  margin: 5px 0 8px;
-}
-
 .composer-props {
   display: flex;
   align-items: center;
@@ -1392,8 +1326,11 @@ svg {
 .composer-title {
   display: block;
   width: 100%;
+  height: var(--control-lg);
+  margin-bottom: 4px;
   padding: 0;
   border: 0;
+  outline: 0;
   background: none;
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
@@ -1546,12 +1483,6 @@ svg {
   padding: 8px calc(32px - var(--scrollbar-size)) 24px 32px;
 }
 
-/* Room under the last message for Resume, floating over the input box. Looked for where it goes, not through the whole chat,
-   each time its style's worked out. */
-.thread:has(> .thread-suggestion > .composer-suggestion > .pr-suggestion) .messages {
-  padding-bottom: 60px;
-}
-
 /*
  * The chats kept drawn (KeptChats), and the views kept as they were left (kept.tsx: a side tab, a tab's part): no boxes of
  * their own, the shown one where it would be.
@@ -1589,17 +1520,24 @@ svg {
  * does (ToolCall.css), its words where they were. A reply not drawn yet (MessageList's, far up a chat just shown) is its empty
  * box, as tall as one not laid out, till it is.
  */
-.messages-inner > :is(.reply, .message-row, .user-message) {
+.messages-inner > :is(.message-row, .user-message) {
   contain-intrinsic-block-size: auto 60px;
 }
 
 .messages-inner > .reply {
   contain-intrinsic-block-size: auto 20px;
+}
+
+.messages-inner > .chat-message {
+  contain-intrinsic-block-size: auto var(--control-lg);
+}
+
+.messages-inner > :is(.reply, .chat-message) {
   margin: -1px -6px;
   padding: 1px 6px;
 }
 
-.messages-inner > :is(.reply, .message-row, .user-message):nth-last-child(n + 51) {
+.messages-inner > :is(.reply, .message-row, .user-message, .chat-message):nth-last-child(n + 51) {
   content-visibility: auto;
 }
 
@@ -1733,17 +1671,110 @@ svg {
   user-select: none;
 }
 
+/* A message between sessions has the same line in both chats, aligned with calls (ToolCall.css) but a full row of its own. */
+.chat-message-head {
+  width: 100%;
+  height: var(--control-lg);
+}
+
+.chat-message-route {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  gap: 4px;
+}
+
+.chat-message-route > .label:has(+ .chat-link) {
+  flex-shrink: 0;
+  max-width: calc(100% - var(--control-lg));
+}
+
+.chat-message-route > .label:not(.chat-link) bdi {
+  color: var(--text);
+}
+
+.chat-message-toggle {
+  cursor: pointer;
+}
+
+.chat-message-toggle::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  content: "";
+}
+
+/* Keep the name above the disclosure's hit area, including when the name is truncated. */
+.chat-message-route > .chat-link {
+  z-index: 2;
+}
+
+.chat-message-route > .chat-link:focus-visible {
+  text-decoration-color: currentColor;
+}
+
+.chat-message-head > .message-sender {
+  align-self: center;
+}
+
+.chat-message-mark {
+  display: flex;
+  flex: none;
+}
+
+.chat-message-mark > .spec-mark {
+  position: static;
+}
+
+/* As in a run of calls, a rule under the icon and the words lined up with their heading. */
+.chat-message-details {
+  margin: 4px 0 4px 6px;
+  padding-left: 13px;
+  border-left: 1px solid var(--border);
+}
+
+.chat-message-body {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.chat-message-actions:not(:empty) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.chat-message-actions > .message-more {
+  margin-block: 0;
+}
+
+.chat-message-actions > .message-copy {
+  margin-left: auto;
+  opacity: 1;
+}
+
+.chat-message .tool-call-error {
+  padding: 4px 0 4px 20px;
+  font-size: var(--text-sm);
+  user-select: text;
+}
+
 /* Its words, folded past ten lines (MessageText) as Claude's are: fading out into the bubble over their last two lines. */
 .message-text {
-  max-height: calc(1.5em * 10);
+  max-height: 10lh;
   overflow: hidden;
 }
 
-.message.long:not(.open) .message-text {
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 3em), transparent);
+:is(.message, .chat-message-details).long:not(.open) .message-text {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2lh), transparent);
 }
 
-.message.open .message-text {
+:is(.message, .chat-message-details).open .message-text {
   max-height: none;
 }
 
@@ -1757,11 +1788,9 @@ svg {
 }
 
 /*
- * The user's message at the column's right, as wide as its words, at least 160, at most 85% of the column; under it, 4
- * down, at its right, Copy, then its pencil, 4 apart (a steer's ×, where the pencil is); while it's edited, at its left, its
- * action and Cancel instead. Placed by area, whatever their order, with no gaps between them, so one that isn't there takes
- * no room; their row as tall as they are whether they're there or not, so nothing under it moves (docs/design.md, Editing a
- * message). Spec view shows the message's state at its left (SpecView.css).
+ * The user's message sits at the column's right, at most 85% of the column.
+ * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
+ * Spec view shows the message's state at its left (SpecView.css).
  */
 .message-row {
   display: grid;
@@ -1774,8 +1803,7 @@ svg {
 }
 
 /* As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"); being
-   edited, at least as wide as it was (growing with the draft), its action and Cancel under it free to reach further left,
-   so nothing moves. */
+   edited, at least as wide as it was (growing with the draft), with its actions inside at the lower right. */
 .message-row > .message {
   grid-area: message;
   justify-self: end;
@@ -1786,7 +1814,19 @@ svg {
   min-width: min(var(--bubble-width), 100%);
 }
 
-/* One that can be edited: its row, then its edit box's buttons or Undo edit under it. */
+/* Requests about an agent's message keep their decision buttons below the line, even when it's folded. */
+.message-row:has(> .chat-message) {
+  width: auto;
+  max-width: none;
+  margin-left: 0;
+}
+
+.message-row > .chat-message {
+  grid-area: message;
+  min-width: 0;
+}
+
+/* An editable message can have Undo edit below its row. */
 .user-message {
   display: flex;
   flex-direction: column;
@@ -1812,8 +1852,7 @@ svg {
 }
 
 .message-edit svg,
-.message-copy svg,
-.steer-remove svg {
+.message-copy svg {
   width: 12px;
   height: 12px;
 }
@@ -1849,11 +1888,20 @@ svg {
   field-sizing: content;
 }
 
-/* While it's edited, in its row at its left, where nothing else is then: its action and Cancel, small, 4 apart (UserBubble). */
+/* Extend the bubble over the hover controls' row so editing leaves the next message in place. */
+.message-row > .message.editing {
+  grid-row-end: -1;
+}
+
 .message-edit-buttons {
   grid-area: actions;
   display: flex;
   gap: 4px;
+}
+
+.message.editing > .message-edit-buttons {
+  justify-content: flex-end;
+  margin-top: 4px;
 }
 
 .undo-edit {
@@ -1868,20 +1916,15 @@ svg {
   opacity: var(--dimmed);
 }
 
-/* What the user sent while the reply went, not taken in yet (docs/design.md, Steering a reply): at the chat's end, as the
-   messages they'll be, 12 apart as messages are, dimmed and dashed; each its × at its left, where a sent one's pencil is
-   (always shown); dragged by itself. */
+/* Interruptions and teammate requests follow the same spacing as the rest of the transcript. */
 .steers {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.steer {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  cursor: grab;
+.steer .message-row > .message-files {
+  grid-area: message;
 }
 
 /* Lifted while it's dragged, over the others it passes. */
@@ -1891,22 +1934,21 @@ svg {
   cursor: grabbing;
 }
 
-.steer.moving .message {
+.steer.moving :is(.message, .chat-message) {
   box-shadow: var(--shadow-sm);
 }
 
-.steer .message,
-.steer .message-files {
+.steer > .chat-message {
+  padding: 2px var(--inset-row);
+  border-radius: var(--radius-sm);
   opacity: var(--dimmed);
-}
-
-.steer .message {
   outline: 1px dashed var(--muted);
   outline-offset: -1px;
 }
 
 /* Pending words use secondary text. Keep initials and actions at full contrast. */
-.pending-request > .message > .message-text {
+.pending-request > .message > .message-text,
+.pending-request > .chat-message .chat-message-body {
   color: var(--muted);
 }
 
@@ -1916,11 +1958,7 @@ svg {
   justify-content: space-between;
 }
 
-.steer-remove {
-  grid-area: edit;
-}
-
-/* Teammate requests wait after local steers. Each has its own decision, always visible. */
+/* Each teammate request has its own decision, always visible. */
 .chat-request {
   grid-template-rows: auto auto;
   row-gap: 8px;

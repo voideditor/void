@@ -59,6 +59,7 @@ function bridge() {
     platform: "darwin", home: "/tmp", on: () => () => {},
     invoke: async (name, args) => {
       if (name === "saveImage") window.saveRequest = args;
+      if (name === "setup") return { needed: false };
       if (name === "getState") return state;
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };

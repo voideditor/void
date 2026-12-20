@@ -5,9 +5,8 @@ import { commandShellName } from "../shellEnv";
 type Line = { words: string[]; ends: number[] };
 
 /**
- * A card can stand in for command approval only for literal arguments in the task folder. Read quoted text intact
- * (including a multiline PR body) but never expand variables, follow redirects, or run other shell commands on its yes.
- * The optional push can be joined to the PR command with &&.
+ * Read literal arguments, preserving quoted text including multiline PR bodies. Refuse scripts and expansions.
+ * Attribution can handle multiple commands, but each Git permission covers a single command in the task folder.
  */
 export function plainCommands(command: string): Line[] | null {
   const text = command.trim();
@@ -63,7 +62,7 @@ export function previewBody(body: string): string {
   return end.slice(lastLine).trim() === MADE_WITH ? end.slice(0, lastLine).trimEnd() : body;
 }
 
-/** The body returned to the agent and checked against the publishing command includes the credit. */
+/** The published body includes the credit exactly once. */
 export function creditedBody(body: string): string {
   if (body.split(/\r?\n/).some((line) => line.trim() === MADE_WITH)) return body;
   const gap = body && !body.endsWith("\n\n") ? "\n\n".slice(body.endsWith("\n") ? 1 : 0) : "";

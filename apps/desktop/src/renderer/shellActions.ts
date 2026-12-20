@@ -20,7 +20,7 @@ import type { NewProjectAsk } from "./newProject";
 import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -139,7 +139,7 @@ function projectActions(s: Shell) {
     /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
     removeBot: (bot: RepoReviewer) =>
       void (async () => {
-        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "Deletes the bot. Can’t be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "This will delete the bot and its instructions. It can't be undone.", action: "Delete", danger: true }))) return;
         await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
       })().catch(report),
     /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
@@ -193,7 +193,7 @@ function closeManager(s: Shell) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
       picked = await s.choose({ title: "Close Main agent?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
     } else {
-      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes its chat and starts a new one. Can’t be undone.", action: "Start new", danger: true })) ? "" : null;
+      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes the chat and starts a new one. Can't be undone.", action: "Start new", danger: true })) ? "" : null;
     }
     if (picked === null) return;
     await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));
@@ -221,7 +221,7 @@ function taskActions(s: Shell) {
         // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
         // again here would leave its row a frame after its menu's gone.
         const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
-        const description = `Its uncommitted changes (+${status?.added} −${status?.removed}) stay in its folder.`;
+        const description = `This will archive the chat, but the +${status?.added} -${status?.removed} changes will stay in the folder.`;
         if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
         if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
@@ -273,7 +273,7 @@ function taskActions(s: Shell) {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;
       void (async () => {
-        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes its chat. Can’t be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes the chat. Can’t be undone.", action: "Delete", danger: true }))) return;
         const next = await api.deleteThread(threadId);
         s.leaveChat(gone.id);
         queryClient.setQueryData(stateKey, next);
@@ -358,7 +358,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       else s.openBeside((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
-    "new-task": s.newTask,
+    "new-task": () => s.newTask(),
     "new-agent": s.addAgent,
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
     "close-pane": (inBrowser) => {
@@ -408,7 +408,7 @@ const withoutBrowser = (s: Shell, id: string) =>
     const key = `browser:${id}`;
     const has = (side: (typeof sides)[string]) => tabsOf(side.panes).some((t) => t.key === key);
     if (!Object.values(sides).some(has)) return sides;
-    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? { ...side, panes: closeSide(side.panes, key) } : side]));
+    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
 
 /** A bot renamed, in its row on the board or its title on its page: at once, then saved. */

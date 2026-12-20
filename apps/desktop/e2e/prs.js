@@ -392,8 +392,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await prTab("Files changed");
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
-  /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
-  const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
@@ -665,14 +664,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     await tab.locator(".side-tab-close").click();
   };
   for (const label of ["PR 5", "PR 7", "CI", "Changes"]) await closeTab(label);
-  await until(async () => JSON.stringify(await sideTabs()) === '["New tab"]');
-  check(JSON.stringify(await sideTabs()) === '["New tab"]' && (await page.locator(".side").count()) === 1, "closing every tab leaves the column open, on a new tab", await sideTabs());
-  check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
+  check((await sideTabs()).length === 0, "closing every tab hides the column", await sideTabs());
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button hides it, and brings it back on its new tab", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button opens it on a new tab", await sideTabs());
 
   // ---- Settings › Internal prompts: what the app has an agent follow (Push, Create PR, Merge PR, Merge branches), then the
   // System prompt, each to read, not to change (the user's call, Dec 19: "the user will never want to change these prompts
@@ -694,7 +690,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await createPrompt.locator(".internal-prompt-trigger").click();
   const createText = createPrompt.locator(".internal-prompt-text");
   check(
-    (await createText.inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes." &&
+    (await createText.inputValue()) === "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description." &&
       (await createText.getAttribute("readonly")) !== null &&
       (await createPrompt.getByRole("button", { name: "More", exact: true }).count()) === 0,
     "each as the app has it, to read: no editing, no menu",
@@ -724,7 +720,6 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const none = { rows: await pastRows.allInnerTexts(), line: await pastRows.first().evaluate((el) => ({ role: el.getAttribute("role"), disabled: el.hasAttribute("data-disabled"), empty: el.classList.contains("empty"), opacity: getComputedStyle(el).opacity })) };
   check(same(none.rows, ["No pull requests"]) && same(none.line, { role: null, disabled: false, empty: true, opacity: "1" }) && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so under Pull requests, in an entry's place but no entry (Empty: not disabled, not faded)", none);
   await page.keyboard.press("Escape");
-
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

@@ -9,7 +9,7 @@ declare
   other_team uuid := gen_random_uuid();
   project uuid := gen_random_uuid();
   other_project uuid := gen_random_uuid();
-  expected jsonb := '{"commits":true,"prs":false,"push":"ask","merge":"allow"}';
+  expected jsonb := '{"commits":true,"commit":"allow","prs":false,"push":"ask","merge":"allow"}';
   bad jsonb;
 begin
   if cardinality(users) <> 2 then raise exception 'Two accounts required'; end if;
@@ -54,8 +54,8 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
-  perform public.set_project_git_instruction(p_project_id => project, p_patch => '{"commits":true,"prs":false,"push":"ask","create":"allow"}');
-  perform public.set_project_git_instruction(project, '{"merge":"allow","create":null}');
+  perform public.set_project_git_instruction(p_project_id => project, p_patch => '{"commits":true,"commit":"ask","prs":false,"push":"ask","create":"allow"}');
+  perform public.set_project_git_instruction(project, '{"commit":"allow","merge":"allow","create":null}');
   if (select git_project_settings from public.projects where id = project) is distinct from expected then
     raise exception 'Owner patches lost values or failed to clear a key';
   end if;
@@ -64,7 +64,7 @@ begin
   end if;
 
   foreach bad in array array[null, 'null', '[]', '{"unknown":null}', '{"commits":"false"}', '{"prs":1}',
-    '{"push":"yes"}', '{"create":false}', '{"merge":["allow"]}', '{"mode":"personal"}', '{"mode":"shared"}',
+    '{"commit":true}', '{"commit":"yes"}', '{"push":"yes"}', '{"create":false}', '{"merge":["allow"]}', '{"mode":"personal"}', '{"mode":"shared"}',
     '{"mode":null}', '{"mergeInto":"release/v1.2"}', '{"mergeInto":""}', '{"mergeInto":null}',
     '{"push":"allow","mergeInto":"main"}']::jsonb[] loop
     begin
@@ -114,7 +114,7 @@ begin
   if (select git_project_settings from public.projects where id = project) is distinct from expected then
     raise exception 'Settings changed during removal or restoration';
   end if;
-  perform public.set_project_git_instruction(project, '{"commits":null,"prs":null,"push":null,"merge":null}');
+  perform public.set_project_git_instruction(project, '{"commits":null,"commit":null,"prs":null,"push":null,"merge":null}');
   if (select git_project_settings from public.projects where id = project) is distinct from '{}'::jsonb then
     raise exception 'Owner could not clear the remaining settings';
   end if;

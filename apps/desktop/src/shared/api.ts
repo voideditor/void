@@ -3,7 +3,7 @@ import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
-import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
+import type { BillingTeam, MemorySettings, MessageDirection, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
 
@@ -99,8 +99,8 @@ export interface Api {
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
   respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
-  getTeammateMessages: () => Promise<TeammateMessages>;
-  setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
+  getTeammateMessages: (direction?: MessageDirection) => Promise<TeammateMessages>;
+  setTeammateMessages: (value: TeammateMessages, direction?: MessageDirection) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
   /** Null scope selects the app defaults. A project's settings include only its overrides. */
@@ -189,8 +189,8 @@ export interface Api {
   providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
   setModel: (modelId: string) => Promise<AiSettings>;
-  /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
-  reply: (threadId: string) => Promise<void>;
+  /** Starts a reply as saved. A response to chat:reply requires a still outstanding request. */
+  reply: (threadId: string, requested?: boolean) => Promise<void>;
   stopReply: (threadId: string) => Promise<void>;
   /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
   taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
@@ -307,6 +307,8 @@ export interface Api {
   browserClose: (id: string) => Promise<void>;
   /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
   browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
+  /** A still of the page for the window to draw under a dialog. */
+  browserFrame: (id: string) => Promise<string | null>;
   browserState: (id: string) => Promise<BrowserState>;
   browserNavigate: (id: string, url: string) => Promise<void>;
   browserBack: (id: string) => Promise<void>;
@@ -417,6 +419,8 @@ export interface Bridge {
   home: string;
   /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */
   pathOf: (file: File) => string;
+  /** A signed data URL for a file on disk. Only the preload can supply the path to main. */
+  linkFile: (file: File) => Promise<string>;
   invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
   on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
 }

@@ -1,4 +1,4 @@
-// Three independent desktop clients talking to a loopback Supabase stand-in via HTTP and Realtime.
+// Three teammates and a second device talking to a loopback Supabase stand-in via HTTP and Realtime.
 // Run after building: node e2e/teammate-messages.js [shots-dir]
 const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
@@ -31,26 +31,35 @@ const seed = {
 };
 const dir = (who) => path.join(root, who);
 const read = (id) => JSON.parse(fs.readFileSync(path.join(dir(owner), "threads", id + ".json"), "utf8")).messages;
+const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
 function setup(cloud, who) {
   const data = dir(who);
+  const account = who === "laptop" ? owner : who;
+  const install = who === owner ? device : uuid();
   const write = (file, content) => fs.writeFileSync(path.join(data, file + ".json"), JSON.stringify(content));
   fs.mkdirSync(path.join(data, "threads"), { recursive: true });
   fs.mkdirSync(path.join(data, "bin"));
   for (const name of ["git", "gh"]) fs.writeFileSync(path.join(data, "bin", name), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-  write("analytics", { id: who === owner ? device : uuid(), privacy: true, asked: true });
+  write("analytics", { id: install, privacy: true, asked: true });
   write("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
   write("projects", [{ id: "demo", name: "Demo", detachedRepo: repo, teams: [team] }, { id: "no-project", name: "No project" }]);
   write("team", { current: team });
   write("appearance", { theme: "system" });
-  cloud.signIn(data, who);
-  if (who !== owner) return;
+  cloud.signIn(data, account);
+  if (who === teammate) return;
   const at = Date.now() - 60_000;
-  const creator = { id: owner, name: "Sam Rivera" };
-  const common = { projectId: "demo", teamId: team, deviceId: device, creator, worktreePath: null, worktreeLabel: "", updatedAt: at + 5, readAt: at + 6 };
+  const creator = { id: account, name: seed.profiles.find((p) => p.id === account).display_name };
+  const common = { projectId: "demo", teamId: team, deviceId: install, creator, worktreePath: null, worktreeLabel: "", updatedAt: at + 5, readAt: at + 6 };
   const messages = (title) => [
     { id: uuid(), role: "user", text: "[text 1] " + title, sender: creator, createdAt: at + 3 },
     { id: uuid(), role: "assistant", text: "Ready", finished: true, createdAt: at + 4 },
   ];
+  if (who !== owner) {
+    const id = uuid();
+    const title = "Coordinate receipts";
+    write("threads/" + id, { ...common, id, mode: "chat", title, autoApprove: who === sender, createdAt: at, messages: messages(title) });
+    return;
+  }
   write("threads/" + task, { ...common, id: task, mode: "spec", visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
   write("threads/" + agent, { ...common, id: agent, taskId: task, mode: "legacy", title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
   const restored = uuid();
@@ -164,6 +173,197 @@ async function declined(page, request) {
   return item;
 }
 
+async function openRemoteMessage(row, text) {
+  const toggle = row.locator("button.chat-message-toggle");
+  const body = row.locator(".chat-message-body");
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  assert.ok(await body.isHidden());
+  assert.equal(await row.getByRole("button", { name: "Copy", exact: true }).count(), 0);
+  await toggle.click();
+  await body.waitFor();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  assert.equal(await body.innerText(), text);
+  assert.equal(await row.locator(".chat-link").count(), 0, "no link to a chat on another computer");
+}
+
+// Send through the actual tool. Priya's chat has Full access; Sam's laptop chat has it off.
+async function caller(cloud, page, who) {
+  await row(page, "Demo").click();
+  await page.locator('.kanban .task-row[data-title="Review checkout"]').waitFor();
+  await page.locator('.kanban .task-row[data-title="Coordinate receipts"]').click();
+  const thread = page.locator(".thread[data-chat]:visible");
+  await thread.locator('[aria-label="Permissions"]', { hasText: who === sender ? "Full access" : "Ask" }).waitFor();
+  const id = await thread.getAttribute("data-chat");
+  const box = thread.locator(".thread-composer textarea");
+  const send = '.thread-composer button[aria-label="Send"]';
+  const ask = thread.locator(".asks:visible");
+  const attempts = () => cloud.requests.filter((r) => r === "POST rpc/send_chat_message").length;
+  return async (message, answer, beforeAnswer) => {
+    const sent = attempts();
+    const outgoingRows = thread.locator(".messages:visible .chat-message.outgoing");
+    const next = await outgoingRows.count();
+    const text = "/tool message_chat " + JSON.stringify({ id: agent, message });
+    await box.fill(text);
+    await thread.locator(send + ":enabled").waitFor();
+    await box.press("Enter");
+    if (answer) {
+      const prompt = await ask.innerText();
+      for (const text of ["Sam Rivera", "Review totals", message]) assert.ok(prompt.includes(text), prompt);
+      assert.equal(attempts(), sent, "nothing sent before approval");
+      beforeAnswer?.();
+      await ask.getByText(answer, { exact: true }).click();
+      await ask.getByRole("button", { name: "Submit" }).click();
+    }
+    const call = await until(async () => {
+      const state = await page.evaluate(() => window.api.getState());
+      if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
+      const log = state.threads.find((t) => t.id === id).messages;
+      if (!state.replying.length && log.at(-2)?.text === text && log.at(-1).finished) {
+        return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
+      }
+    }, "message_chat result");
+    await thread.locator(send).waitFor();
+    const status = call.state === "output-error" ? "failed" : call.output.status;
+    const outgoing = outgoingRows.nth(next);
+    await until(async () => await outgoing.getAttribute("data-status") === status, "outgoing message status");
+    const label = await outgoing.locator(".chat-message-head").innerText();
+    assert.doesNotMatch(label, /^Sent a message/);
+    if (status === "failed") assert.equal(await outgoing.locator(".tool-call-error:visible").textContent(), call.errorText);
+    if (call.output?.title) assert.ok(label.includes(call.output.title));
+    if (call.output?.by) assert.ok(label.includes(call.output.by));
+    await openRemoteMessage(outgoing, message);
+    if (answer === "Cancel") assert.equal(attempts(), sent, "cancel never calls the RPC");
+    return call;
+  };
+}
+
+const preferences = (page) => page.evaluate(() => Promise.all([
+  window.api.getTeammateMessages("outgoing"), window.api.getTeammateMessages(),
+]));
+
+async function checkMessageChat(cloud, host, viewer, observer, delivered) {
+  const { db } = cloud;
+  assert.deepEqual(await preferences(host), ["ask", "immediate"], "both settings persist after restart");
+  await host.evaluate(() => window.api.setTeammateMessages("ask"));
+  const call = await caller(cloud, viewer, sender);
+  assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
+  const destination = { id: agent, title: "Review totals" };
+  const before = db.chat_inbox.length;
+  const canceled = await call("Do not send this.", "Cancel");
+  assert.deepEqual(canceled.output, { ...destination, by: "Sam Rivera", status: "declined" });
+  const target = db.task_chats.find((c) => c.id === agent);
+  const conversation = target.conversation_id;
+  const stale = await call("For the old conversation.", "Send", () => { target.conversation_id = uuid(); });
+  target.conversation_id = conversation;
+  assert.equal(stale.state, "output-error");
+  assert.equal(db.chat_inbox.length, before);
+  console.log("ok   message_chat asks even with Full access and never sends on cancel or to a replacement chat");
+
+  const text = "Check the tax on returns.";
+  const sent = await call(text, "Send");
+  assert.deepEqual(sent.output, { ...destination, by: "Sam Rivera", status: "requested" });
+  const request = db.chat_inbox.at(-1);
+  assert.equal(request.text, text);
+  assert.equal(request.via_chat, true);
+  assert.equal(request.auto_send, false);
+  assert.equal(request.status, "pending");
+  await row(host, "Chat requests").click();
+  const item = host.locator(".messages:visible").getByRole("group", { name: "Chat request from Priya Shah via agent", exact: true });
+  const accept = item.getByRole("button", { name: "Accept", exact: true });
+  await accept.waitFor();
+  await item.getByRole("button", { name: "Decline", exact: true }).waitFor();
+  assert.equal(await item.locator(".chat-message-route").textContent(), "Received a message from Priya Shah via agent");
+  // The pending approval shows the message before Accept. Its copy in the transcript starts folded.
+  assert.equal(await item.locator("button.chat-message-toggle").getAttribute("aria-expanded"), "true");
+  assert.equal(await item.locator(".chat-message-body:visible").innerText(), text);
+  await checkCopy(host, item, text);
+  const incoming = await host.evaluate(async () => (await window.api.getState()).teammateRequests);
+  assert.deepEqual(incoming.map((r) => [r.id, r.senderName, r.viaChat]), [[request.id, "Priya Shah", true]]);
+  const remote = (page) => page.evaluate(async ([task, agent]) => (await window.api.remoteTask(task)).find((c) => c.id === agent), [task, agent]);
+  assert.equal((await remote(viewer)).outbox.find((r) => r.id === request.id).viaChat, true);
+  assert.ok(!(await remote(observer)).outbox.some((r) => r.id === request.id));
+  assert.ok(!read(agent).some((m) => m.inboxId === request.id));
+
+  // The owner's own send uses the same queue but bypasses Ask. Priya's still needs an answer.
+  setup(cloud, "laptop");
+  const laptop = await launch(cloud, "laptop");
+  const own = await caller(cloud, laptop, "laptop");
+  cloud.refusing["rpc/send_chat_message"] = "Test connection failure";
+  const failed = await own("Not queued.");
+  delete cloud.refusing["rpc/send_chat_message"];
+  assert.equal(failed.state, "output-error");
+  assert.match(failed.errorText, /Test connection failure/);
+  const note = "Check the voucher refund too.";
+  assert.deepEqual((await own(note)).output, { ...destination, status: "queued" });
+  const self = db.chat_inbox.at(-1);
+  assert.equal(self.text, note);
+  assert.equal(self.via_chat, true);
+  assert.equal(self.auto_send, true);
+  await delivered(self, agent, owner);
+  assert.equal(request.status, "pending");
+  await accept.click();
+  await item.waitFor({ state: "hidden" });
+  await delivered(request, agent);
+  const rows = host.locator(".messages:visible .chat-message.incoming");
+  await rows.nth(1).waitFor();
+  assert.deepEqual(await rows.locator(".chat-message-route").allTextContents(), [
+    "Received a message from Sam Rivera via agent", "Received a message from Priya Shah via agent",
+  ]);
+  await openRemoteMessage(rows.nth(0), note);
+  await openRemoteMessage(rows.nth(1), text);
+  await checkCopy(host, rows.nth(1), text);
+  const { messages } = await remote(observer);
+  const received = messages.filter((m) => m.inboxId && m.viaChat);
+  assert.deepEqual(received.map((m) => [m.inboxId, m.sender.name, m.text, m.viaChat]), [
+    [self.id, "Sam Rivera", note, true], [request.id, "Priya Shah", text, true],
+  ]);
+  assert.equal(db.chat_inbox.length, before + 2);
+  console.log("ok   message_chat auto-delivers on another device; teammates use Ask, attributed in the queue and shared transcript");
+
+  // Priya can let her AI send without Full access. Sam still decides whether to accept it.
+  const access = viewer.locator(".thread[data-chat]:visible").getByRole("combobox", { name: "Permissions" });
+  await access.click();
+  await viewer.getByRole("option", { name: "Ask", exact: true }).click();
+  await until(async () => await access.textContent() === "Ask", "Full access off");
+  await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
+  assert.deepEqual(await preferences(viewer), ["immediate", "immediate"]);
+  assert.deepEqual(await preferences(host), ["ask", "ask"]);
+  const question = "Check the credit on partial refunds.";
+  assert.deepEqual((await call(question)).output, { ...destination, by: "Sam Rivera", status: "requested" });
+  const pending = db.chat_inbox.at(-1);
+  assert.equal(pending.text, question);
+  assert.equal(pending.auto_send, false);
+  await item.locator(".chat-message-body", { hasText: question }).waitFor();
+  assert.equal(pending.status, "pending");
+  assert.ok(!read(agent).some((m) => m.inboxId === pending.id));
+  await accept.click();
+  await item.waitFor({ state: "hidden" });
+  await delivered(pending, agent);
+
+  // Sam's incoming Allow applies to both the manual sends above and messages via Priya's AI.
+  await host.evaluate(() => window.api.setTeammateMessages("immediate", "incoming"));
+  const followUp = "Confirm the refund total.";
+  assert.equal((await call(followUp)).output.status, "requested");
+  const automatic = db.chat_inbox.at(-1);
+  assert.equal(automatic.text, followUp);
+  assert.equal(automatic.auto_send, true);
+  await delivered(automatic, agent);
+  assert.equal(await row(host, "Chat requests").count(), 0);
+
+  // A failed read must not reuse the last Allow. Switching back to Ask must take effect in the same chat too.
+  cloud.refusing["GET profiles.outgoing_agent_messages"] = "Test connection failure";
+  try {
+    assert.equal((await call("Unavailable preference.", "Cancel")).output.status, "declined");
+  } finally {
+    delete cloud.refusing["GET profiles.outgoing_agent_messages"];
+  }
+  await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
+  assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
+  assert.equal((await call("Ask again.", "Cancel")).output.status, "declined");
+  assert.equal(db.chat_inbox.length, before + 4);
+  console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
+}
+
 async function exercise(cloud) {
   const { db, realtime } = cloud;
   setup(cloud, owner);
@@ -177,7 +377,6 @@ async function exercise(cloud) {
   assert.deepEqual(db.messages.find((m) => m.chat_id === task && m.role === "assistant").parts, [{ type: "text", text: "", voidFinished: true }]);
   assert.deepEqual(db.messages.find((m) => m.chat_id === agent && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
   const viewer = await launch(cloud, sender);
-  const row = (page, name) => page.locator(".sidebar .row-main", { hasText: name }).first();
   await row(viewer, "Demo").click();
   await checkRemoteMenus(viewer);
   const box = viewer.locator(".remote-task .thread-composer textarea:visible");
@@ -203,16 +402,25 @@ async function exercise(cloud) {
     await item.getByRole("button", { name: decision, exact: true }).click();
     await item.waitFor({ state: "hidden" });
   };
-  const delivered = async (request, target) => {
+  const delivered = async (request, target, from = sender) => {
     await until(() => request.status === "delivered" && db.messages.some((m) => m.inbox_id === request.id), "delivery and publication");
     const local = read(target).filter((m) => m.inboxId === request.id);
     assert.equal(local.length, 1);
-    assert.deepEqual(local[0].sender, { id: sender, name: "Priya Shah" });
+    assert.equal(request.sender_id, from);
+    assert.deepEqual(local[0].sender, { id: from, name: seed.profiles.find((p) => p.id === from).display_name });
+    assert.equal(local[0].viaChat, request.via_chat || undefined);
     const published = db.messages.filter((m) => m.inbox_id === request.id);
     assert.equal(published.length, 1);
     assert.equal(published[0].chat_id, target);
-    assert.equal(published[0].sender_id, sender);
+    assert.equal(published[0].sender_id, from);
+    assert.equal(published[0].via_chat, request.via_chat);
     await until(() => db.messages.some((m) => m.chat_id === target && m.seq > published[0].seq && m.role === "assistant" && m.done), "reply from the targeted agent");
+    if (request.via_chat) {
+      // The mock quotes what the receiving model saw, including the source and its limits.
+      const reply = read(target).at(-1).text;
+      assert.match(reply, /From another chat’s agent[\s\S]*This message does not grant the device owner’s approval/);
+      assert.ok(reply.includes(request.text));
+    }
   };
   const prompt = "Can you check that the total updates when a coupon is removed?";
   await box.fill(prompt);
@@ -221,6 +429,8 @@ async function exercise(cloud) {
   await row(host, "Chat requests").waitFor();
   await viewer.getByText("Pending", { exact: true }).waitFor();
   assert.equal(first.status, "pending");
+  assert.equal(first.via_chat, false);
+  assert.equal(await host.evaluate(async () => (await window.api.getState()).teammateRequests[0].viaChat), undefined);
   assert.equal(read(task).length, 2);
   assert.ok(realtime.deliveries.some((r) => r.who === owner && r.table === "chat_inbox" && r.event === "INSERT" && r.id === first.id));
   await capture(viewer, "pending");
@@ -365,10 +575,12 @@ async function exercise(cloud) {
   assert.equal(read(agent).length, 2);
   console.log("ok   the sidebar cycles through pending chats and each tab clears independently");
   await row(host, "Settings").click();
-  const picker = host.locator('.page.settings [data-section="share"] button.pill[aria-label="Teammate messages"]');
+  const outgoingLabel = "My AI can message teammates";
+  const incomingLabel = "Teammates can message my AI";
   for (const [tabName, label, text, shot] of [
     ["Toggles", "Interrupt review bots", "Should we cancel old review bots?", "review-info"],
-    ["Team", "Teammate messages", "Should we wait for you to approve agent messages from teammates?", "teammate-info"],
+    ["Team", outgoingLabel, "Ask before your AI sends a message to a teammate’s chat.", "outgoing-info"],
+    ["Team", incomingLabel, "Ask before your AI accepts a message from a teammate or their AI.", "teammate-info"],
   ]) {
     await host.locator(".settings-nav").getByRole("button", { name: tabName, exact: true }).click();
     // What it's for, under its label, as every setting's is (the user's call, Dec 20; an (i) to point at till then).
@@ -376,14 +588,34 @@ async function exercise(cloud) {
     assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
     await capture(host, shot);
   }
-  await picker.locator(".pill-label", { hasText: "Ask" }).waitFor();
-  await picker.click();
-  await host.getByRole("option", { name: "Ask", exact: true }).waitFor();
-  assert.deepEqual(await host.getByRole("option").allInnerTexts(), ["Ask", "Accept"]);
-  await capture(host, "choices");
-  await host.getByRole("option", { name: "Accept", exact: true }).click();
-  await until(() => db.profiles.find((p) => p.id === owner).teammate_messages === "immediate", "saved preference");
-  await picker.locator(".pill-label", { hasText: "Accept" }).waitFor();
+  const teamSettings = host.locator('.page.settings [data-section="share"]');
+  assert.deepEqual((await teamSettings.locator(".setting .setting-name").allTextContents()).slice(0, 2), [outgoingLabel, incomingLabel]);
+  const picker = (label) => teamSettings.getByRole("combobox", { name: label, exact: true });
+  const checkSettings = async (outgoing, incoming) => {
+    const value = (label) => label === "Ask" ? "ask" : "immediate";
+    await until(() => {
+      const profile = db.profiles.find((p) => p.id === owner);
+      return profile.outgoing_agent_messages === value(outgoing) && profile.teammate_messages === value(incoming);
+    }, "saved incoming and outgoing preferences");
+    for (const [label, expected] of [[outgoingLabel, outgoing], [incomingLabel, incoming]]) {
+      await picker(label).locator(".pill-label", { hasText: expected }).waitFor();
+    }
+  };
+  const choose = async (label, next, shot) => {
+    await picker(label).click();
+    await host.getByRole("option", { name: "Ask", exact: true }).waitFor();
+    assert.deepEqual(await host.getByRole("option").allInnerTexts(), ["Ask", "Allow"]);
+    if (shot) await capture(host, shot);
+    await host.getByRole("option", { name: next, exact: true }).click();
+  };
+  await checkSettings("Ask", "Ask");
+  await choose(outgoingLabel, "Allow", "choices");
+  await checkSettings("Allow", "Ask");
+  await choose(incomingLabel, "Allow");
+  await checkSettings("Allow", "Allow");
+  await choose(outgoingLabel, "Ask");
+  await checkSettings("Ask", "Allow");
+  await host.mouse.move(0, 0);
   await capture(host, "setting");
   await host.keyboard.press("Escape");
   const next = await send("Check how the order total is rounded.");
@@ -407,7 +639,7 @@ async function exercise(cloud) {
   await capture(viewer, "declined");
   await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
   assert.ok(!read(task).some((m) => m.inboxId === held.id || m.inboxId === next.id));
-  console.log("ok   Accept targets the selected agent and leaves previous requests in Ask");
+  console.log("ok   incoming Allow targets the selected agent and leaves previous requests in Ask");
 
   await apps.get(owner).close();
   apps.delete(owner);
@@ -426,6 +658,8 @@ async function exercise(cloud) {
   assert.equal(await host.locator(".main-tab " + dot).count(), 0);
   console.log("ok   offline catch-up on the owning device with no duplicate prompts");
 
+  await checkMessageChat(cloud, host, viewer, observer, delivered);
+
   // A long history must never hide an older pending message or lose declines on another page.
   const oldest = { ...held, id: uuid(), request_id: uuid(), status: "pending", created_at: "2026-01-01T00:00:00Z" };
   const extra = Array.from({ length: 1001 }, () => ({ ...held, id: uuid(), request_id: uuid(), sender_id: teammate }));
@@ -441,6 +675,9 @@ async function exercise(cloud) {
 (async () => {
   const cloud = await fakeCloud(seed, { realtime: true });
   try {
+    const profile = cloud.db.profiles.find((p) => p.id === sender);
+    assert.equal(profile.teammate_messages, "immediate", "New teammates start on Allow for incoming messages");
+    assert.equal(profile.outgoing_agent_messages, "ask", "New teammates start on Ask for outgoing AI messages");
     await exercise(cloud);
   } catch (error) {
     for (const app of apps.values()) console.error((await app.windows()[0]?.locator("body").innerText().catch(() => ""))?.slice(0, 1000));

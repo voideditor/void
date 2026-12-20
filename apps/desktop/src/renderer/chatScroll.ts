@@ -30,6 +30,8 @@ export function useChatScroll(ready: boolean, modeHidden = false, fromTop = fals
     const toggle = (event: MouseEvent) => {
       // What opens and closes in the chat, not a menu's button.
       if (!(event.target instanceof Element) || !event.target.closest("[aria-expanded]:not([aria-haspopup])")) return;
+      // Expanding a long user bubble still follows the bottom, including a queued interruption.
+      if (event.target.closest(".message > .message-more")) return;
       toggled.current = true;
       requestAnimationFrame(() => requestAnimationFrame(() => (toggled.current = false)));
     };

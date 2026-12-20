@@ -1,5 +1,5 @@
 // Files dropped anywhere on the window go to the box they're for (here, the shown chat's reply box, or the new task's) and are
-// sent with the message: text (whatever its type says) as text, images and PDFs as they are; anything else is turned away.
+// sent with the message: text (whatever its type says) as text, images, PDFs and other binary files with their bytes intact.
 // Each shows as a card (an image, itself alone); a text file opens in the Files tab, an image over the window. Text dragged
 // into the reply box still drops in. attachments.js checks which box they go to, edit boxes, the image viewer, and more.
 // Usage: node e2e/drop.js [shots-prefix]
@@ -114,13 +114,6 @@ const partsOf = (message) =>
     return page.locator(`${scope} .composer-files .file-card`).evaluateAll((cards) => cards.map((c) => c.dataset.name));
   };
   const dropping = (scope) => page.locator(`${scope} .composer-box.dropping`).count();
-  /** What the input box says went wrong, in its popup ("Couldn’t send"; docs/design.md, Error popup): once there are `n`, their words. */
-  const errorText = async (n) => {
-    const words = page.locator('.error-popup[data-state="open"]', { has: page.locator(".error-popup-title", { hasText: "Couldn’t send" }) }).locator(".error-popup-message");
-    for (let i = 0; i < 30 && (await words.count()) !== n; i++) await sleep(100);
-    return words.allTextContents();
-  };
-  const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
   /** Waits for the chat's reply to end, and returns its last reply's text. */
   const replied = async (count) => {
     await page.waitForFunction((n) => document.querySelectorAll(".thread .reply").length >= n, count, { timeout: 15000 }).catch(() => {});
@@ -168,7 +161,7 @@ const partsOf = (message) =>
   check((await dropping(".thread")) === 0, "chat: the mark goes once they're dragged away");
   const cancelled = await drop(".thread .messages", [TS, DOT, BINARY]);
   check(cancelled.every(Boolean), "chat: a file drop is taken, so nothing else opens it", cancelled);
-  check(same(await chips(".thread", 2), ["total.ts", "dot.png"]), "chat: text and images are attached, other files not", await chips(".thread", 2));
+  check(same(await chips(".thread", 3), ["total.ts", "dot.png", "data.bin"]), "chat: text, images and binary files are all attached in order", await chips(".thread", 3));
   // An image is a card of itself alone, nothing of its name or where it's from; a text file's card, its name over Local file
   // here: made in the page, as one dragged from a page is, it wasn't on disk, so where it came from isn't known
   // (attachments.js checks files that were).
@@ -176,37 +169,41 @@ const partsOf = (message) =>
     els.map((el) => ({ name: el.dataset.name, image: el.classList.contains("image"), words: el.innerText.trim(), src: el.querySelector("img")?.getAttribute("src").slice(0, 22) ?? null, height: Math.round(el.getBoundingClientRect().height) })),
   );
   check(
-    same(cards, [{ name: "total.ts", image: false, words: "total.ts\nLocal file", src: null, height: 56 }, { name: "dot.png", image: true, words: "", src: "data:image/png;base64,", height: 56 }]),
-    "chat: an attached image is a card of itself alone; a text file's card has its name over Local file (on no disk), both 56 tall",
+    same(cards, [
+      { name: "total.ts", image: false, words: "total.ts\nLocal file", src: null, height: 56 },
+      { name: "dot.png", image: true, words: "", src: "data:image/png;base64,", height: 56 },
+      { name: "data.bin", image: false, words: "data.bin\nLocal file", src: null, height: 56 },
+    ]),
+    "chat: an image shows itself alone, other files show their names over Local file, all 56 tall",
     cards,
   );
-  check(same(await errorText(1), [TURNED_AWAY]), "chat: a popup says what can be attached", await errorText(1));
+  check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "chat: a mixed drop with a binary file shows no error");
   check((await dropping(".thread")) === 0, "chat: the mark goes after the drop");
   await shot("chat-attached");
   await page.locator('.thread .composer-files .file-card[data-name="dot.png"]').hover();
   await page.locator('.thread .composer-files .file-card[data-name="dot.png"] .file-card-remove').click();
-  check(same(await chips(".thread", 1), ["total.ts"]), "chat: × takes a file off", await chips(".thread", 1));
+  check(same(await chips(".thread", 2), ["total.ts", "data.bin"]), "chat: × takes a file off", await chips(".thread", 2));
   await drop(".thread .composer", [DOT]);
-  check(same(await chips(".thread", 2), ["total.ts", "dot.png"]), "chat: dropping on the reply box itself attaches too", await chips(".thread", 2));
-  check(same(await errorText(0), []), "chat: a drop that's all attached clears it: the popup goes", await errorText(0));
+  check(same(await chips(".thread", 3), ["total.ts", "data.bin", "dot.png"]), "chat: dropping on the reply box itself attaches too", await chips(".thread", 3));
 
   await page.locator(".thread .composer textarea").fill("look at these");
   await page.locator(".thread .composer textarea").press("Enter");
   const second = await replied(2);
   check(same(await chips(".thread", 0), []), "chat: sending takes the files off the reply box");
   const sentChips = await page.locator(".thread .message .message-attachments").last().locator(".file-card").evaluateAll((cards) => cards.map((c) => c.dataset.name));
-  check(same(sentChips, ["total.ts", "dot.png"]), "chat: the message shows its files", sentChips);
+  check(same(sentChips, ["total.ts", "data.bin", "dot.png"]), "chat: the message shows its files", sentChips);
   check((await page.locator(".thread .message .message-attachments").last().locator(".file-card.image img").count()) === 1, "chat: and the sent image shows as itself");
   check(second.includes("export const total = 42;"), "chat: the model gets the .ts file as text", second.slice(0, 400));
   let thread = savedThreads().find((t) => t.id === created?.id);
   let message = thread?.messages.findLast((m) => m.role === "user");
   check(
-    !!message && /^(?:\[text \d+\] )?look at these$/.test(message.text) && same(partsOf(message), ["file text/plain total.ts", "file image/png dot.png", `text ${message.text}`]),
+    !!message && /^(?:\[text \d+\] )?look at these$/.test(message.text) && same(partsOf(message), ["file text/plain total.ts", "file application/octet-stream data.bin", "file image/png dot.png", `text ${message.text}`]),
     "chat: it's saved with its files, then its text",
     message && { text: message.text, parts: partsOf(message) },
   );
   check(!!message && decoded(message.parts[0].url) === TS.text, "chat: the .ts file is saved whole");
-  check(!!message && message.parts[1].url === `data:image/png;base64,${PNG}`, "chat: the image is saved as it is");
+  check(message?.parts?.[1]?.url === `data:${BINARY.type};base64,${Buffer.from(BINARY.bytes).toString("base64")}`, "chat: the binary file is saved byte for byte");
+  check(message?.parts?.[2]?.url === `data:image/png;base64,${PNG}`, "chat: the image is saved as it is");
   await shot("chat-sent");
 
   // Clicking an attachment opens it in the Files tab beside the chat, read-only.
@@ -242,6 +239,9 @@ const partsOf = (message) =>
   await editor.waitFor({ timeout: 5000 });
   check(same(await fileTabs(), ["total.ts *"]), "chat: clicking one again shows its tab", await fileTabs());
   await shot("attachment-open");
+  await sent.locator('.file-card[data-name="data.bin"] .file-card-open').click();
+  await page.locator(".side").getByText("Binary file", { exact: true }).waitFor();
+  check((await fileTabs()).includes("data.bin *"), "chat: a binary attachment opens in its own tab without showing its bytes as text", await fileTabs());
 
   // A file alone can be sent.
   await drop(".thread .messages", [NOTES]);

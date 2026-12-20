@@ -40,7 +40,7 @@ function Requests({ team }: { team: BillingTeam }) {
   const approve = async (person: BillingTeam["requests"][number]) => {
     const yes = await confirm({
       title: `Add ${person.name} to ${team.name}?`,
-      description: `This will increase your bill from ${monthlyTeamPrice(team.seats)} to ${monthlyTeamPrice(team.seats + 1)}/mo.`,
+      description: `This will increase your bill from ${monthlyTeamPrice(team.seats)}/mo to ${monthlyTeamPrice(team.seats + 1)}/mo.`,
       action: "Approve",
     });
     if (yes) review.mutate({ action: "approve", userId: person.userId, seats: team.seats });

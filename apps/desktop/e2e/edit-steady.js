@@ -1,6 +1,6 @@
-// Editing a message moves nothing (docs/design.md, Editing a message): its pencil clicked, the message is its edit box in
-// place, its files, its name and its words just where they were in it, the box as big as the bubble was and where it was.
-// Send and Cancel take the place of Copy and Edit below it. In Spec view the status remains beside the bubble.
+// Editing a message keeps its row height (docs/design.md, Editing a message): the message becomes its edit box in
+// place, its files, its name and its words just where they were in it. The bubble extends into the space used by Copy
+// and Edit and widens only if needed for Cancel and Send. In Spec view the status remains beside the bubble.
 // The box grows with the draft up to its usual limit, then wraps, and never shrinks below its original width;
 // Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first message (its name over two lines), a
 // one-line message, one with two files, one of three lines with a file, and a long one over two lines (its words wrapped just
@@ -125,31 +125,34 @@ const CASES = [
         const row = holder.querySelector(".message-row").getBoundingClientRect();
         const next = holder.nextElementSibling?.getBoundingClientRect();
         const mark = holder.querySelector(".spec-mark");
+        const status = mark?.getBoundingClientRect();
+        const buttons = [...box.querySelectorAll(".message-edit-buttons button")];
         return {
           editing,
           limit: r(column * 0.85),
           box: { top: r(b.top - base), height: r(b.height), left: r(b.left - side), right: r(b.right - side), width: r(b.width) },
           title: inBox(box.querySelector(".message-title")),
           // Where its words start: under its name, if it has one (inside its words' block when shown, over the field when edited).
-          words: ((title, text) => ({ top: r((title ? title.getBoundingClientRect().bottom : text.getBoundingClientRect().top) - b.top), left: r(text.getBoundingClientRect().left - b.left), under: r(b.bottom - text.getBoundingClientRect().bottom) }))(box.querySelector(".message-title"), box.querySelector(editing ? "textarea" : ".message-text")),
+          words: ((title, text) => ({ top: r((title ? title.getBoundingClientRect().bottom : text.getBoundingClientRect().top) - b.top), left: r(text.getBoundingClientRect().left - b.left), under: r(row.bottom - text.getBoundingClientRect().bottom) }))(box.querySelector(".message-title"), box.querySelector(editing ? "textarea" : ".message-text")),
           files: inBox(files),
           cards: files ? [...files.querySelectorAll(".file-card")].map((c) => ({ ...inBox(c), height: r(c.getBoundingClientRect().height) })) : [],
           below: r(row.bottom - b.bottom),
           next: next ? r(next.top - base) : null,
-          buttons: [...holder.querySelectorAll(".message-edit-buttons button")].map((x) => x.textContent),
-          // Where they are: from the box's left, and their end from its right (a box narrower than them: they end at its right).
-          buttonsAt: holder.querySelector(".message-edit-buttons") && r(holder.querySelector(".message-edit-buttons").getBoundingClientRect().left - b.left),
-          buttonsEnd: holder.querySelector(".message-edit-buttons") && r(holder.querySelector(".message-edit-buttons").getBoundingClientRect().right - b.right),
+          buttons: buttons.map((x) => x.textContent),
+          buttonsAt: buttons.length && r(b.right - buttons.at(-1).getBoundingClientRect().right),
+          controls: buttons.length && r(buttons.at(-1).getBoundingClientRect().right - buttons[0].getBoundingClientRect().left + 28),
           others: holder.querySelectorAll(".message-edit, .message-copy").length,
           state: mark ? getComputedStyle(mark).visibility : null,
+          statusY: status && r(status.top + status.height / 2 - b.top),
         };
       },
       { words, spec },
     );
-  /** As it was, but for what's in its row (its buttons, its state): its box just where it was, as big, what's in it and under it too. */
+  /** Compare the full row, including the space below the bubble that the editor takes over. */
   const steady = (a, b) => {
-    const keep = (m) => ({ ...m, editing: undefined, buttons: undefined, buttonsAt: undefined, buttonsEnd: undefined, others: undefined, state: undefined });
-    return same(keep(a), keep(b));
+    const keep = ({ box, below, words, title, files, cards, next, statusY }) =>
+      ({ top: box.top, right: box.right, height: box.height + below, words, title, files, cards, next, statusY });
+    return a.below === 28 && b.below === 0 && Math.abs(b.box.width - Math.max(a.box.width, b.controls)) <= 0.5 && same(keep(a), keep(b));
   };
   const lineHeight = (words, spec) =>
     page.evaluate(
@@ -189,14 +192,13 @@ const CASES = [
       const editing = await measure(c.words, spec);
       check(
         !!editing && editing.editing && steady(before, editing),
-        `${what}: edited, nothing moves: its files, ${c.title && !spec ? "its name, " : ""}its words just where they were in it, the box as big as the bubble was and where it was (at the column's right), the row under it as tall, what's under it where it was`,
+        `${what}: editing keeps the content, row height and following messages in place`,
         { before, editing },
       );
       check(
-        // A bubble as wide as its words (the user's call, Dec 19) can be narrower than them: then they end at its right edge.
-        !!editing && same(editing.buttons, ["Send", "Cancel"]) && (editing.buttonsAt === 0 || (editing.buttonsAt < 0 && editing.buttonsEnd === 0)) && editing.others === 0 && editing.state === (spec ? "visible" : null),
-        `${what}: in its row, Send and Cancel alone at its left (a bubble narrower than them, ending at its right), the main one first (no pencil, no Copy${spec ? ", its state beside the bubble" : ""})`,
-        editing && { buttons: editing.buttons, at: editing.buttonsAt, end: editing.buttonsEnd, others: editing.others, state: editing.state },
+        !!editing && same(editing.buttons, ["Cancel", "Send"]) && editing.buttonsAt === 14 && editing.others === 0 && editing.state === (spec ? "visible" : null),
+        `${what}: Cancel and Send inside the bubble at the right, with Copy and Edit hidden`,
+        editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others, state: editing.state },
       );
       const field = page.locator(".thread .messages:not([hidden]) .message.editing textarea");
       if (c.words === "One line") {
@@ -204,7 +206,7 @@ const CASES = [
         await field.fill(original + " with several more words");
         const wider = await measure(c.words, spec);
         check(
-          !!wider && wider.box.width > before.box.width && wider.box.width < wider.limit && wider.box.height === before.box.height && wider.box.right === before.box.right,
+          !!wider && wider.box.width > before.box.width && wider.box.width < wider.limit && wider.box.height === editing.box.height && wider.box.right === before.box.right,
           `${what}: a longer line grows to the left before it wraps`,
           { before: before.box, wider: wider?.box },
         );
@@ -234,8 +236,8 @@ const CASES = [
       await field.fill(c.words);
       const shorter = await measure(c.words, spec);
       check(
-        !!shorter && shorter.box.width === before.box.width && shorter.box.right === before.box.right,
-        `${what}: a shorter draft returns to the original width`,
+        !!shorter && shorter.box.width === editing.box.width && shorter.box.right === before.box.right,
+        `${what}: a shorter draft returns to the initial edit width`,
         { before: before.box, shorter: shorter?.box },
       );
       // Left by Escape or by Cancel, in turn.

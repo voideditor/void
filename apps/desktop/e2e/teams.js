@@ -197,6 +197,20 @@ const mutedNow = (page) => page.evaluate(() => {
   const copiedColor = { check: await dialog.locator(".copy-field .icon-button").evaluate((el) => getComputedStyle(el).color), muted: await mutedNow(page) };
   check(copiedColor.check === copiedColor.muted, "its Copied check in --muted, its icon's own color (not green)", copiedColor);
 
+  const checkAccessPrompt = async (row, action, title, description) => {
+    await settingsAction(page, row, action);
+    const alert = page.getByRole("alertdialog");
+    await alert.waitFor();
+    const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
+    check(same(prompt, [title, description]), `${action} explains whose access will end`, prompt);
+    await alert.getByRole("button", { name: "Cancel" }).click();
+    await alert.waitFor({ state: "detached" });
+  };
+  const originalLink = await field.inputValue();
+  await checkAccessPrompt(dialog.locator(".setting:has(.copy-field)"), "Reset link", "Reset the invite link?", "The current link will stop working.");
+  await checkAccessPrompt(dialog.locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
+  check(await dialog.isVisible() && (await field.inputValue()) === originalLink && await dialog.locator(".share-member", { hasText: "Sam Rivera" }).isVisible(), "Cancel returns to Invite people with the link and member unchanged");
+
   // ---- New team: a link at the buttons' left, on Done's line; it shows Settings › Team, its button in the middle, lit
   at = await page.evaluate(boxes, { dialog: ".alert.invite", link: ".alert.invite .alert-aside", done: ".alert.invite .alert-buttons .button.primary", title: ".alert.invite .alert-title" });
   const linkText = await dialog.locator(".alert-aside").textContent();
@@ -255,15 +269,6 @@ const mutedNow = (page) => page.evaluate(() => {
     "Members can invite others, copy the invitation link and leave the team",
     joined,
   );
-  const checkAccessPrompt = async (row, action, title, description) => {
-    await settingsAction(page, row, action);
-    const alert = page.getByRole("alertdialog");
-    await alert.waitFor();
-    const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
-    check(same(prompt, [title, description]), `${action} explains whose access will end`, prompt);
-    await alert.getByRole("button", { name: "Cancel" }).click();
-    await alert.waitFor({ state: "detached" });
-  };
   await checkAccessPrompt(team(ACME).locator(".share-member", { hasText: "Sam Rivera" }), "Remove member", "Remove Sam Rivera?", "Sam Rivera will lose access to Acme. Are you sure you want to continue?");
   await checkAccessPrompt(team(SIDE).locator(".share-add"), "Leave team", "Leave Side project?", "You’ll lose access to Side project. Are you sure you want to continue?");
   // Add a member, its + where the avatars start, a row of its own under the last member (40 tall, its button in its middle);
@@ -300,11 +305,32 @@ const mutedNow = (page) => page.evaluate(() => {
   const local = await projectLinks(ACME).allTextContents();
   const shared = await projectLinks(SIDE).allTextContents();
   check(same(local.sort(), ["No project", "demo"]) && same(shared, ["No project", "tool"]), "Projects appear under their own team, No project under each (Andrew's, 0.2.46)", { local, shared });
+  check((await tool.locator("svg.lucide-settings").count()) === 1, "A gear identifies the project settings link");
+  const toolRow = tool.locator("..");
+  const noProject = projectLinks(SIDE).filter({ hasText: /^No project$/ });
+  await toolRow.hover();
+  const more = toolRow.getByRole("button", { name: "More", exact: true });
+  const [row, link, dots, arrow, plainArrow] = await Promise.all(
+    [toolRow, tool, more, tool.locator("svg").last(), noProject.locator("svg").last()].map((el) => el.boundingBox()),
+  );
+  const gap = arrow.x - (dots.x + dots.width);
+  await more.click();
+  const menu = page.getByRole("menuitem", { name: "Delete project", exact: true });
+  await menu.waitFor();
+  const opens = await menu.isVisible();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  check(
+    near(link.x, row.x) && near(link.width, row.width) && near(arrow.x, plainArrow.x) && gap >= 0 && gap < dots.width &&
+      near(dots.y + dots.height / 2, arrow.y + arrow.height / 2) && opens && !(await projectPage.isVisible()),
+    "More sits inside the full-width link just before the aligned chevron and opens its menu without navigating",
+    { row, link, dots, arrow, plainArrow, opens },
+  );
   await tool.click();
   await projectPage.waitFor();
-  // Delete project at the end of its own settings, not in Team's list (the user's call, Dec 20).
-  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && (await projectPage.locator('[data-section="delete"]').getByRole("button", { name: "Delete…", exact: true }).count()) === 1 && !(await page.locator(".page.settings .team-project-row").getByRole("button", { name: "Delete project" }).count()),
-    "A member can open project settings from the team's list, Delete project at their end, none in Team's list");
+  // Delete project is also at the end of its own settings.
+  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && (await projectPage.locator('[data-section="delete"]').getByRole("button", { name: "Delete…", exact: true }).count()) === 1,
+    "A member can open project settings from the team's list, Delete project at their end");
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
   await currentList(SIDE).waitFor();
@@ -407,7 +433,7 @@ const mutedNow = (page) => page.evaluate(() => {
     renamable: await teamName(SIDE).locator(".setting-field").count(),
   };
   check(
-    same(after, { asked: ["Delete Acme?", "Deletes everything in it, for everyone. Can’t be undone."], gone: true, listed: [SIDE], shown: "Side project", lastRow: ["Add a member"], renamable: 1 }),
+    same(after, { asked: ["Delete Acme?", "This will delete everything in the team, and can't be undone. Are you sure?"], gone: true, listed: [SIDE], shown: "Side project", lastRow: ["Add a member"], renamable: 1 }),
     "asked first; then gone for everyone, the other team shown; the account's only team, though it owns it, has no Delete",
     after,
   );

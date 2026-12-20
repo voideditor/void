@@ -196,7 +196,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     const expected = [
       ["Name", teamScope], ["Folder", localScope],
       ["Automatic memories", localScope], ["Memory model", localScope], ["Memories", teamScope],
-      ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
+      ["Commit", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
       ["Merge PR", teamScope], ["Merge into", localScope],
     ];
     check(same(scopes.map(({ label, scope }) => [label, scope]), expected) && !(await gitRows.getByRole("radiogroup").count()),
@@ -224,10 +224,13 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check((await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
+  check((await option("Commit").textContent()) === "Ask first" && (await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
     shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Use pull requests before GitHub is connected");
   check(!(await gitRows.locator(".setting-about").count()), "Owners with a repository see no read-only help");
   await shot("team-owner");
+  await pick("Commit", "Commit without asking");
+  check(await within(() => shared(acmeBoth).commit === "allow") && (await option("Push").textContent()) === "Ask first",
+    "An owner enables automatic commits while Push still asks first", shared(acmeBoth));
   await pick("Push", "Push without asking");
   check(await within(() => shared(acmeBoth).push === "allow"), "An owner edits the team's Push instruction", shared(acmeBoth));
   await pick("Pull requests", "Push only");
@@ -257,7 +260,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await openBoth();
   const readonly = gitRows.locator(".git-readonly");
   check(
-    same(await readonly.allTextContents(), ["Make commits", "Ask first", "Use pull requests", "Create without asking", "Ask first"]) &&
+    same(await readonly.allTextContents(), ["Ask first", "Ask first", "Use pull requests", "Create without asking", "Ask first"]) &&
       (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
     "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
   );
@@ -452,7 +455,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["demo", "both", "scratch"]), "Acme's: in its order as it was, both by Acme's name for it", await names());
   const back = await shownProject();
   check(
-    back.gitScope?.projectId === acmeBoth && back.gitPermissions.push === "allow" && !back.gitPermissions.prs && back.gitPermissions.merge === "ask" && back.mergeInto === "release",
+    back.gitScope?.projectId === acmeBoth && back.gitPermissions.commit === "allow" && back.gitPermissions.push === "allow" && !back.gitPermissions.prs && back.gitPermissions.merge === "ask" && back.mergeInto === "release",
     "The same checkout uses Acme's own instructions again and keeps its local branch",
     back,
   );

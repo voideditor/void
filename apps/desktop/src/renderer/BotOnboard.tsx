@@ -235,7 +235,7 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
     return (
       <>
         <Tile mark="bot" size="badge" />
-        <Dialog.Title className="onboard-title">Bots review changes before they reach main</Dialog.Title>
+        <Dialog.Title className="onboard-title">Bots review changes before the code is merged</Dialog.Title>
       </>
     );
   if (page === 1)

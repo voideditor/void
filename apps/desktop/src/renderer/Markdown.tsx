@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AppWindow, Check, ChevronRight, Copy, Play } from "lucide-react";
+import { AppWindow, Check, Copy, Play } from "lucide-react";
 import { cloneElement, createContext, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -10,6 +10,7 @@ import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
 import { tabNameOf } from "./shell";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
 
@@ -132,11 +133,17 @@ function useTabName(chat: string): string | null {
 /** A link to a chat (docs/design.md, Link): an agent's named as its tab is (Agent 1…), any other's by its words; clicked, it opens. */
 function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
   const tab = useTabName(chat);
-  return (
-    <button type="button" className="chat-link link" onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-      {tab ?? children}
+  return <ChatButton chat={chat}>{tab ?? children}</ChatButton>;
+}
+
+/** A link in a reply or a message between sessions. */
+export function ChatButton({ chat, children, cut = false }: { chat: string; children: ReactNode; cut?: boolean }) {
+  const button = (
+    <button type="button" className={clsx("chat-link link", cut && "label")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
+      {children}
     </button>
   );
+  return cut ? <Tip label={children} cut>{button}</Tip> : button;
 }
 
 /** The chat a reply's in (ThreadView): a preview's link there that's its own shows only the preview. */
@@ -159,7 +166,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
       {agent !== undefined && (
         <>
           {agent}
-          <ChevronRight size={12} className="preview-link-sep" />
+          <CrumbSeparator />
         </>
       )}
       <AppWindow size={12} />

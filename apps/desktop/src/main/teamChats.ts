@@ -93,10 +93,11 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const KINDS = { manager: "task", agent: "agent" } as const satisfies Record<string, ChatKind>;
 const CLOUD_KINDS = ["manager", "agent"] as const;
-function partsOf(row: { role: string; is_app: boolean; parts: unknown; sender_id: string | null }, mode: ChatMode | null) {
+type DisplayRow = { role: string; is_app: boolean; parts: unknown; sender_id: string | null; via_chat?: boolean };
+function partsOf(row: DisplayRow, mode: ChatMode | null) {
   if (row.is_app) return [];
   const parts = trimmed(row.parts, row.role, mode ?? "chat");
-  if (row.role === "user" && !row.sender_id && fromApp(userCall(textOf(parts)))) return [];
+  if (row.role === "user" && !row.sender_id && !row.via_chat && fromApp(userCall(textOf(parts)))) return [];
   return parts;
 }
 const NO_CHAT = "No chat here or in your teams has that id: list_chats and search_chats give them.";
@@ -251,7 +252,7 @@ export async function teamChats(threadId: string, filters: ChatFilters, here: Re
   if (rows.length === 0) return { teams, chats: [] };
   const chats = ok(await client.from("task_chats").select("id, task_id, kind, ordinal, title, mode").in("task_id", rows.map((r) => r.id)).in("kind", kinds).order("ordinal"));
   const firsts = chats.filter((c) => c.kind === "manager").map((c) => c.id);
-  const opening = firsts.length === 0 ? [] : ok(await client.from("messages").select("chat_id, parts, role, is_app, sender_id").in("chat_id", firsts).eq("seq", 0));
+  const opening = firsts.length === 0 ? [] : ok(await client.from("messages").select("*").in("chat_id", firsts).eq("seq", 0));
   const asked = new Map(opening.map((m) => {
     const mode = chats.find((c) => c.id === m.chat_id)?.mode ?? syncedChatMode(Array.isArray(m.parts) ? m.parts[0] : null);
     const text = m.role === "user" ? textOf(partsOf(m, mode ?? null)) : "";
@@ -293,11 +294,14 @@ async function modeOfChat(client: Cloud, chat: { mode: ChatMode | null; id: stri
 }
 
 /** A message from the cloud, as the app has one: its words are its text parts. */
-function messageOf(row: { id: string; role: string; is_app: boolean; parts: unknown; sender_id: string | null; created_at?: string }, mode: ChatMode | null): Message | null {
+function messageOf(row: DisplayRow & { id: string; created_at: string }, mode: ChatMode | null): Message | null {
   const parts = partsOf(row, mode);
   const text = textOf(parts);
   if (!text.trim()) return null;
-  return { id: row.id, role: row.role === "user" ? "user" : "assistant", text, parts, createdAt: row.created_at ? Date.parse(row.created_at) : 0 };
+  return {
+    id: row.id, role: row.role === "user" ? "user" : "assistant", text, parts, createdAt: Date.parse(row.created_at),
+    ...(row.role === "user" && row.via_chat && { viaChat: true }),
+  };
 }
 
 /** Each human turn can be from a different teammate. The task's creator does not identify a legacy message's author. */
@@ -318,7 +322,7 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   if (kinds.length === 0) return [];
   const query = scope.s.client
     .from("messages")
-    .select(`id, chat_id, role, parts, sender_id, is_app, created_at, task_chats!inner(task_id, kind, title, mode, tasks!inner(${TASK}))`)
+    .select(`*, task_chats!inner(task_id, kind, title, mode, tasks!inner(${TASK}))`)
     .textSearch("parts", words, { type: "websearch", config: "english" })
     .in("task_chats.tasks.org_id", [...scope.teams.keys()])
     .is("task_chats.tasks.deleted_at", null)
@@ -341,6 +345,25 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   return [...hits.values()];
 }
 
+/** Resolve a send from the live, readable chat, never from a cached board row or a displayed name. The server
+ * checks these same IDs and both memberships while inserting, in case anything changed during approval. */
+export async function teamRecipient(s: Session, id: string) {
+  if (!UUID.test(id)) throw new Error(NO_CHAT);
+  const chat = ok(await s.client.from("task_chats")
+    .select("id, title, conversation_id, tasks!inner(org_id, creator_id, device_id, title, status, projects!inner(removed_at))")
+    .eq("id", id).is("tasks.deleted_at", null).is("tasks.projects.removed_at", null).maybeSingle());
+  if (!chat) throw new Error(NO_CHAT);
+  const task = chat.tasks;
+  if (!task.device_id || task.device_id === s.device || task.status === "unassigned") throw new Error("This chat can’t receive remote messages.");
+  const members = ok(await s.client.rpc("org_members_of", { org: task.org_id }));
+  const owner = members.find((m) => m.user_id === task.creator_id);
+  if (!owner || !members.some((m) => m.user_id === s.me.id)) throw new Error(NO_CHAT);
+  return {
+    id: chat.id, title: chat.title || task.title || "Untitled", by: owner.display_name || owner.github_login || "Teammate",
+    route: { expected_owner: owner.user_id, expected_device: task.device_id, expected_conversation: chat.conversation_id ?? chat.id },
+  };
+}
+
 /**
  * One of the team's chats, by its id: its newest `limit` messages, before `before` (else through `through`, the one a
  * search found), oldest of them first, with only their visible words; a reply still being written, so marked.
@@ -355,7 +378,7 @@ export async function readTeamChat(threadId: string, chatId: string, { limit, be
   if (!chat || !task) throw new Error(NO_CHAT);
   const mode = await modeOfChat(client, chat);
   const cursor = before ?? through;
-  let messages = client.from("messages").select("id, role, parts, sender_id, is_app, done, seq").eq("chat_id", chatId);
+  let messages = client.from("messages").select("*").eq("chat_id", chatId);
   if (cursor !== undefined) {
     const at = ok(await client.from("messages").select("seq").eq("chat_id", chatId).eq("id", cursor).maybeSingle());
     if (!at) throw new Error(`That chat has no message ${cursor}: pass the earlier read_chat gave, or a hit's through from search_chats.`);

@@ -16,7 +16,7 @@ import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
-import { closedSide, closeSide, isLoneNewTab, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, type Panes, type Side } from "./sideTabs";
+import { closedSide, closeSide, noPanes, openChat, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes, type Side } from "./sideTabs";
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
@@ -384,14 +384,13 @@ function sideColumn(s: ShellState) {
       // Changed where it's shown, it's no longer changed off screen alone.
       const { offScreen: _, ...onScreen } = first;
       const was = shown ? onScreen : first;
-      const next = { ...was, open: open ?? was.open, panes: change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))) };
+      const next = withPanes(was, change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))), open);
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
   const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(change, key, true);
   const hideSide = () => updatePanes((p) => p, s.sideKey, false);
   const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
   const closeSideTab = (key: string) => {
-    if (isLoneNewTab(s.panes, key)) return hideSide();
     const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
     // A side chat's closed as a chat is: Settings › Closed chats has it.
@@ -435,6 +434,8 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   /** A project's board (none: All projects), its box making `kind`, focused, folded or out as it was (the user's call, Dec 17). */
   const newTaskIn = (projectId: string | undefined, kind: Kind = "run") => {
     askBox(kind, projectId);
+    // Keep the current board's worktree and attachments when focusing its own composer.
+    if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(projectTarget(projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());

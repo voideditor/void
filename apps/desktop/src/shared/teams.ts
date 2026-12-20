@@ -68,6 +68,7 @@ export interface ProjectMemory {
   sourceTaskId: string | null;
 }
 
+export type MessageDirection = "outgoing" | "incoming";
 export type TeammateMessages = "ask" | "immediate";
 
 /** The owner sees these before they enter the chat or reach any model. */
@@ -78,12 +79,15 @@ export interface TeammateRequest {
   teamId: string;
   senderName: string;
   text: string;
+  /** Sent by another chat on the sender’s behalf. The source chat stays private. */
+  viaChat?: true;
 }
 
 export type OutgoingMessage = {
   id: string;
   text: string;
   senderName?: string;
+  viaChat?: true;
   status: "pending" | "accepted" | "declined" | "delivered";
 };
 

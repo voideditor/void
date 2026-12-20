@@ -6,6 +6,7 @@ import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
+import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
@@ -38,6 +39,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
+  openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
@@ -92,7 +94,10 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
     case "recurring": {
       const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, ...task.schedule, ...made });
       queryClient.setQueryData(stateKey, next);
-      if (threadId && !stay) s.openThread(threadId);
+      if (threadId) {
+        openProject(target.projectId);
+        if (!stay) s.openThread(threadId);
+      }
     }
   }
 }

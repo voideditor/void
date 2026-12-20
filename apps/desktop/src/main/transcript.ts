@@ -35,18 +35,26 @@ function callLine(part: Part, resultChars: number): string | null {
   return `[${call.name} ${oneLine(call.input, INPUT_CHARS)}]${done}`;
 }
 
+function userLine(message: Message, user: string): string {
+  // Another chat’s words are literal, even if they begin with [agent report] or [terminal].
+  if (message.viaChat) {
+    const person = oneLine(message.sender?.name ?? user, 120);
+    const from = message.viaChat === true ? "" : ` in ${JSON.stringify(message.viaChat.title)}`;
+    return `${person} via agent${from}: ${message.text}`;
+  }
+  // An agent's report (a branch's agent's to its Main agent, a subagent's to its chat), a command's output: the app's, as
+  // it says, not the user's.
+  if (fromApp(userCall(message.text))) return message.text;
+  const person = message.inboxId ? oneLine(message.sender?.name ?? "Teammate", 120) : user;
+  return `${message.app ? "Void" : person}: ${message.text}`;
+}
+
 /**
  * A message's lines: the user's words (`user`, who they are: "User", or a teammate by name); or the agent's words and each of
  * its tool calls on a line of its own, in turn (results cut to `resultChars`); `going`, a reply still being written.
  */
 export function linesOf(message: Message, { user = "User", resultChars = RESULT_CHARS, going = false } = {}): string[] {
-  // An agent's report (a branch's agent's to its Main agent, a subagent's to its chat), a command's output: the app's, as
-  // it says, not the user's.
-  if (message.role === "user" && fromApp(userCall(message.text))) return [message.text];
-  if (message.role === "user") {
-    const person = message.inboxId ? oneLine(message.sender?.name ?? "Teammate", 120) : user;
-    return [`${message.app ? "Void" : person}: ${message.text}`];
-  }
+  if (message.role === "user") return [userLine(message, user)];
   if (!message.parts) return [`Assistant: ${message.text}`];
   const lines = message.parts.flatMap((part) => {
     if (part.type === "text") return part.text.trim() ? [`Assistant: ${part.text}`] : [];

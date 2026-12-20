@@ -1,7 +1,7 @@
 // Alignment to the pixel, in light and dark. In the sidebar's rows (Plugins, the projects, the No project row, New
 // project, Settings) icons sit on the middle of their name's lowercase letters, every name at one edge and every icon (a
 // project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update button over New
-// project and Settings is on their ⋯' column, at their right, in a row's height. On the Kanban's task rows, a table's,
+// project and Settings is on the projects' + column, at their right, in a row's height. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
 // edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their state's icons under its name and
@@ -139,6 +139,8 @@ write(
   ]),
 );
 write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-notes"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [API]: TASK, [UI]: TASK } }));
+// The task used to check inline renaming belongs to the signed-in account.
+write(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-ada", email: "ada@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 let n = 0;
 /** A chat, Ada's (its task's row's avatar): waiting on the user (its last reply says so), closed, or its last reply finished (as its agent ended it). */
 const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility } = {}) => {
@@ -286,7 +288,7 @@ function sidebarRows() {
 }
 
 /**
- * A row's last button (its ⋯, Projects' +) as far in from the row's end as from its background's top and bottom (docs/
+ * A row's last button (+) as far in from the row's end as from its background's top and bottom (docs/
  * design.md, Hover buttons): its background 1 in from the row's top and bottom, the sidebar's and the board's.
  */
 function endInsets(what, row, button) {
@@ -567,7 +569,7 @@ function checkSidebar(theme, { rows, head, heading, update }) {
   ];
   check(
     rows.some((r) => r.buttons.length > 0) && ends.length === 0,
-    at("a row's ⋯, and Projects' +, as far in from its end as from its background's top and bottom"),
+    at("the + on each project and on Projects is as far in from its end as from its background's top and bottom"),
     ends,
   );
   // Columns: New's and Settings' names at one edge, their icons' middles at another; the projects' names (no letter
@@ -583,17 +585,16 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     at("New's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),
     columns,
   );
-  // The update button, over the sidebar's bottom row (Settings), at its right: on the rows' ⋯' column (the projects'), in the
-  // middle of a line a row's height, right over Settings.
+  // The update button sits directly over Settings, in the same column as the projects' +.
   const first = rows.find((r) => r.where === "bottom");
-  const more = rows.flatMap((r) => r.buttons.filter((b) => b.label === "More"));
-  const off = update && more.length > 0
+  const plus = projects.flatMap((r) => r.buttons.filter((b) => b.label === "New session"));
+  const off = update && plus.length > 0
     ? [
         ...(first.name === "Settings" ? [] : [`the first row under it: ${first.name}`]),
         ...offPixels([["the update button", update.box], ["its icon", update.svg]]),
         ...offBy(
           [
-            ...more.map((b) => ["its middle − a row's ⋯'s, across", update.box.cx, b.box.cx]),
+            ...plus.map((b) => ["its middle − a row's +, across", update.box.cx, b.box.cx]),
             ["its icon's middle − its middle, across", update.svg.cx, update.box.cx],
             ["its icon's middle − its middle", update.svg.cy, update.box.cy],
             ["its middle − its line's", update.box.cy, update.top + first.row.h / 2],
@@ -602,8 +603,8 @@ function checkSidebar(theme, { rows, head, heading, update }) {
           0.01,
         ),
       ]
-    : [update ? "no row's ⋯" : "no update button"];
-  check(off.length === 0, at("the update button, over Settings at its right, is on the rows' ⋯' column, in the middle of a line a row's height, on whole pixels"), off);
+    : [update ? "no project's +" : "no update button"];
+  check(off.length === 0, at("the update button, over Settings at its right, lines up with the projects' + in the middle of a line a row's height, on whole pixels"), off);
 }
 
 /**
@@ -788,14 +789,8 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input text and options icon. */
-/**
- * The new chat's box, its + first (Claude's bar's): the other agents' chats over it and its Expander under it line up with the
- * +, not its words, a column of icons down the box's left (their logos' and its icon's middles on the +'s icon's, within 1);
- * the list's heading where its logos start; the words 6 after the +, as a chat's (its +'s room to them the same as to the box's
- * edge: the user's call, Dec 20).
- */
-function checkNewChat(theme, nc) {
+/** The compact composer starts with +. Its text moves to the left edge when expanded. */
+function checkNewChat(theme, nc, expanded) {
   const off = !nc
     ? ["no chats to go on with"]
     : !nc.plus || !nc.plusIcon
@@ -806,7 +801,9 @@ function checkNewChat(theme, nc) {
           ...offBy([
             ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
             ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
-            ["the input box's text − the +'s end + 6", nc.textLeft, nc.plus.r + 6],
+            expanded
+              ? ["input text − logos' left", nc.textLeft, nc.items[0].icon.x]
+              : ["gap after the attachment button − 6px", nc.textLeft - nc.plus.r, 6],
           ]),
           ...offBy(
             [
@@ -816,7 +813,7 @@ function checkNewChat(theme, nc) {
             1,
           ),
         ];
-  check(off.length === 0, `${theme}: the new chat's other agents' chats and its arrows line up with its box's + (a column of icons down its left), logos on their words; its words 6 after the +`, off);
+  check(off.length === 0, `${theme}: Continue in Void and the ${expanded ? "expanded" : "compact"} new session box align`, off);
 }
 
 /**
@@ -1079,7 +1076,13 @@ function checkSettings(theme, page, s) {
     await page.getByRole("option", { name: "task", exact: true }).click();
     await page.locator(".new-chat-agent").first().waitFor({ timeout: 15000 });
     await settled(".new-chat-agents, .new-chat .composer");
-    checkNewChat(theme, await page.evaluate(newChat));
+    checkNewChat(theme, await page.evaluate(newChat), false);
+    const expand = page.locator(".new-chat .composer-more");
+    await expand.click();
+    await page.locator(".new-chat .composer-box.opened").waitFor();
+    await settled(".new-chat-agents, .new-chat .composer");
+    checkNewChat(theme, await page.evaluate(newChat), true);
+    await expand.click();
     await show(T.plan);
 
     // ---- a confirmation: deleting a worktree, from its task's row on the Kanban, on whole pixels, its buttons' borders crisp

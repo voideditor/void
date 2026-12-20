@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
 const { openStatus, pickStatus } = require("./lib/rowButtons");
@@ -188,7 +189,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const GROUPS = { Bots: "bots", Repeats: "recurring", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Done: "done", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
-  // --busy (orange), one new to you --unread (blue), one at work the void's static on --faint.
+  // --busy (orange), one new to you --unread (blue), one at work the void's static on --running.
   const COLOR = {
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -199,7 +200,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
-    running: ["rgb(154, 148, 140)", "rgb(111, 106, 99)"],
+    running: ["rgb(154, 148, 140)", "rgb(188, 185, 179)"],
   };
   const names = Object.keys(GROUPS);
   // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
@@ -616,7 +617,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Commits", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into", "Delete project"]) &&
+    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Commit", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
       (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),
@@ -769,27 +770,14 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").hover();
   const crumb = await page.locator(".page-title .crumb").evaluate((el) => {
     const css = getComputedStyle(el);
-    const end = el.getBoundingClientRect().right - (css.backgroundClip === "padding-box" ? parseFloat(css.borderRightWidth) : 0);
-    // Its words' end: its project's name's, after its arrow.
-    const name = document.createRange();
-    name.selectNodeContents([...el.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE).at(-1));
-    const wordsEnd = name.getBoundingClientRect().right;
-    // The SVG box includes empty space. Measure to the round cap of the chevron's stroke.
-    const separator = el.nextElementSibling;
-    const path = separator.querySelector("path");
-    const stroke = parseFloat(getComputedStyle(path).strokeWidth) * path.getScreenCTM().a;
-    const { left, right } = path.getBoundingClientRect();
-    const titleStart = separator.nextElementSibling.getBoundingClientRect().left;
-    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor, words: left - stroke / 2 - wordsEnd, before: left - stroke / 2 - end, after: titleStart - right - stroke / 2 };
+    return { fontSize: css.fontSize, radius: css.borderTopLeftRadius, fill: css.backgroundColor };
   });
-  // The chevron's ink 14 from the words on each side, the crumb's hover box 4 from it (the user's call, Dec 19: "the breadcrumbs
-  // on top of the page have very large space": 24 had been left before it, the crumb's own 10 forgotten).
   check(
-    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)" &&
-      Math.abs(crumb.words - 14) < 0.1 && Math.abs(crumb.before - 4) < 0.1 && Math.abs(crumb.after - 14) < 0.1,
-    "20. The visible chevron is 14px from the words on each side (the project's and the title's), 4 from the project's rounded hover background",
+    crumb.fontSize === sizes.title.fontSize && crumb.radius !== "0px" && crumb.fill !== "rgba(0, 0, 0, 0)",
+    "20. The project name uses the title's font size and a rounded hover background",
     crumb,
   );
+  await checkCrumbSpacing(page.locator(".page-title > .crumb-sep"), "The session title", check);
   const inTask = await page.evaluate(() => {
     const marked = [...document.querySelectorAll(".tree .row.selected")];
     return {

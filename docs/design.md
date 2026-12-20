@@ -396,9 +396,11 @@ Back arrow (`ArrowLeft`, 16, `--muted`) occupies that slot, so the project name 
 share one button that returns to the board. When opened from All projects, the arrow and All projects share the
 first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
 inset 4px from the bar’s edges. Use `CrumbSeparator` in every breadcrumb, including pane headers, preview
-links and closed chat locations. Leave 14px on each side of the visible chevron, measured to the edge of
-the button’s hover background or the adjacent text or icon. Inside a single preview link, use a 12px chevron
-with 4px margins instead: 8px on each side of the visible stroke.
+links and closed chat locations. If either item has its own hover background, leave 14px on both sides
+of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
+a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
+both sides, as in a closed chat’s project › worktree or a single preview link. The preview’s 12px chevron
+has 4px margins to give that same gap.
 The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at

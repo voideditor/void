@@ -19,6 +19,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "align-sidebar");
 const DATA = path.join(WORK, "data");
@@ -189,6 +190,8 @@ const T = {
   ideas: thread("p-notes", null, "Ideas", { minutesAgo: 31 }),
   loose: thread(null, null, "A loose chat", { minutesAgo: 30, waiting: "Say which one" }),
 };
+// Closed chats from two projects show the project and worktree together for the demo chat.
+thread("p-notes", null, "Old notes", { archived: true });
 // Claude Code's sessions in the task's folder: in its Past chats, and suggested on its new chat page.
 const claudeSession = (cwd, title, minutes) => {
   const id = randomUUID();
@@ -1115,6 +1118,7 @@ function checkSettings(theme, page, s) {
     await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
+    await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 8);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
     // Open Project settings with S in the project's context menu.

@@ -261,6 +261,38 @@ const reviewers = () => {
   check(countsTip === 0, "pointed at, +3 −0 has no tooltip (it says what it is)", countsTip);
   check((await page.locator('.kanban button[aria-label="Start"], .kanban .task-step, .kanban .pr-step').count()) === 0, "no next step's Start, no next step's column anywhere");
 
+  // The same counts and history in the sidebar. Even an owned session keeps the last slot free for ⋯.
+  const arrow = page.locator('.tree .row-expand[aria-description="demo"]');
+  if ((await arrow.getAttribute("aria-expanded")) === "false") await arrow.click();
+  const session = page.locator('.project-tasks .row[data-title="Fix the totals"]');
+  const historyButton = session.getByRole("button", { name: "See history" });
+  await historyButton.locator(".pr-icon.open").waitFor();
+  await session.locator(".line-counts").waitFor();
+  const sideLayout = () => session.evaluate((r) => {
+    const box = (selector) => r.querySelector(selector).getBoundingClientRect();
+    const title = box(".row-main .label"), lines = box(".line-counts"), history = box(".row-pr"), more = box(".row-buttons");
+    return {
+      counts: r.querySelector(".line-counts").textContent,
+      positions: [title.right, lines.left, history.left, more.left],
+      ordered: title.right <= lines.left && lines.right <= history.left && history.right <= more.left,
+      menu: getComputedStyle(r.querySelector(".row-buttons")).visibility,
+    };
+  });
+  const resting = await sideLayout();
+  await historyButton.hover();
+  const pointed = await sideLayout();
+  check(
+    resting.counts === inPrWork.text && resting.ordered && resting.menu === "hidden" && same(pointed, { ...resting, menu: "visible" }),
+    "the sidebar keeps the title, changes and history in place to the left of ⋯ on hover",
+    { resting, pointed },
+  );
+  await historyButton.click();
+  await page.locator(".menu .menu-item").first().waitFor();
+  const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
+  check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pull requests without navigating away from the board", sideHistory);
+
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
   await page.locator(".menu .menu-item", { hasText: "#3" }).click();

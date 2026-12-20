@@ -313,7 +313,7 @@ const savedThreads = () => savedChats(DATA);
   const loginRow = taskRow("Add login");
 
   // A merge leaves the task's activity at Ready.
-  // Each heading has a caret, name and count. The sidebar's rows show no line counts or next steps.
+  // Each heading has a caret, name and count. Only sessions can have change counts or history in the sidebar.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
@@ -332,7 +332,7 @@ const savedThreads = () => savedChats(DATA);
     "the board's groups' headings: each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
     headings,
   );
-  check((await page.locator(".sidebar .tree :is(.line-counts, .pr-step)").count()) === 0, "the sidebar's project rows show no line counts or next steps (a board's rows do: board-steps.js)");
+  check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");
   await away();
   await shot("preview-sidebar.png", { x: 0, y: 40, width: 290, height: 470 });
 

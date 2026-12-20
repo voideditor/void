@@ -88,10 +88,8 @@ interface TaskRowProps {
   onRenamed: (title: string | null) => void;
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
-  /** One of its pull requests, opened beside its chat. */
-  onOpenPr: (url: string) => void;
-  /** Its Changes, beside its chat: what a push in its history pushed. */
-  onOpenChanges: () => void;
+  /** Its pushes and pull requests, if any. */
+  history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
 }
@@ -102,7 +100,7 @@ interface TaskRowProps {
  * Then its pull requests, priority, who made it and when it last changed. The ⋯ covers the time on hover, leaving Just me
  * visible. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, onOpenPr, onOpenChanges, lines }: TaskRowProps) {
+export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {
   const read = () => row.kind === "local" ? readChangesOf(row.chat.projectId, row.worktreePath) : readRemote(row.task);
   const line = (
     <div
@@ -140,9 +138,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
-      <span className="task-history">
-        <RowHistory row={row} onOpen={onOpenPr} onChanges={onOpenChanges} />
-      </span>
+      <span className="task-history">{history}</span>
       <RowPriority row={row} />
       <RowPerson person={row.person} />
       <RowTime at={row.at} />
@@ -188,7 +184,7 @@ const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <
  * name, "See history", for screen readers); a menu of its pushes ("Pushed", opening its Changes) and its pull requests (`#N`
  * and its title, each opening it), newest first, how long ago at their right.
  */
-function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
+export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const [newest] = history;

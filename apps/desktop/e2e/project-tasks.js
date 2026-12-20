@@ -45,11 +45,12 @@ const thread = (title, extra = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
   const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
+  return id;
 };
 // The second task has an unseen reply. Task 8 is unstarted. Mix Done and Canceled into the last page to catch any
 // sorting by status. Six archived tasks stay hidden.
-thread("Started one");
-thread("Started two", { finishedAt: at + 5, seenAt: at });
+const one = thread("Started one");
+const two = thread("Started two", { finishedAt: at + 5, seenAt: at });
 thread("Started three");
 for (let i = 1; i <= 18; i++) thread(`Task ${i}`, i === 8 ? { messages: [], unassigned: true } : {});
 thread("Done 1", { doneAt: at + 6 });
@@ -365,6 +366,27 @@ const launch = async () => {
   ({ app, page } = await launch());
   await page.locator(".project-tasks").waitFor({ timeout: 5000 }).catch(() => {});
   check((await page.locator(".project-tasks").count()) === 1 && (await arrow().getAttribute("aria-expanded")) === "true", "opened, it stays open over a restart");
+
+  // Start the second reply only after the first dot is animating. The mock quotes the message word by word.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
+  const run = (id) => page.evaluate(async (chat) => {
+    await window.api.sendMessage(chat, "working ".repeat(500));
+    await window.api.reply(chat);
+  }, id);
+  const running = page.locator('.project-tasks .activity-dot[data-activity="running"]');
+  await run(one);
+  const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
+  await run(two);
+  const synced = await until(() => running.evaluateAll((dots) => dots.length === 2 && ["void-breathe", "void-static"].every((name) => {
+    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === name));
+    return a?.startTime != null && a.startTime === b?.startTime;
+  })));
+  check(firstRunning && synced, "sidebar dots pulse together even when their sessions start at different times");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const still = await until(() => running.evaluateAll((dots) => dots.length === 2 && dots.every((dot) => !dot.getAnimations().length)));
+  check(still, "reduced motion keeps both running dots still");
+  await page.evaluate((ids) => Promise.all(ids.map((id) => window.api.stopReply(id))), [one, two]);
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

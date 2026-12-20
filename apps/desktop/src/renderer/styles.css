@@ -382,9 +382,7 @@ svg {
 }
 
 /*
- * A session's title in the sidebar: never an ellipsis (the user's call, Dec 17: "the session rows in the side never gets
- * ellipses it just goes as far as it can"): as wide as its row, as many of its words as fit, the last of them fading out over
- * its last 16 (the row's end, over it, fading in over its own).
+ * The title fills the space between status and the right-hand controls, fading over its last 16px.
  */
 .project-tasks .row > .row-main > .label {
   flex: 1;
@@ -415,6 +413,7 @@ svg {
 .skill-trigger > .skill-name,
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
+.project-tasks .row > .line-counts,
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -523,13 +522,7 @@ svg {
   height: 14px;
 }
 
-/*
- * A sidebar row's ⋯ over its words, so a session's name runs the row's
- * whole width (the user's call, Dec 17: "... shouldnt take up space in left sidebar it should just overlay the stuff with a
- * dropshadow to its left ... that way the text can run whole way through"): 4 from the row's end, as it was. While it shows
- * something, the row's own color under it (the sidebar's, the row's tint over it: pointed at, --hover; picked, --selected),
- * fading in over the 16 to its left, over the words there.
- */
+/* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
 .sidebar .row {
   --row-tint: transparent;
 }
@@ -544,7 +537,15 @@ svg {
   --row-tint: var(--selected);
 }
 
-/* Both controls share the rightmost slot. Keep it in the layout when the avatar is hidden. */
+/* Changes and history take only the space they need, ahead of the fixed avatar and menu slot. */
+.project-tasks .row > .line-counts {
+  margin-right: 4px;
+}
+
+.project-tasks .row > .row-pr {
+  flex: none;
+}
+
 .project-tasks .row > .task-person {
   flex: 0 0 var(--control-sm);
   margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
@@ -559,18 +560,6 @@ svg {
   margin-right: 0;
   translate: 0 -50%;
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
-}
-
-/* Only rows without a dedicated avatar slot need the title fade. */
-.project-tasks .row > .row-main + .row-buttons::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 100%;
-  bottom: 0;
-  width: 16px;
-  background: linear-gradient(to right, transparent, var(--row-tint)), linear-gradient(to right, transparent, var(--sidebar));
-  pointer-events: none;
 }
 
 .see-more .label {

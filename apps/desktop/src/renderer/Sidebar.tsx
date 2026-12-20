@@ -6,12 +6,12 @@ import clsx from "clsx";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
 import { archivedOf } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -32,6 +32,14 @@ type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openSh
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
+
+/** Start each loading animation at the document timeline's origin so later arrivals join the same cycle. */
+function syncLoading({ target, animationName }: AnimationEvent) {
+  if (!(target instanceof Element) || !target.matches(".activity-dot, .spin")) return;
+  for (const animation of target.getAnimations()) {
+    if (animation instanceof CSSAnimation && animation.animationName === animationName) animation.startTime = 0;
+  }
+}
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
@@ -54,7 +62,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
     reorderProjects(next);
   };
   return (
-    <nav className="sidebar">
+    <nav className="sidebar" onAnimationStart={syncLoading}>
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
@@ -177,6 +185,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 type RowProps = {
   icon?: ReactNode;
   label: string;
+  /** Show the full title when it doesn't fit. */
+  tipWhenCut?: boolean;
   selected?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
@@ -197,18 +207,21 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
-function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+  const main = (
+    <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
+      {icon}
+      <span className="label">{label}</span>
+    </button>
+  );
   return (
     <div
       {...trigger}
       className={clsx("row", selected && "selected", className)}
       onClick={(e) => onRow(e, "button") && onClick?.()}
-      onDoubleClick={(e) => onRow(e, ".row-buttons, .row-expand") && onDoubleClick?.()}
+      onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
-        {icon}
-        <span className="label">{label}</span>
-      </button>
+      {tipWhenCut ? <Tip label={label} cut>{main}</Tip> : main}
       {after}
       {after !== undefined && <span className="row-fill" {...fill} />}
       {end}
@@ -258,13 +271,12 @@ function ProjectTasks({ state, project, thread, current, actions }: { state: App
           key={row.key}
           row={row}
           selected={row.key === current}
-          menu={menuIn(row, context)}
+          context={context}
           renaming={renaming === row.key}
           onRenamed={(title) => {
             setRenaming(null);
             if (title) renameThread(row.key, title);
           }}
-          onOpen={() => openRow(row, actions)}
           onRename={row.kind === "local" && ownsSession(row.chat, state.accountId) ? () => setRenaming(row.key) : undefined}
         />
       ))}
@@ -280,11 +292,11 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 }
 
 /**
- * A task in its project's list: its dot or its status icon, its title, its ⋯ while it's pointed at (and on a right-click);
- * double-clicked, only a local session can be renamed in place.
+ * Status, title, changes and history, then one fixed slot shared by the avatar and ⋯.
+ * Double-click your session to rename it in place.
  */
-function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[]; renaming: boolean; onRenamed: (title: string | null) => void; onOpen: () => void; onRename: (() => void) | undefined }) {
-  const { row, selected, menu, renaming, onRenamed, onOpen, onRename } = props;
+function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
+  const { row, selected, context, renaming, onRenamed, onRename } = props;
   const owner = row.kind === "remote" ? !row.task.own && row.person : !onRename && row.chat.creator?.name;
   // Where its status goes, as its board row's (RowState).
   const mark = (
@@ -300,16 +312,25 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; menu: MenuEntry[
       </RenameRow>
     );
   }
+  const menu = menuIn(row, context);
+  const { lines, history } = rowDetails(row, context);
   return (
     <RightClickMenu entries={menu}>
       <Row
         icon={mark}
         label={row.title}
+        tipWhenCut
         selected={selected}
-        onClick={onOpen}
+        onClick={() => openRow(row, context.actions)}
         {...(row.kind === "remote" && { onPointerEnter: () => readRemote(row.task), onFocus: () => readRemote(row.task) })}
         {...(onRename && { onDoubleClick: onRename })}
-        end={owner && <RowPerson person={owner} />}
+        end={
+          <>
+            {lines}
+            {history}
+            <RowPerson person={owner || null} />
+          </>
+        }
         buttons={<MoreMenu entries={menu} />}
         data-title={row.title}
         data-group="in_progress"

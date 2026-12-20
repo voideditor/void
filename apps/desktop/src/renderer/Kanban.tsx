@@ -24,7 +24,7 @@ import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
-import { historyOf, linesOfRow, remoteHistory, TaskRow, type Row } from "./TaskRow";
+import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 import { EmptyState } from "./ui/EmptyState";
@@ -170,6 +170,14 @@ export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "open
   openProject(projectOf(row));
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else actions.openChat(row.attentionId ?? row.chat.id);
+}
+
+/** The board and sidebar share counts, history and where a history entry opens. */
+export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
+  return {
+    lines: linesOfRow(row, projects, statuses),
+    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
+  };
 }
 
 /** One of a task's pull requests: beside its chat (its page opened); a teammate's, on GitHub. */
@@ -319,9 +327,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             if (e && order.pick(visible, row.key, e)) return;
             openRow(row, actions);
           }}
-          onOpenPr={(url) => openPr(row, url, actions)}
-          onOpenChanges={() => openChanges(row, actions)}
-          lines={linesOfRow(row, projects, statuses)}
+          {...rowDetails(row, context)}
         />
       )}
     />

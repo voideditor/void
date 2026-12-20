@@ -11,11 +11,10 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session's menu floats.** The ⋯ button sits over the row's words, 4px from the end, with a 16px fade.
-  The status icon stays visible at the left.
-- **A session's title in the sidebar never ends in an ellipsis.** It's as wide as its row, as many of its words as fit,
-  the last fading out over its last 16 (the user's call, Dec 17: "the session rows in the side never gets ellipses it just
-  goes as far as it can").
+- **A sidebar session reserves its last 24px button for the avatar or ⋯.** It sits 4px from the end. Changes and
+  history stay to its left, and the status icon stays visible at the left edge.
+- **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
+  controls and fades over the last 16px.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs) (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
@@ -1040,8 +1039,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Their sidebar and board menus offer View on board and, when available, Open pull request (P).
   Only if a teammate’s menu would otherwise be empty, show a disabled “This is someone else's session” with a `UsersRound` icon.
   Use `--muted` at full opacity for menu notes so people can read them even though they can’t select them.
-  Show a teammate’s avatar in the rightmost slot. On hover, keyboard focus or while the menu is open,
-  replace it with ⋯ in the same position. Keep the session title in place.
+  Running dots across all projects pulse in sync, including dots that appear later. Respect reduced motion.
+  After the title, right-align the board’s uncommitted line counts and See history button. Omit either when absent.
+  Leave 4px after the counts. Hovering a clipped title reveals the full name.
+  Reserve the rightmost 24px slot for a teammate’s avatar, leaving it empty for your own session. On hover, keyboard
+  focus or while the menu is open, show ⋯ in that slot. Keep the title, counts and history in place.
   Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.
   Ten at a time, See more (in --muted, where a title starts) for ten more. An open list marks the active session
   with --selected and scrolls to show it. A collapsed list highlights the project row while a session is open.

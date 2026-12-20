@@ -981,7 +981,7 @@ def create_worktree(
 
 def _intent_to_add(src: Path) -> list[str]:
     """Paths the index has as intent to add (`git add -N`), which `git stash create` refuses to save."""
-    out = _git(src, "status", "--porcelain=v2", "-z", "--untracked-files=no")
+    out = _git(src, "--no-optional-locks", "status", "--porcelain=v2", "-z", "--untracked-files=no")
     return [entry.split(" ", 8)[8] for entry in out.split("\0") if entry.startswith("1 .A ")]
 
 
@@ -990,34 +990,33 @@ def _carry_changes(src: Path, dest: Path, skip: set[str], clone: bool) -> None:
     its tracked ones as `git stash` has them, the staged staged, without touching the source
     (`stash create` makes the stash's commits, and no ref); and its untracked files, cloned if
     `clone` (else copied), but what `skip` holds (nested worktrees and repositories, `exclude`s)."""
-    # An intent-to-add entry can't be stashed ("Entry ... not uptodate"): it's taken out of the
-    # stash's index (a copy, the source's untouched) and carried as an untracked file would be,
-    # then made intent to add again in dest.
-    intent = _intent_to_add(src)
+    intent = set(_intent_to_add(src))
     temp, env = None, None
     try:
         if intent:
             index = Path(_git(src, "rev-parse", "--path-format=absolute", "--git-path", "index").strip())
-            temp = index.with_name(f"{index.name}.cow-{uuid.uuid4().hex}")  # beside it: a split index's shared index too
+            # A split index needs its shared index in the same directory.
+            temp = index.with_name(f"{index.name}.cow-{uuid.uuid4().hex}")
             shutil.copyfile(index, temp)
             env = {"GIT_INDEX_FILE": str(temp)}
-            _git(src, "reset", "-q", "--", *intent, env=env)
+            _git(src, "--literal-pathspecs", "reset", "-q", "--", *intent, env=env)
         # The stash's commits need a name to be made by, which a machine may have none of.
         stash = _git(src, "-c", "user.name=cow_worktree", "-c", "user.email=cow_worktree@localhost", "stash", "create",
                      env=env).strip()
         if stash and not _git_ok(dest, "stash", "apply", "-q", "--index", stash):
-            _git(dest, "stash", "apply", "-q", stash)  # what's staged can't be told apart (an intent to add, say): as edits
-        copied = []
-        for rel in _git(src, "ls-files", "-z", "--others", "--exclude-standard", env=env).split("\0"):
-            # A folder (rel ends in /) is a repository of its own, which git lists so and doesn't look in.
+            _git(dest, "stash", "apply", "-q", stash)
+        untracked = _git(src, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
+        restore = []
+        for rel in [*untracked, *intent]:
             if not rel or rel.endswith("/") or any(rel == s or rel.startswith(f"{s}/") for s in skip):
                 continue
+            if rel in intent:
+                restore.append(rel)
             source, target = src / rel, dest / rel
             target.parent.mkdir(parents=True, exist_ok=True)
             if clone:
                 try:
                     _clone(str(source), str(target))
-                    copied.append(rel)
                     continue
                 except OSError:
                     _remove(target)
@@ -1025,13 +1024,11 @@ def _carry_changes(src: Path, dest: Path, skip: set[str], clone: bool) -> None:
                 os.symlink(os.readlink(source), target)
             else:
                 shutil.copy2(source, target)
-            copied.append(rel)
-        again = [rel for rel in copied if rel in intent]
-        if again:  # as the source has them, not as the untracked files they came as
-            _git(dest, "add", "-N", "--", *again, check=False)
+        if restore:
+            _git(dest, "--literal-pathspecs", "add", "-N", "-f", "--", *restore)
     finally:
-        if temp and os.path.lexists(temp):
-            os.unlink(temp)
+        if temp is not None:
+            temp.unlink(missing_ok=True)
 
 
 def _git_version() -> tuple[int, ...]:

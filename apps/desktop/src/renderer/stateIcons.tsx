@@ -22,8 +22,9 @@ export type Activity = "running" | "asking" | "new";
  */
 export const BotIcon = createLucideIcon("Bot", [
   ["path", { d: "M20.5 12.5C20.5 17.5 18.8 18.75 12 18.75C5.2 18.75 3.5 17.5 3.5 12.5C3.5 7.5 5.2 6.25 12 6.25C18.8 6.25 20.5 7.5 20.5 12.5Z", key: "head" }],
-  ["path", { d: "M12 6.25V3.5", key: "antenna" }],
-  ["circle", { cx: "12", cy: "2", r: "1.5", fill: "currentColor", stroke: "none", key: "tip" }],
+  ["path", { d: "M12 6.25V3.95", key: "antenna" }],
+  // Its dot a bit bigger than lucide's 1.5 (the user's call, Dec 20: "the dot on the antenna ought to be bit bigger").
+  ["circle", { cx: "12", cy: "2.1", r: "1.85", fill: "currentColor", stroke: "none", key: "tip" }],
   ["path", { d: "M9.25 11.75v1.5M14.75 11.75v1.5", key: "eyes" }],
 ]);
 

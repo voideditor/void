@@ -109,7 +109,7 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  --settings-side: max(32px, calc((100% - 640px) / 2));
+  --settings-side: max(32px, calc((100% - 600px) / 2));
   /* Split an odd spare pixel between the margins without putting the column on half pixels. */
   padding: 0 calc(round(up, var(--settings-side), 1px) - var(--scrollbar-size)) 32px round(down, var(--settings-side), 1px);
 }
@@ -132,11 +132,19 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  margin: 0 calc(-1 * var(--inset-row));
+  box-shadow: 0 -1px 0 var(--card-line);
 }
 
+/* Its link a row of the card's: its words on the card's text edge, 36 tall, nothing behind it pointed at. */
 .team-project-row > .project-settings-link {
   flex: 1;
+  height: 36px;
+  padding-inline: 0;
+  border-radius: 0;
+}
+
+.team-project-row > .project-settings-link:hover {
+  background: none;
 }
 
 .setting-list:has(> .saved-project-key) {
@@ -187,24 +195,26 @@
   margin-top: 40px;
 }
 
-/* A section's name: the words' own size, heavier, no rule after it (Dec 20: the redesign's, none). */
+/* A section's name, its page's title, as Grok Build's are (15, medium), its cards 10 under it. */
 .settings-heading {
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  margin: 0 0 4px;
+  margin: 0 0 10px;
   color: var(--text);
-  font-size: var(--text-md);
-  font-weight: 600;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-xl);
 }
 
+/* A row: 44 tall at least, its words 10 from its hairlines. */
 .setting {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 40px;
-  padding: 6px 0;
+  min-height: 44px;
+  padding: 10px 0;
 }
 
 /* Its label, and under it what it's for (Setting's tip), taking the row's room so its control's at the right. */
@@ -236,15 +246,18 @@
   line-height: var(--leading-md);
 }
 
-/* A picker that's a setting's value: an outlined button at the row's right (its menu lined up with its right), its chevron
-   after its words: never read as words. */
+/* A picker that's a setting's value: a small outlined button at the row's right (24 tall, its words 12), its menu lined up
+   with its right, its chevron after its words, as Grok Build's dropdowns are: never read as words. */
 .setting .pill {
   flex: none;
-  gap: 6px;
-  padding: 0 8px 0 10px;
-  border: 1px solid var(--border);
-  background: var(--input);
+  gap: 4px;
+  height: var(--control-sm);
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius-sm);
+  background: none;
   color: var(--text);
+  font-size: var(--text-sm);
 }
 
 .setting .pill:is(:hover, [data-state="open"]) {
@@ -278,14 +291,14 @@
   flex: none;
 }
 
-/* Its rows, as the board's: 36 tall, --hover behind the one pointed at, out past its words (ui.css). */
+/* Its rows, 36 tall, a hairline over each, their words on its label's edge (a card's rows have no background of their own). */
 .setting-list {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 0;
   min-width: 0;
-  margin: 0 calc(-1 * var(--inset-row));
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -295,8 +308,8 @@
   align-items: center;
   gap: 8px;
   height: 36px;
-  padding: 0 var(--inset-row);
-  border-radius: var(--radius-md);
+  padding: 0;
+  box-shadow: 0 -1px 0 var(--card-line);
 }
 
 /* A pixel up, as words beside icons are. */
@@ -488,9 +501,9 @@
   text-align: right;
 }
 
-/* Add a member, under the members at their left. */
+/* Add a member, a row of its own under the members, at their left. */
 .share-add {
-  padding: 0;
+  padding: 10px 0;
 }
 
 /* Settings › Team's New team: a button under the teams, a little apart, at their left (its form in its place). */
@@ -504,9 +517,9 @@
   gap: 8px;
 }
 
-/* Settings › Team's teams, each its rows, apart from what's before it (Teammate messages, another team) as a section is. */
+/* Settings › Team's teams, each a card of its own (below), 12 under what's before it (Teammate messages', another team's). */
 .team-settings {
-  margin-top: 32px;
+  margin-top: 12px;
 }
 
 /* A skill's when-to-use-it after its name, cut short to the row (Project settings › Skills). */
@@ -535,12 +548,153 @@
   margin-top: 12px;
 }
 
-/* Plugins in Settings: its groups' names and its rows' words on the column's left edge, as every setting's label is (their
-   --hover out past them, as a list's), its buttons at its right edge, as every setting's control is. */
-.settings-page .plugins-part {
-  margin-inline: calc(-1 * var(--inset-row));
-}
-
+/* Plugins in Settings: each group's name over its card, its rows the card's (below), its buttons at their right. */
 .settings-page .plugin-end {
   margin-right: 0;
+}
+
+/*
+ * Settings as Grok Build's are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make ours
+ * extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's "i dont like this rounded box with
+ * lines style"): each section's settings in a card, rounded 12, a shade off the page, a hairline round it; each of its rows
+ * 12 in from its sides, a hairline over it but the first's (cut off by the card's top); a group's name over its card, small
+ * and muted; buttons small (24, words 12), as its dropdowns are.
+ */
+:root {
+  --card: color-mix(in srgb, var(--text) 3%, var(--bg));
+  --card-line: color-mix(in srgb, var(--text) 9%, transparent);
+  --control-line: color-mix(in srgb, var(--text) 15%, transparent);
+  --card-in: 12px;
+}
+
+.settings-card,
+.team-settings,
+.settings-page .plugins-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--card-line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+/* One card under another, 12 apart (Teammate messages', then the teams'). */
+.settings-card + .settings-card {
+  margin-top: 12px;
+}
+
+/* Its rows: what's in it, each in from its sides, a hairline over each after the first (a line saying there's nothing,
+   alone in its card, none: never drawn as one of what there's none of). */
+:is(.settings-card, .team-settings) > * {
+  margin-inline: var(--card-in);
+}
+
+:is(.settings-card, .team-settings) > * + * {
+  box-shadow: 0 -1px 0 var(--card-line);
+}
+
+/* What holds rows of its own (New projects' two folders, a list of closed chats or archived worktrees): those rows the card's. */
+:is(.settings-card, .team-settings) > :is(.projects-settings, .archived) {
+  margin-inline: 0;
+  box-shadow: none;
+}
+
+:is(.projects-settings, .archived) > * {
+  margin-inline: var(--card-in);
+}
+
+:is(.projects-settings, .archived) > * + * {
+  box-shadow: 0 -1px 0 var(--card-line);
+}
+
+/* A list of closed chats or archived worktrees: rows as the card's, nothing behind one pointed at. */
+.settings-card .archived {
+  margin: 0;
+}
+
+.settings-card .archived li {
+  height: 44px;
+  padding: 0;
+  border-radius: 0;
+}
+
+.settings-card .archived li:hover {
+  background: none;
+}
+
+/* A plugin (and its tools, opened): a row of its card, 44 tall, as wide as the card's room, nothing behind it pointed at. */
+.settings-page .plugins-list > * {
+  margin-inline: var(--card-in);
+}
+
+.settings-page .plugins-list > * + * {
+  box-shadow: 0 -1px 0 var(--card-line);
+}
+
+.settings-page .plugins-list .list-item {
+  width: auto;
+  height: auto;
+  min-height: 44px;
+  padding-inline: 0;
+  border-radius: 0;
+}
+
+.settings-page .plugins-list .list-item:hover {
+  background: none;
+}
+
+/* Words alone in a card (what Skills are, with none): a row of its own, 12 over and under them. */
+.settings-card > p {
+  margin-block: 0;
+  padding: 12px 0;
+}
+
+/* A group's name (Plugins' Added, In your other apps, All plugins) over its card, small and muted, as Grok Build's are. */
+.settings-page .plugins-part {
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.settings-page .plugins-part > .section-label {
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+/* A provider being added (its list, its form): a row of its card, 12 above and under it. */
+.settings-card > .connect {
+  margin-top: 0;
+  padding: 12px 0;
+}
+
+.settings-card > .connect-buttons {
+  padding: 10px 0;
+}
+
+/* Internal prompts and skills: each a row of its card. */
+.settings-card :is(.internal-prompt-head, .skill-head) {
+  min-height: 44px;
+}
+
+/* Buttons small, as its dropdowns are (24, words 12), outlined alike (a primary one, filled, as small). */
+.settings-page .button {
+  height: var(--control-sm);
+  padding: 0 8px;
+  font-size: var(--text-sm);
+}
+
+.settings-page .button:not(.primary) {
+  border-color: var(--control-line);
+}
+
+/* A field in place of a button (New team's name; a name typed over), as tall as it: the row stays its height. */
+.settings-page :is(.share-new-form .input, .setting > .setting-rename) {
+  height: var(--control-sm);
+}
+
+/* A list's name over it, a whole line (20), so its row's a whole number of pixels tall and what's under it on whole pixels. */
+.list-setting > .setting-label > .setting-name {
+  line-height: var(--leading-md);
 }

@@ -99,6 +99,8 @@ interface Section<Id extends string = SettingsSection> {
   icon: LucideIcon;
   /** The first of a group of them in the nav: a little room over it. */
   apart?: boolean;
+  /** Its own cards (Team's teams, Plugins' groups): its settings not put in one. */
+  bare?: boolean;
   content: ReactNode;
 }
 
@@ -248,15 +250,15 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
   }));
   return [
     { id: "account", label: "Account", icon: UserRound, content: <AccountSettings me={state.cloud.me?.name ?? null} /> },
-    { id: "share", label: "Team", icon: UsersRound, content: (
+    { id: "share", label: "Team", icon: UsersRound, bare: true, content: (
       <>
-        <TeammateSettings account={state.cloud.me?.id} />
+        <div className="settings-card"><TeammateSettings account={state.cloud.me?.id} /></div>
         <TeamsSettings cloud={state.cloud} projects={state.projects} actions={actions} show={showLit} />
       </>
     ) },
     { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
-    { id: "plugins", label: "Plugins", icon: Blocks, content: <Suspense fallback={null}><PluginsPage /></Suspense> },
+    { id: "plugins", label: "Plugins", icon: Blocks, bare: true, content: <Suspense fallback={null}><PluginsPage /></Suspense> },
     { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
     { id: "archived", label: "Closed chats", icon: MessageSquareX, apart: true, content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: ArchiveRestore }} items={chats} /> },
@@ -414,7 +416,8 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
           {sections.map((s) => (
             <section key={s.id} className="settings-section" data-section={s.id} data-state={state(s.id)} aria-label={s.label}>
               <h2 className={s.headingClass ?? "settings-heading"}>{s.heading ?? s.label}</h2>
-              {s.content}
+              {/* Its settings in a card, as Grok Build's are (the user's call, Dec 20); Team's and Plugins' their own. */}
+              {s.bare ? s.content : <div className="settings-card">{s.content}</div>}
             </section>
           ))}
         </div>

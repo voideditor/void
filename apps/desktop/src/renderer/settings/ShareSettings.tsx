@@ -74,7 +74,8 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
     refetchInterval: MEMBERSHIP_INTERVAL,
   });
   const links = (teamId: string | null) => <TeamProjects teamId={teamId} cloud={cloud} projects={projects} actions={actions} />;
-  if (!cloud.available || cloud.teams.length === 0) return <>{unavailable}{links(cloud.currentTeam)}</>;
+  // No team to show: why, and this computer's projects, in a card of their own, as a team's are (Grok Build's, Dec 20).
+  if (!cloud.available || cloud.teams.length === 0) return <div className="settings-card team-unavailable">{unavailable}{links(cloud.currentTeam)}</div>;
   // The team's invite link: the field in its settings, the button's.
   const showInvite = (button: HTMLElement) => {
     const link = button.closest(".team-settings")?.querySelector<HTMLElement>(".copy-field > .input");

@@ -279,7 +279,7 @@ const mutedNow = (page) => page.evaluate(() => {
     const [add, last, person] = [el.querySelector(".share-add .button"), [...el.querySelectorAll(".share-member")].at(-1), el.querySelector(".share-person")].map((e) => e.getBoundingClientRect());
     return { addX: add.x, addTop: add.top, lastBottom: last.bottom, personX: person.x };
   });
-  check(near(at.addX, at.personX) && near(at.addTop, at.lastBottom + 6), "Add a member sits under the last member and aligns with the avatars", at);
+  check(near(at.addX, at.personX) && near(at.addTop, at.lastBottom + 20), "Add a member sits under the last member and aligns with the avatars", at);
   const create = await page.locator('.settings-section[data-section="share"] .share-new .button').textContent();
   const lastTeam = await page.evaluate(() => {
     const section = document.querySelector('.settings-section[data-section="share"]');

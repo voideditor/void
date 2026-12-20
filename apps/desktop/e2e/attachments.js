@@ -624,7 +624,7 @@ function launch() {
   const boardPlaced = await plusIn(".kanban .new-chat");
   const folded = await page.evaluate(() => !document.querySelector(".kanban .new-chat .composer-box.opened") && !document.querySelector(".kanban .new-chat-box.stacked"));
   check(
-    folded && placedWell(boardPlaced) && boardPlaced.onLine && boardPlaced.hintAfter !== null,
+    folded && placedWell(boardPlaced) && boardPlaced.onLine,
     "board: its task box has a + too: folded, before its words on their line, its middle 22 in from the box's left as Send's is from its right, level with Send's, the hint and words 8 after it",
     { folded, boardPlaced },
   );

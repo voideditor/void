@@ -364,13 +364,14 @@ async function browse(url) {
   await until(async () => (await registryNames()).length > 0, "the curated plugins");
   const first = await registryNames();
   check(same(first, CURATED), "not searched, the curated plugins alone, in their order (the registry's are searched)", first);
+  // A part's name a group's, over its card, small and muted, as Grok Build's are (the user's call, Dec 20); its rows' --text.
   const dark = await page.evaluate(() => {
-    const color = (q) => getComputedStyle(document.querySelector(q)).color;
-    return { part: color(".plugins-scroll h2.section-label"), row: color(".plugins-scroll .plugin-row .label") };
+    const style = (q) => getComputedStyle(document.querySelector(q));
+    return { part: style(".plugins-scroll h2.section-label").color, size: style(".plugins-scroll h2.section-label").fontSize, row: style(".plugins-scroll .plugin-row .label").color };
   });
-  check(dark.part === dark.row, "a part's name is as dark as its rows' names (--text), never lighter", dark);
-  // Its parts: each a section label, no line after it (a divider's a Settings section's), its rows 4 under it; the first 24
-  // under the search, the next 24 under the one before.
+  check(dark.part !== dark.row && dark.size === "12px", "a part's name small and muted (--muted, 12) over its card, its rows' names --text", dark);
+  // Its parts: each a section label, no line after it (a divider's a Settings section's), its card 8 under it; the first 20
+  // under the search, the next 20 under the one before.
   const parts = await page.evaluate(() => {
     const search = document.querySelector(".plugins-scroll .command-search").getBoundingClientRect();
     return [...document.querySelectorAll(".plugins-scroll section")].map((part, i, all) => {
@@ -385,8 +386,8 @@ async function browse(url) {
     });
   });
   check(
-    parts.length > 0 && parts.every((part) => part.label && part.under === 24 && part.rows === 4),
-    "each part's name a section label, no line after it, its rows 4 under it; the first 24 under the search, each next 24 under the one before",
+    parts.length > 0 && parts.every((part) => part.label && part.under === 20 && part.rows === 8),
+    "each part's name a section label, no line after it, its card 8 under it; the first 20 under the search, each next 20 under the one before",
     parts,
   );
   check((await row("io.test/notes").locator(".list-detail").textContent()) === "Your notes, to read and tidy", "a server shows its description");

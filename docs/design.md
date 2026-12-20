@@ -592,7 +592,7 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 Group headings show a caret without a state icon. `StateIcon` uses the same 14px icons on rows and in menus.
 Done uses `CircleCheck` in `--added`. In progress is a gray dot alone (`--dot`, 8 across, `--muted`; no ring: the user's
 call, Dec 19, "the icon for in progress should be a gray dot not with the circle around it"), in the Status picker and on
-a row's status button. Repeats uses `RepeatsIcon` (two arrows chasing round a rounded square, solid heads: the user's pick, Dec 20; `RotateCw` till then) with a dot, 4 across inside it and Canceled uses `CircleX`. These icons use `--muted`.
+a row's status button. Repeats uses `RepeatsIcon` (a media player's repeat: two arrows round a rounded rectangle, solid heads, the gallery's 22: the user's pick, Dec 20; `RotateCw` till then) with a dot, 4 across inside it and Canceled uses `CircleX`. These icons use `--muted`.
 In progress rows use `ActivityDot` (8px). A working agent shows gray static, still when reduced motion is on.
 A question, approval or plan that needs a response shows `--busy`. A completed task the user has yet to see
 shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show only working and
@@ -1173,7 +1173,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Can’t be undone."); clicked, its page (A bot). Right-clicked anywhere with no menu of its own (its empty room, a
   group's heading, outside all session and bot rows and
   its box), its own menu, at the pointer as every right-click menu (2 right of it): New, a submenu of what its box makes,
-  in Makes' order, each with its icon. The choices are Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), Review bot (the robot) and Repeats (`RepeatsIcon`, a square of two arrows).
+  in Makes' order, each with its icon. The choices are Session (`SessionIcon`, two speech bubbles: the user's pick, Dec 20), Review bot (the robot) and Repeats (`RepeatsIcon`, a media player's repeat).
   Picking one focuses the description, keeps the draft and leaves the box folded or expanded as it was.
   Project settings and Just me follow New
   on project boards. There is no side column on the board.
@@ -1694,16 +1694,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team’s project links show a
   folder, its name and a chevron after it, never at the row's far end (the user's call, Dec 20, of the redesign's "long
   rows with a right arrow that looks weird"), each row 36 tall, under its list's label at the column's edge. The ⋯ beside a
-  link opens its menu. Beside the navigation, every section, one under the other, 40 apart, in a column at most 640 wide in
-  the middle, each as tall as what's in it: its name (`.settings-heading`: the words' own size, semibold, no rule after
-  it), then its rows, undivided, nothing boxed (Dec 19). Every setting is one row, at least 40 tall, the same way (the
-  user's call, Dec 20: "everythings floating, nonuniform way of doing text and descriptions"): at its left its name, and
-  under it what it's for; at its right its control, a picker outlined on `--input` (never words alone), a switch, a
-  button, or its value in `--muted`; in Project settings its scope after it, every scope in one column at the right (a row
-  with no name of its own, View memories or Environment variables, its control at its left). A list (members, keys,
-  plugins, a team's projects) is under its name, its rows 36 tall, their words on the column's edge, `--hover` out past
-  them; what adds to it (Add a member, Add a provider) under it, at its left. A folder (New projects' two, a project's) is
-  one size wherever it is, 300 by 48, at its row's right. A team's rows are 32 apart from what's before them. A section
+  link opens its menu. Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
+  the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
+  ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
+  its name, a page's title (`.settings-heading`, `--text-xl`, medium, no rule after it), then its settings in a card
+  (`.settings-card`; Team's teams, each `.team-settings`, and Plugins' groups, each `.plugins-list`, cards of their own):
+  rounded 12, a shade off the page (`--card`: `--text` at 3% over `--bg`), a hairline round it (`--card-line`, `--text` at
+  9%); each of its rows 12 in from its sides with a hairline over it (but the first's), at least 44 tall, its words 10 from
+  its hairlines. Every setting is one row, the same way (Dec 20: "everythings floating, nonuniform way of doing text and
+  descriptions"): at its left its name, and under it what it's for; at its right its control: a dropdown small and
+  outlined (24 tall, its words 12, `--control-line`, never words alone), a switch, a small button (24, words 12), or its
+  value in `--muted`; in Project settings its scope after it, every scope in one column at the right (a row with no name of
+  its own, View memories or Environment variables, its control at its left). A list (members, keys, join requests, a team's
+  projects) is under its name in its row, its rows 36 tall with a hairline over each; what adds to it (Add a member, Add a
+  provider) a row of its own under it, at its left. A group's name over its card (Plugins' Added, In your other apps, All
+  plugins), `--text-sm` in `--muted`. A folder (New projects' two, a project's) is one size wherever it is, 300 by 48, at
+  its row's right. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
   shows what it points at in the middle of the page, lit (Lit). Internal prompts (they were Skills, the user's to change,

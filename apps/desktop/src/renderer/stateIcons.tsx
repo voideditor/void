@@ -33,15 +33,15 @@ export const BotIcon = createLucideIcon("Bot", [
  * pick, Dec 20: "two bubbles is good we should use that"; lucide's Play till then). Drawn as Claude's icons are.
  */
 /**
- * Repeats' (what the box makes, a session on a schedule; the board's Repeats rows): two arrows chasing round a rounded
- * square, their heads solid (the user's pick, Dec 20: "24 but make it solid head"; lucide's RotateCw till then, which stays
- * the browser's Reload and an error's Retry).
+ * Repeats' (what the box makes, a session on a schedule; the board's Repeats rows): a media player's repeat, two arrows round
+ * a rounded rectangle, their heads solid (the user's pick, Dec 20: 22 of the icon gallery, "use 22 repeats instead"; 24, a
+ * square of them, a moment before; lucide's RotateCw till then, which stays the browser's Reload and an error's Retry).
  */
 export const RepeatsIcon = createLucideIcon("Repeats", [
-  ["path", { d: "M5 12V8.5A3.5 3.5 0 0 1 8.5 5H16", key: "top" }],
-  ["path", { d: "M16 2.75 19 5 16 7.25Z", fill: "currentColor", key: "top-head" }],
-  ["path", { d: "M19 12v3.5a3.5 3.5 0 0 1-3.5 3.5H8", key: "bottom" }],
-  ["path", { d: "M8 16.75 5 19 8 21.25Z", fill: "currentColor", key: "bottom-head" }],
+  ["path", { d: "M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5h10", key: "top" }],
+  ["path", { d: "M17.5 4.25 20.5 6.5 17.5 8.75Z", fill: "currentColor", key: "top-head" }],
+  ["path", { d: "M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5h-10", key: "bottom" }],
+  ["path", { d: "M6.5 15.25 3.5 17.5 6.5 19.75Z", fill: "currentColor", key: "bottom-head" }],
 ]);
 
 export const SessionIcon = createLucideIcon("Session", [

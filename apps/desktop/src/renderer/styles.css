@@ -986,7 +986,7 @@ svg {
   background: currentColor;
 }
 
-/* Repeats' square of arrows has less room inside than a ring: its dot 4 across, clear of its lines. */
+/* Repeats' arrows round a rectangle have less room inside than a ring: its dot 4 across, clear of its lines. */
 .state-icon[data-state="recurring"] .state-icon-dot {
   width: 4px;
   height: 4px;

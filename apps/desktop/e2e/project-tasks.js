@@ -2,7 +2,7 @@
 // under it in board order, each with its own status icon or dot, none archived. Ten at a time, See more for ten more.
 // A task's ⋯ while it's pointed at, its board
 // row's menu cut short (View on board first: its board, its row shown there; then Mark as unread, Rename, Archive,
-// Delete…); Mark as unread on the board's menus too; clicked, its page, only its row marked. One shown from elsewhere
+// Delete…); Mark as unread on the board's menus too; clicked, its page, its row marked while listed, its project otherwise. One shown from elsewhere
 // past the ten, the list goes as far as it, scrolled to it; open kept over a restart.
 // Driven through the built app, hidden, --mock-ai.
 // Usage: node e2e/project-tasks.js
@@ -95,7 +95,7 @@ const launch = async () => {
     );
   const seeMore = () => page.locator(".project-tasks .see-more").count();
 
-  // ---- the arrow, right after the name, shares the rest of the row's hover and cursor
+  // ---- the arrow right after the name has its own hover and cursor
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const looks = await project().evaluate((group) => {
@@ -109,21 +109,16 @@ const launch = async () => {
       icon: arrowButton.querySelector("svg").getBoundingClientRect().width,
       background: getComputedStyle(arrowButton).backgroundColor,
       arrow: getComputedStyle(arrowButton).cursor,
-      fill: getComputedStyle(row.querySelector(".row-fill")).cursor,
       more: getComputedStyle(row.querySelector(".row-buttons button")).cursor,
       plus: getComputedStyle(document.querySelector('.sidebar-head button[aria-label="New project"]')).cursor,
     };
   });
   await arrow().hover();
-  const hovered = await arrow().evaluate((b) => ({
-    arrow: getComputedStyle(b).backgroundColor,
-    row: getComputedStyle(b.closest(".row"), "::before").backgroundColor,
-  }));
+  const hovered = await arrow().evaluate((b) => getComputedStyle(b).backgroundColor);
   check(looks.expanded === "false" && looks.gap === looks.inset && looks.gap > 0 && same(looks.size, [24, 24]) && looks.icon === 12,
     "the chevron keeps its 24px target and equal spacing above and beside the project name", looks);
-  check(looks.background === "rgba(0, 0, 0, 0)" && hovered.arrow === looks.background && hovered.row !== hovered.arrow && looks.arrow === looks.fill,
-    "hovering the chevron highlights only the row and keeps the row's cursor", { looks, hovered });
-  check(looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's ⋯ and Projects' +", looks);
+  check(hovered !== looks.background, "the chevron button has its own hover background", { looks, hovered });
+  check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows the first ten tasks and See more
   await arrow().click();
@@ -270,7 +265,7 @@ const launch = async () => {
   }));
   check(same(archivedNowhere, { group: 0, rows: 0 }) && !(await listed()).some((l) => l.includes("Archived")), "archived tasks: none on its board (no Archived group), none in its list", archivedNowhere);
 
-  // ---- the session stays open when its project is collapsed. The board isn't selected in either case.
+  // ---- collapsing the list moves the highlight from the open session to its project
   await taskThree.locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 3");
   const marked = (await listed()).filter((l) => l.startsWith("*"));
@@ -278,14 +273,15 @@ const launch = async () => {
   check(same(marked, ["*- Task 3"]) && !(await projectMarked()), "clicked: its page, its row marked, the project's not", { marked, project: await projectMarked() });
   await arrow().click();
   await page.locator(".project-tasks").waitFor({ state: "detached" });
-  check(!(await projectMarked()) && (await page.locator(".page-title .bar-title").textContent()) === "Task 3",
-    "collapsing the sessions keeps the current task open without highlighting its board");
+  check((await projectMarked()) && (await page.locator(".page-title .bar-title").textContent()) === "Task 3",
+    "collapsing the sessions keeps the current task open and highlights its project");
 
   // ---- one shown from its board, past the ten, its project closed: its project opened out (as its arrow would), the list
   // going as far as it, scrolled to it, marked
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   check(same(await listed().then((l) => l.length), 10), "opened again: ten, as at first");
+  check(!(await projectMarked()) && same((await listed()).filter((l) => l.startsWith("*")), marked), "reopening the list highlights the session again");
   await arrow().click();
   await page.locator(".project-tasks").waitFor({ state: "detached" });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();

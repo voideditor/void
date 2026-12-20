@@ -195,9 +195,10 @@ function locate(state: AppState, view: View) {
   const thread = view.kind === "thread" ? state.threads.find((t) => t.id === view.threadId) : undefined;
   const taskRoot = thread && taskRootOf(state, thread);
   const board = boardOf(view, project);
+  const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: backOf(view, project),
+    thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: backOf(view, project),
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     ...reviewsOf(state, task),
     // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.

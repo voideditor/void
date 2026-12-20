@@ -459,7 +459,7 @@ const savedThreads = () => savedChats(DATA);
   const doneAway = await groupSoon("Refactor the DB", "ready", 20000);
   check(doneAway === "ready", "done while it's not shown: its icon Ready's again", doneAway);
 
-  // ---- only a project's name leads to its board and stays highlighted there.
+  // ---- the full project row opens its board. Only the arrow toggles the list of sessions.
   await openKanban("shop");
   check(
     same(await selected(), ["shop"]) && (await shopRow.locator('.row-main[aria-current="true"]').count()) === 1,
@@ -471,13 +471,16 @@ const savedThreads = () => savedChats(DATA);
     name: getComputedStyle(row.querySelector(".row-main")).backgroundColor,
     row: getComputedStyle(row, "::before").backgroundColor,
   }));
-  check(picked.name !== "rgba(0, 0, 0, 0)" && picked.row === "rgba(0, 0, 0, 0)", "only the board button is highlighted", picked);
+  check(picked.row !== "rgba(0, 0, 0, 0)" && picked.name === "rgba(0, 0, 0, 0)", "the whole project row is highlighted", picked);
   const expanded = () => blogRow.locator(".row-expand").getAttribute("aria-expanded");
   const wasOpen = await expanded();
+  await blogRow.locator(".row-expand").click();
+  check((await expanded()) !== wasOpen && (await titleIs("shop")), "the arrow toggles the project's sessions without changing boards");
+  await blogRow.locator(".row-expand").click();
+  check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the arrow again restores its expansion");
   await blogRow.locator(".row-fill").click();
-  check((await expanded()) !== wasOpen && (await titleIs("shop")), "the space after a project toggles its sessions without changing boards");
-  await blogRow.locator(".row-fill").click();
-  check((await expanded()) === wasOpen && (await titleIs("shop")), "clicking the space again restores its expansion");
+  check((await titleIs("blog")) && (await expanded()) === wasOpen && same(await selected(), ["blog"]), "clicking the space after the name opens the board without toggling sessions");
+  await openKanban("shop");
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
   await page.keyboard.press("b");

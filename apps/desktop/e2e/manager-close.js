@@ -140,7 +140,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   check(checkpoints(MANAGER.id).length === 0, "its checkpoints gone with its conversation", checkpoints(MANAGER.id));
 
   // A chat may be on this Mac but belong to another signed-in account.
-  await page.locator(".tree .project-row .row-main", { hasText: "shop" }).click();
+  await page.locator(".tree .row-main", { hasText: "shop" }).click();
   await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
   const otherClose = page.getByRole("button", { name: "Close Main agent" });
   await otherClose.waitFor({ timeout: 5000 });

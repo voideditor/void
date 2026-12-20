@@ -387,7 +387,7 @@ tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
 board: All projects if it was opened there, else its own. A board shown starts the way back again.
-The project name in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
+The project row in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
 dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
@@ -999,9 +999,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The Projects heading and its + button scroll with the project rows. The team switcher, New and Settings stay in place.
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
-  Project names line up with the heading and use regular `--text-sm` in `--text`. Click a name to open the
-  board. Only the name button has a selected background, and only while its board is shown. Clicking
-  the rest of the row toggles the session list. Drag to reorder. Rename a project in Project settings.
+  Project names line up with the heading and use regular `--text-sm` in `--text`. Click the row to open the
+  board and highlight the full row. Only the arrow toggles the session list.
+  Drag to reorder. Rename a project in Project settings.
   The right-click and ⋯ menus offer View board (`ArrowUpRight`, B), Project settings and Delete project…. The last two open
   Settings → Team with the current team’s project link highlighted. Deletion requires confirmation from
   the project row’s ⋯ menu in Team settings.
@@ -1009,8 +1009,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
   Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
   or All projects when none are visible.
-  A 12px `ChevronRight` beside each project name shares the row’s hover background and cursor. Its 24px square
-  hit area starts 5px after the label and 5px from the top of the row. It points down when expanded.
+  A 12px `ChevronRight` beside each project name sits in a 24px square icon button with a hover background.
+  The 5px gap after the label matches the button’s top inset. It points down when expanded.
   An empty list adds no rows or placeholder. Sessions appear in board order.
   Their status uses a 14px slot before the title, left blank when there is no indicator. While a teammate’s session opens,
   its spinner stays visible in that slot even when the ⋯ menu appears on the right on hover or right-click.
@@ -1023,7 +1023,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Show a teammate’s avatar immediately before the sidebar ⋯, including while the menu is hidden.
   Click a row to open a session. Double-click your session in the sidebar or its page title to rename it in place.
   Ten at a time, See more (in --muted, where a title starts) for ten more. An open list marks the active session
-  with --selected and scrolls to show it. A collapsed list leaves the project name unselected while a session is open.
+  with --selected and scrolls to show it. A collapsed list highlights the project row while a session is open.
   A task opened from a board opens its project out here if it's closed (as its arrow would), so it's shown there, marked,
   scrolled to (`openProjects.ts`). Which projects are open is kept as they're left. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.

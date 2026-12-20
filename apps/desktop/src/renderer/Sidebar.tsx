@@ -9,6 +9,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { ownsSession, NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
 import { api } from "./api";
+import { archivedOf } from "./boardStatus";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { toggleProject, useOpenProjects } from "./openProjects";
@@ -34,7 +35,7 @@ const VERTICAL = [restrictToVerticalAxis];
 
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
- * the app's own rows. Only a board marks its project name. A session marks its own row while expanded.
+ * the app's own rows. A session marks its project when collapsed and its own row when expanded.
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
@@ -71,8 +72,10 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
                 {projects.map((p) => {
                   const open = opened.has(p.id);
                   const here = shown?.kind === "project" && shown.project.id === p.id;
+                  // Archived sessions have no sidebar row, so keep their project highlighted.
+                  const listed = here && open && current !== null && !archivedOf(state, p).some((a) => a.chat.id === current);
                   return (
-                    <ProjectRow key={p.id} project={p} selected={here} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
+                    <ProjectRow key={p.id} project={p} selected={here && !listed} open={open} onToggle={() => toggleProject(p.id)} actions={actions}>
                       {open && <ProjectTasks state={state} project={p} thread={thread?.projectId === p.id ? thread : null} current={current} actions={actions} />}
                     </ProjectRow>
                   );
@@ -128,7 +131,7 @@ function ProjectsHead({ all, onAll, menu }: { all: boolean; onAll: () => void; m
   );
 }
 
-/** Only the name goes to the board. The chevron and the rest of the row toggle the list. */
+/** The row opens the board. The chevron independently toggles its sessions. */
 const ProjectRow = memo(function ProjectRow(props: { project: Project; selected: boolean; open: boolean; onToggle: () => void; actions: SidebarActions; children: ReactNode }) {
   const { project, selected, open, onToggle, actions, children } = props;
   const sortable = useSortable({ id: project.id });
@@ -147,18 +150,16 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
     >
       <RightClickMenu entries={menu}>
         <Row
-          className="project-row"
           label={project.name}
           selected={selected}
           dragProps={{ ...sortable.attributes, ...sortable.listeners }}
           fill={sortable.listeners}
           after={
-            <button type="button" className="row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
+            <button type="button" className="icon-button small row-expand" aria-label="Sessions" aria-description={project.name} aria-expanded={open} onClick={onToggle}>
               <ChevronRight size={12} />
             </button>
           }
           onClick={view}
-          onBackgroundClick={onToggle}
           buttons={<MoreMenu entries={menu} />}
         />
       </RightClickMenu>
@@ -173,7 +174,6 @@ type RowProps = {
   label: string;
   selected?: boolean;
   onClick?: () => void;
-  onBackgroundClick?: () => void;
   onDoubleClick?: () => void;
   /** dnd-kit's listeners and attributes. */
   dragProps?: object;
@@ -192,12 +192,12 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
-function Row({ icon, label, selected = false, onClick, onBackgroundClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
   return (
     <div
       {...trigger}
       className={clsx("row", selected && "selected", className)}
-      onClick={(e) => onRow(e, "button") && (onBackgroundClick ?? onClick)?.()}
+      onClick={(e) => onRow(e, "button") && onClick?.()}
       onDoubleClick={(e) => onRow(e, ".row-buttons, .row-expand") && onDoubleClick?.()}
     >
       <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>

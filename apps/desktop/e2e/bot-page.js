@@ -225,7 +225,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "a bot clicked: its page (not its project's settings): ← demo › Bot: Tests (Back's arrow in its crumb), nothing at its right, no Back under it, Instructions (picked) and Runs; no text box",
     opened,
   );
-  check(same(await pickedOut(), []), "a bot's page leaves the project board unselected in the sidebar", await pickedOut());
+  check(same(await pickedOut(), ["demo"]), "a bot's page highlights its project in the sidebar", await pickedOut());
   const botBars = await bars();
   const instructions = await instructionsOf();
   check(
@@ -400,7 +400,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     return { words: head?.textContent ?? null, labelFirst: !!head?.firstElementChild?.matches(".review-verdict-label"), iconWithWord: !!outcome?.firstElementChild?.matches(".reviewer-icon") };
   });
   check(same(verdictHead, { words: "Verdict:Failed", labelFirst: true, iconWithWord: true }), "its Verdict's head: Verdict:, then its icon and its word together (Failed)", verdictHead);
-  check(same(await pickedOut(), []), "viewing a verdict leaves the project board unselected in the sidebar", await pickedOut());
+  check(same(await pickedOut(), ["demo"]), "viewing a verdict keeps the project highlighted in the sidebar", await pickedOut());
   // Opened at its top, its first message in sight, not scrolled down to its Verdict (the user's call, Dec 18: "dont make it
   // scroll you down to the verdict, start at the top"), though it's long enough to scroll.
   await sleep(500);

@@ -480,21 +480,10 @@ svg {
   visibility: visible;
 }
 
-/* A project name is its own board button. The rest of the row toggles the session list. */
+/* The arrow follows the project name. Leave room for ⋯ even on long names. */
 .row-main.fit {
   flex: 0 1 auto;
-  height: var(--control-sm);
-  margin-left: 3px;
-  padding: 0 calc((var(--row-height) - var(--control-sm)) / 2);
-  cursor: pointer;
-}
-
-.project-row .row-main:is(:hover, [aria-current]) {
-  background: var(--selected);
-}
-
-.sidebar .project-row.selected::before {
-  background: var(--row-tint);
+  padding-right: 0;
 }
 
 .row-fill {
@@ -503,15 +492,17 @@ svg {
   min-width: calc(var(--control-sm) + var(--inset-row));
 }
 
-/* The chevron shares the row's hover. Its direction shows whether the list is expanded. */
 .row-expand {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: var(--control-sm);
-  height: var(--control-sm);
-  color: var(--muted);
-  cursor: inherit;
+  margin-left: calc((var(--row-height) - var(--control-sm)) / 2);
+}
+
+/* Direction shows expansion. Highlight the button only while hovering. */
+.row-expand.icon-button[aria-expanded] {
+  background: none;
+}
+
+.row-expand.icon-button:hover {
+  background: var(--selected);
 }
 
 .row-expand[aria-expanded="true"] > svg {
@@ -542,7 +533,7 @@ svg {
   --row-tint: var(--hover);
 }
 
-.sidebar .row.selected:not(.project-row) {
+.sidebar .row.selected {
   --row-tint: var(--selected);
 }
 
@@ -580,6 +571,7 @@ svg {
 /* The pointer marks actions separate from clicking the row or attachment. */
 .row .row-button,
 .file-card-remove,
+.row-expand,
 .sidebar-head .icon-button {
   cursor: pointer;
 }

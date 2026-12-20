@@ -16,7 +16,7 @@ import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
 import { revealOnBoard, useRevealing } from "./moved";
-import { openProject } from "./openProjects";
+import { isSidebarRow, openProject } from "./openProjects";
 import { editThread, markRead, markUnread, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
@@ -166,10 +166,10 @@ export function viewOnBoard(row: Row, actions: BoardActions): MenuEntry {
 }
 
 /** Clicking a row opens the session itself. */
-export function openRow(row: Row, actions: Pick<BoardActions, "openChat" | "openRemote">) {
-  // Its project opened out in the sidebar, so it's shown there too, marked (openProjects.ts).
+export function openRow(row: Row, { state, actions }: Pick<MenuContext, "state" | "actions">) {
+  // Only expand the project if there's a sidebar row to reveal.
   const projectId = projectOf(row);
-  if (projectId) openProject(projectId);
+  if (projectId && isSidebarRow(row, state)) openProject(projectId);
   if (row.kind === "remote") actions.openRemote(row.task.id);
   else actions.openChat(row.attentionId ?? row.chat.id);
 }
@@ -319,7 +319,7 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
           }}
           onOpen={(e) => {
             if (e && order.pick(visible, row.key, e)) return;
-            openRow(row, actions);
+            openRow(row, context);
           }}
           onOpenPr={(url) => openPr(row, url, actions)}
           onOpenChanges={() => openChanges(row, actions)}

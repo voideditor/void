@@ -3,8 +3,9 @@
 // cloud that's no longer here (a reply cut off as the app quit, a message since gone, those after it a place on, an agent's
 // chat no longer the task's, more than a page of rows) is taken down as the task's first sent, so the rest take their places;
 // read once, not on every round. Killed while a reply's coming, the app sends what's said after it starts again all the
-// same. A chat the cloud won't take is said once, not on every round (each 1.5 s), and sent once it will. Drives the built
-// app, hidden, with --mock-ai and scratch data.
+// same. A chat the cloud won't take is said once, not on every round (each 1.5 s), and sent once it will. Archived (its
+// worktree), the task's taken down, as archived tasks stay off the team; restored, it's sent again. Drives the built app,
+// hidden, with --mock-ai and scratch data.
 // Usage: node e2e/sharing.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -20,7 +21,8 @@ const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "demo-repo");
-const REPO = path.join(WORK, "demo");
+// The task's worktree, where the app makes its own (so its row's Archive puts it away).
+const REPO = path.join(HOME, ".void", "worktrees", "demo", "work");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -178,6 +180,19 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   check(same(shareErrors(), ["couldn't share a task: The cloud is full."]), "the cloud refusing it on every round, it's said once", shareErrors());
   delete cloud.refusing.messages;
   check(await within(sent), "sent once the cloud takes it", { cloud: inCloud(OWN), here: shown() });
+  check(shareErrors().length === 1, "and nothing more said", shareErrors());
+
+  // ---- archived (its row's Archive, its worktree put away): taken down, as archived tasks stay off the team; restored (its
+  // page's Restore), sent again, its chat as it is here
+  const up = () => cloud.db.tasks.some((t) => t.id === OWN);
+  const kept = () => cloud.db.task_chats.filter((c) => c.task_id === OWN).length + inCloud(OWN).length;
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
+  await page.locator('.kanban .task-row[data-title="Make a dark mode toggle"]').click({ button: "right" });
+  await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
+  check(await within(() => !up() && kept() === 0), "archived: the task taken down from the team, its chats and messages with it", { up: up(), kept: kept() });
+  await page.evaluate((chat) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat })), OWN);
+  await page.locator(".archived-bar").getByRole("button", { name: "Restore" }).click();
+  check(await within(() => up() && sent()), "restored: sent again, its chat in the cloud as it is here", { up: up(), cloud: inCloud(OWN), here: shown() });
   check(shareErrors().length === 1, "and nothing more said", shareErrors());
 
   check(errors.length === 0 && lines.length === shareErrors().length, "no other errors or warnings", [...errors, ...lines]);

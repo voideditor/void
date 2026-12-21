@@ -366,7 +366,8 @@ so everyone in <team> can see them. Other teams and workspaces are not affected.
 Share; the user's words, Dec 20). What gets shared? opens in Finder one folder of the team's, `sharedFiles.ts`, made afresh
 from this computer's files each time: its README, Sessions (each as Share sends its chats), Memories and Skills (each file
 named for its project too). Void keeps them in files of every team's (threads/, local/), so the folder is a copy. Share: its link there (Add a member's lit), and what's made in it goes up: its sessions
-(Just me's stay here), its projects on its list, their skills, and each memory with its session (the server takes a memory
+(Just me's stay here; so do archived ones: Archive takes one down from the team, Restore sends it again, the user's call,
+Dec 21), its projects on its list, their skills, and each memory with its session (the server takes a memory
 only from a session it has; one whose session can't go, archived say, stays here and its project's agents still get it). A
 team joined elsewhere (an invite link, in the browser), someone else in it, is asked about the first time the app sees it,
 in the app (the same words; Not now or Share, which shows it): Not now isn't asked again, and it's listed, not shared with,

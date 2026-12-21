@@ -550,6 +550,18 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
+  // The lines a call changed, beside it (Tool activity): an edit and a new file's write, their run's added up, opened to each's.
+  if (!ONLY.length || ONLY.includes("chat-tool-lines")) {
+    const edit = { command: "str_replace", path: "src/checkout.ts", old_str: "  return { ok: true, items: cart.length };", new_str: "  const total = cart.length * 100;\n  return { ok: true, items: cart.length, total };" };
+    const created = { command: "create", path: "src/discount.ts", file_text: "export const discount = (cents: number, percent: number) =>\n  Math.round(cents * (1 - percent / 100));\n" };
+    await send(CHAT, [edit, created].map((input) => `/tool str_replace_based_edit_tool ${JSON.stringify(input)}`).join("\n"));
+    const run = page.locator(".messages:not([hidden]) .tool-group").last();
+    await run.locator(":scope > .line-counts").waitFor();
+    await run.locator(".tool-group-head").click();
+    await run.locator(".tool-group-body .line-counts").nth(1).waitFor();
+    await page.mouse.move(0, 0);
+    await shot("chat-tool-lines");
+  }
   // A turn's edits (A turn's edits): a reply whose command changed two files and added one, the block under it; a file in it
   // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. The Changes tab
   // closed after, the column hidden, as the screens after it start.

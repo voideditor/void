@@ -127,8 +127,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     // Wait for this send to reach the app so replyDone can't see the previous reply.
     await page.waitForFunction(async (text) => {
       const id = document.querySelector(".thread[data-chat]")?.getAttribute("data-chat");
-      const thread = (await window.api.getState()).threads.find((t) => t.id === id);
-      return thread?.messages.findLast((m) => m.role === "user")?.text === text;
+      const chat = id && (await window.api.readChat(id));
+      return chat?.messages.findLast((m) => m.role === "user")?.text === text;
     }, text, { timeout: 5000 });
   };
   const replyDone = (t) => until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id)) && saved(t).messages.at(-1)?.role === "assistant", 15000);

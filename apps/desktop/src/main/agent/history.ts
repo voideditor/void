@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { boardGroupName, boardGroupOf, taskStatus, type TaskStatus } from "../../shared/kanban";
-import { isHiddenChat, type Message, type Thread } from "../../shared/types";
+import { isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
 import { repoOf } from "../cloudSync";
@@ -51,7 +51,7 @@ const filters = {
 };
 
 /** One of this computer's chats, with what the tools say of it. */
-type Local = { thread: Thread; entry: ChatEntry };
+type Local = { thread: ThreadInfo; entry: ChatEntry };
 
 /** A chat's messages, its reply going (if it's writing one) last: so another agent sees what it's doing now, as the team does. */
 function messagesOf(thread: Thread): { messages: Message[]; going: string | null } {
@@ -62,13 +62,13 @@ function messagesOf(thread: Thread): { messages: Message[]; going: string | null
 }
 
 /** Each chat's task (its worktree's, a branch's task's; one without a folder, its own), and each task's first chat. */
-function tasksOf(threads: Thread[], branches: Record<string, string>) {
-  const keyOf = (t: Thread) => {
+function tasksOf(threads: ThreadInfo[], branches: Record<string, string>) {
+  const keyOf = (t: ThreadHead) => {
     const worktree = t.worktreePath;
     if (!worktree) return t.id;
     return Object.hasOwn(branches, worktree) ? (branches[worktree] ?? worktree) : worktree;
   };
-  const roots = new Map<string, Thread>();
+  const roots = new Map<string, ThreadInfo>();
   for (const t of [...threads].sort((a, b) => a.createdAt - b.createdAt)) {
     const key = keyOf(t);
     const own = t.worktreePath === null ? t.id === key : t.worktreePath === key;
@@ -77,17 +77,17 @@ function tasksOf(threads: Thread[], branches: Record<string, string>) {
   return { keyOf, roots };
 }
 
-const kindOf = (t: Thread, root: Thread | undefined): ChatKind => {
+const kindOf = (t: ThreadHead, root: ThreadHead | undefined): ChatKind => {
   if (t.role === "agent" || t.role === "side" || t.role === "background") return t.role;
   return root?.id === t.id ? "task" : "agent";
 };
 
 /** Each task's status, as its board has it (its chats, what waits on the user, its pull request), worked out once each. */
-function statuses(threads: Thread[], keyOf: (t: Thread) => string) {
+function statuses(threads: ThreadInfo[], keyOf: (t: ThreadHead) => string) {
   const merges = new Map<string, Promise<Awaited<ReturnType<typeof projectWorktreeStatus>>>>();
   const known = new Map<string, Promise<TaskStatus>>();
   const replying = new Set(replyingThreads());
-  return (key: string, root: Thread | undefined): Promise<TaskStatus> => {
+  return (key: string, root: ThreadHead | undefined): Promise<TaskStatus> => {
     const was = known.get(key);
     if (was) return was;
     const status = (async () => {
@@ -114,7 +114,7 @@ async function projectIs(project: { name: string; path?: string } | undefined, w
 }
 
 /** A thread past the filters that are its own (not its task's status, nor its project): its kind and task's first chat, or null. */
-function passes(thread: Thread, f: ChatFilters, root: Thread | undefined, window: { since: number; until: number }): ChatKind | null {
+function passes(thread: ThreadHead, f: ChatFilters, root: ThreadHead | undefined, window: { since: number; until: number }): ChatKind | null {
   if ((thread.archivedAt !== undefined && !f.include_archived) || thread.updatedAt < window.since || thread.updatedAt > window.until) return null;
   const kind = kindOf(thread, root);
   const title = f.title?.trim().toLowerCase();
@@ -128,8 +128,8 @@ function passes(thread: Thread, f: ChatFilters, root: Thread | undefined, window
  * One of this computer's chats as the tools say it: its task's (`root`), its project's name, its task's status and its group
  * on its board (`board`); `gone`, archived, or its project removed from the app (on no board).
  */
-function entryOf(thread: Thread, { kind, root, project, status, board, gone }: { kind: ChatKind; root: Thread | undefined; project: string; status: TaskStatus; board: string; gone: boolean }): ChatEntry {
-  const first = kind === "task" ? thread.messages.find((m) => m.role === "user")?.text : undefined;
+function entryOf(thread: ThreadInfo, { kind, root, project, status, board, gone }: { kind: ChatKind; root: ThreadHead | undefined; project: string; status: TaskStatus; board: string; gone: boolean }): ChatEntry {
+  const first = kind === "task" ? (thread.asked ?? undefined) : undefined;
   const asked = thread.mode === "spec" ? first?.replace(/^\[text \d+\] /, "") : first;
   return {
     id: thread.id,
@@ -152,22 +152,22 @@ function entryOf(thread: Thread, { kind, root, project, status, board, gone }: {
 /** What localChats reads once: the projects by id, each chat's task and its status, the schedules, and the filters' window. */
 type Seen = {
   named: Map<string, StoredProject>;
-  keyOf: (t: Thread) => string;
-  roots: Map<string, Thread>;
+  keyOf: (t: ThreadHead) => string;
+  roots: Map<string, ThreadInfo>;
   statusOf: ReturnType<typeof statuses>;
   repeating: Set<string>;
   window: { since: number; until: number };
 };
 
 /** A chat's project and its name; one removed from the app said so (its chats on no board, as an archived one's). */
-function projectOf(thread: Thread, named: Map<string, StoredProject>) {
+function projectOf(thread: ThreadHead, named: Map<string, StoredProject>) {
   const project = thread.projectId ? named.get(thread.projectId) : undefined;
   const removed = project?.removedAt !== undefined;
   return { project, removed, name: project ? `${project.name}${removed ? " (removed)" : ""}` : "" };
 }
 
 /** One of this computer's chats, if the filters leave it (one of a removed project's only with the archived), with what's said of it. */
-async function localOf(thread: Thread, me: string, f: ChatFilters, seen: Seen): Promise<Local | null> {
+async function localOf(thread: ThreadInfo, me: string, f: ChatFilters, seen: Seen): Promise<Local | null> {
   const root = seen.roots.get(seen.keyOf(thread));
   const kind = thread.id === me ? null : passes(thread, f, root, seen.window);
   const { project, removed, name } = projectOf(thread, seen.named);
@@ -248,10 +248,13 @@ function searchTool(ctx: ToolContext, store: Store) {
     execute: async ({ query, limit = HITS, ...f }) => {
       const phrase = query.toLowerCase().trim();
       const words = phrase.split(/\s+/).filter(Boolean);
-      const local = (await localChats(ctx, store, f)).flatMap(({ thread, entry }) => {
-        const hit = hitIn(thread, words);
-        return hit ? [{ ...entry, ...hit }] : [];
-      });
+      // Each chat's messages read from its file in turn, never all at once (nor kept after).
+      const local: (ChatEntry & NonNullable<ReturnType<typeof hitIn>>)[] = [];
+      for (const { thread, entry } of await localChats(ctx, store, f)) {
+        const whole = await store.whole(thread.id, { keep: false });
+        const hit = whole && hitIn(whole, words);
+        if (hit) local.push({ ...entry, ...hit });
+      }
       const here = await ids(store);
       const team = await teamPart(() => teamHits(ctx.threadId, query, f, here));
       const hits = [...local, ...(team.got ?? [])]

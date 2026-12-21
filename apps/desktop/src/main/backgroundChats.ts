@@ -1,4 +1,4 @@
-import type { Thread } from "../shared/types";
+import type { ThreadHead } from "../shared/types";
 
 /**
  * Background agents' chats (docs/design.md, Agents: role "background", never among the state's chats): each one's parent, as
@@ -12,7 +12,7 @@ let busy: () => string[] = () => [];
 export const onBusy = (chats: () => string[]): void => void (busy = chats);
 
 /** The chats read as the app starts: their background agents', those not archived. */
-export function knowBackgroundChats(threads: Thread[]): void {
+export function knowBackgroundChats(threads: ThreadHead[]): void {
   parents.clear();
   for (const t of threads) if (t.role === "background" && t.parentId && !t.archivedAt) parents.set(t.id, t.parentId);
 }

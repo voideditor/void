@@ -1,7 +1,7 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
-import { Fragment, memo, startTransition, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, memo, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { callText, userCall, weave } from "../shared/spec";
 import { discardedText } from "../shared/compacting";
 import { chatAsk, logOf, questionResult, savedLog, specOf, textPrompt, toldText, unasked, waitingFor } from "../shared/specState";
@@ -13,7 +13,7 @@ import { api } from "./api";
 import { agentMessage, Compacted, SentToAgent, TerminalRan } from "./AppLines";
 import { Asks, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
 import { groupReports } from "./backgroundReports";
-import { chatFor, isReplying, retryReply } from "./chat";
+import { chatFor, drawChat, isReplying, retryReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { openChatProject, useChatEditing } from "./chatEditing";
@@ -91,6 +91,8 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
   const specTask = isSpecTask(saved);
   const spec = specTask && !transcript;
   const { messages: received, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(saved), throttle: 50 });
+  // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
+  useLayoutEffect(() => drawChat(saved.id), [saved.id]);
   const draft = useDraft(saved, received);
   const { thread, messages } = draft.shown;
   const chatScroll = useChatScroll(true, spec);

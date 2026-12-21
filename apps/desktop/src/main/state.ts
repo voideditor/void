@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
+import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
 import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
@@ -34,7 +34,7 @@ function withBackground(commands: Record<string, WorkItem[]>, agents: Record<str
 }
 
 /** The background agents closed on their own among `threads` (ClosedBackgroundAgent), those `shown` alone: not one closed with its parent. */
-function closedAlone(threads: Thread[], shown: (thread: Thread) => boolean): ClosedBackgroundAgent[] {
+function closedAlone(threads: ThreadInfo[], shown: (thread: ThreadInfo) => boolean): ClosedBackgroundAgent[] {
   const closed = new Set(threads.flatMap((t) => (t.archivedAt ? [t.id] : [])));
   return threads.flatMap((t) => {
     if (t.role !== "background" || !t.archivedAt || (t.parentId && closed.has(t.parentId)) || !shown(t)) return [];
@@ -48,7 +48,7 @@ function closedAlone(threads: Thread[], shown: (thread: Thread) => boolean): Clo
  * any a chat still points at after git forgot them (not a review chat's, gone once it's done). Archived: marked so (or its
  * task is), or its folder moved into .archived beside where it was (the path it goes back to), unless another's there now.
  */
-async function projectWorktrees(project: StoredProject, threads: Thread[], layout: Layout) {
+async function projectWorktrees(project: StoredProject, threads: ThreadInfo[], layout: Layout) {
   const found = project.path ? await worktreesOf(project.path) : { git: false, worktrees: [] as Worktree[] };
   const { git } = found;
   const worktrees = found.worktrees.filter((w) => !reviewRuns.isReviewWorktree(w.path) && !isBackgroundWorktree(w.path));
@@ -81,7 +81,7 @@ async function projectWorktrees(project: StoredProject, threads: Thread[], layou
 /** The branch its own checkout's on, as a worktree's label has it (Project.branch); none with no folder, or its folder gone. */
 const ownBranch = (dir: string | undefined, worktrees: Worktree[]): string | null => (dir && existsSync(dir) ? (worktrees.find((w) => w.isMain)?.label ?? null) : null);
 
-let readingThreads: Promise<Thread[]> | undefined;
+let readingThreads: Promise<ThreadInfo[]> | undefined;
 
 /** All projects requests every project's status at once. Share the thread scan only while it's in flight. */
 export function statusWorktrees(project: StoredProject): Promise<Worktree[]> {
@@ -113,7 +113,7 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
  * A project as the page has it, by its name in the team's list (one of it not on this computer, `remote`: its repository's),
  * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
  */
-async function shownProject({ project, name, remote, teamScope }: Listed, threads: Thread[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
+async function shownProject({ project, name, remote, teamScope }: Listed, threads: ThreadInfo[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
   const [{ git, branch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
     projectWorktrees(project, threads, layout),
     project.path ? branchFor(project.path, project.mergeInto) : null,
@@ -155,7 +155,7 @@ export function loadState(): Promise<AppState> {
     // parent's Background tab), and closed on its own, in Settings' Closed chats (closedAlone); a reviewer agent's from before,
     // nowhere.
     const cutoffs = new Map(listed.map((l) => [l.project.id, l.deletedBefore]));
-    const inView = (t: Thread) => {
+    const inView = (t: ThreadInfo) => {
       if (t.projectId === null) return true;
       const before = t.teamId === team ? cutoffs.get(t.projectId) : undefined;
       return shown.has(t.projectId) && (before === undefined || t.createdAt > before);

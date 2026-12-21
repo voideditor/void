@@ -5,6 +5,7 @@ import clsx from "clsx";
 import { FileDiff, Files, GitPullRequest, Globe, Layers, MessageSquare, Plus, SquareTerminal, Workflow, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { readAhead } from "./chatMessages";
 import { useBrowserState } from "./queries";
 import type { SideActions } from "./shellActions";
 import { moveTab, openNew, placeOf, shownTabs, tabsOf, type Half, type Panes, type Place, type SideTab } from "./sideTabs";
@@ -162,6 +163,8 @@ function SideTabItem({ tab, place, chats, selected, onClose }: { tab: SideTab; p
       data-side-tab={tab.kind}
       {...listeners}
       onAuxClick={(e) => e.button === 1 && onClose()}
+      // A side chat's messages read as its tab's reached: picked, it shows whole at once.
+      {...(tab.kind === "chat" && { onPointerEnter: () => readAhead(tab.id), onFocus: () => readAhead(tab.id) })}
     >
       <Tabs.Trigger value={tab.key} className="side-tab-main">
         {Icon && <Icon size={13} />}

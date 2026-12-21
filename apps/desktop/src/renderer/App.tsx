@@ -4,7 +4,7 @@ import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import { isSpecTask } from "../shared/newChat";
-import { NO_PROJECT, ownsSession, type AppState, type Thread, type UserRequest, type WorkItem } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type ThreadInfo, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
@@ -12,9 +12,10 @@ import { Find } from "./find/FindBar";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentsAtWork, agentTabs, linesOf, tabAttention } from "./taskTabs";
+import { agentsAtWork, agentTabs, linesOf, reachTab, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
+import { chatIn, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
@@ -43,7 +44,7 @@ import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
-import { readChangesOf, useChangesFirst } from "./changesFirst";
+import { useChangesFirst } from "./changesFirst";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
 // loaded, its fallback up for 300ms).
@@ -97,6 +98,7 @@ function Shell({ state }: { state: AppState }) {
   useIncognitoLeft(shell.justMeFor);
   const kept = useKeptChats(shell.thread?.id, state.threads);
   const sideKept = useKeptChats(shownSideChats(shell), state.threads);
+  useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
   useTeamsRead(state.cloud);
   // Files dropped anywhere on the window go to the box they're for (Attachments).
@@ -228,7 +230,7 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
 }
 
 /** A local session's title also names its agents' tabs as a group. */
-function SessionTitle({ task }: { task: Thread }) {
+function SessionTitle({ task }: { task: ThreadInfo }) {
   const [editing, setEditing] = useState(false);
   if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onDoubleClick={() => setEditing(true)} />;
   return (
@@ -353,7 +355,7 @@ function TaskTabs({ shell, actions }: PageProps) {
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
-        read: () => readChangesOf(chat.projectId, chat.worktreePath),
+        read: () => reachTab(chat, chat.worktreePath),
         onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
       })}
       onChange={pickMain}
@@ -379,7 +381,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
   return (
     <KeptChats {...kept}>
       {(id) => {
-        const chat = state.threads.find((t) => t.id === id);
+        // Whole, its messages the page holds while it's kept (chatMessages.ts): read before it's shown (shell.ts useReadFirst).
+        const chat = chatIn(state, id);
         const shown = chat?.id === thread?.id;
         return (
           chat && (

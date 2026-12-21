@@ -46,11 +46,13 @@ const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 const folderOf = (file: string) => file.slice(0, Math.max(file.lastIndexOf("/"), 0));
 const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
-/** The turn's edits marked undone in the app's state, at once, as Undo's asked for; read again, if it fails. */
-const markUndone = (chat: string, id: string) => (state: AppState): AppState => ({
-  ...state,
-  threads: state.threads.map((t) => (t.id !== chat ? t : { ...t, messages: t.messages.map((m) => (m.id === id && m.edits ? { ...m, edits: { ...m.edits, undoneAt: Date.now() } } : m)) })),
-});
+/** The turn's edits marked undone in the app's state (its chat's messages, which the page holds while it's shown), at once, as Undo's asked for; read again, if it fails. */
+const markUndone = (chat: string, id: string) => (state: AppState): AppState => {
+  const held = state.messages?.[chat];
+  if (!held) return state;
+  const messages = held.messages.map((m) => (m.id === id && m.edits ? { ...m, edits: { ...m.edits, undoneAt: Date.now() } } : m));
+  return { ...state, messages: { ...state.messages, [chat]: { ...held, messages } } };
+};
 
 /** A turn's edits, under its reply (`id`, the message they're kept on); nothing outside a chat with a worktree. */
 export const TurnEditsBlock = memo(function TurnEditsBlock({ id, edits }: { id: string; edits: TurnEdits }) {

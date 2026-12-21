@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type Thread } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type ThreadInfo } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -38,7 +38,7 @@ const PR_URL = /^https:\/\/github\.com\/[^/]+\/[^/]+\/pull\/\d+/;
 /** A page's address as browsers tell pages apart: the same page written two ways is one (a bare host gets its /). */
 const address = (url: string) => URL.parse(url)?.href ?? url;
 
-const reopened = ({ archivedAt: _, ...chat }: Thread): Thread => chat;
+const reopened = ({ archivedAt: _, ...chat }: ThreadInfo): ThreadInfo => chat;
 
 async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
   const [messages, { chatFile }] = await Promise.all([api.readAgentThread(agentThread.agent, agentThread.id), import("./chatFile")]);
@@ -238,12 +238,14 @@ function taskActions(s: Shell) {
           void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
         }
       })().catch(report),
-    openChat: (threadId: string) => {
+    /** A chat opened: with its changes beside it, whole, from its first frame; `alongside`, what else opening it changes, then too. */
+    openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
-      if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
-      // With its changes beside it, whole, from its first frame.
-      s.pickThread(threadId);
+      s.pickThread(threadId, () => {
+        if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
+        alongside?.();
+      });
     },
     /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {

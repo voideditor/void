@@ -289,9 +289,8 @@ async function caller(cloud, page, who) {
       await ask.waitFor({ state: "hidden" });
     }
     const call = await until(async () => {
-      const state = await page.evaluate(() => window.api.getState());
+      const [state, { messages: log }] = await page.evaluate((chat) => Promise.all([window.api.getState(), window.api.readChat(chat)]), id);
       if (!answer) assert.equal(state.requests.length, 0, "no sender prompt for an allowed send or one's own chat");
-      const log = state.threads.find((t) => t.id === id).messages;
       if (!state.replying.length && log.at(-2)?.text === text && log.at(-1).finished) {
         return log.at(-1).parts.find((p) => p.type === "tool-message_chat");
       }

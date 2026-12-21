@@ -3,7 +3,7 @@ import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, t
 import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, isAgentTab, namesOf, userMessage } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
@@ -210,7 +210,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     if (!manager) throw new Error("Session not found.");
     const { projectId, worktreePath, worktreeLabel } = manager;
     const { branches } = await store.layout();
-    const inTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
+    const inTask = (t: ThreadHead) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);

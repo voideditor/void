@@ -10,9 +10,10 @@ import { taskRootOf } from "./shell";
 import type { Editing } from "./UserBubble";
 
 /** Sending to a session (including one of its agents) only expands its project if the session is mine. */
-export function openChatProject(chat: Thread) {
+export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
   const state = queryClient.getQueryData<AppState>(stateKey);
-  if (state && ownsSession(taskRootOf(state, chat), state.accountId)) openProject(chat.projectId);
+  const info = state?.threads.find((t) => t.id === chat.id);
+  if (state && info && ownsSession(taskRootOf(state, info), state.accountId)) openProject(chat.projectId);
 }
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */

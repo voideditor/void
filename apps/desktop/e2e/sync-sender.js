@@ -19,7 +19,10 @@ function fixture(t) {
   const store = {
     projects: async () => [{ id: "local", name: "Sync", detachedRepo: repo }],
     layout: async () => ({ branches: {} }),
+    // Its chats as listed (here, whole), and each read whole as it's sent; none's version known, so each's read every round.
     threads: async () => structuredClone(threads),
+    whole: async (id) => structuredClone(threads.find((row) => row.id === id) ?? null),
+    versionOf: () => 0,
     update: async (id, apply) => {
       const chat = threads.find((row) => row.id === id);
       hooks.beforeUpdate?.(chat);

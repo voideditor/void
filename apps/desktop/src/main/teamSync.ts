@@ -1,5 +1,5 @@
 import { userCall } from "../shared/spec";
-import type { Message, Thread } from "../shared/types";
+import type { Message, Thread, ThreadHead } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import type { messageRows, Session } from "./cloudSync";
 import { store } from "./data";
@@ -7,7 +7,7 @@ import { emit } from "./ipc";
 
 /** Saved with the local message, even offline. The plan counts human sends across tasks, including
  * private ones, but the only usage data sent to the server is the team and random message IDs. */
-export function noteTeamSend(thread: Thread, message: Message): void {
+export function noteTeamSend(thread: ThreadHead, message: Message): void {
   if (!thread.teamId || thread.unassigned || message.role !== "user" || message.inheritedFromFork || message.app || message.summary) return;
   const name = thread.mode === "spec" ? userCall(message.text).name : "message";
   if (name === "done" || name === "undone" || name === "revoke" || name === "unrevoke") return;
@@ -53,7 +53,7 @@ export type SyncPlan = { seats: number; accepted: Set<string> };
 
 /** Resolve in send order across all of this team's tasks. Idempotent IDs let the next sync
  * safely retry after a lost acknowledgment, including the exact message that took the last slot. */
-async function admit(s: Session, team: string, threads: Thread[], { plan, signal }: { plan: Plan; signal: AbortSignal }) {
+async function admit(s: Session, team: string, threads: ThreadHead[], { plan, signal }: { plan: Plan; signal: AbortSignal }) {
   const entries = threads.flatMap((t) => t.pendingTeamSends ?? []).filter((e) => !e.reserved).sort((a, b) => a.at - b.at);
   const accepted = new Set<string>();
   for (let i = 0; i < entries.length; i += 100) {
@@ -80,7 +80,7 @@ async function refreshLimit(s: Session, team: string, plan: Plan, signal: AbortS
   plan.checked = Date.now();
 }
 
-export async function checkTeamSync(s: Session, team: string, pending: Thread[], { shared, signal }: { shared: Set<string>; signal: AbortSignal }): Promise<SyncPlan> {
+export async function checkTeamSync(s: Session, team: string, pending: ThreadHead[], { shared, signal }: { shared: Set<string>; signal: AbortSignal }): Promise<SyncPlan> {
   signal.throwIfAborted();
   const plan = planOf(s, team);
   const entries = pending.flatMap((t) => t.pendingTeamSends ?? []);
@@ -110,7 +110,7 @@ function promptLimit(s: Session, team: string, plan: Plan) {
 }
 
 // Private sends, the tenth message itself and repeated background sync passes don't open a dialog.
-function unsynced(pending: Thread[], shared: Set<string>, accepted: Set<string>) {
+function unsynced(pending: ThreadHead[], shared: Set<string>, accepted: Set<string>) {
   return pending.some((t) => shared.has(t.id) && t.pendingTeamSends?.some(({ id }) => !accepted.has(id)));
 }
 
@@ -169,7 +169,7 @@ export async function prepareAdmitted(
 }
 
 /** Clear only IDs in the checked snapshot. A concurrent local send must survive the acknowledgment. */
-export async function acknowledgeSends(threads: Thread[], accepted: Set<string>) {
+export async function acknowledgeSends(threads: ThreadHead[], accepted: Set<string>) {
   for (const thread of threads) {
     if (!thread.pendingTeamSends?.some(({ id }) => accepted.has(id))) continue;
     await store.update(thread.id, (now) => {

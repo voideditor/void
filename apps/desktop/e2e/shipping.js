@@ -70,15 +70,15 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   const task = page.locator('.kanban .task-row[data-title="Write the notes"]');
   const turn = async (text) => {
     // The chat's file can lag the app's state: count and read where the wait looks.
-    const before = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id).messages.length, ROOT);
+    const before = await page.evaluate(async (id) => (await window.api.readChat(id)).messages.length, ROOT);
     const input = page.locator(".thread-composer textarea:visible");
     await input.fill(text);
     await input.press("Enter");
     const end = Date.now() + 30000;
     for (;;) {
       const { messages, replying } = await page.evaluate(async (id) => {
-        const state = await window.api.getState();
-        return { messages: state.threads.find((t) => t.id === id).messages, replying: state.replying.includes(id) };
+        const [state, chat] = await Promise.all([window.api.getState(), window.api.readChat(id)]);
+        return { messages: chat.messages, replying: state.replying.includes(id) };
       }, ROOT);
       if (messages.length > before + 1 && messages.at(-1).role === "assistant" && !replying) return messages.at(-1).text;
       if (Date.now() > end) throw new Error(`No reply to ${text}: ${JSON.stringify(messages.slice(-3).map((m) => [m.role, m.text.slice(0, 80)]))}`);

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BOARD_GROUPS, boardGroupOf, moveTo, type BoardGroup, type TaskStatus, type WorkState } from "../shared/kanban";
-import { isSideChat, type AppState, type Project, type Thread } from "../shared/types";
+import { isSideChat, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
@@ -59,7 +59,7 @@ export function useOpenAdded(
   if (added.size > 0) board.unfold(added);
 }
 /** Its group (shared/kanban.ts boardGroupOf, as the agents' tools have it too): Backlog, its Status's not started. */
-export const groupOf = (status: Status, chat?: Thread, repeats = false): GroupId => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
+export const groupOf = (status: Status, chat?: ThreadInfo, repeats = false): GroupId => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
 
 /**
  * A project's archived tasks (on no board, nor in the sidebar: an archived one shown marks its project's row there): its
@@ -79,9 +79,9 @@ export function archivedOf(state: AppState, project: Project) {
 }
 
 /** A task moved by its Status, at once, then saved (shared/kanban.ts moveTo): to In progress, one not started starts too. */
-function setStatus(chat: Thread, to: WorkState) {
+function setStatus(chat: ThreadInfo, to: WorkState) {
   const starts = to === "in_progress" && !!chat.unassigned;
-  const moved = (t: Thread): Thread => {
+  const moved = (t: ThreadInfo): ThreadInfo => {
     const next = { ...t };
     moveTo(next, to, Date.now());
     if (starts) delete next.unassigned;
@@ -110,7 +110,7 @@ export const STATUS_OPTIONS = PLACES.map(([value, label], i) => ({ value, label,
  * shows). Any one picked moves it into that group, whatever it was (the user's call, Dec 19: "categories you can set, move
  * freely ... its a feature not a bug"). Archiving isn't a status: its menu's Archive puts it away, off the board.
  */
-export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): MenuEntry[] {
+export function statusMenu({ group, chat }: { group: GroupId; chat: ThreadInfo }): MenuEntry[] {
   const now = group === "recurring" ? "in_progress" : group;
   const move = (to: (typeof PLACES)[number][0]) => {
     watchMove(chat.id);
@@ -123,7 +123,7 @@ export function statusMenu({ group, chat }: { group: GroupId; chat: Thread }): M
  * A chat archived, or in a task whose worktree is: shown only to read, its input box's place a bar saying so with Restore
  * (its task's worktree back) or Reopen (its own chat, closed); null for one that isn't.
  */
-export function restoreOf(state: AppState, chat: Thread): { label: string; run: () => void } | null {
+export function restoreOf(state: AppState, chat: ThreadInfo): { label: string; run: () => void } | null {
   if (chat.archivedAt) return { label: "Restore", run: () => unarchive(chat.id) };
   const project = state.projects.find((p) => p.id === chat.projectId);
   const archived = chat.worktreePath === null ? undefined : project?.archived.find((w) => w.path === chat.worktreePath);

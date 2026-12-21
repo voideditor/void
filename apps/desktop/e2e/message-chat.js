@@ -54,9 +54,8 @@ async function turn(page, lines) {
   const settled = async (partial) => {
     const end = Date.now() + 60_000;
     for (;;) {
-      const state = await page.evaluate(() => window.api.getState());
+      const [state, { messages: log }] = await page.evaluate((id) => Promise.all([window.api.getState(), window.api.readChat(id)]), source.id);
       if (state.requests.length || state.teammateRequests.length) throw new Error("Unexpected approval for a local message");
-      const log = state.threads.find((t) => t.id === source.id).messages;
       const reply = log.at(-1);
       if (!state.replying.length && log.at(-2)?.text === text && reply.role === "assistant" && (partial || reply.finished)) {
         return reply.parts.filter((p) => p.toolCallId);

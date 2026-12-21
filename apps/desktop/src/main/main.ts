@@ -355,7 +355,7 @@ void app.whenReady().then(async () => {
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
   await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
-  serve(await handlers(analytics), (thread) => store.versionOf(thread));
+  serve(await handlers(analytics), store);
   setMenu();
   createWindow();
   app.on("activate", () => {

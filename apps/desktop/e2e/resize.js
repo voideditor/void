@@ -39,11 +39,14 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 60_000;
-const chat = (title, extra) =>
+// Each in its file by its id, as the app saves it (its messages are read from it as it's shown).
+const chat = (title, extra) => {
+  const id = randomUUID();
   fs.writeFileSync(
-    path.join(DATA, "threads", `${randomUUID()}.json`),
-    JSON.stringify({ id: randomUUID(), projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
+    path.join(DATA, "threads", `${id}.json`),
+    JSON.stringify({ id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
   );
+};
 chat("Talk", {});
 // Its agent asked for a review of item 1: a field to reply on, under it.
 const review = { type: "tool-ask_user_text", toolCallId: "call-review", state: "output-available", input: { id: 1, awaiting: "Review the page", message: "Does it read right?" }, output: { shown: true } };

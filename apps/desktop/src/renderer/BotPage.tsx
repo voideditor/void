@@ -3,7 +3,7 @@ import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
-import type { RepoReviewer, Review, ReviewRun, Thread } from "../shared/types";
+import type { RepoReviewer, Review, ReviewRun, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { BotModel } from "./BotModel";
 import { BotOnboard } from "./BotOnboard";
@@ -263,8 +263,8 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
  * A bot's runs, newest first, each with its task: its own chat (its first with no role: its Main agent), looked for once
  * a task, and its title; with none, its worktree's name.
  */
-function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
-  const chats = new Map<string, Thread | undefined>();
+function runsOf(reviewRuns: ReviewRun[], threads: ThreadInfo[], botId: string) {
+  const chats = new Map<string, ThreadInfo | undefined>();
   const chatOf = (task: string) => {
     if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role));
     return chats.get(task);

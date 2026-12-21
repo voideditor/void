@@ -8,9 +8,12 @@ export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from ".
 import type { QuestionRequest, TextRequest } from "./questions";
 export { isActionQuestion, type Question, type QuestionRequest, type TextRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
+import type { ChatMessages, ThreadInfo } from "./threadInfo";
 
-/** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
-export type { Api, Bridge, Events } from "./api";
+/** The calls the page makes, the events it hears, the bridge between, and what a page holds and is sent (shared/api.ts). */
+export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
+/** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
+export type { ChatMessages, ThreadInfo } from "./threadInfo";
 /** A PR reviewer's review of a commit (shared/reviewRuns.ts). */
 export type { ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
@@ -314,7 +317,8 @@ export type Editor = { id: string; name: string };
 /** What a keyboard shortcut asks the app to do. */
 export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats";
 
-export interface Thread {
+/** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
+export interface ThreadHead {
   id: string;
   /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
   conversationId?: string;
@@ -414,10 +418,10 @@ export interface Thread {
   reviewRun?: string;
   /** Visible Main agent chat for this review's permission requests. */
   reviewFor?: string;
-  messages: Message[];
-  /** What the user sent while its reply went, in order, not taken in yet (Steer). */
-  steers?: Steer[];
 }
+
+/** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
+export interface Thread extends ThreadHead { messages: Message[]; steers?: Steer[] }
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
 export type Priority = "urgent" | "high" | "medium" | "low";
@@ -484,7 +488,7 @@ export const isHiddenChat = (thread: Pick<Thread, "reviewRun" | "role">): boolea
 export const isAside = (thread: Pick<Thread, "role">): boolean => thread.role === "side" || thread.role === "background";
 
 /** Local sessions made before signing in have no creator. Others belong to the account that created them. */
-export const ownsSession = (thread: Thread, userId: string | undefined): boolean => !thread.creator || thread.creator.id === userId;
+export const ownsSession = (thread: Pick<Thread, "creator">, userId: string | undefined): boolean => !thread.creator || thread.creator.id === userId;
 
 /** A side chat (docs/design.md, A side chat): a tab of its chat's column, not of its task's. */
 export const isSideChat = (thread: Pick<Thread, "role">): boolean => thread.role === "side";
@@ -546,10 +550,15 @@ export interface AppState {
   teammateRequests: TeammateRequest[];
   /** In sidebar order, as are each project's worktrees. */
   projects: Project[];
-  /** Oldest first. */
-  threads: Thread[];
+  /** Oldest first, without their messages (ThreadInfo). */
+  threads: ThreadInfo[];
   /** The team shown's background agents closed on their own, never among `threads` (Settings' Closed chats lists them). */
   closedBackgroundAgents: ClosedBackgroundAgent[];
+  /**
+   * The messages of the chats the page has open (shown, kept drawn, read ahead as they're reached), by chat: sent as it asks
+   * for them and again as they change (main/ipc.ts, renderer/chatMessages.ts). None in the main process's own state.
+   */
+  messages?: Readonly<Record<string, ChatMessages>>;
   /**
    * Other agents' chats, by "agent:id", opened (true) or closed (false) as tabs. The rest are
    * tabs while they're among their worktree's few most recent.
@@ -581,9 +590,6 @@ export interface AppState {
   /** The projects' PR reviewers' reviews of their tasks' commits, oldest first. */
   reviewRuns: ReviewRun[];
 }
-
-/** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */
-export interface StateDelta extends Omit<AppState, "threads"> { threads: (Thread | string)[]; delta: true }
 
 /** A coding agent whose chats the app finds on disk: Claude Code, Codex, OpenCode, Cursor, or Copilot in VS Code. */
 export type AgentKind = "claude" | "codex" | "opencode" | "cursor" | "copilot";

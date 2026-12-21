@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import { inheritedSettings } from "../../shared/chatSettings";
-import type { Message, Thread, Worktree } from "../../shared/types";
+import type { Message, Thread, ThreadHead, Worktree } from "../../shared/types";
 import { interrupt, isBusy, isGoing, replyTo } from "../ai";
 import { track } from "../analytics";
 import { noteBackgroundChat } from "../backgroundChats";
@@ -43,7 +43,7 @@ function forkMessages(messages: Message[]): Message[] {
   });
 }
 
-function address(chat: Thread, tab?: string) {
+function address(chat: ThreadHead, tab?: string) {
   return { id: chat.id, name: tab ?? chat.title, ...(chat.role === "background" && { background: true as const }) };
 }
 

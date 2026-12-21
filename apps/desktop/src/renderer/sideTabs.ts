@@ -1,3 +1,5 @@
+import type { ThreadInfo } from "../shared/types";
+
 /** A kind of tab beside the chat that opens once: another of it shows that one instead. */
 type SingleKind = "changes" | "ci" | "terminal";
 
@@ -188,6 +190,10 @@ function without(half: Half, gone: (tab: SideTab) => boolean): Half {
   const kept = half.side.slice(0, i).filter((t) => !gone(t));
   return { side, shown: (side.at(kept.length) ?? side.at(-1))?.key ?? null };
 }
+
+/** A chat's side chats (docs/design.md, A side chat), oldest first: its column's tabs. */
+export const sideChatsOf = (threads: readonly Pick<ThreadInfo, "id" | "sideOf" | "archivedAt" | "createdAt">[], key: string): string[] =>
+  threads.filter((t) => t.sideOf === key && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt).map((t) => t.id);
 
 /**
  * The column's chat tabs, its side chats' (`ids`, oldest first): one made elsewhere or opened again added at the end, one

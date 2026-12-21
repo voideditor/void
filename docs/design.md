@@ -1945,7 +1945,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   team's name for its members, Merge into with no checkout) shows its value in that same
   place, in `--muted`. Its box (dropdown, field, picker, button) is rightmost, every card's boxes ending on one edge; an
   icon button beside it (trash, Reset, Disconnect folder, Disconnect GitHub, Remove member) at its left, 4 from it (its
-  icon 9), seen, in `--muted`, no background pointed at (the hand alone), except for the project menus these actions appear directly in their rows; what deletes asks first. Reset
+  icon 9), seen, in `--muted`, no background pointed at (the hand alone), never a ⋯ of one; what deletes asks first. Reset
   (an invite link's, a folder's) is VS Code's Discard All Changes, `DiscardIcon` (the user's call, Dec 20). The boxes are on the page's own color, a step back from the
   card's, outlined (`--control-line`, `--text` at 14%), 24 tall, words 12; pointed at, `--hover` over them and the hand.
   A list (members, keys, join requests, a team's projects) is under its name in its row, its rows under it; what adds to
@@ -2108,9 +2108,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves. In both layouts
   the message and its row sit at the column's right and size to fit the words, however few, at most 85% (the user's call,
   Dec 19: "it should always fit to the message if its small"; it was at least 160px).
-  Clicking the pencil opens the editor in place at the original bubble's width (growing only with a longer draft; Send and
-  Cancel under it, at its left, or ending at its right edge when a short bubble is narrower than them, so nothing moves), its files atop
-  it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
+  Clicking the pencil opens the editor in place at the original bubble's width (growing only with a longer draft, or to fit
+  Cancel and Send in a short one), its files atop it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in a field focused at their end.
   The original bubble width is the minimum while editing. The box grows with the draft up to 85% of the
   current column, then wraps. The bubble extends into the space reserved for Copy and Edit so the messages below stay put.

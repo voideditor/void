@@ -11,20 +11,25 @@ const { folderless } = require("./lib/folderless");
 const HOLD = 1000;
 const FADE = 400;
 
-/** Starts keeping, each frame, what the chat's last reply's line shows. */
+/**
+ * Starts keeping, each frame, what the chat's last reply's line shows; done once it's seen one, so what's watched begins
+ * after (a page quiet a while draws its next frame, under load, hundreds of ms on).
+ */
 function watch(page) {
-  return page.evaluate(() => {
+  return page.evaluate(() => new Promise((watching) => {
     const frames = [];
     window.__line = { frames, on: true };
     const at = (el) => {
       const r = el.getBoundingClientRect();
       return [r.left, r.top].map((n) => Math.round(n * 10) / 10);
     };
-    // When the frame before was seen, the line there or not: words first seen in a frame were put on the page after it.
-    let last = null;
+    // When the frame before was seen, the line there or not, or the watch began: words first seen in a frame were put on
+    // the page after it.
+    let last = performance.now();
     const tick = (time) => {
       if (!window.__line.on) return;
       requestAnimationFrame(tick);
+      watching();
       const prev = last;
       last = performance.now();
       const reply = [...document.querySelectorAll(".messages:not([hidden]) .reply")].at(-1);
@@ -60,7 +65,7 @@ function watch(page) {
       });
     };
     requestAnimationFrame(tick);
-  });
+  }));
 }
 
 const stop = (page) => page.evaluate(() => {
@@ -88,9 +93,10 @@ function changes(frames) {
 function problems(frames, { fades = true, fresh = false } = {}) {
   const found = [];
   const runs = changes(frames);
-  // When a stretch's words were first seen, and the frame before, after which they were put on the page.
+  // When a stretch's words were first seen, and the frame before (or the watch's start), after which they were put on the
+  // page.
   const seen = (run) => run.frames[run.before === null ? 0 : 1].t;
-  const since = (run) => run.frames[run.before === null ? 0 : 1].prev ?? seen(run);
+  const since = (run) => run.frames[run.before === null ? 0 : 1].prev;
   for (const [i, run] of runs.entries()) {
     // As long as the last words could have been there: from the frame before they were seen (a page busy a moment, under
     // load, shows them frames after they're put on it) to the first with these. A few frames' slack.
@@ -116,7 +122,8 @@ function problems(frames, { fades = true, fresh = false } = {}) {
     const drawn = own.filter((f) => f.t - own[0].t < FADE).length;
     if (drawn >= 6 && !swaps.some((f) => f.opacities[0] > 0.05 && f.opacities[0] < 0.95)) found.push(`"${run.words}": no frame partway`);
     // Its width, from the frame before the change on: as fast as a glide over its fade goes at most (eased, about twice its
-    // mean speed), never most of the way between two frames drawn on time; between the frames' own times, as the glide goes.
+    // mean speed), never most of the way between two frames drawn on time; between the frames' own times, as the glide
+    // goes.
     const change = Math.abs(own.at(-1).width - before.width);
     for (const [j, f] of own.entries()) {
       const last = j ? own[j - 1] : before;

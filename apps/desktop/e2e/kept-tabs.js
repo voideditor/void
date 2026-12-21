@@ -164,12 +164,12 @@ async function run(page) {
   await sideTab("Changes").click();
   await back("Files again, after another tab", sideTab("Files"), filesPlace, filesWas);
 
-  // ---- Running: its Bots (its task's reviews, open at first), a run's page and Back; another tab and back
+  // ---- Running: its Past (its task's reviews, ended, open at first), a run's page and Back; another tab and back
   await newTab("Background");
-  await page.locator('.side-body .running-part[data-part="Bots"] .running-row').first().waitFor();
-  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Bots"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
+  await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().waitFor();
+  const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Past"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
   const runningWas = await runningPlace();
-  await page.locator('.side-body .running-part[data-part="Bots"] .running-row').first().click();
+  await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().click();
   await page.locator(".side-body .running-item").waitFor();
   await back("a run's page, then Back", page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)"), runningPlace, runningWas);
   await sideTab("Changes").click();

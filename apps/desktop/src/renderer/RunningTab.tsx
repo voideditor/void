@@ -195,27 +195,25 @@ function Part({ group: { label, entries, open }, picked, onFold, onPick }: PartP
 /** Each group open or folded, by its id; one not given, open. */
 export type Folds = Partial<Record<string, boolean>>;
 
-/** How a list's rows are grouped: by kind (the Background tab), or by their own group (a bot's Runs: by task). */
-type GroupBy = "kind" | "own";
+/** How a list's rows are grouped: by time (the Background tab), or by their own group (a bot's Runs: by task). */
+type GroupBy = "time" | "own";
 
 const going = (entries: Entry[]) => entries.filter((e) => e.going).sort((a, b) => b.since - a.since);
 const ended = (entries: Entry[]) => entries.filter((e) => !e.going).sort((a, b) => (b.ended ?? b.since) - (a.ended ?? a.since));
 
 /**
- * Its groups. By kind (the user's call, Dec 17: "group by bot vs bg"): Background (its chat's background agents and
- * commands), then, in a task's own column, Bots (its task's reviews), each shown with none in it too, what goes first in
- * each (newest first), then what's ended (the latest to end first). By its own (a bot's Runs): its tasks, each under its
- * name ("organization tells you": a bot's page lists the swarms it reviewed, never a bot's robot by a swarm's name), the one
- * with the latest run first.
+ * Its groups. By time (the user's call, Dec 20: all kinds together, each row's kind's icon saying which): Running (what
+ * still goes: background agents and commands, and reviews, newest first), then Past (what's ended, the latest to end first),
+ * each shown with none in it too. By its own (a bot's Runs): its tasks, each under its name ("organization tells you": a
+ * bot's page lists the swarms it reviewed, never a bot's robot by a swarm's name), the one with the latest run first.
  */
-function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Group[] {
-  const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
-  if (by === "kind") {
-    const kinds = [
-      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
-      ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
+function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
+  if (by === "time") {
+    const times = [
+      { id: "running", label: "Running", entries: going(listed) },
+      { id: "past", label: "Past", entries: ended(listed) },
     ];
-    return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
+    return times.map((t) => ({ ...t, open: folds[t.id] ?? true }));
   }
   const groups = new Map<string, Group>();
   for (const e of [...listed].sort((a, b) => b.since - a.since)) {
@@ -227,19 +225,19 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
   return [...groups.values()];
 }
 
-type ListProps = { entries: Entry[]; by: GroupBy; bots?: boolean; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
+type ListProps = { entries: Entry[]; by: GroupBy; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
 
 /**
- * Its groups, each folding, a row each, opening its page: the Background tab's by kind (Background, then Bots, there
- * with none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
+ * Its groups, each folding, a row each, opening its page: the Background tab's by time (Running, then Past, there with
+ * none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
-export function RunningList({ entries, by, bots = false, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
+export function RunningList({ entries, by, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
   const listed = entries.filter((e) => e.listed);
   if (by === "own" && listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="messages running-page">
       <div className="messages-inner">
-        {groupsOf(listed, by, folds, bots).map((group) => (
+        {groupsOf(listed, by, folds).map((group) => (
           <Part key={group.id} group={group} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />
         ))}
       </div>
@@ -280,9 +278,9 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
 }
 
 /**
- * The column's Background tab (docs/design.md, Running): its chat's background agents and commands (Background), then its
- * task's reviews (Bots), a row each, what goes first (with Stop); one clicked (`pick`), its page in the tab's place, Background
- * to the list as it was left (Kept: folded, scrolled).
+ * The column's Background tab (docs/design.md, Running): its chat's background agents and commands and its task's reviews,
+ * together, what goes (Running, with Stop), then what's ended (Past), a row each; one clicked (`pick`), its page in the
+ * tab's place, Background to the list as it was left (Kept: folded, scrolled).
  */
 export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenBot, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenBot: (botId: string) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
@@ -294,7 +292,7 @@ export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenBot, onOpenFi
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="kind" bots={runs !== null} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="time" entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
       }
     />
   );

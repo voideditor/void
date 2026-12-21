@@ -349,11 +349,11 @@ const short = (sha) => sha.slice(0, 7);
     if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
     await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
     await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
-    const past = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
+    const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
     await past.waitFor({ timeout: 5000 });
     if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
   };
-  const pastCards = '.side-body .running-part[data-part="Bots"] .running-row';
+  const pastCards = '.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]';
   const listedRuns = () =>
     page.locator(pastCards).evaluateAll((all) =>
       all.map((c) => ({ key: c.dataset.running, verdict: c.querySelector(".reviewer-icon")?.dataset.verdict, robot: !!c.querySelector(".running-kind .bot-icon"), name: c.querySelector(".label")?.textContent, commit: c.querySelector(".list-detail")?.textContent, when: c.querySelector(".list-time")?.textContent })),

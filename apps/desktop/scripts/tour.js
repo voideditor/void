@@ -546,7 +546,7 @@ async function teamScreens() {
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
   // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
-  // column's Background tab (Background and Bots, the task's reviews in Bots); the agent's card, its page, its steps as they
+  // column's Background tab (Running: the agent and command; Past: the task's reviews); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
@@ -554,7 +554,7 @@ async function teamScreens() {
     await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
     await shot("running");
     await page.locator(".thread:not([hidden]) .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Background tasks"] .running-row').nth(1).waitFor();
+    await page.locator('.side-body .running-part[data-part="Running"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();

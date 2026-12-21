@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Brain, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, Lightbulb, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -310,7 +310,7 @@ function lineOf(rows: CallRow[], links: WorkLinksValue | null, live: boolean): L
   const latest = [...rows].reverse();
   const working = latest.find((row) => row.part.state === "input-available") ?? latest.find((row) => running(row.part));
   // Each with its own icon, never a spinner (the user's call, Dec 20: "just show the icon of the thing").
-  const [icon, words]: [LucideIcon, string] = working ? describeCall(working.part) : [Brain, "Thinking"];
+  const [icon, words]: [LucideIcon, string] = working ? describeCall(working.part) : [Lightbulb, "Thinking"];
   if (working || live) return { icon, words, busy: false, waiting: false, failed: false };
   return single ? callLine(single) : { icon: Wrench, words: "Ran tools", busy: false, waiting: false, failed: false };
 }

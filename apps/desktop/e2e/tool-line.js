@@ -126,7 +126,7 @@ function problems(frames, { fades = true, fresh = false } = {}) {
 }
 
 /** Each step's own icon on the line, as its row has it (never a spinner). */
-const ICONS = [[/^Reading /, "lucide-file-text"], [/^Searching for /, "lucide-search"], [/^Thinking$/, "lucide-brain"], [/^Ran tools$/, "lucide-wrench"]];
+const ICONS = [[/^Reading /, "lucide-file-text"], [/^Searching for /, "lucide-search"], [/^Thinking$/, "lucide-lightbulb"], [/^Ran tools$/, "lucide-wrench"]];
 const wrongIcons = (frames) => frames.filter((f) => f.rest !== null && ICONS.some(([words, icon]) => words.test(f.rest) && !f.icon.includes(icon))).map((f) => [f.rest, f.icon]);
 
 test("a run's line: what's working or Thinking, at most once a second, each change crossfading as the line glides", async (t) => {

@@ -649,7 +649,7 @@ for its steps or full text. A background agent's launch call still opens its cha
 A group's line says what it's doing (the user's call, Dec 20: "just show tool running... and thinking messages"): while a
 call in it works, the latest working, in its own words (Reading ToolCall.tsx), one whose input is all in before one still
 streaming its input; between calls, while its reply is still going and nothing follows the group, Thinking; each with its
-own icon, never a spinner (the tool's, as its row has it: `FileText` for a read; `Brain` for Thinking: "just show the icon
+own icon, never a spinner (the tool's, as its row has it: `FileText` for a read; `Lightbulb` for Thinking: "just show the icon
 of the thing"), and never a call's past ("dont show past tense version of the tool in the tool summary"). Ran tools only once the
 batch is done, the reply going on past it (its next message) or ending ("it shouldnt say Ran tools till the batch of tool
 calls is done"). A single call's line is the same while its batch goes on, then its own (Read ToolCall.tsx); one that

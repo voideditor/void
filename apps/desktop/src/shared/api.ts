@@ -423,6 +423,8 @@ export interface Events {
   "provider:sign-in-data": [data: string];
   "plugins:changed": [];
   "saved-keys:changed": [];
+  /** The coding agents here changed (one signed in or out, a model's levels learned): the AI settings, read again. */
+  "ai:changed": [];
   "cloud:task-changed": [taskId: string];
   /** A decision on an outgoing message. Null refreshes pending rows after reconnect. */
   "cloud:receipt-changed": [userId: string, inboxId: string | null];

@@ -13,7 +13,20 @@ import { report, showError } from "./ui/ErrorPopups";
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false } } });
 
 export const stateKey = ["state"] as const;
-export const aiSettingsQuery = queryOptions({ queryKey: ["ai-settings"], queryFn: api.getAiSettings });
+/** AI settings shown since the window opened: each change as it's made, and each answer (showAiSettings). */
+let aiShown = 0;
+/**
+ * A read begun before the AI settings shown last has them from before: landing after, it would undo them till the next read
+ * (a provider just removed back in the model menu, its model picked). It answers with those shown instead.
+ */
+export const aiSettingsQuery = queryOptions({
+  queryKey: ["ai-settings"],
+  queryFn: async (): Promise<AiSettings> => {
+    const asked = aiShown;
+    const read = await api.getAiSettings();
+    return asked === aiShown ? read : (queryClient.getQueryData(aiSettingsKey) ?? read);
+  },
+});
 export const aiSettingsKey = aiSettingsQuery.queryKey;
 
 // Draws as the data changes, with whatever else changed in the same click or answer: the query's own notice comes a task
@@ -61,6 +74,12 @@ export function useAiSettings(): AiSettings | undefined {
   return useQuery(aiSettingsQuery).data;
 }
 
+/** AI settings shown: as an answer has them (a provider connected), or changed (a function of those shown). */
+export function showAiSettings(next: AiSettings | ((settings: AiSettings) => AiSettings)): void {
+  aiShown++;
+  queryClient.setQueryData(aiSettingsKey, (settings) => (typeof next === "function" ? settings && next(settings) : next));
+}
+
 /** AI settings changes made so far: an earlier one's answer, coming once a later one's shown, would undo the later one a moment. */
 let aiChanges = 0;
 
@@ -73,12 +92,10 @@ const aiSetting =
   <A extends unknown[]>(save: (...args: A) => Promise<AiSettings>, change: (settings: AiSettings, ...args: A) => AiSettings) =>
   (...args: A) => {
     const made = ++aiChanges;
-    // A read already on its way has the settings from before this change.
-    void queryClient.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
-    queryClient.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
+    showAiSettings((settings) => change(settings, ...args));
     save(...args).then(
       (next) => {
-        if (made === aiChanges) queryClient.setQueryData(aiSettingsKey, next);
+        if (made === aiChanges) showAiSettings(next);
       },
       (err: unknown) => {
         showError("Couldn’t save the change", err);
@@ -99,6 +116,18 @@ export const setChatMode = aiSetting(
   (s, mode) => ({ ...s, mode }),
 );
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
+/**
+ * A provider removed (Settings › Providers): gone at once, and its models, the defaults as the answer will have them
+ * (main/ai.ts): one that was among them, new tasks' (and the chats' from before each had its own) the first model left, a
+ * side chat's new tasks'.
+ */
+export const removeProvider = aiSetting(api.disconnectProvider, (s, id: string) => {
+  const models = s.models.filter((m) => m.provider !== id);
+  const offered = (model: string | null) => (models.some((m) => m.id === model) ? model : null);
+  const first = models.at(0)?.id ?? null;
+  const model = offered(s.model) ?? first;
+  return { ...s, providers: s.providers.filter((p) => p.id !== id), models, model, side: { ...s.side, model: offered(s.side.model) ?? model }, before: { ...s.before, model: offered(s.before.model) ?? first } };
+});
 
 export function refreshWorktree(client: QueryClient, worktree: string): void {
   const has = (data: unknown) => typeof data === "object" && data !== null && worktree in data;

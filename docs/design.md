@@ -1930,7 +1930,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while the project is active.
   Providers that require an API key include “API” in their names throughout Settings and the model picker
   (OpenAI API, Anthropic API). Each connected provider shows its name, how it's signed in and Remove provider (a trash) at its
-  right, which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.", Remove in red); then, at
+  right, which asks first ("Remove OpenAI API?", "You won't be able to use this provider's models unless you connect it again.", Remove in red), and
+  removed, is gone in that frame, its models from every model menu with it (a pill showing one, the default model in its
+  place); then, at
   the left under them, Add a provider (an Add's row: its + and words, hidden while adding one), which opens the list
   to pick one from (the coding agents first, under no heading, Claude Code's and Codex's names each with Recommended
   after them, a Count; then Popular, then All providers; its search's ×, as Escape, goes back; with none connected, the

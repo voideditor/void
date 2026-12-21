@@ -197,7 +197,8 @@ const litIn = (page, selector) =>
   await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
-  check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
+  // Gone from the list at once; its key cleared as it's answered.
+  check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
   check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
   await section("Providers");

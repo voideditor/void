@@ -200,8 +200,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     env: async () => (mockAi ? checksEnv() : shellEnv()),
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
     // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here;
-    // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts).
-    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: onChange }),
+    // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts). Looked for again (one signed out, say), or a model's
+    // levels learned: the page's AI settings read again, not left offering a model that's gone till the model menu's opened.
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: () => { onChange(); emit("ai:changed"); } }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor, keysChanged);
   const plugins = new PluginStore(store.dir, encryptor);

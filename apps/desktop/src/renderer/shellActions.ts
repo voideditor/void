@@ -17,7 +17,7 @@ import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
-import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
@@ -439,6 +439,7 @@ export function useShellActions(s: Shell) {
         void queryClient.invalidateQueries({ queryKey: ["saved-keys"] });
         void queryClient.invalidateQueries({ queryKey: ["env-vars"] });
       }),
+      on("ai:changed", () => void queryClient.invalidateQueries({ queryKey: aiSettingsKey })),
       on("worktree:changed", (worktree) => refreshWorktree(queryClient, worktree)),
       on("browser:state", (id, browser) => queryClient.setQueryData(["browser", id], browser)),
       on("panel:show", (_panel, threadId) => actions.openBesideChat(threadId, (p) => openSide(p, "terminal"))),

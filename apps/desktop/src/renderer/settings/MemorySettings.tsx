@@ -66,7 +66,7 @@ export function MemoryControls({ scope = "global" }: { scope?: Target }) {
   const local = scope === "global" ? undefined : "local";
   const tip = scope === null
     ? "Sign in and select a team that has this GitHub repository on its project list."
-    : "Save useful facts for your team when you or the main agent mark a shared session Done.";
+    : "Save useful facts for your team when you mark a shared session Done.";
   const options = [true, false].map((on) => ({ value: String(on), label: saveLabel(on) }));
   if (defaults) options.unshift(inherit(saveLabel(!!defaults.enabled)));
   const modelDisabled = !ready || !(current.enabled ?? defaults?.enabled);

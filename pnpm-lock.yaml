@@ -174,6 +174,9 @@ importers:
       turndown:
         specifier: 7.2.4
         version: 7.2.4
+      unbash:
+        specifier: 6.0.6
+        version: 6.0.6
       yaml:
         specifier: 2.9.1
         version: 2.9.1
@@ -5101,6 +5104,10 @@ packages:
 
   uhyphen@0.2.0:
     resolution: {integrity: sha512-qz3o9CHXmJJPGBdqzab7qAYuW8kQGKNEuoHFYrBwV6hWIMcpAmxDLXojcHfFr9US1Pe6zUswEIJIbLI610fuqA==}
+
+  unbash@6.0.6:
+    resolution: {integrity: sha512-1PnNuUgmJofwJNBuwpzV2EbopxyF+Y2lx25oQQ/PnVHGXLrWKUOQKrZXK7es5eg1vPjprbpu7NBDSegtfryHdw==}
+    engines: {node: '>=14'}
 
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
@@ -10897,6 +10904,8 @@ snapshots:
   ua-parser-js@1.0.42: {}
 
   uhyphen@0.2.0: {}
+
+  unbash@6.0.6: {}
 
   undici-types@6.21.0: {}
 

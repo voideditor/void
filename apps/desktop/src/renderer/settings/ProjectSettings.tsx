@@ -1,12 +1,12 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderMinus, FolderPlus, Settings, Trash2, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, Folder, FolderMinus, FolderPlus, GitBranch, Settings, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
-import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
+import type { CloudState, MemoryScope, Project, TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { useOwnEscape } from "../NameInput";
-import { useReadChoice } from "../queries";
-import { MoreMenu } from "../RightClickMenu";
+import { updateState, useReadChoice } from "../queries";
+import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -15,10 +15,9 @@ import "./Settings.css";
 type Scope = "shared" | "local";
 
 /** Only projects on the team's list have a shared scope. It may be stale during an account or team switch. */
-export function projectAccess({ gitScope, remote }: Project, cloud: CloudState) {
-  if (!gitScope) return remote ? "unavailable" : "local";
-  if (!cloud.available || cloud.currentTeam !== gitScope.teamId || cloud.me?.id !== gitScope.userId) return "unavailable";
-  return cloud.teams.find((team) => team.id === gitScope.teamId)?.role ?? "unavailable";
+export function hasTeamAccess({ teamScope }: Project, cloud: CloudState) {
+  return !!teamScope && cloud.available && cloud.currentTeam === teamScope.teamId && cloud.me?.id === teamScope.userId &&
+    cloud.teams.some((team) => team.id === teamScope.teamId);
 }
 
 export function SettingScope({ scope }: { scope: Scope }) {
@@ -99,7 +98,6 @@ export interface ProjectSettingsProps {
 
 export interface ProjectListActions {
   openProjectSettings: (teamId: string | null, project: TeamProjectLink) => void;
-  deleteProject: (teamId: string | null, project: TeamProjectLink) => void;
 }
 
 export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars", id], queryFn: () => api.envVarNames(id), networkMode: "always" });
@@ -108,9 +106,9 @@ export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars"
 export const memoryQuery = (scope: MemoryScope | null) =>
   queryOptions({ queryKey: ["memory-settings", scope], queryFn: () => api.getMemorySettings(scope), networkMode: "always" });
 export const projectMemoryScope = (project: TeamProjectLink) =>
-  project.repo && project.gitScope ? { ...project.gitScope, projectId: project.id } : null;
+  project.repo && project.teamScope ? { ...project.teamScope, projectId: project.id } : null;
 
-/** Keep the settings link and its menu separate so opening the menu never navigates. */
+/** The whole row opens the project's settings. */
 export function ProjectLinks({ teamId, projects, actions, current }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; current: boolean }) {
   const client = useQueryClient();
   const choice = useReadChoice();
@@ -122,10 +120,10 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
     await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
   };
   return projects.map((project) => (
-    <div key={project.id} className="list-item team-project-row">
+    <div key={project.id} className="team-project-row">
       <button
         type="button"
-        className="row-main project-settings-link"
+        className="list-item project-settings-link"
         data-project-id={project.id}
         aria-label={`Open ${project.name} settings`}
         aria-busy={choice.loading === project.id || undefined}
@@ -138,9 +136,6 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
         <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
         <ChevronRight size={14} />
       </button>
-      {project.id !== NO_PROJECT && (
-        <MoreMenu entries={[{ label: "Delete project", icon: <Trash2 size={14} />, danger: true, run: () => actions.deleteProject(teamId, project) }]} />
-      )}
     </div>
   ));
 }
@@ -226,10 +221,26 @@ export function FolderPicker({ path, choose, disabled = false }: { path?: string
   );
 }
 
+/** The local base for task changes and reviews. */
+function MergePicker({ project }: { project: Project }) {
+  const { data, refetch } = useQuery({
+    queryKey: ["into-branches", project.id, project.path],
+    queryFn: () => api.intoBranches(project.id),
+    staleTime: 0,
+  });
+  const picked = project.defaultBranch;
+  const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
+  const pick = (branch: string) => () =>
+    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
+  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b) }));
+  return <PillMenu label="Merge into" align="end" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />;
+}
+
 export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
-  const scope = project.gitScope || project.remote ? "shared" : "local";
+  const scope = project.teamScope || project.remote ? "shared" : "local";
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
+  const attached = !project.remote && !!folder && project.git;
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
       (why) => why && showError("Couldn’t use that folder", why),
@@ -244,13 +255,19 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
         {folder && <IconAction label="Disconnect folder" onClick={() => setFolder(null)}><FolderMinus size={14} /></IconAction>}
         <FolderPicker path={folder ?? undefined} choose={setFolder} />
       </Setting>
+      <Setting label="Merge into" scope="local" tip={attached ? undefined : "Add a Git repository to choose a branch."} disabled={!attached}>
+        {attached ? <MergePicker project={project} /> : (
+          <span className="saved-merge-target">
+            <GitBranch size={14} />
+            <span className="label">{project.mergeInto ?? project.defaultBranch ?? "Repository default"}</span>
+          </span>
+        )}
+      </Setting>
     </>
   );
 }
 
-/**
- * The last card in Project settings. Both this button and the Team project menu ask for confirmation in shellActions.
- */
+/** The last card in Project settings. The shell asks for confirmation before deleting. */
 export function DeleteProject({ onDelete }: { onDelete: () => void }) {
   return (
     <Setting label="Delete project">

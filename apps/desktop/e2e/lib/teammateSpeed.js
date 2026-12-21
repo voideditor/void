@@ -13,7 +13,7 @@ function seed(me, sam, team) {
   const tasks = ["Checkout", "Receipt", "Login", "Welcome", "Cart", "Account", "Support", "Landing", "Search", "Catalog"].map((title, i) => {
     const at = new Date(Date.now() - (i + 1) * 60_000).toISOString();
     return {
-      id: id(), org_id: team, project_id: project, creator_id: sam, device_id: device,
+      id: id(), org_id: team, project_id: project, creator_id: i < 4 ? sam : me, device_id: device,
       title, status: "ready", updated_at: at, created_at: at, deleted_at: null, rank: null,
     };
   });
@@ -22,7 +22,7 @@ function seed(me, sam, team) {
     const step = Math.floor(seq / 2) + 1;
     const text = user ? `Check step ${step} of ${task.title}.` : `${task.title} passed check ${step}.`;
     return {
-      id: id(), chat_id: task.id, seq, role: user ? "user" : "assistant", sender_id: user ? sam : null,
+      id: id(), chat_id: task.id, seq, role: user ? "user" : "assistant", sender_id: user ? task.creator_id : null,
       parts: [{ type: "text", text }], done: true, created_at: task.created_at,
     };
   }));
@@ -97,7 +97,7 @@ async function fixture() {
     await board(rows.tasks[0].title).waitFor();
     const deadline = Date.now() + 10_000;
     while (waiting.size && Date.now() < deadline) await sleep(50);
-    check(!waiting.size && !readOlder, "only the eight most recent teammate transcripts requested before any session is opened", [...waiting]);
+    check(!waiting.size && !readOlder, "only the eight most recent remote transcripts requested before any session is opened", [...waiting]);
     await idle();
     slow = true;
     await page.evaluate(watchFrames, turns);
@@ -107,28 +107,31 @@ async function fixture() {
       return ms;
     };
     const first = [];
-    const again = [];
-    const sample = rows.tasks.slice(0, 4);
-    for (const { title } of sample) {
+    const switches = [];
+    const own = rows.tasks.slice(4, 8);
+    for (const { title } of rows.tasks.slice(0, 4)) {
       if (first.length) await project.click();
       first.push(await open(board, title));
     }
-    for (const { title } of sample) again.push(await open(sidebar, title));
+    for (const { title } of own) switches.push(await open(sidebar, title));
     within("a teammate's chat opened from the board for the first time, last reply shown", first);
-    within("switching between teammate chats in the sidebar, last reply shown", again);
+    within("switching between your other computer's chats in the sidebar, last reply shown", switches);
     // Intentional cold misses. The old page stays usable, and picking a different session cancels the first navigation.
     await sidebar(older.title).click();
-    // Its spinner where its status is, at the row's end (the user's call, Dec 17): under the ⋯ while the row's pointed at, as
-    // the ⋯ never goes (the user's call, Dec 19), so it's there, not necessarily seen.
-    await page.locator(`.project-tasks .row[data-title="${older.title}"] .row-end`).locator('[aria-label="Opening session"]').waitFor({ state: "attached", timeout: 4000 });
-    check(await page.evaluate((title) => window.transcriptShown(title), sample.at(-1).title), "a cold read keeps the current transcript visible");
-    await sidebar(sample[0].title).click();
-    await page.waitForFunction((title) => window.transcriptShown(title), sample[0].title);
+    const opening = sidebarRow(older.title);
+    const spinner = opening.locator('.row-mark [aria-label="Opening session"]');
+    const more = opening.locator(".row-end .row-buttons button");
+    await spinner.waitFor({ state: "visible", timeout: 4000 });
+    const [status, menu, visible] = await Promise.all([spinner.boundingBox(), more.boundingBox(), more.isVisible()]);
+    check(visible && status && menu && status.x + status.width <= menu.x, "the hovered row keeps the opening indicator visible beside its menu", { status, menu, visible });
+    check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
+    await sidebar(own[0].title).click();
+    await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);
     await sidebar(oldest.title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), oldest.title, { timeout: 5000 });
     check(await page.evaluate((title) => window.transcriptShown(title), oldest.title), "an older read cannot replace a later selection");
     const flashes = await page.evaluate(() => [...window.blankChats]);
-    check(!flashes.length, "no empty or stale frame when opening or switching teammate chats", flashes);
+    check(!flashes.length, "no empty or stale frame when opening or switching remote chats", flashes);
   }
   return { env, time, close: cloud.close };
 }

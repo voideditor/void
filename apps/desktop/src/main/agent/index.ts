@@ -1,7 +1,6 @@
 import type { ToolSet } from "ai";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { CO_AUTHOR, MADE_WITH } from "../github";
 import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
@@ -53,7 +52,7 @@ export function createTools(ctx: ToolContext, store: Store): ToolSet {
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
   if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
   const tools = {
-    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree, store), ...terminalTools(worktree) }),
+    ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),
     ...webTools(ctx),
     ...browserTools(ctx),
@@ -108,8 +107,6 @@ function placeLines(cwd: string | null, label: string): string[] {
     `The user's computer runs ${OS_NAMES[process.platform] ?? process.platform}; their terminal is ${WINDOWS ? "PowerShell" : "a Unix shell"}, and your commands are run by ${commandShellName}.`,
     `When you suggest a shell command for the user to run themselves, put it alone in a \`\`\`${WINDOWS ? "powershell" : "bash"} block: the app gives single-line ones a button that runs them in their terminal.`,
     ...(marksCommands(userShell) ? [RAN_IN_TERMINAL] : []),
-    `When you make a commit, end its message with a blank line and then this line, as it is: ${CO_AUTHOR}`,
-    `When you open a pull request, end its description with a blank line and then this line, as it is: ${MADE_WITH}`,
   ];
 }
 
@@ -158,7 +155,7 @@ function specLines(folder: boolean): string[] {
     "- show_widget(3, html): a visual under item 3 (a diagram, a chart, a mockup) when a picture says it better than words",
     "- list_items(states?): the items, with where each stands, as they see them",
     "You can use several of these at once, on one item or on several: each shows under its item, and what you ask them waits there until they answer.",
-    "If you delegate work, pass its item numbers in items. Mark each done the moment it's finished, including merging any changes.",
+    "If you delegate work, pass its item numbers in items. Mark each done the moment it's finished, including verifying any handed-off result.",
     `Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (${folder ? "ask_user_options, ask_user_text or ask_user_env_var" : "ask_user_options or ask_user_text"}), but one you handed off, in progress till its agent's done: a note or a visual alone settles none.`,
   ];
 }

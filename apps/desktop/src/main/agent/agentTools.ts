@@ -48,11 +48,11 @@ function address(chat: Thread, tab?: string) {
 }
 
 /** Keep the assignment with the message, not in the system prompt or a fork's inherited instructions. */
-export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, who: { now: number; name: string; parent: string; branch: boolean }): Message[] {
+export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, who: { now: number; name: string; parent: string }): Message[] {
   const copied = fork ? forkMessages(parent.messages) : [];
   const history = parent.mode === "spec" ? plainChatHistory(copied) : copied;
   const message = appMessage(prompt, [], who.now, { mode: "chat", messages: history });
-  const assignment = `You are ${who.name}, started by ${who.parent}. Your final response goes to ${who.parent} automatically.${who.branch ? " Commit your changes here for them to merge." : ""}`;
+  const assignment = `You are ${who.name}, started by ${who.parent}. Your final response goes to ${who.parent} automatically.`;
   message.fromAgent = { ...address(parent, who.parent), assignment };
   return [...history, message];
 }
@@ -92,7 +92,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   return {
     start_agent: tool({
       description:
-        "Start an agent in a visible tab on its own branch, copied from this worktree including uncommitted changes. Merge its branch when done. Link its preview or chat when mentioning it. Final responses arrive together after all your agents finish; direct messages arrive immediately.",
+        "Start an agent in a visible tab on its own branch: a separate worktree with a copy of your current changes. Link its preview or chat when mentioning it. Final responses arrive together after all your agents finish; direct messages arrive immediately.",
       inputSchema: z.object({
         title: TITLE.describe('What it\'s for, in a few words, e.g. "Add the settings page": its name, and its branch\'s'),
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
@@ -109,7 +109,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const { thread, tab } = await serialized(async () => {
           const tab = `Agent ${tabNamesOf(await childrenOf(store, me)).size + 1}`;
           const now = Date.now();
-          const messages = firstMessages(me, prompt, fork, { now, name: tab, parent: "Main", branch: true });
+          const messages = firstMessages(me, prompt, fork, { now, name: tab, parent: "Main" });
           const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode: "chat", role: "agent", parentId: me.id, owed: true, ...source, messages };
           await store.saveThread(thread);
           return { thread, tab };
@@ -129,13 +129,13 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
   return {
     start_background_agent: tool({
       description:
-        "Start a helper in this chat's Background tab. It can message agents but can't start them or ask the user. Its final response arrives with the others when all finish, or as the tool result with wait. Direct messages arrive immediately.",
+        "Start a helper in this chat's Background tab. It shares your worktree by default; with worktree new it works separately, without your uncommitted changes. It can message agents but can't start them or ask the user. Its final response arrives with the others when all finish, or as the tool result with wait. Direct messages arrive immediately.",
       inputSchema: z.object({
         title: TITLE.describe('What it does, in a few words, e.g. "Find the callers": its name, shown to the user'),
         prompt: z.string().describe("Everything it needs to know: it can't see this chat unless you fork it"),
         fork: FORK,
         model: z.string().optional().describe(`Its model, if not this chat's: one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
-        worktree: z.enum(["here", "new"]).optional().describe("Where it works: here (the default), in your worktree; or new, a git worktree of its own off your last commit, whose branch you merge"),
+        worktree: z.enum(["here", "new"]).optional().describe("Use here (the default) to share your worktree or new for a separate worktree."),
         read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
         wait: z.boolean().optional().describe("Your turn waits for its report, this call's result: only for a quick answer you can't go on without"),
         ...(ctx.spec && { items: ITEMS }),
@@ -151,7 +151,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const place = made ? { worktreePath: made.path, worktreeLabel: made.label } : { worktreePath: ctx.cwd, worktreeLabel: ctx.worktreeLabel };
         const parent = me.role === "agent" ? namedAgent(await familyOf(store, me), me.id).tab ?? me.title : "Main";
         const kind = input.read_only ? "read-only background agent" : "background agent";
-        const messages = firstMessages(me, input.prompt, input.fork, { now, name: `${kind} ${JSON.stringify(name)}`, parent, branch: !!made && !input.read_only });
+        const messages = firstMessages(me, input.prompt, input.fork, { now, name: `${kind} ${JSON.stringify(name)}`, parent });
         const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "chat", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
@@ -230,7 +230,7 @@ export function familyTools(ctx: ToolContext, store: Store) {
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({
-      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task. Use run_reviewers to ask them for a review.",
+      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task.",
       inputSchema: z.object({}),
       execute: async () => ({ reviewers: await listed(lead) }),
     }),

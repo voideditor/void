@@ -20,10 +20,9 @@ import { closedSide, closeSide, noPanes, openChat, tabsOf, withChats, withFirstT
 import { chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
-/** A board's box: where it makes a task (a project's, or a chat in the worktree picked in it), its files, a message it sends as it opens. */
+/** The board's task destination and attached files. */
 export interface Box {
   target: Target;
-  send: { id: number; text: string; worktreeName: string } | null;
   files: FileUIPart[];
 }
 
@@ -35,14 +34,14 @@ export type View =
   | ({ kind: "new" } & Box)
   | { kind: "thread"; threadId: string }
   | { kind: "agent"; projectId: string; thread: AgentThread }
-  | { kind: "remote"; taskId: string }
+  | { kind: "remote"; taskId: string; chatId: string | null }
   // A bot's page (docs/design.md, A bot), on one of its tabs.
   | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
   | { kind: "all"; pick?: Target; files?: FileUIPart[] };
 
-export const boxAt = (target: Target, send: Box["send"] = null, files: FileUIPart[] = []): View => ({ kind: "new", target, send, files });
+export const boxAt = (target: Target, files: FileUIPart[] = []): View => ({ kind: "new", target, files });
 
 /** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
 export type BotTab = "instructions" | "runs";
@@ -168,8 +167,8 @@ export function boxOf(state: AppState, view: View): Box | null {
   if (view.kind !== "all") return null;
   // Keep attachments with their target only while it belongs to the team shown.
   const { pick } = view;
-  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: pick, send: null, files: view.files ?? [] };
-  return { target: lastProject(state), send: null, files: [] };
+  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: pick, files: view.files ?? [] };
+  return { target: lastProject(state), files: [] };
 }
 
 /** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
@@ -347,7 +346,7 @@ function useShellState(state: AppState) {
     threadsNow.current = state.threads;
   });
   const located = useMemo(() => locate(state, view), [state, view]);
-  const remote = useRemoteNavigation(state, located.board, view, setView);
+  const remote = useRemoteNavigation(state, located.board, view, { setView, openFrom });
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
@@ -413,10 +412,10 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (all.has(key) === on) return all;
       return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
     });
-  const startNew = (target: Target, send: Box["send"] = null, files: FileUIPart[] = [], panes = noPanes) => {
-    updatePanes(() => panes, NEW_TAB);
+  const startNew = (target: Target, files: FileUIPart[] = []) => {
+    updatePanes(() => noPanes, NEW_TAB);
     markBox(target, true);
-    s.setView(boxAt(target, send, files));
+    s.setView(boxAt(target, files));
   };
   /** A chat shown; a side chat, its chat, its column open on it (docs/design.md, A side chat). */
   const openThread = (threadId: string) => {
@@ -456,7 +455,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   /** ⌘→ with the board's box empty: the page Back left, again. */
   const goForward = () => {
-    if (s.ahead?.kind === "remote") return s.openRemote(s.ahead.taskId);
+    if (s.ahead?.kind === "remote") return s.openRemote(s.ahead.taskId, s.ahead.chatId);
     if (s.ahead) s.setView(s.ahead);
   };
   /** The place's tabs, oldest first: its open chats (and the shown one, closed or not), and the agent's chat shown. */

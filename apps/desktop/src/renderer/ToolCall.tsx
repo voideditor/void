@@ -1,13 +1,14 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, use, useContext, useState, type ReactElement } from "react";
 import { reportBody, reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
+import { AgentReport, chevron, Fold } from "./AppLines";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
@@ -26,7 +27,6 @@ export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input
 export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
 // Keep bookkeeping in the log for the spec and board. A tell_user call shows only its message.
 const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "tell_user"]);
-export const showsToolCall = (part: Part) => !QUIET_TOOLS.has(getToolName(part));
 
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
 const pick = (i: Input, keys: string) => str(keys.split(" ").map((key) => i[key]).find((value) => value !== undefined && value !== null));
@@ -90,9 +90,11 @@ const waitedFor = (i: Input) => {
   return isString(i.gone) ? `"${clip(i.gone)}" to go` : `${typeof i.seconds === "number" ? i.seconds : 1} s`;
 };
 const filesOf = (i: Input) => (Array.isArray(i.files) ? i.files.map(str) : []);
-const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord).map((t) => ({ content: str(t.content), status: str(t.status) }));
+const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord)
+  .map((t) => ({ content: str(t.content), status: str(t.status) })).filter((t) => t.content.trim());
 const plan: Describe = (i) => {
   const todos = todosOf(i);
+  if (!todos.length) return step(ListTodo, "Update", "the plan");
   return named(ListTodo, `Plan · ${todos.filter((t) => t.status === "completed").length} of ${todos.length} done`);
 };
 const questions: Describe = (i) => {
@@ -216,10 +218,13 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approvedCommand?: string): [LucideIcon, string] {
+export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
   const name = getToolName(part);
-  const input = inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(approvedCommand ? { ...input, command: approvedCommand } : input) ?? named(Blocks, part.title || name);
+  // Approvals show the command the runner will receive, including any co-author trailer.
+  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
+    ? { ...inputOf(part), command: approval.summary }
+    : inputOf(part);
+  const { icon, verb, what, full } = tools.get(name)?.(input) ?? named(Blocks, part.title || name);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -232,8 +237,13 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
 
-const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
+export function showsToolCall(part: Part): boolean {
+  // Don't show a partial checklist, even inline: the agent may still fail to write it.
+  if (isTodo(part)) return part.state === "output-available" && todosOf(inputOf(part)).length > 0;
+  return !QUIET_TOOLS.has(getToolName(part));
+}
 
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
@@ -305,8 +315,12 @@ type CallRow = { part: Part; pictures: Pictures; waiting: boolean };
 
 function ToolCall(row: CallRow) {
   const links = useContext(WorkLinks);
-  const work = links?.itemOf(row.part.toolCallId);
-  return work && links ? <WorkLine part={row.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
+  const { part } = row;
+  const report = part.type === "tool-agent_report" && part.state === "output-available" && isRecord(part.output) &&
+    <AgentReport line={str(inputOf(part).title)} body={str(part.output.report)} />;
+  if (report || isTodo(part)) return <MenuOn entries={() => menuOf(part)}><div className="tool-call">{report || <TodoList part={part} />}</div></MenuOn>;
+  const work = links?.itemOf(part.toolCallId);
+  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
 }
 
 /** A failed call keeps its usual text and replaces its icon with a warning. */
@@ -371,20 +385,6 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
   if (request.reviewer) return { icon, about: `Review bot · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
-}
-
-/** A line that opens to what's under it: a checklist's steps, what a compacted chat was, what's running (`spin`: its icon turning). */
-export function Fold({ className, icon: Icon, spin = false, title, open = false, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; body?: string; children: ReactNode }) {
-  return (
-    <Collapsible.Root className={className} defaultOpen={open}>
-      <Collapsible.Trigger className="tool-call-head">
-        <Icon size={13} className={clsx(spin && "spin")} />
-        <span className="tool-call-title">{title}</span>
-        {chevron}
-      </Collapsible.Trigger>
-      <Collapsible.Content className={body}>{children}</Collapsible.Content>
-    </Collapsible.Root>
-  );
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */

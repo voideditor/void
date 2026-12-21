@@ -218,6 +218,16 @@ const threads = () =>
   await showKanban();
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').waitFor({ timeout: 20000 });
   check(true, "signed in to the stand-in cloud: Sam's shared task is on the board");
+  const expand = page.locator('.tree .row-expand[aria-description="demo"]');
+  const highlighted = page.locator('.sidebar .row.selected .label, .sidebar-head-label[aria-pressed="true"]');
+  const login = page.locator('.project-tasks .row[data-title="Login page"]');
+  if (await expand.getAttribute("aria-expanded") !== "true") await expand.click();
+  await login.waitFor();
+  const checkSidebar = async (what) => {
+    const names = await page.locator(".project-tasks .row .label").allTextContents();
+    check(same(names, ["Make a dark mode toggle", "Login page"]), what, names);
+  };
+  await checkSidebar("only the user's own sessions in progress, here and on another computer, in board order");
   // The Main agent’s menu on someone else's Spec task works from an agent tab too. Both views are read-only.
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
   const shared = page.locator('.remote-task[data-title="Add dark mode"]');
@@ -226,6 +236,7 @@ const threads = () =>
   const agentTab = shared.getByRole("tab", { name: "Agent 1", exact: true });
   await agentTab.click();
   await shared.locator(".message", { hasText: "Wire the toggle" }).waitFor();
+  check((await highlighted.count()) === 0, "Sam's agent leaves the sidebar unselected", await highlighted.allTextContents());
   await checkNoSpecMenu(page, agentTab);
   await pickSpecView(page, "View hidden chat");
   await shared.locator(".reply", { hasText: "theme provider behind it" }).waitFor();
@@ -234,9 +245,40 @@ const threads = () =>
   await pickSpecView(page, "Back to spec view");
   await specItem.waitFor();
   check((await shared.locator(".thread-composer").count()) === 0, "the shared Spec returns with its items and no composer");
+  await checkSidebar("opening Sam's session and agent doesn't add either to the sidebar");
+  check((await highlighted.count()) === 0, "nothing highlighted in the sidebar while viewing Sam's session", await highlighted.allTextContents());
+  await expand.click();
+  await page.locator(".project-tasks").waitFor({ state: "detached" });
+  check((await highlighted.count()) === 0, "collapsing the project still leaves nothing highlighted", await highlighted.allTextContents());
+
+  // Opening the user's own session on another computer does expand the project. Its sidebar menu is read-only.
   await showKanban();
-  await page.locator('.kanban .task-row[data-title="Login page"]').click();
-  await page.locator(".remote-task .message", { hasText: "Make the login page" }).waitFor();
+  const loginOnBoard = page.locator('.kanban .task-row[data-remote][data-title="Login page"]');
+  const message = page.locator(".remote-task .message", { hasText: "Make the login page" });
+  await loginOnBoard.click();
+  await message.waitFor();
+  check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session is highlighted in the expanded project");
+  const menu = page.locator('.menu[role="menu"]:visible');
+  const checkMenu = async () => {
+    await menu.waitFor();
+    const entries = await menu.locator(".menu-item > .label").allTextContents();
+    const shortcut = await menu.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts");
+    check(same(entries, ["View on board"]) && shortcut === "V", "a remote session's sidebar menu offers only View on board (V)", { entries, shortcut });
+  };
+  await login.click({ button: "right" });
+  await checkMenu();
+  await page.keyboard.press("v");
+  await page.locator('.kanban .task-row[data-remote][data-title="Login page"][data-linked]').waitFor();
+  await login.hover();
+  await login.getByRole("button", { name: "More", exact: true }).click();
+  await checkMenu();
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  await login.locator(".row-main").click();
+  await message.waitFor();
+  await login.locator(".row-main").dblclick();
+  check((await page.locator(".project-tasks .row-input").count()) === 0, "a session from another computer opens without renaming");
+  check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session stays highlighted");
   await checkNoSpecMenu(page, page.getByRole("tab", { name: "Main agent", exact: true }));
 
   // The user's own task here is shared once the app's up (its chat's messages too), as teammates see it.

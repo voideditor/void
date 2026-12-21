@@ -1,45 +1,4 @@
 /**
- * The app's internal prompts: what it has an agent follow at set moments, its own, not the user's to change (the user's
- * call, Dec 19: "the user will never want to change these prompts really, they should not really be in settings ... For
- * now you can put them in Internal prompts"). Settings › Internal prompts shows them, to read, with the system prompt;
- * Check for overlap is a paragraph of every task's own system prompt (agent/team.ts).
- */
-export const INTERNAL_PROMPTS = [
-  {
-    id: "push",
-    name: "Push",
-    about: "A Main agent follows this to push its task's work.",
-    text: "Push only this task's commits to origin. Confirm the destination with the user if it's unclear. Never force push.",
-  },
-  {
-    id: "create-pr",
-    name: "Create PR",
-    about: "A Main agent follows this to open its task's pull request.",
-    text: "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description.",
-  },
-  {
-    id: "merge-pr",
-    name: "Merge PR",
-    about: "A Main agent follows this to merge its task's pull request.",
-    text: "Merge only the checked pull request with gh pr merge and --match-head-commit for the exact passing revision. Follow the repository's merge strategy. Never push as part of a merge.",
-  },
-  {
-    id: "merge-branches",
-    name: "Merge branches",
-    about:
-      "Merge branches (a board row's menu, while its agents have work not merged in) sends this to its task's chat as your message, {branch} the task's branch and {base} its project's default branch.",
-    text:
-      "for each branch you manage, merge all the PRs into the {branch} branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
-      "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the {branch} branch into {base}.",
-  },
-] as const;
-
-export type InternalPromptId = (typeof INTERNAL_PROMPTS)[number]["id"];
-
-/** An internal prompt's words. */
-export const internalPrompt = (id: InternalPromptId): string => INTERNAL_PROMPTS.find((p) => p.id === id)?.text ?? "";
-
-/**
  * Check for overlap: a paragraph of every task's own system prompt, whether the user's in a team or not (the user's call,
  * Dec 19: "check for overlap should just go in the system prompt always, dont multiplex if user is in a team or not, its
  * just a paragraph"), {project} the task's repository on GitHub (owner/name), else its project's name.

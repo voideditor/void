@@ -1,9 +1,9 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, Thread, WorktreeStatus } from "../shared/types";
-import { api, errorMessage, on } from "./api";
+import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
@@ -229,7 +229,6 @@ export function useProjectStatus(projectId: string | null): Record<string, Workt
 }
 
 export function useAppUpdate(): AppUpdate | null {
-  useEffect(() => on("update:changed", (update) => queryClient.setQueryData(["update"], update)), []);
   return useQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() }).data ?? null;
 }
 
@@ -384,10 +383,10 @@ export async function settingsProject(cloud: AppState["cloud"], teamId: string |
   }
   const state = queryClient.getQueryData<AppState>(stateKey);
   if (!state || state.cloud.currentTeam !== teamId || state.cloud.me?.id !== account) throw new Error("The account or team changed. Try again.");
-  const target = link.gitScope;
+  const target = link.teamScope;
   const project = state.projects.find((p) => target
-    ? p.gitScope?.projectId === target.projectId && p.gitScope.teamId === teamId && p.gitScope.userId === target.userId
-    : !p.gitScope && p.id === link.id);
+    ? p.teamScope?.projectId === target.projectId && p.teamScope.teamId === teamId && p.teamScope.userId === target.userId
+    : !p.teamScope && p.id === link.id);
   if (!project) throw new Error("The project changed. Try again.");
   return project;
 }

@@ -5,8 +5,7 @@ import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
-import { watchMerges } from "./agent/mergeWatch";
-import { report, terminalRan } from "./agent/reports";
+import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -17,6 +16,7 @@ import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
+import { commitCreditHandlers } from "./commitCredit";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
@@ -143,7 +143,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
   watchAsks();
-  watchMerges(report);
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -172,6 +171,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...threadHandlers,
     ...editHandlers,
     ...gitHubHandlers,
+    ...commitCreditHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...prReviewHandlers,
@@ -336,6 +336,8 @@ if (process.platform !== "darwin" && !hidden) {
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 
 void app.whenReady().then(async () => {
+  // Let the download run alongside account setup and the first window's load.
+  if (!hidden) void keepUpdated();
   // The NSIS installer registers file associations only.
   if (process.platform === "win32" && app.isPackaged && !hidden) app.setAsDefaultProtocolClient(billingScheme);
   // Run from source, the Dock would show Electron's icon.
@@ -355,7 +357,6 @@ void app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  if (!hidden) void keepUpdated();
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come

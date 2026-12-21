@@ -1,4 +1,4 @@
-import { LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Layers, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
@@ -14,20 +14,24 @@ function runningWords(work: WorkItem[]): string {
   return `${parts.join(" and ")} running`;
 }
 
-/**
- * What a chat has running beside its reply (docs/design.md, Running), in the conversation in Chat view and Spec
- * view alike: a line saying how many of each, which opens the side column's Background tab (its cards, with Stop). A task's agents
- * aren't counted: each is a session of its own, in its tab. Nothing running, nothing.
- */
-export function Running({ work, onOpen }: { work: WorkItem[]; onOpen: () => void }) {
+/** Activity in Chat and Spec (docs/design.md, Running). Task agents have their own tabs, so only the background count is a link. */
+export function Running({ agents = 0, work, onOpen }: { agents: number | undefined; work: WorkItem[]; onOpen: () => void }) {
   const going = work.filter((w) => w.background && w.endedAt === null);
-  if (going.length === 0) return null;
+  if (agents === 0 && going.length === 0) return null;
   return (
     <div className="running">
-      <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
-        <LoaderCircle size={13} className="spin" />
-        <span className="tool-call-title">{runningWords(going)}</span>
-      </button>
+      {agents > 0 && (
+        <div className="tool-call-head" role="status">
+          <Layers size={13} />
+          <span className="tool-call-title">{counted(agents, "agent")} running</span>
+        </div>
+      )}
+      {going.length > 0 && (
+        <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
+          <Layers size={13} />
+          <span className="tool-call-title">{runningWords(going)}</span>
+        </button>
+      )}
     </div>
   );
 }

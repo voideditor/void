@@ -535,27 +535,17 @@ svg {
   rotate: 90deg;
 }
 
-/*
- * A project's sessions, opened out under it: the sidebar's rows, each title from the row's start as a project's name is
- * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
- * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`, RowState: its dot alone while In progress,
- * else its group's icon, 14, Backlog's, Todo's and Repeats' with its dot over it) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
- * row's pointed at or its menu's open; a teammate's row, with no ⋯, keeps its status.
- */
-.row-mark {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-}
-
+/* Keep the status or opening spinner visible beside the menu. */
+.row-mark,
 .row-end {
   display: grid;
   flex: none;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
+}
+
+.row-end {
   margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
 }
 
@@ -565,10 +555,6 @@ svg {
 
 .row-end > .row-buttons {
   margin-right: 0;
-}
-
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
-  visibility: hidden;
 }
 
 /* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
@@ -584,17 +570,13 @@ svg {
   --row-tint: var(--selected);
 }
 
-/* Changes and history take only the space they need, ahead of the fixed avatar and menu slot. */
+/* Changes and history take only the space they need, ahead of the fixed status and menu slot. */
 .project-tasks .row > .line-counts {
   margin-right: 4px;
 }
 
 .project-tasks .row > .row-pr {
   flex: none;
-}
-
-.project-tasks .row > .task-person {
-  flex: 0 0 var(--control-sm);
 }
 
 .sidebar .row > .row-buttons {
@@ -1089,14 +1071,15 @@ svg {
   font-weight: normal;
 }
 
-/* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
-.new-chat.set-up {
-  padding-bottom: calc(var(--control-md) + 8px);
+/* Folder disconnected replaces a one-line composer, its 4px gap and its picker row. */
+.new-chat .composer,
+.set-up .notice {
+  min-height: calc(var(--control-lg) + 12px + 4px + var(--control-md));
 }
 
 .set-up .notice {
   border: none;
-  padding-inline: var(--inset-row);
+  padding: 0;
 }
 
 /* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
@@ -1713,7 +1696,10 @@ svg.interrupted-icon {
   text-decoration-color: currentColor;
 }
 
+/* In a message between agents, initials sit beside the arrow, not in the margin of a human bubble. */
 .chat-message-head > .message-sender {
+  position: static;
+  flex: none;
   align-self: center;
 }
 
@@ -1742,7 +1728,7 @@ svg.interrupted-icon {
   user-select: text;
 }
 
-.chat-message-actions:not(:empty) {
+.chat-message-actions {
   display: flex;
   align-items: center;
   gap: 8px;

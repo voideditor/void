@@ -2,9 +2,7 @@
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
 // chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
-// one the user began in the agent's tab;
-// nothing floats over the task's input box, nor its agent's (what ships its work is its Main agent's); the task's Merge
-// branches sends its chat Merge branches' internal prompt, with its branch filled in.
+// one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
@@ -60,8 +58,7 @@ git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
 fs.mkdirSync(path.join(TASK, "deps"));
 fs.writeFileSync(path.join(TASK, "deps/lib.js"), "module.exports = 1;\n");
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 const chat = (id, title, worktreePath, minutesAgo) => {
   const at = Date.now() - minutesAgo * 60_000;
   const thread = {
@@ -85,13 +82,6 @@ const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) 
 const savedThreads = () => threadFiles().map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.id}.json`), "utf8"));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
-// What Merge branches' internal prompt says (internalPrompts.ts), for the task's branch and the repository's main one: sent as a chat's
-// messages are, numbered (see isMergeMessage).
-const MERGE_MESSAGE =
-  "for each branch you manage, merge all the PRs into the task branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
-  "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the task branch into main.";
-/** A message that's Merge branches' internal prompt, numbered as every message is. */
-const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[text \d+\] /, "") === MERGE_MESSAGE;
 
 (async () => {
   const app = await electron.launch({
@@ -322,19 +312,20 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   );
   await showChat("Plan the work");
 
-  // ---- message_agent: its turn on the message, its report after; meanwhile, nothing of the agent over the task's input box:
-  // an agent is a session of its own, in its tab (Running lists only the chat's background agents and commands)
+  // ---- message_agent: its turn on the message, counted in the task's chat even without background work; its report after
   /** The Main agent once `n` reports are in, the last answered, and it's done: the last. */
   const reportedAgain = async (n) => (await until(async () => reports().length === n && saved(T).messages.at(-1).role === "assistant" && !(await replying(T.id)) && reports().at(-1).text, 40000)) || "";
   let count = reports().length;
   const asking = ask(T, tool("message_agent", { agent: branch, message: "Also add a footer" }), 60000);
   const working = await until(() => replying(branchChat.id), 20000);
-  const strip = await page.locator(".thread:not([hidden]) .running").count();
+  const strip = page.locator(`.thread[data-chat="${T.id}"] .running:visible`);
+  const counted = await until(() => strip.getByText("1 agent running", { exact: true }).isVisible(), 3000);
+  check(working && counted, "the task's chat shows 1 agent running even with no background work", { working, strip: await strip.allInnerTexts() });
   message = await asking;
-  check(!!working && strip === 0, "while its agent works, nothing of it over the task's input box (it's a session of its own, in its tab)", { working, strip });
   check(outputOf(message, "message_agent")?.sent === true, "message_agent sends the agent a message");
   let after = await reportedAgain(count + 1);
   check(after.startsWith("[agent report] Add the page finished") && after.includes("> Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
+  check((await strip.count()) === 0, "after the agent finishes, the running count is gone", await strip.allInnerTexts());
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
   check(saved(B).messages.length === 4 && /^(?:\[text \d+\] )?Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
 
@@ -361,15 +352,12 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   await page.waitForTimeout(1500);
   check(reports().length === count, "a turn the user began in the agent's tab sends the Main agent no report", reports().map((m) => m.text.split("\n")[0]));
 
-  // ---- Merge branches: once the branch has work the task hasn't, its row's menu's Merge branches on the board (the board's
-  // rows show no next step of their own, nor does the task's page: nothing over its input box, what ships its work being its
-  // Main agent's)
+  // ---- A commit on an agent's branch adds no controls to the board or either chat.
   await showKanban();
   fs.writeFileSync(path.join(BRANCH, "page.html"), "<h1>Page</h1>\n");
   git(BRANCH, "add", ".");
   git(BRANCH, "commit", "-qm", "Add the page");
-  // Its status read again, as the app reads a worktree an agent's tools changed, as the commit here would have (the window's
-  // hidden here, so it isn't read every five seconds): the task's menu, below, goes by it.
+  // Refresh as the agent's tools would. The hidden window doesn't poll for changes.
   await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
   check((await taskRow("Add the page").count()) === 0, "the branch has no row, so no next step of its own: its work goes into its task's");
   await taskRow("Plan the work").hover();
@@ -398,38 +386,11 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
     "and nothing opened beside it: its changes alone in the column (its branch has a commit main hasn't)",
     { sideBefore, sideAfter },
   );
-  await shot("merge-suggestion");
-  // Its branch's tab: nothing over its input box either (its agent commits on its branch; the Main agent merges it in).
+  await shot("task-with-agent-changes");
+  // Its branch's tab has nothing over its input box either.
   await openAgent();
   await page.locator(`.thread[data-chat="${B.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
   check((await floating()).length === 0, "in the branch, nothing over its input box either", await floating());
-  // The task's menu, on the Kanban, has it, once its branch's status is read again (opened till then).
-  await showKanban();
-  const taskMenu = async () => {
-    await taskRow("Plan the work").click({ button: "right" });
-    await page.getByRole("menu").waitFor();
-    const items = await page.getByRole("menuitem").allInnerTexts();
-    await page.keyboard.press("Escape");
-    await page.getByRole("menu").waitFor({ state: "detached" });
-    return items;
-  };
-  const menu = (await until(async () => ((items) => (items[2]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
-  // No Status in it: that's its row's own button on the board (the user's call, Dec 19).
-  const status = await taskRow("Plan the work").evaluate((el) => el.querySelector(".task-state > .task-status")?.getAttribute("aria-label") ?? null);
-  check(
-    menu[0] === "Priority" && /^Mark as (un)?read/.test(menu[1] ?? "") && menu[2]?.startsWith("Merge branches") && !menu.some((item) => /^Status\b/.test(item)) && status === "Status: In progress",
-    "the task's menu has Priority and Mark as read or unread before Merge branches; its Status its row's own button, not in its menu",
-    { menu, status },
-  );
-  // Its Merge branches sends its internal prompt to the task's chat.
-  await taskRow("Plan the work").click({ button: "right" });
-  await page.getByRole("menuitem").filter({ hasText: /^Merge branches/ }).click();
-  const merged = await until(() => savedThreads().find((t) => t.worktreePath === TASK && t.messages.some((m) => m.role === "user" && isMergeMessage(m.text))), 10000);
-  check(!!merged, "Merge branches asks the task's chat to merge its branches, review, and open the task's PR", savedThreads().filter((t) => t.worktreePath === TASK).map((t) => t.messages.at(-1)?.text));
-  const sent = merged?.messages.find((m) => isMergeMessage(m.text));
-  check(sent && !sent.parts?.some((p) => p.type === "file"), "as the message itself, with nothing attached", sent?.parts);
-  check((await page.locator(".kanban").count()) === 1, "from the board, which stays shown");
-  if (merged) await until(async () => merged && saved(merged).messages.at(-1).role === "assistant" && !(await replying(merged.id)), 20000);
 
   // ---- the last tab's × closes the column, whether it's Changes or a new tab
   await showChat("Plan the work");
@@ -469,6 +430,12 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   const planMenu = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
+  const status = await planRow.locator(".task-state > .task-status").getAttribute("aria-label");
+  check(
+    planMenu[0] === "Priority" && planMenu[2] === "Open in" && !planMenu.some((entry) => /^(Merge|Status)\b/.test(entry)) && status === "Status: In progress",
+    "with an unmerged agent commit, the task menu goes straight from the read action to Open in and Status stays on the row",
+    { planMenu, status },
+  );
   check(/^Mark as (un)?read U$/.test(planMenu[1] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, right after Priority", planMenu);
 
   // ---- archiving a task archives its branches; restoring it brings them back

@@ -2,7 +2,7 @@
   "name": "@void/desktop",
   "productName": "Void Desktop",
   "private": true,
-  "version": "0.2.50",
+  "version": "0.2.49",
   "description": "Void: chats with coding agents, each in its own git worktree.",
   "homepage": "https://voideditor.com",
   "desktopName": "void-desktop.desktop",
@@ -58,6 +58,7 @@
     "smol-toml": "^1.9.1",
     "tinyglobby": "^0.2.17",
     "turndown": "7.2.4",
+    "unbash": "6.0.6",
     "yaml": "2.9.1",
     "zod": "^4.6.7"
   },

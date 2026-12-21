@@ -10,7 +10,6 @@ import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from
 import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, modelSpec, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
-import { checkCommand } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
@@ -351,9 +350,8 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 const approval =
   (ctx: ToolContext, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
-    if (!always) checkCommand(ctx, tool, summary);
-    // The chat its asks show in (a review's, its task's): its own Full access, as it is now. An unreadable file means asking.
-    if (autoApprovedIn(await app().store.thread(ctx.requestTarget.threadId), await saved().catch(() => ({})))) return true;
+    const chat = await app().store.thread(ctx.requestTarget.threadId);
+    if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
     return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };

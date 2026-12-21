@@ -39,7 +39,7 @@ function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & {
   const other = useQuery({ ...teamProjectsQuery(cloud.me?.id, teamId ?? ""), enabled: !current && !!teamId });
   // Keep the team's project order and ignore stale links during a team or account switch.
   const links = (current ? projects : other.data ?? []).filter((p) =>
-    p.gitScope ? p.gitScope.teamId === teamId && p.gitScope.userId === cloud.me?.id : !("remote" in p && p.remote),
+    p.teamScope ? p.teamScope.teamId === teamId && p.teamScope.userId === cloud.me?.id : !("remote" in p && p.remote),
   );
   return (
     <div className="team-projects" data-current={current || undefined}>

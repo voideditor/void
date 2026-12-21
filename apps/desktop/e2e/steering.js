@@ -12,6 +12,16 @@ async function enter(page, text) {
   await input.press("Enter");
 }
 
+async function capture(app, page, suffix = "") {
+  const prefix = shotPrefix();
+  if (!prefix) return;
+  for (const mode of ["light", "dark"]) {
+    await page.emulateMedia({ colorScheme: mode });
+    await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
+    await page.screenshot({ path: path.join(TMP, "shots", prefix + suffix + "-" + mode + ".png") });
+  }
+}
+
 test("steering during startup, thinking and turn completion", async (t) => {
   const { app, page, errors } = await folderless(t);
   // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact.
@@ -74,9 +84,11 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
+  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible(), "the thinking cube sits directly below the active plan");
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
+  const startupCube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
@@ -97,22 +109,20 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.equal(await helper.count(), 0);
   assert.ok(await first.evaluate((q) => {
     const pane = q.closest(".messages");
-    const { top } = q.getBoundingClientRect();
+    const { top, bottom } = q.getBoundingClientRect();
     const gap = parseFloat(getComputedStyle(q.closest(".messages-inner")).rowGap);
+    const plan = pane.querySelector(".chat-plan").getBoundingClientRect();
+    const thinking = pane.querySelector(".reply-pending").getBoundingClientRect();
     const running = pane.querySelector(".running").getBoundingClientRect();
-    return !q.nextElementSibling && Math.abs(top - running.bottom - gap) < 1
-      && [".reply-pending", ".chat-plan"].every((sel) => pane.querySelector(sel)?.getBoundingClientRect().bottom < top);
-  }), "the interruption follows thinking, the plan and background activity with normal spacing");
+    return Math.abs(top - plan.bottom - gap) < 1 && Math.abs(thinking.top - bottom - gap) < 1 && running.top > thinking.bottom;
+  }), "the interruption sits between the plan and Thinking with normal spacing");
+  assert.ok(await startupCube.isVisible(), "the same cube moves below an interruption during startup");
+  await capture(app, page, "-thinking");
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
   await card.getByText("Run the checkout tests").waitFor();
   assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count(), 0);
-  const prefix = shotPrefix();
-  if (prefix) for (const mode of ["light", "dark"]) {
-    await page.emulateMedia({ colorScheme: mode });
-    await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
-    await page.screenshot({ path: path.join(TMP, "shots", prefix + "-" + mode + ".png") });
-  }
+  await capture(app, page);
   // Even a long interruption can be expanded, scrolled and taken back while waiting for delivery.
   const long = Array.from({ length: 35 }, (_, i) => "Detail " + i).join("\n");
   await send(long);
@@ -126,7 +136,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   });
   assert.ok(await log.evaluate((pane) => {
     const top = (selector) => pane.closest(".thread").querySelector(selector).getBoundingClientRect().top;
-    const selectors = [".asks", ".running", ".messages-inner > :last-child"];
+    const selectors = [".asks", ".running", ".steers"];
     const before = selectors.map(top);
     const input = top(".thread-composer");
     const distance = pane.scrollTop;
@@ -142,15 +152,17 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
   await card.waitFor({ state: "detached" });
+  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   await burstDuringSave(app, page, log, id);
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
-  assert.ok(await first.evaluate((node) => node.closest(".messages").querySelector(".reply-pending").getBoundingClientRect().bottom <= node.getBoundingClientRect().top),
-    "accepting an interruption without new output keeps it below Thinking");
+  assert.ok(await sent("Second burst").evaluate((node) => node.nextElementSibling?.matches(".reply-pending")),
+    "Thinking stays below the last interruption after acceptance without waiting for new output");
   // A new canvas would restart the animation at each change of activity.
-  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  assert.ok(await cube.isVisible(), "the same cube stays visible through saving and delivery");
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   await emit({ type: "text", delta: "Checking checkout" });
   await log.getByText("Checking checkout").waitFor();
@@ -159,28 +171,61 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await log.locator(".tool-call .tool-call-head", { hasText: "cart.ts" }).locator(".spin").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during a tool call");
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
-  // A burst from two agents between calls belongs to one group, even while the second call is running.
-  const updates = Array.from({ length: 14 }, (_, i) => `[agent report] Background agent ${i % 2 ? "Shipping" : "Refunds"} says\n\n> Finding ${i}`);
+  // The old plan and Helper's report stay together before the interruptions. After them, another run
+  // mixes calls, a plan update and reports from both task and background agents.
+  const plan = async (done) => {
+    const id = `plan-${done}`;
+    const todos = ["Totals", "Refunds", "Tax", "Shipping", "Fees"].map((content, i) => ({ content, status: i < done ? "completed" : "pending" }));
+    await emit({ type: "tool-start", id, server: null, name: "todo_write", input: { todos } });
+    await emit({ type: "tool-end", id, output: "Done.", error: false });
+  };
+  await plan(3);
+  const updates = [
+    "[agent report] Agent 1 was stopped by the user",
+    "[agent report] Agent 4 says\n\n> Checked the rates",
+    ...Array.from({ length: 14 }, (_, i) => `[agent report] Background agent ${i % 2 ? "Shipping" : "Refunds"} says\n\n> Finding ${i}`),
+  ];
   await control.evaluate(async (c, { id, updates }) => {
     for (const update of updates) await c.deliver(id, update);
   }, { id, updates });
-  const group = log.locator(".tool-group");
+  const group = log.locator(".tool-group").nth(1);
   const toggle = group.locator(".tool-group-head");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
   assert.equal(await log.getByText("Background agent Refunds says").count(), 0);
   await toggle.click();
-  await group.locator(".tool-call").nth(updates.length).waitFor({ state: "attached" });
+  await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
   await emit({ type: "tool-start", id: "read2", server: null, name: "read_file", input: { path: "totals.ts" } });
   await toggle.getByText("Running tools").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
   await toggle.getByText("Ran tools").waitFor();
-  const titles = ["Read cart.ts", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
+  await emit({ type: "text", delta: "Checking fees" });
+  await plan(4);
+  await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
+  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible());
+  const titles = ["Read cart.ts", "Plan · 3 of 5 done", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
+  await group.getByText("Plan · 3 of 5 done").click();
+  assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
   await group.getByText("Background agent Refunds says").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
+  assert.deepEqual(await log.locator(".user-message .message-text, .tool-group-title").allTextContents(),
+    ["Review checkout", "Ran tools", "Also check refunds", "First burst", "Second burst", "Ran tools"]);
+  // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
+  for (const path of ["fees.ts", "rates.ts"]) {
+    await emit({ type: "tool-start", id: path, server: null, name: "read_file", input: { path } });
+    await emit({ type: "tool-end", id: path, output: "Done.", error: false });
+  }
+  const fees = log.locator(".tool-group").nth(2);
+  const rows = fees.locator(".tool-call-title:visible");
+  await fees.getByText("Ran tools").click();
+  assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
+  await plan(5);
+  await log.locator(".chat-plan").waitFor({ state: "detached" });
+  assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
+  assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
   await emit({ type: "compaction", state: "started" });
   await log.getByText("Compacting", { exact: true }).waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during compaction");
@@ -201,6 +246,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Next turn");
   await log.getByText("Follow-up complete").waitFor();
   await log.locator(".reply-pending").waitFor({ state: "detached" });
+  assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
   assert.deepEqual(actual.received, [report, "Also check refunds", "First burst", "Second burst", ...updates, "Check shipping too", "[agent report] Helper finished", "Next turn"]);
@@ -232,11 +278,13 @@ async function burstDuringSave(app, page, log, id) {
         const messages = [...document.querySelectorAll(".messages:not([hidden]) .message-text")].filter((el) => el.textContent === text);
         const bubble = messages[0]?.closest(".message");
         const style = bubble && getComputedStyle(bubble);
-        resolve([input.value, messages.length, style?.opacity, style?.outlineStyle, bubble?.getAnimations().length]);
+        const thinking = bubble?.closest(".messages").querySelector(".reply-pending");
+        const below = thinking && thinking.getBoundingClientRect().top >= bubble.getBoundingClientRect().bottom;
+        resolve([input.value, messages.length, style?.opacity, style?.outlineStyle, bubble?.getAnimations().length, below]);
       }), { once: true });
     }) }), text);
     await box.press("Enter");
-    assert.deepEqual(await frame.evaluate((f) => f.first), ["", 1, "1", "none", 0]);
+    assert.deepEqual(await frame.evaluate((f) => f.first), ["", 1, "1", "none", 0, true]);
   }
   const args = await block.evaluate((save) => save.args);
   const result = await page.evaluate((args) => window.api.sendSpec(...args), args);
@@ -332,6 +380,92 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
   const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
   assert.equal(saved.steers, undefined);
+  assert.deepEqual(errors, []);
+});
+
+test("Codex places input at the user item and retracts only the abandoned draft, live and on disk", { timeout: 30000 }, async (t) => {
+  const { app, page, errors } = await folderless(t);
+  // Stand in for the app-server only. Exercise the Codex adapter, IPC, both SDK readers and the real save.
+  const server = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const { codex } = load("./cli-agents/codex");
+    const run = codex.run;
+    codex.run = (found, turn) => turn.ephemeral ? turn.emit({ type: "text", delta: "Checkout" }) : run(found, turn);
+    const received = [Promise.withResolvers(), Promise.withResolvers(), Promise.withResolvers()];
+    const ids = [];
+    const rpc = {
+      start: { env: {} }, exited: new Promise(() => {}), stop: async () => {},
+      async request({ method, params }) {
+        if (method === "thread/start") return { thread: { id: "chat" } };
+        if (method === "turn/start") {
+          user(null);
+          message("progress", "Checking totals.");
+          delta("abandoned", "Done. **Git");
+          return { turn: { id: "turn" } };
+        }
+        if (method === "turn/steer") {
+          const i = ids.length;
+          ids.push(params.clientUserMessageId);
+          received[i].resolve();
+          return { turnId: "turn" };
+        }
+        throw new Error(method);
+      },
+    };
+    const notify = (method, params) => rpc.onNotification({ method, params: { threadId: "chat", turnId: "turn", ...params } });
+    const delta = (itemId, delta) => notify("item/agentMessage/delta", { itemId, delta });
+    const message = (id, text) => notify("item/completed", { item: { type: "agentMessage", id, text } });
+    const user = (clientId) => {
+      const item = { type: "userMessage", clientId, id: "item-" + clientId };
+      notify("item/started", { item });
+      notify("item/completed", { item });
+    };
+    load("./cli-agents/codex-home").CodexHome = class {
+      separate = true;
+      codex = rpc;
+      async connect() {}
+      sessionId(id) { return id; }
+    };
+    return { received, ids, user, delta, message, notify };
+  });
+  const log = page.locator(".messages:not([hidden])");
+  const rows = log.locator(".user-message .message-text, .reply");
+  await enter(page, "Review checkout");
+  await log.getByText("Done. **Git", { exact: true }).waitFor();
+  await enter(page, "Include shipping");
+  await server.evaluate((s) => s.received[0].promise);
+  await server.evaluate((s) => {
+    s.user(s.ids[0]);
+    s.delta("abandoned", " late fragment");
+    s.delta("next", "Checking shipping");
+  });
+  await log.getByText("Checking shipping", { exact: true }).waitFor();
+  const start = ["Review checkout", "Checking totals.", "Include shipping"];
+  assert.deepEqual(await rows.allTextContents(), [...start, "Checking shipping"]);
+  // Multiple steers can be queued before either takes effect. A genuine completion that arrives
+  // after the RPC acknowledges both inputs still belongs before them.
+  await enter(page, "And tax");
+  await enter(page, "And refunds");
+  await server.evaluate((s) => s.received[2].promise);
+  await server.evaluate((s) => {
+    s.message("next", "Checking shipping now.");
+    s.delta("stale", "Done. **Git");
+    s.user(s.ids[1]);
+    s.user(s.ids[2]);
+    s.delta("stale", " late fragment");
+    s.message("final", "Done. All totals checked.");
+    s.message("final", "Done. All totals checked.");
+  });
+  const expected = [...start, "Checking shipping now.", "And tax", "And refunds", "Done. All totals checked."];
+  await log.getByText(expected.at(-1), { exact: true }).waitFor();
+  assert.deepEqual(await rows.allTextContents(), expected);
+  assert.ok(await log.locator(".reply-pending").isVisible());
+  await capture(app, page, "-order");
+  await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
+  const saved = await page.evaluate(async () => (await window.api.getState()).threads.find((t) => t.messages[0]?.text === "Review checkout"));
+  assert.deepEqual(saved.messages.map((m) => m.text), expected);
+  assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.id), await server.evaluate((s) => s.ids));
   assert.deepEqual(errors, []);
 });
 

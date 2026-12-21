@@ -1,4 +1,4 @@
-import { canShareKey, type GitScope, type TeamKeyInfo, type Thread } from "../shared/types";
+import { canShareKey, type TeamProjectScope, type TeamKeyInfo, type Thread } from "../shared/types";
 import type { EnvAccess } from "./agent/context";
 import { cloudSession } from "./cloud";
 import type { Session } from "./cloudSync";
@@ -14,7 +14,7 @@ const CONFLICT = "This key changed or already exists. Check Environment variable
 const write = oneAtATime();
 /** Finish any in-flight save or scope change before discarding a deleted project's local variables. */
 export const clearProjectKeys = (local: EnvVars, id: string) => write(() => local.clear(id));
-type Team = Pick<GitScope, "teamId" | "userId">;
+type Team = Pick<TeamProjectScope, "teamId" | "userId">;
 
 function sessionFor({ teamId, userId }: Team): Session {
   const session = cloudSession();
@@ -54,15 +54,15 @@ async function list(teamId: string, userId: string): Promise<TeamKeyInfo[]> {
   }
 }
 
-const project = ({ teamId, projectId }: GitScope) => ({ p_org: teamId, p_project: projectId });
+const project = ({ teamId, projectId }: TeamProjectScope) => ({ p_org: teamId, p_project: projectId });
 
 /** Called just before starting a command. Shared values are never written to a local cache. */
-async function read(scope: GitScope) {
+async function read(scope: TeamProjectScope) {
   const session = sessionFor(scope);
   return result(session, scope, session.client.rpc("read_project_keys", project(scope)).abortSignal(AbortSignal.timeout(5000)));
 }
 
-async function save(scope: GitScope, name: string, value: string, version: string | null) {
+async function save(scope: TeamProjectScope, name: string, value: string, version: string | null) {
   if (!canShareKey(name)) throw new Error("Only credential names can be shared.");
   const session = sessionFor(scope);
   await result(session, scope, session.client.rpc("save_project_key", {
@@ -70,19 +70,19 @@ async function save(scope: GitScope, name: string, value: string, version: strin
   }));
 }
 
-async function remove(scope: GitScope, name: string, version: string) {
+async function remove(scope: TeamProjectScope, name: string, version: string) {
   const session = sessionFor(scope);
   await result(session, scope, session.client.rpc("remove_project_key", { ...project(scope), p_name: name, p_version: version }));
 }
 
 /** One checkout can belong to several teams. Re-resolve it before moving a key off this computer. */
-async function checkProject(id: string, scope: GitScope) {
+async function checkProject(id: string, scope: TeamProjectScope) {
   const session = sessionFor(scope);
   const { row, stored } = await rowOf(scope.teamId, id);
   if (session !== sessionFor(scope) || !stored || row?.id !== scope.projectId) throw new Error(CHANGED);
 }
 
-const forProject = (scope: GitScope) => list(scope.teamId, scope.userId).then((keys) => keys.filter((k) => k.projectId === scope.projectId));
+const forProject = (scope: TeamProjectScope) => list(scope.teamId, scope.userId).then((keys) => keys.filter((k) => k.projectId === scope.projectId));
 
 /** Finish writing the destination before removing the source. On a partial failure both copies remain visible. */
 async function move(local: EnvVars, [id, scope, name, version]: Parameters<Handlers["changeKeyScope"]>) {
@@ -118,7 +118,7 @@ export function keyHandlers(local: EnvVars, changed: () => void) {
 }
 
 /** Bind a turn to the saved chat, never a team chosen later in the sidebar. */
-async function target(thread: Thread, id: string): Promise<GitScope | null> {
+async function target(thread: Thread, id: string): Promise<TeamProjectScope | null> {
   const session = cloudSession();
   const teamId = thread.teamId;
   if (!session || !teamId || session.current !== teamId || (thread.creator && thread.creator.id !== session.me.id)) return null;

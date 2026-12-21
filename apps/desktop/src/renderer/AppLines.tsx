@@ -1,16 +1,32 @@
-import { FoldVertical, LoaderCircle, MessagesSquare, Search, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
-import { useContext, useId, useState } from "react";
+import { ChevronRight, FoldVertical, LoaderCircle, MessagesSquare, Search, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Collapsible } from "radix-ui";
+import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
 import { compactionShown } from "../shared/compacting";
 import { reportBody, reportedAs } from "../shared/reports";
+import { fieldsOf } from "../shared/specState";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
 import { useAppState } from "./queries";
 import { tabNameOf } from "./shell";
-import { agentLabel, CallIcon, Fold, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
+import { agentLabel, CallIcon, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
-/* The app's own lines in a chat (not the user's, nor its agent's): an agent's report, what a command run from a reply printed, and where the chat was compacted. */
+export const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
+
+/** A line that opens to what's under it: a checklist's steps, what a compacted chat was, an agent's report. */
+export function Fold({ className, icon: Icon, title, open = false, body, children }: { className: string; icon: LucideIcon; title: string; open?: boolean; body?: string; children: ReactNode }) {
+  return (
+    <Collapsible.Root className={className} defaultOpen={open}>
+      <Collapsible.Trigger className="tool-call-head">
+        <Icon size={13} />
+        <span className="tool-call-title">{title}</span>
+        {chevron}
+      </Collapsible.Trigger>
+      <Collapsible.Content className={body}>{children}</Collapsible.Content>
+    </Collapsible.Root>
+  );
+}
 
 /** A report's icon, by whose it is: a background command's, the review bots' (Reviewers' before Dec 17), or an agent's. */
 function iconOf(line: string): LucideIcon {
@@ -21,10 +37,11 @@ function iconOf(line: string): LucideIcon {
 /** A report's name as shown: "Review bots" for an earlier version's "Reviewers" too (the user's call, Dec 17: never "Reviewer"). */
 const shownName = (name: string) => (name === "Reviewers" ? "Review bots" : name);
 
-/** Only the report header carries routing data. A link in the answer is never the sender. */
-export function AgentReport({ text }: { text: string }) {
-  const [line = "", ...rest] = text.split("\n");
-  const body = rest.join("\n").trim();
+/**
+ * An agent's, a command's or the review bots' report, the app's, not the user's. Only its header carries routing data: a
+ * link in the answer is never the sender.
+ */
+export function AgentReport({ line, body }: { line: string; body: string }) {
   const { name, ended } = reportedAs(line);
   const address = /^- (?:Chat: .*?\]\(([^)\s]+)\)|Id: (\S+))$/m.exec(body);
   if (address?.index === 0 && iconOf(line) === Sparkles) {
@@ -123,9 +140,9 @@ export function TerminalRan({ text }: { text: string }) {
  */
 export function Compacted({ data, going }: { data: unknown; going: boolean }) {
   const shown = compactionShown(data);
-  const summary = isRecord(data) && typeof data.summary === "string" ? data.summary : null;
   if (shown === null || (shown === "compacting" && !going)) return null;
-  if (shown === "compacting" || summary === null) {
+  const { summary } = fieldsOf(data);
+  if (shown === "compacting" || typeof summary !== "string") {
     return (
       <div className="compacted">
         <div className="tool-call-head">

@@ -14,7 +14,7 @@ import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart } from "./types";
+import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart, type TakeInput } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -118,17 +118,19 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 /** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
 function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSignal, accepted: (message: Message) => void) {
   const serialize = oneAtATime();
-  let take: ((prompt: AgentPrompt) => Promise<boolean>) | null = null;
+  let take: TakeInput | null = null;
   const steer = () => serialize(async () => {
     const send = take;
     if (!send || !steers || signal.aborted || steers.undelivered) return;
     for (const message of await steers.take()) {
-      if (!(await send(promptOf(modelParts(message, spec, inlineImage))).catch(() => false))) {
+      const prompt = promptOf(modelParts(message, spec, inlineImage));
+      const result = await send(prompt, { id: message.id, place: () => accepted(message) }).catch(() => false);
+      if (!result) {
         // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
         steers.undelivered = true;
         return;
       }
-      accepted(message);
+      if (result === true) accepted(message);
     }
   });
   const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
@@ -149,8 +151,8 @@ function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSigna
 async function agentReply({ agent, found, tools, write, keepPartial, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
-  const closeText = () => {
-    if (text) write({ type: "text-end", id: text });
+  const closeText = (discard = false) => {
+    if (text) write({ type: "text-end", id: text, ...(discard && { providerMetadata: { void: { discarded: true } } }) });
     text = null;
   };
   const { steer, steerable, finish } = delivery(steers, spec, turn.signal, (message) => {
@@ -190,6 +192,8 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
           write({ type: "text-start", id: text });
         }
         return write({ type: "text-delta", id: text, delta: event.delta });
+      case "text-end":
+        return closeText(event.discard);
       case "tool-start":
         if (event.server === "void") return;
         closeText();
@@ -235,12 +239,17 @@ export function agentOnly(option: ModelOption): ProviderModel {
 
 /** A coding agent's short answer: a turn of its own with no tools, not kept. */
 export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { system: string; prompt: string; signal: AbortSignal }): Promise<string> {
+  const complete: string[] = [];
   let said = "";
   const emit = (event: AgentEvent) => {
     if (event.type === "text") said += event.delta;
+    if (event.type === "text-end") {
+      if (said && !event.discard) complete.push(said);
+      said = "";
+    }
   };
   await agent.run(found, { cwd: noFolder(), model, effort: null, fast: null, session: null, ...ask, mcp: null, ephemeral: true, env: await shellEnv(), approve: async () => false, emit });
-  return said;
+  return [...complete, said].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -269,7 +278,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           ephemeral: false,
           signal: ctx.signal,
-          // A command the user's GitHub instructions refuse (agent/shipping.ts gate) is declined: the agent's own shell can't be told why.
+          // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           // Keep Cursor's new session only if there's a partial reply for Retry to continue.
           keepPartial: async (id) => {

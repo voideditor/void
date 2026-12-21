@@ -52,7 +52,7 @@ function useRecentChats({ cloud, remoteTasks }: AppState, board: Scope | null) {
 }
 
 /** On a cold read keep the current page until the transcript and tabs can appear together. */
-export function useRemoteNavigation(state: AppState, board: Scope | null, view: View, setView: (view: View) => void) {
+export function useRemoteNavigation(state: AppState, board: Scope | null, view: View, nav: { setView: (view: View) => void; openFrom: (view: View) => void }) {
   useRecentChats(state, board);
   const { pick, cancel, loading } = useReadChoice();
   const viewer = state.cloud.me?.id;
@@ -65,11 +65,21 @@ export function useRemoteNavigation(state: AppState, board: Scope | null, view: 
       window.removeEventListener("keydown", cancel, true);
     };
   }, [cancel, view, viewer, state.cloud.currentTeam]);
-  const openRemote = (taskId: string) => {
+  const openRemote = (taskId: string, chatId: string | null = null) => {
     const task = state.remoteTasks.find((t) => t.id === taskId);
     if (!task || !viewer) return;
     const query = remoteQuery(task, viewer);
-    const open = () => setView({ kind: "remote", taskId });
+    // A link goes to the exact chat. If it disappeared, stay here rather than silently opening the Main agent.
+    if (chatId) {
+      const read = queryClient.fetchQuery({ ...query, staleTime: 0 }).then((chats) => {
+        if (!chats.some((chat) => chat.id === chatId)) {
+          void queryClient.invalidateQueries({ queryKey: ["shared-chat", viewer, task.teamId, chatId] });
+          throw new Error("This chat is no longer shared.");
+        }
+      });
+      return pick(taskId, read, () => nav.openFrom({ kind: "remote", taskId, chatId }));
+    }
+    const open = () => nav.setView({ kind: "remote", taskId, chatId });
     if (queryClient.getQueryData(query.queryKey)) return open();
     pick(taskId, queryClient.ensureQueryData(query), open);
   };

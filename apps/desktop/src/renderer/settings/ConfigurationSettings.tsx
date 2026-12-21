@@ -151,6 +151,16 @@ export const ReviewSettings = () => (
   <SwitchSetting label="Interrupt review bots" tip="Should we cancel old review bots?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
 );
 
+export const CommitCreditSetting = () => (
+  <SwitchSetting
+    label="Credit Void on commits"
+    tip="Add void-swarm[bot] as a co-author on agent commits and the first commit in new projects."
+    query="commit-credit"
+    get={api.getCommitCredit}
+    set={api.setCommitCredit}
+  />
+);
+
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */
 export const CaffeinateSettings = () => (
   <ChoiceSetting label="While agents are running" query="caffeinate" choices={[{ label: "Caffeinate", value: true }, { label: "Don’t caffeinate", value: false }]} get={api.getCaffeinate} set={api.setCaffeinate} />

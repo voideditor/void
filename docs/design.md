@@ -11,9 +11,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session reserves its last 24px button for the avatar or ⋯.** It sits 4px from the end. Changes and
-  history stay to its left, and the status icon stays visible at the left edge.
-- **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
+- **A sidebar session reserves its last 24px for ⋯.** It sits 4px from the end. The status stays
+  visible immediately to its left, after the changes and history controls.
+- **A session's title in the sidebar never ends in an ellipsis.** It starts at the left, fills the space up to the
   controls and fades over the last 16px.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs) (the user's call, Dec 17: "everywhere
@@ -41,7 +41,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   its worktree's made; a project (made, or a folder added), its page with its name, quiet (`.page-loading`) until it's made. A task started moves
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
-  read, 150ms at most. Never a spinner in the sidebar, a busy input box, or a screen that waits.
+  read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
+  “Opening session” in the requested row’s status slot until the new chat is ready.
 - **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a
   page opened from it) or a page, left and come back to (another tab, another task, the board, the column hidden), is as it
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.
@@ -263,13 +264,12 @@ In Settings, something on or off whose row's name says what's on is a switch (`S
 20: "the toggle buttons should look like how cursor does them", "make it black and white toggle bg instead of blue"):
 Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20% and its knob white; on, its track
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
-unseen. Interrupt review bots and Analytics are switches (on at first). One whose name doesn't say what's on (While agents
-are running: Caffeinate or Don’t caffeinate) is a dropdown of the two (`Picker`, a pill), each in words saying what it does,
-the one it is in the pill; and so is a choice of a few (New worktree mode offers Void's version or Git's default), or of
+unseen. Interrupt review bots, Credit Void on commits and Analytics are switches, all on by default.
+While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
+current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default), or of
 three where a project can go by the global one (Automatic memories). Settings' dropdowns are words alone, no icon in the
-pill or its list, outlined on `--input` at the row's right, its list lined up with its right. A dependent row (Push under
-Commit, for example) has its name 16 in (`.setting-sub`), nothing drawn to it (the user's call, Dec 19: "this thing |_
-symbol is bad"). When its parent setting is off, the row stays in place at 40% opacity and its picker is disabled.
+pill or its list, outlined on `--input` at the row's right, its list lined up with its right. When a setting depends on
+another that's off, its row stays in place at 40% opacity and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -312,9 +312,9 @@ Dec 19: "if i change the priority and drag it it flashes blue; this is not inten
 dramatically"; till then a row picked from its menu was watched 2 s for any move, a drag too): not a row dragged (only ever
 along its own group), nor a priority picked (a priority never moves a row: dragging, then when it started, order a group),
 nor a board come back to, its row only drawn now (the user's call, Dec 17: "the row acts like it was moved"), nor one not on
-a board in sight as it changed. A row shown on purpose is flashed the same way once it's drawn: a task's on its board (Edit in project board), and a review's run in a
-task's Background tasks, its Session crumb clicked atop its Transcript on a bot's page (`revealRow`; the user's call,
-Dec 18: "the corresponding bot row is scrolled to and shows the colored indicator fadeout").
+a board in sight as it changed. A review's Session crumb scrolls to its run in the Background tab and uses the same
+blue fade (`revealRow`). View on board waits for the selected row to be visible, scrolls to it and pulses its
+outline twice, as a link into Settings does. A newer selection cancels the previous reveal.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
 
@@ -396,8 +396,11 @@ Back arrow (`ArrowLeft`, 16, `--muted`) occupies that slot, so the project name 
 share one button that returns to the board. When opened from All projects, the arrow and All projects share the
 first button, followed by the project's own button. Each breadcrumb has a 40px hit area with a 32px hover fill
 inset 4px from the bar’s edges. Use `CrumbSeparator` in every breadcrumb, including pane headers, preview
-links and closed chat locations. Leave 14px on each side of the visible chevron, measured to the edge of
-the button’s hover background or the adjacent text or icon.
+links and closed chat locations. If either item has its own hover background, leave 14px on both sides
+of the visible chevron. Measure from the edge of the hover fill even at rest, and from the text or icon on
+a plain side. That keeps Project › title balanced. When neither item has its own background, leave 8px on
+both sides, as in a closed chat’s project › worktree or a single preview link. The preview’s 12px chevron
+has 4px margins to give that same gap.
 The bar's words (its crumbs', its title's, its facts') sit on its
 middle, the room over them the room under them to its line, not a pixel up as words beside icons elsewhere are (the user's
 call, Dec 17: "the whole row has a few pixels of space below it"), the bar a pixel taller than its 40 with that pixel at
@@ -408,8 +411,8 @@ pane's page's crumbs too) are the body's words, `--text-md` at the regular weigh
 Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut short with an ellipsis before
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): its
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
-only to read: their Avatar and name), each pointed at as any pill is. No status there: it can't be changed. Questions about
-commits, pushes and pull requests appear in the conversation (Asks). Submit review is in the PR tab and Merge branches in the row's ⋯.
+only to read: their Avatar and name), each pointed at as any pill is. Status is available on the board.
+Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
 When you stop a chat, a Spec stops with work left, a reply runs out of steps, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
@@ -428,7 +431,7 @@ dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it lef
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
 
-A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its Background tasks crumb returns to the list.
+A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its Background crumb returns to the list.
 A chevron separates the breadcrumb from the run title.
 
 ### Just me — `.task-share-icon`
@@ -633,15 +636,16 @@ taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the 
 
 ### Internal tool calls
 
-Chat and Spec mode omit item lookups, item and task status updates, and GitHub permission checks from tool activity.
-The spec and board still reflect those changes. `tell_user` shows just the message. Only visible calls count toward
+Chat and Spec mode omit item lookups, item updates and older task status calls from tool activity.
+`tell_user` shows just the message. Only visible calls count toward
 a group or supply the current activity label.
 
 ### Tool activity
 
-In Chat, background agent messages and final reports join adjacent tool calls in the same folded group.
-A single update shows as one tool call. Open it to read the report. The launch call still opens the agent's
-chat in the Background tab.
+In Chat, replaced plans, completed plans and agent reports join adjacent tool calls in one folded group. This includes messages,
+stop notices and final reports from task and background agents, background command results and review bot verdicts.
+User messages, prose and answers break the group. A single update shows as one tool call. Open each plan or report
+for its steps or full text. A background agent's launch call still opens its chat in the Background tab.
 
 Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
 adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
@@ -649,8 +653,13 @@ and position. The same rule applies to `+N`. Keyboard focus underlines the label
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
-the result and at most 168px of height. The current plan opens at the end of the scrolling chat, after any questions.
-Its checklist scrolls internally above 168px. Earlier plans stay folded in the replies that created them.
+the result and at most 168px of height.
+
+The latest successful checklist opens at the end of the scrolling chat, after any questions, until every step is done.
+It stays there across messages, replies and failed updates. Folding it by hand keeps it folded. Chat's thinking cube
+appears below the plan. Spec shows the same steps without a toggle. The checklist scrolls internally above 168px.
+Replacing or completing a plan puts it back in its reply without closing an open tool group. Once the plan is complete,
+neither Chat nor Spec shows a plan at the bottom until the agent writes a new one.
 
 While waiting for a response, an active plan step shows a steady orange `ActivityDot` in the spinner's place.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
@@ -675,23 +684,29 @@ before it and never folds into the next one. The receiving chat shows the same r
 report. In Spec it keeps its item’s status mark.
 
 - The header is one line, `--control-lg` tall, with the icon and words in `--muted`. Use `ArrowUpRight` for
-  “Sent a message to” and `ArrowDownLeft` for “Received a message from”. A local chat’s name is an underlined
-  Link that opens the chat. Truncate long names before the Caret and show the full name on hover. A teammate’s
-  initials and name stay with their message, marked “via agent”. Keep unavailable chats as plain text.
+  “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
+  exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
+  the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
+  When the source is private or no longer available, stop at “Priya Shah’s agent”.
 - Click the rest of the line to expand or collapse the message. Only requests awaiting approval start open.
   Show the message along the same thin rule as an opened run of calls, in `--text-lg`, selectable and wrapped
-  exactly as sent. Below it, show See more past ten lines and Copy on the right for the full text. The chat name
+  exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.
-- Show what happened even when folded: Sending, Waiting for you, Queued, Requested or Declined when applicable.
+- Keep the status visible even when folded. While the teammate decides, keep the full headline
+  “Requested · Send a message to Sam Rivera’s agent Review totals”. Update the same row to “Sent a message to”,
+  “Declined” or “Revoked” without changing the fold or the chat link.
+  Show “Delivery unconfirmed” when the request can’t be verified.
   A failure has the usual tool warning and its reason below the row. Right-click the call for its input and output
   or error. A queued message is dimmed and dashed. A teammate’s request keeps its decision
   buttons, and a declined message its Declined label, outside the transcript.
 
-With **My AI can message teammates** on Ask, Void asks before sending, even with Full access. The Send message question shows
-the owner and destination, then the literal message on its own lines. Send confirms. Cancel or Skip sends nothing.
-Allow skips this question. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
-need no approval, including on another computer. A shared transcript shows the received message and who sent
-it via their agent. The source chat’s ID and title stay private.
+With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
+Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
+“Message permission” sit opposite Cancel and Send. Only Send confirms. Folding the text leaves both buttons visible.
+Both agent permission cards omit Copy and its extra line below the message.
+Allow skips this step. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
+need no approval, including on another computer. Only a source shared with the same team can supply a link.
+Void looks up the name using the viewer’s current access.
 
 ### Caret — `Caret`
 
@@ -721,7 +736,7 @@ A label names a group within a section, such as Added under Plugins. It uses the
 
 ### Divider — `.divider`
 
-Settings section headings, including **AI GitHub instructions** in Project settings, use a 36px row.
+Settings section headings use a 36px row.
 The heading starts at the left edge in `--text-md`, regular, in `--text`. A centered 1px line in `--border`
 starts 12px after the heading and runs to the right edge. `.divider.middle` centers a word such as “or” on
 the Welcome screen in `--muted` with a line on either side, 12px from the text.
@@ -898,14 +913,11 @@ footer has two buttons, “Chat only” and “Chat and files”. The × takes i
 
 ### Connect GitHub — `ConnectGitHub`
 
-GitHub, one thing to connect, asked for only where it's used, never in getting started nor when a task's sent: Create PR,
-Merge PR and a run that makes a pull request (before the agent's asked: the GitHub CLI alone, signed in here, never the Void
-account's link; Push never: it goes by git's own sign-in, its remote anywhere), New GitHub Repo (named), a review bot turned on for every pull request (with
-Void's servers there to save it), a chat whose agent's push failed for want of it (Notice), the PR pane (its Empty:
-"Connect GitHub to see this task’s pull requests", with Connect GitHub, in its place, never an error popup), and
-Settings › Account's Connect. Commits never require a GitHub connection. Connected already, nothing shows: what asked goes on at once. Else an
-alert, "Connect GitHub" its title: where something else was clicked, first why it's asked ("We’ll make a new private
-shop-api repository on your GitHub account."; "We need access so the agent can open this task’s pull request."), Cancel and Connect
+Void offers to connect GitHub when creating a GitHub repository, in Settings › Account, in the PR pane,
+or when a command fails because GitHub needs authentication. A command runs through the ordinary approval
+flow without a GitHub sign-in check. The PR pane shows “Connect GitHub to see this session’s pull requests”
+with Connect GitHub in its empty state. When the user creates a repository, the dialog first explains the
+action (“We’ll make a new private shop-api repository on your GitHub account.”), with Cancel and Connect
 GitHub (primary, GitHub's mark before it); then each step not done, in its place, its words numbered where both are
 ("1 of 2 · …"): the GitHub CLI's code to enter on GitHub (a Device code, then a Waiting line, "Waiting for you to approve
 it"), Cancel and Copy code and open GitHub, which copies it and opens GitHub's page; then "Authorize Void on GitHub so
@@ -932,7 +944,7 @@ of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (Gi
 and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
 ("GitHub’s connected now. Try that again."). A missing or disconnected folder and a team project without a
 checkout all show the same borderless notice in place of the board composer. It fills the empty composer’s entire
-area, including the picker row (76px tall, 8px from the bottom). The icon and action align with the input’s
+area, including the picker row (76px tall, 12px from the bottom). The icon and action align with the input’s
 outer edges. Allow the notice to grow if its text wraps. Its title is “Folder disconnected” and
 its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
 has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
@@ -969,14 +981,16 @@ Chat shows the small animated cube at the end of the conversation from the momen
 ends. The same cube keeps turning through streaming text, tool calls and compaction. It hides while the agent waits for
 the user. It has the accessible name “Thinking” and no visible label or timer.
 
-Spec shows item status and the current reply's plan below its items. In both views, only the input box and its
-own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
+Spec shows item status and, if the latest plan is unfinished, its steps below the items, even between replies. In both
+views, only the input box and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 
 ### Running — `Running`, `RunningTab`
 
-In Chat and Spec, a line after the plan counts background agents and commands, such as "2 background agents and 1 command
-running". It has a spinning `LoaderCircle` before the count and no trailing icon. Clicking it opens the Background tab in the
-side column. The line disappears when the last job finishes.
+In Chat and Spec, running counts follow the plan. The Main chat counts task agents replying in their own tabs on a
+separate line ("2 agents running", not a link). Below it, the chat's background agents and commands share a line
+("2 background agents and 1 command running"). Clicking that line opens the Background tab in the side column.
+Both counts use the Background tab's static `Layers` icon before the text. Neither line has a trailing icon,
+and each disappears when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
@@ -1005,7 +1019,7 @@ it's been at it (a stopwatch, "14s") or when it ended ("5m ago"), at its right, 
 named by its tooltip) while a background agent or command goes, here only (none on its page): stopped so, its agent's told
 nothing (it's the user's), and a branch's agent waiting only on it reports to its Main agent as its turn's end would.
 Its kind's icon is under its heading's name. Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
-clicked opens its page in the tab's place (A run), under a bar of its own: Background tasks (one button: its tab's icon,
+clicked opens its page in the tab's place (A run), under a bar of its own: Background (one button: its tab's icon,
 `Layers`, 14, `--muted`, 6 before its word; clicked, the list again; no Back of its own: they did the same) › its name (a
 review's, its bot's robot and name one crumb: clicked, the bot's page on its Runs, ⌘← back; the user's calls, Dec 18). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
@@ -1015,7 +1029,7 @@ whose line opens its page.
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
 (`ask_user_text`) or request a secret (`ask_user_env_var`). Void also asks for permission to run tools,
-including background agents' tools. Git steps set to Ask first use the action layout below.
+including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
 label, the secret's name, what it waits for, the call's line cut short; `--text-sm`, `--muted`), the one shown on
@@ -1129,30 +1143,32 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   bottom. Deletion requires confirmation.
   A team repository that hasn't been set up here shows the team's sessions and the Folder disconnected notice.
   **No project** has a repository in the app's folder and holds unfiled sessions. It stays in the composer picker.
-  Hide its sidebar row whenever it has no visible sessions. On startup open the first visible project,
+  Hide its sidebar row when you have no unarchived sessions there. On startup open the first visible project,
   or All projects when none are visible.
   Right after a project's name, its arrow (`ChevronRight` 10, very small, in `--muted`, in a box 16 wide and 24 tall to
   click, with no background of its own; pointed at, its arrow a little brighter, a third of the way to `--text`: the user's
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
-  while the list is open. The list is its sessions In progress alone, as its board orders them (the user's call, Dec 19:
-  "sidebar should only show in progress things too"; till then the rest followed, Done and Canceled last): Repeats, Todo,
-  Backlog, Done and Canceled are on its board, archived ones in Settings. With none, it says No sessions in progress
+  while the list is open. The sidebar lists only your In progress sessions, including those on your other computers,
+  in board order. Teammates’ sessions, Repeats, Todo, Backlog, Done and Canceled stay on the board. Archived sessions
+  are in Settings. With none to list, the sidebar says No sessions in progress
   (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
-  absent. A teammate's avatar follows. Reserve the rightmost 24px slot for the status (`RowState`) or a
-  spinner while a teammate's session opens. On hover or while the menu is open, ⋯ replaces the status or
-  spinner, keeping the title, counts and history in place. Running dots across all projects pulse in sync,
+  absent. The status (`RowState`) or opening spinner stays visible beside the rightmost 24px slot.
+  The slot starts empty and shows ⋯ on hover or while the menu is open. The title, counts and history stay
+  in place. Running dots across all projects pulse in sync,
   including dots that appear later. Respect reduced motion.
-  The first menu item is Edit in project
-  board (`ArrowUpRight` before it, E): its board, the task's row there scrolled to and flashing, as a moved row does (its
-  group opened if it was folded, let through the board's filter); then Mark as unread (as on its board), Rename, Archive
-  (wherever it can be archived) and Delete…; nothing that only its board shows (Priority, Status, Repeats). A teammate’s
-  session offers View in project board (V: its word's first letter, the user's call, Dec 20), Open session (O), Open pull
-  request when available and Copy session title (C);
-  the board offers the same but View in project board. Clicked, its task's page; double-clicked, a local session's name in
-  place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
-  not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
-  Opening a session from a board or sending a message expands its project (`openProjects.ts`). Incoming replies leave
+  Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
+  expands a folded group, clears a filter hiding the task, scrolls to the row and pulses its outline twice.
+  Local sessions also offer Mark as read or unread, Rename, Archive where available and Delete…. Priority, Status
+  and Repeats stay on the board. A remote session also offers Open pull request (P) when available.
+  All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
+  when available. Otherwise show the disabled note “This is someone else's session” (`UsersRound`) for a teammate,
+  or View on board for your own session on another device. Clicking a row opens the session. Double-click a local session's
+  name to rename it in place and press Enter to save. Show ten at a time, with See more (in `--muted`, where a title
+  starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it. If the list is
+  closed or your session isn't listed (not In progress, or archived), mark the project instead.
+  Opening or messaging a teammate’s session leaves nothing selected in the sidebar and doesn't expand the project.
+  Opening your session from a board or sending a message in it expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.
 - **A pane**: its bar, then its content inset 16, or a list inset 6 so its words line up with the bar's title.
 - **Nothing in a pane**: `EmptyState`, in its middle.
@@ -1341,7 +1357,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
   goes back, as ⌘← does.
 - **Project settings** (`ProjectSettingsPage`) uses the same full-window layout and section navigation as Settings.
-  Every project shows General, Environment variables, Memories, Skills and AI GitHub instructions in that order.
+  Every project shows General, Environment variables, Memories and Skills in that order.
   Keep unavailable settings in place and disable their controls.
   The project name heads General. Project settings in the board and sidebar menus opens Settings and
   highlights the project’s link under the current team. Open the link for details. Back and Escape return to
@@ -1352,9 +1368,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A team project’s name is shared. Other projects’ names and the folder are local.
   The folder picker shows the folder name on the right, with the path under the row label. Choose or drop
   a folder to change it. When empty, the picker shows Add folder….
-  Removing the folder keeps the project's AI GitHub instructions, team association and saved merge target.
-  Any team member can add a project. Delete project appears in the team’s project row menu and at the bottom
-  of Project settings in a separate card outside the navigation. Both entry points ask for confirmation.
+  Removing the folder keeps the project's team association and saved merge target.
+  **Merge into** is the last row in General and stays local to this checkout. It shows the saved branch
+  or Repository default until a Git repository is attached. The selected branch is the comparison base for task changes and reviews. The menu lists
+  the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
+  Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
+  that branch is available again.
+  Pushing a task branch leaves its changes visible until they reach the selected base.
+  Any team member can add a project. Delete project appears at the bottom of Project settings in a separate
+  card outside the navigation. The sidebar shortcut opens that card. Deletion asks for confirmation.
   It deletes the team's shared project data, including its environment variables. Local folders stay on disk.
   The built-in No project entry has no delete action.
   **Environment variables** lists this project's environment variable names and hides their values. An empty list shows **None**.
@@ -1362,12 +1384,6 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
-  Merge into shows the saved branch or Repository default
-  until a Git repository is attached. Then its menu sets the target for new pull requests and the comparison
-  branch for task changes and reviews. The menu lists
-  the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
-  Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
-  that branch is available again.
   All three **Memories** controls stay visible and disabled until the user is signed in and the project's
   GitHub repository is on the selected team's list. On team projects, **Automatic memories** and **Memory model** each start
   on **Use global** with the current default in parentheses. Each can be overridden independently for this
@@ -1389,25 +1405,20 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   section's shown and as the app's come back to, so a teammate's change shows. A project not on the team's list (or
   signed out) has none: None, greyed, as Environment variables' with none (a line saying skills are the team's till the
   user's call, Dec 20: "a bit wordy").
-  On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
-  A remote project without access to its team’s GitHub settings shows all six rows disabled.
-  Local projects outside a team keep their GitHub instructions locally. **Merge into** is always local and can be
-  changed by any member with a repository attached and commits enabled.
-  Commit, Push, Create PR and Merge PR each default to Ask first and can be allowed independently.
-  Don’t commit disables all subsequent rows and keeps their values visible.
-  Pull requests start enabled. Push only disables Create PR and Merge PR.
-  Merge into comes last. With a Git folder and commits enabled it works even when pull requests are off.
 - **Review bots** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, Review bot): a new project has none,
   however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
   Flash, "Ensure tests exist (and relevant ones were run) to …"): those still as they were made are gone (one changed
-  stays, the user's; their runs stay their tasks'). They review a task's work only when its Main agent asks
-  (run_reviewers: all of them, or those it names; Shipping), never by themselves: its commits then due (not an archived
-  task's), once, a pull request or not, those made before the reviewer was too; or, with lines not committed, a commit of
-  its work as it is (on its branch's newest, made with an index of its own so the worktree's is untouched, on no branch:
-  `refs/void/work/<branch>`, the same work the same commit; never stale). The Main agent gets verdicts for the exact commits and reviewers it requested.
-  A newer commit or a renamed reviewer cannot replace a result. A request waits up to 30 minutes. A
-  task's commits are its chats' (a side chat's are its chat's: it works
+  stays, the user's; their runs stay their tasks'). The Main agent can use `list_reviewers` to find the project's bots.
+  Reviews start only when it calls `run_reviewers` for all or selected bots. Each bot reviews the task's eligible commits
+  once, with or without a pull request, including commits made before the bot existed. Archived tasks are excluded.
+  For uncommitted changes, Void makes a snapshot on `refs/void/work/<branch>` using a separate index.
+  This leaves the worktree's index and branch untouched. Identical snapshots reuse the same commit.
+  The Main agent gets verdicts for the exact commits and reviewers it requested.
+  A newer commit or a renamed reviewer cannot replace a result. A request waits up to 30 minutes.
+  The app groups verdicts and findings under “Review bots finished” with a magnifier icon. Older “Reviewers finished”
+  reports use the same label. The report starts a turn unless `run_reviewers` used the `wait` option.
+  A task's commits are its chats' (a side chat's are its chat's: it works
   in its worktree): those on a chat's worktree's branch that the branch it came from hasn't (an agent's, its task's; the
   task's own, the default branch), nor the default branch here or on origin. A merge tip can be reviewed against its first parent. One reviewer never reviews a
   commit twice, wherever else it gets to (an agent's branch merged into its task's), its task deleted since too. A review:
@@ -1429,39 +1440,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   one (those made before are kept, out of sight), and nothing asks for void-swarm's access. They're a task's only
   reviewers: there are no reviewer agents (one saved to its project from a task's, while tasks had those, is kept as it
   was, out of sight, never run).
-- **Shipping** (`main/agent/shipping.ts`, `main/agent/mergeWatch.ts`, `main/gitPermissions.ts`). In Chat and Spec,
-  the Main agent receives the project's settings and internal prompts with its instructions. As soon as the requested
-  change is complete, integrated and verified, it runs each applicable step separately through Void's `bash` tool.
-  It respects user and project restrictions and skips read-only requests, unrelated changes and completed steps.
-  Settings › Internal prompts shows the instructions for Push, Create PR and Merge PR.
-  Void checks permissions when the agent submits the command. An allowed step runs automatically. Ask first
-  presents a choice in the conversation, so the agent only needs to ask separately for missing information.
-  Only activating the affirmative button approves the command, once. A typed reply goes to
-  the agent as feedback even if it matches the option word for word. A disabled step, failure, Skip or Not now
-  stops the sequence. When a PR action needs GitHub access, Void helps the user connect the account first.
-  - **Commit** identifies the exact files and message before staging. Other staged changes stay out of the commit.
-    Partially staged or conflicted files require separate review. A change to selected files or the branch tip invalidates approval.
-  - **Push** shows the source branch and target on origin. Approval covers the reviewed commit and destination.
-    Pushing to a different branch keeps the current upstream and ends the sequence unless the user requested more.
-  - **Create PR** requires a pushed task branch with no open PR. The question identifies the source, target,
-    title and description and omits the attribution footer. Neither PR action authorizes a push.
-  - **Merge PR** checks the current open PR after creation or an update. It requires a matching head and
-    base, at least one successful check, no pending or failed checks, and no review or merge blockers. While waiting,
-    Void checks that revision every 30 seconds for up to 24 hours, including across restarts. A new request, stop,
-    archive or change of target cancels the watch. When checks pass, an internal report wakes the Main agent once to
-    retry the merge. Void rechecks permissions and the PR before the command runs and pins the
-    merge to the checked commit with `--match-head-commit`.
-  Void adds `Co-Authored-By: Void <noreply@voideditor.com>` to initial commits and ordinary agent commits with literal messages.
-  The published PR includes the Made with Void link. Void's shell and terminal
-  tools add missing credit before approval. Scripts and coding agents' own shells rely on the same instructions in
-  the prompt. Commands the user types in their terminal stay unchanged. A task's agent
-  commits on its branch and its Main agent merges it. Once the Main agent has integrated the work, it runs
-  the project's review bots before opening or merging a pull request. It can use `list_reviewers` to find
-  their names and `run_reviewers` for all or selected bots. The app reports their verdicts and findings together
-  under “Review bots finished” with a magnifier icon. Older “Reviewers finished” reports use the same label.
-  The report starts a turn unless the agent waits for results with `run_reviewers`' `wait` option.
-  The agent fixes failures, reruns affected bots and reports completion when the requested work is finished,
-  reviewed and shipped as requested. Only the user moves the task on the board. Older chats may show “Marked done”.
+- **Shell commands** (`main/agent/shell.ts`, `main/agent/panels.ts`). Agents use the conversation, worktree
+  context and repository instructions to decide which commands to run. Git and GitHub CLI commands follow
+  the same path as any other command. **Ask** shows the command with Allow and Deny. **Full access**
+  releases pending tool approvals for that chat and runs subsequent commands without a prompt.
+  When **Credit Void on commits** is enabled, Void adds a co-author trailer to direct `git commit` calls in agent
+  shell, terminal and preview commands before approval. The approval shows the command that will run. The trailer credits
+  `void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>` and preserves the author
+  and other co-authors. Void adds the same credit to the initial commit when it creates a repository.
+  Commands the user types, PR descriptions and private checkpoints are unchanged. Git and GitHub enforce
+  their own repository rules.
+  Only the user moves the task on the board. Older chats may show “Marked done”.
   A saved Done status is independent of whether a pull request has merged. Its pull request merged, once none of its
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
@@ -1478,16 +1467,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   commit yet, in the task's own worktree; a task with none (in a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
   task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
-  tab's lines and Create PR as its branch will have them (what its task hasn't committed, copied), in the
+  tab's line counts as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
   own. In Chat view, messages in either direction have one quiet line (`AgentLine`): “Messaged Agent 1”, “Agent 1 says”,
   “Main says”. The name opens that chat or Background card when available; the rest of the line opens just the message,
   as Markdown. No routing ids, duplicate Chat links or quotation wrappers. The initial assignment starts open. A branch
   agent's completion uses the same line (“Agent 1 finished”). Incoming lines use `Sparkles`, outgoing `MessagesSquare`.
-  Background commands use `SquareTerminal`. Background results use the tool activity grouping above. Neither agent
+  Background commands use `SquareTerminal`. All reports use the tool activity grouping above. Neither agent
   messages nor reports become Spec items. An agent's tab has no menu and its role stays the same.
-  The Main agent runs the project's review bots and gets their verdicts together (Shipping).
+  The Main agent can request reviews and get the verdicts together (Review bots).
   A reviewer agent's chat from while tasks
   had those is kept as it was, shown nowhere: no tab, not among the app's chats (`isHiddenChat`). Its review bots' runs
   are in its side column's Background tab (Running). No Past chats: a closed chat is reopened from Settings › Closed chats.
@@ -1591,7 +1580,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 18: "dont add this skill ... we will add skills and uversally give it to all sessiions in the
   future"; a Build a review bot skill, added to such a session's system prompt, was tried and taken out). A bot to start from adds its instructions to the bot's, after what's there (nothing
   written over), the dialog closing on the bot's instructions typed in at their end, yours to change. Then Runs (`History` before its word, 14, `--muted`, 6 before it, as any icon on a tab is): the sessions it
-  reviewed, each a group under its name, "Session: " before it (as the Background tasks tab's groups are: Caret, name, count; open at first), the one
+  reviewed, each a group under its name, "Session: " before it (as the Background tab's groups are: Caret, name, count; open at first), the one
   with the latest run first, and under each a row a review of its commits, newest first, a level in from its heading,
   its status first (the user's call, Dec 18: "the ordering of pass/fail icon, verdict/commit and Passed/failed is weird and
   inconsistent ... find best way"): its verdict's icon where its heading's name starts, in its color, and its word right
@@ -1608,15 +1597,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   swarm and which the bot); clicked, its Transcript opens in a column at
   the page's right, as a task's side column is beside its chat: under the title bar, its tab bar level with the page's
   (the tabs over the list alone), the split's handle between, down to the page's foot. One tab, Transcript
-  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's
+  (`ScrollText`), with its ×; under it, as atop a run's page in a task's Background tab, its breadcrumbs (the user's
   call, Dec 18: "instead of having go to session, go to commit, it shows up as breadcrumbs"): "Session: " and its title (a
   crumb, its words cut short; each crumb with `ArrowUpRight` 14 in `--muted` 4 after its words, a link's: the user's
-  call, Dec 18, "write a link icon to their right"), which opens the task's page with its column's Background tasks tab
+  call, Dec 18, "write a link icon to their right"), which opens the task's page with its column's Background tab
   open on its list, not on the run (the user's call, Dec 18: "it should have Background tasks tab open not to the bot
   though"), the run's row there scrolled to and flashing, as a moved row does (Moved rows); ⌘← returns to the bot, › "Commit: " and its short id, which opens the task's page with its column's Changes on that
   commit's changes; then what that tab shows of the run (A run), its line, what it found, its
   review chat, opened at its top (its first message), not scrolled down to its Verdict (the user's call, Dec 18: "dont make
-  it scroll you down to the verdict, start at the top"; a review's run page in a Background tasks tab the same). The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
+  it scroll you down to the verdict, start at the top"; a review's run page in a Background tab the same). The list stays, the run's card picked out (`--selected`); another clicked, its Transcript instead; it stays
   as the tabs change (Instructions beside it), as a task's column does, and as the page is left and come back to (As it
   was left); its × closes it. A
   file it names opens beside its task's chat. With none yet, "No runs yet" in its
@@ -1697,8 +1686,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
-- **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tasks tab of the column beside it (Running), only
-  to read, under its bar (Background tasks › its name: a background agent's what it's for; a command's preview, in
+- **A run** (`RunView.tsx`): what worked beside a chat, its page in the Background tab of the column beside it (Running), only
+  to read, under its bar (Background › its name: a background agent's what it's for; a command's preview, in
   `--font-mono`; a review's bot's robot and name, a crumb: clicked, the bot's page, on its Runs): a background agent's (Agents: its chat, the ones its parent's turn waited
   on too), a background command's, or a review's. Atop it, its line, a list item's (28 tall,
   its words 8 in): for a background agent or command, its state's icon (turning while it goes; then `CircleCheck` in
@@ -1789,9 +1778,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   sidebar row's) and name, in groups a little apart (12): Account and Team; New projects to Internal prompts; Closed chats
   and Archived worktrees; About (the redesign's, Dec 20). New projects follows Team. Each team has one Team projects list in sidebar order, including local
   folders and a single No project link even when it has no sessions (Andrew's, 0.2.46); each link shows a settings gear,
-  the project name and a chevron. Each row is 40px tall and spans the card, with its gear aligned to the
-  Team projects heading. The ⋯ sits inside the row, just before the chevron, and opens the menu without
-  following the link. No project has no ⋯, but its chevron lines up with the others.
+  the project name and a chevron immediately after the name. Each row is a single 40px-tall link spanning
+  the card, with its gear aligned to the Team projects heading. On hover the highlight fills the row
+  and the dividers touching its top and bottom edges disappear.
   Beside the navigation, every section, one under the other, 40 apart, in a column at most 600 wide in
   the middle, as Grok Build's Settings are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make
   ours extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's plain rows, no boxes or lines):
@@ -1807,7 +1796,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   row's buttons, cut with an ellipsis there). At its right whatever is ever edited or clicked (the user's rule, Dec 20:
   "if something is EVER editable in settings (button, switch, text, folder picker) it always goes on RHS"): a dropdown,
   a switch, a field (a name, typed in where it is: no Edit), a folder's picker, a button; one edited only by others (a
-  team's name for its members, an owner's GitHub instructions, Merge into with no checkout) shows its value in that same
+  team's name for its members, Merge into with no checkout) shows its value in that same
   place, in `--muted`. Its box (dropdown, field, picker, button) is rightmost, every card's boxes ending on one edge; an
   icon button beside it (trash, Reset, Disconnect folder, Disconnect GitHub, Remove member) at its left, 4 from it (its
   icon 9), seen, in `--muted`, no background pointed at (the hand alone), except for the project menus these actions appear directly in their rows; what deletes asks first. Reset
@@ -1822,12 +1811,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it; its path under the row's name; with none, Add folder… in its place. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
-  shows what it points at in the middle of the page, lit (Lit). Internal prompts (they were Skills, the user's to change,
-  till the user's call, Dec 19: "the user will never want to change these prompts really, they should not really be in
-  settings ... For now you can put them in Internal prompts") lists what the app has an agent follow at set moments
-  (`internalPrompts.ts`: Push, Create PR, Merge PR, Merge branches), then the System prompt, each to read, none to change;
-  each is its name at first, a chevron (12, `--faint`) before it that turns down as it opens to what it's for and its
-  words; no lines between them. "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
+  shows what it points at in the middle of the page, lit (Lit). Internal prompts shows the read-only System prompt.
+  A chevron (12, `--faint`) before its name turns down as it opens to show the description and prompt.
+  "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which review bots go by). When connected, the row shows `@login` with
   a Disconnect GitHub icon button at the right. The confirmation reads "We'll unlink Void from your GitHub account.
   You can always reconnect your account later." Disconnect appears in red. Void signs out the GitHub CLI only if Void
@@ -1873,17 +1859,19 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   New Codex chats keep their resumable history in `$CODEX_HOME/void` (usually `~/.codex/void`), outside the Codex app's
   chat list. Each turn uses the current Codex login in memory. Sign-in and token refresh stay with the original Codex
   profile. Older chats resume in their original profile so they keep their full history.
-  Every choice in Toggles is a dropdown.
+  Toggles uses switches for on/off settings and dropdowns for other choices.
   **Default model** stays visible and disabled while no provider offers a model. Permissions shows the latest
   choice of Ask or Full access, as in the task box (A chat’s settings). New Task Mode follows Permissions.
   The choices are Chat mode (default) and Spec mode (experimental). This global setting applies when a task is created.
   Existing tasks keep their modes. Side chats and new agents use Chat.
   **Automatic memories** offers Save (at first) or Don’t save. **Memory model** offers Session model
   (at first) and models grouped by provider. It’s disabled when saving is off. Both defaults apply on this
-  device. After the user or Main agent marks the whole shared task Done and the final reply finishes
+  device. After the user marks the whole shared task Done and the final reply finishes
   successfully, one background call can create or revise up to five memories.
   Then Interrupt review bots, a switch, on at first (canceling old review bots), under its name “Should we cancel old
   review bots?”
+  **Credit Void on commits** is on by default. Turn it off to stop adding `void-swarm[bot]` as a
+  co-author on agent commits and the first commit in new projects.
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search
@@ -1891,7 +1879,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.
-  Void checks at startup, hourly, and when the user chooses Update. If that click downloads a newer version,
+  If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
+  Void checks for and downloads updates in the background at launch, when reopened, and hourly. If the launch
+  check or download fails, Void retries once after a minute. Choosing Update checks again. If that click downloads a newer version,
   Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
   download without waiting for the network. If sessions are running, Void asks before interrupting them to install
   the update. Cancel is the default and leaves them running. Interrupt and Update saves progress before restarting.
@@ -2029,12 +2019,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
 - **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, pressing Enter immediately clears the input and
-  shows an ordinary message at the bottom of the transcript, below Thinking, questions, requests, the plan and
-  background activity. Interruptions scroll with the conversation and use the usual spacing, with no queue animation.
+  shows an ordinary message below questions, requests and the plan. The thinking cube and running counts
+  follow the latest message immediately, even while it waits for delivery. Interruptions scroll with the
+  conversation and use the usual spacing, with no queue animation.
   You can send again while earlier sends are saving. If a save fails, the unsent text and files return ahead of your draft.
   Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the draft,
   or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
-  Codex accepts input as soon as its turn starts, including while thinking. Claude Code takes it with its next tool
+  Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
+  reports the user message, keeping completed output before it and dropping any draft Codex abandoned.
+  Claude Code takes it with its next tool
   result (`priority: "next"`), API models at the end of a step, and ACP agents on the next turn. Each accepted message
   appears where it joined the conversation. When a reply finishes, stops or fails, the remaining messages go in order
   into one follow-up. A turn that accepts a message just before finishing without answering it also gets a follow-up.
@@ -2072,12 +2065,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Chat mode belongs to the chat record so an incoming first message keeps its exact sender and text.
   Live replies and saved history use the same filter. On reconnect, Void rereads the board and the open chat.
   A missed write confirmation triggers a fresh read of the affected task before retrying.
-- **A teammate’s session** opens from the board or sidebar. The board preloads up to eight recent sessions,
+- **A teammate’s session** opens from the board, not the sidebar. The board preloads up to eight recent sessions,
   two at a time. Pointing at or focusing another row starts its read. Keep transcripts in memory for the
   current account and team, clearing them when access ends. On a cold read, leave the current page in place
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
   numbered agent tabs. The Main agent tab shows a disabled × on hover. There’s no + or side column.
+  The open chat shows the same Thinking cube as a local chat while the session is working. In a session with
+  several chats, only a chat with a streaming reply shows the cube. Spec keeps its item indicators.
   The spec and chat history are read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments
   or commands). Only the owner can answer questions or approve tools. Your own sessions on another computer
@@ -2090,7 +2085,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
-  With Ask, each request has muted text, the sender’s initials and its own Copy, Accept and Decline controls.
+  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls.
+  A message typed by a teammate has Copy next to these controls.
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals

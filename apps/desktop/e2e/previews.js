@@ -244,7 +244,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(parts.text === "Agent 1Pricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
-  await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check);
+  await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check, 8);
   const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize }));
   check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline", line);
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");

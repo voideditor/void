@@ -307,8 +307,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
     steps,
   );
   await until(async () => !(await replying()), 15000);
-  await plan.waitFor({ state: "detached", timeout: 5000 });
-  check((await plan.count()) === 0 && (await activity.count()) === 0, "the finished reply leaves no activity or live plan in Spec");
+  await pageIdle();
+  const planSteps = () => plan.locator(".todo-step:visible").allTextContents();
+  check(same(await planSteps(), ["Look", "Change"]) && (await activity.count()) === 0, "Spec keeps the plan visible without a separate activity line when the reply ends");
 
   // ---- questions under an item (Asks), answered there as [text n] …; the agent goes on meanwhile. Answered, the question is a
   // followup of it, and under it the answer alone, theirs
@@ -325,6 +326,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { state: await stateOf(5), under: await under(5), mark: await markOf(5) },
   );
   check((await page.locator(".thread .asks:visible").count()) === 1, "Spec shows one question card under its message");
+  check(same(await planSteps(), ["Look", "Change"]), "a later Spec item without a plan leaves the last plan visible");
   await shot("asked");
   await ask.locator(".question-option", { hasText: "SQLite" }).click();
   await ask.getByRole("button", { name: "Submit" }).click();
@@ -395,8 +397,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await approval.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 15000 });
   const placedAt = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .spec-view").children].map((el) => el.classList[0]).filter((c, i, all) => c !== all[i - 1]));
   check(
-    (await page.locator(".spec-item .asks").count()) === 0 && same(placedAt, ["spec-item", "asks"]) && (await approval.locator(".asks-title").innerText()) === "Run echo approved > spec.txt",
-    "a command waiting for approval shows after the items, all of what it runs, not under an item",
+    (await page.locator(".spec-item .asks").count()) === 0 && same(placedAt, ["spec-item", "asks", "todo-list"]) && (await approval.locator(".asks-title").innerText()) === "Run echo approved > spec.txt",
+    "a command waiting for approval shows after the items and before the retained plan, all of what it runs, not under an item",
     placedAt,
   );
   await shot("approval");
@@ -715,10 +717,14 @@ const status = (id, state) => ["item_status", { id, status: state }];
   // The quick one's agent done, its report held till its siblings' turns end: it owes it still, so the message is still its.
   await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id) && s.owing.includes(id)), agents.Quick), 30000);
   check(same(await markOf(quick), theirs[0]), "its agent done, its report held while the others work: still turning, its agent's", await markOf(quick));
+  const strip = page.locator(`.thread[data-chat="${CHAT}"] .running:visible`);
+  const showsCount = (text) => until(async () => same(await strip.allInnerTexts(), [text]), 5000);
+  check(await showsCount("2 agents running"), "2 agents running: the finished agent with a report held doesn't count", await strip.allInnerTexts());
   // Its agent stopped by the user: its line in the chat (which wakes nothing), the message as any other: cut short, paused.
   await page.evaluate((id) => window.api.stopReply(id), agents.Stopping);
   await until(async () => (await markOf(stopping))?.label === "Paused", 10000);
   check(same(await markOf(stopping), { label: "Paused", spin: false }), "its agent stopped by the user: as any other message, paused, its turn cut short", await markOf(stopping));
+  check(await showsCount("1 agent running"), "one stopped, only 1 agent running", await strip.allInnerTexts());
   // Marked done while its agent's still at work: done.
   await add(tools(status(slow, "done")));
   await until(async () => (await stateOf(slow)) === "done", 15000);

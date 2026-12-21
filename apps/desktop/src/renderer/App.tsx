@@ -86,6 +86,8 @@ function Shell({ state }: { state: AppState }) {
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view } = shell;
+  // A teammate's session has no selection in the sidebar, not even its project when collapsed.
+  const teammate = view.kind === "remote" ? !state.remoteTasks.find((t) => t.id === view.taskId)?.own : shell.taskRoot && !ownsSession(shell.taskRoot, state.accountId);
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   useIncognitoLeft(shell.justMeFor);
@@ -100,7 +102,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} projects={shell.listedProjects} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -132,7 +134,7 @@ function Page(props: PageProps & ChatProps) {
     case "all":
       return board && box && <BoardPage shell={shell} actions={actions} scope={board} box={box} />;
     case "remote":
-      return <RemotePage taskId={view.taskId} {...props} />;
+      return <RemotePage view={view} {...props} />;
     // Kept as it was left, as the last few are (KeptBots).
     case "bot":
       return null;
@@ -155,7 +157,7 @@ function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; b
       justMeFor={shell.justMeFor}
       actions={actions}
       suggestions={!setup && <AgentChats target={box.target} onContinue={actions.attachAgentChat} />}
-      composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />}
+      composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat shell={shell} box={box} actions={actions} />}
     />
   );
 }
@@ -185,8 +187,8 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
   );
 }
 
-function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) {
-  const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
+function RemotePage({ shell, actions, view }: PageProps & { view: Extract<View, { kind: "remote" }> }) {
+  const remote = shell.state.remoteTasks.find((t) => t.id === view.taskId);
   const viewer = shell.state.cloud.me?.id;
   const project = shell.here?.kind === "project" ? shell.here.project : null;
   if (remote && viewer) return (
@@ -194,6 +196,8 @@ function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) 
       key={remote.id}
       task={remote}
       viewer={viewer}
+      shownId={view.chatId}
+      setShownId={(chatId) => shell.setView({ ...view, chatId })}
       crumb={<Crumb shell={shell} />}
       setup={project?.needsSetup && <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} inTask />}
     />
@@ -360,6 +364,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
+  // Unlike a spec's agentsAtWork, don't count background agents or finished replies whose reports are held for the rest.
+  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
   const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
@@ -375,6 +381,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 transcript={shell.transcripts.shown.get(id)}
                 requests={shown ? requests : noRequests}
                 pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
+                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}

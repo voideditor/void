@@ -148,10 +148,18 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
 
   // A chat may be on this Mac but belong to another signed-in account.
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
+  const expand = page.locator('.tree .row-expand[aria-description="shop"]');
+  if (await expand.getAttribute("aria-expanded") === "true") await expand.click();
   await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
   const otherClose = page.getByRole("button", { name: "Close Main agent" });
   await otherClose.waitFor({ timeout: 5000 });
   check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");
+  const highlighted = page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]');
+  check((await expand.getAttribute("aria-expanded")) === "false" && (await highlighted.count()) === 0, "another account's local session leaves the project closed and unselected");
+  await expand.click();
+  const sessions = await page.locator(".project-tasks .row .label").allTextContents();
+  check(same(sessions, [MANAGER.title]), "another account's local session opens from the board but stays out of the sidebar", sessions);
+  check((await highlighted.count()) === 0, "expanding the project still leaves nothing selected");
   await checkTabOverlay(page, manager, check);
   const refused = await page.evaluate((id) => window.api.replaceManager(id, null).then(() => false, (err) => String(err).includes("Only the owner")), OTHER.id);
   check(refused && words(OTHER.id).includes("Keep this conversation"), "the app also refuses a direct close before changing the other account's chat");

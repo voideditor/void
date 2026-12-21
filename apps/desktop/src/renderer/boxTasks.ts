@@ -1,6 +1,6 @@
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
-import type { AppState, CreateThreadInput, Effort, Priority } from "../shared/types";
+import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { startMaking, startReply, taskBeingMade } from "./making";
@@ -39,11 +39,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
-  openProject(chat.projectId);
+  const root = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat);
+  if (ownsSession(root, s.state.accountId)) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
-    const owner = taskRootOf({ ...s.state, threads: [...s.state.threads, chat] }, chat).id;
+    const owner = root.id;
     s.setSides((all) => {
       const boards = all[NEW_TAB];
       if (!boards || tabsOf(boards.panes).length === 0) return all;
@@ -72,11 +73,11 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
 }
 
 /** What a box makes: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, box: Box, target: Target, sent: { text: string; task: NewTask; stay?: boolean }): Promise<void> {
+export async function makeTask(s: Shell, { target, files }: Box, sent: { text: string; task: NewTask; stay?: boolean }): Promise<void> {
   const { text, task, stay = false } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
-  const input = { ...target, text, files: box.files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
+  const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
   const inProject = () => {
     if (!target.projectId) throw new Error("Review bots and repeating sessions are a project's: make one on its board.");
@@ -84,7 +85,7 @@ export async function makeTask(s: Shell, box: Box, target: Target, sent: { text:
   };
   switch (task.kind) {
     case "run":
-      startChat(s, target, { ...input, ...some("worktreeName", box.send?.worktreeName) }, stay);
+      startChat(s, target, input, stay);
       return;
     case "reviewer":
       // Its Name, else none: its first line's till the model names it, as a session's is (main's addRepoReviewer).

@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
@@ -38,8 +38,6 @@ interface ComposerProps {
   onSubmit: (text: string) => Promise<void>;
   /** ⌘Enter (Ctrl+Enter off a Mac): the task box's sends what's picked and stays on the board. */
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
-  /** Sends what's typed as soon as it's drawn. */
-  autoSubmit?: boolean | undefined;
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
   busy: boolean;
@@ -99,21 +97,10 @@ function useStackedForm(text: string) {
   return form;
 }
 
-/** The ref keeps StrictMode's second run from sending a task twice. */
-function useAutoSubmit(autoSubmit: boolean, submit: () => Promise<void>) {
-  const autoSubmitted = useRef(false);
-  const autoSend = useEffectEvent(() => void submit());
-  useEffect(() => {
-    if (!autoSubmit || autoSubmitted.current) return;
-    autoSubmitted.current = true;
-    autoSend();
-  }, [autoSubmit]);
-}
-
 const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && (!saving || !!allowWhileSaving);
 
 export function Composer(composer: ComposerProps) {
-  const { text, onTextChange, onSubmit, onSubmitAlt, autoSubmit = false, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { text, onTextChange, onSubmit, onSubmitAlt, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -131,7 +118,6 @@ export function Composer(composer: ComposerProps) {
     voice.stopForSend();
     await send(text.trim()).catch(() => {});
   };
-  useAutoSubmit(autoSubmit, submit);
   return (
     <form
       ref={form}

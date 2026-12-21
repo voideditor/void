@@ -685,10 +685,17 @@
   top: 0;
 }
 
-/* Leave 14px on each side of the visible chevron, including its SVG inset and any gap the bar provides. */
+/* Plain items sit 8px from the visible stroke. Count the SVG inset and any gap the bar provides. */
 .crumb-sep {
-  margin-inline: calc(14px - 14px / 3 - var(--bar-gap, 0px));
+  --crumb-gap: 8px;
+  margin-inline: calc(var(--crumb-gap) - 14px / 3 - var(--bar-gap, 0px));
   vertical-align: -2px;
+}
+
+/* Either neighbor's hover fill calls for the wider gap on both sides, even before hover. */
+.crumb + .crumb-sep,
+.crumb-sep:has(+ .crumb) {
+  --crumb-gap: 14px;
 }
 
 .bar > .crumb-sep {

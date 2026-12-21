@@ -200,7 +200,7 @@ async function extract(thread: Thread, user: string, answer: Message): Promise<v
 
 /**
  * Only a whole task marked Done during this run, even if it finished before its first sync. The board reports Done
- * once the user or manager has marked it and the task has no pending replies or asks. Repeated uploads are harmless.
+ * once the user has marked it and the task has no pending replies or asks. Repeated uploads are harmless.
  */
 export async function rememberCompletedTask(thread: Thread, status: TaskStatus, user: string): Promise<void> {
   if (status !== "done" || thread.doneAt === undefined || thread.doneAt < startedAt) return;

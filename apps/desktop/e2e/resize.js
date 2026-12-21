@@ -212,13 +212,13 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("a spec's field to reply on, the window made narrower and wider", add, windows);
   await page.fill(add, "");
 
-  // ---- Settings' internal prompt, opened (Merge branches': long enough to wrap), to read
+  // ---- The read-only System prompt in Settings
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
-  await page.locator('.internal-prompt[data-prompt="merge-branches"] .internal-prompt-trigger').click();
-  const shown = '.internal-prompt[data-prompt="merge-branches"] .internal-prompt-text';
+  await page.locator('.internal-prompt[data-prompt="system-prompt"] .internal-prompt-trigger').click();
+  const shown = '.internal-prompt[data-prompt="system-prompt"] .internal-prompt-text';
   await page.locator(shown).waitFor();
-  await through("an internal prompt's words in Settings, the window made narrower and wider", shown, windows);
+  await through("the System prompt in Settings, the window made narrower and wider", shown, windows);
   await page.keyboard.press("Escape");
 
   await app.close();

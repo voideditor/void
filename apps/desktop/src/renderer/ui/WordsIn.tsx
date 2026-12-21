@@ -25,24 +25,28 @@ function same(a: object, b: object): boolean {
 const after = <T extends object>(held: State<T>, now: T, fades: boolean): State<T> => ({ now, before: fades ? held.now : null, at: performance.now() });
 
 /**
- * `now`, kept `hold` ms at least before what comes next is said (a frame on, if it's been longer): what's latest then, what
- * came between never; with `holds` false (what it says is settled), at once, as it's drawn. With what it said before while
- * that crossfades (WordsIn), where that's seen: not in a view kept out of sight, nor with reduced motion.
+ * `now`, kept `hold` ms at least from when it's put on the page before what comes next is said (a moment on, if it's been
+ * longer): what's latest then, what came between never; with `holds` false (what it says is settled), at once. Each is made
+ * as the page renders it, not as it fell due: a page busy a moment holds it, and starts its crossfade, from when it's there.
+ * With what it said before while that crossfades (WordsIn), where that's seen: not in a view kept out of sight, nor with
+ * reduced motion.
  */
 export function useHeld<T extends object>(now: T, hold: number, holds = true): Held<T> {
   const fades = useShown() && !reducedMotion.matches;
   const [held, setHeld] = useState<State<T>>(() => ({ now, before: null, at: performance.now() }));
-  const latest = useRef(now);
-  useLayoutEffect(() => {
-    latest.current = now;
-  });
+  // The `at` whose hold is up, and when what it says was put on the page (its hold counts from then).
+  const [up, setUp] = useState<number | null>(null);
+  const shown = useRef(held.at);
   const due = !same(held.now, now);
-  if (due && !holds) setHeld((h) => after(h, now, fades));
+  if (due && (!holds || up === held.at)) setHeld((h) => after(h, now, fades));
+  useLayoutEffect(() => {
+    shown.current = performance.now();
+  }, [held.at]);
   useEffect(() => {
     if (!due || !holds) return;
-    const timer = setTimeout(() => setHeld((h) => (same(h.now, latest.current) ? h : after(h, latest.current, fades))), held.at + hold - performance.now());
+    const timer = setTimeout(() => setUp(held.at), shown.current + hold - performance.now());
     return () => clearTimeout(timer);
-  }, [due, holds, held.at, hold, fades]);
+  }, [due, holds, held.at, hold]);
   const faded = useCallback((at: number) => setHeld((h) => (h.at === at ? { ...h, before: null } : h)), []);
   return { ...held, before: fades ? held.before : null, faded };
 }

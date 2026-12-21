@@ -41,15 +41,18 @@ function bridge() {
     reply("a3", [call("edit_file", { path: "src/cart.ts" }, undefined, "input-streaming"), call("edit_file", { path: "src/cart.ts", old_string: "same", new_string: "same" })]),
   ];
   const projects = [{ id: "studio", name: "Studio", repo: null, path: null, git: false, archived: [], worktrees: [] }];
-  const threads = [{ id: "chat", projectId: "studio", title: "Edits", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, messages }];
+  // The chat as listed (its info), its messages read as it's opened (readChat, readChatNow), as the main process sends them.
+  const threads = [{ id: "chat", projectId: "studio", title: "Edits", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, specWaits: false, sentAt: now, lastAt: now, asked: "Then this.", steering: false }];
+  const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   window.bridge = {
-    platform: "darwin", home: "/tmp", on: () => () => {},
-    invoke: async (name) => {
+    platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
+    invoke: async (name, args) => {
       if (name === "setup") return { needed: false };
-      if (name === "getState") return state;
+      if (name === "getState") return { ...state, messages: {}, delta: true };
+      if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
       if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];

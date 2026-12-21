@@ -20,9 +20,13 @@ function watch(page) {
       const r = el.getBoundingClientRect();
       return [r.left, r.top].map((n) => Math.round(n * 10) / 10);
     };
-    const tick = () => {
+    // When the frame before was seen, the line there or not: words first seen in a frame were put on the page after it.
+    let last = null;
+    const tick = (time) => {
       if (!window.__line.on) return;
       requestAnimationFrame(tick);
+      const prev = last;
+      last = performance.now();
       const reply = [...document.querySelectorAll(".messages:not([hidden]) .reply")].at(-1);
       const head = [...(reply?.querySelectorAll(":scope > .tool-group > .tool-group-head, :scope > .tool-call > .tool-call-head") ?? [])].at(-1);
       const title = head?.querySelector(":scope > :is(.tool-group-title, .tool-call-title)");
@@ -35,6 +39,9 @@ function watch(page) {
       const old = head.querySelector(":scope > svg.icon-out");
       frames.push({
         t: performance.now(),
+        prev,
+        // The frame's own time, its animations' (one late under load runs its callbacks just before the next one's).
+        frame: time,
         kind: head.classList.contains("tool-group-head") ? "group" : "call",
         rest: now ? null : title.textContent,
         was: now ? title.dataset.was : null,
@@ -81,13 +88,15 @@ function changes(frames) {
 function problems(frames, { fades = true, fresh = false } = {}) {
   const found = [];
   const runs = changes(frames);
-  // When a stretch's words were first seen.
+  // When a stretch's words were first seen, and the frame before, after which they were put on the page.
   const seen = (run) => run.frames[run.before === null ? 0 : 1].t;
+  const since = (run) => run.frames[run.before === null ? 0 : 1].prev ?? seen(run);
   for (const [i, run] of runs.entries()) {
-    const gap = i > 0 ? seen(run) - seen(runs[i - 1]) : Infinity;
+    // As long as the last words could have been there: from the frame before they were seen (a page busy a moment, under
+    // load, shows them frames after they're put on it) to the first with these. A few frames' slack.
+    const gap = i > 0 ? seen(run) - since(runs[i - 1]) : Infinity;
     // Once its batch is done (Ran tools), at once: what's held is what changes while it goes on.
     const done = run.words === "Ran tools";
-    // Seen a frame after each (a slow frame, under load, seeing one late): a few frames' slack.
     if ((i > 1 || fresh) && !done && gap < HOLD - 50) found.push(`"${run.words}" ${Math.round(gap)}ms after "${run.before}"`);
     if (run.before === null) continue;
     const [before, ...own] = run.frames;
@@ -107,11 +116,11 @@ function problems(frames, { fades = true, fresh = false } = {}) {
     const drawn = own.filter((f) => f.t - own[0].t < FADE).length;
     if (drawn >= 6 && !swaps.some((f) => f.opacities[0] > 0.05 && f.opacities[0] < 0.95)) found.push(`"${run.words}": no frame partway`);
     // Its width, from the frame before the change on: as fast as a glide over its fade goes at most (eased, about twice its
-    // mean speed), never most of the way between two frames drawn on time.
+    // mean speed), never most of the way between two frames drawn on time; between the frames' own times, as the glide goes.
     const change = Math.abs(own.at(-1).width - before.width);
     for (const [j, f] of own.entries()) {
       const last = j ? own[j - 1] : before;
-      const dt = f.t - last.t;
+      const dt = f.frame - last.frame;
       const step = Math.abs(f.width - last.width);
       if (dt < 25 && step > Math.max(2, (3 * change * dt) / FADE)) found.push(`"${run.before}" to "${run.words}": its width jumped ${Math.round(step)}px of ${Math.round(change)} in ${Math.round(dt)}ms`);
     }
@@ -163,11 +172,12 @@ test("a run's line: what's working or Thinking, at most once a second, each chan
   const line = log.locator(".reply").last().locator(".tool-group-title").last();
   const settled = (words) => line.locator(`xpath=self::*[not(contains(@class, "name-crossfade")) and normalize-space(.)="${words}"]`).waitFor();
 
-  // A call, done at once, a second joining it (the line a run's), a burst of reads too quick to name each, a pause as the
-  // agent thinks (the batch not done), then its next message.
+  // A call, done at once, a second joining it as its words are held (the line a run's: late enough for the call's own line
+  // to be drawn first, by a page busy under load too), a burst of reads too quick to name each, a pause as the agent thinks
+  // (the batch not done), then its next message.
   const burst = (from, n) => Array.from({ length: n }, (_, i) => [["read_file", `r${from + i}`, { path: `f${from + i}.ts` }], ["wait", 20], ["end", `r${from + i}`], ["wait", 20]]).flat();
   await watch(page);
-  await play([["read_file", "a", { path: "a.ts" }], ["wait", 30], ["end", "a"], ["wait", 30], ["grep", "g", { pattern: "needle" }], ["wait", 1500], ["end", "g"], ["wait", 300], ...burst(0, 10), ["wait", 2200], ["text", "Looked through them."]]);
+  await play([["read_file", "a", { path: "a.ts" }], ["wait", 30], ["end", "a"], ["wait", 600], ["grep", "g", { pattern: "needle" }], ["wait", 900], ["end", "g"], ["wait", 300], ...burst(0, 10), ["wait", 2200], ["text", "Looked through them."]]);
   await settled("Ran tools");
   await page.waitForTimeout(HOLD + 100);
   const frames = await stop(page);

@@ -14,6 +14,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "team-chats");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -158,7 +159,7 @@ const threads = () =>
       env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, ...(signedIn && { VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" }) },
       timeout: 30000,
     });
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
+    quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

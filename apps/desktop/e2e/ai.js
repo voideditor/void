@@ -10,6 +10,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { removeProvider } = require("./lib/settingsMenu");
+const { quiet } = require("./lib/quiet");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -55,7 +56,7 @@ async function launch() {
     timeout: 30000,
   });
   app.process().stdout.on("data", (d) => process.stdout.write(`  [main] ${d}`));
-  app.process().stderr.on("data", (d) => process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => process.stdout.write(`  [main:err] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => m.type() === "error" && console.log(`  [page:error] ${m.text()}`));
   page.on("pageerror", (e) => console.log(`  [page:exception] ${e.message}`));

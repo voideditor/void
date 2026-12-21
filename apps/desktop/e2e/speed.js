@@ -36,6 +36,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "speed");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -459,7 +460,7 @@ async function client(environment) {
     timeout: 60000,
   });
   // What goes wrong in the main process, and the window's page crashing, as they happen.
-  app.process().stderr.on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   let closing = false;

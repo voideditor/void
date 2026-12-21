@@ -9,6 +9,7 @@ const { setTimeout: sleep } = require("node:timers/promises");
 const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
+const { quiet } = require("./lib/quiet");
 
 const [owner, sender, teammate, team, project, device, task, agent] = Array.from({ length: 8 }, () => uuid());
 const repo = "github.com/acme/demo";
@@ -77,7 +78,7 @@ async function launch(cloud, who) {
     },
   });
   apps.set(who, app);
-  app.process().stderr.on("data", (d) => {
+  quiet(app.process().stderr).on("data", (d) => {
     if (!/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set|Test connection failure|Lost response/.test(String(d))) console.error(String(d));
   });
   const page = await app.firstWindow();

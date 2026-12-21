@@ -16,6 +16,7 @@ const { fakeCloud } = require("./fakes/cloud");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "sharing");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -108,7 +109,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
       env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_SHARE_EVERY_MS: "250" },
       timeout: 30000,
     });
-    app.process().stderr.on("data", (d) => lines.push(...String(d).split("\n").filter((l) => l.trim() && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(l))));
+    quiet(app.process().stderr).on("data", (d) => lines.push(...String(d).split("\n").filter((l) => l.trim() && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(l))));
     const page = await app.firstWindow();
     page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

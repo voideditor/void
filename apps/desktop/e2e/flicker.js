@@ -30,6 +30,7 @@ const ELECTRON = require("electron");
 const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "flicker");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -315,7 +316,7 @@ function installRecorder() {
   const page = await app.firstWindow();
   // What goes wrong in the main process, and the window's page crashing or closing, as they happen.
   let closing = false;
-  app.process().stderr.on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
   page.on("crash", () => console.log("  [the window's page crashed]"));
   page.on("close", () => closing || console.log("  [the window's page closed]"));
   await resize(1200);

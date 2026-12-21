@@ -65,6 +65,7 @@ fs.writeFileSync(
   STDIO_SERVER,
   `const { McpServer } = require(${JSON.stringify(require.resolve("@modelcontextprotocol/sdk/server/mcp.js", { paths: [APP] }))});
 const { StdioServerTransport } = require(${JSON.stringify(require.resolve("@modelcontextprotocol/sdk/server/stdio.js", { paths: [APP] }))});
+const { quiet } = require("./lib/quiet");
 const server = new McpServer({ name: "pages", version: "1.0.0" });
 server.registerTool("list_pages", { description: "Lists the pages", annotations: { readOnlyHint: true } }, async () => ({ content: [{ type: "text", text: "pages of " + process.argv.slice(2).join(" ") }] }));
 server.connect(new StdioServerTransport());
@@ -126,7 +127,7 @@ const server = http.createServer((req, res) => {
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
   const gpu = /^(\[[^\]]*ERROR:(gpu\/command_buffer\/service\/shared_image\/shared_image_manager\.cc:\d+\] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox\.|components\/viz\/service\/display_embedder\/skia_output_device_buffer_queue\.cc:\d+\] Invalid mailbox\.)\s*)+$/;
-  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

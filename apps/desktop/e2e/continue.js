@@ -15,6 +15,7 @@ const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "continue");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -123,7 +124,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     timeout: 30000,
   });
   app.process().stdout.on("data", (d) => process.stdout.write(`  [main] ${d}`));
-  app.process().stderr.on("data", (d) => process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => process.stdout.write(`  [main:err] ${d}`));
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   const logs = [];

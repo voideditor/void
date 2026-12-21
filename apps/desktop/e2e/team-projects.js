@@ -18,6 +18,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { followProjectLink, askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "team-projects");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -110,7 +111,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
     timeout: 30000,
   });
-  app.process().stderr.on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

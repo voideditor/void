@@ -17,6 +17,7 @@ const { askDeleteProject } = require("./lib/projectSettings");
 const { openStatus } = require("./lib/rowButtons");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "sidebar");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -158,7 +159,7 @@ const savedThreads = () => savedChats(DATA);
     timeout: 30000,
   });
   const errors = [];
-  app.process().stderr.on("data", (d) => errors.push(`[main] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

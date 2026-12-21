@@ -13,7 +13,7 @@ import { taskProject, teamPrompt } from "./team";
 export async function promptContext(store: Store, thread: Thread, { model }: { model: string }): Promise<PromptContext & Capabilities> {
   const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
   if (review) {
-    const [instructions, skills] = await Promise.all([instructionsIn(review.cwd), skillsPrompt(thread)]);
+    const [instructions, skills] = await Promise.all([instructionsIn(review.cwd), skillsPrompt(thread, store)]);
     return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: false, lead: null, branch: false, background: null, review, team: null, skills };
   }
   const cwd = thread.worktreePath;
@@ -22,7 +22,7 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     memoryPrompt(thread),
     cwd ? instructionsIn(cwd) : null,
     leadOf(store, thread, model),
-    skillsPrompt(thread),
+    skillsPrompt(thread, store),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
   return { cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: isSpecTask(thread), review: null, team, memories, skills, lead, branch: thread.role === "agent", background };

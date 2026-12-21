@@ -57,6 +57,8 @@ startReaper();
 // --smoke-test: load hidden, check the UI rendered and things run, save a screenshot, quit. --hidden: for the checks.
 const smokeTest = process.argv.includes("--smoke-test");
 const hidden = smokeTest || process.argv.includes("--hidden");
+// The checks' window drawn at the scale they were written at (a Retina Mac's, 2), on a screen that isn't (CI's): VOID_E2E_SCALE.
+if (hidden && process.env.VOID_E2E_SCALE) app.commandLine.appendSwitch("force-device-scale-factor", process.env.VOID_E2E_SCALE);
 // Only open Settings. A website cannot select a team, authorize payment or receive credentials.
 const billingScheme = "void-desktop";
 const billingLink = `${billingScheme}://billing`;

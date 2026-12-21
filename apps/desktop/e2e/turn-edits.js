@@ -163,12 +163,15 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   );
 
   // ---- a turn that changes nothing, and one that changes a file and puts it back: none
-  const before = refs().length;
+  const before = refs();
   await ask("Hello again (quiet)");
   check(!lastReply().edits && (await blocks().count()) === 1, "a turn that changed nothing has no block", lastReply());
   await ask(bash("printf 'x' >> src/b.ts && git checkout -- src/b.ts"));
   check(!lastReply().edits && (await blocks().count()) === 1, "a turn that changed a file and put it back has none either", lastReply().edits);
-  check(refs().length === before + 2, "and no checkpoint is kept as either ended (only as each began)", refs().length - before);
+  // Each turn's, as it began: one, when both began alike in the same second (the same commit: a fast Mac's, CI's).
+  const added = refs().filter((ref) => !before.includes(ref)).sort();
+  const began = [...new Set(saved().messages.filter((m) => m.role === "user").slice(-2).map((m) => `refs/void/checkpoints/${CHAT}/${m.checkpoint}`))].sort();
+  check(added.length > 0 && same(added, began), "and no checkpoint is kept as either ended (only as each began)", { added, began });
 
   // ---- a file picked: Changes beside the chat, on the turn's diff, at that file
   await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();

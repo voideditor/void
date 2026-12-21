@@ -1,10 +1,10 @@
 // An app's stderr as the checks read it, without what the computer prints there that isn't the app's: on GitHub's macOS
 // runners (.github/workflows/e2e.yml), every Electron helper says it can't reach Time Machine (they have no backupd), and
-// Chromium says its GPU process exited (they have no GPU; it starts it again). A check that fails on any error printed would
-// fail on those alone.
+// Chromium's GPU process and compositor complain (they have no GPU: it exits and starts again, overlays go missing). A check
+// that fails on any error printed would fail on those alone.
 const { Transform } = require("node:stream");
 
-const NOISE = /XPC error for connection com\.apple\.backupd\.sandbox\.xpc|GPU process exited unexpectedly/;
+const NOISE = /XPC error for connection com\.apple\.backupd\.sandbox\.xpc|GPU process exited unexpectedly|:ERROR:(gpu|components\/viz)\//;
 
 /** The stream's lines but the noise, each chunk as it comes (none at all, a chunk of noise alone). */
 function quiet(stream) {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
 import { sharesWith } from "../sharesWith";
-import { store } from "../data";
+import type { Store } from "../store";
 import { skillsFor } from "../skills";
 import { rowOf } from "../teamProjects";
 import { tool, type PromptContext, type SkillsPrompt, type ToolContext } from "./context";
@@ -30,7 +30,7 @@ function indexOf(skills: { name: string; description: string }[]): string {
  * Whose a session's project's skills are: its team's (a session of the team shown, in a project on its list), or this Mac's
  * (a session of no team, or in a project not on the list); another team's session, none.
  */
-async function scopeOf(thread: Thread): Promise<MemoryScope | null> {
+async function scopeOf(thread: Thread, store: Store): Promise<MemoryScope | null> {
   const projectId = thread.projectId;
   if (!projectId || projectId === NO_PROJECT) return null;
   const session = cloudSession();
@@ -42,9 +42,9 @@ async function scopeOf(thread: Thread): Promise<MemoryScope | null> {
   return here ? { teamId: null, userId: null, projectId } : null;
 }
 
-/** Its project's skills for a reply, every agent's (docs/design.md, Skills): their list; none with none. */
-export async function skillsPrompt(thread: Thread): Promise<SkillsPrompt | null> {
-  const scope = await scopeOf(thread);
+/** Its project's skills for a reply, every agent's (docs/design.md, Skills): their list; none with none. `store`, the reply's (promptContext's). */
+export async function skillsPrompt(thread: Thread, store: Store): Promise<SkillsPrompt | null> {
+  const scope = await scopeOf(thread, store);
   if (!scope) return null;
   const skills = await Promise.race([skillsFor(scope), delay(INDEX_MS, null, { ref: false })]).catch(() => null);
   return skills?.length ? { scope, index: indexOf(skills) } : null;

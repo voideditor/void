@@ -42,6 +42,8 @@ const ctx = {
   native: { textEditor: null, webSearch: null },
   plugins: {},
   chatModels: [],
+  // A reply's stop (createTools ends each call with it: agent/index.ts stoppable), never given here.
+  signal: new AbortController().signal,
 };
 
 test("a chat message skips only questions already waiting in that chat when it was sent", async (t) => {

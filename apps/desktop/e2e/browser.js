@@ -13,6 +13,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "browser");
 const DATA = path.join(WORK, "data");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -65,7 +66,6 @@ fs.writeFileSync(
   STDIO_SERVER,
   `const { McpServer } = require(${JSON.stringify(require.resolve("@modelcontextprotocol/sdk/server/mcp.js", { paths: [APP] }))});
 const { StdioServerTransport } = require(${JSON.stringify(require.resolve("@modelcontextprotocol/sdk/server/stdio.js", { paths: [APP] }))});
-const { quiet } = require("./lib/quiet");
 const server = new McpServer({ name: "pages", version: "1.0.0" });
 server.registerTool("list_pages", { description: "Lists the pages", annotations: { readOnlyHint: true } }, async () => ({ content: [{ type: "text", text: "pages of " + process.argv.slice(2).join(" ") }] }));
 server.connect(new StdioServerTransport());

@@ -20,6 +20,9 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { TMP } = require("./lib/scratch");
+// Electron fetches its app the first time it's asked for (node_modules/electron/index.js): here, once, before the checks
+// (and their parts' lists) start side by side, which would each fetch it at once and break each other's (CI's first run).
+require("electron");
 
 /** Timed against the clock (how fast the app answers): only when named (CI runs them), and then alone, so other checks' load doesn't make them fail. */
 const ALONE = new Set(["speed"]);

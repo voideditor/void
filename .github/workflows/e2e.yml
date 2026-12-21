@@ -85,6 +85,8 @@ jobs:
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm --filter @void/desktop rebuild electron node-pty
           node apps/desktop/scripts/fix-node-pty.mjs
+          # Electron's app, fetched the first time it's asked for: once now, not by the checks side by side (run.js).
+          (cd apps/desktop && node -e 'require("electron")')
 
       - name: Build
         run: pnpm --filter @void/desktop build

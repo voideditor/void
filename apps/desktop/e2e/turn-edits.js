@@ -20,6 +20,8 @@ const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const MAIN = path.join(WORK, "main");
 const REPO = path.join(WORK, "demo");
+/** The Reports chat's worktree, a task of its own on the board. */
+const REPORTS_TREE = path.join(WORK, "reports");
 const HOME = path.join(WORK, "home");
 const MODELS = path.join(WORK, "models.json");
 
@@ -50,7 +52,7 @@ fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 fs.writeFileSync(path.join(MAIN, "src", "a.ts"), LINES);
 fs.writeFileSync(path.join(MAIN, "src", "b.ts"), "export const b = 1;\n");
 fs.writeFileSync(path.join(MAIN, "src", "gone.ts"), "export const gone = true;\n");
-for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO], ["worktree", "add", "-q", "-b", "reports", REPORTS_TREE]]) execFileSync("git", args, { cwd: MAIN, env });
 const git = (...args) => execFileSync("git", args, { cwd: REPO, env, encoding: "utf8" }).trim();
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
@@ -76,6 +78,23 @@ for (const [id, title, when] of [[CHAT, "Edits", at], [OTHER, "Other", at + 10]]
     }),
   );
 }
+// A chat whose two turns each changed files, a background command's report between them: each turn's block under its own
+// reply, where the report would otherwise have joined them under the first (backgroundReports.ts groupReports).
+const REPORTS = randomUUID();
+const PIECES = { first: randomUUID(), report: randomUUID(), second: randomUUID() };
+const turnEdits = (files) => ({ from: "0".repeat(40), to: "1".repeat(40), files, count: files.length, added: files.length, removed: files.length });
+fs.writeFileSync(
+  path.join(DATA, "threads", `${REPORTS}.json`),
+  JSON.stringify({
+    id: REPORTS, mode: "chat", projectId: "p-demo", worktreePath: REPORTS_TREE, worktreeLabel: "reports", title: "Reports", model: "claude-opus-5-5", createdAt: at + 20, updatedAt: at + 20, readAt: at + 20,
+    messages: [
+      { id: randomUUID(), role: "user", text: "Fix a (quiet)", createdAt: at + 20 },
+      { id: PIECES.first, role: "assistant", text: "Fixed a.", parts: [{ type: "step-start" }, said("Fixed a.")], createdAt: at + 21, edits: turnEdits([{ path: "src/a.ts", status: "modified", added: 1, removed: 1 }]) },
+      { id: PIECES.report, role: "user", text: '[agent report] Background command "npm test" finished (exit code 0)\nok', createdAt: at + 22 },
+      { id: PIECES.second, role: "assistant", text: "Fixed b.", parts: [{ type: "step-start" }, said("Fixed b.")], createdAt: at + 23, edits: turnEdits([{ path: "src/a.ts", status: "modified", added: 1, removed: 1 }, { path: "src/b.ts", status: "modified", added: 1, removed: 1 }]) },
+    ],
+  }),
+);
 const saved = (id = CHAT) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
 const lastReply = (id = CHAT) => saved(id).messages.filter((m) => m.role === "assistant").at(-1);
 const file = (name) => (fs.existsSync(path.join(REPO, name)) ? fs.readFileSync(path.join(REPO, name), "utf8") : null);
@@ -220,6 +239,25 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const shared = blocks().last();
   await shared.waitFor();
   check((await shared.locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === "true", "its Undo's off");
+
+  // ---- a report between two turns that each changed files: each turn's block right under its own reply, the second's under
+  // the report's reply, and Undo on each
+  await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
+  await page.locator('.kanban .task-row[data-title="Reports"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
+  await until(async () => (await blocks().count()) === 2, 5000);
+  const placed = await shown().evaluate((list, ids) => [...list.querySelectorAll(".turn-edits")].map((block) => {
+    const reply = block.closest(".reply");
+    return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null, undo: !!block.querySelector('button[aria-label="Undo edits"]') };
+  }), PIECES);
+  check(
+    same(placed, [
+      { reply: "first", last: true, title: "1 file changed", undo: true },
+      { reply: "report", last: true, title: "2 files changed", undo: true },
+    ]),
+    "a background report between two turns that changed files: each turn's edits under its own reply, with Undo, none lost under the first",
+    placed,
+  );
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();

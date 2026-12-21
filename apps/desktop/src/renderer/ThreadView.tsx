@@ -327,6 +327,8 @@ interface ItemProps {
   later?: boolean | undefined;
   /** What its turn changed, if it's the reply they're kept on (Message.edits): after all it shows (A turn's edits). */
   edits?: TurnEdits | undefined;
+  /** The reply they're kept on, which Undo goes by: its own ID, or (a reply joined with reports) its piece's (groupReports). */
+  editsOf?: string | undefined;
 }
 
 /** Draw more messages than can fit in the viewport on first paint. */
@@ -344,12 +346,13 @@ function useDrawnFrom(count: number): number {
 
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
 export function MessageList({ messages, incoming, edits, saved, children, planId = null, going = false, ...props }: Omit<Partial<ItemProps>, "message" | "edits"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage>; edits?: ReadonlyMap<string, TurnEdits>; saved?: Thread["messages"]; children?: ReactNode }) {
-  const { shown, previous } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming))), [messages, incoming]);
+  const edited = useMemo(() => new Set(edits?.keys()), [edits]);
+  const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)}
-      planId={planOf(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} edits={edits?.get(m.id)} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} {...props} />
   ));
   return saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{children}</Fragment>) : rows;
 }
@@ -441,7 +444,7 @@ function partShown(part: UIMessage["parts"][number], i: number, onRun: ItemProps
   return IN_GROUP;
 }
 
-const MessageItem = memo(function MessageItem({ message: m, previous, spec = false, onRun, planId, openCalls, going = false, later = false, edits }: ItemProps) {
+const MessageItem = memo(function MessageItem({ message: m, previous, spec = false, onRun, planId, openCalls, going = false, later = false, edits, editsOf }: ItemProps) {
   if (m.role === "user") return <UserMessage message={m} spec={spec} previous={previous} />;
   const shown: ReactNode[] = [];
   let calls: Part[] = [];
@@ -459,7 +462,7 @@ const MessageItem = memo(function MessageItem({ message: m, previous, spec = fal
     if (node === IN_GROUP && isToolUIPart(part)) calls.push(part);
     else if (node !== IN_GROUP && node) show(node);
   }
-  show(edits && <TurnEditsBlock key="edits" id={m.id} edits={edits} />);
+  show(edits && <TurnEditsBlock key="edits" id={editsOf ?? m.id} edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
   return shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : shown}</div> : null;

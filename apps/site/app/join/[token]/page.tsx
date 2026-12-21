@@ -116,6 +116,11 @@ function Invitation({ token, account }: { token: string; account: Account }) {
             You’re joining <strong><bdi>{stage.team}</bdi></strong> with your{" "}
             {stage.user.email ? <strong><bdi>{stage.user.email}</bdi></strong> : "current Void"} account.
           </p>
+          {/* Joining is the yes to sharing with the team (the user's call, Dec 21): said here, in the app's Share dialog's words.
+              Only a team that shares has a link that shows it (supabase/migrations' team_sharing). */}
+          <p className={styles.text}>
+            Void will securely store your sessions, memories and skills so everyone in <bdi>{stage.team}</bdi> can see them.
+          </p>
           <button className={`button primary ${styles.action}`} disabled={stage.name === "joining"} onClick={join}>
             {stage.name === "joining" ? "Joining…" : "Join team"}
           </button>

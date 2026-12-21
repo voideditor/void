@@ -7,6 +7,8 @@
 // (its Skills say so). Inviting someone asks first (how its data's kept): Cancel leaves it as it is; Share shows its link
 // (lit, from Add a member) and the session, its project, the memory made here from it and the skill go up, gone from here. A
 // team joined elsewhere is asked about too: Not now leaves it shown, not shared with (Create link… there asks again).
+// As a server without its owners' switch says it (`teamSharing: false`: no column, each computer saying yes for itself, as
+// before supabase/migrations' team_sharing); with the switch, e2e/team-sharing.js.
 // Drives the built app, hidden, with --mock-ai, against the stand-in cloud (e2e/fakes/cloud.js).
 // Usage: node e2e/local-first.js
 const { _electron: electron } = require("playwright-core");
@@ -74,7 +76,7 @@ fs.writeFileSync(memoriesFile, JSON.stringify({ "p-demo": [{ id: "local-memory-1
 const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
 
 (async () => {
-  const cloud = await fakeCloud(SEED);
+  const cloud = await fakeCloud(SEED, { teamSharing: false });
   // A new account: no team said yes to on this computer (sharing.json).
   cloud.signIn(DATA, ME, { sharing: false });
   const errors = [];

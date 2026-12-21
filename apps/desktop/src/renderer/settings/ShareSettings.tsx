@@ -16,6 +16,7 @@ import { InactiveKeys } from "./SavedKeys";
 import "./Settings.css";
 import { DiscardIcon } from "../stateIcons";
 import { askToShare } from "../ShareTeamDialog";
+import { TeamSharing } from "./TeamSharing";
 import { Tip } from "../Tip";
 
 // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
@@ -91,7 +92,7 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
     <>
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
-          <TeamSettings billing={billing} team={team} me={cloud.me?.id} shared={!!cloud.shared?.includes(team.id)} deletable={cloud.teams.length > 1} onAddMember={showInvite}>
+          <TeamSettings billing={billing} team={team} me={cloud.me?.id} shared={!!cloud.shared?.includes(team.id)} owners={!!cloud.unshared} deletable={cloud.teams.length > 1} onAddMember={showInvite}>
             {links(team.id)}
           </TeamSettings>
         </div>
@@ -105,7 +106,7 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
  * Inviting someone to a team this computer doesn't share with yet asks first (ShareTeamDialog.tsx: what Void stores, and
  * how). Shared with then, Add a member shows its link lit once it's there, as it does at once for a team shared with.
  */
-function useInviteFirst(team: Team, shared: boolean, link: string | undefined, onAddMember: ((button: HTMLElement) => void) | undefined) {
+function useInviteFirst(team: Team, { shared, owners }: { shared: boolean; owners: boolean }, link: string | undefined, onAddMember: ((button: HTMLElement) => void) | undefined) {
   const confirm = useConfirm();
   const lightLater = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -115,7 +116,7 @@ function useInviteFirst(team: Team, shared: boolean, link: string | undefined, o
   }, [shared, link, onAddMember]);
   const ask = (button: HTMLElement | null) => {
     lightLater.current = button;
-    void askToShare(confirm, team, false)
+    void askToShare(confirm, team, false, owners)
       .then((yes) => { if (!yes) lightLater.current = null; })
       .catch((err: unknown) => showError("Couldn’t share with the team", err));
   };
@@ -146,7 +147,7 @@ function useTeamExits(team: Team) {
 export function ShareSettings({ cloud, billing, showBilling }: { cloud: CloudState; billing: ReturnType<typeof useBilling>; showBilling: boolean }) {
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return unavailable;
-  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} shared={!!cloud.shared?.includes(team.id)} inviteOnly />;
+  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} shared={!!cloud.shared?.includes(team.id)} owners={!!cloud.unshared} inviteOnly />;
 }
 
 /** A team's members, and its invite link: read as the teams are known (TeamsSettings), so its rows are there as it opens. */
@@ -212,11 +213,13 @@ function TeamEnd({ owner, onAddMember, onDelete, onLeave }: { owner: boolean; on
   );
 }
 
-function TeamSettings({ team, me, shared, deletable, billing, showBilling = true, inviteOnly = false, onAddMember, children }: {
+function TeamSettings({ team, me, shared, owners = false, deletable, billing, showBilling = true, inviteOnly = false, onAddMember, children }: {
   team: Team;
   me: string | undefined;
   /** This computer shares with it (main/sharing.ts): else inviting anyone asks first, and there's no link till then. */
   shared: boolean;
+  /** Its owners decide whether it shares, for everyone in it (CloudState's unshared): Team sharing, their switch. */
+  owners?: boolean;
   deletable?: boolean;
   inviteOnly?: boolean;
   billing: ReturnType<typeof useBilling>;
@@ -229,7 +232,7 @@ function TeamSettings({ team, me, shared, deletable, billing, showBilling = true
   const confirm = useConfirm();
   const owner = team.role === "owner";
   const link = useQuery({ ...inviteLinkQuery(team.id), enabled: shared }).data;
-  const invite = useInviteFirst(team, shared, link, onAddMember);
+  const invite = useInviteFirst(team, { shared, owners }, link, onAddMember);
   // Refresh only displayed rosters. A join and a departure can leave the billed seat count unchanged.
   const { data: members = [] } = useQuery({ ...teamMembersQuery(team.id), staleTime: 0, refetchInterval: MEMBERSHIP_INTERVAL });
   const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
@@ -257,6 +260,7 @@ function TeamSettings({ team, me, shared, deletable, billing, showBilling = true
       ))}
       {children}
       {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
+      {owners && <TeamSharing team={team} shared={shared} />}
       <InviteLink team={team} shared={shared} link={link} onCreate={() => invite.ask(null)} onReset={reset} />
       {/* Its members, a list under its label as every list in Settings is (the user's call, Dec 20: nothing floating). */}
       <Setting label="Members" className="list-setting share-members">

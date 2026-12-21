@@ -21,6 +21,7 @@ import { oneAtATime } from "./layout";
 import { rememberHere } from "./localMemoryPass";
 import { clearMemoryCache } from "./memoryCache";
 import { forgetTeam, putOff, shareWith, sortTeams, type Sorted } from "./sharing";
+import { noteSharing, setTeamSharing, sharingHandlers } from "./teamSharing";
 import { moveSkillsUp } from "./skills";
 import { readJson, writeJson } from "./store";
 import { forgetDeleted, keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects } from "./teamProjects";
@@ -69,7 +70,8 @@ function keepSoon(): void {
   keeping = setTimeout(() => {
     const s = session;
     if (!s) return;
-    const now = { account: s.me.id, me: s.me, teams: s.teams, shared: s.shared ?? [], current: s.current, names: [...board.names], others: [...board.others.values()], projects: [...projectByRepo], teamProjects: teamProjects() };
+    const others = [...board.others.values()].filter((row) => !s.unshared?.includes(row.org_id));
+    const now = { account: s.me.id, me: s.me, teams: s.teams, shared: s.shared ?? [], ...(s.unshared && { unshared: s.unshared }), current: s.current, names: [...board.names], others, projects: [...projectByRepo], teamProjects: teamProjects() };
     const snapshot = board;
     persist(async () => {
       if (snapshot !== board) return;
@@ -87,12 +89,13 @@ export const cloudSession = (): Session | null => session;
 export const cloudState = (): CloudState => {
   const known = session ?? kept;
   if (!known) return { available: false, me: null, teams: [], currentTeam: null };
-  const sorted = session ? { shared: session.shared ?? [], ask: session.ask ?? null } : { cached: true, shared: kept?.shared ?? [] };
+  const sorted = session ? { shared: session.shared ?? [], ask: session.ask ?? null, ...(session.unshared && { unshared: session.unshared }) } : { cached: true, shared: kept?.shared ?? [], ...(kept?.unshared && { unshared: kept.unshared }) };
   return { available: true, me: known.me, teams: known.teams, currentTeam: known.current, ...sorted };
 };
 
+// None of a team whose owners keep it local (sharing.ts): its members' sessions aren't shown.
 export const remoteTasks = (): RemoteTask[] =>
-  [...board.others.values()].map((row) => ({
+  [...board.others.values()].filter((row) => !(session ?? kept)?.unshared?.includes(row.org_id)).map((row) => ({
     id: row.id, teamId: row.org_id,
     projectId: projectByRepo.get(row.projects?.repo ?? "") ?? null,
     repo: row.projects?.repo ?? "",
@@ -113,9 +116,11 @@ const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc(
 
 /** The account's teams, every one, and which this computer shares with (sharing.ts): what's made in the others stays here. */
 function sortedInto(s: Session, sorted: Sorted): void {
+  noteSharing(s.unshared ? s : kept, sorted);
   s.teams = sorted.teams;
   s.shared = sorted.shared;
   s.ask = sorted.ask;
+  s.unshared = sorted.unshared;
 }
 
 const sortedTeams = async (client: Cloud, account: string): Promise<Sorted> => sortTeams(client, account, await readTeams(client));
@@ -127,6 +132,10 @@ async function resort(s: Session): Promise<void> {
   sortedInto(s, sorted);
   changed();
 }
+/** As its turn comes, after the account's other team work (a team's sharing turned off here: teamSharing.ts). */
+const resortInTurn = (s: Session) => teamsWork(async () => {
+  if (s === session) await resort(s);
+});
 const restart = (): Promise<void> => teamsWork(startAgain);
 
 let retryOpening: ReturnType<typeof setTimeout> | undefined;
@@ -423,11 +432,12 @@ export function registerCloud(deps: Deps) {
       });
       return team;
     },
-    // Share in the question asked as they invite someone to a team, or about one they've joined (ShareTeamDialog.tsx).
+    // Share in the question asked as they invite someone to a team, or about one they've joined (ShareTeamDialog.tsx): its
+    // owners' switch turned on, for everyone in it; from a server without it, this computer's own yes (sharing.ts).
     shareTeam: async (team) => {
       const s = need();
       if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
-      await shareWith(s.me.id, team);
+      await (s.unshared ? setTeamSharing(s, team, true) : shareWith(s.me.id, team));
       await teamsWork(async () => {
         if (s === session) await sharedNow(s, team);
       });
@@ -441,6 +451,7 @@ export function registerCloud(deps: Deps) {
       changed();
     },
     ...inviteHandlers(need),
+    ...sharingHandlers(need, resortInTurn),
     teamMembers: async (team) =>
       ok(await need().client.rpc("org_members_of", { org: team })).map((r) => ({ userId: r.user_id, name: r.display_name || "Someone", githubLogin: r.github_login, role: r.role })),
     removeMember: async (team, person) => {

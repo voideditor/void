@@ -1,5 +1,5 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; my sessions
-// In progress under it (a dot, or none, at the right), nothing else (the user's call, Dec 19: "sidebar should only show in
+// In progress under it (a dot, or none, before the title), nothing else (the user's call, Dec 19: "sidebar should only show in
 // progress things too"); ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (View on board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too, after Priority (no Status there: its board row's own button); clicked,
@@ -173,18 +173,17 @@ const launch = async () => {
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
-      const name = r(row.closest(".group").querySelector(":scope > .row .row-main > .label"));
+      const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
       const mark = row.querySelector(".row-mark");
       const more = end.querySelector(".row-buttons");
       return {
-        title: Math.round(r(row.querySelector(".row-main > .label")).left - name.left),
-        before: row.querySelector(".row-main").children.length,
+        aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         end: Math.round(r(row).right - r(end).right),
         status: getComputedStyle(mark).visibility,
         more: getComputedStyle(more).visibility,
-        separate: r(mark).right <= r(end).left && r(mark).width === 24 && r(end).width === 24,
-        titleWidth: r(row.querySelector(".row-main > .label")).width,
+        separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
+        titleWidth: title.width,
         statusLeft: r(mark).left,
       };
     });
@@ -193,9 +192,9 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.title === 0 && atRest.before === 1 && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
+    atRest.aligned && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
       same(pointed, { ...atRest, more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "an owned session has no avatar and keeps its title and status in place when ⋯ appears beside the status",
+    "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
     { atRest, pointed },
   );
   await page.locator(".project-tasks .see-more").click();
@@ -431,10 +430,12 @@ const launch = async () => {
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it
+  const titleLeft = await sideRow("Task 1").locator(".label").evaluate((el) => el.getBoundingClientRect().left);
   await sideRow("Task 1").locator(".row-main").dblclick();
   const nameInput = page.locator(".project-tasks .row-input");
   await nameInput.waitFor({ timeout: 3000 });
-  const editing = await nameInput.evaluate((el) => ({ value: el.value, focused: el === document.activeElement }));
+  const editing = await nameInput.evaluate((el) => ({ value: el.value, focused: el === document.activeElement, left: el.getBoundingClientRect().left }));
+  check(editing.left === titleLeft, "renaming keeps the text aligned after the status slot", { editing, titleLeft });
   await nameInput.fill("Task one, renamed");
   await nameInput.press("Enter");
   const renamedTo = await until(() => page.evaluate(() => window.api.getState().then((s) => s.threads.some((t) => t.title === "Task one, renamed") || null)), 5000);

@@ -11,9 +11,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session reserves its last 24px for ⋯.** It sits 4px from the end. The status stays
-  visible immediately to its left, after the changes and history controls.
-- **A session's title in the sidebar never ends in an ellipsis.** It starts at the left, fills the space up to the
+- **A sidebar session starts with its status.** Use the same 14px icon slot and title alignment as New. Reserve
+  the last 24px for ⋯, 4px from the end.
+- **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
   controls and fades over the last 16px.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs) (the user's call, Dec 17: "everywhere
@@ -1152,10 +1152,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while the list is open. The sidebar lists only your In progress sessions, including those on your other computers,
   in board order. Teammates’ sessions, Repeats, Todo, Backlog, Done and Canceled stay on the board. Archived sessions
   are in Settings. With none to list, the sidebar says No sessions in progress
-  (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
+  (`--muted`, where a title starts). The status (`RowState`) or opening spinner sits to the left of the title.
+  Keep its space when there’s no indicator and when renaming. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
-  absent. The status (`RowState`) or opening spinner stays visible beside the rightmost 24px slot.
-  The slot starts empty and shows ⋯ on hover or while the menu is open. The title, counts and history stay
+  absent. The rightmost slot shows ⋯ on hover or while the menu is open. The title, counts and history stay
   in place. Running dots across all projects pulse in sync,
   including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,

@@ -122,8 +122,9 @@ async function fixture() {
     const spinner = opening.locator('.row-mark [aria-label="Opening session"]');
     const more = opening.locator(".row-end .row-buttons button");
     await spinner.waitFor({ state: "visible", timeout: 4000 });
-    const [status, menu, visible] = await Promise.all([spinner.boundingBox(), more.boundingBox(), more.isVisible()]);
-    check(visible && status && menu && status.x + status.width <= menu.x, "the hovered row keeps the opening indicator visible beside its menu", { status, menu, visible });
+    const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.boundingBox()]);
+    check(status && title && menu && status.x + status.width < title.x && title.x + title.width <= menu.x && await more.isVisible(),
+      "the hovered row keeps the opening indicator left of the title and the menu on the right", { status, title, menu });
     check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(own[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);

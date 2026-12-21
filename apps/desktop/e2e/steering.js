@@ -235,8 +235,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Check shipping too");
   const shipping = sent("Check shipping too");
   await shipping.waitFor();
-  await page.waitForFunction((id) => window.api.getState().then((state) =>
-    state.threads.find((t) => t.id === id).messages.some((m) => m.text === "Check shipping too")), id);
+  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.messages.some((m) => m.text === "Check shipping too")), id);
   await shipping.getByRole("button", { name: "Edit" }).waitFor();
   const before = await shipping.boundingBox();
   await control.evaluate((c) => c.accept.resolve());
@@ -252,7 +251,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
   assert.deepEqual(actual.received, [report, "Also check refunds", "First burst", "Second burst", ...updates, "Check shipping too", "[agent report] Helper finished", "Next turn"]);
-  const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
+  const saved = await page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);
   assert.equal(saved.worktreePath, null);
   assert.equal(saved.steers, undefined);
   assert.deepEqual(saved.messages.filter((m) => m.app).map((m) => m.text), [report, ...updates, "[agent report] Helper finished"]);
@@ -291,8 +290,7 @@ async function burstDuringSave(app, page, log, id) {
   const args = await block.evaluate((save) => save.args);
   const result = await page.evaluate((args) => window.api.sendSpec(...args), args);
   await block.evaluate((save, result) => save.resolve(result), result);
-  await page.waitForFunction((id) => window.api.getState().then((state) =>
-    state.threads.find((t) => t.id === id).steers?.some((s) => s.text === "Second burst")), id);
+  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.some((s) => s.text === "Second burst")), id);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
   await block.dispose();
 }
@@ -370,8 +368,7 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   const corrections = ["Adjust tax", "Adjust tax", "Check totals"];
   for (const text of corrections) await enter(page, text);
-  await page.waitForFunction((id) => window.api.getState().then((state) =>
-    state.threads.find((t) => t.id === id).steers?.length === 3), id);
+  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.length === 3), id);
   const bubbles = log.locator(".user-message .message-text");
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
@@ -380,7 +377,7 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request", corrections.join("\n\n")]);
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
-  const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
+  const saved = await page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);
   assert.equal(saved.steers, undefined);
   assert.deepEqual(errors, []);
 });
@@ -465,7 +462,10 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   await capture(app, page, "-order");
   await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
   await log.locator(".reply-pending").waitFor({ state: "detached" });
-  const saved = await page.evaluate(async () => (await window.api.getState()).threads.find((t) => t.messages[0]?.text === "Review checkout"));
+  const saved = await page.evaluate(async () => {
+    const chats = await Promise.all((await window.api.getState()).threads.map((t) => window.api.readChat(t.id)));
+    return chats.find((chat) => chat?.messages[0]?.text === "Review checkout");
+  });
   assert.deepEqual(saved.messages.map((m) => m.text), expected);
   assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.id), await server.evaluate((s) => s.ids));
   assert.deepEqual(errors, []);
@@ -502,14 +502,13 @@ test("the API loop picks up an interruption after a text-only response with no t
   await log.locator(".reply-pending").waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await enter(page, next);
-  await page.waitForFunction((id) => window.api.getState().then((state) =>
-    state.threads.find((t) => t.id === id).steers?.length === 1), id);
+  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.length === 1), id);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), [first, next]);
   await api.evaluate((a) => a.hold.resolve());
   await log.getByText("user: /messages", { exact: true }).waitFor();
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await api.evaluate((a) => a.requests), [[first], [first, next]]);
-  const saved = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id), id);
+  const saved = await page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);
   assert.equal(saved.steers, undefined);
   assert.deepEqual(saved.messages.map((m) => m.role), ["user", "assistant", "user", "assistant"]);
   assert.deepEqual(errors, []);

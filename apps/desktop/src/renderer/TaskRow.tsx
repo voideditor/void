@@ -1,10 +1,11 @@
 import { ArrowUp, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import { boardGroupName, type BoardGroup, type TaskStatus } from "../shared/kanban";
-import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, Thread } from "../shared/types";
+import type { Priority, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
 import type { Drag } from "./boardOrder";
 import { statusMenu } from "./boardStatus";
 import { readChangesOf } from "./changesFirst";
+import { readAhead } from "./chatMessages";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
@@ -32,7 +33,7 @@ export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; 
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: Thread; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
+  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -95,13 +96,20 @@ interface TaskRowProps {
   lines: ReactNode;
 }
 
+/** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat and its changes; a teammate's, theirs. */
+export function reachRow(row: Row): void {
+  if (row.kind === "remote") return readRemote(row.task);
+  readAhead(row.attentionId ?? row.interruptedId ?? row.chat.id);
+  readChangesOf(row.chat.projectId, row.worktreePath);
+}
+
 /**
  * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
  * its uncommitted lines right after. Line counts end at the same edge with or without history.
  * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {
-  const read = () => row.kind === "local" ? readChangesOf(row.chat.projectId, row.worktreePath) : readRemote(row.task);
+  const read = () => reachRow(row);
   const line = (
     <div
       {...drag?.listeners}

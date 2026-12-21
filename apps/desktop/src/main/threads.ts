@@ -3,7 +3,7 @@ import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, t
 import { moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, isAgentTab, namesOf, userMessage } from "../shared/newChat";
 import { itemIds } from "../shared/spec";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
+import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
@@ -26,7 +26,7 @@ import * as recurring from "./recurring";
 import { going } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
-import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
+import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch } from "./taskLife";
@@ -210,7 +210,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     if (!manager) throw new Error("Session not found.");
     const { projectId, worktreePath, worktreeLabel } = manager;
     const { branches } = await store.layout();
-    const inTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
+    const inTask = (t: ThreadHead) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
@@ -382,7 +382,8 @@ export const threadHandlers = {
     if (status === "in_progress" && unassigned) return start(threadId, status);
     return change(threadId, (thread) => moveTo(thread, status, Date.now()));
   },
-  setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),
+  // The chat shown, marked seen as it's shown, which may be as it's deleted: one gone meanwhile has nothing to mark.
+  setSeen: (threadId) => statedIfThere(threadId, store.update(threadId, (thread) => void (thread.seenAt = Date.now()))),
   setUnseen: (threadIds) =>
     stated(
       Promise.all(

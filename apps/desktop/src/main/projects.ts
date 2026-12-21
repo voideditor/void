@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type Thread, type Worktree } from "../shared/types";
+import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type ThreadHead, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
 import { findAgentThreads, readAgentThread } from "./chats";
@@ -115,7 +115,7 @@ async function deleteOne(projectId: string, where: string): Promise<boolean> {
 }
 
 /** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
-async function forget(where: string, worktree: Worktree | undefined, chats: Thread[]): Promise<void> {
+async function forget(where: string, worktree: Worktree | undefined, chats: ThreadHead[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
   await stopRepeating(chats);
@@ -281,6 +281,7 @@ export const projectHandlers = {
     if (me.id !== current.me?.id || !current.teams.some((t) => t.id === team)) throw new Error("The account or team changed. Try again.");
     return arrange(links, (link) => link.id, layout.projects, true).items;
   },
+  readChat: (threadId) => store.messagesOf(threadId),
   suggestProjects: async () => suggestProjects(await shownFolders()),
   pickFolder: (purpose) => folderFor(undefined, purpose),
   addProject: async (dir, confirmed) => {

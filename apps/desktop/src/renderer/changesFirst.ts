@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import type { Thread } from "../shared/types";
+import type { ThreadHead } from "../shared/types";
 import { commitsQuery, diffQuery } from "./DiffView";
 import { queryClient, statusQuery, useProjectStatus } from "./queries";
 import type { Shell } from "./shell";
@@ -32,7 +32,7 @@ export function readChangesOf(projectId: string | null, cwd: string | null): voi
  * (useChangesFirst), so its page shows with them whole from its first frame, never "0 files" first; not waiting long for a
  * slow read (they come in after).
  */
-export function whenChangesRead(chat: Thread, open: () => void, fresh: boolean): void {
+export function whenChangesRead(chat: ThreadHead, open: () => void, fresh: boolean): void {
   const cwd = chat.worktreePath;
   if (!fresh || !changed(chat.projectId, cwd) || isRead(cwd)) return open();
   void Promise.race([readChanges(cwd), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));

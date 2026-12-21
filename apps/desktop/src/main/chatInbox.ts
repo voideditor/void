@@ -1,7 +1,7 @@
 import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
 import { app } from "electron";
 import { randomUUID } from "node:crypto";
-import type { TeammateRequest, Thread } from "../shared/types";
+import type { TeammateRequest, ThreadHead } from "../shared/types";
 import { currentAccount, ok, profileMessages, teammateMessages } from "./account";
 import { agentSource, type InboxRow } from "./cloudRows";
 import { afterProjectCutoff, availableWorktree, hostedHere, sharedTasks, why, type Session } from "./cloudSync";
@@ -73,7 +73,7 @@ export function refreshInbox(): void {
   });
 }
 
-function matches(thread: Thread, row: InboxRow, s: Host): boolean {
+function matches(thread: ThreadHead, row: InboxRow, s: Host): boolean {
   if (host !== s || thread.archivedAt || thread.id !== row.chat_id || row.device_id !== s.device || row.owner_id !== s.me.id) return false;
   if (thread.unassigned || !hostedHere(s, thread)) return false;
   if (thread.teamId && thread.teamId !== row.org_id) return false;
@@ -85,7 +85,7 @@ function matches(thread: Thread, row: InboxRow, s: Host): boolean {
 function target(tasks: Awaited<ReturnType<typeof sharedTasks>>, row: InboxRow, s: Host) {
   const task = tasks.find(({ root }) => root.id === row.task_id && root.teamId === row.org_id);
   if (!task || task.root.unassigned || !hostedHere(s, task.root)) return;
-  const valid = (thread: Thread) => {
+  const valid = (thread: ThreadHead) => {
     if (!matches(thread, row, s)) return false;
     if (!row.via_chat) return true;
     if (thread.projectId !== task.project.id || thread.readOnly || thread.reviewFor) return false;
@@ -182,7 +182,7 @@ function messageBody(text: string) {
 }
 
 /** Recheck visibility after approval. Share no local title or private identifier, even if cloud sync is behind. */
-async function sharedSource(s: Host, teamId: string, source: Thread) {
+async function sharedSource(s: Host, teamId: string, source: ThreadHead) {
   const tasks = await store.threads().then(sharedTasks);
   for (const task of tasks) {
     if ((task.root.teamId ?? s.current) !== teamId || !hostedHere(s, task.root)) continue;
@@ -195,7 +195,7 @@ async function sharedSource(s: Host, teamId: string, source: Thread) {
   return null;
 }
 
-type Sending = { source: Thread; signal: AbortSignal };
+type Sending = { source: ThreadHead; signal: AbortSignal };
 
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
 export async function sendRemoteChat(

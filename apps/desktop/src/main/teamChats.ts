@@ -2,7 +2,7 @@ import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban"
 import { syncedChatMode } from "../shared/newChat";
 import { fromApp, userCall } from "../shared/spec";
 import { trimmed } from "./sharedTranscript";
-import type { ChatMode, Message, Thread } from "../shared/types";
+import type { ChatMode, Message, ThreadInfo } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { cloudSession } from "./cloud";
 import type { Session } from "./cloudSync";
@@ -122,7 +122,7 @@ export function timeOf(when: string): number {
 const iso = (when: string) => new Date(timeOf(when)).toISOString();
 
 /** This chat's task's first chat: its task's team is the current one's. */
-async function rootOf(threadId: string): Promise<Thread | null> {
+async function rootOf(threadId: string): Promise<ThreadInfo | null> {
   const [threads, { branches }] = await Promise.all([store.threads(), store.layout()]);
   const thread = threads.find((t) => t.id === threadId);
   const worktree = thread?.worktreePath;

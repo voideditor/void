@@ -157,5 +157,5 @@ export function appendSteers(thread: Thread, steers = thread.steers): Message[] 
 
 /** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes again. */
 export async function sendLeftOver(): Promise<void> {
-  for (const thread of await store.threads()) if (thread.steers) await takeSteers(thread.id);
+  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id);
 }

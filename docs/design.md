@@ -42,7 +42,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   on the Kanban at once. Nothing on a page comes in after it, a frame late or once something's read: checks compare every
   frame. What a click shows is read as what's clicked is reached (pointed at, or by the keyboard), and shown once it's
   read, 150ms at most. If a remote session needs a longer read, keep the current chat usable and show
-  “Opening session” in the requested row’s status slot until the new chat is ready.
+  “Opening session” in the requested row’s status slot until the new chat is ready. A chat's messages too: the app holds
+  only those of the chats in use, never all of the user's history (`renderer/chatMessages.ts`, `main/store.ts`), each read
+  as what opens it is reached, else at once as it's shown, in the frame whatever else the click changed does.
 - **As it was left.** A tab, a part of one (a pull request's Conversation or Files changed, an open file, a list under a
   page opened from it) or a page, left and come back to (another tab, another task, the board, the column hidden), is as it
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.

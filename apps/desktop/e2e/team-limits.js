@@ -138,7 +138,7 @@ async function limits(app, page, db, data) {
     await until("complete sharing rounds", async () => (await counter()) >= target);
   };
   const newTask = (text) => page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text, spec: false, visibility: "shared" }), { projectId: PROJECT, text });
-  const local = (id) => page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id).messages, id);
+  const local = (id) => page.evaluate(async (id) => (await window.api.readChat(id)).messages, id);
   const remote = (id) => db.messages.filter((m) => m.chat_id === id).sort((a, b) => a.seq - b.seq);
   const acmeSends = () => db.team_sends.filter((m) => m.org_id === ACME);
 
@@ -158,7 +158,7 @@ async function limits(app, page, db, data) {
   const task = state.threads.find((t) => t.id !== first && t.projectId === PROJECT);
   assert.equal(task.visibility, "shared");
   assert.equal(task.teamId, ACME);
-  const tenth = task.messages[0].id;
+  const tenth = (await local(task.id))[0].id;
   await until("message ten to sync", () => remote(task.id).some((m) => m.id === tenth));
   await rounds(2);
   assert.equal(acmeSends().length, 10);

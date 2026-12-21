@@ -7,7 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { NO_PROJECT, type AppState, type CloudState, type Project, type Thread } from "../shared/types";
+import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
@@ -19,10 +19,9 @@ import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, 
 import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { readSettings } from "./SettingsModal";
-import { readRemote } from "./remoteReads";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
-import { RowState, type Row as TaskRowData } from "./TaskRow";
+import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
@@ -45,7 +44,7 @@ function syncLoading({ target, animationName }: AnimationEvent) {
  * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions In progress
  * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
  */
-export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: Thread | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
+export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
   const { state, projects, shown, thread, current, pending, pendingShown, naming, actions } = props;
   const opened = useOpenProjects();
   const { teammateRequests } = state;
@@ -275,7 +274,7 @@ const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
 /** My sessions In progress, in board order. Filter after grouping, so a task's agents stay with their session. */
-function useInProgress(board: AppState, project: Project, thread: Thread | null, open: boolean) {
+function useInProgress(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
@@ -287,7 +286,7 @@ function useInProgress(board: AppState, project: Project, thread: Thread | null,
  * A project's row and, while it's opened out, its sessions In progress under it. The task shown (`current`) is marked in
  * that list, the project's row then not; one not listed (not In progress, or archived), the project's row.
  */
-function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: Thread | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
+function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
   const { rows, statuses } = useInProgress(board, project, thread, open);
   const listed = current !== null && rows.some((row) => row.key === current);
@@ -381,7 +380,9 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         tipWhenCut
         selected={selected}
         onClick={() => openRow(row, context)}
-        {...(row.kind === "remote" && { onPointerEnter: () => readRemote(row.task), onFocus: () => readRemote(row.task) })}
+        // What it opens read as it's reached: its chat and its changes (a teammate's, theirs), there at once.
+        onPointerEnter={() => reachRow(row)}
+        onFocus={() => reachRow(row)}
         {...(onRename && { onDoubleClick: onRename })}
         end={
           <>

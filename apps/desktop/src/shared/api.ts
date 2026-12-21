@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
@@ -22,6 +22,11 @@ export interface Api {
   /** Gets the speech model ready ahead, the microphone off, once microphone access is granted. */
   prepareDictation: () => Promise<void>;
   getState: () => Promise<AppState>;
+  /**
+   * A chat's messages, for the page to hold (renderer/chatMessages.ts): sent with each state from then on as they change, while
+   * it holds them; null for a chat that isn't there.
+   */
+  readChat: (threadId: string) => Promise<ChatMessages | null>;
   suggestProjects: () => Promise<Suggestion[]>;
   /** A folder the user picks (the system's picker); null, none (canceled). */
   pickFolder: (purpose?: "folder" | "clone-to") => Promise<string | null>;
@@ -435,6 +440,22 @@ export interface Events {
   "window:drag-pressed": [];
 }
 
+/**
+ * The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). And the messages
+ * of the chats it has open that changed since the version it has (`messages`), or that it hasn't read yet.
+ */
+export interface StateDelta extends Omit<AppState, "threads" | "messages"> {
+  threads: (ThreadInfo | string)[];
+  messages: Record<string, ChatMessages>;
+  delta: true;
+}
+
+/** What a page has open, sent with each of its calls (main/ipc.ts): the version of each chat's messages it has (0: none yet). */
+export type Holding = Record<string, number>;
+
+/** What a page sends with each call: its id (made as it loads, so a reload starts afresh), and the chats it holds open. */
+export type PageCall = { id: string; holding: Holding };
+
 /** What the preload script gives the page (`window.bridge`): calls by name (from which page), and events. */
 export interface Bridge {
   platform: string;
@@ -445,6 +466,8 @@ export interface Bridge {
   pathOf: (file: File) => string;
   /** A signed data URL for a file on disk. Only the preload can supply the path to main. */
   linkFile: (file: File) => Promise<string>;
-  invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
+  invoke: (method: string, args: unknown[], page: PageCall) => Promise<unknown>;
+  /** A chat's messages at once (a call that waits for its answer): only for one shown in the frame it's asked for in, not read ahead. */
+  readChatNow: (threadId: string) => ChatMessages | null;
   on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
 }

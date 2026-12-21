@@ -48,7 +48,9 @@ function bridge() {
   const user = { id: "q", role: "user", createdAt: now, text, parts: [{ type: "file", mediaType: "image/png", filename: "sample.png", url: window.images[0] }, { type: "text", text }] };
   const messages = [user, { id: "a", role: "assistant", createdAt: now, text: "", parts, finished: true }];
   const projects = [{ id: "studio", name: "Studio", repo: null, path: null, git: false, archived: [], worktrees: [] }];
-  const threads = [{ id: "chat", projectId: "studio", title: "Image review", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, messages }];
+  // The chat as listed (its info), its messages read as it's opened (readChat, readChatNow), as the main process sends them.
+  const threads = [{ id: "chat", projectId: "studio", title: "Image review", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, specWaits: false, sentAt: now, lastAt: now, asked: text, steering: false }];
+  const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
   const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
@@ -56,11 +58,12 @@ function bridge() {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
   window.bridge = {
-    platform: "darwin", home: "/tmp", on: () => () => {},
+    platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
       if (name === "saveImage") window.saveRequest = args;
       if (name === "setup") return { needed: false };
-      if (name === "getState") return state;
+      if (name === "getState") return { ...state, messages: {}, delta: true };
+      if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
       if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];

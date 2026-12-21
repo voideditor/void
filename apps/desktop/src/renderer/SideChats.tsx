@@ -4,6 +4,7 @@ import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { useKept } from "./kept";
+import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
 import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
@@ -119,7 +120,7 @@ export function KeptSideChats({ shell, actions, kept }: { shell: Shell; actions:
     <OpenAttachment.Provider value={actions.openAttachment}>
       <KeptChats {...kept}>
         {(id) => {
-          const chat = shell.state.threads.find((t) => t.id === id);
+          const chat = chatIn(shell.state, id);
           return chat && <SideChat chat={chat} state={shell.state} actions={actions} />;
         }}
       </KeptChats>

@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from "electron";
-import type { Api, AppState, Events, StateDelta, Thread } from "../shared/types";
+import type { Api, AppState, ChatMessages, Events, Holding, PageCall, StateDelta, ThreadInfo } from "../shared/types";
 
 /** How the main process answers each of the page's calls (shared/types.ts Api): the same, its promise optional. */
 export type Handlers = { [K in keyof Api]: (...args: Parameters<Api[K]>) => ReturnType<Api[K]> | Awaited<ReturnType<Api[K]>> };
@@ -20,21 +20,38 @@ export function stateAnswer(state: AppState): AppState {
 }
 const isState = (value: unknown): value is AppState => typeof value === "object" && value !== null && states.has(value);
 
+/** How a state's chats are sent (main/store.ts): each one's version, and the messages of those a page holds open. */
+export interface Chats {
+  versionOf: (thread: ThreadInfo) => number;
+  /** The chats the page holds open, as its latest call says: kept whole while it does. */
+  held: (holding: Holding) => void;
+  /** As `held`; and each read whole now, if it isn't kept so, to be sent. */
+  hold: (holding: Holding) => Promise<void>;
+  /** A chat's messages as kept whole, at its version now; null if it isn't. */
+  messagesNow: (id: string) => ChatMessages | null;
+  /** A chat's messages at once, read now if they aren't kept so. */
+  messagesAtOnce: (id: string) => ChatMessages | null;
+}
+
 /**
  * Each page's threads, as sent to it, by version, by page (a page makes its id as it loads, so a reload starts afresh).
  * Answers go out in the order they're made, so the page has what this says by the time it reads an answer that counts on it.
  */
 const pages = new Map<string, Map<string, number>>();
 
-function delta(state: AppState, page: string, versionOf: (thread: Thread) => number): StateDelta {
-  const sent = pages.get(page) ?? new Map<string, number>();
-  if (!pages.has(page)) {
+/**
+ * The state as the page has it: the threads it has, unchanged since, by their ids; and the messages of the chats it holds that
+ * changed since the version it has (they're whole: a chat's info is small, its messages are what's big).
+ */
+function delta(state: AppState, page: PageCall, chats: Chats): StateDelta {
+  const sent = pages.get(page.id) ?? new Map<string, number>();
+  if (!pages.has(page.id)) {
     // A page loaded again: the ones before it are gone.
     if (pages.size >= 4) pages.delete(pages.keys().next().value ?? "");
-    pages.set(page, sent);
+    pages.set(page.id, sent);
   }
   const threads = state.threads.map((t) => {
-    const version = versionOf(t);
+    const version = chats.versionOf(t);
     if (version > 0 && sent.get(t.id) === version) return t.id;
     sent.set(t.id, version);
     return t;
@@ -43,18 +60,45 @@ function delta(state: AppState, page: string, versionOf: (thread: Thread) => num
     const shown = new Set(state.threads.map((t) => t.id));
     for (const id of sent.keys()) if (!shown.has(id)) sent.delete(id);
   }
-  return { ...state, threads, delta: true };
+  const messages: Record<string, ChatMessages> = {};
+  for (const [id, has] of Object.entries(page.holding)) {
+    const now = chats.messagesNow(id);
+    if (now && now.version !== has) messages[id] = now;
+  }
+  return { ...state, threads, messages, delta: true };
 }
 
-/** Answers each call by its handler; a state in the answer as a delta of what the page has. */
-export function serve(handlers: Handlers, versionOf: (thread: Thread) => number): void {
+/** A call from no page of the app's (none sent with it): holding nothing. */
+const NO_PAGE: PageCall = { id: "", holding: {} };
+
+/** Answers each call by its handler; a state in the answer as a delta of what the page has, with the messages it holds. */
+export function serve(handlers: Handlers, chats: Chats): void {
+  // A chat's messages the page needs in the frame it's in (shown now, not read ahead: renderer/chatMessages.ts readChatNow).
+  // Always answered: the page waits for it.
+  ipcMain.on("readChatNow", (event, id: unknown) => {
+    try {
+      event.returnValue = typeof id === "string" ? chats.messagesAtOnce(id) : null;
+    } catch (err) {
+      console.error("couldn't read a chat:", err);
+      event.returnValue = null;
+    }
+  });
   for (const [method, handler] of Object.entries(handlers)) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the IPC boundary: the page calls by Api's types (renderer/api.ts)
     const answer = handler as (...args: unknown[]) => unknown;
-    ipcMain.handle(method, async (_event, args: unknown[], page: string) => {
+    ipcMain.handle(method, async (_event, args: unknown[], from: PageCall | undefined) => {
+      const page = from ?? NO_PAGE;
+      if (from) chats.held(from.holding);
       const result = await answer(...args);
-      if (isState(result)) return delta(result, page, versionOf);
-      if (typeof result === "object" && result !== null && "state" in result && isState(result.state)) return { ...result, state: delta(result.state, page, versionOf) };
+      // What it holds read whole before its delta's made: none awaited between the delta and its answer, which go out in turn.
+      if (isState(result)) {
+        if (from) await chats.hold(from.holding);
+        return delta(result, page, chats);
+      }
+      if (typeof result === "object" && result !== null && "state" in result && isState(result.state)) {
+        if (from) await chats.hold(from.holding);
+        return { ...result, state: delta(result.state, page, chats) };
+      }
       return result;
     });
   }

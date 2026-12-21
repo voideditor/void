@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { TaskStatus } from "../shared/kanban";
 import { fromApp, userCall } from "../shared/spec";
 import { fieldsOf, savedLog, specOf } from "../shared/specState";
-import type { Message, ProjectMemory, Thread } from "../shared/types";
+import type { Message, ProjectMemory, Thread, ThreadHead } from "../shared/types";
 import { store } from "./data";
 import { parseAs } from "./json";
 import { oneAtATime } from "./layout";
@@ -202,12 +202,20 @@ async function extract(thread: Thread, user: string, answer: Message): Promise<v
  * Only a whole task marked Done during this run, even if it finished before its first sync. The board reports Done
  * once the user has marked it and the task has no pending replies or asks. Repeated uploads are harmless.
  */
-export async function rememberCompletedTask(thread: Thread, status: TaskStatus, user: string): Promise<void> {
-  if (status !== "done" || thread.doneAt === undefined || thread.doneAt < startedAt) return;
-  if (process.argv.includes("--mock-ai") || !sharedRoot(thread, user) || !settled(thread)) return;
+/** A task marked Done during this run, not tried yet as it's marked now: its chat whole, read from its file only then. */
+async function doneNow(task: ThreadHead, status: TaskStatus): Promise<Thread | null> {
+  if (status !== "done" || task.doneAt === undefined || task.doneAt < startedAt || process.argv.includes("--mock-ai")) return null;
+  if (attempted.get(task.id)?.doneAt === task.doneAt) return null;
+  return store.whole(task.id, { keep: false });
+}
+
+export async function rememberCompletedTask(task: ThreadHead, status: TaskStatus, user: string): Promise<void> {
+  // Each sync round asks: its messages read only once it's done.
+  const thread = await doneNow(task, status);
+  if (!thread || !sharedRoot(thread, user) || !settled(thread)) return;
   const answer = outcome(thread);
   const previous = attempted.get(thread.id);
-  if (!answer || previous?.doneAt === thread.doneAt || previous?.answerId === answer.id) return;
+  if (!answer || thread.doneAt === undefined || previous?.doneAt === thread.doneAt || previous?.answerId === answer.id) return;
   attempted.set(thread.id, { doneAt: thread.doneAt, answerId: answer.id });
   if (skipAutomatic(thread)) return;
   await extractOne(() => extract(thread, user, answer)).catch(() => {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { nextRun, scheduleAt } from "../shared/schedule";
-import type { Recurring, Schedule, Thread } from "../shared/types";
+import type { Recurring, Schedule, ThreadHead } from "../shared/types";
 import { dataFile } from "./data";
 
 /**
@@ -60,7 +60,7 @@ export function setSchedule(id: string, schedule: Schedule): Promise<void> {
 }
 
 /** Tasks deleted: a recurring one's not made again (deleting it is the end of it, as of any task). */
-export async function stopRepeating(deleted: Thread[]): Promise<void> {
+export async function stopRepeating(deleted: ThreadHead[]): Promise<void> {
   for (const id of new Set(deleted.flatMap((t) => t.recurringId ?? []))) await remove(id);
 }
 

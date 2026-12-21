@@ -2,7 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, Thread, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
@@ -59,14 +59,20 @@ export function useAppState(): AppState | undefined {
 
 const isState = (data: unknown): data is AppState => typeof data === "object" && data !== null && "threads" in data;
 
-// Threads compared by reference (api.ts keeps an unchanged thread the same object), not through all their messages.
+/** The same record, by reference, entry by entry: the messages held, each the same object while it's unchanged (api.ts). */
+const sameEntries = <T>(a: Readonly<Record<string, T>> | undefined, b: Readonly<Record<string, T>> | undefined) =>
+  a === b || (!!a && !!b && Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([id, value]) => b[id] === value));
+
+// Threads and messages compared by reference (api.ts keeps an unchanged one the same object), never through all their messages.
 function shareState(old: unknown, next: unknown): unknown {
   if (!isState(old) || !isState(next)) return next;
-  const { threads: oldThreads, ...oldRest } = old;
-  const { threads, ...rest } = next;
+  const { threads: oldThreads, messages: oldMessages, ...oldRest } = old;
+  const { threads, messages, ...rest } = next;
   const sharedRest = replaceEqualDeep(oldRest, rest);
   const sharedThreads = threads.length === oldThreads.length && threads.every((t, i) => t === oldThreads[i]) ? oldThreads : threads;
-  return sharedRest === oldRest && sharedThreads === oldThreads ? old : { ...sharedRest, threads: sharedThreads };
+  const sharedMessages = sameEntries(messages, oldMessages) ? oldMessages : messages;
+  if (sharedRest === oldRest && sharedThreads === oldThreads && sharedMessages === oldMessages) return old;
+  return { ...sharedRest, threads: sharedThreads, ...(sharedMessages && { messages: sharedMessages }) };
 }
 
 export function useAiSettings(): AiSettings | undefined {
@@ -345,7 +351,7 @@ export const useUpdateState = () => updateState;
 /** A change shown at once (`optimistic`), then saved; failed, it says so. */
 export const save = (request: () => Promise<AppState>, optimistic?: (state: AppState) => AppState) => void updateState(request, optimistic).catch(report);
 
-export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: Thread) => Thread) =>
+export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
 
 /**
@@ -354,7 +360,7 @@ export const editThread = (id: string, request: () => Promise<AppState>, change:
  */
 export function changeSettings(id: string, change: SettingsChange): void {
   const ai = queryClient.getQueryData(aiSettingsKey);
-  const shown = (t: Thread): Thread => {
+  const shown = (t: ThreadInfo): ThreadInfo => {
     try {
       return ai ? withSettings(t, changedSettings(t, ai, change)) : t;
     } catch {
@@ -365,7 +371,7 @@ export function changeSettings(id: string, change: SettingsChange): void {
   editThread(id, request, shown);
 }
 
-const unseen = ({ seenAt: _, ...thread }: Thread): Thread => thread;
+const unseen = ({ seenAt: _, ...thread }: ThreadInfo): ThreadInfo => thread;
 
 /** Mark as unread: the task's chats (`ids`) as if never shown, its blue dot back at once, then saved. */
 export const markUnread = (ids: readonly string[]) => save(() => api.setUnseen([...ids]), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? unseen(t) : t)) }));

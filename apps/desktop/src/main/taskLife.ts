@@ -1,4 +1,4 @@
-import { isAside, type Thread, type Worktree } from "../shared/types";
+import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { exec } from "./children";
 import { store } from "./data";
 import { git, renameBranch } from "./git";
@@ -59,7 +59,7 @@ export async function turnEnded(threadId: string, replying: readonly string[]): 
 }
 
 /** Its task's chats: in its worktree or its branches' (a repository's), else linked to its own chat. */
-async function taskChats(thread: Thread): Promise<Thread[]> {
+async function taskChats(thread: ThreadHead): Promise<ThreadInfo[]> {
   const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
   if (thread.worktreePath === null) {
     const root = thread.taskId ?? thread.id;

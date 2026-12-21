@@ -186,6 +186,26 @@ const launch = async () => {
     "a session's row, as Claude's and ChatGPT's chats: its title where its project's name starts, nothing before it; its status at its right end, the ⋯ in its place while it's pointed at",
     { atRest, pointed },
   );
+  // The session shown: its row's ⋯ in its status's place, the pointer away or not (the user's call, Dec 20: "if row is
+  // selected in sidebar it should show ... not the status").
+  const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
+  await shownRow.locator(".row-main").click();
+  await page.mouse.move(700, 400);
+  const endLook = () => shownRow.evaluate((row) => ({
+    selected: row.classList.contains("selected"),
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
+  }));
+  const shownEnd = await until(async () => {
+    const got = await endLook();
+    return got.selected && got.status === "hidden" && got.more === "visible" ? got : null;
+  }, 3000);
+  check(!!shownEnd, "the session shown: its row's ⋯ in its status's place, the pointer away", shownEnd ?? (await endLook()));
+  // Back to its board, no session shown, as the checks after this have it.
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban").waitFor();
+  await until(async () => ((await shownRow.getAttribute("class"))?.includes("selected") ? null : true), 3000);
+  await page.mouse.move(700, 400);
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
   check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order", second);

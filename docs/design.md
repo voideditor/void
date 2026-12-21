@@ -1175,7 +1175,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session offers View in project board (V: its word's first letter, the user's call, Dec 20), Open session (O), Open pull
   request when available and Copy session title (C);
   the board offers the same but View in project board. Clicked, its task's page; double-clicked, a local session's name in
-  place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, the project's row then
+  place to type over, as Rename (Enter keeps it). Ten at a time, See more (in --muted, where a title starts) for ten more. The task shown is marked (--selected) in its project's list while that's open, its ⋯ in its status's place, pointed at or
+  not (the user's call, Dec 20: "if row is selected in sidebar it should show ... not the status"), the project's row then
   not (it is while it's closed, and while the task shown isn't listed: one not In progress, or archived), and the list goes as far as it and is scrolled to show it, as it's shown from anywhere.
   Opening a session from a board or sending a message expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.

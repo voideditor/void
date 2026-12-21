@@ -439,7 +439,8 @@ async function exercise(cloud) {
   await capture(host, "incoming");
   await taskRow.click();
   await host.locator(".main-tab " + dot).waitFor();
-  await host.locator(".sidebar .row-mark " + dot).waitFor();
+  // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
+  await host.locator(".sidebar .row-mark " + dot).waitFor({ state: "attached" });
   await review(first, "Accept");
   await delivered(first, task);
   const avatar = viewer.locator('.remote-task .messages:visible .message-sender[aria-label="Priya Shah"]').first();

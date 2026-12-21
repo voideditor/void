@@ -486,11 +486,14 @@ svg {
   visibility: hidden;
 }
 
-/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at). */
+/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at); a sidebar session's ⋯ while it's
+   the one shown too, in its status's place (the user's call, Dec 20: "if row is selected in sidebar it should show ... not the
+   status"). */
 .row:hover .row-keys,
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
+.row.selected > .row-end > .row-buttons,
 :is(.task-row, .bot-row):hover .row-buttons,
 :is(.task-row, .bot-row)[data-state="open"] .row-buttons,
 :is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
@@ -539,7 +542,8 @@ svg {
  * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
  * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`, RowState: its dot alone while In progress,
  * else its group's icon, 14, Backlog's, Todo's and Repeats' with its dot over it) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
- * row's pointed at or its menu's open; a teammate's row, with no ⋯, keeps its status.
+ * row's pointed at, its menu's open or it's the session shown (the user's call, Dec 20); a teammate's row, with no ⋯, keeps its
+ * status.
  */
 .row-mark {
   display: inline-grid;
@@ -566,7 +570,7 @@ svg {
   margin-right: 0;
 }
 
-.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+.row:is(:hover, .selected, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
   visibility: hidden;
 }
 

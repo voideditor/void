@@ -448,7 +448,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Delete “Loose ends”?" &&
-      (await alert.locator(".alert-description").textContent()) === "Deletes the chat. Can’t be undone.",
+      (await alert.locator(".alert-description").textContent()) === "You're about to delete its chat. This can't be undone.",
     "D asks to delete it, by its title; with no branch, it names just its chat",
     await alert.textContent(),
   );

@@ -242,6 +242,8 @@ function createWindow(): BrowserWindow {
     show: false,
     // A click while another app's in front acts at once, rather than only bringing the window forward.
     acceptFirstMouse: true,
+    // The checks' window (hidden) as large as they make it, whatever the screen: a CI Mac's is smaller than the sizes they set.
+    enableLargerThanScreen: hidden,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },

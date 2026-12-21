@@ -63,7 +63,10 @@ jobs:
       # A runner just started is busy its first minutes with Spotlight indexing its disk (speed.yml), much of a share's run:
       # off before the checkout and install, so there's less of it for the checks' frames to share the Mac with.
       - name: Quiet
-        run: sudo mdutil -a -i off > /dev/null || true
+        # And the runner's screen, for checks that measure what's drawn: its size and scale.
+        run: |
+          sudo mdutil -a -i off > /dev/null || true
+          system_profiler SPDisplaysDataType | grep -E "Resolution|Retina|UI Looks like|Main Display" || true
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

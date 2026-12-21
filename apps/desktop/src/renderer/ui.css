@@ -836,9 +836,12 @@
 /*
  * Under its button, the row's own icon or dot never takes the pointer: faded (under 1), it's drawn over the button, unseen,
  * and took its clicks (the session opened, not its picker) and its hover (the icon flickering) (the user's call, Dec 19:
- * "the hitbox for clicking the status icon seems totally broken eg todo etc").
+ * "the hitbox for clicking the status icon seems totally broken eg todo etc"). With no button (a teammate's row, a bot's), the
+ * row under it is what's pointed at all the same. Not as a :has() with any element after it (`:has(> .task-status) > *`):
+ * Chromium keeps one list of what a :has() change restyles, and with any element on it, each child the body gained or lost
+ * (Settings, a menu, a tooltip) restyled the whole page, 14,000 elements beside a long chat, 30 ms or more each time.
  */
-.task-state:has(> .task-status) > :not(.task-status) {
+.task-state > :not(.task-status) {
   pointer-events: none;
 }
 

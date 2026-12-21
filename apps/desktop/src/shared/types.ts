@@ -461,11 +461,18 @@ export interface Recurring extends Schedule {
 /**
  * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
- * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats); a reviewer, a task's
- * reviewer agent from while tasks had those (its project's PR reviewers are its reviewers now), kept as it was but never
- * shown (isHiddenChat).
+ * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
+ * Settings' Closed chats, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its
+ * project's PR reviewers are its reviewers now), kept as it was but never shown (isHiddenChat).
  */
 export type Role = "agent" | "reviewer" | "side" | "background";
+
+/**
+ * A background agent closed on its own (its parent's kill_agent), its parent open: Settings' Closed chats lists it with the
+ * chats closed, to restore (its card back in its parent's Background tab) or delete. One closed with its parent (its task
+ * archived) isn't listed: it comes back with its parent.
+ */
+export type ClosedBackgroundAgent = Pick<Thread, "id" | "title" | "projectId" | "worktreeLabel"> & { archivedAt: number };
 
 /** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
 export type StopBy = "you" | "parent" | "quit";
@@ -541,6 +548,8 @@ export interface AppState {
   projects: Project[];
   /** Oldest first. */
   threads: Thread[];
+  /** The team shown's background agents closed on their own, never among `threads` (Settings' Closed chats lists them). */
+  closedBackgroundAgents: ClosedBackgroundAgent[];
   /**
    * Other agents' chats, by "agent:id", opened (true) or closed (false) as tabs. The rest are
    * tabs while they're among their worktree's few most recent.
@@ -574,10 +583,7 @@ export interface AppState {
 }
 
 /** The state as sent to a page: the threads it has, unchanged since, by their ids; the rest whole (main/ipc.ts). */
-export interface StateDelta extends Omit<AppState, "threads"> {
-  threads: (Thread | string)[];
-  delta: true;
-}
+export interface StateDelta extends Omit<AppState, "threads"> { threads: (Thread | string)[]; delta: true }
 
 /** A coding agent whose chats the app finds on disk: Claude Code, Codex, OpenCode, Cursor, or Copilot in VS Code. */
 export type AgentKind = "claude" | "codex" | "opencode" | "cursor" | "copilot";

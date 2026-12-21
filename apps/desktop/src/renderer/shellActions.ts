@@ -247,7 +247,8 @@ function taskActions(s: Shell) {
     },
     /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
     remove: (threadId: string, name?: string) => {
-      const gone = s.state.threads.find((t) => t.id === threadId);
+      // A chat, or a background agent closed on its own (Settings' Closed chats has those too).
+      const gone = s.state.threads.find((t) => t.id === threadId) ?? s.state.closedBackgroundAgents.find((t) => t.id === threadId);
       if (!gone) return;
       void (async () => {
         if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes the chat. Can’t be undone.", action: "Delete", danger: true }))) return;

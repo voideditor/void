@@ -241,7 +241,8 @@ function SettingsExit({ unsaved }: { unsaved: boolean }) {
 
 /** Every section, in order. */
 function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactNode): Section[] {
-  const archived = state.threads.filter((t) => t.archivedAt).sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
+  // The chats closed, and the background agents closed on their own (their parent's kill_agent), never among the chats.
+  const archived = [...state.threads.filter((t) => t.archivedAt), ...state.closedBackgroundAgents].sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0));
   const worktrees = state.projects.flatMap((project) => project.archived.map((worktree) => ({ project, worktree })));
   // Where they're from, when they're from more than one project.
   const chatsApart = new Set(archived.map((t) => t.projectId)).size > 1;

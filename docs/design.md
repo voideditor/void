@@ -1587,7 +1587,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   status, results, links, previews and branches. `message_agent` reaches anyone else there by tab (Main, Agent 1…),
   unique title or id. One delivery rule in every direction: steer a running agent, otherwise start a turn, but never undo
   the user's Stop. A direct message is not user authorization. Only the direct parent can use `interrupt_agent` (stop
-  the current turn; a message can resume it) or `kill_agent` (stop and archive the subtree, preserving the branch).
+  the current turn; a message can resume it) or `kill_agent` (stop and archive the subtree, preserving the branch; in
+  Settings › Closed chats then, a background agent too, `AppState.closedBackgroundAgents`, its Restore its card back; not
+  one closed with its parent, which comes back with it).
   A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.

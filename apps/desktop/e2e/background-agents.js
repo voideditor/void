@@ -4,8 +4,9 @@
 // with one final answer. Two started at once report together, one turn for both. One waited for (wait) reports
 // as that call's result, nothing after. message_agent asks one more (its conversation goes on), and reaches a busy one at its
 // next tool call; interrupt_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
-// kill_agent archives it, off its card; message_agent also reaches its parent; list_agents lists its
-// whole family. One that failed says so. A task's agent with one at work isn't done: its report comes once that one's has.
+// kill_agent archives it, off its card, into Settings' Closed chats (not one closed with its parent); message_agent also
+// reaches its parent; list_agents lists its whole family. One that failed says so. A task's agent with one at work isn't
+// done: its report comes once that one's has.
 // Usage: node e2e/background-agents.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -224,6 +225,41 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(helping === 1 && early === 0, "its turn over with its background agent at work: no report yet", { helping, early });
   check(same(kinds(mine), ["message", "reply", "report", "reply"]) && firstLine(mine[2]) === "[agent report] Background agent Branch helper finished", "its background agent's report starts its next turn", kinds(mine));
   check(firstLine(reports().at(-1)) === "[agent report] Branch one finished" && reports().at(-1).createdAt >= mine[3].createdAt, "only then its own report to the Main agent", reports().at(-1).text.slice(0, 300));
+
+  // ---- one killed is in Settings' Closed chats (still never among the state's chats): Restore, its card's back; killed again,
+  // Delete deletes it. One closed with its parent (its task archived) isn't listed apart: it comes back with its parent.
+  const settings = page.locator(".page.settings");
+  const closedRows = () => settings.locator('[data-section="archived"] .archived li:not(.empty)').evaluateAll((lis) => lis.map((li) => [li.querySelector(".label").textContent, li.querySelector(".where")?.textContent ?? null]));
+  const closedChats = async () => {
+    await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
+    await settings.locator(".settings-nav-item", { hasText: /^Closed chats$/ }).click();
+  };
+  const leaveSettings = async () => {
+    await page.keyboard.press("Escape");
+    await settings.waitFor({ state: "detached" });
+  };
+  await closedChats();
+  check(same(await closedRows(), [["Doomed", "work"]]) && !(await state()).threads.some((t) => t.id === doomed), "killed, it's in Settings' Closed chats, with its worktree, and still not among the state's chats", await closedRows());
+  await page.click('button[aria-label="Restore Doomed"]');
+  await until(async () => (await cards(M))["Doomed"] && (await closedRows()).length === 0, "its card back, and it off Closed chats");
+  check(!saved(doomed).archivedAt, "restored from there: its card's back in its parent's Background tab, and it's off Closed chats");
+  await leaveSettings();
+  r = await ask(tool("kill_agent", { agent: "Doomed" }), "kill_agent");
+  await closedChats();
+  await page.click('button[aria-label="Delete Doomed"]');
+  const asked = page.getByRole("alertdialog");
+  const title = await asked.locator(".alert-title").textContent();
+  await asked.getByRole("button", { name: "Delete", exact: true }).click();
+  await until(async () => !saved(doomed) && (await closedRows()).length === 0, "it deleted");
+  check(title === "Delete “Doomed”?" && same(r.out?.killed, ["Doomed"]), "killed again, its Delete there asks first, then deletes it", { title, out: r.out });
+  await leaveSettings();
+  await page.evaluate((id) => window.api.archiveThread(id, true), M);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
+  await closedChats();
+  await until(async () => (await closedRows()).some(([label]) => label === saved(M).title), "the task closed");
+  const labels = (await closedRows()).map(([label]) => label).sort();
+  check(same(labels, [saved(M).title, "Branch one"].sort()), "its task archived: the task and its agent listed, not the background agents closed with them", labels);
+  await leaveSettings();
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

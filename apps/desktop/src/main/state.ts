@@ -1,7 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import { isHiddenChat, NO_PROJECT, type AppState, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
+import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Thread, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork, owing } from "./agent/agents";
 import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo, specSent } from "./ai";
@@ -31,6 +31,15 @@ function withBackground(commands: Record<string, WorkItem[]>, agents: Record<str
   const work = { ...commands };
   for (const [chat, items] of Object.entries(agents)) work[chat] = [...(work[chat] ?? []), ...items];
   return work;
+}
+
+/** The background agents closed on their own among `threads` (ClosedBackgroundAgent), those `shown` alone: not one closed with its parent. */
+function closedAlone(threads: Thread[], shown: (thread: Thread) => boolean): ClosedBackgroundAgent[] {
+  const closed = new Set(threads.flatMap((t) => (t.archivedAt ? [t.id] : [])));
+  return threads.flatMap((t) => {
+    if (t.role !== "background" || !t.archivedAt || (t.parentId && closed.has(t.parentId)) || !shown(t)) return [];
+    return [{ id: t.id, title: t.title, projectId: t.projectId, worktreeLabel: t.worktreeLabel, archivedAt: t.archivedAt }];
+  });
 }
 
 /**
@@ -143,14 +152,15 @@ export function loadState(): Promise<AppState> {
     layout.projects = inPlaces(placed.filter((id) => known.has(id)), ordered.order);
     const own = await ownWorktrees();
     // A PR review's chat shows only on its run's page (Background, a bot's Runs); a background agent's, on its card's page (its
-    // parent's Background tab); a reviewer agent's from before, nowhere.
+    // parent's Background tab), and closed on its own, in Settings' Closed chats (closedAlone); a reviewer agent's from before,
+    // nowhere.
     const cutoffs = new Map(listed.map((l) => [l.project.id, l.deletedBefore]));
-    const threads = allThreads.filter((t) => {
-      if (isHiddenChat(t) || t.role === "background") return false;
+    const inView = (t: Thread) => {
       if (t.projectId === null) return true;
       const before = t.teamId === team ? cutoffs.get(t.projectId) : undefined;
       return shown.has(t.projectId) && (before === undefined || t.createdAt > before);
-    }).sort((a, b) => a.createdAt - b.createdAt);
+    };
+    const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
     const [recurrings, reviewers, runs, background, localAccount] = await Promise.all([
@@ -162,6 +172,8 @@ export function loadState(): Promise<AppState> {
     return stateAnswer({
       projects,
       threads: store.restoreAgentModes(threads, new Set(projects.filter((p) => p.git).map((p) => p.id)), layout.branches),
+      // The team shown's alone, as the page has its chats (renderer/queries.ts ofTeam).
+      closedBackgroundAgents: closedAlone(allThreads, (t) => inView(t) && (t.teamId ?? null) === team),
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
       replyingSince: replyStarts(),

@@ -34,8 +34,8 @@ export interface Editing {
 export const EditingContext = createContext<Editing | null>(null);
 
 interface UserBubbleProps {
-  /** Its message's, as saved. */
-  id: string;
+  /** Its saved message ID. Answers stored on a tool call have no message to edit. */
+  id?: string;
   title: string | null;
   sender?: string | undefined;
   text: string;
@@ -51,9 +51,9 @@ interface UserBubbleProps {
 /** The user's message (MessageText), its files atop it in its bubble, Copy under it; where it can be edited (Editing), as EditableBubble. */
 export function UserBubble({ id, title, text, files = [], row = "message-row", before, sender, hideCopy }: UserBubbleProps) {
   const editing = useContext(EditingContext);
-  if (editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
+  if (id && editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
-    <div className={row}>
+    <div className={row} data-message={id}>
       {before}
       <MessageText title={title} text={text} files={files} sender={sender} />
       {!hideCopy && <MessageCopy title={title} text={text} />}
@@ -68,9 +68,9 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 
 /**
  * Hover shows Copy and Edit below the bubble at its right.
- * Edit opens the bubble in place with its files and the action and Cancel underneath. Undo edit follows a saved edit.
+ * Edit opens the bubble in place with its files and controls inside. Undo edit follows a saved edit.
  */
-function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; files: FileUIPart[]; row: string }) {
+function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; id: string; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [draftFiles, setDraftFiles] = useState<FileUIPart[]>([]);
   const [busy, setBusy] = useState(false);
@@ -108,7 +108,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   };
   return (
     // `editing` while it's its edit box: what's after it is dimmed (styles.css).
-    <div className={clsx("user-message", draft !== null && "editing")}>
+    <div className={clsx("user-message", draft !== null && "editing")} data-message={id}>
       <div ref={held} className={row} style={draft === null ? undefined : { "--bubble-width": `${width}px` }}>
         {draft === null && (
           <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={edit}>
@@ -117,11 +117,17 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
         )}
         {before}
         {draft === null ? (
-          <MessageText title={title} text={shown} files={shownFiles} />
+          <>
+            <MessageText title={title} text={shown} files={shownFiles} />
+            <MessageCopy title={title} text={shown} />
+          </>
         ) : (
-          <EditBox value={draft} title={title} busy={busy} files={editing.files ? draftFiles : null} onFiles={setDraftFiles} onChange={setDraft} onCancel={() => setDraft(null)} onSend={send} />
+          <EditBox
+            value={draft} title={title} busy={busy} action={editing.action} ready={ready}
+            files={editing.files ? draftFiles : null} onFiles={setDraftFiles}
+            onChange={setDraft} onCancel={() => setDraft(null)} onSend={send}
+          />
         )}
-        {draft === null ? <MessageCopy title={title} text={shown} /> : <EditButtons action={editing.action} ready={ready} onCancel={() => setDraft(null)} onSend={send} />}
       </div>
       {draft === null && editing.undoable === id && (
         <button type="button" className="link undo-edit" onClick={undo}>
@@ -137,27 +143,12 @@ function sendable(draft: string | null, files: FileUIPart[], busy: boolean): dra
   return draft !== null && !busy && (draft.trim() !== "" || files.length > 0);
 }
 
-/**
- * In its row under the edit box, at its left, small (as its pencil and Copy are, so nothing under it moves): its action
- * (primary), off till it can be sent, then Cancel, the main one first.
- */
-function EditButtons({ action, ready, onCancel, onSend }: { action: string; ready: boolean; onCancel: () => void; onSend: () => void }) {
-  return (
-    <div className="message-edit-buttons">
-      <button type="button" className="button primary small" disabled={!ready} onClick={onSend}>
-        {action}
-      </button>
-      <button type="button" className="button small" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
-  );
-}
-
 interface EditBoxProps {
   value: string;
   title: string | null;
   busy: boolean;
+  action: string;
+  ready: boolean;
   /** Its files, where they can be changed: atop it, each with its ×; files dropped on the window while it's the box they're for, added. */
   files: FileUIPart[] | null;
   onFiles: Dispatch<SetStateAction<FileUIPart[]>>;
@@ -169,7 +160,7 @@ interface EditBoxProps {
 /**
  * The message as its edit box, with its files atop it. The field grows with its words, focused at their end.
  */
-function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSend }: EditBoxProps) {
+function EditBox({ value, title, busy, action, ready, files, onFiles, onChange, onCancel, onSend }: EditBoxProps) {
   const field = useRef<HTMLTextAreaElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const take = files && ((added: FileUIPart[]) => onFiles((current) => [...current, ...added]));
@@ -202,6 +193,14 @@ function EditBox({ value, title, busy, files, onFiles, onChange, onCancel, onSen
           onSend();
         }}
       />
+      <div className="message-edit-buttons">
+        <button type="button" className="button small" onClick={onCancel}>
+          Cancel
+        </button>
+        <button type="button" className="button primary small" disabled={!ready} onClick={onSend}>
+          {action}
+        </button>
+      </div>
     </div>
   );
 }

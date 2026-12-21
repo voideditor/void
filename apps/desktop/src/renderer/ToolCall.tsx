@@ -1,16 +1,19 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, Lightbulb, ListTodo, LoaderCircle } from "lucide-react";
 import { Bot, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
+import { createContext, use, useContext, useState, type CSSProperties, type ReactElement } from "react";
+import { reportBody, reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
+import { AgentReport, chevron, Fold } from "./AppLines";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
+import { useHeld, WordsIn, type Held } from "./ui/WordsIn";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
@@ -24,8 +27,7 @@ const str = (value: unknown) => (isString(value) ? value : "");
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
 // Keep bookkeeping in the log for the spec and board. A tell_user call shows only its message.
-const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "user_git_preferences", "user_git_permissions", "tell_user"]);
-export const showsToolCall = (part: Part) => !QUIET_TOOLS.has(getToolName(part));
+const QUIET_TOOLS = new Set(["item_status", "list_items", "set_task_status", "tell_user"]);
 
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
 const pick = (i: Input, keys: string) => str(keys.split(" ").map((key) => i[key]).find((value) => value !== undefined && value !== null));
@@ -34,6 +36,8 @@ const clip = (text: string, max = 40) => {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 };
 const short = (text: string) => clip(text, 30);
+/** Never use a routing id as a display name, even before a call resolves or after a chat is deleted. */
+export const agentLabel = (name: string) => !name || /^[\da-f]{8}-[\da-f-]*$/i.test(name) ? "agent" : name;
 const baseName = (path: string) => path.replace(/\/+$/, "").split("/").at(-1) || path;
 const site = (url: string) => URL.parse(url)?.host.replace(/^www\./, "") || clip(url);
 
@@ -87,9 +91,11 @@ const waitedFor = (i: Input) => {
   return isString(i.gone) ? `"${clip(i.gone)}" to go` : `${typeof i.seconds === "number" ? i.seconds : 1} s`;
 };
 const filesOf = (i: Input) => (Array.isArray(i.files) ? i.files.map(str) : []);
-const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord).map((t) => ({ content: str(t.content), status: str(t.status) }));
+const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord)
+  .map((t) => ({ content: str(t.content), status: str(t.status) })).filter((t) => t.content.trim());
 const plan: Describe = (i) => {
   const todos = todosOf(i);
+  if (!todos.length) return step(ListTodo, "Update", "the plan");
   return named(ListTodo, `Plan · ${todos.filter((t) => t.status === "completed").length} of ${todos.length} done`);
 };
 const questions: Describe = (i) => {
@@ -128,6 +134,7 @@ const TOOLS: [string, Describe][] = [
   ["bash", (i) => (i.run_in_background ? step(SquareTerminal, "Run", "command", command(i)) : run("Run")(i))],
   ["Bash exec_command shell shell_command run_terminal_cmd run_terminal_command_v2", run("Run")],
   ["read_file Read read read_file_v2", read],
+  ["read_attachment", (i) => i.id ? step(FileText, "Read", "attachment") : step(FileText, "List", "attachments")],
   ["write_file Write write", write],
   ["edit_file Edit MultiEdit edit edit_file_v2 search_replace", edit],
   ["str_replace_based_edit_tool", (i) => (new Map([["view", read], ["create", write]]).get(str(i.command)) ?? edit)(i)],
@@ -142,6 +149,10 @@ const TOOLS: [string, Describe][] = [
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
   ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Bot, `Background agent: ${pick(i, "title description task_name")}`)],
+  ["background_agent_report", (i) => {
+    const { name, ended } = reportedAs(str(i.title));
+    return named(Bot, `${clip(name, 60 - ended.length - 1)} ${ended}`);
+  }],
   // An earlier version's follow-up to a background agent (message_agent's now).
   ["message_background_agent", (i) => step(Bot, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
@@ -178,6 +189,7 @@ const TOOLS: [string, Describe][] = [
   ["list_chats", chatsListed],
   ["list_memories", () => step(BookOpen, "List", "project memories")],
   ["read_memory", () => step(BookOpen, "Read", "a project memory")],
+  ["read_skill", (i) => step(BookOpen, "Read", clip(`the ${str(i.name)} skill`, 60), `the project's ${str(i.name)} skill`)],
   ["read_chat", () => step(MessagesSquare, "Read", "a chat")],
   ["search_chats", (i) => step(MessagesSquare, "Search", clip(`${whose(i)}chats`, 60), `for "${str(i.query)}" in ${whose(i)}chats`)],
   // An earlier version's team tools: list_chats, search_chats and read_chat read the team's chats now.
@@ -188,21 +200,16 @@ const TOOLS: [string, Describe][] = [
   ["list_reviewers", () => step(Search, "Check", "on the review bots")],
   ["set_reviewer_instructions", (i) => named(FilePen, `Saved instructions for ${str(i.reviewer)}`)],
   ["run_reviewers", (i) => step(BotIcon, "Run", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? clip(listed(i.reviewers)) : "the review bots", Array.isArray(i.reviewers) && i.reviewers.length > 0 ? listed(i.reviewers) : "the review bots")],
-  // Proposals that ask the user before shipping the task's work; where it was on the board, in older chats (set_task_status,
-  // gone since Dec 18: only the user moves a task).
-  ["propose_push", () => named(ArrowUp, "Proposed a push")],
-  ["propose_create_pr", (i) => named(GitPullRequestArrow, `Proposed a PR: ${str(i.title)}`)],
-  ["propose_merge_pr", () => named(GitMerge, "Proposed a merge")],
   // A reviewer's verdict, with its magnifier (as its runs have it).
   ["finish_review", (i) => (str(i.verdict) === "pass" ? named(SearchCheck, `Passed: ${str(i.summary)}`) : named(SearchX, `Failed: ${str(i.summary)}`))],
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
-  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => pick(i, "agent branch"), clip)],
-  ["stop_agent", on(X, "Stop", field("agent"), clip)],
-  ["kill_agent", on(X, "Close", field("agent"), clip)],
+  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "agent branch")), clip)],
+  ["interrupt_agent stop_agent", on(X, "Stop", (i) => agentLabel(str(i.agent)), clip)],
+  ["kill_agent", on(X, "Close", (i) => agentLabel(str(i.agent)), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
-  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message)}`)],
+  ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message ?? i.needed)}`)],
   ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
   ["update_plan", () => step(ListTodo, "Update", "the plan")],
 ];
@@ -212,10 +219,13 @@ const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map(
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approvedCommand?: string): [LucideIcon, string] {
+export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
   const name = getToolName(part);
-  const input = inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(approvedCommand ? { ...input, command: approvedCommand } : input) ?? named(Blocks, part.title || name);
+  // Approvals show the command the runner will receive, including any co-author trailer.
+  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
+    ? { ...inputOf(part), command: approval.summary }
+    : inputOf(part);
+  const { icon, verb, what, full } = tools.get(name)?.(input) ?? named(Blocks, part.title || name);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -228,8 +238,13 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 
 /** A checklist an agent keeps; one it got wrong shows as a failed call instead. */
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
+export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
 
-const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
+export function showsToolCall(part: Part): boolean {
+  // Don't show a partial checklist, even inline: the agent may still fail to write it.
+  if (isTodo(part)) return part.state === "output-available" && todosOf(inputOf(part)).length > 0;
+  return !QUIET_TOOLS.has(getToolName(part));
+}
 
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
@@ -237,30 +252,40 @@ const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wai
 const needsInput = (part: Part, requests: readonly UserRequest[]) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));
 
+/** How long a run's line keeps its words, at least, before it says the next (the user's call, Dec 20: "every 1000ms"). */
+const LINE_HOLD = 1000;
+/** How long its words take to crossfade to the next, and its width to glide (slower than a name's: "too fast" at 200). */
+const LINE_FADE = 400;
+
+/** What a run's line shows (docs/design.md, Tool activity): its icon, as CallIcon draws it, and its words. */
+type Line = { icon: LucideIcon; words: string; busy: boolean; waiting: boolean; failed: boolean };
+
 /**
- * Tool calls in a row, as one quiet line, "Ran tools" (a single call, its own); opened, a line each. One waiting for the user
- * keeps its line in the reply. Its question or approval appears separately (Asks).
+ * Tool calls in a row, as one quiet line (a single call, its own); opened, a line each. While its batch goes on (`live`, the
+ * going reply's last run), the line says what the call running does, or Thinking between them; once it's done, Ran tools.
+ * Its words change at most every LINE_HOLD, each crossfading over the last in LINE_FADE. One waiting for the user keeps
+ * its line in the reply. Its question or approval appears separately (Asks).
  */
-export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
+export function ToolGroup({ calls, opened = false, live = false }: { calls: Part[]; opened?: boolean | undefined; live?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);
-  const busy = calls.some(running);
+  // A single call's line may be a background agent's or command's (lineOf).
+  const links = calls.length === 1 ? use(WorkLinks) : null;
   // Only live calls subscribe. Old replies stay untouched as new requests arrive.
-  const requests = busy ? use(PendingRequests) : [];
+  const requests = calls.some(running) ? use(PendingRequests) : [];
   const gallery: FileUIPart[] = [];
   const rows = calls.map((part) => {
     const start = gallery.length;
     if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
     return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start } };
   });
+  // Held while its batch goes on; once it's done (or it's no live reply's), at once.
+  const line = useHeld(lineOf(rows, links, live), LINE_HOLD, live);
   const first = rows.at(0);
-  if (calls.length <= 1) return first && <ToolCall {...first} />;
-  const waiting = rows.some((row) => row.waiting);
-  const [Icon, title] = groupStatus(busy, waiting);
+  if (calls.length <= 1) return first && <ToolCall {...first} line={line} />;
   return (
     <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-images")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
-        <Icon size={13} className={clsx(waiting ? "tool-waiting" : busy && "spin")} />
-        <span className="tool-group-title">{title}</span>
+        <HeldLine line={line} className="tool-group-title" />
         {chevron}
       </Collapsible.Trigger>
       <ToolImages gallery={gallery} start={0} count={gallery.length} />
@@ -270,16 +295,65 @@ export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: b
   );
 }
 
-function groupStatus(busy: boolean, waiting: boolean): [LucideIcon, string] {
-  if (waiting) return [MessageCircleQuestion, "Waiting for you"];
-  return busy ? [LoaderCircle, "Running tools"] : [Wrench, "Ran tools"];
+/**
+ * What a run's line says now (the user's call, Dec 20: "just show tool running... and thinking messages"). A single call
+ * drawing its own line (a background agent's or command's, a report, a plan), or waiting for the user: its own words. More
+ * waiting, so. Else the latest working, as it goes (one whose input's all in, if any is); with none, while its batch goes on
+ * (`live`: the going reply's last run), Thinking; once it's done, a single call's own line, more Ran tools.
+ */
+function lineOf(rows: CallRow[], links: WorkLinksValue | null, live: boolean): Line {
+  const [only] = rows;
+  const single = only && rows.length === 1 ? only : undefined;
+  const work = single && links?.itemOf(single.part.toolCallId);
+  if (single && drawsOwn(single, work)) return callLine(single, work);
+  if (rows.some((row) => row.waiting)) return { icon: MessageCircleQuestion, words: "Waiting for you", busy: false, waiting: true, failed: false };
+  const latest = [...rows].reverse();
+  const working = latest.find((row) => row.part.state === "input-available") ?? latest.find((row) => running(row.part));
+  // Each with its own icon, never a spinner (the user's call, Dec 20: "just show the icon of the thing").
+  const [icon, words]: [LucideIcon, string] = working ? describeCall(working.part) : [Lightbulb, "Thinking"];
+  if (working || live) return { icon, words, busy: false, waiting: false, failed: false };
+  return single ? callLine(single) : { icon: Wrench, words: "Ran tools", busy: false, waiting: false, failed: false };
 }
+
+/** A single call drawing its own line (ToolCall: a background agent's or command's, a report, a plan), or waiting for the user. */
+const drawsOwn = (row: CallRow, work?: WorkItem) => !!(work || row.waiting || reportOf(row.part) || isTodo(row.part));
+
+/**
+ * A call's own line. A background agent's or command's, or a report, draws its own (ToolCall): only their words count, for
+ * the run's line to crossfade from as a second call joins.
+ */
+function callLine({ part, waiting }: CallRow, work?: WorkItem): Line {
+  const [icon, words] = describeCall(part, waiting ? "waiting" : "short");
+  const said = work ? workTitle(part, work) : reportOf(part)?.title ?? words;
+  return { icon, words: said, busy: running(part) && !waiting, waiting, failed: failedCall(part) };
+}
+
+/** A line as useHeld holds it: its icon, and its words, crossfading as they change. */
+function HeldLine({ line: { now, before: was, at, faded }, className }: { line: Held<Line>; className: string }) {
+  return [
+    <LineIcon key={`icon-${at}`} now={now} was={was?.icon === now.icon ? null : was} at={at} />,
+    <WordsIn key={`words-${at}`} words={now.words} before={was && was.words !== now.words ? was.words : null} at={at} fade={LINE_FADE} className={className} onFaded={faded} />,
+  ];
+}
+
+/** A held line's icon: where it changed, the old fading out over the new as their words do (WordsIn). */
+function LineIcon({ now, was, at }: { now: Line; was: Line | null; at: number }) {
+  const [time] = useState<CSSProperties>(() => ({ "--name-fade": `${LINE_FADE}ms`, "--since": `${Math.round(at - performance.now())}ms` }));
+  // The old after the new: laid over it, out of the line's flow, it's never taken for the line's icon.
+  return [
+    <CallIcon key="now" icon={now.icon} failed={now.failed} busy={now.busy} waiting={now.waiting} className={clsx(was && "icon-in")} style={was ? time : undefined} />,
+    was && <CallIcon key="was" icon={was.icon} failed={was.failed} busy={was.busy} waiting={was.waiting} className="icon-out" style={time} />,
+  ];
+}
+
+/** A line that never changes as it's shown: a call's in an opened run. */
+const still = (now: Line): Held<Line> => ({ now, before: null, at: 0, faded: () => {} });
 
 /** A call's input, as it's to be given: a plugin's tool shows it to be allowed (Asks). */
 export const inputText = (part: Part) => JSON.stringify(part.input ?? {}, null, 2);
 
 /** Its right-click menu: its input to copy, and what came back, or its error. */
-function menuOf(part: Part): MenuEntry[] {
+export function menuOf(part: Part): MenuEntry[] {
   const copy = (label: string, text: string): MenuEntry => ({ label, run: () => void navigator.clipboard.writeText(text) });
   const input = copy("Copy input", inputText(part));
   if (part.state === "output-available") return [input, copy("Copy output", outputText(part.output))];
@@ -290,38 +364,43 @@ function menuOf(part: Part): MenuEntry[] {
  * The chat's background agents and commands, by the call that started each, and opening one's tab in the side column
  * (docs/design.md, A run): its line opens it (ThreadView's, for its chat).
  */
-export const WorkLinks = createContext<{ itemOf: (toolCallId: string) => WorkItem | undefined; open: (id: string) => void } | null>(null);
+type WorkLinksValue = { itemOf: (toolCallId: string) => WorkItem | undefined; open: (id: string) => void };
+export const WorkLinks = createContext<WorkLinksValue | null>(null);
 
 /**
  * A quiet line saying what the call does, which opens only to what came back that reads as itself, or its error; its input
  * and output are copied from its right-click menu. A background agent's or command's opens its tab in the side column (an
- * arrow where a chevron is), turning while it works.
+ * arrow where a chevron is), turning while it works. A run's single call has its run's line, held (`line`: ToolGroup).
  */
 type CallRow = { part: Part; pictures: Pictures; waiting: boolean };
 
-function ToolCall(row: CallRow) {
+function ToolCall({ line, ...row }: CallRow & { line?: Held<Line> | undefined }) {
   const links = useContext(WorkLinks);
-  const work = links?.itemOf(row.part.toolCallId);
-  return work && links ? <WorkLine part={row.part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} />;
+  const { part } = row;
+  const report = reportOf(part);
+  if (report || isTodo(part)) return <MenuOn entries={() => menuOf(part)}><div className="tool-call">{report ? <AgentReport line={report.title} body={report.body} /> : <TodoList part={part} />}</div></MenuOn>;
+  const work = links?.itemOf(part.toolCallId);
+  return work && links ? <WorkLine part={part} work={work} onOpen={() => links.open(work.id)} /> : <CallLine {...row} line={line} />;
 }
 
+/** A finished agent's report: its line, and what it said. */
+const reportOf = (part: Part) => (part.type === "tool-agent_report" && part.state === "output-available" && isRecord(part.output) ? { title: str(inputOf(part).title), body: str(part.output.report) } : null);
+
 /** A failed call keeps its usual text and replaces its icon with a warning. */
-function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
-  if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
-  if (busy && !waiting) return <LoaderCircle size={13} className="spin" />;
-  return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;
+export function CallIcon({ icon: Icon, failed, busy, waiting = false, className, style }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean; className?: string | undefined; style?: CSSProperties | undefined }) {
+  if (failed) return <TriangleAlert size={13} className={clsx("tool-call-warning", className)} style={style} role="img" aria-label="Tool failed" />;
+  if (busy && !waiting) return <LoaderCircle size={13} className={clsx("spin", className)} style={style} />;
+  return <Icon size={13} className={clsx(waiting && "tool-waiting", className)} style={style} />;
 }
 
 /** A call's line, as ToolCall says. */
-function CallLine({ part, pictures, waiting }: CallRow) {
+function CallLine({ part, pictures, waiting, line }: CallRow & { line?: Held<Line> | undefined }) {
   const failed = failedCall(part);
-  const [Icon, title] = describeCall(part, waiting ? "waiting" : "short");
   const no = part.state === "output-error" && saidNo(part.errorText);
   const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      <CallIcon icon={Icon} failed={failed} busy={running(part)} waiting={waiting} />
-      <span className="tool-call-title">{title}</span>
+      <HeldLine line={line ?? still(callLine({ part, pictures, waiting }))} className="tool-call-title" />
       {body && chevron}
     </>
   );
@@ -336,24 +415,28 @@ function CallLine({ part, pictures, waiting }: CallRow) {
   );
 }
 
-/** A command, as its line and its row over the input box show it: a short preview of it, on one line. */
+/** A one-line command preview for the conversation and the Background tab. */
 export const commandPreview = (command: string) => command.replace(/\s+/g, " ").trim();
+
+/** Whether a background agent or command is still at it, its call answered or not. */
+const workGoing = (part: Part, work: WorkItem) => running(part) || work.endedAt === null;
+/** A background command's words: Running command, Ran command once it's ended; an agent's, its call's. */
+const workTitle = (part: Part, work: WorkItem) => (work.kind === "command" ? `${workGoing(part, work) ? "Running" : "Ran"} command` : describeCall(part)[1]);
 
 /**
  * A background agent's or command's line: as any call's, but it opens its tab (A run), and turns while it works; a command's
  * says Running command (Ran command, once it's ended), then a short preview of it.
  */
 function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: () => void }) {
-  const [Icon, title] = describeCall(part);
+  const [Icon] = describeCall(part);
   const failed = failedCall(part);
-  const going = running(part) || work.endedAt === null;
   const command = work.kind === "command";
   return (
     <MenuOn entries={() => menuOf(part)}>
       <div className={clsx("tool-call", failed && "failed")} data-work={work.id}>
         <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
-          <CallIcon icon={Icon} failed={failed} busy={going} />
-          <span className="tool-call-title">{command ? `${going ? "Running" : "Ran"} command` : title}</span>
+          <CallIcon icon={Icon} failed={failed} busy={workGoing(part, work)} />
+          <span className="tool-call-title">{workTitle(part, work)}</span>
           {command && <code className="tool-call-preview">{commandPreview(work.title)}</code>}
           <ArrowUpRight size={12} className="tool-call-chevron" />
         </button>
@@ -367,20 +450,6 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   const { icon, verb } = tools.get(request.tool)?.({}) ?? named(Blocks, "");
   if (request.reviewer) return { icon, about: `Review bot · ${request.reviewer}` };
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
-}
-
-/** A line that opens to what's under it: a checklist's steps, what a compacted chat was, what's running (`spin`: its icon turning). */
-export function Fold({ className, icon: Icon, spin = false, title, open = false, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; body?: string; children: ReactNode }) {
-  return (
-    <Collapsible.Root className={className} defaultOpen={open}>
-      <Collapsible.Trigger className="tool-call-head">
-        <Icon size={13} className={clsx(spin && "spin")} />
-        <span className="tool-call-title">{title}</span>
-        {chevron}
-      </Collapsible.Trigger>
-      <Collapsible.Content className={body}>{children}</Collapsible.Content>
-    </Collapsible.Root>
-  );
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
@@ -442,7 +511,8 @@ function shownOutput(output: unknown): ReactElement | null {
 /** A command's output, or a background agent's report: words, as it gave them. */
 function wordsOutput(output: Input): ReactElement | null {
   if (isString(output.output) && "exitCode" in output) return commandOutput(output.output, output.exitCode, output.timedOut);
-  return isString(output.report) && output.report.trim() ? <div className="tool-call-report"><Markdown text={output.report} /></div> : null;
+  const body = isString(output.report) ? reportBody(output.report) : "";
+  return body.trim() ? <div className="tool-call-report"><Markdown text={body} /></div> : null;
 }
 
 /** A file other than an image, a search's links, answers. */

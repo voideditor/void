@@ -390,19 +390,12 @@
 
 /* A side chat (docs/design.md, A side chat): a chat as any, its messages and input box inset as a pane's content is. */
 .side-body .messages,
-.side-body .thread-composer,
-.side-body .asks-dock {
+.side-body .thread-composer {
   padding-inline: var(--inset);
 }
 
 .side-body .messages {
   padding-inline-end: calc(var(--inset) - var(--scrollbar-size));
-}
-
-/* Its next step lined up with its input box, as wide (a side chat's, `--inset` in). */
-.side-body .thread-suggestion > .composer-suggestion {
-  right: var(--inset);
-  left: var(--inset);
 }
 
 /*
@@ -512,6 +505,22 @@
   flex-direction: column;
 }
 
+.browser-viewport[data-page] {
+  position: relative;
+}
+
+body:not(:has(> .page)) .browser-viewport[data-page] {
+  anchor-name: --browser-page;
+}
+
+.browser-viewport > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .browser-bar {
   gap: 2px;
   padding-left: 6px;
@@ -579,25 +588,6 @@
 }
 
 /*
- * What a chat has running (docs/design.md, Running), over its input box as its plan is, in its column: a line saying how many
- * of each, which opens the column's Background tab.
- */
-.running {
-  flex: none;
-  padding: 0 32px 6px;
-}
-
-.running-in {
-  display: flex;
-  max-width: 720px;
-  margin: 0 auto;
-}
-
-.side-body .running {
-  padding-inline: var(--inset);
-}
-
-/*
  * The column's Background tab (docs/design.md, Running), as a board is (Kanban): Running now, then Past, each a group, its
  * heading a row (.kanban-heading: caret, name, count) and its rows under it, every row 36 tall, touching (the user's
  * call, Dec 17: no cards, no gaps, no bubble on a count). A row a level in from its heading, as a board's is (the user's
@@ -626,8 +616,11 @@
   cursor: pointer;
 }
 
+/* Its name cut short where the row runs out of room (a bot's long name: the user's call, Dec 19, "overflow issues if bot title
+   too long"), so its commit and when keep their places, in line with the rows under it. */
 .running-row > .label {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   max-width: 60%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -655,11 +648,13 @@
 }
 
 /*
- * A bot's Runs, no longer than they need be (the user's call, Dec 18: "when u get to runs its a bit too long"): a column 560
- * wide at most, in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the stuff").
+ * A bot's Runs, no longer than they need be (the user's calls, Dec 18: "when u get to runs its a bit too long"; Dec 19: "the
+ * runs box ought to have a smaller maxwidth ... the rows are still way too big"): a column 440 wide at most, about what a
+ * row's words take (its verdict, what it found, its commit and when, cut short past that), in the page's middle (the user's
+ * call, Dec 18: "runs page seems to not be centering the stuff").
  */
 .bot-page .running-page > .messages-inner {
-  max-width: 560px;
+  max-width: 440px;
 }
 
 /* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */
@@ -704,6 +699,9 @@
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
+  /* Its words selectable, as a message's are (the user's call, Dec 19: "should be able to select ... the verdict text"). */
+  cursor: auto;
+  user-select: text;
 }
 
 .review-verdict-head {
@@ -793,18 +791,19 @@
 }
 
 /*
- * What it checks (Instructions), as Linear's issue description is (the user's call, Dec 17: "just editor with plaintext
- * editing no bg ... with margin"): its words on the page itself, no box, no background, no outline, typed in at once,
- * filling its tab in a column 720 wide at most in its middle, its suggestions over them, and 24
- * in from its sides at least, --text-lg on --leading-lg as a page's words are; under it, what it does.
+ * What it checks (Instructions), as Linear's issue page is (the user's calls, Dec 17: "just editor with plaintext editing no
+ * bg ... with margin"; Dec 19, version C: "redo the instructions page in a minimalistic descriptions and ui way"): a column
+ * 720 wide at most in its tab's middle, 24 in from its sides at least, 40 under the tab bar; in it its name, a page's title
+ * (--text-2xl, bold); then, 12 down, its words on the page itself, no box, no background, no outline, typed in at once,
+ * filling the tab, --text-lg on --leading-lg as a page's words are; at the tab's very bottom one line of what it is
+ * (.bot-instructions-foot).
  */
 .bot-instructions {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 12px;
   min-height: 0;
-  padding: 16px 24px 16px;
+  padding: 40px 24px 16px;
   /* Pressed anywhere in it, its words typed in, at their end (BotPage): the text cursor over all of it, its buttons aside. */
   cursor: text;
 }
@@ -813,6 +812,7 @@
   cursor: default;
 }
 
+.bot-instructions-title,
 .bot-instructions-box,
 .bot-instructions-foot {
   width: 100%;
@@ -820,10 +820,56 @@
   margin: 0 auto;
 }
 
+/* Its name, typed in place (BotTitle): a field that looks as the title does, no border, background or outline. */
+.bot-instructions-title {
+  display: block;
+  width: 100%;
+  height: var(--leading-2xl);
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-bold);
+}
+
+.bot-instructions-title::placeholder {
+  color: var(--faint);
+}
+
+/*
+ * At the tab's very bottom, 12 under its words, as a box's model sits under what's typed in it (the user's call, Dec 19:
+ * "this row shouldnt go between title and instructions ... either on top or very bottom"): what it is, one line, --muted:
+ * when it runs (its robot and words), its model's picker (BotModel), its Onboard me; each in a control's room, 4 apart, the
+ * first's robot where its name and words start (the line hung its padding past them: what lines up is what's seen). Too
+ * narrow for one line, the rest goes to the next.
+ */
+.bot-instructions-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin-top: 12px;
+  translate: -8px 0;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.bot-instructions-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-md);
+  padding: 0 8px;
+}
 
 .bot-instructions-box {
   flex: 1;
   min-height: 0;
+  margin-top: 12px;
   padding: 0;
   border: 0;
   outline: none;
@@ -836,88 +882,31 @@
 }
 
 /*
- * Under the box, centered (the user's call, Dec 17: "should be centered horizontally"): its model's picker (BotModel), a row
- * of its own right above what it does (the user's call, Dec 18: "one row right above 'runs when session finishes'"), 4 over
- * it; then its robot and words, --muted.
- */
-.bot-instructions-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.bot-instructions-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-/*
- * Its Onboard me (BotOnboard): a text button right over its words, free-floating (the user's calls, Dec 18: "above the
- * text in best way possible", "not in a box but freefloating text", then "it should just be a Onboard me (recommended)"):
- * .button.ghost.small, its mark and words --muted, "(recommended)" --faint, its icon where the words start (the row hung
- * its padding and border past their edge: what lines up is what's seen), 16 under the tab bar and 12 over the words, so the
- * room above its words and below them is about even. Its room is kept, shown or not, so the words never move.
- *
- * There while the instructions are typed in (the caret in them, or the focus on it) or its onboarding's open (the user's
- * call, Dec 18: "only fade in on focus not on hover"); hidden, out of reach too (a press there puts the caret in the
- * words). In at once, fading up into place: from 8 low and clear, its rise 1400ms on Material 3's emphasized decelerate
- * curve, its opacity 900ms ("significantly slower"); out quicker (450ms), back down. Pointed at, its words and mark
- * brighten a little (35% of the way from --muted to --text, fading 250ms) with the pointing hand, no background ("just
- * dont give them hover bg when hover", "the fade between brightness needs to exist"). Only opacity, a transform and a
- * color: nothing's laid out again as it plays. At once with less motion asked for.
+ * Its Onboard me (BotOnboard): a text button, the last of the line at the tab's foot, .button.ghost.small, its mark and words
+ * --muted. Always there, still: no fading in or out (the user's call, Dec 19: "the onboard me shouldnt fade in and out it
+ * should just permanently be there"). Pointed at, its words and mark brighten a little (35% of the way from --muted to
+ * --text, fading 250ms) with the pointing hand, no background ("just dont give them hover bg when hover", "the fade between
+ * brightness needs to exist"). At once with less motion asked for.
  */
 .bot-onboard {
   display: flex;
-  width: fit-content;
-  margin: 0 0 0 max(0px, (100% - 720px) / 2);
-  translate: -9px 0;
 }
 
 .bot-onboard > .button {
-  visibility: hidden;
-  opacity: 0;
-  transform: translateY(8px);
-  transition:
-    opacity 350ms ease-in,
-    transform 450ms cubic-bezier(0.3, 0, 0.8, 0.15),
-    color 250ms ease,
-    visibility 0s linear 450ms;
+  transition: color 250ms ease;
 }
 
-.bot-instructions:focus-within > .bot-onboard > .button,
-.bot-onboard[data-open] > .button {
-  visibility: visible;
-  opacity: 1;
-  transform: none;
-  transition:
-    opacity 900ms ease-out,
-    transform 1400ms cubic-bezier(0.05, 0.7, 0.1, 1),
-    color 250ms ease,
-    visibility 0s;
-}
-
-.bot-instructions > .bot-onboard > .button.ghost {
+.bot-onboard > .button.ghost {
   cursor: pointer;
 }
 
-.bot-instructions > .bot-onboard > .button.ghost:hover {
+.bot-onboard > .button.ghost:hover {
   background: none;
   color: color-mix(in srgb, var(--text) 35%, var(--muted));
 }
 
-.bot-onboard-rec {
-  color: var(--faint);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .bot-onboard > .button,
-  .bot-instructions:focus-within > .bot-onboard > .button,
-  .bot-onboard[data-open] > .button {
+  .bot-onboard > .button {
     transition: none;
   }
 }

@@ -168,7 +168,7 @@ async function launch(providerEnv) {
 
   /** The providers Settings shows connected: name, and how. */
   const connected = () =>
-    page.locator(".settings-page .setting:has(.provider-how)").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-label").textContent, el.querySelector(".provider-how").textContent]));
+    page.locator(".settings-page .setting:has(.provider-how)").evaluateAll((els) => els.map((el) => [el.querySelector(".setting-name").textContent, el.querySelector(".provider-how").textContent]));
   const openSettings = async () => {
     await page.click('.sidebar-bottom button:has-text("Settings")');
     await page.locator(".settings-nav").getByRole("button", { name: "Providers", exact: true }).click();
@@ -254,20 +254,21 @@ async function launch(providerEnv) {
   await form.locator('input[aria-label="Amazon Bedrock Region"]').fill("us-east-1");
   await form.locator(".connect-method", { hasText: "Access keys" }).click();
   check(
-    same(await form.locator(".setting .setting-label").allInnerTexts(), ["Access key ID", "Secret access key", "Session token (optional)", "Region", "Endpoint URL (optional)"]),
+    same(await form.locator(".setting .setting-name").allInnerTexts(), ["Access key ID", "Secret access key", "Session token (optional)", "Region", "Endpoint URL (optional)"]),
     "access keys take a key ID, a secret, a session token if any, and the region",
-    await form.locator(".setting .setting-label").allInnerTexts(),
+    await form.locator(".setting .setting-name").allInnerTexts(),
   );
   await form.locator(".connect-method", { hasText: "AWS profile" }).click();
   await connect("Amazon Bedrock");
   check(same(await connected(), [["Amazon Bedrock", "AWS profile work · us-east-1"]]), "connected, it shows how", await connected());
-  // Add a provider, under those connected: a button with its words, at the left, where the rows' names start (Team's New team's way).
+  // Add a provider, under those connected, as every Add is under its list: its + where the rows' names start, then its words
+  // (the user's rule, Dec 20: not a box, as what's at a row's right is).
   const addAt = await page.evaluate(() => {
     const add = [...document.querySelectorAll(".settings-page button")].find((b) => b.textContent === "Add a provider");
-    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-label");
-    return add && name ? { button: add.matches(".button:not(.primary)"), left: Math.round(add.getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
+    const name = document.querySelector(".settings-page .setting:has(.provider-how) .setting-name");
+    return add && name ? { addRow: add.matches(".button.add-row"), left: Math.round(add.querySelector("svg.lucide-plus").getBoundingClientRect().left - name.getBoundingClientRect().left) } : null;
   });
-  check(same(addAt, { button: true, left: 0 }), "Add a provider is a secondary button aligned with provider names", addAt);
+  check(same(addAt, { addRow: true, left: 0 }), "Add a provider: its + where the provider names start, not a box", addAt);
   check(
     same(readJson("providers.json")?.["amazon-bedrock"], { method: "aws-profile", settings: { profile: "work", region: "us-east-1" } }) && !readJson("api-keys.json"),
     "saved as the profile and region, with no secret",
@@ -340,7 +341,7 @@ async function launch(providerEnv) {
 
   // ---- one whose address takes more than a key: Cloudflare's account ID
   await choose("cloudflare", "Cloudflare Workers AI API");
-  const cloudflare = await page.locator('form[aria-label="Connect Cloudflare Workers AI API"] .setting .setting-label').allInnerTexts();
+  const cloudflare = await page.locator('form[aria-label="Connect Cloudflare Workers AI API"] .setting .setting-name').allInnerTexts();
   check(same(cloudflare, ["API key", "CLOUDFLARE_ACCOUNT_ID"]), "an address with an account ID in it asks for it too", cloudflare);
   await page.fill('input[aria-label="Cloudflare Workers AI API key"]', "cf-e2e-1234");
   await page.fill('input[aria-label="Cloudflare Workers AI CLOUDFLARE_ACCOUNT_ID"]', "acct42");
@@ -416,17 +417,18 @@ async function launch(providerEnv) {
   await ask.getByRole("button", { name: "Cancel" }).click();
   await ask.waitFor({ state: "detached", timeout: 3000 });
   check(
-    question.title === "Remove Box?" && question.words === "Its models won’t be offered till it’s connected again." && question.danger === "Remove" && (await connected()).some(([n]) => n === "Box"),
+    question.title === "Remove Box?" && question.words === "You won't be able to use this provider's models unless you connect it again." && question.danger === "Remove" && (await connected()).some(([n]) => n === "Box"),
     "Remove provider asks first and Cancel keeps it",
     question,
   );
   await removeProvider(page, "Box");
   await ask.getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Box"), 3000);
+  // Gone from the list at once; saved as it's answered.
+  await until(async () => !(await connected()).some(([n]) => n === "Box") && !("custom-box" in (readJson("providers.json") ?? {})), 3000);
   check(!(await connected()).some(([n]) => n === "Box") && !("custom-box" in (readJson("providers.json") ?? {})), "disconnected, an OpenAI-compatible API is gone", readJson("providers.json"));
   await removeProvider(page, "Amazon Bedrock");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Amazon Bedrock"), 3000);
+  await until(async () => !(await connected()).some(([n]) => n === "Amazon Bedrock") && same(readJson("providers.json")?.["amazon-bedrock"], { hidden: true }), 3000);
   check(same(readJson("providers.json")?.["amazon-bedrock"], { hidden: true }), "a provider disconnected isn't used, even if the environment has it", readJson("providers.json")?.["amazon-bedrock"]);
   await closeSettings();
   check(logs.length === 0, "no errors or warnings in the page", logs);
@@ -461,12 +463,65 @@ async function launch(providerEnv) {
     "Ollama's models that call tools (not one that only embeds), and the environment's provider's; few enough to list without a search; no provider's name over them",
     listedNow,
   );
+  // Groq's model picked, then Groq removed while a read of the AI settings is on its way (the menu opened reads them again),
+  // that read answering, with them as they were, once it's gone: it never brings Groq back, its model picked or in the
+  // menu, not for a moment.
+  const pill = page.locator('.composer button[aria-label="Model"]');
+  await page.getByRole("menuitemradio", { name: "Llama 4 Scout" }).click();
+  await page.keyboard.press("Escape");
+  await until(async () => (await pill.innerText()).trim() === "Llama 4 Scout" && readJson("chat-settings.json")?.model === "groq/llama-4-scout", 3000);
+  // The read asked for once `answerLate` is set answers 1.5 s late, with the settings as they were when it was asked.
+  await app.evaluate(({ ipcMain }, file) => {
+    const { aiSettings } = process.mainModule.require(file);
+    ipcMain.removeHandler("getAiSettings");
+    ipcMain.handle("getAiSettings", async () => {
+      const late = globalThis.answerLate;
+      globalThis.answerLate = false;
+      const answer = await aiSettings();
+      if (!late) return answer;
+      await new Promise((wait) => setTimeout(wait, 1500));
+      globalThis.answeredLate = true;
+      return answer;
+    });
+    globalThis.answerLate = true;
+  }, path.join(APP, "dist/main/ai.js"));
+  await pill.click();
+  await page.locator(".model-menu").waitFor();
   await page.keyboard.press("Escape");
   await openSettings();
   await removeProvider(page, "Groq API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Groq API"), 3000);
+  await until(async () => !(await connected()).some(([n]) => n === "Groq API") && same(readJson("providers.json")?.groq, { hidden: true }), 3000);
   check(same(readJson("providers.json")?.groq, { hidden: true }), "one from the environment, disconnected, is left out", readJson("providers.json")?.groq);
+  await closeSettings();
+  // Every pill and model menu shown from here on.
+  await page.evaluate(() => {
+    window.groqShown = [];
+    const look = () => {
+      const pill = document.querySelector('.composer button[aria-label="Model"]')?.innerText.trim();
+      const menu = [...document.querySelectorAll(".model-menu [role=menuitemradio], .model-menu-rail button")].map((el) => el.innerText.trim() || el.getAttribute("aria-label"));
+      for (const shown of [pill, ...menu]) if (shown === "Llama 4 Scout" || shown === "Groq API") window.groqShown.push(shown);
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  const pillAfter = (await pill.innerText()).trim();
+  await until(() => app.evaluate(() => globalThis.answeredLate === true), 5000);
+  // And the menu opened again, its own read answered (its list as main has it).
+  await pill.click();
+  await page.locator(".model-menu").waitFor();
+  await until(async () => same(await page.getByRole("menuitemradio").allInnerTexts(), ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b"]), 3000);
+  const after = { pill: pillAfter, shown: await page.evaluate(() => window.groqShown), models: await page.getByRole("menuitemradio").allInnerTexts() };
+  const fallback = await page.evaluate(async () => {
+    const ai = await window.api.getAiSettings();
+    return ai.models.find((m) => m.id === ai.model)?.label;
+  });
+  check(
+    after.pill === fallback && after.pill !== "Llama 4 Scout" && after.shown.length === 0 && !after.models.includes("Llama 4 Scout"),
+    "a provider removed while a read of the AI settings is on its way: its model's no longer picked (the default in its place) or in the menu, and the read, answering after, never brings either back",
+    { ...after, fallback },
+  );
+  await page.keyboard.press("Escape");
+  await openSettings();
   await choose("groq", "Groq API");
   await page.fill('input[aria-label="Groq API key"]', "gsk-typed-1111");
   await connect("Groq API");

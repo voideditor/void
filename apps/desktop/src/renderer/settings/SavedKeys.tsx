@@ -4,10 +4,9 @@ import { canShareKey, type CloudState, type Project, type Team, type TeamKeyInfo
 import { api } from "../api";
 import { useConfirm, type Confirmation } from "../ConfirmDialog";
 import { Picker } from "../Picker";
-import { MoreMenu } from "../RightClickMenu";
 import { Tip } from "../Tip";
 import { showError } from "../ui/ErrorPopups";
-import { envVarsQuery, projectAccess, Setting, SettingScope } from "./ProjectSettings";
+import { IconAction, envVarsQuery, hasTeamAccess, Setting } from "./ProjectSettings";
 
 const scopes = [{ value: "local", label: "Local" }, { value: "shared", label: "Shared" }];
 type Key = { name: string; shared?: TeamKeyInfo };
@@ -63,14 +62,14 @@ function readOnly(label: string, reason: string) {
 }
 
 function RemoveKeyMenu({ pending, remove }: { pending: boolean; remove: () => void }) {
-  return <MoreMenu className="icon-button small" entries={[{ label: "Remove key", icon: <Trash2 size={14} />, run: remove, danger: true, disabled: pending }]} />;
+  return <IconAction label="Remove key" disabled={pending} onClick={remove}><Trash2 size={14} /></IconAction>;
 }
 
 function KeyScope({ item, project, team, collision, change }: {
   item: Key; project: Project; team: Team | undefined; collision: boolean; change: ReturnType<typeof useKeyChange>;
 }) {
   const { name, shared } = item;
-  const scope = project.gitScope;
+  const scope = project.teamScope;
   if (!canShareKey(name)) return readOnly("Local", "Only credential names such as API_KEY can be shared.");
   if (!team || !scope) return readOnly("Local", "Sharing requires an available team project.");
   const move = () => change.ask(changeQuestion(team, name, !!shared), () => api.changeKeyScope(project.id, scope, name, shared?.version ?? null));
@@ -85,7 +84,7 @@ function KeyScope({ item, project, team, collision, change }: {
           pending={change.pending}
           remove={() => change.ask({
             title: `Remove ${name} from ${team.name}?`,
-            description: `This removes the variable from ${project.name} for everyone on the team.`,
+            description: `This will delete the variable from ${project.name}, for everyone on the team.`,
             action: "Remove key", danger: true,
           }, () => api.removeTeamKey(scope, name, shared.version))}
         />
@@ -132,16 +131,15 @@ export function InactiveKeys({ cloud }: { cloud: CloudState }) {
 export function ProjectKeys({ project, cloud }: { project: Project; cloud: CloudState }) {
   const client = useQueryClient();
   const local = useQuery(envVarsQuery(project.id));
-  const access = projectAccess(project, cloud);
-  const shared = useTeamKeys(cloud, access === "owner" || access === "member");
+  const shared = useTeamKeys(cloud, hasTeamAccess(project, cloud));
   const change = useKeyChange();
   const names = local.data ?? [];
-  const teamKeys = shared.keys.filter((k) => k.projectId === project.gitScope?.projectId && !k.removedProject);
+  const teamKeys = shared.keys.filter((k) => k.projectId === project.teamScope?.projectId && !k.removedProject);
   const entries: Key[] = [...names.map((name) => ({ name })), ...teamKeys.map((key) => ({ name: key.name, shared: key }))];
   const collisions = new Set(teamKeys.filter((k) => names.includes(k.name)).map((k) => k.name));
   const remove = (name: string) => change.ask({
     title: `Remove ${name}?`,
-    description: `This removes the local variable from ${project.name} on this computer.`,
+    description: `This will delete the variable from ${project.name}.`,
     action: "Remove key", danger: true,
   }, async () => {
     const left = await api.removeEnvVar(project.id, name);
@@ -157,13 +155,12 @@ export function ProjectKeys({ project, cloud }: { project: Project; cloud: Cloud
               <li key={item.name + (item.shared ? ":shared" : ":local")} className="saved-project-key">
                 <KeyRound size={14} />
                 <Tip label={item.name} cut><span className="setting-list-name">{item.name}</span></Tip>
-                {project.gitScope && <KeyScope item={item} project={project} team={shared.ready ? shared.team : undefined} collision={collisions.has(item.name)} change={change} />}
+                {project.teamScope && <KeyScope item={item} project={project} team={shared.ready ? shared.team : undefined} collision={collisions.has(item.name)} change={change} />}
                 {!item.shared && <RemoveKeyMenu pending={change.pending} remove={() => remove(item.name)} />}
               </li>
             ))}
           </ul>
         ) : <span className="setting-value">{local.isError ? "Unavailable" : empty}</span>}
-        {!project.gitScope && <SettingScope scope="local" />}
       </div>
       {shared.unavailable && (
         <div className="setting">

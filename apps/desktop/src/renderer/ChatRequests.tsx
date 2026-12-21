@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, type Ref } from "react";
 import type { TeammateRequest, Thread } from "../shared/types";
 import { api } from "./api";
+import { IncomingMessage } from "./ChatMessage";
 import { DeclinedMessage } from "./DeclinedMessage";
 import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
@@ -56,7 +57,7 @@ export function ChatRequests({ chat, requests, shell }: { chat: Thread; requests
   const resolved = new Set(declined.map((entry) => entry.id));
   return (
     <div className="steers" aria-label="Chat requests" role="group">
-      {declined.map((entry) => <DeclinedMessage key={entry.id} text={entry.text} senderName={entry.senderName ?? "Teammate"} />)}
+      {declined.map((entry) => <DeclinedMessage key={entry.id} text={entry.text} senderName={entry.senderName ?? "Teammate"} viaChat={entry.viaChat} />)}
       {requests.map((request) => !resolved.has(request.id) && (
         <RequestRow key={request.id} request={request} ref={requestToShow?.id === request.id ? row : null} />
       ))}
@@ -74,11 +75,11 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
     },
   });
   return (
-    <div className="message-row chat-request pending-request" ref={ref} tabIndex={-1} role="group" aria-label={`Chat request from ${request.senderName}`}>
-      <MessageText title={null} text={request.text} sender={request.senderName} />
+    <div className="message-row chat-request pending-request" ref={ref} tabIndex={-1} role="group" aria-label={`Chat request from ${request.senderName}${request.viaChat ? " via agent" : ""}`}>
+      {request.viaChat ? <IncomingMessage viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
       <div className="chat-request-actions">
         <span className="field-about"><ActivityDot activity="asking" />Chat request</span>
-        <CopyButton text={request.text} what="the message" />
+        {!request.viaChat && <CopyButton text={request.text} what="the message" />}
         <button type="button" className="button small" disabled={respond.isPending} onClick={() => respond.mutate(false)}>Decline</button>
         <button type="button" className="button small primary" disabled={respond.isPending} onClick={() => respond.mutate(true)}>Accept</button>
       </div>

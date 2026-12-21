@@ -3,8 +3,8 @@ import type { UIMessage } from "ai";
 /**
  * What a chat's agent set working beside its replies (main/tasks.ts): a background agent (start_background_agent's, or a
  * follow-up's, message_background_agent's: in the background or waited for) or a command run in the background, from when it
- * started to when it ended. Over the chat's input box, what's still
- * going (docs/design.md, Running); each opens in the side column (A run).
+ * started to when it ended. The conversation shows a count of what's still going (docs/design.md, Running).
+ * Each opens in the side column (A run).
  */
 export interface WorkItem {
   /** check_background's and stop_background's, e.g. "bg-3". */
@@ -14,15 +14,17 @@ export interface WorkItem {
   title: string;
   /** The tool call that started it: its line in the chat. */
   toolCallId: string;
-  /** False for a background agent its reply waits on: that shows in the reply, not over the input box. */
+  /** False for a background agent the reply waits on. Its call already appears in the reply. */
   background: boolean;
   startedAt: number;
   /** Null while it works. */
   endedAt: number | null;
   /** A command's exit code; a background agent's 0, or 1 if it failed or was stopped. */
   exitCode: number | null;
-  /** Stopped (stop_background, stop_agent, or the user's Stop), not ended by itself. */
+  /** Stopped (stop_background, interrupt_agent, or the user's Stop), not ended by itself. */
   stopped: boolean;
+  /** Void closed during the agent's turn. */
+  interrupted?: boolean;
 }
 
 /** What a run's tab shows of a background agent or command (Api.taskLog): its steps and words so far, or its output. */

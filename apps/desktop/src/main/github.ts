@@ -5,16 +5,12 @@ import path from "node:path";
 import { z } from "zod";
 import type { GitHubAccount, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
 import { adopt, exec, release } from "./children";
+import { CO_AUTHOR, commitCreditHandlers } from "./commitCredit";
 import { dataFile } from "./data";
 import { emit, type Handlers } from "./ipc";
-import { APP_NAME, APP_WEBSITE } from "./identity";
 import { shellEnv } from "./shellEnv";
 import { onPath } from "./which";
 
-/** Credit Void on commits and link to it in pull request descriptions. */
-export const CO_AUTHOR_EMAIL = "noreply@voideditor.com";
-export const CO_AUTHOR = `Co-Authored-By: ${APP_NAME} <${CO_AUTHOR_EMAIL}>`;
-export const MADE_WITH = `Made with [Void](${APP_WEBSITE})`;
 const NOT_INSTALLED = "The GitHub CLI (gh) isn’t installed.";
 
 /**
@@ -146,7 +142,8 @@ export async function createProjectRepo(name: string, folder: string, github: bo
     await git("init", "--initial-branch", "main");
     await writeFile(path.join(folder, "README.md"), `# ${name}\n`);
     await git("add", "README.md");
-    await git(...(await identity(folder)), "commit", "--message", `Initial commit\n\n${CO_AUTHOR}`);
+    const initial = (await commitCreditHandlers.getCommitCredit()) ? `Initial commit\n\n${CO_AUTHOR}` : "Initial commit";
+    await git(...(await identity(folder)), "commit", "--message", initial);
     if (github) await gh(["repo", "create", path.basename(folder), "--private", "--source", ".", "--remote", "origin"], { cwd: folder, timeout: 120_000 });
   } catch (err) {
     await rm(folder, { recursive: true, force: true });
@@ -196,8 +193,6 @@ const Summary = z.object({
   mergedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
 });
 const Listed = z.array(Summary.extend({ isCrossRepository: z.boolean() }));
-const BranchPR = Summary.extend({ baseRefName: z.string() });
-const BranchList = z.array(BranchPR.extend({ isCrossRepository: z.boolean() }));
 const Note = z.object({ id: z.string(), author, body: z.string() });
 const Viewed = Summary.extend({
   body: z.string(),
@@ -232,31 +227,6 @@ export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   );
   listed.set(repo, { at: Date.now(), prs });
   return prs;
-}
-
-const Check = z.object({ name: z.string().optional(), context: z.string().optional(), status: z.string().optional(), conclusion: z.string().nullish(), state: z.string().optional() });
-const Checked = z.object({ statusCheckRollup: z.array(Check).nullish() });
-const FAILED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
-
-/**
- * A pull request's checks as GitHub has them now: how many, whether any's still going, and the names of those that failed.
- * Null if it can't be asked (signed out, offline).
- */
-export async function pullRequestChecks(repo: string, number: number): Promise<{ count: number; going: boolean; failed: string[] } | null> {
-  const viewed = await json(Checked, ["pr", "view", String(number), "--json", "statusCheckRollup"], { cwd: repo, timeout: 15_000 }).catch(() => null);
-  if (!viewed) return null;
-  const checks = viewed.statusCheckRollup ?? [];
-  // A check run says when it's done (status); a commit status only its state.
-  const done = (c: z.infer<typeof Check>) => (c.status !== undefined ? c.status === "COMPLETED" : c.state !== "PENDING" && c.state !== "EXPECTED");
-  const failed = checks.filter((c) => done(c) && FAILED.has((c.conclusion ?? c.state ?? "").toUpperCase())).map((c) => c.name ?? c.context ?? "A check");
-  return { count: checks.length, going: checks.some((c) => !done(c)), failed };
-}
-
-/** A branch's pull requests, newest first, not forks'; null if GitHub can't be asked (signed out, offline, no GitHub remote). */
-export async function branchPullRequests(repo: string, branch: string): Promise<z.infer<typeof BranchPR>[] | null> {
-  const fields = "number,title,url,state,isDraft,author,headRefName,baseRefName,createdAt,mergedAt,isCrossRepository";
-  const all = await json(BranchList, ["pr", "list", "--head", branch, "--state", "all", "--limit", "20", "--json", fields], { cwd: repo, timeout: 15_000 }).catch(() => null);
-  return all?.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository || pr.headRefName !== branch ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt) ?? null;
 }
 
 /** One may have been opened or merged, say by an agent. */

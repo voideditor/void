@@ -16,6 +16,7 @@ import { signal as kill, spawnChild } from "../children";
 export type AgentEvent =
   | { type: "session"; id: string }
   | { type: "text"; delta: string }
+  | { type: "text-end"; discard?: true }
   | { type: "tool-start"; id: string; name: string; server: string | null; input: unknown }
   | { type: "tool-end"; id: string; output: string; error: boolean }
   | { type: "compaction"; state: "started" | "made" | "dropped"; summary?: string };
@@ -64,6 +65,10 @@ export type PromptPart = { type: "text"; text: string } | { type: "image"; mimeT
 export type AgentPrompt = string | PromptPart[];
 export const promptParts = (prompt: AgentPrompt): PromptPart[] => typeof prompt === "string" ? [{ type: "text", text: prompt }] : prompt;
 
+/** A queued input has been accepted for delivery. The agent calls place at its position in the stream. */
+export type Placement = { id: string; place: () => void };
+export type TakeInput = (prompt: AgentPrompt, placement: Placement) => Promise<boolean | "queued">;
+
 export interface AgentTurn {
   cwd: string;
   /** The agent's own ID for the model; "" for its default. */
@@ -87,11 +92,10 @@ export interface AgentTurn {
   signal: AbortSignal;
   env: Record<string, string>;
   /**
-   * Given `take` by its run where the agent takes the user's words mid-turn (Claude Code): they go into its turn as its next
-   * model call begins, `take` resolving once they're on their way (false: the turn ended first). Where it isn't, what the user
-   * sends waits for the turn's end.
+   * Register how to send input mid-turn. Codex accepts it immediately, Claude Code with the next tool result.
+   * A false return leaves that message for a follow-up turn.
    */
-  steerable?: (take: (prompt: AgentPrompt) => Promise<boolean>) => void;
+  steerable?: (take: TakeInput, when?: "immediate" | "tool") => void;
 }
 
 /**

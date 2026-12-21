@@ -70,6 +70,8 @@ function openTab(owner: string | null): Tab {
     if (tab.console.length > 200) tab.console.shift();
   });
   const update = () => emit("browser:state", tab.id, state(wc));
+  // What its find found (browserFind), as Chromium counts it: the match picked from 1, so 0 with none.
+  wc.on("found-in-page", (_event, found) => emit("browser:found", tab.id, { index: Math.max(0, found.activeMatchOrdinal - 1), count: found.matches, more: false }));
   wc.on("did-start-loading", update).on("did-stop-loading", update).on("did-navigate", update).on("did-navigate-in-page", update).on("page-title-updated", update);
   // Pop-ups and links to new tabs open in the same tab.
   wc.setWindowOpenHandler(({ url }) => {
@@ -210,6 +212,10 @@ export async function browserHandlers(dir: string) {
     },
     browserOpen: (owner) => openTab(owner).id,
     browserClose: closeTab,
+    browserFrame: async (id) => {
+      const image = await tabs.get(id)?.view.webContents.capturePage();
+      return !image || image.isEmpty() ? null : `data:image/jpeg;base64,${image.toJPEG(95).toString("base64")}`;
+    },
     browserBounds: (id, r) => {
       if (r && r.width > 0 && r.height > 0 && tabs.has(id)) {
         // The box is in the page's pixels, the window's only at 100%: zoomed (⌘+, ⌘-), they're that many times as big.
@@ -228,5 +234,11 @@ export async function browserHandlers(dir: string) {
     browserBack: (id) => history(id)?.goBack(),
     browserForward: (id) => history(id)?.goForward(),
     browserReload: (id) => tabs.get(id)?.view.webContents.reload(),
+    // Chromium's find (docs/design.md, Find): its `findNext` starts a new find, false goes on from the match picked.
+    browserFind: (id, text, step) => {
+      const wc = tabs.get(id)?.view.webContents;
+      if (wc && text) wc.findInPage(text, { forward: step !== "previous", findNext: step === "new" });
+    },
+    browserStopFind: (id) => tabs.get(id)?.view.webContents.stopFindInPage("clearSelection"),
   } satisfies Partial<Handlers>;
 }

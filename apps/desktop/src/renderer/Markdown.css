@@ -154,9 +154,11 @@
   vertical-align: -1px;
 }
 
-/* A preview's link: its agent (as its tab's named) › the preview, one link, the chevron (12) in its words' color, 4 from each. */
-.chat-link > .preview-link-sep {
-  margin-left: 4px;
+/* In one inline link, match the window icon's size and leave 4px on both sides. */
+.preview-link > .crumb-sep {
+  width: 12px;
+  height: 12px;
+  margin-inline: 4px;
 }
 
 /*

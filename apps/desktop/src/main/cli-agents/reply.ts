@@ -3,16 +3,19 @@ import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { FileUIPart, ToolSet, UIMessage, UIMessageChunk } from "ai";
+import { inlineImage } from "../../shared/attachmentTypes";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
+import { undoNotes, withNote } from "../agent/undoNotes";
+import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart } from "./types";
+import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart, type TakeInput } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -31,7 +34,7 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
 /** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { spec: boolean; tools: ToolSet; write: (chunk: UIMessageChunk) => void; steers?: Steered };
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { spec: boolean; tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -113,32 +116,50 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
   return served;
 }
 
+/** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
+function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSignal, accepted: (message: Message) => void) {
+  const serialize = oneAtATime();
+  let take: TakeInput | null = null;
+  const steer = () => serialize(async () => {
+    const send = take;
+    if (!send || !steers || signal.aborted || steers.undelivered) return;
+    for (const message of await steers.take()) {
+      const prompt = promptOf(modelParts(message, spec, inlineImage));
+      const result = await send(prompt, { id: message.id, place: () => accepted(message) }).catch(() => false);
+      if (!result) {
+        // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
+        steers.undelivered = true;
+        return;
+      }
+      if (result === true) accepted(message);
+    }
+  });
+  const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
+    take = given;
+    if (!steers || when !== "immediate") return;
+    steers.onQueued = () => void steer().catch((err: unknown) => console.error("Couldn't deliver queued messages", err));
+    steers.onQueued(); // Include messages saved while the agent was starting.
+  };
+  const finish = () => {
+    if (steers) delete steers.onQueued;
+    take = null;
+    return serialize(async () => {});
+  };
+  return { steer, steerable, finish };
+}
+
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, keepPartial, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
-  const closeText = () => {
-    if (text) write({ type: "text-end", id: text });
+  const closeText = (discard = false) => {
+    if (text) write({ type: "text-end", id: text, ...(discard && { providerMetadata: { void: { discarded: true } } }) });
     text = null;
   };
-  /** Gives the agent the user's words mid-turn, where it takes them (`steerable`): whether it did. */
-  let take: ((prompt: AgentPrompt) => Promise<boolean>) | null = null;
-  /**
-   * What the user sent as it went, taken in as a call ends: each the agent's, then where it went in (a steering message); one
-   * the turn ended before it had, replied to as the reply ends (Steered's `undelivered`).
-   */
-  const steer = async () => {
-    // Stopped, what's waiting is sent as the reply ends (ai.ts settle).
-    if (!take || !steers || turn.signal.aborted) return;
-    for (const message of await steers.take()) {
-      if (!(await take(promptOf(modelParts(message, spec))).catch(() => false))) {
-        steers.undelivered = true;
-        continue;
-      }
-      closeText();
-      write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
-    }
-  };
+  const { steer, steerable, finish } = delivery(steers, spec, turn.signal, (message) => {
+    closeText();
+    write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
+  });
   /** The calls of the agent's own tools under way: the app's own write their calls themselves (mcpTools). */
   const own = new Set<string>();
   /** The agent's compaction's part: Compacting while it's going, then Compacted, in its place (docs/design.md, Compacted). */
@@ -172,6 +193,8 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
           write({ type: "text-start", id: text });
         }
         return write({ type: "text-delta", id: text, delta: event.delta });
+      case "text-end":
+        return closeText(event.discard);
       case "tool-start":
         if (event.server === "void") return;
         closeText();
@@ -187,8 +210,12 @@ async function agentReply({ agent, found, tools, write, steers, spec, ...turn }:
   const served = await serve(await mcpTools(tools, { write, closeText, steer }), turn.signal);
   write({ type: "start-step" });
   try {
-    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable: (given) => void (take = given) });
+    await agent.run(found, { ...turn, mcp: served.mcp, emit, steerable });
+  } catch (error) {
+    if (session && session !== turn.session) await keepPartial(session).catch(() => {});
+    throw error;
   } finally {
+    await finish();
     closeText();
     compacted("dropped");
     for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: turn.signal.aborted ? "Stopped." : "It didn't finish.", dynamic: true });
@@ -213,12 +240,17 @@ export function agentOnly(option: ModelOption): ProviderModel {
 
 /** A coding agent's short answer: a turn of its own with no tools, not kept. */
 export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { system: string; prompt: string; signal: AbortSignal }): Promise<string> {
+  const complete: string[] = [];
   let said = "";
   const emit = (event: AgentEvent) => {
     if (event.type === "text") said += event.delta;
+    if (event.type === "text-end") {
+      if (said && !event.discard) complete.push(said);
+      said = "";
+    }
   };
   await agent.run(found, { cwd: noFolder(), model, effort: null, fast: null, session: null, ...ask, mcp: null, ephemeral: true, env: await shellEnv(), approve: async () => false, emit });
-  return said;
+  return [...complete, said].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -232,6 +264,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
+      let partial = false;
       const write = (chunk: UIMessageChunk) => controller.enqueue(chunk);
       write({ type: "start", messageId: randomUUID(), messageMetadata: { from: thread.messages.length } });
       try {
@@ -246,9 +279,14 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           ephemeral: false,
           signal: ctx.signal,
-          // A command the user's GitHub instructions refuse (agent/shipping.ts gate) is declined: the agent's own shell can't be told why.
+          // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
+          // Keep Cursor's new session only if there's a partial reply for Retry to continue.
+          keepPartial: async (id) => {
+            if (partial && via.agent.id === "cursor-agent") await keep(id);
+          },
           write: (chunk) => {
+            if (chunk.type === "text-delta" || "toolCallId" in chunk) partial = true;
             if (chunk.type === "tool-output-available" && ctx.cwd) worktreeChanged(ctx.cwd);
             write(chunk);
           },
@@ -267,7 +305,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
 /** Only the local copies made by attachments.ts. Never ask an agent to fetch a URL or reopen a local file. */
 function imageOf(file: FileUIPart): PromptPart | null {
   const { mediaType, url } = file;
-  if (mediaType !== "image/png" && mediaType !== "image/jpeg" && mediaType !== "image/gif" && mediaType !== "image/webp") return null;
+  if (!inlineImage(mediaType)) return null;
   const prefix = `data:${mediaType};base64,`;
   if (!url.startsWith(prefix) || url.length === prefix.length) return null;
   return { type: "image", mimeType: mediaType, data: url.slice(prefix.length) };
@@ -300,8 +338,8 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
-const wordsOf = (message: Message, spec: boolean) =>
-  modelParts(message, spec)
+const wordsOf = (message: Message, spec: boolean, note?: string) =>
+  withNote(note, modelParts(message, spec, inlineImage))
     .flatMap((part) => {
       if (part.type === "file") return [NO_IMAGE];
       return part.type === "text" ? [part.text] : [];
@@ -312,13 +350,14 @@ const wordsOf = (message: Message, spec: boolean) =>
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
   const spec = thread.mode === "spec";
+  const notes = undoNotes(thread.messages);
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec) : []));
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? withNote(notes.get(m.id), modelParts(m, spec, inlineImage)) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return promptOf(now);
-  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec, notes.get(m.id))}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
   return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);
 }

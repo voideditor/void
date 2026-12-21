@@ -75,6 +75,7 @@ async function check(app) {
   const start = page.getByRole("button", { name: "Start dictation", exact: true });
   const stop = page.getByRole("button", { name: "Stop dictation", exact: true });
   const finishing = page.getByRole("button", { name: "Finishing dictation", exact: true });
+  const meter = page.locator(".composer:visible .dictation-meter");
   const send = page.locator(".composer:visible .send");
   const geometry = () => input.evaluate((el) => {
     const composer = el.closest(".composer");
@@ -82,7 +83,7 @@ async function check(app) {
     const footer = composer.querySelector(".composer-footer");
     const controls = [...footer.querySelectorAll("button")].filter((b) => b.checkVisibility({ visibilityProperty: true, opacityProperty: true })).map((b) => b.ariaLabel);
     const { x, y, width, height } = actions.getBoundingClientRect();
-    return { x, y, width, height, board: !!composer.closest(".new-chat"), textarea: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
+    return { x, y, width, height, textarea: el.getBoundingClientRect().width, send: actions.querySelector(".send").getBoundingClientRect().toJSON(), controls, footer: footer.innerText };
   });
   const checkSend = async () => {
     assert.equal(await send.getAttribute("aria-label"), "Send");
@@ -92,7 +93,7 @@ async function check(app) {
   const listen = async (key) => {
     const idle = await geometry();
     assert.ok(idle.controls.includes("Model"));
-    assert.equal(idle.controls.includes("Makes"), idle.board);
+    assert.ok(!idle.controls.includes("Makes"));
     if (key) await input.press(key);
     else await start.click();
     await stop.waitFor();
@@ -117,25 +118,27 @@ async function check(app) {
     await draft(expected);
     await checkSend();
   };
-  const level = async (id, value, height) => {
+  // The meter eases to each reading. How long it took, in ms.
+  const level = async (id, value) => {
+    const from = Date.now();
     await update(id, { type: "level", level: value });
-    await page.waitForFunction((height) => {
-      const bar = document.querySelector(".dictation-level > span:nth-child(3)");
-      return bar && Math.abs(bar.getBoundingClientRect().height - height) < 0.1 && !bar.getAnimations().length;
-    }, height);
+    await page.waitForFunction((value) => {
+      const canvas = [...document.querySelectorAll(".composer .dictation-meter")].find((el) => el.checkVisibility());
+      return canvas && Math.abs(Number(canvas.dataset.level) - value) <= 0.02;
+    }, value);
+    return Date.now() - from;
   };
   const empty = async (box) => {
     await start.waitFor();
     await shot(`${box}-idle`);
     const session = await listen();
-    await page.getByPlaceholder("Listening…").waitFor();
+    await meter.waitFor();
+    assert.equal(await input.getAttribute("placeholder"), "");
     if (box === "task") {
-      const settings = page.locator(".new-chat .composer-settings");
-      const kind = await settings.locator(':scope > [aria-label="Makes"]').boundingBox();
-      const model = await settings.locator(':scope > [aria-label="Model"]').boundingBox();
-      assert.equal(model.x - (kind.x + kind.width), 2);
-      assert.equal(model.y, kind.y);
-      assert.equal(await page.locator('.new-chat .composer-box [aria-label="Makes"]').count(), 0);
+      const kind = await page.locator('.new-chat .composer-actions [aria-label="Makes"]').boundingBox();
+      const voice = await stop.boundingBox();
+      assert.equal(voice.x - (kind.x + kind.width), 2);
+      assert.equal(voice.y, kind.y);
     }
     await shot(`${box}-empty-listening`);
     await say(session, "Unsaved words", "Unsaved words");
@@ -159,7 +162,7 @@ async function check(app) {
   await update(expanded, { type: "installing" });
   await page.getByPlaceholder("Downloading the speech model…").waitFor();
   await update(expanded, { type: "listening" });
-  await page.getByPlaceholder("Listening…").waitFor();
+  await meter.waitFor();
   await name.focus();
   assert.equal(await stopped(expanded), false);
   await update(expanded, { type: "finished" });
@@ -173,27 +176,17 @@ async function check(app) {
   const taskIdle = await geometry();
   const first = await listen();
   await say(first, "new", "Review the new today");
-  const motion = await stop.evaluateHandle((button) => {
-    const durations = [];
-    const bar = button.querySelector(".dictation-level > span:nth-child(3)");
-    bar.addEventListener("transitionrun", (event) => {
-      if (event.propertyName === "transform") durations.push(parseFloat(getComputedStyle(bar).transitionDuration));
-    });
-    return durations;
-  });
-  await level(first, 0.25, 11);
-  await level(first, 0.5, 16);
-  await level(first, 1, 20);
+  await level(first, 0.25);
+  await level(first, 0.5);
+  const rise = await level(first, 1);
   assert.deepEqual(await geometry(), taskIdle);
-  await level(first, 0, 4);
-  const durations = await motion.jsonValue();
-  await motion.dispose();
-  assert.equal(durations.length, 4);
-  assert.ok(durations[0] < durations.at(-1), "The microphone bars should rise faster than they fall.");
-  console.log("ok  The microphone icon rises quickly and falls more slowly without moving the composer controls.");
+  const fall = await level(first, 0);
+  assert.ok(rise < fall, "The meter should rise faster than it falls.");
+  assert.equal(await stop.locator("svg.lucide-check").count(), 1);
+  console.log("ok  The meter rises quickly and falls more slowly without moving the composer controls. Stop is a check.");
   const frames = await watch(page, () => say(first, "new design", "Review the new design today"));
   assert.ok(frames.ok && frames.settled, describe(frames).join("\n"));
-  await level(first, 0.75, 19);
+  await level(first, 0.75);
   await shot("task-listening");
   assert.equal(await tentative(), "design");
   assert.deepEqual(await geometry(), taskIdle);
@@ -239,7 +232,7 @@ async function check(app) {
   assert.equal(await tentative(), "rev");
   await say(chat, "review", "Please review today");
   assert.equal(await tentative(), "review");
-  await level(chat, 0.75, 19);
+  await level(chat, 0.75);
   await shot("chat-listening");
   assert.deepEqual(await geometry(), chatIdle);
   await stop.click();

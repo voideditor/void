@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, Layers, Square } from "lucide-react";
+import { Layers, Sparkles, Square, SquareTerminal } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { RadioGroup } from "radix-ui";
@@ -19,6 +19,7 @@ import { ago } from "./time";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { NameIn } from "./ui/NameIn";
 import { Caret } from "./ui/Caret";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
@@ -232,22 +233,27 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
 
 /** Which types the Background tab shows (its filter, atop its list): all of them, or one. */
 type Type = "all" | "agent" | "command" | "bot";
-const TYPES: { id: Type; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "agent", label: "Agents" },
-  { id: "command", label: "Commands" },
-  { id: "bot", label: "Bots" },
+const TYPES: { id: Type; label: string; icon: ReactNode }[] = [
+  { id: "all", label: "All", icon: <Layers size={14} aria-hidden /> },
+  { id: "agent", label: "Background agents", icon: <Sparkles size={14} aria-hidden /> },
+  { id: "command", label: "Commands", icon: <SquareTerminal size={14} aria-hidden /> },
+  { id: "bot", label: "Bots", icon: <BotIcon color={undefined} /> },
 ];
 const isType = (id: string): id is Type => TYPES.some((t) => t.id === id);
 
-/** The Background tab's filter, by type (a segmented control, atop its groups): All, or Agents, Commands or Bots alone. */
+/**
+ * The Background tab's filter, by type (a segmented control of icons alone, atop its groups, each named by its tooltip; the
+ * user's call, Dec 20): All (the tab's own Layers), or Background agents (Sparkles), Commands or Bots alone.
+ */
 function TypeFilter({ type, onType }: { type: Type; onType: (type: Type) => void }) {
   return (
     <RadioGroup.Root className="segmented running-filter" orientation="horizontal" aria-label="Filter by type" value={type} onValueChange={(next) => isType(next) && onType(next)}>
       {TYPES.map((t) => (
-        <RadioGroup.Item key={t.id} className="tab" value={t.id}>
-          {t.label}
-        </RadioGroup.Item>
+        <Tip key={t.id} label={t.label}>
+          <RadioGroup.Item className="tab" value={t.id} aria-label={t.label}>
+            {t.icon}
+          </RadioGroup.Item>
+        </Tip>
       ))}
     </RadioGroup.Root>
   );
@@ -288,7 +294,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
           <Layers size={14} className="crumb-icon" aria-hidden />
           Background
         </button>
-        <ChevronRight size={14} className="crumb-sep" aria-hidden />
+        <CrumbSeparator />
         {botId && onOpenBot ? (
           <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
             {entry.bot}

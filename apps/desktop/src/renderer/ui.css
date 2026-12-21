@@ -91,10 +91,9 @@
 .ci-detail,
 .folder-name,
 .folder-path,
-.setting-label,
-.setting-value,
 .setting-list-name,
 .provider-how,
+.internal-prompt-name,
 .skill-name,
 .tool-call-title,
 .tool-group-title,
@@ -199,11 +198,10 @@
   border-left-color: color-mix(in srgb, currentColor 24%, transparent);
 }
 
-/* Pointed at, a button in its own color (Resume over the input box, the update button too) has a film of its words' color
+/* Pointed at, a button in its own color has a film of its words' color
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.pr-suggestion:hover:not(:disabled),
 .update-button:hover:not(:disabled) {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
 }
@@ -231,56 +229,23 @@
   color: var(--faint);
 }
 
-.dictation-level {
-  --level: 0;
-  --response: 110ms;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 18px;
-  height: 20px;
-  contain: strict;
-}
-
-.dictation-level[data-falling] {
-  --response: 240ms;
-}
-
-.dictation:not(:disabled) .dictation-level {
+/* The voice button's face while recording: a spinner opening and closing the microphone, a check to finish. */
+.dictation:not(:disabled) .dictation-face {
   color: var(--text);
 }
 
-.dictation-level > span {
-  /* Give quieter speech more movement while keeping silence and full volume fixed. */
-  --volume: calc(var(--level) * (2 - var(--level)));
-  --scale: calc(0.2 + 0.8 * var(--volume));
-  width: 2px;
-  height: 15px;
-  background: currentColor;
-  /* Scale around the center for subpixel movement. Keep the ends round even at the smallest scale. */
-  transform: scaleY(var(--scale));
-  border-radius: 50% / calc(1px / var(--scale));
-  transition-property: transform, border-radius;
-  transition-duration: var(--response);
-  transition-timing-function: cubic-bezier(0.25, 0.3, 0.35, 1);
+/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text; blue opening. */
+.dictation-meter {
+  /* As big as where it's put, never making it bigger. */
+  contain: strict;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+  pointer-events: none;
 }
 
-.dictation-level > span:is(:first-child, :last-child) {
-  --scale: calc(0.25 + 0.75 * var(--volume));
-  height: 8px;
-  transition-duration: calc(var(--response) + 20ms);
-}
-
-.dictation-level > span:nth-child(3) {
-  height: 20px;
-  transition-duration: calc(var(--response) - 20ms);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dictation-level > span {
-    --volume: 0.5;
-    transition: none;
-  }
+.dictation-meter[data-opening] {
+  color: var(--dictation-opening);
 }
 
 ::highlight(dictating) {
@@ -296,7 +261,8 @@
 .setting input,
 .secret-input,
 .reply-field,
-.skill-editor,
+.internal-prompt-text,
+.skill-text,
 .pr-comment-editor textarea,
 .pr-choose-input {
   border: 1px solid var(--border);
@@ -411,6 +377,33 @@
   from {
     opacity: 0;
   }
+}
+
+/*
+ * A line's words changing (WordsIn): a name's crossfade, from how far in it is (--since), but the old words are drawn alone,
+ * never read out, lying over the line, out of its flow, so the new set its width, which glides from the old's; cut off at
+ * its end as it does, never an ellipsis moving along it.
+ */
+.words-in {
+  position: relative;
+  overflow: hidden;
+}
+
+.words-in::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: attr(data-was) / "";
+  mix-blend-mode: plus-lighter;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  animation: name-out var(--name-fade) ease-in-out var(--since) both;
+}
+
+.words-in > .name-in {
+  text-overflow: clip;
+  animation-delay: var(--since);
 }
 
 /* A field with its name over it, and what it's for under that: in a dialog asking for keys. */
@@ -552,10 +545,11 @@
  * right, 4 apart. Where nothing's in it, it moves the window.
  */
 .bar {
+  --bar-gap: 4px;
   display: flex;
   flex: none;
   align-items: center;
-  gap: 4px;
+  gap: var(--bar-gap);
   height: calc(var(--bar) + 1px);
   padding: 0 6px 0 8px;
   border-bottom: 1px solid var(--border);
@@ -597,14 +591,6 @@
 /* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
 .bar-back {
   margin-left: -6px;
-}
-
-/*
- * A pane's page opened from its list (one of its Background tab's): a bar of its own atop it, a pane's, Back at its very left,
- * then the list's name › its title, as a page's Project › title is.
- */
-.bar.sub-bar > .bar-back + .crumb {
-  margin-left: 0;
 }
 
 /*
@@ -651,10 +637,14 @@
   display: flex;
   flex: none;
   align-items: center;
-  margin-left: -2px;
   padding: 3px 6px;
   border-radius: var(--radius-sm);
   cursor: pointer;
+}
+
+/* Only the first button sits closer to the edge of the pane. */
+.bar.sub-bar > .crumb:first-child {
+  margin-left: -2px;
 }
 
 /*
@@ -689,20 +679,27 @@
   top: 0;
 }
 
-/* Leave 14px on both sides of the chevron, including the bar's 4px gap and the SVG's 14/3px inset. */
-.bar.page-title > .crumb-sep {
-  margin: 0 calc(14px - 4px - 14px / 3);
+/* Plain items sit 8px from the visible stroke. Count the SVG inset and any gap the bar provides. */
+.crumb-sep {
+  --crumb-gap: 8px;
+  margin-inline: calc(var(--crumb-gap) - 14px / 3 - var(--bar-gap, 0px));
+  vertical-align: -2px;
+}
+
+/* Either neighbor's hover fill calls for the wider gap on both sides, even before hover. */
+.crumb + .crumb-sep,
+.crumb-sep:has(+ .crumb) {
+  --crumb-gap: 14px;
+}
+
+.bar > .crumb-sep {
+  color: var(--faint);
 }
 
 /* A second button follows the All projects chevron. */
 .bar.page-title > .crumb-sep + .crumb {
   margin-left: -2px;
   padding-left: 10px;
-}
-
-.crumb-sep {
-  margin: 0 2px 0 -4px;
-  color: var(--faint);
 }
 
 /*
@@ -770,19 +767,20 @@
 }
 
 /*
- * Task and bot rows reserve a single icon slot under the heading caret. History, priority, creator and time
- * each keep a button's width, even when empty. The time ends 12px from the right.
+ * The board's task and bot rows share a grid: its status, its title, then its history, priority (where it was before it
+ * went first: the user's call, Dec 19, "move priority back to where it was before"), who (a face, or Just me: "the justme
+ * move to the who or justme") and time, each a button's width even when empty. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [state] 14px [title] minmax(0, 1fr)
+    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
     [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
-  padding: 0 var(--inset-board-row);
+  padding: 0 calc(var(--inset-row) + 4px) 0 var(--inset-row);
   border-radius: var(--radius-md);
 }
 
@@ -790,12 +788,88 @@
   grid-row: 1;
 }
 
+/*
+ * Its status (a bot's robot), 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable
+ * thing is too close to the text it should be further left").
+ */
 .task-state {
   grid-column: state;
   display: grid;
+  /* Its track as big as its status button (28), centered on its 14 both ways, so the icon and dot stay where the box is. */
+  place-content: center;
   place-items: center;
+  justify-self: end;
+  width: 14px;
   height: var(--control-sm);
+  margin-right: calc((var(--control-sm) - 14px) / 2);
 }
+
+/*
+ * A board row's status, a button over its 14 (RowStatus; the user's call, Dec 19): RowState as it was, and over it the button,
+ * laid over each other so nothing moves. The button a square of 28 round the icon, and only it pointed at (or its picker
+ * open) fades its status's icon in over RowState (150ms), with no background of its own: where it shows is where a click
+ * lands (the user's calls, Dec 19: "hovering over a row shouldnt hover the status button, nor should the gray square bg
+ * hover effect happen ... only appear when you hover directly over the exact spot ... smooth transition", "the hitbox seems
+ * off"). A teammate's row or a bot's has no button, so pointing there changes nothing ("if u cant change it it shouldnt have
+ * the hover effect"). Mid-drag, RowState.
+ *
+ * Only the button's icon fades, and only over an empty spot (below), RowState never changed (the user's call, Dec 19: "the
+ * fadein and out on the status hover thing isnt smooth at all for the color": fading the two at once let the row show
+ * through them midway).
+ */
+.task-state > * {
+  grid-area: 1 / 1;
+  transition: opacity 150ms ease;
+}
+
+/*
+ * Over RowState always, even a dot of it at work: its breathing (opacity) makes it a layer of its own, drawn over what isn't.
+ * A square of 28 round the icon to point at, not its 14 (the user's call, Dec 19: "make it easier to hover over the status
+ * thing ... the gap is ok just make hoverbox square more lenient"): 6 short of the title, the gap seen unchanged.
+ */
+.row-button.task-status {
+  position: relative;
+  width: var(--control-md);
+  height: var(--control-md);
+}
+
+/*
+ * Under its button, the row's own icon or dot never takes the pointer: faded (under 1), it's drawn over the button, unseen,
+ * and took its clicks (the session opened, not its picker) and its hover (the icon flickering) (the user's call, Dec 19:
+ * "the hitbox for clicking the status icon seems totally broken eg todo etc").
+ */
+.task-state:has(> .task-status) > :not(.task-status) {
+  pointer-events: none;
+}
+
+.row-button.task-status,
+.row-button.task-status:is(:hover, [aria-expanded="true"]) {
+  background: none;
+}
+
+/* Each rule its own (no two side by side alike): the build joins alike neighbours into one :is(), which gives each the
+   :has() one's weight, and the button's icon then never shows. */
+/* A layer of its own always, not only as it fades: drawn into the row's once still, it lost its weight over RowState's ring
+   at a stroke as its fade ended. */
+.task-status > .state-icon {
+  opacity: 0;
+  transition: opacity 150ms ease;
+  will-change: opacity;
+}
+
+/*
+ * Shown only where the spot's empty (an In progress row with nothing to show: its gray dot); where its icon or a dot is,
+ * pointed at or clicked, it looks as it did (the user's call, Dec 19: "when i click on the status it shouldnt change
+ * appearance unless there is nothing there"). Mid-drag, never.
+ */
+.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, [aria-expanded="true"]) > .state-icon {
+  opacity: 1;
+}
+
+[data-dragging] .task-state > .task-status:hover > .state-icon {
+  opacity: 0;
+}
+
 
 .task-history {
   grid-column: history;
@@ -826,8 +900,6 @@
 
 .task-title {
   grid-column: title;
-  /* The icon is 4px from the title. Other columns keep the full 8px gap. */
-  margin-left: -4px;
   container: task-title / inline-size;
   display: flex;
   align-items: center;
@@ -841,8 +913,8 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Keep the counts and Just me together at the right, before the project name. */
-.task-title > :nth-child(1 of .line-counts, .task-share-icon, .task-place) {
+/* Its counts at its right, before the project name (Just me's in who's column). */
+.task-title > :nth-child(1 of .line-counts, .task-place) {
   margin-left: auto;
 }
 
@@ -1163,11 +1235,12 @@
 }
 
 /*
- * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, a
- * skill's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
+ * A chevron that turns as what it's on opens or closes (docs/design.md, Caret): a project's caret, after its name, an
+ * internal prompt's, a tool call's, a changed file's (in --muted), a folder's, pointing right while it's closed and down while it's
  * open.
  */
 .caret,
+.internal-prompt-chevron,
 .skill-chevron,
 .tool-call-chevron,
 .changed-file-chevron,
@@ -1176,6 +1249,7 @@
 }
 
 .caret.open,
+.internal-prompt[data-state="open"] .internal-prompt-chevron,
 .skill[data-state="open"] .skill-chevron,
 :is(.tool-call, .tool-group, .todo, .compacted, .agent-report, .terminal-ran)[data-state="open"] > :is(.tool-call-head, .tool-group-head) > .tool-call-chevron,
 .changed-file[data-state="open"] .changed-file-chevron,
@@ -1227,16 +1301,14 @@
 
 /* A number (or a word) after a tab's or a row's words. */
 .count {
+  /* Plain --faint words, never a bubble, which reads as a button (the redesign's, Dec 20). */
   display: inline-flex;
   flex: none;
   align-items: center;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: var(--radius-full);
-  background: var(--bubble);
-  color: var(--muted);
-  font-size: var(--text-xs);
-  line-height: var(--leading-xs);
+  color: var(--faint);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Links: words in --accent, underlined in --faint 3px under them; the line in their color when pointed at. A link that acts
@@ -1261,6 +1333,14 @@
   animation: linked 0.8s ease-in-out 2;
 }
 
+/* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
+   would clip one outside), its corners rounded, not square (the user's call, Dec 20: "the blink ought to be rounded not sharp
+   square, rounded like the row is"). */
+:is(.team-project-row, .settings-card .setting, .team-settings > .setting, .share-member)[data-linked] {
+  border-radius: var(--radius-md);
+  animation-name: linked-in;
+}
+
 /* Keep the outline inside the visible part of the board when scrolling to a session. */
 .task-row[data-linked] {
   scroll-margin-block: 4px;
@@ -1277,6 +1357,20 @@
   60% {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+  }
+}
+
+@keyframes linked-in {
+  from,
+  75%,
+  to {
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+  }
+  15%,
+  60% {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 }
 
@@ -1325,16 +1419,19 @@
   position: fixed;
   /* Under the title bar and the tab bar under it. */
   top: calc(var(--title-bar) + 1px + var(--bar) + 1px + 8px);
-  right: 16px;
+  /* A native browser page draws above the window. Keep the stack on the chat side of its edge. */
+  right: calc(anchor(--browser-page left, 0px) + 16px);
+  left: 16px;
   z-index: 70;
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
-  width: min(320px, calc(100vw - 32px));
-  margin: 0;
+  max-width: 320px;
+  margin: 0 0 0 auto;
   padding: 0;
   list-style: none;
-  pointer-events: auto;
+  /* Its popups take the pointer, not the list: nothing between or after them catches a click or a drop. */
+  pointer-events: none;
   -webkit-app-region: no-drag;
 }
 
@@ -1362,7 +1459,7 @@
 @keyframes error-popup-in {
   from {
     opacity: 0;
-    transform: translateX(24px);
+    transform: translateX(16px);
   }
 }
 
@@ -1644,7 +1741,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: var(--control-md);
+  /* Dense, 24 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's menus: "the size/spacing in
+     the menu ... are better"; 28 till then). A picked one as before: its background, a check where its key was. */
+  height: var(--control-sm);
   white-space: nowrap;
   padding: 0 var(--inset-row);
   border-radius: var(--radius-xs);
@@ -1925,6 +2024,86 @@
 
 .command-search > .command-input:has(+ .icon-button) {
   padding-right: calc(var(--control-sm) + 8px);
+}
+
+/*
+ * Find (docs/design.md, Find): ⌘F's bar, a field (28 tall, outlined in --border typed in or not, as a list's search) that
+ * floats at its place's top right (FindPlace: an anchor under the place's bar, as tall as nothing, moved under a tab's own
+ * bars), 6 under it and 16 in from its right: what's typed, which of how many, Previous, Next and ×, 2 apart, the × 2 in
+ * from its end as from its top and bottom. A browser tab's in its toolbar, after its address, not floating.
+ */
+.find-place {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 0;
+}
+
+/* A pane's body's (the column's): after what it shows, so what it shows is its first; over its top all the same. */
+.side-body > .find-place {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.find-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  width: 280px;
+  height: var(--control-md);
+  padding-right: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  -webkit-app-region: no-drag;
+}
+
+.find-place > .find-bar {
+  position: absolute;
+  top: 6px;
+  right: var(--inset);
+  max-width: calc(100% - 2 * var(--inset));
+  box-shadow: var(--shadow-md);
+}
+
+.browser-bar > .find-bar {
+  max-width: 50%;
+}
+
+/* Its words 8 in, as a field's (its outline's pixel and 7). */
+.find-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 7px;
+  border: 0;
+  background: none;
+  user-select: text;
+}
+
+.find-input::placeholder {
+  color: var(--faint);
+}
+
+.find-count {
+  flex: none;
+  padding-right: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Every match it finds in a page's words (the CSS highlight API: nothing's added to the page), the one picked over them. */
+::highlight(find) {
+  background-color: var(--find);
+}
+
+::highlight(find-current) {
+  background-color: var(--find-current);
 }
 
 /* Its room at its end, 4, inside it: its fade runs to its edge, nothing blank between it and what's under it. Under its
@@ -2259,7 +2438,9 @@ body[style*="pointer-events: none"]::before {
 
 /*
  * A page (Settings): the whole window, in place of the app, nothing dimmed. At the left, where the sidebar is, as wide and
- * in its color, a column of sections. The title bar above the content holds Back and Close.
+ * in its color, a column: Back, then its sections (the user's call, Dec 19: "shouldnt Back be in the sidebar not the top
+ * bar?"). The title bar above the content holds nothing (no ×: "there shouldnt be an x button in settings"): it moves the
+ * window.
  */
 .page {
   position: fixed;
@@ -2289,6 +2470,11 @@ body[style*="pointer-events: none"]::before {
   margin: 0 0 -2px -8px;
 }
 
+/* Back, its first, a section's row's size; 8 more under it, apart from the sections. */
+.page-nav > .page-back {
+  margin-bottom: 8px;
+}
+
 /* Reserve the same title strip in both columns, even on platforms with a short window drag area. */
 .page .titlebar {
   min-height: var(--title-bar);
@@ -2297,7 +2483,7 @@ body[style*="pointer-events: none"]::before {
 .page-main > .titlebar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: 0 14px;
 }
 
@@ -2388,4 +2574,52 @@ body[style*="pointer-events: none"]::before {
 
 .menu-button[data-disabled] {
   opacity: 0.4;
+}
+
+/*
+ * Something on or off whose row's label names what's on (Switch; docs/design.md, On or off): Cursor's switch, 32 by 18, its
+ * knob 14 in from 2, black and white (the user's calls, Dec 20: "the toggle buttons should look like how cursor does them",
+ * "make it black and white toggle bg instead of blue"). Off: its track --text at 20%, its knob white. On: its track
+ * --accent (black, or white in dark), its knob --on-accent. No hover: pointed at, it's as it was.
+ */
+.switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text) 20%, transparent);
+  cursor: pointer;
+  transition: background-color 120ms ease-out;
+}
+
+.switch[data-state="checked"] {
+  background: var(--accent);
+}
+
+.switch:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* Till its value's read: there, so nothing moves as it comes, but unseen. */
+.switch[data-unknown] {
+  visibility: hidden;
+}
+
+.switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  transition: transform 120ms ease-out, background-color 120ms ease-out;
+}
+
+.switch[data-state="checked"] > .switch-thumb {
+  background: var(--on-accent);
+  transform: translateX(14px);
 }

@@ -7,6 +7,7 @@ import { api } from "./api";
 import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
+import { InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 
@@ -38,6 +39,7 @@ export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, child
 /** How it stands, in words: at it; or, ended, done, stopped, failed, or (a command) the code it exited with. */
 export function standing(item: WorkItem): string {
   if (item.endedAt === null) return item.kind === "agent" ? "Working" : "Running";
+  if (item.interrupted) return "Interrupted";
   if (item.stopped) return "Stopped";
   if (item.exitCode === 0) return "Done";
   return item.kind === "agent" ? "Failed" : `Exited with ${item.exitCode ?? "?"}`;
@@ -46,6 +48,7 @@ export function standing(item: WorkItem): string {
 /** Its state's icon: the spinner while it's at it; then a check, done, or a cross, stopped or failed. */
 export function StateIcon({ item }: { item: WorkItem }) {
   if (item.endedAt === null) return <LoaderCircle size={14} className="spin" aria-hidden />;
+  if (item.interrupted) return <InterruptedIcon />;
   if (item.exitCode === 0 && !item.stopped) return <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
   return <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;
 }
@@ -68,7 +71,7 @@ export function WorkHead({ item }: { item: WorkItem }) {
 /** A background agent's reply once it's ended: a call it was still making then, ended too (stopped, or cut off by its failing), so nothing in it turns. */
 function settled(log: UIMessage, item: WorkItem): UIMessage {
   if (item.endedAt === null) return log;
-  const errorText = item.stopped ? "Stopped." : "It didn't finish.";
+  const errorText = item.stopped ? standing(item) + "." : "It didn't finish.";
   const parts = log.parts.map((part): UIMessage["parts"][number] => (isToolUIPart(part) && (part.state === "input-streaming" || part.state === "input-available") ? { ...part, state: "output-error", input: part.input, errorText } : part));
   return { ...log, parts };
 }

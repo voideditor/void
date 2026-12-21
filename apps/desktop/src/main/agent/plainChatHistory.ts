@@ -51,6 +51,7 @@ function chatPart(part: Part): Part[] {
 export function plainChatHistory(messages: Message[]): Message[] {
   const requests = new Map<number, string>();
   return messages.map((message) => {
+    if (message.fromAgent) return message;
     if (message.role === "user") {
       const text = userWords(message.text, requests);
       const parts = message.parts?.map((part) => part.type === "text" && part.text === message.text ? { ...part, text } : part);

@@ -1,29 +1,30 @@
 import clsx from "clsx";
-import { ArrowLeft, ChevronRight, LoaderCircle } from "lucide-react";
+import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
 import { isSpecTask } from "../shared/newChat";
-import { ownsSession, type AppState, type Thread, type UserRequest, type WorkItem } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type Thread, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
-import { ImageViewer, useImageViewerOpen, useWindowDrops } from "./FileCards";
+import { ImageViewer, useWindowDrops } from "./FileCards";
+import { Find } from "./find/FindBar";
 import { KeptBots } from "./BotPage";
-import { boardState } from "./Kanban";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentsAtWork, agentTabs, linesOf } from "./taskTabs";
-import { useConfirming } from "./ConfirmDialog";
-import { useConnectingGitHub } from "./ConnectGitHub";
+import { agentsAtWork, agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
-import { Kanban, TaskFacts, type Scope } from "./Kanban";
+import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
-import { NewChat } from "./NewChat";
+import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
 import { answer, changeSettings, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
+import { ChatSearch } from "./ChatSearch";
+import { revealMessage } from "./moved";
+import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
@@ -33,8 +34,9 @@ import { useShell, type Box, type Shell as ShellModel, type View } from "./shell
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
-import { openRunning, shownTabs } from "./sideTabs";
+import { openCommit, openRunning, shownTabs, TURN_CHANGES } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
@@ -88,6 +90,8 @@ function Shell({ state }: { state: AppState }) {
   const sidebarLayout = useDefaultLayout({ id: "sidebar", onlySaveAfterUserInteractions: true });
   const [chatPane, onChatPane] = useState<HTMLDivElement | null>(null);
   const { view } = shell;
+  // A teammate's session has no selection in the sidebar, not even its project when collapsed.
+  const teammate = view.kind === "remote" ? !state.remoteTasks.find((t) => t.id === view.taskId)?.own : shell.taskRoot && !ownsSession(shell.taskRoot, state.accountId);
   // A board in Just me (All projects', for its box's project): the whole window tinted, so it's plain the next task won't be shared.
   const incognito = useIncognito(shell.justMeFor ?? undefined);
   useIncognitoLeft(shell.justMeFor);
@@ -102,7 +106,7 @@ function Shell({ state }: { state: AppState }) {
     <OpeningRemote.Provider value={shell.openingRemote}>
       <Group orientation="horizontal" className={clsx("app", incognito && "incognito")} defaultLayout={sidebarLayout.defaultLayout} onLayoutChanged={sidebarLayout.onLayoutChanged}>
         <Panel id="sidebar" defaultSize="264px" minSize="200px" maxSize="480px" groupResizeBehavior="preserve-pixel-size">
-          <Sidebar state={state} projects={shell.listedProjects} shown={shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
+          <Sidebar state={state} projects={shell.listedProjects} shown={teammate ? null : shell.here} thread={shell.thread ?? null} current={view.kind === "remote" ? view.taskId : (shell.taskRoot?.id ?? null)} pending={shell.makingProjects} pendingShown={view.kind === "making-project" ? view.key : null} naming={shell.naming !== null} actions={actions} />
         </Panel>
         <Separator className="split-handle" />
         <Panel id="main" minSize="400px">
@@ -129,13 +133,12 @@ function Shell({ state }: { state: AppState }) {
 function Page(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { view, board, box } = shell;
-  const boards = useMemo(() => boardState(shell.state), [shell.state]);
   switch (view.kind) {
     case "new":
     case "all":
-      return board && box && <Kanban state={boards} scope={board} justMeFor={shell.justMeFor} actions={actions} composer={<BoardBox {...props} scope={board} box={box} />} />;
+      return board && box && <BoardPage shell={shell} actions={actions} scope={board} box={box} />;
     case "remote":
-      return <RemotePage taskId={view.taskId} {...props} />;
+      return <RemotePage view={view} {...props} />;
     // Kept as it was left, as the last few are (KeptBots).
     case "bot":
       return null;
@@ -148,12 +151,19 @@ function Page(props: PageProps & ChatProps) {
 }
 
 /** New sessions require setup when a project's folder is disconnected or hasn't been checked out yet. */
-function BoardBox({ scope, box, shell, actions }: PageProps & ChatProps & { scope: Scope; box: Box }) {
-  if (scope.kind === "project" && scope.project.needsSetup) {
-    const { project } = scope;
-    return <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} />;
-  }
-  return <NewChat key={box.send?.id} shell={shell} box={box} actions={actions} />;
+function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; box: Box }) {
+  const state = useMemo(() => boardState(shell.state), [shell.state]);
+  const setup = scope.kind === "project" && scope.project.needsSetup ? scope.project : null;
+  return (
+    <Kanban
+      state={state}
+      scope={scope}
+      justMeFor={shell.justMeFor}
+      actions={actions}
+      suggestions={!setup && <AgentChats target={box.target} onContinue={actions.attachAgentChat} />}
+      composer={setup ? <SetUp key={setup.id} project={setup} onSetUp={actions.setUpProject} /> : <NewChat shell={shell} box={box} actions={actions} />}
+    />
+  );
 }
 
 /** The arrow and first board name share a button. Each name opens its own board. */
@@ -168,21 +178,21 @@ function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: Shell
               {arrow}
               All projects
             </button>
-            <ChevronRight size={14} className="crumb-sep" aria-hidden />
+            <CrumbSeparator />
           </>
         )}
         <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
           {!allBoard && arrow}
           {back.name}
         </button>
-        <ChevronRight size={14} className="crumb-sep" aria-hidden />
+        <CrumbSeparator />
       </>
     )
   );
 }
 
-function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) {
-  const remote = shell.state.remoteTasks.find((t) => t.id === taskId);
+function RemotePage({ shell, actions, view }: PageProps & { view: Extract<View, { kind: "remote" }> }) {
+  const remote = shell.state.remoteTasks.find((t) => t.id === view.taskId);
   const viewer = shell.state.cloud.me?.id;
   const project = shell.here?.kind === "project" ? shell.here.project : null;
   if (remote && viewer) return (
@@ -190,6 +200,8 @@ function RemotePage({ shell, actions, taskId }: PageProps & { taskId: string }) 
       key={remote.id}
       task={remote}
       viewer={viewer}
+      shownId={view.chatId}
+      setShownId={(chatId) => shell.setView({ ...view, chatId })}
       crumb={<Crumb shell={shell} />}
       setup={project?.needsSetup && <SetUp key={project.id} project={project} onSetUp={actions.setUpProject} inTask />}
     />
@@ -282,6 +294,8 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
                 <TaskTabs shell={shell} actions={actions} />
                 {!sideShown && toggles}
               </header>
+              {/* ⌘F here: the chat's own find, each tab's (docs/design.md, Find). */}
+              <Find id={`chat:${thread?.id ?? (agentThread ? agentKey(agentThread) : "")}`} region="main" />
               <ChatPlace chats={kept} id={thread?.id} />
               {!thread && agentThread && (
                 <Suspense fallback={null}>
@@ -298,10 +312,6 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
 }
 
 function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel; toggles: ReactNode; actions: SideActions; kept: ReturnType<typeof useKeptChats>; tabs: KeptTabs }) {
-  const asking = useConfirming();
-  const connecting = useConnectingGitHub();
-  const viewingImage = useImageViewerOpen();
-  const projectSettingsOpen = shell.projectSettingsFor && shell.state.projects.some((p) => p.id === shell.projectSettingsFor);
   const { thread } = shell;
   // A side chat goes beside a chat with a worktree, once it's made (docs/design.md, A side chat).
   const canChat = !!thread && thread.worktreePath !== null && !thread.making;
@@ -310,12 +320,10 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
       <Separator className="split-handle" />
       <Panel id="side" defaultSize={`${shell.sideSize ?? SIDE_WIDTH}%`} minSize="220px">
         <Suspense fallback={<div className="bar side-tabs">{toggles}</div>}>
-          {/* The page is a native view drawn over the app: it hides while a dialog's open. */}
           <SidePanel
             panes={shell.panes}
             toggles={toggles}
             at={columnOf(shell, actions)}
-            browserVisible={!shell.settingsOpen && !projectSettingsOpen && !shell.inviting && !viewingImage && !asking && !connecting}
             chats={shell.sideChats}
             coming={!!thread?.making && shell.state.projects.some((p) => p.id === thread.projectId && !!p.path)}
             canChat={canChat}
@@ -339,7 +347,7 @@ function TaskTabs({ shell, actions }: PageProps) {
   return (
     <MainTabs
       manager={!!chat || !agentThread}
-      asking={shell.state.teammateRequests.some((request) => request.chatId === chat?.id)}
+      attention={tabAttention(shell.state, chat)}
       mode={tab}
       view={shownAgent ? agentTabValue(shownAgent.key) : tab}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
@@ -362,6 +370,10 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
+  // Unlike a spec's agentsAtWork, don't count background agents or finished replies whose reports are held for the rest.
+  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
+  // Its task's bots reviewing, as its column's Background tab lists them (Bots).
+  const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
   const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;
   return (
@@ -377,6 +389,8 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 transcript={shell.transcripts.shown.get(id)}
                 requests={shown ? requests : noRequests}
                 pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
+                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
+                runningBots={chat.id === shell.taskRoot?.id ? runningBots : 0}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
@@ -385,6 +399,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
+                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
                 onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
@@ -406,6 +421,21 @@ function Dialogs({ shell, actions }: PageProps) {
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
+      {shell.searching && (
+        <ChatSearch
+          state={state}
+          onClose={() => shell.setSearching(false)}
+          // Its chat, opened as its board's row opens it (its project opened out in the sidebar, Back to the board), at the
+          // message found: shut first, so the chat's what has the focus.
+          onOpen={(hit) => {
+            shell.setSearching(false);
+            const projectId = state.threads.find((t) => t.id === hit.threadId)?.projectId;
+            if (projectId) openProject(projectId);
+            actions.openChat(hit.threadId);
+            revealMessage(hit.messageId);
+          }}
+        />
+      )}
       {project && (
         <ProjectSettingsPage
           key={project.id}
@@ -414,6 +444,7 @@ function Dialogs({ shell, actions }: PageProps) {
           onClose={() => shell.setProjectSettingsFor(null)}
           onRename={(name) => renameProject(project.id, name)}
           onSetFolder={(path) => (project.remote ? setUpFolder(project.id, path ?? undefined) : setProjectFolder(project.id, path))}
+          onDelete={project.id === NO_PROJECT ? undefined : () => actions.deleteProject(state.cloud.currentTeam, project)}
         />
       )}
     </>

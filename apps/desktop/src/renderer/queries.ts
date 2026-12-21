@@ -1,9 +1,9 @@
 import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
-import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, Thread, WorktreeStatus } from "../shared/types";
-import { api, errorMessage, on } from "./api";
+import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
@@ -13,7 +13,20 @@ import { report, showError } from "./ui/ErrorPopups";
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false } } });
 
 export const stateKey = ["state"] as const;
-export const aiSettingsQuery = queryOptions({ queryKey: ["ai-settings"], queryFn: api.getAiSettings });
+/** AI settings shown since the window opened: each change as it's made, and each answer (showAiSettings). */
+let aiShown = 0;
+/**
+ * A read begun before the AI settings shown last has them from before: landing after, it would undo them till the next read
+ * (a provider just removed back in the model menu, its model picked). It answers with those shown instead.
+ */
+export const aiSettingsQuery = queryOptions({
+  queryKey: ["ai-settings"],
+  queryFn: async (): Promise<AiSettings> => {
+    const asked = aiShown;
+    const read = await api.getAiSettings();
+    return asked === aiShown ? read : (queryClient.getQueryData(aiSettingsKey) ?? read);
+  },
+});
 export const aiSettingsKey = aiSettingsQuery.queryKey;
 
 // Draws as the data changes, with whatever else changed in the same click or answer: the query's own notice comes a task
@@ -38,7 +51,9 @@ const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.thread
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
   const making = useMaking();
-  const state = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam }).data;
+  const { data: state, isLoadingError, error } = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam });
+  // Only a failed read with nothing usable to show belongs at the app boundary. Keep the last board on a failed refresh.
+  if (isLoadingError) throw error;
   return useMemo(() => state && withMaking(state, making), [state, making]);
 }
 
@@ -59,6 +74,12 @@ export function useAiSettings(): AiSettings | undefined {
   return useQuery(aiSettingsQuery).data;
 }
 
+/** AI settings shown: as an answer has them (a provider connected), or changed (a function of those shown). */
+export function showAiSettings(next: AiSettings | ((settings: AiSettings) => AiSettings)): void {
+  aiShown++;
+  queryClient.setQueryData(aiSettingsKey, (settings) => (typeof next === "function" ? settings && next(settings) : next));
+}
+
 /** AI settings changes made so far: an earlier one's answer, coming once a later one's shown, would undo the later one a moment. */
 let aiChanges = 0;
 
@@ -71,12 +92,10 @@ const aiSetting =
   <A extends unknown[]>(save: (...args: A) => Promise<AiSettings>, change: (settings: AiSettings, ...args: A) => AiSettings) =>
   (...args: A) => {
     const made = ++aiChanges;
-    // A read already on its way has the settings from before this change.
-    void queryClient.cancelQueries({ queryKey: aiSettingsKey }, { revert: false });
-    queryClient.setQueryData(aiSettingsKey, (settings) => settings && change(settings, ...args));
+    showAiSettings((settings) => change(settings, ...args));
     save(...args).then(
       (next) => {
-        if (made === aiChanges) queryClient.setQueryData(aiSettingsKey, next);
+        if (made === aiChanges) showAiSettings(next);
       },
       (err: unknown) => {
         showError("Couldn’t save the change", err);
@@ -97,6 +116,18 @@ export const setChatMode = aiSetting(
   (s, mode) => ({ ...s, mode }),
 );
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
+/**
+ * A provider removed (Settings › Providers): gone at once, and its models, the defaults as the answer will have them
+ * (main/ai.ts): one that was among them, new tasks' (and the chats' from before each had its own) the first model left, a
+ * side chat's new tasks'.
+ */
+export const removeProvider = aiSetting(api.disconnectProvider, (s, id: string) => {
+  const models = s.models.filter((m) => m.provider !== id);
+  const offered = (model: string | null) => (models.some((m) => m.id === model) ? model : null);
+  const first = models.at(0)?.id ?? null;
+  const model = offered(s.model) ?? first;
+  return { ...s, providers: s.providers.filter((p) => p.id !== id), models, model, side: { ...s.side, model: offered(s.side.model) ?? model }, before: { ...s.before, model: offered(s.before.model) ?? first } };
+});
 
 export function refreshWorktree(client: QueryClient, worktree: string): void {
   const has = (data: unknown) => typeof data === "object" && data !== null && worktree in data;
@@ -227,7 +258,6 @@ export function useProjectStatus(projectId: string | null): Record<string, Workt
 }
 
 export function useAppUpdate(): AppUpdate | null {
-  useEffect(() => on("update:changed", (update) => queryClient.setQueryData(["update"], update)), []);
   return useQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() }).data ?? null;
 }
 
@@ -382,10 +412,10 @@ export async function settingsProject(cloud: AppState["cloud"], teamId: string |
   }
   const state = queryClient.getQueryData<AppState>(stateKey);
   if (!state || state.cloud.currentTeam !== teamId || state.cloud.me?.id !== account) throw new Error("The account or team changed. Try again.");
-  const target = link.gitScope;
+  const target = link.teamScope;
   const project = state.projects.find((p) => target
-    ? p.gitScope?.projectId === target.projectId && p.gitScope.teamId === teamId && p.gitScope.userId === target.userId
-    : !p.gitScope && p.id === link.id);
+    ? p.teamScope?.projectId === target.projectId && p.teamScope.teamId === teamId && p.teamScope.userId === target.userId
+    : !p.teamScope && p.id === link.id);
   if (!project) throw new Error("The project changed. Try again.");
   return project;
 }

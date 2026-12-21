@@ -1,35 +1,51 @@
-import { CirclePause, Play } from "lucide-react";
-import { useMemo, type ReactNode } from "react";
+import { CirclePause, TriangleAlert } from "lucide-react";
+import { useMemo } from "react";
+import { callText } from "../shared/spec";
 import { interrupted, open as workLeft, savedLog, specOf, waitingFor } from "../shared/specState";
 import type { Thread } from "../shared/types";
 import { retryReply } from "./chat";
+import type { useDraft } from "./chatDraft";
 
-/**
- * Resume over the input box (docs/design.md, A task), in place of the task's next step: a spec stopped with work left goes on
- * ([keep going]); a reply that ran out of steps (Message.ranOut) goes on with itself, in Chat view too. Neither, null.
- */
-export function useResume(thread: Thread, { spec, replying, busy, keepGoing }: { spec: boolean; replying: boolean; busy: boolean; keepGoing: () => void }): ReactNode {
-  // Not one that ended waiting on the user (ask_user_text, in chat mode): it's theirs to answer.
-  const resumable = useMemo(() => {
-    const log = savedLog(thread.messages);
-    return spec && !replying && interrupted(thread.messages) && !waitingFor(log) && specOf(log, false).some(workLeft);
-  }, [spec, replying, thread.messages]);
-  const ranOut = !spec && !replying && thread.messages.at(-1)?.ranOut === true;
-  if (!resumable && !ranOut) return null;
-  return (
-    <button type="button" className="pr-suggestion" data-kind="resume" disabled={busy} onClick={resumable ? keepGoing : () => retryReply(thread)}>
-      <Play size={13} />
-      <span className="label">Resume</span>
-    </button>
-  );
+interface ResumeOptions {
+  spec: boolean;
+  replying: boolean;
+  draft: Pick<ReturnType<typeof useDraft>, "busy" | "sending">;
+  reply: (said: string) => Promise<void>;
+  scroll: () => void;
 }
 
-/** At the end of a reply that ran out of steps (Message.ranOut): a quiet line, as a call's, saying so; Resume, over the input box, goes on. */
-export const RanOut = () => (
+/**
+ * An interrupted chat continues with its saved partial reply in context. Before the first output,
+ * ask for the outstanding reply directly so we don't send the user's prompt twice.
+ */
+export function useResume(thread: Thread, { spec, replying, draft, reply, scroll }: ResumeOptions) {
+  const last = thread.messages.at(-1);
+  const busy = replying || draft.busy;
+  const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you";
+  const resumable = useMemo(() => {
+    if (busy || !last || (!spec && !stopped && !last.ranOut)) return false;
+    const log = savedLog(thread.messages);
+    if (waitingFor(log)) return false;
+    return !spec || (interrupted(thread.messages) && specOf(log, false).some(workLeft));
+  }, [spec, busy, stopped, last, thread.messages]);
+  if (!resumable) return;
+  return () => {
+    scroll();
+    if (!spec && (!stopped || last?.role !== "assistant")) return retryReply(thread);
+    const prompt = spec ? callText({ name: "keep going" }) : "Continue from where you stopped.";
+    void draft.sending(() => reply(prompt)).catch(() => {});
+  };
+}
+
+export function Interruption({ thread, replying }: { thread: Thread; replying: boolean }) {
+  return !replying && thread.stopped?.by === "quit" && <Paused label="Interrupted" />;
+}
+
+export const Paused = ({ label }: { label: "Interrupted" | "Ran out of steps" }) => (
   <div className="tool-call ran-out">
     <div className="tool-call-head">
-      <CirclePause size={13} />
-      <span className="tool-call-title">Ran out of steps</span>
+      {label === "Interrupted" ? <TriangleAlert size={13} className="interrupted-icon" /> : <CirclePause size={13} />}
+      <span className="tool-call-title">{label}</span>
     </div>
   </div>
 );

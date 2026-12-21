@@ -3,7 +3,7 @@
 // nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
 // agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat. Deleting the task deletes
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
-// project's tasks on one board. A board's title stays a label when double-clicked. No project: a project as
+// project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
 // Usage: node e2e/swarm.js (WORKTREE_MODE=git: the same, its worktrees made by git, as Settings' Git default has them)
 const { _electron: electron } = require("playwright-core");
@@ -14,6 +14,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "swarm");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -46,8 +47,7 @@ execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, e
 const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }, { id: "p-site", name: "site", path: OTHER, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
 if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
@@ -140,7 +140,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
     const seen = (window.__floatSeen = { commits: 0, floating: 0 });
     window.__floatWatch = new MutationObserver(() => {
       seen.commits++;
-      if (document.querySelector(".composer-suggestion")) seen.floating++;
+      if (document.querySelector(".thread[data-chat] > :not(.messages, .thread-composer)")) seen.floating++;
     });
     window.__floatWatch.observe(document.body, { childList: true, subtree: true });
   });
@@ -235,23 +235,21 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await addAgent(RECEIPT.title);
   const receiptAgent = await until(() => saved().find((t) => t.taskId === RECEIPT.id));
 
-  // A saved, unstarted task gets its own worktree when started directly from its board menu.
-  const startSession = async (title) => {
-    await row(title).click({ button: "right" });
-    await page.getByRole("menuitem", { name: "Start session" }).click();
-    await page.locator(".menu").first().waitFor({ state: "detached" });
-  };
+  // ---- Started on the board (its row's status button's In progress, the user's call, Dec 19; no Run on a row, Dec 18): a
+  // task of its own, its own worktree, even one like the checkout's (no subtasks: nothing's put in another's swarm, nor shown
+  // under another's row)
+  const startByStatus = (title) => pickStatus(page, row(title), "In progress");
   await page.locator(".page-title .crumb").click();
-  await startSession("Show a receipt on the checkout page");
+  await startByStatus("Show a receipt on the checkout page");
   const receipt = await until(() => !byId(RECEIPT.id)?.unassigned && byId(RECEIPT.id), 15000);
-  check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Start session gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
+  check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Run gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
   check(
     !!went && !went.taskId && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
     "the agent added before the task started gets its own branch off the task's worktree",
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
-  await startSession("Write the privacy policy");
+  await startByStatus("Write the privacy policy");
   const own = await until(() => !byId(POLICY.id)?.unassigned && byId(POLICY.id), 15000);
   check(!!own && !own.role && own.worktreePath && own.worktreePath !== TASK, "and one like no other: a task of its own too", own && { role: own.role, worktreePath: own.worktreePath });
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
@@ -306,10 +304,14 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await until(async () => (await page.locator(".kanban .board-title").innerText()) === "demo");
   check((await page.locator(".sidebar-head-label").getAttribute("aria-pressed")) === "false", "a project's row: its board, Projects no longer picked out");
 
-  // ---- the board's title is a label. Project settings handle the name.
+  // ---- its name typed in place: no box or background, all of it picked out to type over
   await page.locator(".kanban .board-title").dblclick();
-  check((await page.locator(".kanban .board-title").allTextContents()).join("") === "demo" &&
-    !(await page.locator(".kanban .board-bar input, .tree .row-input").count()), "double-clicking the board title leaves it unchanged without opening an editor");
+  const input = page.locator(".kanban .board-rename");
+  await input.waitFor();
+  await until(() => input.evaluate((el) => el === document.activeElement));
+  const look = await input.evaluate((el) => ({ border: getComputedStyle(el).borderTopWidth, background: getComputedStyle(el).backgroundColor, picked: el.selectionStart === 0 && el.selectionEnd === el.value.length }));
+  check(look.border === "0px" && look.background === "rgba(0, 0, 0, 0)" && look.picked, "double-clicked, its name: no box, no background, all of it picked out", look);
+  await page.keyboard.press("Escape");
 
   // ---- No project: a project as any other, its own repository in the app's folder; a task sent from its board gets a
   // worktree there, and + as any task

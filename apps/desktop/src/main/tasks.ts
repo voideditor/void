@@ -151,7 +151,7 @@ const status = (id: string, task: Task) => ({ id, command: task.title, running: 
 
 function taskIn(id: string, threadId: string): Task {
   const task = tasks.get(id);
-  if (task?.threadId !== threadId) throw new Error(`There's no background command ${id} of this chat's (a background agent's its own: list_agents, stop_agent).`);
+  if (task?.threadId !== threadId) throw new Error(`There's no background command ${id} of this chat's (a background agent's its own: list_agents, interrupt_agent).`);
   return task;
 }
 

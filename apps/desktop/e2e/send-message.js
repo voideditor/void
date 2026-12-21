@@ -22,7 +22,7 @@ function record(box, text) {
         count: sent.length,
         draft: box.value,
         spinner: !!box.closest(".composer").querySelector(".send .spin"),
-        steer: !!sent[0]?.closest(".steer"),
+        queued: !!sent[0]?.closest(".steer-queue") || (sent[0] && getComputedStyle(sent[0].closest(".message")).outlineStyle === "dashed"),
         specMark: !!sent[0]?.closest(".spec-item")?.querySelector(".spec-mark.spin"),
         activity: !!log.querySelector(".reply-pending"),
       };
@@ -65,11 +65,12 @@ function record(box, text) {
     await input.press("Enter");
     const first = await watch.evaluate((w) => w.first);
     check(
-      first.count === 1 && first.visible && first.draft === "" && !first.spinner && first.steer === (kind === "Steer") && first.specMark === (kind === "Spec"),
+      first.count === 1 && first.visible && first.draft === "" && !first.spinner && !first.queued && first.specMark === (kind === "Spec"),
       `${kind}: one visible message and an empty input on the first frame, no spinner on Send`, first,
     );
 
     if (kind === "Spec") check(!first.activity, "Spec shows the item's mark alone while saving", first);
+    if (kind === "Chat") check(first.activity, "Chat shows the cube with the message while saving", first);
     const args = await held.evaluate((gate) => gate.args);
     if (!args) throw new Error(`${kind}: the save never reached ${method}`);
     if (fail || kind === "Spec") {
@@ -82,7 +83,7 @@ function record(box, text) {
       await held.evaluate((gate) => gate.reject(new Error("Could not save this message")));
       await page.locator(".error-popup", { hasText: "Could not save this message" }).waitFor();
       const recovered = await input.inputValue();
-      check(recovered === text + "\n" + draft && (await bubble(text).count()) === 0, "on failure the message goes back above the next draft", recovered);
+      check(recovered === text + "\n" + draft && (await bubble(text).count()) === 0 && !(await page.locator(".reply-pending").count()), "on failure the cube clears and the message goes back above the next draft", recovered);
     } else {
       const result = await page.evaluate(({ method, args }) => window.api[method](...args), { method, args });
       await held.evaluate((gate, result) => gate.resolve(result), result);

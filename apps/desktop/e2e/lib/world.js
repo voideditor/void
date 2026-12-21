@@ -75,6 +75,8 @@ function seed(name) {
   write(CHECKOUT, "src/receipt.ts", "export const receipt = (n: number) => `${n} items`;\n");
   fs.rmSync(path.join(CHECKOUT, "src/old.ts"));
   write(CHECKOUT, "src/long.ts", Array.from({ length: 120 }, (_, i) => `export const value${i} = ${i % 7 === 0 ? i * 2 : i};`).join("\n") + "\n");
+  // Those changes, the checkout chat's last turn's (A turn's edits): its files as it ended, a checkpoint on its commit.
+  const edits = turnEdits(CHECKOUT, env, path.join(WORK, "turn-index"));
 
   fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: path.join(WORK, "worktrees") }));
@@ -114,7 +116,9 @@ function seed(name) {
     const t = { id, projectId: "p-shop", worktreePath: null, worktreeLabel: "", createdAt: at, updatedAt: at, readAt: now, model: "claude-opus-5-5", mode: "legacy", messages: [], ...fields };
     fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify(t));
   };
-  thread("checkout", { worktreePath: CHECKOUT, worktreeLabel: "checkout-flow", title: "Add the checkout flow", messages: conversation("The checkout", 6), priority: "high" });
+  const checkout = conversation("The checkout", 6);
+  checkout.at(-1).edits = edits;
+  thread("checkout", { worktreePath: CHECKOUT, worktreeLabel: "checkout-flow", title: "Add the checkout flow", messages: checkout, priority: "high" });
   thread("checkoutAgent", { worktreePath: CHECKOUT, worktreeLabel: "checkout-flow", title: "Style the cart", role: "agent", createdAt: at + 10, messages: conversation("The cart", 2) });
   const status = (item, state) => call("item_status", { id: item, status: state }, "Shown to the user.");
   thread("spec", {
@@ -180,6 +184,28 @@ function seed(name) {
   return { WORK, DATA, BIN, HOME, MAIN, CHECKOUT, TOTALS, MODELS, env, ids, git };
 }
 
+/**
+ * A turn's edits (Message.edits) as the app keeps them: `worktree`'s files as they are, a commit on its HEAD (where the turn
+ * began), kept by a ref as a checkpoint is; the files that differ, and their lines. Its own index (`index`), the worktree's left be.
+ */
+function turnEdits(worktree, env, index) {
+  const git = (...args) => execFileSync("git", args, { cwd: worktree, env: { ...env, GIT_INDEX_FILE: index }, encoding: "utf8" }).trim();
+  const from = git("rev-parse", "HEAD");
+  git("read-tree", from);
+  git("add", "-A");
+  const to = git("commit-tree", git("write-tree"), "-p", from, "-m", "Void checkpoint");
+  git("update-ref", `refs/void/checkpoints/seed/${to}`, to);
+  fs.rmSync(index, { force: true });
+  const status = { A: "added", D: "deleted" };
+  const lines = new Map(git("diff-tree", "-r", "--no-renames", "--numstat", from, to).split("\n").map((line) => line.split("\t")).map(([a, r, file]) => [file, [Number(a) || 0, Number(r) || 0]]));
+  const files = git("diff-tree", "-r", "--no-renames", "--name-status", from, to).split("\n").map((line) => {
+    const [how, file] = line.split("\t");
+    const [added, removed] = lines.get(file);
+    return { path: file, status: status[how] ?? "modified", added, removed };
+  });
+  return { from, to, files, count: files.length, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0) };
+}
+
 /** Plugins' registry, here, for a search typed into Plugins: a few servers; and a logo, for a curated one's read from its server. */
 function registry() {
   const servers = ["Notes", "Calendar", "Docs", "Weather", "Files"].map((title) => ({ server: { name: `io.example/${title.toLowerCase()}`, title, description: `${title}, for the checks`, remotes: [{ type: "streamable-http", url: "http://127.0.0.1:1/mcp" }] } }));
@@ -227,6 +253,9 @@ async function launch(world, { width = 1280, height = 800, registryUrl = null, e
     timeout: 30000,
   });
   const page = await app.firstWindow();
+  // No file's picked from the computer: a chat's + (its input box's Add files or photos) opens no file dialog (a check that
+  // picks some listens for the chooser itself, setFiles).
+  page.on("filechooser", () => {});
   const errors = [];
   page.on("pageerror", (e) => errors.push(`[pageerror] ${e.message}`));
   page.on("console", (m) => m.type() === "error" && errors.push(`[error] ${m.text()}`));
@@ -263,4 +292,4 @@ async function theme(page, name) {
   await page.waitForFunction((t) => matchMedia("(prefers-color-scheme: dark)").matches === (t === "dark"), name);
 }
 
-module.exports = { seed, launch, registry, theme, TMP };
+module.exports = { seed, launch, registry, theme, turnEdits, TMP };

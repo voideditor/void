@@ -8,7 +8,6 @@ import { readStart } from "./files";
 import { git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
 import { isReviewWorktree } from "./reviewRuns";
-import { gitInstructions } from "./gitPermissions";
 import { emit } from "./ipc";
 import type { StoredProject } from "./store";
 
@@ -50,7 +49,7 @@ export async function projectStatus(project: StoredProject, shown: Worktree[]): 
   const repo = project.path;
   if (!repo || !shown.length) return {};
   // Read the refs after the network request. A branch can advance while GitHub is answering.
-  const [prs, instructions] = await Promise.all([repoPullRequests(repo), gitInstructions(project)]);
+  const prs = await repoPullRequests(repo);
   const [defaultBranch, refs, listed] = await Promise.all([
     branchFor(repo, project.mergeInto), branchRefs(repo), listWorktrees(repo).catch((): Worktree[] => []),
   ]);
@@ -83,10 +82,9 @@ export async function projectStatus(project: StoredProject, shown: Worktree[]): 
       const head = w.branch ? refs.get(`refs/heads/${w.branch}`) : undefined;
       const loose = untrackedLines(w.path);
       const uncommitted = linesSince(w.path, "HEAD", loose);
-      const known = { refs, head, branch: w.branch, prs: instructions.gitPermissions.prs };
       const [lines, total, merge, committedAt, pushes] = await Promise.all([
         uncommitted,
-        baseOf(w.path, baseBranch, known).then((base) => (base && base !== head ? linesSince(w.path, base, loose) : uncommitted)),
+        baseOf(w.path, baseBranch, { refs, head }).then((base) => (base && base !== head ? linesSince(w.path, base, loose) : uncommitted)),
         mergeState(repo, branch, { pr: own[0], others: [...taskBranches, ...reviewing], head, defaultBranch, refs }),
         committed(w.path, head),
         pushesOf(w.path, [...mine].filter((b): b is string => !!b && refs.has(`refs/remotes/origin/${b}`)), since),
@@ -231,7 +229,7 @@ export async function branchFor(repo: string, chosen: string | undefined): Promi
   return repoDefaultBranch(repo);
 }
 
-/** The branches a project's pull requests can go into (Merge into): its default first, then the rest, here or on origin, by name; none of its worktrees'. */
+/** Merge into lists the repository default first, then local and origin branches outside other worktrees. */
 export async function intoBranches(repo: string): Promise<{ branches: string[]; repoDefault: string | null }> {
   const [repoDefault, out, worktrees] = await Promise.all([
     repoDefaultBranch(repo),
@@ -253,50 +251,26 @@ async function projectAt(dir: string): Promise<StoredProject | undefined> {
   return projects.find((_, i) => paths[i] === checkout);
 }
 
-/**
- * With no pull requests (its project's GitHub instructions), a branch's work is shipped as it's pushed: its own branch on
- * origin, once it has one, is where its changes count from too, so a push leaves none. Not the base branch's own.
- */
-async function pushedRef(worktree: string, baseBranch: string, teamId?: string): Promise<string | null> {
-  const { gitPermissions } = await gitInstructions(await projectAt(worktree), teamId);
-  if (gitPermissions.prs) return null;
-  const branch = await git(worktree, "symbolic-ref", "--short", "HEAD").then((out) => out.trim(), () => "");
-  return branch && branch !== baseBranch ? `origin/${branch}` : null;
-}
-
 interface StatusBranch {
   refs: Map<string, string>;
   head: string | undefined;
-  branch: string | null;
-  prs: boolean;
-}
-
-/** The project's status already knows its branch names, commits and push mode. */
-async function statusBase(worktree: string, baseBranch: string, { refs, head, branch, prs }: StatusBranch): Promise<string | null> {
-  const bases = [`refs/heads/${baseBranch}`, `refs/remotes/origin/${baseBranch}`];
-  if (!prs && branch && branch !== baseBranch) bases.push(`refs/remotes/origin/${branch}`);
-  const commits = bases.flatMap((ref) => refs.get(ref) ?? []);
-  if (!commits.length) return null;
-  if (head && commits.includes(head)) return head;
-  return statusGit(worktree, "merge-base", "HEAD", ...commits).then((out) => out.trim() || null, () => null);
 }
 
 /**
- * Where the worktree's branch left `baseBranch` (its task's, or the default one): where it left the two of it together, the
- * branch here and origin's, so the newer counts (and in Push's modes, where it was last pushed: pushedRef). A local branch
- * never pulled after work merged on GitHub (fetched, so origin's is ahead) would otherwise make all that merged work look
- * like this branch's own: thousands of lines for one.
+ * Compare against the base branch both locally and on origin, since a fetched merge may be ahead of the local branch.
+ * A push to the task branch leaves its commits visible until they reach the base. Status refreshes already have the refs.
  */
-export async function baseOf(worktree: string, baseBranch: string | null, known?: StatusBranch, teamId?: string): Promise<string | null> {
+export async function baseOf(worktree: string, baseBranch: string | null, known?: StatusBranch): Promise<string | null> {
   if (!baseBranch) return null;
-  if (known) return statusBase(worktree, baseBranch, known);
-  const has = async (ref: string) => {
-    return git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then(() => ref, () => null);
-  };
-  const pushed = await pushedRef(worktree, baseBranch, teamId);
-  const refs = (await Promise.all([has(baseBranch), has(`origin/${baseBranch}`), ...(pushed ? [has(pushed)] : [])])).filter((ref): ref is string => ref !== null);
-  if (refs.length === 0) return null;
-  return git(worktree, "merge-base", "HEAD", ...refs).then((out) => out.trim() || null, () => null);
+  const bases = [`refs/heads/${baseBranch}`, `refs/remotes/origin/${baseBranch}`];
+  const tips = known
+    ? bases.map((ref) => known.refs.get(ref))
+    : await Promise.all(bases.map((ref) => git(worktree, "rev-parse", "--verify", "--quiet", `${ref}^{commit}`).then((out) => out.trim(), () => "")));
+  const commits = tips.filter((tip): tip is string => !!tip);
+  if (!commits.length) return null;
+  if (known?.head && commits.includes(known.head)) return known.head;
+  const run = known ? statusGit : git;
+  return run(worktree, "merge-base", "HEAD", ...commits).then((out) => out.trim() || null, () => null);
 }
 
 export async function branchCommits(worktree: string, baseBranch: string | null): Promise<CommitSummary[]> {

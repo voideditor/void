@@ -85,6 +85,8 @@ function recorder() {
         kinds.add("transition");
         // An outgoing control can still be visible as its replacement lights up. A delay before it starts still counts.
         if (a.transitionProperty === "opacity" && a.currentTime >= a.effect.getTiming().delay && a.effect.getKeyframes().at(-1)?.opacity === "0") kinds.add("exit");
+        // One fading in, up from nothing: there from its first frame, however faint (that frame draws it at 0).
+        else if (a.transitionProperty === "opacity" && Number(a.effect.getKeyframes().at(-1)?.opacity) > 0) kinds.add("enter");
       }
       for (const p of props) {
         if (["offset", "computed-offset", "easing", "composite"].includes(p) || p.startsWith("--")) continue;
@@ -107,18 +109,24 @@ function recorder() {
     let transitioning = false;
     const view = [0, 0, innerWidth, innerHeight];
     // Each element under its clip (what an ancestor that clips lets show), its opacity, and an animation over it.
-    const stack = [[document.body, view, 1, ""]];
+    // Each element under its clip, its opacity, an animation over it, and its opacity leaving out what's fading in (solid).
+    const stack = [[document.body, view, 1, "", 1]];
     while (stack.length) {
-      const [el, clip, opacity, anim] = stack.pop();
+      const [el, clip, opacity, anim, solid] = stack.pop();
       if (el.matches(ignore)) continue;
       const style = getComputedStyle(el);
       if (style.display === "none") continue;
       const kinds = moving.get(el);
       if (kinds?.has("transition")) transitioning = true;
       const alpha = opacity * Number(style.opacity);
-      if (alpha < 0.02) continue;
+      const solidAlpha = solid * (kinds?.has("enter") ? 1 : Number(style.opacity));
       // Under a motion (it turns or slides): looked at for being there; under a look's (a fade): not for its opacity or colors.
-      const under = anim + (kinds?.has("motion") ? "m" : "") + (kinds?.has("exit") ? "x" : kinds?.has("look") ? "l" : "");
+      const under = anim + (kinds?.has("motion") ? "m" : "") + (kinds?.has("exit") ? "x" : kinds?.has("look") ? "l" : "") + (kinds?.has("enter") ? "e" : "");
+      // Fading in, still too faint to see (its first frame draws it at 0): "in", there only if it's there once settled (a
+      // status icon fading in as its row's ⋯ shows at once isn't a frame late; one gone before it's seen was never drawn).
+      // Faint for another reason (a hidden parent): not there.
+      const faint = alpha < 0.02;
+      if (faint && !(under.includes("e") && solidAlpha >= 0.02)) continue;
       const r = el.getBoundingClientRect();
       const fixed = style.position === "fixed";
       const box = fixed ? view : clip;
@@ -132,7 +140,7 @@ function recorder() {
       if (sized && !shows) continue;
       const visible = style.visibility === "visible";
       const moved = under.includes("m");
-      const fading = under.includes("x") ? "out" : under.includes("l") ? "*" : null;
+      const fading = faint ? "in" : under.includes("x") ? "out" : under.includes("l") ? "*" : null;
       // An atom: its kind | where it is | what it is | its turn (a transform) | how it looks. Under an animation, where (~, and
       // then its turn) or how (*) is any. An opacity transition to zero (out) also marks what may be leaving.
       const at = moved ? "~" : `${round(r.left)},${round(r.top)},${round(r.width)},${round(r.height)}`;
@@ -189,7 +197,7 @@ function recorder() {
       }
       const clips = style.overflowX !== "visible" || style.overflowY !== "visible" || style.contain.includes("paint");
       const inner = clips && sized ? [Math.max(r.left, box[0]), Math.max(r.top, box[1]), Math.min(r.right, box[2]), Math.min(r.bottom, box[3])] : box;
-      for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push([c, inner, alpha, under]);
+      for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push([c, inner, alpha, under, solidAlpha]);
     }
     return { atoms, layout, transitioning };
   };
@@ -374,7 +382,7 @@ const split = (atom) => {
 };
 /** An atom without where it is: what it draws. */
 const look = (atom) => atom.replace(/^([A-Z])\|[^|]*\|/, "$1||");
-const animatedLook = (a) => a.how === "*" || a.how === "out";
+const animatedLook = (a) => a.how === "*" || a.how === "out" || a.how === "in";
 /**
  * A frame's atoms with each one an animation's on (somewhere, ~, or looking some way, *) as the one before or after it is,
  * where there's one that it is.
@@ -389,9 +397,11 @@ function resolve(atoms, pool) {
     // that looks the same).
     const free = (c) => (pool.atoms.get(c.atom) ?? 0) - (out.get(c.atom) ?? 0) >= n;
     const match = (pool.byWhat.get(`${a.kind}|${a.what}`) ?? []).find((c) => (a.where === "~" || (c.where === a.where && c.turn === a.turn)) && (animatedLook(a) || c.how === a.how) && free(c));
-    if (!match) continue;
+    // Fading in, unseen yet: the one it'll be, or nothing.
+    if (!match && a.how !== "in") continue;
     if (out === atoms) out = new Map(atoms);
     out.delete(atom);
+    if (!match) continue;
     // Only an actual exit from the before frame can fade away. New words or shifted geometry still fail the check.
     if (a.how === "out" && match.gone >= n) continue;
     out.set(match.atom, (out.get(match.atom) ?? 0) + n);
@@ -630,6 +640,8 @@ async function selfTest(page) {
       };
       go();
     });
+  // A button of its own, over the box's corner (nothing moves for it), not there to see yet: opacity 0, fading 150ms.
+  const FADE_IN = "const x = document.createElement('div'); x.id = 'ft-x'; x.style.cssText = 'position:absolute;right:4px;top:4px;width:9px;height:9px;background:#345678;opacity:0;transition:opacity 150ms ease';";
   // Something asked for (its words shown at once), the page busy, kept so ten steps: long enough for a stop.
   const ASKED = "next(() => { a.textContent = 'asked'; box.setAttribute('aria-busy', 'true'); }); for (let i = 0; i < 10; i++) next(() => {});";
   const cases = [
@@ -643,6 +655,9 @@ async function selfTest(page) {
     ["a box growing, animated", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; });", []],
     ["one tab lights up as the previous tab's button fades out", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; c.style.opacity = '0'; });", []],
     ["a button starts fading a frame late", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; }); next(() => { c.style.opacity = '0'; });", ["late"]],
+    ["a button fading in from nothing as words show at once", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); getComputedStyle(x).opacity; x.style.opacity = '1'; });`, []],
+    ["a button starts fading in a frame late", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); }); next(() => { box.querySelector('#ft-x').style.opacity = '1'; });`, ["late"]],
+    ["a button starts fading in, then goes before it's seen", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); getComputedStyle(x).opacity; x.style.opacity = '1'; x.remove(); });`, []],
     ["words change under a fading button", "b.style.transition = 'opacity 120ms linear'; next(() => { b.style.opacity = '0'; b.textContent = 'wrong'; });", ["flash"]],
     // A sliding mask leaves the box's paint unchanged. Stopping mid-transition would leave a wildcard in the final frame.
     ["a sliding mask settles before the next hover", "c.style.transition = 'mask-position 180ms linear'; next(() => { c.style.maskPosition = 'right'; });", [], { quiet: 2, unchanged: true }],

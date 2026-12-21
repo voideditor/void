@@ -1,0 +1,70 @@
+/*
+ * ⌘K's search of the chats (docs/design.md, Search chats): a dialog over everything, as an alert is, 560 wide; its top 72 from
+ * the window's, never centered, so what it finds grows down from its search, which never moves as it's typed. Its search and
+ * list are a searched menu's (.command); its rows two lines, a chat's name, project and when, then its message's words.
+ */
+.chat-search {
+  position: fixed;
+  top: 72px;
+  left: round(50%, 1px);
+  z-index: 51;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100vw - 48px));
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-md);
+  transform: translateX(round(-50%, 1px));
+  -webkit-app-region: no-drag;
+}
+
+/*
+ * Under its search, one height whatever's in it, a searched list's most: what it finds, scrolled if need be; or, in its
+ * middle, "Search all Tasks" till something's searched for, and "No results found" for none.
+ */
+.chat-search-list,
+.chat-search-empty {
+  height: min(360px, 50vh);
+}
+
+.chat-search-empty {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--muted);
+}
+
+.chat-search-item {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 2px;
+  height: auto;
+  padding-block: 6px;
+}
+
+.chat-search-title,
+.chat-search-item > .list-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Its message's words round what was found, on a line of their own, each word searched for in them as plain as a name. */
+.chat-search-words {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+}
+
+.chat-search-words > mark {
+  background: none;
+  color: var(--text);
+  font-weight: var(--weight-bold);
+}

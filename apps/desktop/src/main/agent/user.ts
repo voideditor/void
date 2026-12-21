@@ -1,14 +1,21 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest } from "../../shared/types";
+import { isActionQuestion, type EnvRequest } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
 import { envAnswer } from "../requests";
 import { tool, type ToolContext } from "./context";
 
-/** The tool that ends a chat's reply, waiting on the user. */
+/** The tool that asks the user for a reply in their own words: in a chat, it waits for one, given on its card's line. */
 export const ASK_TEXT_TOOL = "ask_user_text";
 
+/** What it says, the user having written since without seeing it: what they wrote comes next, in this turn or the next. */
+const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
+
+/** What it says, skipped by the user writing in the chat instead of on its line: what they wrote is no answer to it. */
+const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
+
 const itemId = z.number().int().positive().describe("The number of the spec item it's about: it shows under that item");
+const ACTIONS = "Use actions for one decision with two short, distinct, single-line labels, primary first. Put context in the question. Omit descriptions and multi-select.";
 
 /** What's said about an item shows under it and nowhere else: an error naming the items there are, unless it's one. */
 async function known(ctx: ToolContext, input: object): Promise<void> {
@@ -54,7 +61,7 @@ function askTools(ctx: ToolContext) {
     [ASK_TEXT_TOOL]: tool({
       description: spec
         ? "Ask the user for what you need to go on with an item, to reply to in their own words (the app marks the chat in its sidebar until they do): an answer, a review, a decision, or something only they can do. What you need goes in message, in full: it's what they see, under the item, as they don't read your replies' text; their reply comes as [text <id>]. Not for questions with options to pick: those are ask_user_options. Go on with the other items meanwhile."
-        : "Show the user that this chat is waiting on them (the app marks it in its sidebar until they reply), when you can't go on without them: an answer, a review, a decision, or something only they can do. Say what you need in your reply first; calling this ends your reply.",
+        : "Ask the user for a reply in their own words when you can't go on without them (the app marks the chat in its sidebar until they reply): an answer, a review, a decision, or something only they can do. Say what you need in your reply first. It waits for their reply, on a line of its own, and returns it. Not for questions with options to pick: those are ask_user_options. If they write to you in the chat instead, it's skipped, and their message comes next.",
       inputSchema: z.object({
         ...(spec && {
           id: itemId,
@@ -62,12 +69,21 @@ function askTools(ctx: ToolContext) {
         }),
         awaiting: z.string().describe('What you\'re waiting for, in 4 words or fewer, e.g. "Review the plan"'),
       }),
-      execute: async (input) => {
+      execute: async (input, { toolCallId }) => {
         await known(ctx, input);
         const awaiting = input.awaiting.trim();
         if (!awaiting || awaiting.split(/\s+/).length > 4) throw new Error("Say what you're waiting for in 1 to 4 words.");
-        ctx.notify(awaiting);
-        return { shown: true };
+        // A spec's shows under its item; the reply goes on with the others, and its answer is a message of its own.
+        if (spec) {
+          ctx.notify(awaiting);
+          return { shown: true };
+        }
+        // What they've sent since, they sent without seeing this: it's no answer to it. Not asked; the reply goes on to it.
+        if (await ctx.unread?.()) return { shown: false, note: NOT_ASKED };
+        // A chat's waits for their reply on its card's line. Written in the chat instead (a steer), it's skipped, as questions are.
+        const answer = await ctx.ask(toolCallId, { kind: "text", what: awaiting });
+        if (typeof answer === "string") return { answer };
+        return ctx.signal.aborted ? { skipped: true } : { skipped: true, note: WROTE_INSTEAD };
       },
     }),
     todo_write: tool({
@@ -79,11 +95,14 @@ function askTools(ctx: ToolContext) {
       execute: async ({ todos }) => ({ done: todos.filter((t) => t.status === "completed").length, of: todos.length }),
     }),
     ask_user_options: tool({
-      description: spec
-        ? "Ask the user 1 to 4 questions, each with 2 to 4 options to pick from, under an item of their spec; they can also type an answer of their own. Use it when a choice is theirs to make and the answer changes what you do. It doesn't wait: their answers come as a [text <id>] message, and you go on with other items meanwhile."
-        : "Ask the user 1 to 4 questions, each with 2 to 4 options to pick from; they can also type an answer of their own. Use it when a choice is theirs to make (an approach, a name, which of several things) and the answer changes what you do. Waits for their answers.",
+      description:
+        'Ask 1 to 4 questions with 2 to 4 options each when the choice changes what you do. The user can type an answer or skip individual questions. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands. ' +
+        (spec
+          ? "Ask under a spec item. Answers come as a [text <id>] message. Go on with other items meanwhile."
+          : "Waits for answers. If the user answers only some questions, skippedQuestions lists the others."),
       inputSchema: z.object({
         ...(spec && { id: itemId }),
+        layout: z.enum(["actions"]).optional().describe(ACTIONS),
         questions: z
           .array(
             z.object({
@@ -95,19 +114,20 @@ function askTools(ctx: ToolContext) {
           )
           .min(1)
           .max(4),
-      }),
+      }).refine((input) => !input.layout || isActionQuestion(input), ACTIONS),
       execute: async (input, { toolCallId }) => {
         await known(ctx, input);
-        const { questions } = input;
+        const { questions, layout } = input;
         if (new Set(questions.map((q) => q.question)).size < questions.length) throw new Error("Each question must be different.");
         // A spec's show under their item; the answers are a message of their own.
         if (spec) {
           ctx.notify(questions.length === 1 ? "Answer a question" : `Answer ${questions.length} questions`);
           return { asked: true, note: "Their answers will come as a [text <id>] message." };
         }
-        const answers = await ctx.ask(toolCallId, { kind: "questions", questions });
-        if (typeof answers !== "object" || answers === null) throw new Error(SAID_NO.skipped);
-        return { answers };
+        const answers = await ctx.ask(toolCallId, { kind: "questions", questions, ...(layout && { layout }) });
+        if (typeof answers !== "object" || answers === null) return { skipped: true, note: SAID_NO.skipped };
+        const skippedQuestions = questions.flatMap(({ question }) => Object.hasOwn(answers, question) ? [] : [question]);
+        return skippedQuestions.length ? { answers, skippedQuestions } : { answers };
       },
     }),
   };

@@ -78,9 +78,9 @@ async function send(page, text) {
   await page.press(".composer textarea", "Enter");
 }
 
-/** Waits for the reply to finish: the stop button turns back into the send button. */
+/** Waits for the reply to finish: the stop button turns back into the send button (Resume, once it's been stopped: Resume.tsx). */
 async function settled(page) {
-  await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
+  await page.waitForSelector('button[aria-label="Send"], button[aria-label="Resume"]', { timeout: 15000 });
 }
 
 /** The error popups showing (docs/design.md, Error popup), oldest first: what failed, why, and whether there's Retry. */
@@ -154,7 +154,7 @@ const litIn = (page, selector) =>
   await page.waitForSelector(".page.settings .connect-list");
   const tabs = await page.locator(".settings-nav-item").allTextContents();
   check(
-    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Skills", "Closed chats", "Archived worktrees", "About"]),
+    JSON.stringify(tabs) === JSON.stringify(["Account", "Team", "New projects", "Providers", "Plugins", "Toggles", "Internal prompts", "Closed chats", "Archived worktrees", "About"]),
     "The Settings sidebar lists only app sections. Project settings open separately.",
     tabs,
   );
@@ -164,7 +164,7 @@ const litIn = (page, selector) =>
   check(!!searchLit?.lit && searchLit.inView, "settings: with none connected, Add provider lights the list's search, where one's picked", searchLit);
   const sectionDark = await page.evaluate(() => {
     const color = (q) => getComputedStyle(document.querySelector(q)).color;
-    return { section: color(".settings-page h2.divider"), setting: color(".settings-page .setting-label") };
+    return { section: color(".settings-page h2.settings-heading"), setting: color(".settings-page .setting-name") };
   });
   check(sectionDark.section === sectionDark.setting, "settings: a section's name is as dark as its settings' names (--text)", sectionDark);
   const section = (name) => page.locator(".settings-nav").getByRole("button", { name, exact: true }).click();
@@ -197,7 +197,8 @@ const litIn = (page, selector) =>
   await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
-  check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
+  // Gone from the list at once; its key cleared as it's answered.
+  check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
   check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
   await section("Providers");
@@ -239,11 +240,14 @@ const litIn = (page, selector) =>
   // Providers shown, it's stayed open.
   check(await page.isVisible(".page.settings"), "settings: an unsaved key keeps it open");
   check((await page.getAttribute(".page-back", "aria-disabled")) === "true", "settings: Back is grayed out meanwhile");
-  const closeSettings = page.locator(".page-main > .titlebar .dialog-close");
+  // No × (the user's call, Dec 19: "there shouldnt be an x button in settings"): Back, pressed anyway, keeps it open, on its
+  // unsaved sign-in.
+  check((await page.locator(".page .dialog-close").count()) === 0, "settings: no ×, Back and Escape its ways out");
+  const closeSettings = page.locator(".page-nav > .page-back");
   await section("Toggles");
   await closeSettings.click({ force: true });
   await page.locator('.settings-nav-item[aria-current="true"]', { hasText: /^Providers$/ }).waitFor({ timeout: 3000 });
-  check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: the X also protects an unsaved sign-in");
+  check((await page.inputValue('input[aria-label="OpenAI API key"]')) === "sk-e2e-fake-openai-WXYZ", "settings: Back, pressed anyway, protects an unsaved sign-in");
   await page.mouse.move(4, 300); // a click closes a tooltip until the pointer comes back
   await page.hover(".page-back");
   const why = page.getByRole("tooltip").filter({ hasText: "Save or cancel" });
@@ -326,8 +330,9 @@ const litIn = (page, selector) =>
   }
   console.log("  reply length while streaming:", lengths.join(" → "));
   check(lengths.some((n, i) => i > 0 && n > lengths[i - 1]), "reply grows while streaming");
-  check(!(await activity.isVisible()), "the cube disappears when the text starts streaming");
+  check(await activity.isVisible(), "the cube stays visible as text streams");
   await settled(page);
+  check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
   check(await page.isVisible(".markdown pre code"), "markdown: code block");
   check((await page.$$(".markdown li")).length === 2, "markdown: list");
@@ -576,7 +581,7 @@ const litIn = (page, selector) =>
     { repliesBefore, replies: await page.locator(".messages-inner > .reply").count() },
   );
 
-  // Sent while the reply goes: a steer (docs/design.md, Steering a reply), dimmed and dashed at the chat's end (nothing over
+  // Sent while the reply goes: a steer (docs/design.md, Steering a reply), an ordinary bubble at the chat's end (nothing over
   // the input box), its × at its left; × puts it back atop what's in the input box; dragged, it moves. The reply takes them all
   // in, in their order, as its tool call ends: then each the user's message there, and the reply goes on to them. (Its
   // command runs without asking, for this: the chat's own Full access.)
@@ -590,13 +595,15 @@ const litIn = (page, selector) =>
     const bubble = el.querySelector(".message");
     const look = getComputedStyle(bubble);
     const chat = el.closest(".messages-inner");
-    return { last: !!chat && chat.lastElementChild.contains(el), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
+    // Only the thinking cube after it, which follows the latest message (docs/design.md, Steering a reply).
+    const after = chat ? [...chat.children].slice([...chat.children].findIndex((c) => c.contains(el)) + 1) : [];
+    return { last: !!chat && after.every((c) => c.matches(".reply-pending")), after: after.map((c) => c.className), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
   });
   const boxAfter = await page.locator(".composer textarea").inputValue();
   const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
-    firstSteer.last && firstSteer.opacity === "0.5" && firstSteer.outline === "dashed" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
-    `sent while the reply goes: a steer at the chat's end, dimmed and dashed, its × there; not a message yet, nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
+    firstSteer.last && firstSteer.opacity === "1" && firstSteer.outline === "none" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
+    `sent while the reply goes: a full-contrast message at the chat's end (the thinking cube under it), with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
   await send(page, "Then a header");
   await send(page, "Drop this one");

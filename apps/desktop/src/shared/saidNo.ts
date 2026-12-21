@@ -1,7 +1,7 @@
 /**
  * What a call ends with when the user said no to what it asked (docs/design.md, Asks), the agent told so in these words:
- * questions skipped, a secret not given, a call not allowed. The user's own answer, not a failure: its line in the chat is a
- * call's as any, not red, and says only Skipped or Denied (ToolCall).
+ * questions skipped, a secret not given, a call not allowed. A skipped question completes silently. Other refusals keep
+ * their line in the chat and open to Skipped or Denied (ToolCall).
  */
 export const SAID_NO = {
   declined: "The user declined this.",

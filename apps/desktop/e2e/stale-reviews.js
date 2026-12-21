@@ -1,10 +1,10 @@
-// Interrupt review bots at Cancel (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
+// Interrupt review bots on (docs/design.md, Review bots; main/prReviews.ts), as the app starts: only a branch's newest
 // commit is asked (its Main agent's run_reviewers), and reviewed; those under it, never asked, have no run. Once its branch
 // gets a newer commit (one on top of its own, or its own amended), a review of it going is stopped and canceled, its worktree
 // removed, what it read kept, and each reviewer's that hadn't begun is canceled, never started (no chat), the Main agent
 // told so (its reviewers' report: each canceled, a newer commit came); the newer one's reviewed instead. Its task's
-// Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' dropdown
-// (its help icon's tooltip saying what it does) sets it to Don’t cancel: then every commit's asked, those under the newest too.
+// Background tab lists every canceled run (a slashed magnifier) under Past, and opened, why. Settings › Toggles' switch
+// (what it does under its label) switched off: then every commit's asked, those under the newest too.
 // The mock reviews a commit whose changes say "review slowly" a minute late, so it's going when the newer one comes. A fake
 // gh says no branch has a pull request; nothing reaches GitHub. Driven through the built app, hidden, with --mock-ai.
 // Usage: node e2e/stale-reviews.js
@@ -74,8 +74,7 @@ else {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
@@ -161,7 +160,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     } catch {}
   }, 20);
 
-  // ---- at Cancel as the app starts; three commits on feature, then a chat there: only the newest is asked, and reviewed by
+  // ---- on as the app starts; three commits on feature, then a chat there: only the newest is asked, and reviewed by
   // each reviewer; the two under it, never asked, have no run
   check((await page.evaluate(() => window.api.getCancelStaleReviews())) === true && !fs.existsSync(path.join(DATA, "pr-reviews.json")), "Interrupt review bots at Cancel at first (nothing saved)");
   const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
@@ -179,59 +178,48 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
     runs().map((r) => [r.reviewer, r.commit.subject, r.review.state]),
   );
 
-  // ---- Settings › Toggles: its dropdown, at Cancel, its help icon's tooltip saying what it does; at Don’t cancel, every
-  // commit's asked, and reviewed
+  // ---- Settings › Toggles: its switch, on, what it does under its label; switched off, every commit's asked, and reviewed
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  const row = page.locator(".setting-choice", { hasText: "Interrupt review bots" });
+  const row = page.locator(".setting-switch", { hasText: "Interrupt review bots" });
   await row.waitFor();
-  const picker = row.locator('button.pill[aria-label="Interrupt review bots"]');
-  const shown = () => picker.locator(".pill-label").innerText();
-  /** Its list opened, `name` picked. */
-  const pick = async (name) => {
-    await picker.click();
-    await page.getByRole("option", { name, exact: true }).click();
-  };
-  await until(async () => (await shown()) === "Cancel", 5000);
-  check((await shown()) === "Cancel", "Settings › Toggles › Interrupt review bots: a dropdown, at Cancel");
-  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label').allInnerTexts();
+  const toggle = row.locator('button.switch[aria-label="Interrupt review bots"]');
+  const shown = async () => ((await toggle.getAttribute("data-state")) === "checked" ? "on" : "off");
+  await until(async () => (await shown()) === "on", 5000);
+  check((await shown()) === "on", "Settings › Toggles › Interrupt review bots: a switch, on");
+  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label > .setting-name').allInnerTexts();
   check(labels.indexOf("Interrupt review bots") === labels.indexOf("Memory model") + 1, "its row right after Memory model", labels);
-  await page.mouse.move(4, 300);
-  const info = row.getByRole("button", { name: "About Interrupt review bots", exact: true });
-  await info.hover();
-  const tip = page.getByRole("tooltip").filter({ hasText: TOOLTIP });
-  await tip.waitFor({ timeout: 5000 }).catch(() => {});
-  check((await tip.count()) === 1 && (await tip.textContent()) === TOOLTIP && (await info.getAttribute("aria-describedby")) === (await tip.getAttribute("id")),
-    `The help icon shows "${TOOLTIP}" on hover`);
+  const about = await row.locator(".setting-label > .setting-about").textContent();
+  check(about === TOOLTIP, `What it does under its label: "${TOOLTIP}"`, about);
   await shot("settings");
-  await pick("Don’t cancel");
+  await toggle.click();
   // The page shows it a frame or so after it's saved; a loaded Mac, longer.
   const off = async () => ({ shown: await shown(), saved: readJson(path.join(DATA, "pr-reviews.json"), {}).cancelStale, read: await page.evaluate(() => window.api.getCancelStaleReviews()) });
   const turnedOff = await until(async () => {
     const now = await off();
-    return now.shown === "Don’t cancel" && now.saved === false && now.read === false && now;
+    return now.shown === "off" && now.saved === false && now.read === false && now;
   }, 15000);
-  check(!!turnedOff, "Don’t cancel picked: it's so, and saved so", turnedOff || (await off()));
+  check(!!turnedOff, "Switched off: it's so, and saved so", turnedOff || (await off()));
   const notes = [commit("Four\n", "Note four"), commit("Five\n", "Note five")];
   await askReviews();
   const both = await until(() => {
     const all = notes.flatMap(runsOf);
     return all.length === 6 && all.every((r) => r.review.state === "passed") && all;
   }, 40000);
-  check(!!both, "at Don’t cancel, reviews asked: two commits, one on the other: each reviewed by all three, none canceled", notes.flatMap(runsOf).map((r) => [r.reviewer, r.commit.subject, r.review.state]));
-  // Those under the newest, never asked at Cancel, asked now too: reviewed, all done before Cancel's picked again.
+  check(!!both, "switched off, reviews asked: two commits, one on the other: each reviewed by all three, none canceled", notes.flatMap(runsOf).map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  // Those under the newest, never asked while on, asked now too: reviewed, all done before it's switched on again.
   const unasked = await until(() => {
     const all = [...runsOf(planned[0]), ...runsOf(planned[1])];
     return all.length === 6 && all.every((r) => r.review.state !== "running") && all;
   }, 40000);
-  check(!!unasked && unasked.every((r) => r.review.state === "passed"), "and the two under Plan three, never asked at Cancel, asked now: each reviewed by all three", [...runsOf(planned[0]), ...runsOf(planned[1])].map((r) => [r.reviewer, r.commit.subject, r.review.state]));
-  await pick("Cancel");
+  check(!!unasked && unasked.every((r) => r.review.state === "passed"), "and the two under Plan three, never asked while on, asked now: each reviewed by all three", [...runsOf(planned[0]), ...runsOf(planned[1])].map((r) => [r.reviewer, r.commit.subject, r.review.state]));
+  await toggle.click();
   const turnedOn = await until(async () => {
     const now = await off();
-    return now.shown === "Cancel" && now.saved === true && now.read === true && now;
+    return now.shown === "on" && now.saved === true && now.read === true && now;
   }, 15000);
-  check(!!turnedOn, "Cancel picked again: it's so again, and saved so", turnedOn || (await off()));
+  check(!!turnedOn, "Switched on again: it's so again, and saved so", turnedOn || (await off()));
   await page.click(".page-back");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -364,7 +352,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   check(!never.head && never.outcome === "Canceled" && never.messages === 0 && never.loading === 0, "one canceled before it began, opened: no chat (nothing left loading), its Verdict alone: Canceled", never);
   await shot("passed-over-run");
 
-  // Interrupt PR reviewers is at Cancel. A snapshot has no moving branch and must not be mistaken for a stale
+  // Interrupt review bots is on. A snapshot has no moving branch and must not be mistaken for a stale
   // commit, even across multiple queue passes. Its own verdict should reach the manager, leaving HEAD and index alone.
   const id = await managerOf();
   const snapshotTip = git(TASK, "rev-parse", "HEAD");

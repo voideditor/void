@@ -39,6 +39,12 @@ function statusDisplay(id: unknown, status: unknown) {
   return [];
 }
 
+/** A text question's words: none for one never asked (the user had written since) or skipped, as a question with options skipped. */
+function textQuestion(part: Fields, id: unknown, words: unknown): SharedText[] {
+  const { shown, skipped } = fieldsOf(part.output);
+  return shown === false || skipped === true ? [] : display("question", id, words);
+}
+
 /** A tool may produce visible words. Copy just those fields, never the call, result, or provider metadata. */
 function visibleCall(part: Fields, spec: boolean): SharedText[] {
   if (part.state !== "input-available" && part.state !== "output-available") return [];
@@ -46,9 +52,9 @@ function visibleCall(part: Fields, spec: boolean): SharedText[] {
   switch (callName(part)) {
     case "tell_user": return display("note", id, text);
     case "ask_user_text":
-    case "wait_for_user": return display("question", id, typeof message === "string" && message.trim() ? message : awaiting);
+    case "wait_for_user": return textQuestion(part, id, typeof message === "string" && message.trim() ? message : awaiting);
     case "ask_user_options":
-    case "ask_user": return Array.isArray(questions) ? display("question", id, questions.map(question).filter(Boolean).join("\n\n")) : [];
+    case "ask_user": return Array.isArray(questions) && fieldsOf(part.output).skipped !== true ? display("question", id, questions.map(question).filter(Boolean).join("\n\n")) : [];
     case "item_status": return spec ? statusDisplay(id, status) : [];
     default: return [];
   }
@@ -107,7 +113,7 @@ export function sharedParts(m: Message, mode: ChatMode) {
   if (m.role === "user") {
     // The server verifies a teammate's exact text, including on the first row of a new conversation.
     if (m.inboxId) return [{ type: "text" as const, text: m.text }];
-    if (!m.sender && fromApp(userCall(m.text))) return [];
+    if (!m.sender && !m.viaChat && fromApp(userCall(m.text))) return [];
   }
   return trimmed(m.parts ?? [{ type: "text", text: m.text }], m.role, mode, m.finished);
 }

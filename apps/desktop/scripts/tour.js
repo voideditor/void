@@ -54,6 +54,10 @@ git(MAIN, "worktree", "add", "-q", "-b", "checkout-flow", WT);
 git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
+// A local push beside Fix totals' PR. Date it after the worktree's creation (the reflog rounds to seconds).
+execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/checkout-flow", "checkout-flow"], {
+  cwd: MAIN, env: { ...env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) + 5} +0000` },
+});
 write(WT, "src/cart.ts", "export function total(items: { price: number; qty?: number }[]) {\n  return items.reduce((sum, item) => sum + item.price * (item.qty ?? 1), 0);\n}\n");
 write(WT, "src/receipt.ts", "export const receipt = (n: number) => `${n} items`;\n");
 write(WT, ".void/tests.json", JSON.stringify({
@@ -285,12 +289,13 @@ async function teamScreens() {
   await sleep(500);
   await shot("settings-team");
   const acme = page.locator(`.team-settings[data-team="${ACME}"]`);
-  await settingsAction(page, acme.locator(".setting").first(), "Edit team name");
-  await page.waitForFunction(() => document.activeElement?.matches(".setting-rename"));
+  // Its name typed in where it is (no Edit: the user's call, Dec 20).
+  await acme.locator(".setting").first().locator(".setting-field").click();
+  await page.waitForFunction(() => document.activeElement?.matches(".setting-field"));
   await page.mouse.move(0, 0);
   await shot("settings-team-rename");
   await page.keyboard.press("Escape");
-  await acme.locator(".share-add .button").click();
+  await acme.locator(".share-add .add-row").click();
   await page.locator("[data-linked]").waitFor();
   await page.mouse.move(0, 0);
   // Hold the ring for both color schemes. The animation finishes after two flashes.
@@ -534,7 +539,7 @@ async function teamScreens() {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
-  // The last message edited (Editing a message): its edit box as wide as its bubble was, Send and Cancel under it at its left.
+  // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
   if (!ONLY.length || ONLY.includes("chat-edit")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
     await asked.locator(".message").hover();
@@ -545,26 +550,52 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
-  // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
+  // A turn's edits (A turn's edits): a reply whose command changed two files and added one, the block under it; a file in it
+  // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. The Changes tab
+  // closed after, the column hidden, as the screens after it start.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
+    const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
+    await send(CHAT, `/tool bash ${JSON.stringify({ command })}`);
+    const edits = page.locator(".messages:not([hidden]) .turn-edits").last();
+    await edits.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits");
+    await edits.locator('.turn-edits-file[data-path="src/cart.ts"]').click();
+    await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
+    await sleep(400);
+    await shot("turn-edits-changes");
+    await edits.locator('button[aria-label="Undo edits"]').click();
+    await page.locator(".alert").waitFor();
+    await shot("turn-edits-undo");
+    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
+    await edits.locator(".turn-edits-undone").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits-undone");
+    await page.locator('.side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+    await closeColumn();
+  }
+  // What's running at the end of the chat (Running): a background command and a background agent, one line; clicked, the side
   // column's Background tab (Running: the agent and command; Past: the task's reviews); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
     await send(CHAT, `/tool start_background_agent ${JSON.stringify({ title: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}' })}`);
-    await page.locator(".thread:not([hidden]) .running .running-line").waitFor();
+    await page.locator(".messages:not([hidden]) .messages-inner > .running .running-line").waitFor();
     await shot("running");
-    await page.locator(".thread:not([hidden]) .running .running-line").click();
+    await page.locator(".messages:not([hidden]) .messages-inner > .running .running-line").click();
     await page.locator('.side-body .running-part[data-part="Running"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
-    // Its filter by type: Agents alone, then Bots alone, then All again.
-    for (const type of ["Agents", "Bots"]) {
-      await page.locator('.side-body .running-filter [role="radio"]', { hasText: type }).click();
-      await page.locator('.side-body .running-filter [role="radio"][aria-checked="true"]', { hasText: type }).waitFor();
-      await sleep(300);
-      await shot(`running-filter-${type.toLowerCase()}`);
+    // Its filter by type: Background agents alone (its tooltip showing), then Bots alone, then All again.
+    for (const [type, name] of [["Background agents", "agents"], ["Bots", "bots"]]) {
+      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).click();
+      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"][aria-checked="true"]`).waitFor();
+      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).hover();
+      await sleep(900);
+      await shot(`running-filter-${name}`);
     }
-    await page.locator('.side-body .running-filter [role="radio"]', { hasText: "All" }).click();
+    await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
     await sleep(800);
@@ -581,7 +612,7 @@ async function teamScreens() {
       await stops.first().click();
       await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
-    await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
+    await page.locator(".messages:not([hidden]) .messages-inner > .running").waitFor({ state: "detached", timeout: 10000 });
     // All ended: Past, every kind together, the latest to end first.
     await sleep(300);
     await shot("running-past");
@@ -698,20 +729,6 @@ async function teamScreens() {
     await page.click('.panel-toggles button[aria-label="Side panel"]');
   }
 
-  // A step its Main agent proposes for your yes, over its input box (Shipping): a pull request preview.
-  if (!ONLY.length || ONLY.includes("chat-proposal")) {
-    await openTask("Add the checkout flow");
-    await page.locator(".thread-composer textarea").waitFor();
-    const description = "Adds the checkout page: the cart's items, their totals in cents, and **Pay**, which takes cards and Apple Pay.";
-    await page.fill(".thread-composer textarea", `/tool propose_create_pr ${JSON.stringify({ title: "Add the checkout flow", description })}`);
-    await page.press(".thread-composer textarea", "Enter");
-    const proposal = page.locator(".asks-dock:not([hidden]) .asks:visible");
-    await proposal.locator(".asks-title", { hasText: "Add the checkout flow" }).waitFor();
-    await shot("chat-proposal");
-    await proposal.getByRole("button", { name: "Not now" }).click();
-    await until(async () => !(await replying(CHAT)), 30000);
-  }
-
   // Two questions at the end of the chat, the first shown.
   if (!ONLY.length || ONLY.includes("chat-asks")) {
     await openTask("Add the checkout flow");
@@ -726,6 +743,21 @@ async function teamScreens() {
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
     await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await until(async () => !(await replying(CHAT)), 30000);
+  }
+
+  // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
+  // input box under it steers, which skips it.
+  if (!ONLY.length || ONLY.includes("chat-text-ask")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await page.fill(".thread-composer textarea", '/tool ask_user_text {"awaiting":"Review the plan"}');
+    await page.press(".thread-composer textarea", "Enter");
+    const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    await textAsk.locator(".reply-field").waitFor();
+    await shot("chat-text-ask");
+    await textAsk.locator(".reply-field").fill("Looks right");
+    await textAsk.locator(".reply-field").press("Enter");
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
@@ -762,7 +794,7 @@ async function teamScreens() {
   const openProjectSettings = async () => {
     await page.locator(".board-more").click();
     await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
-    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .project-settings-link[data-linked][aria-label$=" settings"]').click();
+    await page.locator('.page.settings [data-section="share"] .team-projects[data-current] .team-project-row[data-linked] .project-settings-link[aria-label$=" settings"]').click();
   };
   const returnToBoard = async () => {
     await projectSettings.waitFor({ state: "detached" });
@@ -776,12 +808,12 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await returnToBoard();
   }
-  // A Git project's instructions, ending with its merge branch.
+  // A Git project's General settings include a local merge branch picker.
   if (!ONLY.length || ONLY.includes("project-settings-git")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
-    await projectSettings.locator(".git-settings-label").waitFor();
+    await projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true }).waitFor();
     await shot("project-settings-git");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();
@@ -840,8 +872,8 @@ async function teamScreens() {
   await page.locator(".thread-composer textarea").waitFor();
   await page.fill(".thread-composer textarea", '/tool mcp__notes__delete_note {"id":2}');
   await page.press(".thread-composer textarea", "Enter");
-  // The shown chat's sequence over its input box (a chat kept drawn has its own, hidden).
-  const asks = page.locator(".asks-dock:not([hidden]) .asks:visible");
+  // The approval card in the visible chat.
+  const asks = page.locator(".messages:not([hidden]) .messages-inner > .asks:visible");
   await asks.getByRole("button", { name: "Allow", exact: true }).waitFor();
   await shot("plugins-approval");
   await asks.getByRole("button", { name: "Deny" }).click();
@@ -861,7 +893,7 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "New projects", exact: true }).click();
   const newProjects = page.locator('.page.settings [data-section="projects"][data-state="active"]');
   for (const label of ["Default project location", "Default worktree location"]) {
-    await newProjects.locator(`.setting-label:text-is("${label}")`).waitFor();
+    await newProjects.locator(`.setting-name:text-is("${label}")`).waitFor();
   }
   await shot("settings-projects");
   // Providers' list of those to add (Add a provider's; with none connected, it's there already): the coding agents
@@ -957,7 +989,7 @@ async function teamScreens() {
   await connecting.waitFor({ state: "detached" });
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav").getByRole("button", { name: "Account", exact: true }).click();
-  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
+  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-name:text-is("GitHub")') });
   await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor();
   await shot("settings-github");
   onGitHub({ pick: "octo-personal" });

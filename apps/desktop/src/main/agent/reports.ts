@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
+import type { Message, Thread } from "../../shared/types";
 import { replyingThreads, replyTo, type ReplyOutcome } from "../ai";
 import * as data from "../data";
 import { emit } from "../ipc";
@@ -15,9 +16,8 @@ import type { CommandRan } from "../terminal";
  * user, "[agent report] Add the page finished", then what it did, which starts the chat's turn (several at once, one turn for
  * them all). One that comes while the chat's replying waits for that reply to end (reportsHeld), and goes then unless the
  * chat's been shown what it says since (check_background); that reply stopped, it waits for the chat's next turn. Nothing
- * wakes a stopped chat but a message from you, or its parent's. Messages from agents (message_agent, message_parent) go in
- * at once: at the chat's next tool call while it replies (deliver). What a command the user ran from a chat's reply printed
- * comes as a report does, but starts no turn (terminalRan).
+ * undoes a user Stop but the user. Messages from agents (message_agent) go in
+ * as soon as the chat's agent accepts input (deliver). Commands run from a reply's ▶ report back to that chat (terminalRan).
  */
 
 /** How much of the end of what a background command printed its report quotes. */
@@ -39,31 +39,43 @@ export function shown(of: string): void {
   seen.set(of, Date.now());
 }
 
+/** The recipient's original parent, not necessarily the sender. Main has none. */
+type Sender = { fromAgent: NonNullable<Message["fromAgent"]>; parentId?: string | undefined };
+
+/** A worktree can move while a report waits. Keep the report for when it's restored, without starting a turn. */
+async function canWake(thread: Thread, from?: Sender): Promise<boolean> {
+  if (await data.store.worktreeArchived(thread.worktreePath)) {
+    if (from) throw new Error("This chat is no longer available.");
+    return false;
+  }
+  return !going(thread.id)?.stopped && (!thread.stopped || (!!from && thread.stopped.by === "parent"));
+}
+
 /**
  * Decide while saving, in order with the reply's writes. A live reply takes the app's message from the same durable queue
  * as a user's steer, even during startup or with a CLI that can't steer mid-turn. Settlement drains anything it missed.
  */
-async function post(chat: string, text: string, wake: boolean, from?: { parentId: string } | "child"): Promise<void> {
+async function post(chat: string, text: string, wake: boolean, from?: Sender) {
   const result = await data.store
-    .update(chat, (thread) => {
+    .update(chat, async (thread) => {
       // A review has a single turn. Late results must not restart it after its worktree has gone.
       if (thread.archivedAt || thread.reviewRun) throw new Error("This chat is no longer available.");
+      const woken = wake && (await canWake(thread, from));
       // Save the instruction and its obligation to report in one write.
       // A previous turn could otherwise finish between the two writes.
-      if (typeof from === "object") {
+      if (woken && from?.parentId) {
         thread.owed = true;
         thread.parentId ??= from.parentId;
-        delete thread.recap;
       }
-      const woken = wake && (typeof from === "object" || !thread.stopped);
       const reply = going(chat);
       const now = Date.now();
       thread.updatedAt = now;
+      const entry = { id: randomUUID(), text, createdAt: now, app: true as const, ...(from && { fromAgent: from.fromAgent }) };
       if (woken && reply && !reply.over) {
-        (thread.steers ??= []).push({ id: randomUUID(), text, createdAt: now, app: true });
+        (thread.steers ??= []).push(entry);
         return "queued";
       }
-      thread.messages.push(appMessage(text, [], now, thread));
+      thread.messages.push(from ? { ...entry, role: "user" } : appMessage(text, [], now, thread));
       return woken ? "wake" : "saved";
     })
     .catch((err: unknown) => {
@@ -72,9 +84,11 @@ async function post(chat: string, text: string, wake: boolean, from?: { parentId
       return null;
     });
   if (!result) return;
+  if (result === "queued") going(chat)?.onQueued?.();
   emit("state:changed");
   if (result === "wake") replyTo(chat);
   if (result === "saved") emit("chat:saved", chat);
+  return result;
 }
 
 /** Reports as the chat's next messages, in turn: the last of them that starts a turn starts it, once those before it are in. */
@@ -86,8 +100,8 @@ async function postAll(chat: string, reports: { text: string; wake: boolean }[])
 /** A report to `chat`: it starts the chat's turn (`wake`; else it's for the next), or, while it's replying, waits for that reply's end. */
 async function arrived(chat: string, r: Report): Promise<void> {
   // Not replying: it starts its turn (unless you stopped it).
-  if (!replyingThreads().includes(chat)) return post(chat, r.text, r.wake);
-  held.set(chat, [...(held.get(chat) ?? []).filter((h) => h.of !== r.of), r]);
+  if (!replyingThreads().includes(chat)) await post(chat, r.text, r.wake);
+  else held.set(chat, [...(held.get(chat) ?? []).filter((h) => h.of !== r.of), r]);
 }
 
 /** A report (`text`) to `chat` of what ended `at` (`of`): it starts the chat's turn, or, while it's replying, waits for that reply's end. */
@@ -96,11 +110,8 @@ export const report = (chat: string, of: string, at: number, text: string): Prom
 /** A line (`text`) to `chat` of how one it set working ended (`of`, `at`): in its chat, waking nothing; while it's replying, once it's done. */
 export const line = (chat: string, of: string, at: number, text: string): Promise<void> => arrived(chat, { of, at, text, wake: false });
 
-/**
- * A message to `chat` from an agent (message_agent's, its parent's; message_parent's, its child's): its next message now,
- * taken in at its next tool call while it replies, else starting its turn; with a parent ID, even after a stop.
- */
-export const deliver = (chat: string, text: string, parentId?: string): Promise<void> => post(chat, text, true, parentId ? { parentId } : "child");
+/** Same delivery in every direction, independent of the completion batch. */
+export const deliver = (chat: string, text: string, from: Sender) => post(chat, text, true, from);
 
 /** A chat's reply ended: the reports held as it replied, of what it hasn't been shown since; stopped, they wait for its next turn. */
 export async function reportsHeld(chat: string, outcome: ReplyOutcome): Promise<void> {
@@ -158,8 +169,7 @@ export function commandEnded(chat: string, ended: CommandEnded): void {
 /**
  * A command the user ran in the terminal from a chat's reply (its ▶, terminal.ts) ended: what it printed, as context for the
  * chat's agent, "[terminal] Ran npm test in the terminal (exit code 1)", then its output (its last 200 lines, as the terminal
- * showed them). A message of the app's that starts no turn: the agent reads it with the user's next message. One that comes
- * while the chat's replying waits for that reply's end, as a report does.
+ * showed them). Resume the chat on success or failure, after the current reply if one is still going.
  */
 export function terminalRan(ran: CommandRan): void {
   const lines = ran.output ? ran.output.split("\n") : [];
@@ -167,6 +177,5 @@ export function terminalRan(ran: CommandRan): void {
   const printed = [...(lines.length > RAN_LINES ? [`Its last ${RAN_LINES} lines:`, ""] : []), fenced(end.length > RAN_CHARS ? `…${end.slice(-RAN_CHARS)}` : end)];
   const code = ran.exitCode === null ? "" : ` (exit code ${ran.exitCode})`;
   const text = [`[terminal] Ran ${ran.command.replace(/\s+/g, " ").trim()} in the terminal${code}`, "", ...(lines.length > 0 ? printed : ["It printed nothing."])].join("\n");
-  const context = { of: `terminal ${randomUUID()}`, at: Date.now(), text, wake: false };
-  void arrived(ran.chat, context).catch((err: unknown) => console.error("A terminal command's output couldn't be added to its chat:", err));
+  void report(ran.chat, `terminal ${randomUUID()}`, Date.now(), text).catch((err: unknown) => console.error("A terminal command's output couldn't be added to its chat:", err));
 }

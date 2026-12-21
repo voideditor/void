@@ -1,11 +1,13 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { ChatHit } from "./chatSearch";
+import type { Found } from "./find";
 import type { WorkState } from "./kanban";
-import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
+import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
+import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean };
@@ -17,6 +19,8 @@ type SendOptions = { id?: string | undefined; pastMerge?: boolean };
 export interface Api {
   startDictation: (id: string) => Promise<void>;
   stopDictation: (id: string, cancel: boolean) => Promise<void>;
+  /** Gets the speech model ready ahead, the microphone off, once microphone access is granted. */
+  prepareDictation: () => Promise<void>;
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
   /** A folder the user picks (the system's picker); null, none (canceled). */
@@ -26,16 +30,14 @@ export interface Api {
   /** The team's shared and device-only projects, without switching the active board. */
   teamProjects: (teamId: string) => Promise<TeamProjectLink[]>;
   /** Deletes the confirmed team's project. The checkout stays on disk. */
-  removeProject: (projectId: string, teamId: string | null, scope?: GitScope) => Promise<AppState>;
+  removeProject: (projectId: string, teamId: string | null, scope?: TeamProjectScope) => Promise<AppState>;
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
-  /** The branches its pull requests can go into (its settings' Merge into), its repository's default first, and which that is. */
+  /** Branch choices for Merge into, with the repository default first. */
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
-  /** Where its pull requests go, merged: `branch`, or null for its repository's default. */
+  /** Set the project's local comparison branch. Use null to restore the repository default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
-  /** Update the scoped team's GitHub instructions or, without a scope, the local project's instructions. */
-  setGitPermissions: (projectId: string, change: Partial<GitPermissions>, scope?: GitScope) => Promise<AppState>;
   /**
    * Set up a team project or reconnect a local project. `path` is the existing checkout or the chosen parent for a clone.
    * `projectId`: the project here (null on cancellation or a wrong checkout).
@@ -95,18 +97,31 @@ export interface Api {
   renameTeam: (teamId: string, name: string) => Promise<void>;
   /** A shared task's chats as they are now. */
   remoteTask: (taskId: string, scope?: { teamId: string; userId: string }) => Promise<RemoteChat[]>;
+  sharedChat: (id: string, scope: { teamId: string; userId: string }) => Promise<{ taskId: string; title: string; local: boolean } | null>;
   sendTeammateMessage: (chatId: string, text: string, requestId: string) => Promise<string>;
+  messageReceipts: (userId: string, ids: string[]) => Promise<MessageReceipt[]>;
   revokeTeammateMessage: (id: string) => Promise<void>;
   declinedMessages: (chatId: string, conversation: string) => Promise<OutgoingMessage[]>;
   respondTeammateMessage: (id: string, accept: boolean) => Promise<void>;
-  getTeammateMessages: () => Promise<TeammateMessages>;
-  setTeammateMessages: (value: TeammateMessages) => Promise<TeammateMessages>;
+  getTeammateMessages: (direction?: MessageDirection) => Promise<TeammateMessages>;
+  setTeammateMessages: (value: TeammateMessages, direction?: MessageDirection) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
   /** Null scope selects the app defaults. A project's settings include only its overrides. */
   getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
   setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
+  /** A team project's skills (Project settings › Skills), read again from its server, by name. */
+  projectSkills: (scope: MemoryScope) => Promise<ProjectSkill[]>;
+  /**
+   * One saved: made (`id` null) or changed, from the `version` read (a teammate's change since is never overwritten unseen):
+   * the project's skills then.
+   */
+  saveProjectSkill: (scope: MemoryScope, skill: SkillDraft, id: string | null, version: number | null) => Promise<ProjectSkill[]>;
+  /** One deleted: the project's skills then. */
+  deleteProjectSkill: (scope: MemoryScope, id: string) => Promise<ProjectSkill[]>;
+  /** Their synced folder (each a SKILL.md, as Claude Code keeps them) shown in Finder. */
+  viewSkills: (scope: MemoryScope) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;
   deleteBot: (botId: string) => Promise<void>;
@@ -114,8 +129,13 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
+  /**
+   * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
+   * the AI said, each by its message that has them.
+   */
+  searchChats: (query: string, chats: string[]) => Promise<ChatHit[]>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
-  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean }) => Promise<AppState>;
+  addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean; priority?: Priority }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
   /** Its reviews stay its tasks' (their Background tabs). */
@@ -132,6 +152,9 @@ export interface Api {
   getCancelStaleReviews: () => Promise<boolean>;
   setCancelStaleReviews: (on: boolean) => Promise<boolean>;
 
+  /** Credit Void on agent commits and the initial commit in new projects. On by default. */
+  getCommitCredit: () => Promise<boolean>;
+  setCommitCredit: (on: boolean) => Promise<boolean>;
   /** Whether the computer's kept awake while an agent's at work (Settings › Toggles, main/caffeinate.ts): on at first. */
   getCaffeinate: () => Promise<boolean>;
   setCaffeinate: (on: boolean) => Promise<boolean>;
@@ -161,8 +184,8 @@ export interface Api {
   getAiSettings: () => Promise<AiSettings>;
   teamKeys: (teamId: string, userId: string) => Promise<TeamKeyInfo[]>;
   /** null publishes a local key. A specific revision moves that shared key back to this computer. */
-  changeKeyScope: (id: string, scope: GitScope, name: string, version: string | null) => Promise<void>;
-  removeTeamKey: (scope: GitScope, name: string, version: string) => Promise<void>;
+  changeKeyScope: (id: string, scope: TeamProjectScope, name: string, version: string | null) => Promise<void>;
+  removeTeamKey: (scope: TeamProjectScope, name: string, version: string) => Promise<void>;
   /** Connects a provider with an API key, kept encrypted in the main process. */
   saveApiKey: (provider: string, key: string) => Promise<AiSettings>;
   providerChoices: () => Promise<ProviderChoice[]>;
@@ -178,8 +201,8 @@ export interface Api {
   providerSignInResize: (cols: number, rows: number) => Promise<void>;
   disconnectProvider: (id: string) => Promise<AiSettings>;
   setModel: (modelId: string) => Promise<AiSettings>;
-  /** Starts a reply to the thread as saved, streamed as "ai:chunk". */
-  reply: (threadId: string) => Promise<void>;
+  /** Starts a reply as saved. A response to chat:reply requires a still outstanding request. */
+  reply: (threadId: string, requested?: boolean) => Promise<void>;
   stopReply: (threadId: string) => Promise<void>;
   /** A chat's background agent's steps or background command's output so far, for its tab (docs/design.md, A run); null once it's gone (the app restarted since). */
   taskLog: (threadId: string, id: string) => Promise<WorkLog | null>;
@@ -196,6 +219,8 @@ export interface Api {
   editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
   /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
+  /** A turn's edits (its reply's, Message.edits) put back, where the lines it touched are as it left them; else it says which file isn't. */
+  undoTurnEdits: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
@@ -226,7 +251,7 @@ export interface Api {
   /** Posts the pending comments as one review; resolves to what's left pending (none). */
   submitReview: (url: string) => Promise<PendingComment[]>;
   ciConfigs: (worktreePath: string) => Promise<CiConfig[]>;
-  /** The app's own part of every system prompt (Settings › Skills). */
+  /** The app's own part of every system prompt (Settings › Internal prompts). */
   ownSystemPrompt: () => Promise<string>;
   setup: () => Promise<SetupState>;
   /** `confirm`: the email isn't confirmed yet, and a code's been sent (verifyCode, "signup"). */
@@ -254,9 +279,6 @@ export interface Api {
   signOut: () => Promise<SetupState>;
   finishConnections: () => Promise<SetupState>;
   finishSetup: () => Promise<SetupState>;
-  skills: () => Promise<Skill[]>;
-  saveSkill: (id: SkillId, content: string) => Promise<Skill[]>;
-  resetSkill: (id: SkillId) => Promise<Skill[]>;
   /** Which of the paths a reply mentions are files, by each path as written. */
   findFiles: (worktreePath: string, paths: string[]) => Promise<Record<string, FoundFile>>;
   fileContents: (file: string) => Promise<FileContents>;
@@ -270,6 +292,8 @@ export interface Api {
   pickAttachments: (kind?: "file" | "folder") => Promise<PickedAttachment[]>;
   /** Save the image in a chat's data URL to a location chosen in the system dialog. */
   saveImage: (filename: string, url: string) => Promise<void>;
+  /** A part of the screen picked as the Mac's screenshot picks it, as a PNG to attach (main/screenshot.ts); null if called off. */
+  takeScreenshot: () => Promise<{ filename: string; mediaType: string; url: string } | null>;
   /** Opens a web page in the system's browser. */
   openExternal: (url: string) => Promise<void>;
   /** A newer release found (updates.ts); null with none, or run from source. */
@@ -297,11 +321,17 @@ export interface Api {
   browserClose: (id: string) => Promise<void>;
   /** Where a browser tab shows its page, in window coordinates; null hides it. One shows at a time. */
   browserBounds: (id: string, rect: { x: number; y: number; width: number; height: number } | null) => Promise<void>;
+  /** A still of the page for the window to draw under a dialog. */
+  browserFrame: (id: string) => Promise<string | null>;
   browserState: (id: string) => Promise<BrowserState>;
   browserNavigate: (id: string, url: string) => Promise<void>;
   browserBack: (id: string) => Promise<void>;
   browserForward: (id: string) => Promise<void>;
   browserReload: (id: string) => Promise<void>;
+  /** Finds `text` in a browser tab's page (Chromium's find): anew, or on to the next match or back; what's found comes as "browser:found". */
+  browserFind: (id: string, text: string, step: "new" | "next" | "previous") => Promise<void>;
+  /** Ends a browser tab's find, its lights gone. */
+  browserStopFind: (id: string) => Promise<void>;
   /**
    * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
    * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
@@ -372,6 +402,8 @@ export interface Events {
   "terminal:data": [cwd: string, data: string, seq: number];
   "terminal:exit": [cwd: string];
   "browser:state": [id: string, state: BrowserState];
+  /** What a browser tab's find found (browserFind). */
+  "browser:found": [id: string, found: Found];
   /** A chat's agent opened a page in a new browser tab. */
   "browser:opened": [threadId: string, id: string];
   /** A chat's agent closed a browser tab. */
@@ -391,7 +423,11 @@ export interface Events {
   "provider:sign-in-data": [data: string];
   "plugins:changed": [];
   "saved-keys:changed": [];
+  /** The coding agents here changed (one signed in or out, a model's levels learned): the AI settings, read again. */
+  "ai:changed": [];
   "cloud:task-changed": [taskId: string];
+  /** A decision on an outgoing message. Null refreshes pending rows after reconnect. */
+  "cloud:receipt-changed": [userId: string, inboxId: string | null];
   "cloud:team-limit": [limit: TeamLimit];
   /** A PR reviewer's run started or ended, or a bot changed. */
   "cloud:bots-changed": [];
@@ -407,6 +443,8 @@ export interface Bridge {
   home: string;
   /** Where a file given to the page (dropped, say) is on disk; "" for one that isn't (made in the page, dragged from a page). */
   pathOf: (file: File) => string;
+  /** A signed data URL for a file on disk. Only the preload can supply the path to main. */
+  linkFile: (file: File) => Promise<string>;
   invoke: (method: string, args: unknown[], page: string) => Promise<unknown>;
   on: <E extends keyof Events>(event: E, listener: (...args: Events[E]) => void) => () => void;
 }

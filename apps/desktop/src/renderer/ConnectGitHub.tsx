@@ -35,16 +35,10 @@ type Step =
   | { kind: "authorize"; both: boolean }
   | { kind: "accounts"; cli: string; linked: string };
 
-/**
- * Resolves true once GitHub's connected, at once if it is; with `why`, the dialog asks first, saying it. `cli`: the GitHub CLI
- * alone (a pull request opened or merged by an agent here needs nothing else), never the Void account's link.
- */
-type Connect = (why?: string, only?: "cli") => Promise<boolean>;
+/** Resolves true once GitHub's connected. With `why`, the dialog explains the request first. */
+type Connect = (why?: string) => Promise<boolean>;
 const ConnectContext = createContext<Connect>(async () => false);
-const OpenContext = createContext(false);
 export const useConnectGitHub = () => useContext(ConnectContext);
-/** The dialog's open: the browser, a view drawn over the app, hides meanwhile. */
-export const useConnectingGitHub = () => useContext(OpenContext);
 
 function accountMismatch(cli: string | null, linked: string | undefined): Step | null {
   return cli && linked && cli.toLowerCase() !== linked.toLowerCase() ? { kind: "accounts", cli, linked } : null;
@@ -84,8 +78,6 @@ function useConnecting() {
     settle.current = null;
     setStep(null);
   }, []);
-  // What's asked for: the CLI alone, or the account's link too.
-  const cliOnly = useRef(false);
   /** Each step not done yet, in turn; `relink`, the account linked again (another, picked on GitHub's page). */
   const steps = useCallback(
     async (relink = false) => {
@@ -98,10 +90,6 @@ function useConnecting() {
         const cli = await cliNow();
         if (!live()) return;
         if (!cli.gh) return show({ kind: "install" });
-        if (cliOnly.current) {
-          await signedIn(cli, false, show);
-          return live() ? finish(true) : undefined;
-        }
         const known = relink ? null : await linkedNow();
         if (!live()) return;
         const both = !cli.signedIn && known === null;
@@ -121,19 +109,17 @@ function useConnecting() {
     [finish],
   );
   const connect = useCallback<Connect>(
-    async (why, only) => {
+    async (why) => {
       // Connected as last read: at once (what asked goes on with nothing waiting), the CLI read again for next time.
-      const linkedNeeded = only !== "cli";
-      if (queryClient.getQueryData(accountQuery.queryKey)?.signedIn && (!linkedNeeded || typeof queryClient.getQueryData(linkedQuery.queryKey) === "string")) {
+      if (queryClient.getQueryData(accountQuery.queryKey)?.signedIn && typeof queryClient.getQueryData(linkedQuery.queryKey) === "string") {
         void queryClient.refetchQueries({ queryKey: accountQuery.queryKey });
         return true;
       }
-      const [cli, known] = await Promise.all([cliNow().catch(() => null), linkedNeeded ? linkedNow() : undefined]);
+      const [cli, known] = await Promise.all([cliNow().catch(() => null), linkedNow()]);
       if (cli?.signedIn && known !== null) return true;
       return new Promise<boolean>((resolve) => {
         settle.current?.(false);
         settle.current = resolve;
-        cliOnly.current = !linkedNeeded;
         if (why) setStep({ kind: "ask", why });
         else void steps();
       });
@@ -156,7 +142,7 @@ export function ConnectGitHubProvider({ children }: { children: ReactNode }) {
   const { step, connect, cancel } = connecting;
   return (
     <ConnectContext.Provider value={connect}>
-      <OpenContext.Provider value={step !== null}>{children}</OpenContext.Provider>
+      {children}
       <AlertDialog.Root open={step !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" />
@@ -231,7 +217,5 @@ function Waiting({ words }: { words: string }) {
 
 /** Why a moment asks for GitHub (docs/design.md, Connect GitHub). */
 export const WHY = {
-  createPr: "We need access so the agent can open this session’s pull request.",
-  mergePr: "We need access so the agent can merge this session’s pull request.",
-  newRepo: (name: string) => `We’ll make a new private ${name} repository on your GitHub.`,
+  newRepo: (name: string) => `We’ll make a new private ${name} repository on your GitHub account.`,
 };

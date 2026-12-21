@@ -1,5 +1,5 @@
 // While agents are running, Caffeinate or Don’t caffeinate (docs/design.md, Settings; main/caffeinate.ts): Settings ›
-// Toggles' dropdown, at Caffeinate at first (nothing saved), its row right after Interrupt review bots. At Caffeinate, the Mac
+// Toggles' dropdown, at Caffeinate at first (nothing saved), its row right after Credit Void on commits. At Caffeinate, the Mac
 // doesn't sleep on its own while an agent's at work (macOS lists the app's process holding a NoIdleSleepAssertion, as
 // `caffeinate` holds one), and may as soon as none is: a reply going (a command it waits on), but not while it waits on the
 // user (a command to allow); a background agent its reply left going. Set to Don’t caffeinate while one works, let go at
@@ -124,16 +124,16 @@ async function launch() {
     await page.locator(".page.settings").waitFor({ state: "detached" });
   };
 
-  // ---- at Caffeinate at first (nothing saved): a dropdown in Settings › Toggles, right after Interrupt review bots
+  // ---- at Caffeinate at first (nothing saved): a dropdown in Settings › Toggles, right after Credit Void on commits
   check((await page.evaluate(() => window.api.getCaffeinate())) === true && saved() === null, "on at first, nothing saved");
   let caffeinate = await openToggles();
-  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > span:first-child').allInnerTexts();
+  const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label > .setting-name').allInnerTexts();
   await page.locator(`.page.settings button.pill[aria-label="${LABEL}"]`).click();
   const listed = await page.getByRole("option").allInnerTexts();
   await page.keyboard.press("Escape");
   check(
-    (await caffeinate.shown()) === ON && JSON.stringify(listed) === JSON.stringify([ON, OFF]) && labels.indexOf(LABEL) === labels.indexOf("Interrupt review bots") + 1,
-    `Settings › Toggles › ${LABEL}: a dropdown at ${ON}, its list ${ON} and ${OFF}, its row right after Interrupt review bots`,
+    (await caffeinate.shown()) === ON && JSON.stringify(listed) === JSON.stringify([ON, OFF]) && labels[labels.indexOf(LABEL) - 1] === "Credit Void on commits",
+    `Settings › Toggles shows ${LABEL} after Credit Void on commits, with ${ON} selected and ${OFF} available`,
     { labels, listed },
   );
   await closeSettings();

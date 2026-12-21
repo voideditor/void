@@ -28,10 +28,11 @@ const TEAMS = {
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// What isn't done anywhere: what can't be undone, or starts an agent's work. And a menu's Session (New › Session, Makes' Session): its
+// What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
+// it: an unstarted one's agent starts). And a menu's Session (New › Session, Makes' Session): its
 // words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
 // (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one.
-const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder)\\b";
+const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|undo edits)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -128,7 +129,7 @@ async function sweep(part, names, only = []) {
     await page.waitForFunction((s) => document.querySelector(".settings-nav-item[aria-current]")?.textContent === s, section);
     await sleep(500);
   };
-  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
+  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
 
   // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
   const newAgent = {
@@ -216,8 +217,21 @@ async function sweep(part, names, only = []) {
     await watched("⌘J again: it closes", () => shortcut("J", "meta"), { skip: SHELL });
     await side(true);
     await watched("⌘\\: the column beside the chat closes", () => shortcut("\\", "meta"));
+    // The chats' search: what's typed, then what it finds under it once its search is back (busy till then: a stop).
+    await watched("⌘K: the chats' search opens", () => shortcut("K", "meta"));
+    await watched("typed in: what it finds, under it", () => page.fill(".chat-search .command-input", "the checkout"), { busy: "[aria-busy=true]", quiet: 30 });
+    await watched("typed in again: what it finds now, in its place", () => page.fill(".chat-search .command-input", "the cart"), { busy: "[aria-busy=true]", quiet: 30 });
+    await watched("Escape: it shuts", () => page.keyboard.press("Escape"));
+    await watched("⌘K: it opens again, nothing typed", () => shortcut("K", "meta"));
+    await watched("⌘K again: it shuts", () => shortcut("K", "meta"));
     await watched("⌃Tab: the next chat, the task's agent's", () => shortcut("Tab", "control"));
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
+    // The chat's find (docs/design.md, Find): its bar at its top right, what's typed found, on and back, closed.
+    await watched("⌘F: the chat's find bar, ready to type in", () => shortcut("F", "meta"));
+    await watched("a word typed in it: its matches counted", () => page.keyboard.insertText("part"));
+    await watched("⌘G: on to the next match", () => shortcut("G", "meta"));
+    await watched("⇧⌘G: back to the one before", () => shortcut("G", "meta", "shift"));
+    await watched("Escape: the find bar closes", () => page.keyboard.press("Escape"));
     // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
     // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
     await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops });

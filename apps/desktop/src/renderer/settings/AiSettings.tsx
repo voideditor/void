@@ -1,38 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
-import { ChevronLeft, LoaderCircle, Trash2 } from "lucide-react";
+import { ChevronLeft, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
 import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
-import { MoreMenu } from "../RightClickMenu";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
-import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setChatMode, useAiSettings } from "../queries";
+import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, setChatMode, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
 import { SearchField } from "../ui/SearchField";
-import { Setting } from "./ProjectSettings";
+import { IconAction, Setting } from "./ProjectSettings";
 import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
 
 /**
- * The AI settings, and how a provider's connected or disconnected: each answers with the new settings, shown then (why one
- * failed shows in a popup: a connect's, its form's own, "Couldn’t connect …", not this one's too). Toggles' rows change theirs
- * at once instead (ChatSettings).
+ * The AI settings, drawn with a change (a provider removed: removeProvider, gone at once, as Toggles' rows change theirs), and
+ * how a provider's connected: it answers with the new settings, shown then (why one failed, in its form's own popup,
+ * "Couldn’t connect …").
  */
 function useAiSettingsChange() {
-  const client = useQueryClient();
-  const query = useQuery({ queryKey: settingsKey, queryFn: api.getAiSettings });
-  const shown = (next: Settings) => client.setQueryData(settingsKey, next);
-  const change = useMutation({ mutationFn: (request: () => Promise<Settings>) => request(), onSuccess: shown });
+  useDrawnWithChanges(aiSettingsKey);
+  const query = useQuery(aiSettingsQuery);
   useErrorPopup(query.error, "Couldn’t load the AI settings", undefined, "ai-settings");
-  useErrorPopup(change.error, "Couldn’t save the change");
-  return {
-    settings: query.data,
-    change: (request: () => Promise<Settings>) => change.mutateAsync(request),
-    connect: (request: () => Promise<Settings>) => request().then(shown),
-  };
+  return { settings: query.data, connect: (request: () => Promise<Settings>) => request().then(showAiSettings) };
 }
 
 /** While a provider's being connected, what Escape does in Settings instead of closing it (stepping back out); null once there's none. */
@@ -48,7 +41,7 @@ interface Steps {
  * opened as it comes, each such link afresh.
  */
 export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, signIn }: Steps & { active: boolean; signIn: { agent: string } | null }) {
-  const { settings, change, connect } = useAiSettingsChange();
+  const { settings, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
   const [linked, setLinked] = useState<{ link: { agent: string }; n: number } | null>(null);
@@ -57,10 +50,11 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
     setConnecting(true);
   }
   if (!settings) return null;
-  // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too).
+  // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too). Gone
+  // in the frame the question closes in, its models from every model menu with it.
   const remove = ({ id, name }: { id: string; name: string }) =>
-    void confirm({ title: `Remove ${name}?`, description: "Its models won’t be offered till it’s connected again.", action: "Remove", danger: true }).then((yes) => {
-      if (yes) void change(() => api.disconnectProvider(id)).catch(() => {});
+    void confirm({ title: `Remove ${name}?`, description: "You won't be able to use this provider's models unless you connect it again.", action: "Remove", danger: true }).then((yes) => {
+      if (yes) flushSync(() => removeProvider(id));
     });
   const done = () => {
     setConnecting(false);
@@ -71,9 +65,9 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
     <>
       {settings.providers.map((p) => (
         <div key={p.id} className="setting">
-          <span className="setting-label">{p.name}</span>
-          <span className="provider-how">{p.how}</span>
-          <MoreMenu className="icon-button small" entries={[{ label: "Remove provider", icon: <Trash2 size={14} />, run: () => remove(p), danger: true }]} />
+          {/* How it's signed in, by its name (its value); its trash at the row's right, asked first. */}
+          <span className="setting-label"><span className="setting-name">{p.name}</span><span className="setting-value provider-how">{p.how}</span></span>
+          <IconAction label="Remove provider" onClick={() => remove(p)}><Trash2 size={14} /></IconAction>
         </div>
       ))}
       {/* With none yet, straight to the list. */}
@@ -91,7 +85,8 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
       ) : (
         // Its words, at the left, as the page's other buttons are; while one's being added, the list or its form in its place.
         <div className="connect-buttons">
-          <button type="button" className="button connect-another" onClick={() => setConnecting(true)}>
+          <button type="button" className="button add-row connect-another" onClick={() => setConnecting(true)}>
+            <Plus size={14} />
             Add a provider
           </button>
         </div>
@@ -244,8 +239,10 @@ function ConnectForm({ choice, onConnect, onSignIn, onBack, onUnsavedChange, onE
       {option.fields.map((f) => (
         <div key={f.name} className="setting">
           <span className="setting-label">
-            {f.label}
-            {f.optional && <span className="setting-optional"> (optional)</span>}
+            <span className="setting-name">
+              {f.label}
+              {f.optional && <span className="setting-optional"> (optional)</span>}
+            </span>
           </span>
           <FieldInput label={`${fieldPrefix} ${f.label}`} field={f} value={valueOf(f)} onChange={(v) => setTyped((all) => ({ ...all, [f.name]: v }))} />
         </div>

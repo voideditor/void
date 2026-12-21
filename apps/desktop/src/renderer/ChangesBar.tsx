@@ -21,6 +21,8 @@ interface BarProps {
   commits: CommitSummary[];
   prs: PullRequestSummary[];
   scope: ChangesScope;
+  /** What the changes shown are called where they're no branch's commit's: a turn's, "This turn". */
+  scopeLabel?: string | undefined;
   onShow: (scope: ChangesScope) => void;
   /** A scope's changes read, as it's reached in the menu: chosen, it shows whole at once. */
   onRead: (scope: ChangesScope) => Promise<unknown>;
@@ -66,8 +68,8 @@ function scopeName(scope: ChangesScope, commits: CommitSummary[]): string {
  * so at any width they take all of it, never squeezed; the bar's there from the first frame, its numbers coming as read.
  */
 export function ChangesBar(props: BarProps) {
-  const { files, commits, scope, onGoTo } = props;
-  const shown = scopeName(scope, commits);
+  const { files, commits, scope, scopeLabel, onGoTo } = props;
+  const shown = scopeLabel ?? scopeName(scope, commits);
   const { menu, entry, loading } = useReadMenu();
   const listed = files ?? [];
   const fileMenu: MenuEntry[] = listed.length

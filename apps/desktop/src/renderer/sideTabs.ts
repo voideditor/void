@@ -16,7 +16,7 @@ export type PrPart = "conversation" | "files";
  * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: "changes"; commit?: string; at?: number }
+  | { kind: "changes"; commit?: string; at?: number; file?: string; label?: string }
   | { kind: "ci" }
   | { kind: "terminal" }
   | { kind: "new" }
@@ -149,12 +149,16 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
+/** What Changes' bar calls a turn's changes, opened from a file under its reply. */
+export const TURN_CHANGES = "This turn";
+
 /**
  * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
- * from a bot's Runs. `at` tells it's asked for again, the same commit too (DiffView).
+ * from a bot's Runs; a turn's (its edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked
+ * under its reply (A turn's edits). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now() };
+export function openCommit(panes: Panes, hash: string, file?: string, label?: string): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...(file && { file }), ...(label && { label }) };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
@@ -202,14 +206,10 @@ export function withChats(panes: Panes, ids: readonly string[]): Panes {
   return joined({ side, shown }, low);
 }
 
-/** Whether `key` is the column's only tab, a new tab: closing it closes the column instead. */
-export const isLoneNewTab = (panes: Panes, key: string) => !panes.low && panes.side.length === 1 && panes.side[0]?.key === key && panes.side[0].kind === "new";
-
-/** Takes a tab out; if it was shown, the one after it shows, else the one before. The last gives way to a new tab, so the column stays open. */
+/** Takes a tab out. If it was shown, the one after it shows, else the one before. */
 export function closeSide(panes: Panes, key: string): Panes {
-  if (!tabsOf(panes).some((t) => t.key === key) || isLoneNewTab(panes, key)) return panes;
-  const next = inHalf(panes, key, (half) => without(half, (t) => t.key === key));
-  return next.side.length === 0 ? withFirstTab(noPanes) : next;
+  if (!tabsOf(panes).some((t) => t.key === key)) return panes;
+  return inHalf(panes, key, (half) => without(half, (t) => t.key === key));
 }
 
 const replace = (panes: Panes, key: string, tab: SideTab): Panes =>
@@ -293,3 +293,6 @@ export interface Side {
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };
+
+/** Closing the last tab hides the column. An explicit open can precede its first tab (a browser page being made). */
+export const withPanes = (side: Side, panes: Panes, open?: boolean): Side => ({ ...side, panes, open: open ?? (side.open && panes.side.length > 0) });

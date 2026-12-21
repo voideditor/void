@@ -63,6 +63,8 @@ git(REPO, "branch", "-qD", "theirs");
 // The task, made off origin's main: a commit of its own (2 lines), then a line it hasn't committed.
 git(REPO, "worktree", "add", "-q", "-b", "feature", TASK, "origin/main");
 commit(TASK, "mine.md", lines(2, "mine"), "Mine");
+// The task branch is already on origin, but has no PR yet.
+git(REPO, "update-ref", "refs/remotes/origin/feature", "feature");
 fs.writeFileSync(path.join(TASK, "notes.md"), "not committed\n");
 // A second task starts at the same commit as local main. Its files still change between refreshes.
 git(REPO, "worktree", "add", "-q", "-b", "peer", PEER, "main");
@@ -90,13 +92,18 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   const task = fs.realpathSync(TASK);
   const status = await until(async () => (await page.evaluate(() => window.api.getStatus("p-demo")))?.[task] ?? null, 15000);
   check(
-    !!status && same(status.total, { added: 3, removed: 0 }),
-    "its work: its own commit (+2) and the line it hasn't committed (+1), not origin's two commits ahead of the main here (+9)",
+    status?.pushed && same(status.total, { added: 3, removed: 0 }),
+    "a pushed branch still shows its own commit (+2) and uncommitted line (+1), excluding earlier changes on origin/main (+9)",
     status?.total,
   );
   check(!!status && status.added === 1 && status.removed === 0, "its lines on its tab and row: what it hasn't committed alone (+1)", status && { added: status.added, removed: status.removed });
   const commits = await page.evaluate((path) => window.api.branchCommits(path), task);
   check(same(commits.map((c) => c.subject), ["Mine"]), "its commits: its own alone (Mine), not origin's", commits.map((c) => c.subject));
+  git(REPO, "update-ref", "refs/remotes/origin/main", "feature");
+  const integrated = await page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir], task);
+  const diff = await page.evaluate((dir) => window.api.getDiff(dir, "all"), task);
+  check(integrated?.total.added === 1 && diff.includes("notes.md") && !diff.includes("mine.md"),
+    "once the commit reaches origin/main, only the loose file remains in the total and the diff", { integrated, diff });
 
   const peer = fs.realpathSync(PEER);
   const refresh = () => page.evaluate(async (dir) => (await window.api.getStatus("p-demo"))[dir], peer);

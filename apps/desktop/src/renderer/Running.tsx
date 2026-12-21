@@ -1,4 +1,4 @@
-import { ArrowUpRight, Bot, LoaderCircle, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Bot, Layers, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
@@ -8,29 +8,33 @@ export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
 
-/** What's running, in words: "2 background agents and 1 command running". */
-function runningWords(work: WorkItem[]): string {
-  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command")].filter((p) => p !== null);
-  return `${parts.join(" and ")} running`;
+/** What's running, in words: "2 background agents, 1 command and 1 bot running". */
+function runningWords(work: WorkItem[], bots: number): string {
+  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command"), counted(bots, "bot")].filter((p) => p !== null);
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} running`;
 }
 
 /**
- * What a chat has running beside its reply (docs/design.md, Running), over its input box, in Chat view and Spec
- * view alike: a line saying how many of each, which opens the side column's Background tab (its cards, with Stop). A task's agents
- * aren't counted: each is a session of its own, in its tab. Nothing running, nothing.
+ * Activity in Chat and Spec (docs/design.md, Running). Task agents have their own tabs, so only the background count is a
+ * link: the chat's background agents and commands, and its task's bots reviewing, all in the Background tab it opens.
  */
-export function Running({ work, onOpen }: { work: WorkItem[]; onOpen: () => void }) {
+export function Running({ agents = 0, bots = 0, work, onOpen }: { agents: number | undefined; bots: number | undefined; work: WorkItem[]; onOpen: () => void }) {
   const going = work.filter((w) => w.background && w.endedAt === null);
-  if (going.length === 0) return null;
+  if (agents === 0 && going.length === 0 && bots === 0) return null;
   return (
     <div className="running">
-      <div className="running-in">
+      {agents > 0 && (
+        <div className="tool-call-head" role="status">
+          <Layers size={13} />
+          <span className="tool-call-title">{counted(agents, "agent")} running</span>
+        </div>
+      )}
+      {(going.length > 0 || bots > 0) && (
         <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
-          <LoaderCircle size={13} className="spin" />
-          <span className="tool-call-title">{runningWords(going)}</span>
-          <ArrowUpRight size={12} className="tool-call-chevron" />
+          <Layers size={13} />
+          <span className="tool-call-title">{runningWords(going, bots)}</span>
         </button>
-      </div>
+      )}
     </div>
   );
 }

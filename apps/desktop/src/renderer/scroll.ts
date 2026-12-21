@@ -1,5 +1,5 @@
 /** What of a long chat is laid out only near where it's scrolled (styles.css, SpecView.css: content-visibility). */
-const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message), .spec-view > .spec-item";
+const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message, .chat-message), .spec-view > .spec-item";
 
 /**
  * As a kept view's box leaves the page: each of its chats' messages kept as tall as it is now (inside its padding, as the
@@ -21,6 +21,19 @@ export function keepHeights(box: HTMLElement) {
     }
     el.style.containIntrinsicBlockSize = `auto ${height - around}px`;
   }
+}
+
+/** Each chat's scrolling box's way to stop keeping it at its bottom (useChatScroll's: the library's stopScroll). */
+const stops = new WeakMap<HTMLElement, () => void>();
+
+/** How the chat scrolled in `scroll` stops being kept at its bottom (useChatScroll). */
+export function stopsWith(scroll: HTMLElement, stop: () => void): void {
+  stops.set(scroll, stop);
+}
+
+/** The chat scrolled in `scroll` no longer kept at its bottom, as when the user scrolls up: a message gone to in it stays in view. */
+export function stopFollowing(scroll: HTMLElement | null): void {
+  if (scroll) stops.get(scroll)?.();
 }
 
 /** Where the app last scrolled each box itself (scrollQuietly), down from its top. */

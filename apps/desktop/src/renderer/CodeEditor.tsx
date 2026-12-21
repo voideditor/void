@@ -5,6 +5,8 @@ import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
 import { classHighlighter } from "@lezer/highlight";
 import CodeMirror from "@uiw/react-codemirror";
 import { useEffect, useMemo, useReducer, useRef } from "react";
+import { codeFinder, findLights } from "./find/code";
+import { provideFinder } from "./find/finder";
 
 /** The line a link went to, which stands out. */
 const markLine = StateEffect.define<number>();
@@ -27,6 +29,9 @@ const theme = EditorView.theme({
     backgroundColor: "rgb(47 111 237 / 0.25)",
   },
   ".cm-marked-line": { backgroundColor: "rgb(234 179 8 / 0.2)" },
+  // What ⌘F found in it (docs/design.md, Find), as the page's words are lit.
+  ".cm-find-match": { backgroundColor: "var(--find)" },
+  ".cm-find-current": { backgroundColor: "var(--find-current)" },
   ".cm-panels": { backgroundColor: "var(--sidebar)", color: "var(--text)" },
 });
 
@@ -61,12 +66,20 @@ export function CodeEditor({ file, text, line, at, onChange, readOnly = false }:
     if (description && !description.support) void description.load().then(loaded);
   }, [description]);
   const language = description?.support;
-  const extensions = useMemo(() => [syntaxHighlighting(classHighlighter), EditorView.lineWrapping, markedLine, ...(language ? [language] : [])], [language]);
+  const extensions = useMemo(() => [syntaxHighlighting(classHighlighter), EditorView.lineWrapping, markedLine, findLights, ...(language ? [language] : [])], [language]);
 
   // To the line, once each time the file's opened at one.
   const view = useRef<EditorView | null>(null);
   const resized = useRef<ResizeObserver | null>(null);
-  useEffect(() => () => resized.current?.disconnect(), []);
+  // ⌘F beside it finds in all its text, not what's drawn of it (docs/design.md, Find).
+  const finds = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      resized.current?.disconnect();
+      finds.current?.();
+    },
+    [],
+  );
   const went = useRef<number | null>(null);
   const goToLine = () => {
     if (!view.current || line === null || went.current === at) return;
@@ -90,6 +103,8 @@ export function CodeEditor({ file, text, line, at, onChange, readOnly = false }:
       onChange={onChange}
       onCreateEditor={(created) => {
         view.current = created;
+        finds.current?.();
+        finds.current = provideFinder(created.dom, (found, clear) => codeFinder(created, found, clear));
         // Resized (its pane's edge dragged), its lines wrap anew: measured in that frame, their numbers beside them, not after
         // CodeMirror's own wait for a resize (50ms, then a frame). A scroll's what has it measure at once.
         resized.current?.disconnect();

@@ -1,10 +1,10 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
-import { Fragment, memo, startTransition, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { callText, userCall, weave } from "../shared/spec";
 import { discardedText } from "../shared/compacting";
-import { chatAsk, logOf, questionResult, savedLog, specOf, textPrompt, toldText, unasked, waitingFor } from "../shared/specState";
+import { answeredAs, chatAsk, logOf, questionResult, savedLog, specOf, textPrompt, toldText, unasked, waitingFor, withAnswers, type Fields } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
@@ -135,7 +135,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
         <div className="thread" data-chat={thread.id}>
           {(!specTask || transcript !== undefined) && (
             <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}>
-              <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
+              <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} given={asks.given} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
                 <ChatStatus asks={asks} plan={plan} pending={!spec && pendingMessages} />
               </ChatLog>
               {steers}
@@ -199,7 +199,11 @@ interface ChatAsksOptions {
   reply: Reply;
 }
 
-/** Questions and actions scroll with the conversation. Keep their answers independent when both are waiting. */
+/**
+ * Questions and actions scroll with the conversation. Keep their answers independent when both are waiting. Each question
+ * answered here (`given`, by its call): what its call will return (answeredAs), the chat shown with it (withAnswers) from the
+ * frame its step goes.
+ */
 function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: ChatAsksOptions) {
   const last = messages.at(-1);
   const live = last?.role === "assistant" ? last : null;
@@ -207,18 +211,26 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
   const spec = isSpecTask(thread);
   const items = useMemo(() => spec ? specOf(log, replying) : [], [spec, log, replying]);
   const calls = useMemo(() => new Map(log.flatMap((m) => m.parts.filter(isToolUIPart)).map((part) => [part.toolCallId, part])), [log]);
-  return useMemo(() => {
+  const [given, setGiven] = useState<ReadonlyMap<string, Fields>>(() => new Map());
+  const answer = useCallback<OnAnswer>((id, value) => {
+    const request = requests.find((r) => r.id === id);
+    const output = request && answeredAs(request, value);
+    if (output) setGiven((was) => new Map(was).set(id, output));
+    onAnswer(id, value);
+  }, [requests, onAnswer]);
+  const asks = useMemo(() => {
     const questions = items.flatMap((item) => specAsks(item, (text) => reply(callText(item.id !== null ? { name: "text", id: item.id, text } : { name: "reply", text })), item.text));
     const actions: Ask[] = [];
     for (const request of requests) {
-      const ask = requestAsk(request, calls.get(request.id), onAnswer);
+      const ask = requestAsk(request, calls.get(request.id), answer);
       // Choice and text questions together (docs/design.md, Asks); approvals, secrets and messages to send after them.
       if (ask.kind === "questions" || ask.kind === "text") questions.push(ask);
       else actions.push(ask);
     }
     questions.push(...waitingAsk(log, replying, items));
     return { questions, actions, waiting: questions.length > 0 || actions.length > 0 };
-  }, [items, requests, calls, onAnswer, reply, log, replying]);
+  }, [items, requests, calls, answer, reply, log, replying]);
+  return { ...asks, given };
 }
 
 export function ReplyPending() {
@@ -241,13 +253,15 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
   plan: Part | null;
   /** A reply's going: its last message, which alone may show Compacting. */
   going: boolean;
+  /** The questions answered here, by their calls, as they'll return (useChatAsks): answered from the frame they go. */
+  given: ReadonlyMap<string, Fields>;
   /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
   onGitHub: () => void;
   children: ReactNode;
 }
 
-function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, onGitHub, children }: ChatLogProps) {
-  const shown = useMemo(() => withSent(messages, thread.messages, going), [messages, thread.messages, going]);
+function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, given, onGitHub, children }: ChatLogProps) {
+  const shown = useMemo(() => withAnswers(withSent(messages, thread.messages, going), given), [messages, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
   const incoming = useMemo(() => {

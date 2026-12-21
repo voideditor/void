@@ -1,4 +1,4 @@
-import type { Approval, EnvRequest, KeyScope, MessagePermission, QuestionRequest, RequestAnswer, TextRequest, UserRequest } from "../shared/types";
+import { answersTaken, replyTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type QuestionRequest, type RequestAnswer, type TextRequest, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -72,19 +72,9 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
     case "message":
       return answer === true;
     case "text":
-      return typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 100_000) : null;
-    case "questions": {
-      if (typeof answer !== "object" || answer === null) return null;
-      const given: Record<string, string> = answer;
-      const answers = Object.fromEntries(
-        request.questions.flatMap(({ question }) => {
-          const value = given[question];
-          const text = typeof value === "string" && value.trim();
-          return text ? [[question, text.slice(0, 4000)]] : [];
-        }),
-      );
-      return Object.keys(answers).length > 0 ? answers : null;
-    }
+      return replyTaken(answer);
+    case "questions":
+      return answersTaken(request.questions, answer);
   }
 }
 

@@ -6,7 +6,7 @@ import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { QuestionRequest, TextRequest } from "./questions";
-export { isActionQuestion, type Question, type QuestionRequest, type TextRequest } from "./questions";
+export { answersTaken, isActionQuestion, replyTaken, type Question, type QuestionRequest, type TextRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 

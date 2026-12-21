@@ -1184,7 +1184,8 @@ above its label, 5px under its last line): the input box answers it. In Chat, ch
 with it. This includes questions from a spec and from background agents. Tool approvals and secrets
 scroll in a separate card after questions and before the plan. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
-In Chat, each submitted answer stays in a user bubble with the question above it, outside groups of tools.
+In Chat, each submitted answer stays in a user bubble with the question above it, outside groups of tools, in its call's
+line's place from the frame its step goes (as its call will return it, before that's back).
 The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
 version's, above the user's next message; never above a steer, sent before its reply ended asking). One asked while the
 user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without seeing it and

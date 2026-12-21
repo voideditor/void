@@ -21,6 +21,23 @@ export interface TextRequest {
   what: string;
 }
 
+/** Their answers to `questions`, as they're taken: each one given, trimmed and cut to 4,000 characters, by its question; none, null. */
+export function answersTaken(questions: Pick<Question, "question">[], answer: unknown): Record<string, string> | null {
+  if (typeof answer !== "object" || answer === null) return null;
+  const given: Partial<Record<string, unknown>> = { ...answer };
+  const answers = Object.fromEntries(
+    questions.flatMap(({ question }) => {
+      const value = given[question];
+      const text = typeof value === "string" && value.trim();
+      return text ? [[question, text.slice(0, 4000)]] : [];
+    }),
+  );
+  return Object.keys(answers).length > 0 ? answers : null;
+}
+
+/** A reply in their own words, as it's taken: trimmed and cut to 100,000 characters; none, null. */
+export const replyTaken = (answer: unknown): string | null => (typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 100_000) : null);
+
 /** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
 export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {
   const [q] = questions;

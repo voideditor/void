@@ -2,7 +2,7 @@ import type { DynamicToolUIPart, FileUIPart, ToolUIPart, UIMessage } from "ai";
 import { SAYS, reportedAs } from "./reports";
 import { saidNo } from "./saidNo";
 import { forAgent, itemless, userCall, weave, type Action } from "./spec";
-import type { Question, Thread } from "./types";
+import { answersTaken, replyTaken, type Question, type RequestAnswer, type Thread, type UserRequest } from "./types";
 
 /**
  * A spec's items and what's become of each, read from its chat (nothing here loads the ESM-only AI SDK, so main can use it).
@@ -49,7 +49,7 @@ export interface Item {
 const filesOf = (m: UIMessage): FileUIPart[] => m.parts.filter((part): part is FileUIPart => part.type === "file");
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
-type Fields = Readonly<Record<string, unknown>>;
+export type Fields = Readonly<Record<string, unknown>>;
 
 const isTool = (part: UIMessage["parts"][number]): part is ToolPart => part.type.startsWith("tool-") || part.type === "dynamic-tool";
 
@@ -88,6 +88,38 @@ export function questionResult(part: ToolPart): "skipped" | Fields | null {
     return typeof answer === "string" && typeof awaiting === "string" ? { [awaiting]: answer } : null;
   }
   return typeof answers === "object" && answers !== null ? fieldsOf(answers) : null;
+}
+
+/**
+ * What a question's call returns once it's answered (agent/user.ts), its answer as it's taken (questions.ts): the answers by
+ * question, or the reply in their own words; with none, skipped. Null for another request (a tool call to allow, a secret).
+ */
+export function answeredAs(request: UserRequest, answer: RequestAnswer): Fields | null {
+  if (request.kind === "questions") {
+    const answers = answersTaken(request.questions, answer);
+    return answers ? { answers } : { skipped: true };
+  }
+  if (request.kind !== "text") return null;
+  const reply = replyTaken(answer);
+  return reply === null ? { skipped: true } : { answer: reply };
+}
+
+/**
+ * The chat with each call waiting on a question answered here (`given`: what it'll return, answeredAs, by its ID) returned
+ * so: what it was answered (questionResult) shows from the frame its question goes, never its call's line, still waiting, a
+ * frame after, till its result's back.
+ */
+export function withAnswers(messages: UIMessage[], given: ReadonlyMap<string, Fields>): UIMessage[] {
+  if (given.size === 0) return messages;
+  const answered = (part: UIMessage["parts"][number]): UIMessage["parts"][number] => {
+    if (!isTool(part) || part.state !== "input-available") return part;
+    const output = given.get(part.toolCallId);
+    return output ? { ...part, state: "output-available", output } : part;
+  };
+  return messages.map((m) => {
+    const parts = m.parts.map(answered);
+    return parts.some((part, i) => part !== m.parts[i]) ? { ...m, parts } : m;
+  });
 }
 
 /** A chat's text question (ask_user_text naming no item): on its card while it waits, then its answer; never a line of its own. */

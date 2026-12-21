@@ -78,15 +78,18 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   color: var(--warning);
 }
 
-/* The pictures are buttons beside the fold, so opening one never folds or unfolds the call. */
-.with-images {
+/*
+ * What's beside a line, 8 after its caret: the lines it changed (LineCounts), then its pictures, buttons beside the fold,
+ * so opening one never folds or unfolds the call.
+ */
+.with-aside {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   column-gap: 8px;
 }
 
-.with-images > :is(.tool-group-body, .tool-call-body) {
+.with-aside > :is(.tool-group-body, .tool-call-body) {
   flex-basis: 100%;
   min-width: 0;
 }

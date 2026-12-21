@@ -13,6 +13,7 @@ import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
+import { addedUp, callLines, type Lines } from "./toolLines";
 import { useHeld, WordsIn, type Held } from "./ui/WordsIn";
 import "./ToolCall.css";
 
@@ -276,19 +277,20 @@ export function ToolGroup({ calls, opened = false, live = false }: { calls: Part
   const rows = calls.map((part) => {
     const start = gallery.length;
     if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
-    return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start } };
+    return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start }, lines: callLines(part) };
   });
+  const lines = addedUp(rows.map((row) => row.lines));
   // Held while its batch goes on; once it's done (or it's no live reply's), at once.
   const line = useHeld(lineOf(rows, links, live), LINE_HOLD, live);
   const first = rows.at(0);
   if (calls.length <= 1) return first && <ToolCall {...first} line={line} />;
   return (
-    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-images")} open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
         <HeldLine line={line} className="tool-group-title" />
         {chevron}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} />
+      <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
       {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
       {open && <Collapsible.Content className="tool-group-body">{rows.map((row) => <ToolCall key={row.part.toolCallId} {...row} />)}</Collapsible.Content>}
     </Collapsible.Root>
@@ -372,7 +374,7 @@ export const WorkLinks = createContext<WorkLinksValue | null>(null);
  * and output are copied from its right-click menu. A background agent's or command's opens its tab in the side column (an
  * arrow where a chevron is), turning while it works. A run's single call has its run's line, held (`line`: ToolGroup).
  */
-type CallRow = { part: Part; pictures: Pictures; waiting: boolean };
+type CallRow = { part: Part; pictures: Pictures; lines: Lines | null; waiting: boolean };
 
 function ToolCall({ line, ...row }: CallRow & { line?: Held<Line> | undefined }) {
   const links = useContext(WorkLinks);
@@ -394,21 +396,21 @@ export function CallIcon({ icon: Icon, failed, busy, waiting = false, className,
 }
 
 /** A call's line, as ToolCall says. */
-function CallLine({ part, pictures, waiting, line }: CallRow & { line?: Held<Line> | undefined }) {
+function CallLine({ part, pictures, lines, waiting, line }: CallRow & { line?: Held<Line> | undefined }) {
   const failed = failedCall(part);
   const no = part.state === "output-error" && saidNo(part.errorText);
   const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      <HeldLine line={line ?? still(callLine({ part, pictures, waiting }))} className="tool-call-title" />
+      <HeldLine line={line ?? still(callLine({ part, pictures, lines, waiting }))} className="tool-call-title" />
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-images")}>
+      <Collapsible.Root className={clsx("tool-call", failed && "failed", (pictures.count > 0 || lines) && "with-aside")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
-        <ToolImages {...pictures} />
+        <ToolImages {...pictures} lines={lines} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>

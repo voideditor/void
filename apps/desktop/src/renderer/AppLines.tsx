@@ -109,7 +109,8 @@ export function AgentLine({ id, name, text, ended = "says", open = false, part, 
 export function agentMessage(metadata: unknown, text: string) {
   const from = isRecord(metadata) && metadata.fromAgent;
   if (!isRecord(from) || typeof from.name !== "string" || typeof from.id !== "string") return null;
-  return <AgentLine id={from.id} name={from.name} text={text} open={!!from.assignment} />;
+  // A background agent's, its robot (lucide's plain Bot), as its card's; a task's agent's, Sparkles.
+  return <AgentLine id={from.id} name={from.name} text={text} open={!!from.assignment} {...(from.background === true && { icon: Bot })} />;
 }
 
 /** Older calls have only the recipient's id in their input. New calls also save a display name. */

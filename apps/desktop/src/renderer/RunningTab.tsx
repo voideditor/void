@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Layers, Sparkles, Square, SquareTerminal } from "lucide-react";
+import { Bot, Layers, Square, SquareTerminal } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { RadioGroup } from "radix-ui";
@@ -235,7 +235,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
 type Type = "all" | "agent" | "command" | "bot";
 const TYPES: { id: Type; label: string; icon: ReactNode }[] = [
   { id: "all", label: "All", icon: <Layers size={14} aria-hidden /> },
-  { id: "agent", label: "Background agents", icon: <Sparkles size={14} aria-hidden /> },
+  { id: "agent", label: "Background agents", icon: <Bot size={14} aria-hidden /> },
   { id: "command", label: "Commands", icon: <SquareTerminal size={14} aria-hidden /> },
   { id: "bot", label: "Bots", icon: <BotIcon color={undefined} /> },
 ];
@@ -243,7 +243,7 @@ const isType = (id: string): id is Type => TYPES.some((t) => t.id === id);
 
 /**
  * The Background tab's filter, by type (a segmented control of icons alone, atop its groups, each named by its tooltip; the
- * user's call, Dec 20): All (the tab's own Layers), or Background agents (Sparkles), Commands or Bots alone.
+ * user's call, Dec 20): All (the tab's own Layers), or Background agents (lucide's plain Bot, as their rows), Commands or Bots alone.
  */
 function TypeFilter({ type, onType }: { type: Type; onType: (type: Type) => void }) {
   return (

@@ -1106,7 +1106,7 @@ views, only the input box and its own controls stay fixed. Status, requests, sug
 In Chat and Spec, running counts follow the plan. The Main chat counts task agents replying in their own tabs on a
 separate line ("2 agents running", not a link). Below it, the chat's background agents and commands, and in the Main chat
 its task's bots reviewing, share a line ("2 background agents, 1 command and 1 bot running"). Clicking that line opens the
-Background tab in the side column, those bots going first under its Bots.
+Background tab in the side column, those bots listed under Running with the others.
 Both counts use the Background tab's static `Layers` icon before the text. Neither line has a trailing icon,
 and each disappears when its count reaches zero.
 
@@ -1123,7 +1123,7 @@ way: "even if its 0 items ... let u click/hover it"); both open at first, each a
 opened and back again, another tab or task and back). Over its groups, 8 over the first, its left where their carets
 are: its filter by type (`.segmented`, `.running-filter`; the user's call, Dec 20: "add a filter on the top to filter by
 type"): icons alone, each named by its tooltip (the user's call, Dec 20: "the filter should just be icons"): All (the tab's
-`Layers`), Background agents (`Sparkles`), Commands (`SquareTerminal`), Bots (a bot's robot), All at first; one picked, both groups and their counts show that type
+`Layers`), Background agents (lucide's plain `Bot`, as their rows), Commands (`SquareTerminal`), Bots (a bot's robot), All at first; one picked, both groups and their counts show that type
 alone, kept as it was left as its folds are. A bot's robot only ever by a bot's name ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"); a background agent has lucide's plain `Bot` instead, in
 `--muted` as any icon, never a bot's own robot (Bot icon): a review's row is its bot's robot, its name, and the

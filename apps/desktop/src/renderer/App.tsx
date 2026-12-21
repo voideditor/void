@@ -377,7 +377,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
   }, [state.requests, thread?.id]);
   // Unlike a spec's agentsAtWork, don't count background agents or finished replies whose reports are held for the rest.
   const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
-  // Its task's bots reviewing, as its column's Background tab lists them (Bots).
+  // Its task's bots reviewing, as its column's Background tab lists them (under Running, with the others).
   const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
   const shared = shell.taskRoot?.visibility === "shared" && !!state.cloud.me;

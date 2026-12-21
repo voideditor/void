@@ -200,6 +200,16 @@ export async function stated(done: Promise<unknown>): Promise<AppState> {
   return loadState();
 }
 
+/** What's done to the chat `id`, then the state, as `stated`: failed as the chat was deleted meanwhile, the state alone (there's nothing left to do it to). */
+export async function statedIfThere(id: string, done: Promise<unknown>): Promise<AppState> {
+  try {
+    await done;
+  } catch (error) {
+    if (await store.info(id)) throw error;
+  }
+  return loadState();
+}
+
 /** Changes the layout, saved one change at a time with every other file of the app's. */
 export const editLayout = (change: (layout: Layout) => void): Promise<void> =>
   serialized(async () => {

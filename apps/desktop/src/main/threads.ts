@@ -26,7 +26,7 @@ import * as recurring from "./recurring";
 import { going } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
-import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
+import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch } from "./taskLife";
@@ -382,7 +382,8 @@ export const threadHandlers = {
     if (status === "in_progress" && unassigned) return start(threadId, status);
     return change(threadId, (thread) => moveTo(thread, status, Date.now()));
   },
-  setSeen: (threadId) => change(threadId, (thread) => void (thread.seenAt = Date.now())),
+  // The chat shown, marked seen as it's shown, which may be as it's deleted: one gone meanwhile has nothing to mark.
+  setSeen: (threadId) => statedIfThere(threadId, store.update(threadId, (thread) => void (thread.seenAt = Date.now()))),
   setUnseen: (threadIds) =>
     stated(
       Promise.all(

@@ -31,13 +31,6 @@
   flex-direction: column;
   justify-content: center;
   width: 400px;
-  view-transition-name: welcome-copy;
-}
-
-/* From one screen to the next (fade() in Welcome.tsx): at once, no fade. */
-::view-transition-old(welcome-copy),
-::view-transition-new(welcome-copy) {
-  animation: none;
 }
 
 

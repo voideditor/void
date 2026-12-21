@@ -1,6 +1,5 @@
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useState, type ComponentType, type FormEvent, type InputHTMLAttributes, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 import type { CodeKind, SetupState } from "../../shared/types";
 import { api, errorMessage } from "../api";
 import { useErrorPopup } from "../ui/ErrorPopups";
@@ -37,9 +36,9 @@ export function Welcome({ state: first, onDone }: { state: SetupState; onDone: (
   useEffect(() => {
     if (step === "done") void api.finishSetup().finally(onDone);
   }, [step, onDone]);
-  useEffect(() => {
-    if (step !== "done" && step !== shown) fade(() => setShown(step));
-  }, [step, shown]);
+  // From one screen to the next at once, as it's rendered: no transition, which drew the two over each other while it ran
+  // (the user's call, Dec 21: "the previous and current page overlap in a buggy way"). Done, the last one stays.
+  if (step !== "done" && step !== shown) setShown(step);
 
   return (
     <WelcomeFrame className="welcome">
@@ -51,13 +50,6 @@ export function Welcome({ state: first, onDone }: { state: SetupState; onDone: (
       )}
     </WelcomeFrame>
   );
-}
-
-/** The screen before fades out, then the next in (Welcome.css). */
-function fade(change: () => void) {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) change();
-  // Another begun before it's done skips it, the change still made.
-  else document.startViewTransition(() => flushSync(change)).ready.catch(() => {});
 }
 
 function Step({ title, words, children }: { title: ReactNode; words?: string | undefined; children: ReactNode }) {
@@ -101,7 +93,7 @@ const FORMS = {
   "sign up": { verb: "Sign up", submit: "Create account", password: "new-password", other: "log in", ask: "Already have an account? ", instead: "Log in" },
 } as const;
 
-/** The account step's fields, where it is, and what it does: each change of screen fades; what's sent waits while one's going. */
+/** The account step's fields, where it is, and what it does: each change of screen at once; what's sent waits while one's going. */
 function useAccount(suggestedEmail: string | null, onSignedIn: (state: SetupState) => void) {
   // It opens on signing up; Log in, under the form.
   const [view, setView] = useState<AccountView>("sign up");
@@ -114,12 +106,11 @@ function useAccount(suggestedEmail: string | null, onSignedIn: (state: SetupStat
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   useErrorPopup(error, FAILED[view]);
-  const go = (next: AccountView) =>
-    fade(() => {
-      setError(null);
-      if (next === "sign up" || next === "log in") setForm(next);
-      setView(next);
-    });
+  const go = (next: AccountView) => {
+    setError(null);
+    if (next === "sign up" || next === "log in") setForm(next);
+    setView(next);
+  };
   const run = (work: () => Promise<void>) => {
     if (busy) return;
     setBusy(true);
@@ -143,11 +134,10 @@ function useAccount(suggestedEmail: string | null, onSignedIn: (state: SetupStat
     go("google");
     api.signInWithGoogle().then(
       (state) => (state ? onSignedIn(state) : go(from)),
-      (err: unknown) =>
-        fade(() => {
-          setView(from);
-          setError(errorMessage(err));
-        }),
+      (err: unknown) => {
+        setView(from);
+        setError(errorMessage(err));
+      },
     );
   };
   return { view, form, email, setEmail, address: email.trim(), password, setPassword, code, setCode, codeKind, busy, go, run, submit, askForCode, google, onSignedIn };

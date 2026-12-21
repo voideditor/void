@@ -151,6 +151,13 @@ const pastConnections = async (page) => {
     );
     await shot(app, "welcome");
     await button(page, "Log in").click();
+    // From one screen to the next at once: its words in as it's clicked, and no transition drawing the two over each other
+    // (the user's call, Dec 21: "the previous and current page overlap in a buggy way").
+    const atOnce = await page.evaluate(() => ({
+      words: document.querySelector(".welcome-copy > p:not([class])")?.innerText ?? null,
+      transitions: document.getAnimations().filter((a) => String(a.effect?.pseudoElement ?? "").startsWith("::view-transition")).length,
+    }));
+    check(atOnce.words === LOG_IN && atOnce.transitions === 0, "Log in, under the form: the next screen at once, never drawn over the one before", atOnce);
     await worded(page, LOG_IN);
     const look = await page.evaluate(() => {
       const art = document.querySelector(".welcome-art");

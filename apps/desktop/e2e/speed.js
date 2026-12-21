@@ -26,6 +26,8 @@
 // the chats' files read as it's asked: there's no index), a word one chat has (every file read) and one most have, at 400ms and
 // 800ms; and one found, picked, its chat of 500 messages at that message, at a chat shown the first time's.
 // In separate clients, time Play through the command's visible output, then a teammate's messages while fresh reads are held.
+// It runs in CI, never on a computer of ours: .github/workflows/speed.yml, on a Mac with nothing else running, on every pull
+// request, each push to main that changes the app, and by hand (gh workflow run speed.yml --ref <branch>).
 // Usage: node e2e/speed.js [--teammates | --terminal]  (either flag runs just those checks, no local repositories)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");

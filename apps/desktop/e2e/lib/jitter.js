@@ -9,6 +9,8 @@
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
 // board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
 // that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
+// Settings' sections are three groups, so none runs too long: the controls they share (the sections' list, Back), each goes
+// over in its first section.
 // Settings › Team is signed in (to the checks' stand-in for Void's cloud, fakes/cloud.js), so its teams are there to go over.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -130,6 +132,8 @@ async function sweep(part, names, only = []) {
     await sleep(500);
   };
   const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
+  // Their groups, about as long as each other (Toggles' the longest), by a section's id: one in none is the rest's.
+  const SECTION_GROUPS = { account: "Settings: Account and Team", share: "Settings: Account and Team", configurations: "Settings: Toggles" };
 
   // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
   const newAgent = {
@@ -165,10 +169,10 @@ async function sweep(part, names, only = []) {
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
-    // Settings, each section.
-    // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
+    // Settings, each section, in its group (SECTION_GROUPS). A theme picked: the system recolors the window a frame or two
+    // after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !document.querySelector(".page.project-settings") && !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !document.querySelector(".page.project-settings") && !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: SECTION_GROUPS[id] ?? "Settings: the rest", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.

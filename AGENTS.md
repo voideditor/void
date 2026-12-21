@@ -19,18 +19,24 @@ disable buttons and change labels only after the user selects a path. Cancel mus
 
 ## Checks
 
-- Build with `pnpm --filter @void/desktop build`, then run a test with `node apps/desktop/e2e/<test>.js`. The tests
-  drive the built app, hidden, with `--mock-ai` and scratch data: they never call a real model.
-- `node apps/desktop/e2e/run.js [test ...]` runs them (all, unnamed) as many at once as there are cores, the longest first;
-  a test with parts (a sweep's groups of screens, flicker.js's passes: `--parts` lists them) has each run apart, at once. Each in a
-  scratch folder of its own (`e2e/lib/scratch.js`): tests, and checkouts, never share one. A test waits on what it's
-  checking, never a fixed sleep where a condition will do.
-- speed.js (how fast the app answers, against the clock) isn't in a full run: CI runs it on a Mac of its own
-  (`.github/workflows/speed.yml`), on each push to main that changes the app. Named (`run.js speed`), it runs alone.
-- After a UI change, run the jitter sweep of the part it's in through run.js, its groups of screens at once (`node
-  apps/desktop/e2e/run.js jitter-boards`, `-chat`, `-side`, `-settings`; `jitter-boards›the boards` for a group, or
-  `node apps/desktop/e2e/jitter-boards.js board` for one screen): every control there clicked, its menus picked from, typed
-  in, each frame checked for a flash or a jump. A control it can't undo is named in its `DENY` (`e2e/lib/jitter.js`).
-- Lint with `pnpm --filter @void/desktop lint` (oxlint, type-aware: `apps/desktop/.oxlintrc.json`). No errors; its size
-  and complexity warnings are limits to stay under.
+- Build and lint locally: `pnpm --filter @void/desktop build`, `pnpm --filter @void/desktop lint` (oxlint, type-aware:
+  `apps/desktop/.oxlintrc.json`). No errors; its size and complexity warnings are limits to stay under.
+- Never run an e2e or speed test locally: they run in GitHub Actions. The e2e tests (`apps/desktop/e2e/`) drive the built
+  app, hidden, with `--mock-ai` and scratch data: they never call a real model. Every pull request runs them all
+  (`.github/workflows/e2e.yml`), split across Macs by `e2e/run.js --shard`; `e2e-result` passes only if they all do.
+- To run some on a pushed branch: `gh workflow run e2e.yml --ref <branch> -f checks="tasks jitter-boards›the boards"` (a
+  part as test›part). `node apps/desktop/e2e/run.js <test ...> --list` lists what that runs and how long it takes,
+  launching nothing.
+- Read failures with `gh pr checks <pr>` and `gh run view <run> --log-failed`; a failed share's logs and screenshots are
+  its artifact (`gh run download <run>`).
+- speed.js (how fast the app answers, against the clock) isn't in that run: `.github/workflows/speed.yml` runs it on a Mac
+  of its own, on every pull request and each push to main that changes the app; by hand, `gh workflow run speed.yml --ref
+  <branch>`.
+- After a UI change, run the jitter sweep of the part it's in (`-f checks=jitter-boards`, `jitter-chat`, `jitter-side`,
+  `jitter-settings`; `jitter-boards›the boards` for a group of its screens): every control there clicked, its menus picked
+  from, typed in, each frame checked for a flash or a jump. A control it can't undo is named in its `DENY`
+  (`e2e/lib/jitter.js`).
+- A test with parts (a sweep's groups of screens, flicker.js's passes: `--parts` lists them) has each run apart, at once.
+  Each in a scratch folder of its own (`e2e/lib/scratch.js`): tests never share one. A test waits on what it's checking,
+  never a fixed sleep where a condition will do.
 - Don't run a formatter: the code is formatted by hand.

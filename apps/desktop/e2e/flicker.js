@@ -943,6 +943,11 @@ function installRecorder() {
     [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
     { bottom: false },
   );
+  // Its few words (under 5): its page opened on its onboarding, a dialog over everything (bot-page.js), which a click off
+  // it only closes; closed (Escape) before going on.
+  await page.locator(".onboard").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".onboard").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();

@@ -27,7 +27,7 @@ test("questions skip individually, preserve replies and focus Something else acr
       };
       for (const questions of batches) results.push(await call("ask_user_options", { questions }));
       say("Please review the launch plan.");
-      await call("ask_user_text", { awaiting: "Review the plan" });
+      results.push(await call("ask_user_text", { awaiting: "Review the plan" }));
     };
     return results;
   }, batches);
@@ -97,12 +97,17 @@ test("questions skip individually, preserve replies and focus Something else acr
   await pick("App");
   await button("Submit").click();
 
+  // The text question: its few words and a line to reply on, no buttons; what's replied there is what its call returns.
   await card.getByText("Waiting for you", { exact: true }).waitFor();
   assert.equal(await card.locator(".asks-title").innerText(), "Review the plan");
-  assert.equal(await card.locator(".asks-foot, textarea").count(), 0);
-  const gap = await card.evaluate((el) => el.getBoundingClientRect().bottom - el.querySelector(".asks-title").getBoundingClientRect().bottom);
-  assert.equal(gap, 6, "the last line has only 5px of padding and the 1px card border below it");
-  const [first, second, third, fourth] = await agent.jsonValue();
+  assert.equal(await card.locator(".asks-foot").count(), 0);
+  const line = card.locator("textarea.reply-field");
+  assert.equal(await line.getAttribute("placeholder"), "Reply");
+  await line.fill("Ship it");
+  await line.press("Enter");
+  await card.waitFor({ state: "detached" });
+  await page.locator('.thread-composer .send[aria-label="Send"]').waitFor();
+  const [first, second, third, fourth, fifth] = await agent.jsonValue();
   assert.deepEqual(first.answers, { [name.question]: custom });
   assert.deepEqual(first.skippedQuestions, [parts.question]);
   assert.deepEqual(second.answers, { [parts.question]: "Website, Docs" });
@@ -110,12 +115,14 @@ test("questions skip individually, preserve replies and focus Something else acr
   assert.equal(third.skipped, true);
   assert.deepEqual(fourth.answers, { [name.question]: "North", [parts.question]: "App" });
   assert.deepEqual(fourth.skippedQuestions, [when.question]);
+  assert.deepEqual(fifth, { answer: "Ship it" });
   const bubbles = transcript.locator(".reply > .message-row .message-text");
   assert.deepEqual(await bubbles.allInnerTexts(), [
     `${name.question}\n${custom}`,
     `${parts.question}\nWebsite, Docs`,
     `${name.question}\nNorth`,
     `${parts.question}\nApp`,
+    "Review the plan\nShip it",
   ]);
   assert.deepEqual(errors, []);
 });

@@ -38,7 +38,7 @@ export interface TurnStart {
 }
 
 /** A turn begun in `thread`'s worktree, its files as they were then the checkpoint `from`; none, with neither. */
-export function beginTurn(thread: Thread, from: string | null): TurnStart | null {
+function beginTurn(thread: Thread, from: string | null): TurnStart | null {
   const worktree = thread.worktreePath;
   if (!from || !worktree) return null;
   const others = goingIn.get(worktree) ?? new Set<Overlap>();
@@ -49,8 +49,18 @@ export function beginTurn(thread: Thread, from: string | null): TurnStart | null
   return { worktree, chat: thread.id, from, overlap };
 }
 
+/** `go`, a turn's reply, given the turn begun (beginTurn); its worktree no longer has it going once it's over, however it ends. */
+export async function duringTurn<T>(thread: Thread, from: string | null, go: (turn: TurnStart | null) => Promise<T>): Promise<T> {
+  const turn = beginTurn(thread, from);
+  try {
+    return await go(turn);
+  } finally {
+    leaveTurn(turn);
+  }
+}
+
 /** The turn's ended: no longer going in its worktree. */
-export function leaveTurn(turn: TurnStart | null): void {
+function leaveTurn(turn: TurnStart | null): void {
   const others = turn && goingIn.get(turn.worktree);
   if (!turn || !others) return;
   others.delete(turn.overlap);

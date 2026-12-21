@@ -35,7 +35,7 @@ import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
-import { beginTurn, endTurn, leaveTurn, type TurnStart } from "./turnEdits";
+import { duringTurn, endTurn, type TurnStart } from "./turnEdits";
 import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
@@ -299,7 +299,7 @@ export async function reply(id: string, requested = false): Promise<void> {
     // An empty failed continuation must not lose the partial answer that Retry resumes.
     const last = thread.messages.at(-1);
     if (last?.role === "assistant" && last.id === cut) retry = last.id;
-    entry.draft = new ReplyDraft(app().store, thread);
+    const draft = (entry.draft = new ReplyDraft(app().store, thread));
     entry.take = inputsAfter(thread);
     // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back; its edits count from them).
     const [prepared, from] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
@@ -307,7 +307,7 @@ export async function reply(id: string, requested = false): Promise<void> {
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
-    void run({ ...prepared, start: beginTurn(thread, from) }, entry.draft, retry).finally(() => {
+    void duringTurn(thread, from, (start) => run({ ...prepared, start }, draft, retry)).finally(() => {
       if (isClosing()) return;
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {
@@ -381,6 +381,8 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
     notify,
+    // The user's own, not the app's, a teammate's or another chat's.
+    unread: async () => !!(await store.thread(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
     ...(await promptContext(store, thread, { model: option.id })),
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {
@@ -500,7 +502,6 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     failed.set(thread.id, retry);
     send({ type: "error", errorText: messageOf(err) });
   } finally {
-    leaveTurn(start);
     plugins?.release();
     await releaseAttachments(ctx).catch((err: unknown) => console.error("Couldn’t remove temporary attachments", err));
     send(null);

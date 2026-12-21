@@ -646,6 +646,23 @@ stop notices and final reports from task and background agents, background comma
 User messages, prose and answers break the group. A single update shows as one tool call. Open each plan or report
 for its steps or full text. A background agent's launch call still opens its chat in the Background tab.
 
+A group's line says what it's doing (the user's call, Dec 20: "just show tool running... and thinking messages"): while a
+call in it works, the latest working, in its own words (Reading ToolCall.tsx), one whose input is all in before one still
+streaming its input; between calls, while its reply is still going and nothing follows the group, Thinking; each with its
+own icon, never a spinner (the tool's, as its row has it: `FileText` for a read; `Lightbulb` for Thinking: "just show the icon
+of the thing"), and never a call's past ("dont show past tense version of the tool in the tool summary"). Ran tools only once the
+batch is done, the reply going on past it (its next message) or ending ("it shouldnt say Ran tools till the batch of tool
+calls is done"). A single call's line is the same while its batch goes on, then its own (Read ToolCall.tsx); one that
+draws its own (a background agent's or command's, a report, a plan) keeps it. Opened, each call's line says what it did.
+While its batch goes on, the line's words change at most once a second (the user's call, Dec 20: "it should only change
+every 1000ms"); what comes sooner waits, and only what's latest then is said. Once it's done, its last change comes at once. Each change crossfades the new words over the old in place over 400ms
+(a name's crossfade, `NameIn`, slower: at 200ms "the transitions happen too fast"), while the line's width glides from the
+old words' to the new ones', so the caret and thumbnails after them slide, never jump (`WordsIn`, `ui/WordsIn.tsx`); a new
+icon crossfades over the old in place with them (`LineIcon`). The old words are only drawn, never read out or copied. A
+single call's line that becomes its group's (a second call joins) keeps its words, icon and fade. Reduced motion and a
+chat out of sight change the words at once, still
+at most once a second. Checks watch it frame by frame (`e2e/tool-line.js`).
+
 Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
 adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
 and position. The same rule applies to `+N`. Keyboard focus underlines the label.
@@ -702,7 +719,10 @@ report. In Spec it keeps its item’s status mark.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
 Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
-“Message permission” sit opposite Cancel and Send. Only Send confirms. Folding the text leaves both buttons visible.
+“Message permission” come first, then Approve and Reject on the line under them, at the row's left as every ask's buttons
+are, the main one first (the user's calls, Dec 20: "put the buttons as Approve or Reject and put them on left side not right,
+like everything else", then "put Approve and reject below message permission"). Only Approve sends. Folding the text leaves
+both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
 Allow skips this step. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
 need no approval, including on another computer. Only a source shared with the same team can supply a link.
@@ -834,7 +854,7 @@ its own is picked, then all of them are its own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (Reply, Steer while a reply goes, Add to spec) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -1057,15 +1077,22 @@ Skip affects only the current question. Its tab shows a minus until the user sel
 sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
 (when available for a plugin) and Deny. No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
-once, and the next one waiting shows. What a chat-mode reply ended waiting
-for (ask_user_text) is about "Waiting for you", with 8px above the label and 5px under its last line. The input box answers it, and its
-next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
+once, and the next one waiting shows. What a chat-mode reply waits for the user to say in their own words (ask_user_text) is
+about "Waiting for you": its few words, then a line to reply on (`ReplyField`, as a spec's text ask has), whose reply is the
+answer, which its call returns, the reply going on with it (the user's call, Dec 20: "change the tool that waits for a user's
+reply to have a reply box so theres a distinction between replying to that tool and replying in the main chat (and skipping
+the tool)"). The input box doesn't answer it: what's sent there is a steer, which skips it, as it does a choice question, its
+agent told it was skipped and that their message comes next. An earlier version's, which ended its reply, has no line (8px
+above its label, 5px under its last line): the input box answers it. In Chat, choice and text questions appear together at the end of the conversation and scroll
 with it. This includes questions from a spec and from background agents. Tool approvals and secrets
 scroll in a separate card after questions and before the plan. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 In Chat, each submitted answer stays in a user bubble with the question above it, outside groups of tools.
-The bubble lets the user copy the answer. A text prompt appears once on the waiting card, then above the user's reply.
-Sending a regular message skips any choice questions waiting in that chat once the message is saved or queued.
+The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
+version's, above the user's next message; never above a steer, sent before its reply ended asking). One asked while the
+user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without seeing it and
+that their words come next, to answer, then ask again if it still needs to.
+Sending a regular message skips any choice or text questions waiting in that chat once the message is saved or queued.
 Skipping the whole batch completes the call and leaves no question in the conversation. In Spec mode, answers stay under
 their questions among the item's followups. Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -2050,7 +2077,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In any chat, including one without a folder, `read_attachment` reads the selected file by ID in chunks of UTF-8
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
-- **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, pressing Enter immediately clears the input and
+- **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
+  Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
+  Reply"). In Chat view, pressing Enter immediately clears the input and
   shows an ordinary message below questions, requests and the plan. The thinking cube and running counts
   follow the latest message immediately, even while it waits for delivery. Interruptions scroll with the
   conversation and use the usual spacing, with no queue animation.

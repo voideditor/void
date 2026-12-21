@@ -55,7 +55,7 @@
   overflow-y: auto;
 }
 
-/* Chat uses the composer for its answer. Keep the last line close to the bottom of this short card. */
+/* An earlier version's chat text question, answered in the input box (no line of its own): its last line close to this short card's bottom. */
 .asks-body:only-child:has(> .asks-about + .asks-title:last-child) {
   padding-block: 8px 5px;
 }

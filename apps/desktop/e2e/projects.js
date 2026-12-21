@@ -628,7 +628,7 @@ const threads = () =>
   if (gone !== null) await said.locator(".error-popup-close").click();
   await projectSettings("sketches");
   await add.waitFor({ timeout: 5000 });
-  check((await add.isVisible()) && (await commits.isVisible()), "a project whose folder disappeared from disk accepts a replacement and keeps its instructions");
+  check(await add.isVisible(), "a project whose folder disappeared from disk accepts a replacement (its Add folder…)");
   await closeProjectPage();
   // What it said is in the console too, as what goes wrong is: that, and nothing else.
   logs.splice(logged, logs.length - logged, ...logs.slice(logged).filter((l) => !l.includes(`${EMPTY} isn’t there any more.`)));

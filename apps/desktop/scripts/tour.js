@@ -734,6 +734,21 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
+  // input box under it steers, which skips it.
+  if (!ONLY.length || ONLY.includes("chat-text-ask")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await page.fill(".thread-composer textarea", '/tool ask_user_text {"awaiting":"Review the plan"}');
+    await page.press(".thread-composer textarea", "Enter");
+    const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    await textAsk.locator(".reply-field").waitFor();
+    await shot("chat-text-ask");
+    await textAsk.locator(".reply-field").fill("Looks right");
+    await textAsk.locator(".reply-field").press("Enter");
+    await until(async () => !(await replying(CHAT)), 30000);
+  }
+
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();

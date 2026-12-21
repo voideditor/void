@@ -430,22 +430,24 @@ const saved = (t) => JSON.parse(threadFile(t));
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 
-  // ---- ask_user_text: the reply ends, and a notification says what the chat waits for
+  // ---- ask_user_text: the reply waits on it, a line to reply on in its card, and a notification says what the chat waits for
+  const replying = (t) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), t.id);
+  /** The text question `what` waiting at the chat's end, its card drawn. */
+  const waitingOn = (what) => asks.locator(".asks-title", { hasText: what }).waitFor({ timeout: 10000 });
   await clearNotes();
   await send('/tool ask_user_text {"awaiting":"Review the plan"}');
-  await replyDone(A);
-  const last = saved(A).messages.at(-1);
-  check(last.parts.some((p) => p.type === "tool-ask_user_text") && !last.parts.some((p) => p.type === "text"), "the reply ends with it: nothing comes after", last.parts.map((p) => p.type));
+  await waitingOn("Review the plan");
+  check((await replying(A)) && !saved(A).messages.at(-1).parts?.some((p) => p.type === "tool-ask_user_text"), "the reply waits on it: still going, nothing of it saved yet");
   check(!(await transcript.locator(".tool-call-title", { hasText: "Waiting for you: Review the plan" }).count()), "only the card shows the text prompt");
-  const waiting = await asks.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent, field: el.querySelector(".reply-field, input") !== null }));
-  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: false }) && await asks.evaluate((el) => !el.nextElementSibling), "the chat ends with Waiting for you and the question, answered in the input box", waiting);
-  check((await transcript.locator(".reply-pending").count()) === 0, "a text question that ended the turn has no live activity");
+  const waiting = await asks.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent, field: el.querySelector(".reply-field")?.getAttribute("placeholder") ?? null }));
+  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: "Reply" }) && await asks.evaluate((el) => !el.nextElementSibling), "the chat ends with Waiting for you, the question, and a line to reply on", waiting);
+  check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");
   const review = await notified();
   check(review === "Review the plan · Plan the API", "and so does a notification", review);
 
   await open("Fix the tests");
   await send('/tool ask_user_text {"awaiting":"Pick a test runner"}');
-  await replyDone(B);
+  await waitingOn("Pick a test runner");
   const runner = await notified();
   check(runner === "Pick a test runner · Fix the tests", "another of the task's chats waiting: a notification for it, with its chat", runner);
   // The project's row opens its Kanban: their task under Needs you, one why on its row for both, its first chat's that waits.
@@ -460,10 +462,16 @@ const saved = (t) => JSON.parse(threadFile(t));
     await shownTab(),
   );
 
-  await send("Looks good");
-  check(await until(async () => (await asks.count()) === 0, 5000), "a message sent, it's not waiting any more: the sequence is gone");
-  check((await transcript.locator(".user-message .message-text").last().innerText()) === "Review the plan\nLooks good", "the prompt stays above the user's reply");
+  // Answered on its line: its call returns the answer, the reply goes on with it, and it shows under the question.
+  await waitingOn("Review the plan");
+  await asks.locator(".reply-field").fill("Looks good");
+  await asks.locator(".reply-field").press("Enter");
+  check(await until(async () => (await asks.count()) === 0, 5000), "answered, it's not waiting any more: the sequence is gone");
   await replyDone(A);
+  const replied = saved(A).messages.at(-1);
+  const call = replied.parts?.find((p) => p.type === "tool-ask_user_text");
+  check(call?.output?.answer === "Looks good" && replied.text.includes("Looks good"), "its call returns the answer, and the reply goes on with it", { output: call?.output, text: replied.text.slice(0, 120) });
+  check((await transcript.locator(".message-text", { hasText: "Looks good" }).first().innerText()) === "Review the plan\nLooks good", "the prompt stays above the answer");
   const left = await onKanban("Plan the API");
   check(left.group === "needs_you", "replying to one of them, the task still waits on the other: Needs you", left);
   // The task's row on the Kanban is its own chat, always: not the one of its chats that waits.
@@ -489,6 +497,27 @@ const saved = (t) => JSON.parse(threadFile(t));
     "more than 4 words is sent back to the agent, and nothing waits",
     { reply: saved(C).messages.at(-1).text, notes, other },
   );
+
+  // Written in the input box instead: a steer, which skips it (its agent told so), titled with nothing, and the reply goes on to it.
+  await open("Other work");
+  await send('/tool ask_user_text {"awaiting":"Name the API"}');
+  await waitingOn("Name the API");
+  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === "Steer", "while it waits, the input box steers");
+  const had = saved(C).messages.length;
+  await page.fill(".thread-composer textarea", "Not now, fix the tests first");
+  await page.press(".thread-composer textarea", "Enter");
+  check(await until(async () => (await asks.count()) === 0, 5000), "a message in the input box skips it: the card's gone");
+  await until(async () => saved(C).messages.length >= had + 2 && saved(C).messages.at(-1).role === "assistant" && !(await replying(C)), 15000);
+  const turnAfter = saved(C).messages.slice(had);
+  const skippedAsk = turnAfter.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
+  const sent = turnAfter.find((m) => m.role === "user");
+  check(
+    skippedAsk?.output?.skipped === true && /wrote to you in the chat instead/.test(skippedAsk.output.note ?? "") && sent?.steered && sent.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
+    "its call returns skipped, its agent told their message comes next, which it goes on to",
+    { output: skippedAsk?.output, kinds: turnAfter.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
+  );
+  const steerText = await transcript.locator(".message-text", { hasText: "Not now, fix the tests first" }).first().innerText();
+  check(steerText === "Not now, fix the tests first" && !(await transcript.getByText("Name the API", { exact: true }).count()), "the steer has no question over it, and nothing of the question stays", steerText);
 
   // ⌘W on the agent's tab is its ×: it asks first, closing nothing till that's answered (Escape: nothing closed, the chat still
   // waiting). Real key presses reach the app's shortcuts (before-input-event); Playwright's don't, so it's pressed the way

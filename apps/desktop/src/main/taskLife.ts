@@ -1,19 +1,33 @@
 import { isAside, type Thread, type Worktree } from "../shared/types";
 import { exec } from "./children";
 import { store } from "./data";
-import { git } from "./git";
+import { git, renameBranch } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
+import { branchName } from "./messages";
 import { liveProject, shownWorktrees } from "./state";
 import { defaultBranchOf, worktreeChanged } from "./status";
 
 /**
- * A task's life once it's started: when its agents last finished (its row's blue dot, till it's seen); written to, nowhere
- * else on its board (where its Status put it, the user's alone: the user's call, Dec 18, running agents "shouldnt
- * automatically bring them anywhere"); and written to again once its pull request merged, going on on a new branch off the
- * default branch's newest, so its next pull request has only what's new (its earlier branches kept, Worktree.past, for its earlier pull
- * requests). GitHub takes no more commits on a merged pull request, and a squash-merged branch would bring its old
- * changes into the next one.
+ * A task's life once it's started: its branch named after it once the model's named it; when its agents last finished (its
+ * row's blue dot, till it's seen); written to, nowhere else on its board (where its Status put it, the user's alone: the
+ * user's call, Dec 18, running agents "shouldnt automatically bring them anywhere"); and written to again once its pull
+ * request merged, going on on a new branch off the default branch's newest, so its next pull request has only what's new
+ * (its earlier branches kept, Worktree.past, for its earlier pull requests). GitHub takes no more commits on a merged pull
+ * request, and a squash-merged branch would bring its old changes into the next one.
  */
+
+/**
+ * A new task's worktree, made at once on a branch named after its first line (threads.ts newWorktree): that branch named after
+ * the model's name for the task, `name`, as soon as the task has it, and its chats there with it (the page told by the caller,
+ * with the task's name, once). Left as it was if it's switched or pushed meanwhile (git.ts renameBranch). Its commits and
+ * files are as they were: nothing of it to read again.
+ */
+export async function nameBranch(worktree: Worktree, name: string): Promise<void> {
+  const named = await renameBranch(worktree, branchName(name));
+  if (!named) return;
+  const chats = (await store.threads()).filter((t) => t.worktreePath === worktree.path && t.worktreeLabel === worktree.label);
+  for (const chat of chats) await store.update(chat.id, (t) => void (t.worktreeLabel = named.label)).catch(() => {});
+}
 
 /** An agent's reply ended. */
 export function finished(threadId: string): Promise<void> {

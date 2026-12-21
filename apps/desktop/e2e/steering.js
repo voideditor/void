@@ -168,7 +168,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await log.getByText("Checking checkout").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
-  await log.locator(".tool-call .tool-call-head", { hasText: "cart.ts" }).locator(".spin").waitFor();
+  await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).locator(".lucide-file-text").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays visible during a tool call");
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
   // The old plan and Helper's report stay together before the interruptions. After them, another run
@@ -196,11 +196,13 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
   await emit({ type: "tool-start", id: "read2", server: null, name: "read_file", input: { path: "totals.ts" } });
-  await toggle.getByText("Running tools").waitFor();
+  await toggle.getByText("Reading totals.ts").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
-  await toggle.getByText("Ran tools").waitFor();
+  // The reply's last run, still going, says Thinking between calls; once the reply goes on, Ran tools.
+  await toggle.getByText("Thinking").waitFor();
   await emit({ type: "text", delta: "Checking fees" });
+  await toggle.getByText("Ran tools").waitFor();
   await plan(4);
   await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
   assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible());
@@ -220,7 +222,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   }
   const fees = log.locator(".tool-group").nth(2);
   const rows = fees.locator(".tool-call-title:visible");
-  await fees.getByText("Ran tools").click();
+  await fees.getByText("Thinking").click();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
   await log.locator(".chat-plan").waitFor({ state: "detached" });

@@ -4,7 +4,7 @@ import { Archive } from "lucide-react";
 import { Fragment, memo, startTransition, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { callText, userCall, weave } from "../shared/spec";
 import { discardedText } from "../shared/compacting";
-import { logOf, questionResult, savedLog, specOf, textPrompt, toldText, waitingFor } from "../shared/specState";
+import { chatAsk, logOf, questionResult, savedLog, specOf, textPrompt, toldText, unasked, waitingFor } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
@@ -151,7 +151,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={spec ? "Add to spec" : "Reply"}
+                placeholder={boxWord(spec, replying)}
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
                 onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
                 onResume={resume}
@@ -165,6 +165,12 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
       </EditingContext.Provider>
     </WorkLinks.Provider>
   );
+}
+
+/** What its input box says it sends: an item, in a spec; else, while a reply goes, a steer (Steering a reply); else a reply. */
+function boxWord(spec: boolean, replying: boolean): string {
+  if (spec) return "Add to spec";
+  return replying ? "Steer" : "Reply";
 }
 
 /** Its input box; archived (restoreOf), a bar in its place: its icon, Archived, and Restore (or Reopen). */
@@ -204,7 +210,8 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
     const actions: Ask[] = [];
     for (const request of requests) {
       const ask = requestAsk(request, calls.get(request.id), onAnswer);
-      if (ask.kind === "questions") questions.push(ask);
+      // Choice and text questions together (docs/design.md, Asks); approvals, secrets and messages to send after them.
+      if (ask.kind === "questions" || ask.kind === "text") questions.push(ask);
       else actions.push(ask);
     }
     questions.push(...waitingAsk(log, replying, items));
@@ -349,18 +356,21 @@ export function MessageList({ messages, incoming, edits, saved, children, planId
 function steered(m: UIMessage, incoming?: ReadonlyMap<string, UIMessage>): UIMessage[] {
   if (m.role !== "assistant" || !m.parts.some((part) => part.type === "steering-message" || discardedText(part))) return [m];
   const arrived = m.parts.flatMap<UIMessage>((part) => part.type === "steering-message"
-    ? [incoming?.get(part.id) ?? { id: part.id, role: "user", parts: part.parts }]
+    ? [incoming?.get(part.id) ?? { id: part.id, role: "user", parts: part.parts, metadata: { steered: true } }]
     : []);
   return weave(arrived, m.parts).map((piece, i) => "user" in piece
     ? piece.user
     : { ...m, id: i === 0 ? m.id : `${m.id}-${i}`, parts: piece.parts });
 }
 
-/** A task's title on its first message, or what the agent was waiting for above the user's reply. */
+/**
+ * A task's title on its first message, or what the agent was waiting for above the user's reply. A steer was sent while the
+ * reply went, before it ended waiting on them: it answers nothing the reply asked, however close behind it it went in.
+ */
 function messageTitle(message: UIMessage, previous?: UIMessage): string | null {
   if (isRecord(message.metadata)) {
     if (typeof message.metadata.title === "string") return message.metadata.title;
-    if (message.metadata.inboxId) return null;
+    if (message.metadata.inboxId || message.metadata.steered) return null;
   }
   return previous ? waitingFor([previous])?.what ?? null : null;
 }
@@ -395,6 +405,19 @@ function sentMessage(name: string, part: Part) {
   return null;
 }
 
+/**
+ * A question's answers, each in a bubble under its question (a chat's text question's, under its few words); one skipped, or a
+ * chat's text question still waiting (on its card), nothing; else a line among the calls around it.
+ */
+function answersShown(part: Part): ReactNode | typeof IN_GROUP {
+  const answers = questionResult(part);
+  if (answers === "skipped" || (!answers && chatAsk(part) && part.state !== "output-error")) return null;
+  if (!answers) return IN_GROUP;
+  return Object.entries(answers).map(([question, answer], n) =>
+    typeof answer === "string" && <UserBubble key={`${part.toolCallId}-${n}`} title={question} text={answer} />,
+  );
+}
+
 /** Text, messages, answers and visuals stand on their own. Plans and reports join the calls around them. */
 function partShown(part: UIMessage["parts"][number], i: number, onRun: ItemProps["onRun"]): ReactNode | typeof IN_GROUP {
   if (!isToolUIPart(part)) {
@@ -405,13 +428,10 @@ function partShown(part: UIMessage["parts"][number], i: number, onRun: ItemProps
   if (sent) return sent;
   const told = toldText(part);
   if (told) return <Markdown key={`told-${i}`} text={told} onRun={onRun} />;
-  // A text prompt appears on the waiting card, then above the reply in its bubble.
-  if (!showsToolCall(part) || textPrompt(part)) return null;
-  const answers = questionResult(part);
-  if (answers === "skipped") return null;
-  if (answers) return Object.entries(answers).map(([question, answer], n) =>
-    typeof answer === "string" && <UserBubble key={`${part.toolCallId}-${n}`} title={question} text={answer} />,
-  );
+  // A text prompt above the reply to it (an earlier version's), or never put to the user: no line of its own.
+  if (!showsToolCall(part) || textPrompt(part) || unasked(part)) return null;
+  const answered = answersShown(part);
+  if (answered !== IN_GROUP) return answered;
   if (name === "show_widget") {
     const { html } = inputOf(part);
     if (typeof html === "string" && !["input-streaming", "output-error"].includes(part.state)) return <Widget key={part.toolCallId} html={html} />;
@@ -427,7 +447,8 @@ const MessageItem = memo(function MessageItem({ message: m, previous, spec = fal
     // Key the group before hiding the active plan so it stays open when a leading plan rejoins it.
     const first = calls.at(0);
     const visible = planId === null ? calls : calls.filter((part) => part.toolCallId !== planId);
-    if (first && visible.length) shown.push(<ToolGroup key={first.toolCallId} calls={visible} opened={openCalls} />);
+    // The reply's last run, while it's going, is live: between its calls, its line still names the last (ToolGroup).
+    if (first && visible.length) shown.push(<ToolGroup key={first.toolCallId} calls={visible} opened={openCalls} live={going && !node} />);
     calls = [];
     if (node) shown.push(node);
   };

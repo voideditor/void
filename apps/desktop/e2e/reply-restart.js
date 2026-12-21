@@ -341,7 +341,12 @@ test("Resume after the step limit continues the same reply with a pause icon, an
   const composer = page.locator(".thread-composer textarea");
   await composer.fill('/tool ask_user_text {"awaiting":"Tax rate","message":"What tax rate should I use?"}');
   await composer.press("Enter");
-  await page.locator(".messages .asks").waitFor();
+  // The reply waits on its answer, given on its card's line: no Resume meanwhile, nor once it's gone on with it.
+  const line = page.locator(".messages .asks .reply-field");
+  await line.waitFor();
+  assert.equal(await resume.count(), 0);
+  await line.fill("8%");
+  await line.press("Enter");
   await send.waitFor();
   assert.equal(await resume.count(), 0);
   assert.deepEqual(errors, []);

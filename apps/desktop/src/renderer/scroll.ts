@@ -23,6 +23,19 @@ export function keepHeights(box: HTMLElement) {
   }
 }
 
+/** Each chat's scrolling box's way to stop keeping it at its bottom (useChatScroll's: the library's stopScroll). */
+const stops = new WeakMap<HTMLElement, () => void>();
+
+/** How the chat scrolled in `scroll` stops being kept at its bottom (useChatScroll). */
+export function stopsWith(scroll: HTMLElement, stop: () => void): void {
+  stops.set(scroll, stop);
+}
+
+/** The chat scrolled in `scroll` no longer kept at its bottom, as when the user scrolls up: a message gone to in it stays in view. */
+export function stopFollowing(scroll: HTMLElement | null): void {
+  if (scroll) stops.get(scroll)?.();
+}
+
 /** Where the app last scrolled each box itself (scrollQuietly), down from its top. */
 const quietTop = new WeakMap<HTMLElement, number>();
 

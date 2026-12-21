@@ -14,6 +14,14 @@ export function useOwnEscape(field: RefObject<HTMLElement | null>) {
   }, [field]);
 }
 
+const naming = new WeakSet<Element>();
+
+/**
+ * A name being typed in place keeps the focus: a chat shown meanwhile doesn't take it for its input box (a session's row
+ * double-clicked opens its chat with the first click, and a chat not open before shows once it's read, as its name's typed).
+ */
+export const typingName = () => !!document.activeElement && naming.has(document.activeElement);
+
 /** A name typed in place: Enter or clicking away saves, Escape cancels. `onDone`: null when cancelled, emptied or unchanged. */
 export function NameInput({ value, className, label, placeholder, style, onDone }: { value: string; className: string; label: string; placeholder?: string; style?: CSSProperties; onDone: (next: string | null) => void }) {
   const input = useRef<HTMLInputElement>(null);
@@ -26,8 +34,15 @@ export function NameInput({ value, className, label, placeholder, style, onDone 
     onDone(next && next !== value ? next : null);
   };
   // A frame later: from a menu, the closing menu still traps the focus, would pull it back, and that blur would end it at once.
+  // Its words from their start, where its name's were: focusing scrolls a long name on to its end (the caret, all of it picked).
   useEffect(() => {
-    const frame = requestAnimationFrame(() => input.current?.focus());
+    const frame = requestAnimationFrame(() => {
+      const field = input.current;
+      if (!field) return;
+      naming.add(field);
+      field.focus();
+      field.scrollLeft = 0;
+    });
     return () => cancelAnimationFrame(frame);
   }, []);
   return (

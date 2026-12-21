@@ -3,9 +3,15 @@
 // in, their opacities adding up to one, nothing around it moving or changing size; its row in the sidebar (no board beside a
 // chat: tasks are the sidebar's and the board page's) has the new name. Renamed in its sidebar row, the row's as typed and the
 // title swaps. Another task's page shows its own name at once; a board shown again after a rename, the new name at once; with
-// less motion asked for, a new name's there at once. Every frame and every change to the page seen (lib/swap.js).
+// less motion asked for, a new name's there at once. A long name double-clicked in its row, its chat not open: typed in place
+// where it showed, from its start, its chat opening not taking the focus. Every frame and every change to the page seen
+// (lib/swap.js). Its worktree, made at once on a branch named after its first line: that branch named after the model's name
+// as soon as it's named, its folder where it was.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/names.js
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
 const { seed, launch } = require("./lib/world");
 const { watch, describe } = require("./lib/frames");
 const { watchSwaps, stopSwaps, swapProblems } = require("./lib/swap");
@@ -19,6 +25,8 @@ function check(ok, what, got) {
 // Its first line long, so a row cuts it short.
 const FIRST = "Make the footer's links tidy, grouped by what they're for, the legal ones last";
 const NAMED = "Tidy the footer links";
+// A session not opened yet, named longer than its row.
+const LONG = "Add the checkout flow, with a receipt page after it and the totals rounded to cents";
 /** The shown task's row in the sidebar (its project opened out), and one of its project's by name. */
 const ROW = ".project-tasks .row.selected";
 const sideRow = (page, title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
@@ -76,6 +84,28 @@ async function run(page) {
   await rowNamed(NAMED);
   check(true, "and its row in the sidebar, the one picked out, has the model's name");
 
+  // ---- its worktree, made at once on a branch named after its first line: the branch named after the model's name, as git and
+  // its chat have it, the first gone; its folder where it was
+  const place = await page
+    .waitForFunction(
+      (title) =>
+        window.api.getState().then((s) => {
+          const task = s.threads.find((t) => t.title === title);
+          const worktree = s.projects.flatMap((p) => p.worktrees).find((w) => w.path === task?.worktreePath);
+          return worktree?.branch?.startsWith("tidy-the-footer-links-") && task.worktreeLabel === worktree.branch ? { folder: worktree.path, branch: worktree.branch } : null;
+        }),
+      NAMED,
+      { timeout: 15000 },
+    )
+    .then((found) => found.jsonValue(), () => null);
+  const branches = place && execFileSync("git", ["-C", place.folder, "branch", "--list", "--format=%(refname:short)"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const on = place && execFileSync("git", ["-C", place.folder, "branch", "--show-current"], { encoding: "utf8" }).trim();
+  check(
+    !!place && on === place.branch && /^make-the-footer-s-links-[0-9a-f]{4}$/.test(path.basename(place.folder)) && !branches.some((b) => b.startsWith("make-the-footer-s-links-")),
+    "its worktree, made on a branch named after its first line: the branch named after the model's name, as git and its chat have it, the first gone; its folder where it was",
+    { place, on, branches },
+  );
+
   // ---- renamed in its sidebar row: the row as typed, at once; its page's title swaps. Its reply over first (its row's dot still), so
   // nothing else changes meanwhile.
   await page.waitForFunction(() => window.api.getState().then((s) => s.replying.length === 0), null, { timeout: 60000 });
@@ -109,10 +139,59 @@ async function run(page) {
   await page.waitForTimeout(400);
   const back = await stopSwaps(page);
   check(back.some((s) => s.row?.rest === "Order the footer links") && !back.some((s) => s.row?.swapping), "its board shown again, after it's renamed elsewhere: its row's new name there at once, nothing swapped", back.map((s) => s.row));
+
+  // ---- a long name double-clicked in its row, its chat not open yet: typed in place where it showed, from its start (all of
+  // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
+  // take the focus from it
+  const long = sideRow(page, LONG);
+  const shown = await long.locator(".label").evaluate((label) => {
+    const words = document.createRange();
+    words.selectNodeContents(label);
+    return words.getClientRects()[0].left;
+  });
+  // Each frame its name's typed in: whether it has the focus, how far it's scrolled, all of it picked, where its words start.
+  await page.evaluate(() => {
+    window.__naming = [];
+    const frame = () => {
+      const field = document.querySelector(".project-tasks .row-input");
+      if (field) {
+        const box = field.getBoundingClientRect();
+        const css = getComputedStyle(field);
+        const left = box.left + parseFloat(css.borderLeftWidth) + parseFloat(css.paddingLeft) - field.scrollLeft;
+        window.__naming.push({ focused: field === document.activeElement, scrolled: field.scrollLeft, longer: field.scrollWidth > field.clientWidth, picked: field.selectionStart === 0 && field.selectionEnd === field.value.length, left });
+      } else if (window.__naming.length) window.__naming.push({ gone: true });
+      window.__namingFrame = requestAnimationFrame(frame);
+    };
+    frame();
+  });
+  await long.locator(".row-main").dblclick();
+  await named(TITLE.name, LONG);
+  await page.locator(".thread-composer textarea:visible").waitFor();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const frames = await page.evaluate(() => {
+    cancelAnimationFrame(window.__namingFrame);
+    return window.__naming;
+  });
+  const from = frames.findIndex((f) => f.focused);
+  const typing = from < 0 ? [] : frames.slice(from).filter((f) => f.focused);
+  check(
+    typing.length > 0 && typing.every((f) => f.longer && f.picked && f.scrolled === 0 && Math.abs(f.left - shown) < 0.5),
+    "a long name double-clicked in its row: typed in place where it showed, from its start, all of it picked, every frame (never scrolled on to its end)",
+    { shown, frames: frames.slice(Math.max(0, from), from + 4) },
+  );
+  check(
+    from >= 0 && frames.slice(from).every((f) => f.focused),
+    "its chat not open before, opened by the first click: its input box, shown once it's read, doesn't take the focus from the name",
+    { from, frames: frames.slice(Math.max(0, from)).filter((f) => !f.focused).slice(0, 4), count: frames.length },
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() => !document.querySelector(".project-tasks .row-input"));
 }
 
 (async () => {
   const world = seed("names");
+  const checkout = path.join(world.DATA, "threads", `${world.ids.checkout}.json`);
+  fs.writeFileSync(checkout, JSON.stringify({ ...JSON.parse(fs.readFileSync(checkout, "utf8")), title: LONG }));
   const { app, page, errors } = await launch(world);
   try {
     await run(page);

@@ -5,8 +5,7 @@ import path from "node:path";
 import { WIDGET_SCHEME } from "../shared/widget";
 import { firstRun, registerAccount, registerSetup } from "./account";
 import { afterRestart, agentTurnEnded, backgroundLog, stopBackground } from "./agent/agents";
-import { watchMerges } from "./agent/mergeWatch";
-import { report, terminalRan } from "./agent/reports";
+import { terminalRan } from "./agent/reports";
 import { liveReply, onReplyEnded, registerAiIpc, replyingThreads } from "./ai";
 import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytics";
 import { appearance, windowBackground } from "./appearance";
@@ -17,6 +16,7 @@ import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
+import { commitCreditHandlers } from "./commitCredit";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
@@ -46,6 +46,8 @@ import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./te
 import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
+import { turnEditHandlers } from "./turnEdits";
+import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
 import { confirmUpdateOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
@@ -143,7 +145,6 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   // A project reviewer's verdict: the reviews a Main agent asked may all be in.
   onVerdict(() => void lookAtReviewAsks());
   watchAsks();
-  watchMerges(report);
   void sendLeftOver().catch((err: unknown) => console.error("Couldn't send what waited to be steered in:", err));
   onTasksChange(changed);
   // A chat deleted: its checkpoints' refs too (checkpoints.ts), from its worktree's repository, or its project's once that's gone.
@@ -171,7 +172,10 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...projectHandlers,
     ...threadHandlers,
     ...editHandlers,
+    ...turnEditHandlers,
+    ...searchHandlers,
     ...gitHubHandlers,
+    ...commitCreditHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,
     ...prReviewHandlers,
@@ -238,6 +242,8 @@ function createWindow(): BrowserWindow {
     show: false,
     // A click while another app's in front acts at once, rather than only bringing the window forward.
     acceptFirstMouse: true,
+    // The checks' window (hidden) as large as they make it, whatever the screen: a CI Mac's is smaller than the sizes they set.
+    enableLargerThanScreen: hidden,
     backgroundColor: windowBackground(),
     ...(process.platform === "darwin" ? { titleBarStyle: "hiddenInset" as const, trafficLightPosition: { x: 16, y: 14 } } : {}),
     webPreferences: { preload: path.join(__dirname, "..", "preload", "preload.js"), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: !hidden, additionalArguments: dictationWindow.args() },
@@ -336,6 +342,8 @@ if (process.platform !== "darwin" && !hidden) {
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
 
 void app.whenReady().then(async () => {
+  // Let the download run alongside account setup and the first window's load.
+  if (!hidden) void keepUpdated();
   // The NSIS installer registers file associations only.
   if (process.platform === "win32" && app.isPackaged && !hidden) app.setAsDefaultProtocolClient(billingScheme);
   // Run from source, the Dock would show Electron's icon.
@@ -349,13 +357,12 @@ void app.whenReady().then(async () => {
   await ensureNoProject().catch((err: unknown) => console.error("couldn't make No project:", err));
   // Earlier versions' default PR reviewers, still as they made them: gone (a new project starts with none).
   await dropOldDefaults().catch((err: unknown) => console.error("couldn't drop the old default reviewers:", err));
-  serve(await handlers(analytics), (thread) => store.versionOf(thread));
+  serve(await handlers(analytics), store);
   setMenu();
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
-  if (!hidden) void keepUpdated();
 });
 
 // What the app started ends with it (children.ts): its terminals' shells first, waited for (node-pty's last calls must come

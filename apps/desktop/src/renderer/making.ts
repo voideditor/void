@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
 import { chatTitle, givenOf, isAgentTab, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
-import { NO_PROJECT, type AiSettings, type AppState, type ChatMode, type CreateThreadInput, type Thread } from "../shared/types";
+import { listed } from "../shared/threadInfo";
+import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type ChatMode, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
 
 /**
  * The chats being made (a task sent, its worktree being made; an agent or a side chat added): each shown at once, whole, as
@@ -52,6 +53,8 @@ const subscribe = (listener: () => void) => {
 
 /** The chats being made and the worktrees being deleted, drawn again as they change. */
 export const useMaking = (): InFlight => useSyncExternalStore(subscribe, () => current);
+/** The chats being made and the worktrees being deleted, now. */
+export const makingNow = (): InFlight => current;
 
 /** The chats' code (chat.ts), loaded once the window's idle, so a chat made starts its reply in the frame it shows. */
 let chats: typeof Chat | null = null;
@@ -65,14 +68,37 @@ export function startReply(chat: Thread): void {
   else void loadChats().then(reply);
 }
 
-/** The state, with the chats being made that it doesn't have yet, and without the worktrees being deleted (or their chats). */
+/** Each chat being made as it's listed, and its messages: the same objects while it's made, so what shows it doesn't draw again. */
+const madeAs = new WeakMap<Thread, { info: ThreadInfo; messages: ChatMessages }>();
+function madeOf(chat: Thread) {
+  let made = madeAs.get(chat);
+  if (!made) madeAs.set(chat, (made = { info: listed(chat), messages: { version: 0, messages: chat.messages } }));
+  return made;
+}
+
+/**
+ * The state, with the chats being made that it doesn't have yet (their messages too, till the page holds those it's sent:
+ * chatMessages.ts), and without the worktrees being deleted (or their chats). Its account, the one they're made by, as it'll
+ * be (accountOf).
+ */
 export function withMaking(state: AppState, { making, deleting }: InFlight): AppState {
   const missing = making.filter((chat) => !state.threads.some((t) => t.id === chat.id));
-  if (missing.length === 0 && deleting.length === 0) return state;
+  const unsent = making.filter((chat) => !state.messages?.[chat.id]);
+  if (missing.length === 0 && unsent.length === 0 && deleting.length === 0) return state;
   const gone = (path: string | null) => path !== null && deleting.includes(path);
   const projects = deleting.length > 0 ? state.projects.map((p) => ({ ...p, worktrees: p.worktrees.filter((w) => !gone(w.path)) })) : state.projects;
-  return { ...state, projects, threads: [...state.threads, ...missing].filter((t) => !gone(t.worktreePath)) };
+  const messages = unsent.length > 0 ? { ...state.messages, ...Object.fromEntries(unsent.map((chat) => [chat.id, madeOf(chat).messages])) } : state.messages;
+  const accountId = accountOf(state, making);
+  return { ...state, projects, threads: [...state.threads, ...missing.map((chat) => madeOf(chat).info)].filter((t) => !gone(t.worktreePath)), ...(messages && { messages }), ...(accountId && { accountId }) };
 }
+
+/**
+ * The account signed in, as the state will name it once `chats` (being made) are saved: it names it only once a chat with a
+ * maker's saved (main/state.ts), and a chat names its maker, that account, as it's made (chatOrigin). Named now, a chat being
+ * made is its maker's from its first frame (ownsSession), as it'll be: never a teammate's till it's saved, its row in the
+ * sidebar, picked out, coming then.
+ */
+export const accountOf = (state: Pick<AppState, "accountId">, chats: readonly Pick<Thread, "creator">[]): string | undefined => state.accountId ?? chats.find((chat) => chat.creator)?.creator?.id;
 
 /** Who a chat made now is made by, and on which computer, as the main process says (chatOrigin). */
 type Origin = Pick<Thread, "creator" | "deviceId">;
@@ -116,10 +142,10 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
  * Agent N among the task's agents (its branches' too), its origin's, in Chat mode, with the
  * latest settings a task's chats start with (`ai`'s). Shown in the task's worktree till its own branch is made.
  */
-export function agentBeingMade(state: AppState, manager: Thread, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
+export function agentBeingMade(state: AppState, manager: ThreadHead, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = manager;
   const branches = new Set(state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
-  const ofTask = (t: Thread) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
+  const ofTask = (t: ThreadHead) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
   const inTask = state.threads.filter((t) => !t.archivedAt && ofTask(t));
   const teamId = manager.teamId ?? state.cloud.currentTeam;
   const now = Date.now();
@@ -147,7 +173,7 @@ export function agentBeingMade(state: AppState, manager: Thread, id: string, { o
  * the column beside `chat`, in its worktree, with the latest settings a side chat starts with (`ai`'s), Side Chat N among its
  * side chats.
  */
-export function sideChatBeingMade(state: AppState, chat: Thread, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
+export function sideChatBeingMade(state: AppState, chat: ThreadHead, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = chat;
   const others = state.threads.filter((t) => t.sideOf === chat.id && !t.archivedAt);
   const teamId = chat.teamId ?? state.cloud.currentTeam;

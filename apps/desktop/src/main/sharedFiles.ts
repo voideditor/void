@@ -43,7 +43,11 @@ export async function sharedFiles(s: Session, team: string): Promise<string> {
     names.set(folder, taken);
     files.set(`${folder}/${unique(asFileName(title, fallback), taken)}.md`, text);
   };
-  for (const { root, agents } of tasks) add("Sessions", root.title, "Session", transcriptOf(root.title, [root, ...agents]));
+  for (const { root, agents } of tasks) {
+    // Each chat's messages read only now, from its file (store.whole): the list holds none.
+    const chats = (await Promise.all([root, ...agents].map((chat) => store.whole(chat.id, { keep: false })))).filter((chat) => chat !== null);
+    add("Sessions", root.title, "Session", transcriptOf(root.title, chats));
+  }
   const sources = new Set(tasks.map(({ root }) => root.id));
   for (const { project } of await gitHubProjects()) {
     for (const memory of await localMemories(project.id)) {

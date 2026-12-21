@@ -1,12 +1,20 @@
 import type { FileUIPart } from "ai";
 import { useMemo } from "react";
 import { userCall } from "../shared/spec";
-import type { Message, Thread } from "../shared/types";
+import { ownsSession, type AppState, type Message, type Thread } from "../shared/types";
 import { api } from "./api";
 import { useChoose } from "./ConfirmDialog";
 import { openProject } from "./openProjects";
-import { updateState, useStableCallbacks } from "./queries";
+import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
+import { taskRootOf } from "./shell";
 import type { Editing } from "./UserBubble";
+
+/** Sending to a session (including one of its agents) only expands its project if the session is mine. */
+export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
+  const state = queryClient.getQueryData<AppState>(stateKey);
+  const info = state?.threads.find((t) => t.id === chat.id);
+  if (state && info && ownsSession(taskRootOf(state, info), state.accountId)) openProject(chat.projectId);
+}
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */
 function typed(m: Message, spec: boolean): boolean {
@@ -35,7 +43,7 @@ export function useChatEditing(thread: Thread, readOnly: boolean): Editing | nul
         })
       : "also";
     if (rewind === null) return false;
-    openProject(thread.projectId);
+    openChatProject(thread);
     await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }, rewind === "action"));
     return true;
   };

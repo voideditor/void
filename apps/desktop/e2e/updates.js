@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const { EventEmitter } = require("node:events");
 const test = require("node:test");
+const { setImmediate: turn } = require("node:timers/promises");
 const { replies } = require("../dist/main/replies");
 const { AppUpdates } = require("../dist/main/updates");
 
@@ -48,6 +49,30 @@ function fixture(mac = true) {
 
 for (const mac of [true, false]) {
   const os = mac ? "Mac" : "Windows/Linux";
+  test(os + " downloads on launch and reopen without restarting or duplicating work", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+    const { state, updates } = fixture(mac);
+    const app = new EventEmitter();
+    const reopen = mac ? "activate" : "second-instance";
+    updates.start(app);
+    assert.equal(state.checks, 1);
+    app.emit(reopen);
+    await turn();
+    assert.equal(state.checks, 1);
+    assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
+    state.latest = "0.2.45";
+    app.emit(reopen);
+    await turn();
+    assert.deepEqual(updates.found, { version: "0.2.45", downloaded: true });
+    t.mock.timers.tick(3_600_000);
+    await turn();
+    assert.equal(state.checks, 3);
+    assert.deepEqual(state.downloads, ["0.2.44", "0.2.45"]);
+    assert.deepEqual(state.installs, []);
+    assert.deepEqual(state.staged, []);
+    assert.deepEqual(state.dialogs, []);
+  });
+
   test(os + " keeps polling after a download and checks again on click", async () => {
     const { state, updates, updater } = fixture(mac);
     await updates.check();
@@ -171,6 +196,40 @@ for (const mac of [true, false]) {
     assert.equal(updater.autoInstallOnAppQuit, false);
   });
 }
+
+test("an offline launch retries once, then waits for the hourly check", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { state, updates } = fixture();
+  state.offline = true;
+  updates.start(new EventEmitter());
+  await turn();
+  t.mock.timers.tick(60_000);
+  await turn();
+  assert.equal(state.checks, 2);
+  state.offline = false;
+  t.mock.timers.tick(3_539_999);
+  await turn();
+  assert.equal(state.checks, 2);
+  t.mock.timers.tick(1);
+  await turn();
+  assert.deepEqual(state.downloads, ["0.2.44"]);
+});
+
+test("a failed launch download checks for a newer version before retrying", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { state, updates } = fixture();
+  state.download = () => { throw new Error("download interrupted"); };
+  updates.start(new EventEmitter());
+  await turn();
+  assert.equal(updates.found, null);
+  state.latest = "0.2.45";
+  state.download = null;
+  t.mock.timers.tick(60_000);
+  await turn();
+  assert.deepEqual(state.downloads, ["0.2.44", "0.2.45"]);
+  assert.deepEqual(updates.found, { version: "0.2.45", downloaded: true });
+  assert.deepEqual(state.installs, []);
+});
 
 test("a session that starts during signature verification gets a chance to cancel", async (t) => {
   const { state, updates } = fixture();

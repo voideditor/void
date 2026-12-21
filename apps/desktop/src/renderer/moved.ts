@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { light } from "./ui/light";
+import { scrollQuietly, stopFollowing } from "./scroll";
 
 /**
  * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
@@ -12,8 +14,9 @@ const FLASH = 3200;
  * another page shows).
  */
 function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
-  const el = document.querySelector<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
-  if (!el || el.getClientRects().length === 0) return null;
+  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
+  const el = [...matches].find((row) => row.getClientRects().length > 0);
+  if (!el) return null;
   return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
 }
 
@@ -60,7 +63,7 @@ export function watchMove(key: string): void {
 }
 
 /**
- * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background tasks, its
+ * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, its
  * Session crumb clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
  */
 export function revealRow(selector: string): void {
@@ -73,7 +76,58 @@ export function revealRow(selector: string): void {
   requestAnimationFrame(look);
 }
 
-/** The task whose row its board's to show as it opens (Edit in project board, the sidebar's), till it's shown. */
+/** How far under its chat's top a message gone to that's too tall for the middle is put, as far as a fade's clear of (styles.css). */
+const CLEAR = 24;
+
+/**
+ * A chat's message ⌘K found (docs/design.md, Search chats), once its chat's shown and it's drawn (a long chat's far up are
+ * drawn just after the rest): its chat no longer kept at its bottom, the message in the chat's middle (taller than half of it,
+ * its top CLEAR under the chat's), at once, and a film of --flash over it that fades, as over a moved row: a user's, over its
+ * bubble.
+ */
+export function revealMessage(id: string): void {
+  const until = performance.now() + WATCH;
+  const look = () => {
+    const el = [...document.querySelectorAll<HTMLElement>(`.messages-inner > [data-message="${CSS.escape(id)}"]:not(:empty)`)].find((m) => m.getClientRects().length > 0);
+    const scroll = el?.closest<HTMLElement>(".messages");
+    if (!el || !scroll) {
+      if (performance.now() < until) requestAnimationFrame(look);
+      return;
+    }
+    stopFollowing(scroll);
+    const lit = el.matches(".reply") ? el : (el.querySelector<HTMLElement>(".message-row > .message") ?? el);
+    const place = () => {
+      const [view, at] = [scroll.getBoundingClientRect(), lit.getBoundingClientRect()];
+      scrollQuietly(scroll, scroll.scrollTop + at.top - view.top - (at.height < view.height / 2 ? (view.height - at.height) / 2 : CLEAR));
+    };
+    place();
+    holdIn(scroll, el.parentElement, place);
+    flash(lit);
+  };
+  requestAnimationFrame(look);
+}
+
+/** How long a message gone to is kept where it was put, as what's round it's drawn. */
+const HOLD = 1000;
+
+/**
+ * What's round a message gone to, far up a long chat, is laid out only once it's in sight (styles.css), as it's drawn after
+ * it's scrolled to, which moves it: `place` it again as that's laid out, before it's drawn, so it never shows anywhere else.
+ * Till the user scrolls, or HOLD's passed.
+ */
+function holdIn(scroll: HTMLElement, content: HTMLElement | null, place: () => void) {
+  if (!content) return;
+  const held = new ResizeObserver(place);
+  const done = () => {
+    held.disconnect();
+    for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) scroll.removeEventListener(type, done);
+  };
+  held.observe(content);
+  for (const type of ["wheel", "pointerdown", "keydown", "touchstart"]) scroll.addEventListener(type, done, { passive: true });
+  setTimeout(done, HOLD);
+}
+
+/** The task selected with View on board, until its row is visible. */
 let revealing: string | null = null;
 const listeners = new Set<() => void>();
 const told = () => {
@@ -82,7 +136,7 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing); once it's drawn, it's scrolled to and flashes, as a moved row does.
+ * filter (useRevealing). Highlight the visible row with the same two outline flashes as a link into Settings.
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -90,10 +144,14 @@ export function revealOnBoard(key: string, open: () => void): void {
   open();
   const until = performance.now() + WATCH;
   const look = () => {
-    const el = document.querySelector<HTMLElement>(`.kanban .task-row[data-key="${CSS.escape(key)}"]`);
-    if (el) flash(el);
-    if (!el && performance.now() < until) return void requestAnimationFrame(look);
-    if (revealing === key) revealing = null;
+    if (revealing !== key) return;
+    const row = rowOf(key);
+    if (!row && performance.now() < until) return void requestAnimationFrame(look);
+    if (row) {
+      light(row.el);
+      row.el.scrollIntoView({ block: "nearest", behavior: "instant" });
+    }
+    revealing = null;
     told();
   };
   requestAnimationFrame(look);

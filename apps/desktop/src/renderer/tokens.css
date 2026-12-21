@@ -18,6 +18,9 @@
   /* What the eye's sent to, fading away: a row that's just moved, what a link points at (docs/design.md, Moved rows; Lit): a soft
      blue (--unread's), not a hover's gray. */
   --flash: rgb(9 105 218 / 0.14);
+  /* Words found (docs/design.md, Find): every match a pale yellow (a marked line's, CodeEditor's), the one picked deeper. */
+  --find: rgb(234 179 8 / 0.24);
+  --find-current: rgb(234 179 8 / 0.6);
   --text: #1b1a18;
   --muted: #6f6962;
   --faint: #9a948c;
@@ -44,6 +47,8 @@
   --pr-closed: #cf222e;
   /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
   --unread: #0969da;
+  /* Dictation's meter while the microphone opens (Dictation.tsx): the same blue, a moment before it listens. */
+  --dictation-opening: var(--unread);
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;
@@ -146,6 +151,8 @@
     --hover: rgb(255 255 255 / 0.05);
     --selected: rgb(255 255 255 / 0.09);
     --flash: rgb(68 147 248 / 0.2);
+    --find: rgb(234 179 8 / 0.24);
+    --find-current: rgb(234 179 8 / 0.56);
     --text: #efede9;
     --muted: #a19b93;
     --faint: #6f6a63;

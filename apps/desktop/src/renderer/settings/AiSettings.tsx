@@ -1,37 +1,31 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { ChevronLeft, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { RadioGroup } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ConnectField, ConnectMethod, ProviderChoice, AiSettings as Settings, SignInWay } from "../../shared/types";
 import { api, errorMessage, on } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
-import { aiSettingsKey as settingsKey, setAutoApprove, setDefaultModel, setChatMode, useAiSettings } from "../queries";
+import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, setChatMode, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { IconAction, Setting } from "./ProjectSettings";
 import { SignInTerminal } from "./SignInTerminal";
 import "./Settings.css";
 
 /**
- * The AI settings, and how a provider's connected or disconnected: each answers with the new settings, shown then (why one
- * failed shows in a popup: a connect's, its form's own, "Couldn’t connect …", not this one's too). Toggles' rows change theirs
- * at once instead (ChatSettings).
+ * The AI settings, drawn with a change (a provider removed: removeProvider, gone at once, as Toggles' rows change theirs), and
+ * how a provider's connected: it answers with the new settings, shown then (why one failed, in its form's own popup,
+ * "Couldn’t connect …").
  */
 function useAiSettingsChange() {
-  const client = useQueryClient();
-  const query = useQuery({ queryKey: settingsKey, queryFn: api.getAiSettings });
-  const shown = (next: Settings) => client.setQueryData(settingsKey, next);
-  const change = useMutation({ mutationFn: (request: () => Promise<Settings>) => request(), onSuccess: shown });
+  useDrawnWithChanges(aiSettingsKey);
+  const query = useQuery(aiSettingsQuery);
   useErrorPopup(query.error, "Couldn’t load the AI settings", undefined, "ai-settings");
-  useErrorPopup(change.error, "Couldn’t save the change");
-  return {
-    settings: query.data,
-    change: (request: () => Promise<Settings>) => change.mutateAsync(request),
-    connect: (request: () => Promise<Settings>) => request().then(shown),
-  };
+  return { settings: query.data, connect: (request: () => Promise<Settings>) => request().then(showAiSettings) };
 }
 
 /** While a provider's being connected, what Escape does in Settings instead of closing it (stepping back out); null once there's none. */
@@ -47,7 +41,7 @@ interface Steps {
  * opened as it comes, each such link afresh.
  */
 export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, signIn }: Steps & { active: boolean; signIn: { agent: string } | null }) {
-  const { settings, change, connect } = useAiSettingsChange();
+  const { settings, connect } = useAiSettingsChange();
   const confirm = useConfirm();
   const [connecting, setConnecting] = useState(false);
   const [linked, setLinked] = useState<{ link: { agent: string }; n: number } | null>(null);
@@ -56,10 +50,11 @@ export function ProviderSettings({ active, onUnsavedChange, onEscapeChange, sign
     setConnecting(true);
   }
   if (!settings) return null;
-  // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too).
+  // Its trash, asked first: signed out of, its models aren't offered (one found in the environment or running here too). Gone
+  // in the frame the question closes in, its models from every model menu with it.
   const remove = ({ id, name }: { id: string; name: string }) =>
     void confirm({ title: `Remove ${name}?`, description: "You won't be able to use this provider's models unless you connect it again.", action: "Remove", danger: true }).then((yes) => {
-      if (yes) void change(() => api.disconnectProvider(id)).catch(() => {});
+      if (yes) flushSync(() => removeProvider(id));
     });
   const done = () => {
     setConnecting(false);

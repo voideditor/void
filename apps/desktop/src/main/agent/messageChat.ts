@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { isHiddenChat, ownsSession, type Thread } from "../../shared/types";
+import { isHiddenChat, ownsSession, type Message, type Thread, type ThreadHead } from "../../shared/types";
 import { installId } from "../analytics";
 import { sendRemoteChat } from "../chatInbox";
 import { cloudState } from "../cloud";
@@ -21,26 +21,23 @@ const inputSchema = z.strictObject({
   message: z.string().trim().min(1).max(16_000).describe("The exact message to send, as plain text"),
 });
 
-/** A shared chat's title and owner are looked up by Void, not supplied by the model. A question, not a tool
- * approval: Full access must never choose Send, even if turned on while this is open. */
-function confirm(ctx: ToolContext, toolCallId: string, message: string) {
-  return async ({ by, title }: { by: string; title: string }) => {
-    const question = `Send this message to ${JSON.stringify(by)}’s shared chat ${JSON.stringify(title)}?\n\n${message}`;
-    const answer = await ctx.ask(toolCallId, { kind: "questions", questions: [{ header: "Send message", question, options: [{ label: "Send" }, { label: "Cancel" }] }] });
-    const answers: Record<string, string> = typeof answer === "object" && answer !== null ? answer : {};
-    return !ctx.signal.aborted && answers[question] === "Send";
+/** The app supplies the destination. Full access and typed replies cannot approve a message. */
+function confirm(ctx: ToolContext, toolCallId: string, text: string) {
+  return async ({ id, by, title }: { id: string; by: string; title: string }) => {
+    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, by, title, text });
+    return answer === true && !ctx.signal.aborted;
   };
 }
 
 /** A listing isn't authorization: even an older account's chats can be present on disk. */
-function checkHere(chat: Thread, sender: Thread["creator"]): void {
+function checkHere(chat: ThreadHead, sender: Thread["creator"]): void {
   if (isHiddenChat(chat) || chat.reviewFor || chat.readOnly || chat.archivedAt !== undefined || chat.unassigned) throw new Error("This chat is not available for messages.");
   if (!ownsSession(chat, sender?.id) || (chat.deviceId && chat.deviceId !== installId())) throw new Error("This chat belongs to another account or device.");
   if ((chat.teamId ?? null) !== cloudState().currentTeam) throw new Error("This chat isn’t in the current team.");
 }
 
 /** Walk only the parent chain, not the whole family, including agents from before parentId was saved. */
-async function rootOf(store: Store, chat: Thread): Promise<Thread> {
+async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
   const seen = new Set<string>();
   let root = chat;
   while (root.parentId || root.role === "agent") {
@@ -60,8 +57,10 @@ async function senderFor(ctx: ToolContext, store: Store) {
   ctx.signal.throwIfAborted();
   checkHere(source, sender);
   checkHere(root, sender);
-  const last = (t: Thread) => [...t.messages].reverse().find((m) => m.role === "user" && !m.app);
-  if ((last(source) ?? last(root))?.viaChat) throw new Error("Don’t relay or reply to another chat automatically. Wait for the user to ask.");
+  const last = (messages: Message[]) => [...messages].reverse().find((m) => m.role === "user" && !m.app);
+  // Its root's messages read from its file only if this chat has none of the user's.
+  const said = last(source.messages) ?? last(root.id === source.id ? source.messages : ((await store.whole(root.id, { keep: false }))?.messages ?? []));
+  if (said?.viaChat) throw new Error("Don’t relay or reply to another chat automatically. Wait for the user to ask.");
   return { source, root, sender };
 }
 
@@ -81,11 +80,11 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: st
   const { title, result } = await serialized(async () => {
     const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
     if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");
-    if (chat.role === "background") throw new Error("Background agents receive messages from their parent with message_agent.");
+    if (chat.role === "background") throw new Error("Background agents receive messages within their task with message_agent.");
     const family = await rootOf(store, chat);
     await checkProject(store, chat);
     const { source, root, sender } = await senderFor(ctx, store);
-    if (family.id === root.id) throw new Error("Use message_agent or message_parent within your family.");
+    if (family.id === root.id) throw new Error("Use message_agent within your task.");
     checkHere(chat, sender);
     checkHere(family, sender);
     if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");
@@ -109,8 +108,8 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
       const target = await store.thread(key);
       if (target && target.id !== key) throw new Error("Invalid chat id.");
       if (target) return sendHere(ctx, store, target, message);
-      await senderFor(ctx, store);
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), ctx.signal);
+      const { source } = await senderFor(ctx, store);
+      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal });
     },
   });
 }

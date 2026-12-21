@@ -221,7 +221,8 @@ async function check(app) {
   await input.press(key);
   await cards.waitFor();
   assert.equal(await cards.getAttribute("data-name"), "notes.txt");
-  await page.getByText("Couldn’t read one or more files.").waitFor();
+  // Its popup: the words are also said, as the popup comes, to a screen reader (an aria-live status of their own).
+  await page.locator(".error-popup-message", { hasText: "Couldn’t read one or more files." }).waitFor();
   console.log("ok  A missing file does not stop other picked files from attaching.");
 }
 

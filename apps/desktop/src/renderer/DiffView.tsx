@@ -6,8 +6,9 @@ import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, ty
 import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
-import type { ChangesScope, CommitSummary } from "../shared/types";
+import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
+import { isCommit, useAskedFile, useScope, type Asked } from "./changesScope";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
@@ -32,7 +33,6 @@ const CHUNK = 200;
 const pathOf = (file: FileData) => (file.type === "delete" ? file.oldPath : file.newPath);
 const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const keyOf = (file: FileData) => `${file.oldPath}\0${file.newPath}`;
-const isCommit = (scope: ChangesScope) => scope !== "all" && scope !== "uncommitted";
 /** A hunk after the top of its file, shown under its @@ line. */
 const decorated = (hunk: HunkData) => hunk.oldStart > 1 || hunk.newStart > 1;
 
@@ -138,20 +138,22 @@ function useDrawn(files: FileData[] | undefined) {
     for (const el of keys.keys()) observer.observe(el);
     return () => observer.disconnect();
   }, [files]);
+  /** The files near the view now (a view's height either way), `also` with them, as drawn. */
+  const withNear = useCallback((also: string[] = []) => {
+    const root = scroller.current;
+    if (!root) return;
+    const view = root.getBoundingClientRect();
+    const seen = [...also, ...[...nodes.current].flatMap(([key, el]) => {
+      const at = el.getBoundingClientRect();
+      return at.bottom >= view.top - view.height && at.top <= view.bottom + view.height ? [key] : [];
+    })];
+    setNear((now) => (seen.every((key) => now.has(key)) ? now : new Set([...now, ...seen])));
+  }, []);
   /**
    * The files near the view now (a view's height either way) drawn in this frame: those a file folded, or one gone to, brings
    * in sight, there with their lines at once, not blank till the observer says so (a frame after).
    */
-  const drawNear = useCallback(() => {
-    const root = scroller.current;
-    if (!root) return;
-    const view = root.getBoundingClientRect();
-    const seen = [...nodes.current].flatMap(([key, el]) => {
-      const at = el.getBoundingClientRect();
-      return at.bottom >= view.top - view.height && at.top <= view.bottom + view.height ? [key] : [];
-    });
-    flushSync(() => setNear((now) => (seen.every((key) => now.has(key)) ? now : new Set([...now, ...seen]))));
-  }, []);
+  const drawNear = useCallback(() => flushSync(() => withNear()), [withNear]);
   // Each file's ref the same from one drawing to the next, so a file nothing's changed for isn't drawn again (FileChanges).
   const refs = useRef(new Map<string, (el: HTMLElement | null) => void>());
   return {
@@ -175,29 +177,19 @@ function useDrawn(files: FileData[] | undefined) {
       drawNear();
     },
     /**
+     * The same as the changes are first drawn (a layout effect's, where nothing can be flushed): at the view's top, its room
+     * there as tall as its lines will be, those round it drawn before the frame's made (an update in a layout effect is).
+     */
+    revealDrawing: (key: string) => {
+      nodes.current.get(key)?.scrollIntoView({ block: "start" });
+      withNear([key]);
+    },
+    /**
      * A file opened or folded (ChangedFile keeps the view on it), the files after it moved: those in view now (and a view's
      * height either way) drawn in this frame, never their room alone first (a flash of blank), as the observer would only in the next.
      */
     drawNow: drawNear,
   };
-}
-
-/** A commit asked for (Go to commit, from a bot's Runs: sideTabs' openCommit), by its hash, and when (asked again, shown again). */
-type Asked = { commit: string; at: number };
-
-/**
- * Which changes show: picked in its bar (all of them at first), or a commit asked for, each time it's asked for; a commit
- * picked that's gone since (amended, say), all of them again. One asked for stays, on the branch or not (an agent's own).
- */
-function useScope(commits: CommitSummary[], asked: Asked | undefined) {
-  const [chosen, setChosen] = useState<ChangesScope>(asked?.commit ?? "all");
-  const [seen, setSeen] = useState(asked?.at);
-  if (asked && asked.at !== seen) {
-    setSeen(asked.at);
-    setChosen(asked.commit);
-  }
-  const scope = isCommit(chosen) && chosen !== asked?.commit && !commits.some((c) => c.hash === chosen) ? "all" : chosen;
-  return [scope, setChosen] as const;
 }
 
 /**
@@ -213,7 +205,7 @@ export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: str
   const prs = useProjectStatus(projectId)?.[cwd]?.prs ?? [];
   const [scope, setScope] = useScope(commits, asked);
   const commit = isCommit(scope);
-  const { data, error, refetch } = useQuery({
+  const { data, error, refetch, isPlaceholderData } = useQuery({
     ...diffQuery(cwd, scope),
     // Another scope picked: what was shown stays till its changes are read, nothing blanking in between.
     placeholderData: keepPreviousData,
@@ -231,7 +223,7 @@ export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: str
   const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => (current[key] === open ? current : { ...current, [key]: open })), []);
   // The same from one drawing to the next: a file picked, or one opened, draws that file alone again (FileChanges).
   const stable = useStableCallbacks({ onEdit });
-  const { scroller, drawn, node, reveal, drawNow } = useDrawn(files);
+  const { scroller, drawn, node, reveal, revealDrawing, drawNow } = useDrawn(files);
   useColoredWhileIdle(files);
   const read = (next: ChangesScope) => queryClient.ensureQueryData(diffQuery(cwd, next));
   const show = (next: ChangesScope) => {
@@ -242,9 +234,13 @@ export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: str
     setOpen(key, true);
     reveal(key);
   };
+  const label = useAskedFile(asked, scope, isPlaceholderData ? undefined : files, (file) => {
+    setOpen(keyOf(file), true);
+    revealDrawing(keyOf(file));
+  });
   return (
     <div className="review">
-      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
+      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} scopeLabel={label} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes" ref={scroller}>

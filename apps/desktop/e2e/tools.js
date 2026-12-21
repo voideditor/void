@@ -10,6 +10,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "tools");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
 const HOME = path.join(WORK, "home");
@@ -109,7 +110,7 @@ const mutedNow = (page) => page.evaluate(() => {
       timeout: 30000,
     });
     // Playwright's inspector prints when it detaches; that's not the app.
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
+    quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -255,7 +256,8 @@ const mutedNow = (page) => page.evaluate(() => {
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
-      await page.locator(".tool-call .spin").waitFor({ timeout: 15000 }); // the sleep, running
+      // The sleep, running: its line says so, with its own icon (docs/design.md, Tool activity).
+      await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });
       await pickAccess("Ask");
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");

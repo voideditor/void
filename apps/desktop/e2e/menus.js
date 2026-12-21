@@ -15,6 +15,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
+const { quiet } = require("./lib/quiet");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "menus");
 const DATA = path.join(WORK, "data");
@@ -110,7 +111,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     ),
     timeout: 30000,
   });
-  app.process().stderr.on("data", (d) => /error/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   const logs = [];
@@ -447,7 +448,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await alert.waitFor({ timeout: 5000 });
   check(
     (await alert.locator(".alert-title").textContent()) === "Delete “Loose ends”?" &&
-      (await alert.locator(".alert-description").textContent()) === "Deletes the chat. Can’t be undone.",
+      (await alert.locator(".alert-description").textContent()) === "You're about to delete its chat. This can't be undone.",
     "D asks to delete it, by its title; with no branch, it names just its chat",
     await alert.textContent(),
   );

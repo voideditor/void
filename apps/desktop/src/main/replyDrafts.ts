@@ -3,8 +3,10 @@ import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
 import { weave } from "../shared/spec";
+import type { TurnEdits } from "../shared/turnEdits";
 import type { Message, Thread } from "../shared/types";
 import { store } from "./data";
+import { anotherInstance } from "./instances";
 import { oneAtATime, serialized } from "./layout";
 import { replies } from "./replies";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
@@ -41,7 +43,8 @@ function stillCurrent(thread: Thread, draft: Snapshot): boolean {
     last?.id === draft.after && last.createdAt === draft.createdAt && !thread.messages.slice(draft.from).some((m) => m.role === "assistant");
 }
 
-type End = { finished: boolean; ranOut: boolean; usage: number | undefined };
+/** How it ended, on its last piece: and what its turn changed in its worktree (turnEdits.ts), if anything. */
+type End = { finished: boolean; ranOut: boolean; usage: number | undefined; edits?: TurnEdits | null };
 
 /** Save a reply once, splitting it around the messages it took in. Only the last piece has the outcome. */
 function applyReply(thread: Thread, draft: Snapshot, end?: End): string | null {
@@ -61,6 +64,7 @@ function applyReply(thread: Thread, draft: Snapshot, end?: End): string | null {
   if (end?.usage) newest.usage = end.usage;
   if (end?.finished) newest.finished = true;
   if (end?.ranOut) newest.ranOut = true;
+  if (end?.edits) newest.edits = end.edits;
   thread.messages = [...thread.messages.slice(0, resumes ? from - 1 : from), ...woven];
   thread.updatedAt = now;
   return newest.id;
@@ -137,17 +141,6 @@ export async function flushReplies(target: Store = store): Promise<void> {
   }));
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw new Error("Couldn’t save all replies in progress.", { cause: failed.reason });
-}
-
-/** On macOS an installed copy and a development build can have the same profile open. */
-function anotherInstance(pid: number): boolean {
-  if (pid === process.pid || !Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Recover before cloud sync, agent reports and queued messages. A turn without words still gets

@@ -25,7 +25,8 @@ function task(extra = {}) {
   return state;
 }
 
-replace("data", { store: { thread: async (id) => tasks.get(id)?.root } });
+// A task's chat read whole (Store.whole) only once it's done, as it's about to be tried.
+replace("data", { store: { thread: async (id) => tasks.get(id)?.root, whole: async (id) => tasks.get(id)?.root ?? null } });
 replace("ai", {
   projectEnv: async () => ({ PROJECT_TOKEN: "local-only-value" }),
   quickAsk: async (_system, prompt, _timeout, thread) => {

@@ -38,7 +38,8 @@ function mock(name, exports) {
 }
 mock("ipc", {});
 mock("analytics", { installId: () => thread.deviceId });
-mock("data", { store: { dir, thread: async () => ({ ...thread }), threads: async () => [thread], layout: async () => ({ branches: {} }), projects: async () => [{ id: "checkout", path: "/shop" }] } });
+// Its chat listed (here, whole), and read whole as it's sent; its version unknown, so it's read every round.
+mock("data", { store: { dir, thread: async () => ({ ...thread }), whole: async () => ({ ...thread }), versionOf: () => 0, threads: async () => [thread], layout: async () => ({ branches: {} }), projects: async () => [{ id: "checkout", path: "/shop" }] } });
 mock("cloud", { cloudSession: () => session });
 mock("children", { exec: async () => ({ stdout: "https://" + projects[0].repo }) });
 mock("backgroundChats", { runningSubagents: () => ({}) });

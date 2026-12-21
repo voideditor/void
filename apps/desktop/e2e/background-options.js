@@ -13,6 +13,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "background-options");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -60,7 +61,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   const errors = [];
   let failing = false;
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-  app.process().stderr.on("data", (d) => !failing && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => !failing && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -116,7 +117,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   r = await ask(tool("start_background_agent", { title: "Mine", prompt: "Say hi", wait: true }), "start_background_agent");
   const own = r.out?.report ?? "";
   r = await ask(tool("start_background_agent", { title: "Another", prompt: "Say hi", model: other.id, wait: true }), "start_background_agent");
-  check(own.includes(`> **${mine.label}** (mock)`) && r.out?.report?.includes(`> **${other.label}** (mock)`) && threads().find((t) => t.title === "Another")?.model === other.id, "model: by default the chat's; given one, that one", { own: own.slice(0, 200), other: r.out?.report?.slice(0, 200) });
+  check(own.includes(`**${mine.label}** (mock)`) && r.out?.report?.includes(`**${other.label}** (mock)`) && threads().find((t) => t.title === "Another")?.model === other.id, "model: by default the chat's; given one, that one", { own: own.slice(0, 200), other: r.out?.report?.slice(0, 200) });
   failing = true;
   r = await ask(tool("start_background_agent", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_background_agent");
   failing = false;
@@ -124,7 +125,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
 
   // ---- read_only: told it only reads; no tool to run a command with
   r = await ask(tool("start_background_agent", { title: "Only look", prompt: "/system", read_only: true, wait: true }), "start_background_agent");
-  check(r.out?.report?.includes("You only read and search"), "read_only: it's told it only reads and searches", r.out?.report?.slice(-800));
+  check(!r.out?.report?.includes("You only read and search") && saved(r.out.id).messages[0].fromAgent.assignment.includes("read-only background agent"), "read_only is part of the assignment, not a special system prompt", r.out?.report?.slice(-800));
   failing = true;
   r = await ask(tool("start_background_agent", { title: "Try to write", prompt: tool("bash", { command: "touch ro.txt" }), read_only: true, wait: true }), "start_background_agent");
   failing = false;
@@ -135,6 +136,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "On another model"), "the agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "its reply", 30000);
   check(saved(agent.id).model === other.id && saved(agent.id).messages.at(-1).text.startsWith(`**${other.label}** (mock)`), "start_agent's model: the agent's chat is on it, and replies with it", { model: saved(agent.id).model, reply: saved(agent.id).messages.at(-1).text.slice(0, 60) });
+  await until(async () => saved(M).messages.some((m) => m.text.startsWith("[agent report] On another model finished")) && saved(M).messages.at(-1).role === "assistant" && !(await replying(M)), "the completed branch report to be answered", 30000);
   failing = true;
   r = await ask(tool("start_agent", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_agent");
   failing = false;

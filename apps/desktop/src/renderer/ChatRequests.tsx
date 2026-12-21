@@ -76,7 +76,7 @@ function RequestRow({ request, ref }: { request: TeammateRequest; ref: Ref<HTMLD
   });
   return (
     <div className="message-row chat-request pending-request" ref={ref} tabIndex={-1} role="group" aria-label={`Chat request from ${request.senderName}${request.viaChat ? " via agent" : ""}`}>
-      {request.viaChat ? <IncomingMessage viaChat sender={request.senderName} text={request.text} defaultOpen /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
+      {request.viaChat ? <IncomingMessage viaChat={request.viaChat} sender={request.senderName} text={request.text} defaultOpen hideCopy /> : <MessageText title={null} text={request.text} sender={request.senderName} />}
       <div className="chat-request-actions">
         <span className="field-about"><ActivityDot activity="asking" />Chat request</span>
         {!request.viaChat && <CopyButton text={request.text} what="the message" />}

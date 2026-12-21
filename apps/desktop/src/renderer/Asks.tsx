@@ -1,10 +1,10 @@
-import { getToolName, type UIMessage } from "ai";
-import { Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import type { UIMessage } from "ai";
+import { ArrowUpRight, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
 import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
 import { waitingFor, type Item } from "../shared/specState";
-import { isActionQuestion, isConfirmation, type EnvRequest, type KeyScope, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
-import { useConnectGitHub, WHY } from "./ConnectGitHub";
+import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { SendMessage } from "./ChatMessage";
 import { Markdown } from "./Markdown";
 import { ReplyField, type Reply } from "./Requests";
 import { Tip } from "./Tip";
@@ -13,7 +13,7 @@ import "./Asks.css";
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | (QuestionRequest & { messageChat?: boolean; answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
@@ -52,6 +52,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       const icon = answerOf(answers, step.key) ? Check : MessageCircleQuestion;
       return [answers.picked[step.key] === null ? Minus : icon, question?.header || clip(question?.question ?? "")];
     }
+    case "message":
+      return [ArrowUpRight, clip(ask.title)];
     case "approval":
       return [ask.icon, clip(ask.title)];
     case "secret":
@@ -76,6 +78,8 @@ export function Asks({ asks }: { asks: Ask[] }) {
   if (!step) return null;
   const done = () => setAnswered((was) => new Set([...[...was].filter((key) => asks.some((ask) => ask.key === key)), step.ask.key]));
   const count = steps.length > 1 ? `${at + 1} of ${steps.length}` : null;
+  const content = <Shown key={step.key} step={step} count={count} answers={answers} setAnswers={setAnswers} onNext={setShown} onDone={done} />;
+  if (!count && step.ask.kind === "message") return content;
   return (
     <div className="asks" role="group" aria-label="Asks">
       {steps.length > 1 && (
@@ -91,7 +95,7 @@ export function Asks({ asks }: { asks: Ask[] }) {
           })}
         </div>
       )}
-      <Shown key={step.key} step={step} count={count} answers={answers} setAnswers={setAnswers} onNext={setShown} onDone={done} />
+      {content}
     </div>
   );
 }
@@ -111,6 +115,8 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
   switch (ask.kind) {
     case "questions":
       return <QuestionStep ask={ask} index={step.question} count={count} answers={answers} setAnswers={setAnswers} onNext={onNext} onDone={onDone} />;
+    case "message":
+      return <SendMessage request={ask} answer={(send) => { ask.answer(send); onDone(); }} />;
     case "approval":
       return <ApprovalStep ask={ask} count={count} onDone={onDone} />;
     case "secret":
@@ -153,10 +159,8 @@ function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps)
   );
 }
 
-/** Only an explicit choice confirms an action, even if the user types the same words in Something else. */
-function submission(ask: QuestionRequest, answers: Answers, keys: string[]): RequestAnswer {
-  const picked = answers.picked[keys[0] ?? ""]?.[0];
-  if (isConfirmation(ask) && picked && picked !== OTHER) return picked === ask.questions[0]?.options[0]?.label;
+/** Both layouts return answers by question. Skipped questions have no entry. */
+function submission(ask: QuestionRequest, answers: Answers, keys: string[]): Record<string, string> | null {
   const entries = ask.questions.flatMap((q, i) => {
     const answer = answerOf(answers, keys[i] ?? "");
     return answer ? [[q.question, answer] as const] : [];
@@ -164,35 +168,24 @@ function submission(ask: QuestionRequest, answers: Answers, keys: string[]): Req
   return entries.length ? Object.fromEntries(entries) : null;
 }
 
-/** Both layouts submit through the same permission checks. Only a button click or an explicit option pick can confirm. */
 function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }: { ask: AskOf<"questions">; index: number } & Omit<ShownProps, "step">) {
-  const connect = useConnectGitHub();
-  const [connecting, setConnecting] = useState(false);
   const keys = ask.questions.map((_, i) => `${ask.key}:${i}`);
   const key = keys[index] ?? "";
   const question = ask.questions[index];
-  const send = async (result: Answers) => {
-    if (connecting) return;
-    const value = submission(ask, result, keys);
-    if (value === true && (ask.confirm === "create_pr" || ask.confirm === "merge_pr")) {
-      setConnecting(true);
-      const connected = await connect(ask.confirm === "create_pr" ? WHY.createPr : WHY.mergePr, "cli");
-      setConnecting(false);
-      if (!connected) return;
-    }
-    ask.answer(value);
+  const send = (result: Answers) => {
+    ask.answer(submission(ask, result, keys));
     onDone();
   };
   if (!question) return null;
   const type = (text: string) => setAnswers((all) => ({ ...all, typed: { ...all.typed, [key]: text } }));
   const typed = answers.typed[key] ?? "";
   if (isActionQuestion(ask)) {
-    const choose = (label: string) => void send({ picked: { [key]: [label] }, typed: answers.typed });
+    const choose = (label: string) => send({ picked: { [key]: [label] }, typed: answers.typed });
     const buttons = (
       <>
         <div className="question-actions">
           {question.options.map(({ label }, i) => (
-            <button key={label} type="button" className={i === 0 ? "button primary" : "button"} disabled={connecting} onClick={() => choose(label)}>{label}</button>
+            <button key={label} type="button" className={i === 0 ? "button primary" : "button"} onClick={() => choose(label)}>{label}</button>
           ))}
         </div>
         <label className="question-option question-option-other">
@@ -214,16 +207,16 @@ function QuestionStep({ ask, index, count, answers, setAnswers, onNext, onDone }
       if (skip) setAnswers(result);
       return onNext(next);
     }
-    void send(result);
+    send(result);
   };
   const buttons = (
     <>
-      <button type="submit" className="button primary" disabled={!ready || connecting}>{next ? "Next" : "Submit"}</button>
-      <button type="button" className="button" disabled={connecting} onClick={() => go(true)}>Skip</button>
+      <button type="submit" className="button primary" disabled={!ready}>{next ? "Next" : "Submit"}</button>
+      <button type="button" className="button" onClick={() => go(true)}>Skip</button>
     </>
   );
   return (
-    <Shell about={ask.about} title={ask.messageChat ? <span className="chat-message-confirm">{question.question}</span> : question.question} count={count} onSubmit={() => go(false)} buttons={buttons}>
+    <Shell about={ask.about} title={question.question} count={count} onSubmit={() => go(false)} buttons={buttons}>
       <Options question={question} chosen={answers.picked[key] ?? []} pick={pick} typed={typed} type={type} />
     </Shell>
   );
@@ -367,7 +360,10 @@ function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: strin
   );
 }
 
-/** What it waits for, in their own words: its few words, all of it (a spec's), and a line to reply on; none where the input box answers it. */
+/**
+ * What it waits for, in their own words: its few words, all of it (a spec's), and a line to reply on, whose reply is its answer
+ * (the input box's skips it); none on an earlier version's, which the input box answered.
+ */
 function TextStep({ ask, count, onDone }: { ask: AskOf<"text">; count: string | null; onDone: () => void }) {
   const { send } = ask;
   return (
@@ -378,21 +374,22 @@ function TextStep({ ask, count, onDone }: { ask: AskOf<"text">; count: string | 
   );
 }
 
-/** A request of main's as an ask: questions, a secret, or a tool call to allow, with all of what it does (a background agent's, in words). */
+/** A request of main's as an ask: questions, a reply in their own words, a secret, or a tool call to allow, with all of what it does (a background agent's, in words). */
 export function requestAsk(request: UserRequest, part: Part | undefined, onAnswer: OnAnswer): Ask {
   const answer = (value: RequestAnswer) => onAnswer(request.id, value);
   const { id: key } = request;
   switch (request.kind) {
+    case "message":
     case "questions":
-      return { ...request, key, about: request.reviewer, messageChat: !!part && getToolName(part) === "message_chat", answer };
+      return { ...request, key, about: request.reviewer, answer };
+    case "text":
+      return { kind: "text", key, about: request.reviewer ?? "Waiting for you", what: request.what, send: async (text) => answer(text) };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
       const always = request.always === true;
       if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.summary, always, answer };
-      // A command can include Void attribution added after the model supplied its arguments.
-      const command = request.tool === "bash" || request.tool === "run_in_terminal" ? request.summary : undefined;
-      const [icon, title] = describeCall(part, "whole", command);
+      const [icon, title] = describeCall(part, "whole", request);
       return { kind: "approval", key, icon, title, input: always ? inputText(part) : undefined, always, answer };
     }
   }

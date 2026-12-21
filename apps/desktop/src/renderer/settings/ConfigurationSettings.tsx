@@ -86,11 +86,15 @@ function SwitchSetting({ label, tip, query, on = true, get, set }: { label: stri
 /** Whether the app sends usage data (main/analytics.ts; off, its privacy mode): on at first. */
 export const PrivacySettings = () => <SwitchSetting label="Analytics" query="privacy-mode" on={false} get={api.getPrivacyMode} set={api.setPrivacyMode} />;
 
+/**
+ * Kept once read, Void's cloud reached or not (useTeamsRead reads them as the window opens): Settings opens with them, and
+ * reads them again as it's shown (another device may have changed them). Dropped as it shut, they were read only once it was
+ * open again, both pickers drawn empty till then (a frame or more on a slower Mac).
+ */
 export const teammateSettingsQuery = (account: string | undefined, direction: MessageDirection) =>
   queryOptions({
     queryKey: ["teammate-messages", account, direction],
     queryFn: () => api.getTeammateMessages(direction),
-    gcTime: account ? Infinity : 0,
     staleTime: 0,
   });
 
@@ -149,6 +153,16 @@ function MessagePermission({ account, direction, label, tip }: { account: string
 /** Whether a PR review is canceled once its commit's branch has a newer one (main/prReviews.ts): on at first. */
 export const ReviewSettings = () => (
   <SwitchSetting label="Interrupt review bots" tip="Should we cancel old review bots?" query="cancel-stale-reviews" get={api.getCancelStaleReviews} set={api.setCancelStaleReviews} />
+);
+
+export const CommitCreditSetting = () => (
+  <SwitchSetting
+    label="Credit Void on commits"
+    tip="Add void-swarm[bot] as a co-author on agent commits and the first commit in new projects."
+    query="commit-credit"
+    get={api.getCommitCredit}
+    set={api.setCommitCredit}
+  />
 );
 
 /** Whether the computer's kept awake while an agent's at work (main/caffeinate.ts): Caffeinate at first. */

@@ -19,6 +19,8 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
+const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "align-sidebar");
 const DATA = path.join(WORK, "data");
@@ -66,7 +68,7 @@ git(MAIN, "worktree", "add", "-qb", "task", TASK);
 write(path.join(TASK, "plan.md"), "# Plan\n");
 git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
-// A branch with work its task hasn't taken in (the task's next step: merging it), and one with lines uncommitted.
+// A branch with work its task hasn't taken in, and one with lines uncommitted.
 git(MAIN, "worktree", "add", "-qb", "task-api", API, "task");
 write(path.join(API, "api.ts"), "export {};\n");
 git(API, "add", ".");
@@ -189,6 +191,8 @@ const T = {
   ideas: thread("p-notes", null, "Ideas", { minutesAgo: 31 }),
   loose: thread(null, null, "A loose chat", { minutesAgo: 30, waiting: "Say which one" }),
 };
+// Closed chats from two projects show the project and worktree together for the demo chat.
+thread("p-notes", null, "Old notes", { archived: true });
 // Claude Code's sessions in the task's folder: in its Past chats, and suggested on its new chat page.
 const claudeSession = (cwd, title, minutes) => {
   const id = randomUUID();
@@ -870,7 +874,7 @@ function checkSettings(theme, page, s) {
 (async () => {
   app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: path.join(WORK, "api.json") },
   });
   page = await app.firstWindow();
@@ -1115,6 +1119,7 @@ function checkSettings(theme, page, s) {
     await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
+    await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 8);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
     // Open Project settings with S in the project's context menu.

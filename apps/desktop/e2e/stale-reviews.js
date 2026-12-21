@@ -74,8 +74,7 @@ else {
   { mode: 0o755 },
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
@@ -293,10 +292,10 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   if ((await page.locator(".side-body").count()) === 0) await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator('.side-tabs[data-place="top"] button[aria-label="New tab"]').click();
   await page.locator('.side-body[data-place="top"] .side-new-option', { hasText: "Background" }).click();
-  const past = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
+  const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
   await past.waitFor({ timeout: 5000 });
   if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
-  const pastCards = '.side-body .running-part[data-part="Bots"] .running-row';
+  const pastCards = '.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]';
   // The final verdict reaches disk before its row's icon stops turning.
   await page.waitForFunction(({ selector, count }) => document.querySelectorAll(selector).length === count && ![...document.querySelectorAll(selector)].some((row) => row.querySelector('.reviewer-icon[data-verdict="running"]')), { selector: pastCards, count: runs().length }, { timeout: 10000 });
   const listed = await page.locator(pastCards).evaluateAll((all) =>

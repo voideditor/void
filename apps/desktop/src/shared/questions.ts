@@ -13,15 +13,30 @@ export interface QuestionRequest {
   questions: Question[];
   /** Display one simple decision as two actions and a separate reply. This does not grant permission. */
   layout?: "actions" | undefined;
-  /** Set by the app when the first option authorizes a command. A typed answer is always feedback. */
-  confirm?: true | "create_pr" | "merge_pr";
 }
 
-/** Only one question with two distinct choices can authorize a command. */
-export function isConfirmation({ confirm, questions }: QuestionRequest): boolean {
-  const [q] = questions;
-  return !!confirm && questions.length === 1 && !!q && !q.multiSelect && q.options.length === 2 && q.options[0]?.label !== q.options[1]?.label;
+/** What a chat's reply waits on the user to say in their own words (ask_user_text): its few words, answered on a line of its card. */
+export interface TextRequest {
+  kind: "text";
+  what: string;
 }
+
+/** Their answers to `questions`, as they're taken: each one given, trimmed and cut to 4,000 characters, by its question; none, null. */
+export function answersTaken(questions: Pick<Question, "question">[], answer: unknown): Record<string, string> | null {
+  if (typeof answer !== "object" || answer === null) return null;
+  const given: Partial<Record<string, unknown>> = { ...answer };
+  const answers = Object.fromEntries(
+    questions.flatMap(({ question }) => {
+      const value = given[question];
+      const text = typeof value === "string" && value.trim();
+      return text ? [[question, text.slice(0, 4000)]] : [];
+    }),
+  );
+  return Object.keys(answers).length > 0 ? answers : null;
+}
+
+/** A reply in their own words, as it's taken: trimmed and cut to 100,000 characters; none, null. */
+export const replyTaken = (answer: unknown): string | null => (typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 100_000) : null);
 
 /** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
 export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {

@@ -1,0 +1,113 @@
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Command } from "cmdk";
+import { Dialog, VisuallyHidden } from "radix-ui";
+import { useEffect, useMemo, useState } from "react";
+import type { ChatHit } from "../shared/chatSearch";
+import type { AppState } from "../shared/types";
+import { api } from "./api";
+import "./ChatSearch.css";
+import { ago } from "./time";
+
+/** How long what's typed rests before it's searched for, and the fewest letters searched for. */
+const REST = 150;
+const FEWEST = 2;
+
+/** A chat ⌘K can find, by its ID: its name, and its project's. */
+type Chats = ReadonlyMap<string, { title: string; project: string | undefined }>;
+
+/**
+ * ⌘K's search of the chats (docs/design.md, Search chats): what's typed, once it rests, looked for in what the user typed and
+ * what the AI said in the chats on the boards of the team shown, not archived (main/chatSearch.ts); a row per chat found, its
+ * message's words round what was found. What was found stays till the next search has its own, so nothing empties as it's
+ * typed. Picked, it's `onOpen`'s.
+ */
+export function ChatSearch({ state, onOpen, onClose }: { state: AppState; onOpen: (hit: ChatHit) => void; onClose: () => void }) {
+  const [typed, setTyped] = useState("");
+  const chats = useMemo(() => boardChats(state), [state]);
+  const { shown, hits, busy } = useFound(typed, chats);
+  const words = useMemo(() => (shown?.query ?? "").toLowerCase().split(" ").filter(Boolean), [shown?.query]);
+  const [at, come] = useCome(hits, shown?.query);
+  return (
+    <Dialog.Root open onOpenChange={(open) => !open && onClose()}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="overlay alert-overlay" />
+        <Dialog.Content className="chat-search" aria-describedby={undefined} aria-busy={busy}>
+          <VisuallyHidden.Root asChild>
+            <Dialog.Title>Search chats</Dialog.Title>
+          </VisuallyHidden.Root>
+          <Command className="command" label="Search chats" shouldFilter={false} loop value={at} onValueChange={come}>
+            <Command.Input className="command-input" placeholder="Search" value={typed} onValueChange={setTyped} />
+            {hits.length > 0 ? (
+              <Command.List className="command-list chat-search-list">
+                {hits.map((hit) => (
+                  <Command.Item key={hit.threadId} value={hit.threadId} className="menu-item chat-search-item" onSelect={() => onOpen(hit)}>
+                    <span className="chat-search-title">{chats.get(hit.threadId)?.title || "New session"}</span>
+                    <span className="list-detail">{chats.get(hit.threadId)?.project}</span>
+                    <span className="list-time">{ago(hit.at, true)}</span>
+                    <span className="chat-search-words">
+                      <Lit text={hit.snippet} words={words} />
+                    </span>
+                  </Command.Item>
+                ))}
+              </Command.List>
+            ) : (
+              <p className="chat-search-empty" role="status">
+                {shown ? "No results found" : "Search all Tasks"}
+              </p>
+            )}
+          </Command>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+/** The team shown's chats (the state's: queries.ts ofTeam) whose project's on one of its boards, not archived: the boards'. */
+function boardChats(state: AppState): Chats {
+  const listed = new Map(state.projects.map((p) => [p.id, p.name]));
+  return new Map(state.threads.flatMap((t) => (!t.archivedAt && !t.making && t.projectId !== null && listed.has(t.projectId) ? [[t.id, { title: t.title, project: listed.get(t.projectId) }] as const] : [])));
+}
+
+/**
+ * What's typed, searched for in `chats` once it rests: what it found, with what was searched for (what's shown till the next
+ * is back is lit as it was found), and whether what's typed isn't answered yet (resting, or its search not back: `busy`, as
+ * Plugins' search says it).
+ */
+function useFound(typed: string, chats: Chats) {
+  const now = typed.trim().replace(/\s+/g, " ");
+  const query = useRested(now);
+  const asked = query.length >= FEWEST;
+  const found = useQuery({ queryKey: ["chat-search", query], queryFn: async () => ({ query, hits: await api.searchChats(query, [...chats.keys()]) }), enabled: asked, placeholderData: keepPreviousData, staleTime: 0, gcTime: 0 });
+  const shown = asked ? found.data : undefined;
+  // Only chats the window can open: one it doesn't have (a project's taken out since) isn't listed.
+  const hits = (shown?.hits ?? []).filter((hit) => chats.has(hit.threadId));
+  return { shown, hits, busy: now !== query || (asked && (found.isPending || found.isPlaceholderData)) };
+}
+
+/**
+ * The row come to (↩ opens it), and coming to one: the one the keys or the pointer came to in what `query` found, else its
+ * first. cmdk's own would stay on a chat an earlier search found, so ↩ would open nothing.
+ */
+function useCome(hits: ChatHit[], query: string | undefined) {
+  const [picked, setPicked] = useState<{ query: string | undefined; id: string } | null>(null);
+  const at = picked && picked.query === query && hits.some((hit) => hit.threadId === picked.id) ? picked.id : (hits[0]?.threadId ?? "");
+  return [at, (id: string) => setPicked({ query, id })] as const;
+}
+
+/** `value` once it's stayed the same for REST. */
+function useRested(value: string): string {
+  const [rested, setRested] = useState(value);
+  useEffect(() => {
+    const later = setTimeout(() => setRested(value), REST);
+    return () => clearTimeout(later);
+  }, [value]);
+  return rested;
+}
+
+/** `text` with each of `words` in it (in any case) lit. */
+function Lit({ text, words }: { text: string; words: string[] }) {
+  if (words.length === 0) return text;
+  const pattern = new RegExp(`(${words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+  // Split by a pattern with a group: what it matched is every other piece.
+  return text.split(pattern).map((piece, i) => (i % 2 === 1 ? <mark key={`${i}:${piece}`}>{piece}</mark> : piece));
+}

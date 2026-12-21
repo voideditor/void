@@ -97,16 +97,16 @@ const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
 /** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
-function useEditor(target: Target, send: string | null, onMoved: () => void) {
-  const key = send === null ? draftKey(target) : null;
-  const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
+function useEditor(target: Target, onMoved: () => void) {
+  const key = draftKey(target);
+  const [text, setText] = useState(() => draftOf(key));
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
-    setText(key ? draftOf(key) : "");
+    setText(draftOf(key));
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
     setOpen(false);
     setClosing(false);
@@ -127,7 +127,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   /** What's in it, and its board's draft. */
   const write = (typed: string) => {
     setText(typed);
-    if (key) setDraft(key, typed);
+    setDraft(key, typed);
   };
   // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
   useAsked(target.projectId, ({ kind }) => {
@@ -139,7 +139,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
-    move: (to: Target) => key && moveDraft(key, draftKey(to)),
+    move: (to: Target) => moveDraft(key, draftKey(to)),
     toggle: () => {
       if (open) fold();
       else openOut();
@@ -151,7 +151,8 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
 }
 
 /** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
-export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
+export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
+  const { target, files } = here;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -160,15 +161,13 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
-  const box = useEditor(target, send?.text ?? null, () => setError(null));
+  const box = useEditor(target, () => setError(null));
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
     box.move(moved);
     actions.moveBox(moved, via);
   };
-  // A project made or added from its picker: its page at once, then its board, with what's in the box.
-  const here: Box = { target, send: null, files };
   /** Just me applies to one task and resets when the task is sent. */
   // ⌘↩ (`stay`): sent, the board stays, its new row on it (the user's call, Dec 20: "cmd+enter to send without going to the
   // chat"; a review bot made of what's typed, whatever's picked, till then).
@@ -187,7 +186,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(how === "run" && status !== "in_progress" && { status }) } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
-      await actions.makeTask({ target, send, files }, target, { text: typed, task: made, stay });
+      await actions.makeTask(here, { text: typed, task: made, stay });
       if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
@@ -210,7 +209,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onClearError={() => setError(null)}
           text={box.text}
           onTextChange={box.type}
-          autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}

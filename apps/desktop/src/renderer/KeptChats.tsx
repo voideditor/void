@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
 import { InitialChatTop } from "./chatScroll";
+import { typingName } from "./NameInput";
 import { keepHeights, scrollQuietly } from "./scroll";
 
 /** How many chats stay drawn once shown: shown again, one is put back as it was, not drawn again. */
@@ -51,11 +52,12 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
     for (const child of Array.from(el.children)) if (child !== box) child.remove();
     if (!id || !box) return;
     if (box.parentNode !== el) el.appendChild(box);
-    // At its bottom, as it may have grown since; or where it was. Its input box takes the focus, as a chat shown does.
+    // At its bottom, as it may have grown since; or where it was. Its input box takes the focus, as a chat shown does, but not
+    // from a name being typed in place (typingName).
     const top = tops.get(id);
     const scroll = scrollerOf(box);
     if (scroll) scrollQuietly(scroll, top ?? scroll.scrollHeight - scroll.clientHeight);
-    if (focus) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
+    if (focus && !typingName()) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
     // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
     // how tall its messages are, to be laid out as they were when it's back.
     return () => {

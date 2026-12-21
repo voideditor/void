@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type Thread, type Worktree } from "../shared/types";
+import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type ThreadHead, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
 import { findAgentThreads, readAgentThread } from "./chats";
@@ -14,8 +14,6 @@ import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
 import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
-import { gitChange, gitInstructions } from "./gitPermissions";
-import { saveTeamGit } from "./gitSettings";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
@@ -117,7 +115,7 @@ async function deleteOne(projectId: string, where: string): Promise<boolean> {
 }
 
 /** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
-async function forget(where: string, worktree: Worktree | undefined, chats: Thread[]): Promise<void> {
+async function forget(where: string, worktree: Worktree | undefined, chats: ThreadHead[]): Promise<void> {
   for (const t of chats) stopChat(t.id);
   await Promise.all(chats.map((t) => store.deleteThread(t.id)));
   await stopRepeating(chats);
@@ -271,19 +269,20 @@ async function shownFolders(): Promise<string[]> {
 export const projectHandlers = {
   getState: loadState,
   teamProjects: async (team) => {
-    const { me, teams } = cloudState();
+    const { me, teams, shared } = cloudState();
     if (!me || !teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
     const [all, layout] = await Promise.all([store.projects(), store.layout()]);
-    const listed = await listedIn(team, all.filter((p) => !p.removedAt));
-    const links = await Promise.all(listed.map(async ({ project, name, remote }) => {
+    // Its scope only once this computer shares with the team (sharing.ts), as the sidebar's (state.ts).
+    const listed = await listedIn(team, all.filter((p) => !p.removedAt), shared?.includes(team) ? me.id : undefined);
+    const links = await Promise.all(listed.map(async ({ project, name, remote, teamScope }) => {
       if (project.id === NO_PROJECT) return { id: project.id, name, repo: null };
-      const { gitScope } = await gitInstructions(project, team);
-      return { id: project.id, name, repo: remote ?? await projectRepo(project), ...(gitScope && { gitScope }) };
+      return { id: project.id, name, repo: remote ?? await projectRepo(project), ...(teamScope && { teamScope }) };
     }));
     const current = cloudState();
     if (me.id !== current.me?.id || !current.teams.some((t) => t.id === team)) throw new Error("The account or team changed. Try again.");
     return arrange(links, (link) => link.id, layout.projects, true).items;
   },
+  readChat: (threadId) => store.messagesOf(threadId),
   suggestProjects: async () => suggestProjects(await shownFolders()),
   pickFolder: (purpose) => folderFor(undefined, purpose),
   addProject: async (dir, confirmed) => {
@@ -337,11 +336,6 @@ export const projectHandlers = {
       if (branch) project.mergeInto = oneLine(branch);
       else delete project.mergeInto;
     }),
-  setGitPermissions: (projectId, change, scope) => {
-    const kept = gitChange(change);
-    if (scope) return saveTeamGit(projectId, scope, kept);
-    return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));
-  },
   setUpProject: async (projectId, how, dir, confirmed) => {
     const { currentTeam: team, me } = projectDestination(confirmed);
     const location = await setupLocation(how, dir);

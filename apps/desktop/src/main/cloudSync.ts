@@ -1,20 +1,22 @@
 import type { UIMessage } from "ai";
 import { existsSync } from "node:fs";
 import { taskStatus } from "../shared/kanban";
-import { isAside, isHiddenChat, type Team, type Thread, type WorktreeStatus } from "../shared/types";
+import { isAside, isHiddenChat, type Team, type Thread, type ThreadHead, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
-import { asAgentChat } from "./agent/plainChatHistory";
+import { asAgentChat, asAgentInfo } from "./agent/plainChatHistory";
 import { runningSubagents } from "./backgroundChats";
-import { exec } from "./children";
 import { rateDelay, sharingBatches, SharingLimits } from "./cloudLimits";
 import { sharedParts, trimmed } from "./sharedTranscript";
 import { store } from "./data";
+import { gitHubProjects } from "./gitHubRepos";
 import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
-import type { Layout, StoredProject } from "./store";
+import type { Layout } from "./store";
 import type { TeamProject } from "./teamProjects";
+
+export { gitHubProjects, projectRepo, repoOf } from "./gitHubRepos";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
@@ -62,8 +64,9 @@ export const sentRanks = new Map<string, string>();
 let lastSharing: Set<string> | null = null;
 /** Each chat's reply going, and when it was first sent: its row's time, so the row changes only as the reply grows. */
 const goingSince = new Map<string, { id: string; at: number }>();
+/** Each chat's version (Store.versionOf) whose messages were all sent: not read from its file again till it changes. */
+const sentVersions = new Map<string, number>();
 const projectRows = new Map<string, { id: Promise<string>; cutoff?: number }>();
-const repos = new Map<string, Promise<string | null>>();
 const statuses = new Map<string, { at: number; status: Promise<Record<string, WorktreeStatus>> }>();
 /** What's gone wrong sharing, as it was last said: a round's (""), or a task's (its id). */
 const wrong = new Map<string, unknown>();
@@ -74,56 +77,29 @@ const checkSession = () => sending?.signal.throwIfAborted();
 
 export const why = (err: unknown) => (err instanceof Error ? err.message : err);
 const iso = (ms: number) => new Date(ms).toISOString();
-const branch = (chat: Thread) => chat.worktreeLabel || null;
+const branch = (chat: ThreadHead) => chat.worktreeLabel || null;
 export const isSent = (taskId: string) => sentTasks.has(taskId);
-
-/** As the cloud names it: github.com/owner/name, lowercase. */
-export function repoOf(folder: string, refresh = false): Promise<string | null> {
-  if (refresh) repos.delete(folder);
-  const found =
-    repos.get(folder) ??
-    exec("git", ["remote", "get-url", "origin"], { cwd: folder }).then(({ stdout }) => {
-      const match = /github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(stdout.trim());
-      return match ? `github.com/${match[1]}/${match[2]}`.toLowerCase() : null;
-    }, () => null);
-  repos.set(folder, found);
-  return found;
-}
-
-/** Disconnecting a local checkout must not take the project's shared tasks off the team. */
-export const projectRepo = (project: StoredProject): Promise<string | null> =>
-  project.path ? repoOf(project.path) : Promise.resolve(project.detachedRepo ?? null);
-
-/** The projects here with a repository on GitHub. */
-export async function gitHubProjects() {
-  const found = [];
-  for (const project of await store.projects()) {
-    const repo = project.removedAt ? null : await projectRepo(project);
-    if (repo) found.push({ project, repo });
-  }
-  return found;
-}
 
 /** Sent again from scratch: all of it (another account's, perhaps, to what it can see), or which tasks are up (another team's). */
 export function forgetSent(all: boolean): void {
   lastSharing = null;
   if (!all) return;
   sending?.abort(cancelled);
-  for (const kept of [sentTasks, sentChats, sentMessages, sentRanks, goingSince, projectRows, wrong]) kept.clear();
+  for (const kept of [sentTasks, sentChats, sentMessages, sentRanks, goingSince, sentVersions, projectRows, wrong]) kept.clear();
 }
 
 /** A restored copy must not take over a different installation's route. Older chats can lack either field. */
-export function hostedHere(s: Session, thread: Thread): boolean {
+export function hostedHere(s: Session, thread: ThreadHead): boolean {
   return (!thread.creator || thread.creator.id === s.me.id) && (!thread.deviceId || thread.deviceId === installId());
 }
 
 /** A worktree and its branches can be archived without marking any chat archived: its worktree's, or (a branch's) its task's. */
-function inArchivedWorktree({ worktreePath: path }: Thread, { archivedWorktrees, branches }: Layout): boolean {
+function inArchivedWorktree({ worktreePath: path }: ThreadHead, { archivedWorktrees, branches }: Layout): boolean {
   const task = path ? branches[path] : undefined;
   return !!path && (archivedWorktrees.includes(path) || (task !== undefined && archivedWorktrees.includes(task)));
 }
 
-export function availableWorktree(chat: Thread, layout: Layout): boolean {
+export function availableWorktree(chat: ThreadHead, layout: Layout): boolean {
   const path = chat.worktreePath;
   if (!path) return true;
   const task = layout.branches[path];
@@ -131,13 +107,13 @@ export function availableWorktree(chat: Thread, layout: Layout): boolean {
 }
 
 /** Don't publish a deleted project's tasks into its replacement or wake them with a chat message. */
-export function afterProjectCutoff({ root, repo }: LocalTask, active: string | null, chat = root): boolean {
+export function afterProjectCutoff({ root, repo }: LocalTask, active: string | null, chat: ThreadHead = root): boolean {
   const cutoff = projectRows.get(`${root.teamId ?? active}\n${repo}`)?.cutoff;
   return cutoff === undefined || Math.min(root.createdAt, chat.createdAt) > cutoff;
 }
 
 /** This computer's shared tasks, grouped as its Kanban groups them (Kanban.tsx's kanbanTasks), in projects on GitHub. */
-export async function sharedTasks(threads: Thread[]) {
+export async function sharedTasks(threads: ThreadInfo[]) {
   const [layout, projects] = await Promise.all([store.layout(), gitHubProjects()]);
   const { branches } = layout;
   return projects.flatMap(({ project, repo }) => {
@@ -162,6 +138,7 @@ export async function sharedTasks(threads: Thread[]) {
 function forgetChat(id: string): void {
   sentMessages.delete(id);
   goingSince.delete(id);
+  sentVersions.delete(id);
 }
 
 /**
@@ -299,20 +276,23 @@ async function upload(s: Session, deps: Deps): Promise<void> {
     checkSession();
     const own = tasks.filter(({ root }) => (root.teamId ?? active) === id && hostedHere(s, root))
       .map((task) => ({ ...task, agents: task.agents.filter((agent) => hostedHere(s, agent) && (!agent.teamId || agent.teamId === id)) }));
-    const sends = pending.filter((t) => t.teamId === id);
-    if ((!own.length && !sends.length) || limits.paused(s.me.id, id)) continue;
-    await tried(s.me.id, id, "couldn't check team sync:", shareTeam(s, own, sends, { team: id, deps: snapshot, replying }));
+    const waiting = pending.filter((t) => t.teamId === id);
+    if ((!own.length && !waiting.length) || limits.paused(s.me.id, id)) continue;
+    // Its tasks' chats read now (but those paused): what its reservations are made of, and what's sent.
+    const read = await snapshotOf(own.filter((task) => !limits.paused(s.me.id, task.root.id)), snapshot, replying);
+    const sends = waiting.map((t) => asRead(t, { read }));
+    await tried(s.me.id, id, "couldn't check team sync:", shareTeam(s, own, sends, { team: id, deps: snapshot, replying, read }));
   }
 }
 
-async function shareTeam(s: Session, tasks: LocalTask[], sends: Thread[], snapshot: Omit<Upload, "plan">) {
+async function shareTeam(s: Session, tasks: LocalTask[], sends: ThreadHead[], snapshot: Omit<Upload, "plan">) {
   const shared = new Set(tasks.flatMap(({ root, agents }) => [root.id, ...agents.map((a) => a.id)]));
   if (!sending) return;
   const plan = await checkTeamSync(s, snapshot.team, sends, { shared, signal: sending.signal });
   if (plan.seats && !plan.accepted.size) return;
   for (const task of tasks) {
     checkSession();
-    const chats = [task.root, ...task.agents];
+    const chats = [task.root, ...task.agents].map((t) => asRead(t, snapshot));
     if (plan.seats && !chats.some((t) => t.pendingTeamSends?.some(({ id }) => plan.accepted.has(id)))) continue;
     if (limits.paused(s.me.id, task.root.id)) continue;
     await tried(s.me.id, task.root.id, "couldn't share a task:", publish(s, task, { ...snapshot, plan }));
@@ -321,13 +301,46 @@ async function shareTeam(s: Session, tasks: LocalTask[], sends: Thread[], snapsh
   await acknowledgeSends(sends.filter((t) => !shared.has(t.id)), plan.accepted);
 }
 
-type Upload = { team: string; deps: Deps; replying: ReadonlySet<string>; plan: SyncPlan };
+/** A shared chat as a round sends it, read as the round starts: its rows, its version then, and (with sends waiting) it whole. */
+type Read = { version: number; rows: ReturnType<typeof messageRows>; whole: Thread | null };
+type Upload = { team: string; deps: Deps; replying: ReadonlySet<string>; read: ReadonlyMap<string, Read>; plan: SyncPlan };
+
+/** A chat's own fields as the round read it (its sends waiting then), else as listed. */
+const asRead = (chat: ThreadHead, { read }: Pick<Upload, "read">): ThreadHead => read.get(chat.id)?.whole ?? chat;
+
+/** Whether a chat's messages are as they were all sent: its version's (one known: an info as read), no reply of it going or just gone. */
+function sentAsIs(chat: ThreadInfo, replying: ReadonlySet<string>): boolean {
+  const version = store.versionOf(chat);
+  return version > 0 && sentVersions.get(chat.id) === version && !replying.has(chat.id) && !goingSince.has(chat.id);
+}
+
+/**
+ * A team's shared chats to send, read as its turn in the round starts, so what it reserves and sends is all of then (what's
+ * said meanwhile is the next round's): those changed since they were all sent, with a reply going, or with sends waiting;
+ * no other's file read (a round's every 1.5 s). Each kept as its rows (its words, never tool output); whole only with sends
+ * waiting.
+ */
+async function snapshotOf(tasks: LocalTask[], deps: Deps, replying: ReadonlySet<string>): Promise<Map<string, Read>> {
+  const read = new Map<string, Read>();
+  for (const { root, agents } of tasks) {
+    for (const [i, chat] of [root, ...agents].entries()) {
+      const waiting = (chat.pendingTeamSends?.length ?? 0) > 0;
+      if (!waiting && sentMessages.has(chat.id) && sentAsIs(chat, replying)) continue;
+      const saved = await store.whole(chat.id, { keep: false });
+      if (!saved) continue;
+      // Its agents' as agents' chats are (asAgentChat).
+      const whole = i > 0 ? asAgentChat(saved) : saved;
+      read.set(chat.id, { version: store.versionOf(chat), rows: messageRows(whole, deps, replying), whole: waiting ? whole : null });
+    }
+  }
+  return read;
+}
 
 async function publish(s: Session, task: LocalTask, upload: Upload) {
   try {
     await sendTask(s, task, upload);
     checkSession();
-    await acknowledgeSends([task.root, ...task.agents], upload.plan.accepted);
+    await acknowledgeSends([task.root, ...task.agents].map((t) => asRead(t, upload)), upload.plan.accepted);
   } catch (error) {
     if (error === cancelled || syncRefused(s, upload.team, error)) return;
     // A lost response can hide a successful write. Re-read just this subtree before
@@ -375,7 +388,7 @@ async function takeDown({ client, me, device, shared = [] }: Session, sharing: S
   return all;
 }
 
-async function bindLegacyTask(root: Thread, team: string) {
+async function bindLegacyTask(root: ThreadHead, team: string) {
   if (!root.teamId || !root.deviceId) await store.update(root.id, (t) => {
     t.teamId ??= team;
     t.deviceId ??= installId();
@@ -388,7 +401,7 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   await bindLegacyTask(root, team);
   const status = root.worktreePath === null ? undefined : (await statusOf(deps, project.id))[root.worktreePath];
   checkSession();
-  const chats = [root, ...agents.map(asAgentChat)];
+  const chats = [root, ...agents.map(asAgentInfo)];
   const progress = taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: status?.merge ?? "none" });
   const task = {
     id: root.id,
@@ -416,14 +429,14 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
 }
 
 /** Its memories made on this Mac before its project was on the team's list: up with it now (memories.ts moveUp). */
-function memoriesUp(s: Session, team: string, id: string, root: Thread): void {
+function memoriesUp(s: Session, team: string, id: string, root: ThreadHead): void {
   const here = root.projectId;
   if (!here) return;
   void import("./memories.js").then(({ moveUp }) => moveUp(s, { team, id, here }, root.id))
     .catch((err: unknown) => console.error("couldn't move a session's memories to its team:", why(err)));
 }
 
-async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, replying, plan }: Upload) {
+async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, { deps, read, plan }: Upload) {
   const chatRows = chats.map((chat, i) => ({
     id: chat.id, task_id: root.id, mode: chat.mode ?? "chat", conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
   }));
@@ -434,11 +447,12 @@ async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, r
   // the admitted human rows, never their subsequent replies or deletes inferred from a partial list.
   if (plan.seats) {
     for (const chat of chats) {
-      const rows = messageRows(chat, deps, new Set()).filter((message) => message.role === "user" && plan.accepted.has(message.id));
-      if (!rows.length) continue;
+      const whole = read.get(chat.id)?.whole;
+      const rows = whole ? messageRows(whole, deps, new Set()).filter((message) => message.role === "user" && plan.accepted.has(message.id)) : [];
+      if (!whole || !rows.length) continue;
       await sync(keptChats, chatRows.filter((r) => r.id === chat.id), (batch) => client.from("task_chats").upsert(batch));
       const kept = await keptMessages(client, chat.id);
-      const fresh = await prepareAdmitted({ client, checkSession }, chat, kept, rows);
+      const fresh = await prepareAdmitted({ client, checkSession }, whole, kept, rows);
       await sync(kept, fresh, upsert);
     }
     return;
@@ -448,8 +462,12 @@ async function sendChats(client: Cloud, chats: Thread[], root: Thread, { deps, r
     return client.from("task_chats").delete().in("id", ids);
   });
   for (const chat of chats) {
+    // Only those read as the round started: changed since they were all sent.
+    const now = read.get(chat.id);
+    if (!now) continue;
     const kept = await keptMessages(client, chat.id);
-    await sync(kept, messageRows(chat, deps, replying), upsert, (ids) => client.from("messages").delete().in("id", ids));
+    await sync(kept, now.rows, upsert, (ids) => client.from("messages").delete().in("id", ids));
+    sentVersions.set(chat.id, now.version);
   }
 }
 
@@ -457,7 +475,7 @@ const keptMessages = (client: Cloud, id: string) =>
   keptOf(sentMessages, id, (from, to) => client.from("messages").select("id,seq").eq("chat_id", id).order("id").range(from, to));
 
 /** A task's rank, as it was dragged here: the cloud's to say from then on, once the team drags it (cloud.ts ownRank). */
-async function sendRank({ client }: Session, { id, rank }: Thread): Promise<void> {
+async function sendRank({ client }: Session, { id, rank }: ThreadHead): Promise<void> {
   if (!rank || sentRanks.get(id) === rank) return;
   ok(await client.rpc("set_task_ranks", { ranks: [{ id, rank }] }));
   sentRanks.set(id, rank);

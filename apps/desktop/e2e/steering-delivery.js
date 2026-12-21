@@ -25,7 +25,7 @@ fake("teamSync", { noteTeamSend() {} });
 fake("ipc", { emit() {} });
 fake("github", { forgetPullRequests() {} });
 fake("ai", { replyTo() { assert.fail("the current reply should receive this message"); } });
-for (const name of ["account", "agent/agents", "backgroundChats", "backgroundWorktrees", "chatInbox", "cloud", "cloudSync", "git", "gitPermissions", "recurring", "repoReviewers", "requests", "reviewRuns", "status", "tasks", "teamProjects"]) fake(name);
+for (const name of ["account", "agent/agents", "backgroundChats", "backgroundWorktrees", "chatInbox", "cloud", "cloudSync", "git", "recurring", "repoReviewers", "requests", "reviewRuns", "status", "tasks", "teamProjects"]) fake(name);
 
 const { askPage, replies } = require("../dist/main/replies");
 const { acceptTeammate, addSteer, inputsAfter, steerOf, unanswered } = require("../dist/main/steering");

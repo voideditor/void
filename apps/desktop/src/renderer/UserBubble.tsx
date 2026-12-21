@@ -53,7 +53,7 @@ export function UserBubble({ id, title, text, files = [], row = "message-row", b
   const editing = useContext(EditingContext);
   if (id && editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
-    <div className={row}>
+    <div className={row} data-message={id}>
       {before}
       <MessageText title={title} text={text} files={files} sender={sender} />
       {!hideCopy && <MessageCopy title={title} text={text} />}
@@ -108,7 +108,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   };
   return (
     // `editing` while it's its edit box: what's after it is dimmed (styles.css).
-    <div className={clsx("user-message", draft !== null && "editing")}>
+    <div className={clsx("user-message", draft !== null && "editing")} data-message={id}>
       <div ref={held} className={row} style={draft === null ? undefined : { "--bubble-width": `${width}px` }}>
         {draft === null && (
           <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={edit}>

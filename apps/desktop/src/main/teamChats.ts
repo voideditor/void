@@ -2,7 +2,7 @@ import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban"
 import { syncedChatMode } from "../shared/newChat";
 import { fromApp, userCall } from "../shared/spec";
 import { trimmed } from "./sharedTranscript";
-import type { ChatMode, Message, Thread } from "../shared/types";
+import type { ChatMode, Message, ThreadInfo } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { cloudSession } from "./cloud";
 import type { Session } from "./cloudSync";
@@ -122,7 +122,7 @@ export function timeOf(when: string): number {
 const iso = (when: string) => new Date(timeOf(when)).toISOString();
 
 /** This chat's task's first chat: its task's team is the current one's. */
-async function rootOf(threadId: string): Promise<Thread | null> {
+async function rootOf(threadId: string): Promise<ThreadInfo | null> {
   const [threads, { branches }] = await Promise.all([store.threads(), store.layout()]);
   const thread = threads.find((t) => t.id === threadId);
   const worktree = thread?.worktreePath;
@@ -345,6 +345,18 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   return [...hits.values()];
 }
 
+/** Resolve a message link as the current viewer. Never copy the source title into the receiving transcript. */
+export async function sharedChat(id: string, { teamId, userId }: { teamId: string; userId: string }) {
+  const s = cloudSession();
+  if (!s || s.me.id !== userId || s.current !== teamId || !UUID.test(id)) return null;
+  const chat = ok(await s.client.from("task_chats")
+    .select("task_id, title, tasks!inner(org_id, creator_id, device_id, title, projects!inner(removed_at))")
+    .eq("id", id).eq("tasks.org_id", teamId).is("tasks.deleted_at", null).is("tasks.projects.removed_at", null).maybeSingle());
+  if (!chat || s !== cloudSession() || s.current !== teamId) return null;
+  const local = chat.tasks.creator_id === userId && !!s.device && chat.tasks.device_id === s.device;
+  return { taskId: chat.task_id, title: chat.title || chat.tasks.title || "Untitled", local };
+}
+
 /** Resolve a send from the live, readable chat, never from a cached board row or a displayed name. The server
  * checks these same IDs and both memberships while inserting, in case anything changed during approval. */
 export async function teamRecipient(s: Session, id: string) {
@@ -359,7 +371,7 @@ export async function teamRecipient(s: Session, id: string) {
   const owner = members.find((m) => m.user_id === task.creator_id);
   if (!owner || !members.some((m) => m.user_id === s.me.id)) throw new Error(NO_CHAT);
   return {
-    id: chat.id, title: chat.title || task.title || "Untitled", by: owner.display_name || owner.github_login || "Teammate",
+    id: chat.id, teamId: task.org_id, title: chat.title || task.title || "Untitled", by: owner.display_name || owner.github_login || "Teammate",
     route: { expected_owner: owner.user_id, expected_device: task.device_id, expected_conversation: chat.conversation_id ?? chat.id },
   };
 }

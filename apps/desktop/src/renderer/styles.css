@@ -362,7 +362,8 @@ svg {
  * In the sidebar, a row's icon (New's +, Settings' gear) 3 in, its name 6 past its box (the user's call, Dec 17: "too much
  * space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
  */
-.sidebar .row-main > svg {
+.sidebar .row-main > svg,
+.row-mark {
   margin: 0 -3px 0 3px;
 }
 
@@ -487,8 +488,7 @@ svg {
 }
 
 /* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at); a sidebar session's ⋯ while it's
-   the one shown too, in its status's place (the user's call, Dec 20: "if row is selected in sidebar it should show ... not the
-   status"). */
+   the one shown too (Mathew's call, Dec 20: "if row is selected in sidebar it should show ..."), its status staying at its start. */
 .row:hover .row-keys,
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
@@ -537,20 +537,16 @@ svg {
   rotate: 90deg;
 }
 
-/*
- * A project's sessions, opened out under it: the sidebar's rows, each title from the row's start as a project's name is
- * (nothing before it: the user's call, Dec 17, as Claude and ChatGPT list chats); See more and No sessions in --muted, where
- * a title starts. At a row's right end (`.row-end`) its status (`.row-mark`, RowState: its dot alone while In progress,
- * else its group's icon, 14, Backlog's, Todo's and Repeats' with its dot over it) in a ⋯'s box (24, as far in from the row's end as a ⋯ is), and over it the ⋯, which takes its place while the
- * row's pointed at, its menu's open or it's the session shown (the user's call, Dec 20); a teammate's row, with no ⋯, keeps its
- * status.
- */
-.row-mark {
-  display: inline-grid;
-  flex: none;
+/* Reserve the leading icon slot even on quiet sessions and See more. */
+.see-more .row-main::before {
+  content: "";
+}
+
+.row-mark,
+.see-more .row-main::before {
+  display: grid;
+  flex: 0 0 14px;
   place-items: center;
-  width: 14px;
-  height: 14px;
 }
 
 .row-end {
@@ -559,6 +555,9 @@ svg {
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
+}
+
+.row-end {
   margin-right: calc((var(--row-bg) - var(--control-sm)) / 2);
 }
 
@@ -587,17 +586,13 @@ svg {
   --row-tint: var(--selected);
 }
 
-/* Changes and history take only the space they need, ahead of the fixed avatar and menu slot. */
+/* Changes and history take only the space they need, ahead of the fixed menu slot. */
 .project-tasks .row > .line-counts {
   margin-right: 4px;
 }
 
 .project-tasks .row > .row-pr {
   flex: none;
-}
-
-.project-tasks .row > .task-person {
-  flex: 0 0 var(--control-sm);
 }
 
 .sidebar .row > .row-buttons {
@@ -1058,14 +1053,15 @@ svg {
   font-weight: normal;
 }
 
-/* Set up, in the box's place (SetUp.tsx): its bottom where the box's is, over where its pills' line would be. */
-.new-chat.set-up {
-  padding-bottom: calc(var(--control-md) + 8px);
+/* Folder disconnected replaces a one-line composer, its 4px gap and its picker row. */
+.new-chat .composer,
+.set-up .notice {
+  min-height: calc(var(--control-lg) + 12px + 4px + var(--control-md));
 }
 
 .set-up .notice {
   border: none;
-  padding-inline: var(--inset-row);
+  padding: 0;
 }
 
 /* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
@@ -1187,6 +1183,17 @@ svg.interrupted-icon {
  */
 .composer-box.opened > textarea,
 .composer.stacked .composer-box > textarea {
+  grid-column: 1 / -1;
+}
+
+/* Dictation's meter, in the words' place, under them (it comes before them), drawn after their end. */
+.composer-box > .dictation-meter {
+  grid-row: 3;
+  grid-column: 2;
+}
+
+.composer-box.opened > .dictation-meter,
+.composer.stacked .composer-box > .dictation-meter {
   grid-column: 1 / -1;
 }
 
@@ -1514,6 +1521,31 @@ svg.interrupted-icon {
   content-visibility: hidden;
 }
 
+/*
+ * A message ⌘K went to (docs/design.md, Search chats): a film of --flash over it that fades, as over a moved row (moved.ts
+ * flash): a reply's words, a user's bubble (its corners); in a layer of its own, never over what's round it, and never in the
+ * way of a click.
+ */
+.messages-inner > .reply,
+.messages-inner .message-row > .message {
+  position: relative;
+  isolation: isolate;
+}
+
+.messages-inner > .reply::before,
+.messages-inner .message-row > .message::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+.messages-inner .message-row > .message::before {
+  border-radius: inherit;
+}
+
 /* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
 .message-title {
   display: block;
@@ -1682,7 +1714,10 @@ svg.interrupted-icon {
   text-decoration-color: currentColor;
 }
 
+/* In a message between agents, initials sit beside the arrow, not in the margin of a human bubble. */
 .chat-message-head > .message-sender {
+  position: static;
+  flex: none;
   align-self: center;
 }
 
@@ -1711,7 +1746,7 @@ svg.interrupted-icon {
   user-select: text;
 }
 
-.chat-message-actions:not(:empty) {
+.chat-message-actions {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1934,20 +1969,20 @@ svg.interrupted-icon {
   border-radius: var(--radius-lg);
 }
 
+/* Its status, then Approve and Reject on the line under it: at the row's left, as every ask's buttons are (docs/design.md, Asks). */
 .chat-request-actions {
   grid-area: 2 / 1 / 3 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
 }
 
 .chat-request-actions .field-about {
   display: flex;
+  flex-basis: 100%;
   align-items: center;
   gap: 6px;
-  margin-right: auto;
 }
 
 /*

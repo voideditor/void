@@ -54,6 +54,10 @@ git(MAIN, "worktree", "add", "-q", "-b", "checkout-flow", WT);
 git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
+// A local push beside Fix totals' PR. Date it after the worktree's creation (the reflog rounds to seconds).
+execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/checkout-flow", "checkout-flow"], {
+  cwd: MAIN, env: { ...env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) + 5} +0000` },
+});
 write(WT, "src/cart.ts", "export function total(items: { price: number; qty?: number }[]) {\n  return items.reduce((sum, item) => sum + item.price * (item.qty ?? 1), 0);\n}\n");
 write(WT, "src/receipt.ts", "export const receipt = (n: number) => `${n} items`;\n");
 write(WT, ".void/tests.json", JSON.stringify({
@@ -517,7 +521,7 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Its Session crumb: its task's page, its column's Background tasks tab on its list (not on the run). Then that column as
+    // Its Session crumb: its task's page, its column's Background tab on its list (not on the run). Then that column as
     // the task first opens it (Changes alone), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to-session").click();
     await page.locator(".side-body .running-row").first().waitFor();
@@ -546,8 +550,45 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
+  // The lines a call changed, beside it (Tool activity): an edit and a new file's write, their run's added up, opened to each's.
+  if (!ONLY.length || ONLY.includes("chat-tool-lines")) {
+    const edit = { command: "str_replace", path: "src/checkout.ts", old_str: "  return { ok: true, items: cart.length };", new_str: "  const total = cart.length * 100;\n  return { ok: true, items: cart.length, total };" };
+    const created = { command: "create", path: "src/discount.ts", file_text: "export const discount = (cents: number, percent: number) =>\n  Math.round(cents * (1 - percent / 100));\n" };
+    await send(CHAT, [edit, created].map((input) => `/tool str_replace_based_edit_tool ${JSON.stringify(input)}`).join("\n"));
+    const run = page.locator(".messages:not([hidden]) .tool-group").last();
+    await run.locator(":scope > .line-counts").waitFor();
+    await run.locator(".tool-group-head").click();
+    await run.locator(".tool-group-body .line-counts").nth(1).waitFor();
+    await page.mouse.move(0, 0);
+    await shot("chat-tool-lines");
+  }
+  // A turn's edits (A turn's edits): a reply whose command changed two files and added one, the block under it; a file in it
+  // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. The Changes tab
+  // closed after, the column hidden, as the screens after it start.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
+    const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
+    await send(CHAT, `/tool bash ${JSON.stringify({ command })}`);
+    const edits = page.locator(".messages:not([hidden]) .turn-edits").last();
+    await edits.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits");
+    await edits.locator('.turn-edits-file[data-path="src/cart.ts"]').click();
+    await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
+    await sleep(400);
+    await shot("turn-edits-changes");
+    await edits.locator('button[aria-label="Undo edits"]').click();
+    await page.locator(".alert").waitFor();
+    await shot("turn-edits-undo");
+    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
+    await edits.locator(".turn-edits-undone").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits-undone");
+    await page.locator('.side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+    await closeColumn();
+  }
   // What's running at the end of the chat (Running): a background command and a background agent, one line; clicked, the side
-  // column's Background tab (Background and Bots, the task's reviews in Bots); the agent's card, its page, its steps as they
+  // column's Background tab (Running: the agent and command; Past: the task's reviews); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
@@ -555,9 +596,18 @@ async function teamScreens() {
     await page.locator(".messages:not([hidden]) .messages-inner > .running .running-line").waitFor();
     await shot("running");
     await page.locator(".messages:not([hidden]) .messages-inner > .running .running-line").click();
-    await page.locator('.side-body .running-part[data-part="Background tasks"] .running-row').nth(1).waitFor();
+    await page.locator('.side-body .running-part[data-part="Running"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
+    // Its filter by type: Background agents alone (its tooltip showing), then Bots alone, then All again.
+    for (const [type, name] of [["Background agents", "agents"], ["Bots", "bots"]]) {
+      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).click();
+      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"][aria-checked="true"]`).waitFor();
+      await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).hover();
+      await sleep(900);
+      await shot(`running-filter-${name}`);
+    }
+    await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
     await sleep(800);
@@ -575,6 +625,9 @@ async function teamScreens() {
       await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".messages:not([hidden]) .messages-inner > .running").waitFor({ state: "detached", timeout: 10000 });
+    // All ended: Past, every kind together, the latest to end first.
+    await sleep(300);
+    await shot("running-past");
     await closeColumn();
   }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its
@@ -705,6 +758,39 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // A reply stopped as its command ran (the input box's Stop): the command killed, its call kept, its tool's icon, opened to
+  // Stopped.
+  if (!ONLY.length || ONLY.includes("chat-stopped")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
+    await page.press(".thread-composer textarea", "Enter");
+    await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Running sleep" }).last().waitFor();
+    await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+    await until(async () => !(await replying(CHAT)), 30000);
+    const stopped = page.locator(".messages:not([hidden]) .tool-call").last();
+    await stopped.locator(".tool-call-head").click();
+    await stopped.locator(".tool-call-note", { hasText: "Stopped" }).waitFor();
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-stopped");
+  }
+
+  // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
+  // input box under it steers, which skips it.
+  if (!ONLY.length || ONLY.includes("chat-text-ask")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await page.fill(".thread-composer textarea", '/tool ask_user_text {"awaiting":"Review the plan"}');
+    await page.press(".thread-composer textarea", "Enter");
+    const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    await textAsk.locator(".reply-field").waitFor();
+    await shot("chat-text-ask");
+    await textAsk.locator(".reply-field").fill("Looks right");
+    await textAsk.locator(".reply-field").press("Enter");
+    await until(async () => !(await replying(CHAT)), 30000);
+  }
+
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
@@ -752,12 +838,12 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await returnToBoard();
   }
-  // A Git project's instructions, ending with its merge branch.
+  // A Git project's General settings include a local merge branch picker.
   if (!ONLY.length || ONLY.includes("project-settings-git")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
-    await projectSettings.locator(".git-settings-label").waitFor();
+    await projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true }).waitFor();
     await shot("project-settings-git");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();

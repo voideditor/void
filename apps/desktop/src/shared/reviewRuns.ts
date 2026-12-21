@@ -1,4 +1,11 @@
-import type { Review } from "./types";
+/** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
+export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
+
+/**
+ * When a review bot's to run, as the user would have it (the user's call, Dec 20): a suggestion to the Main agent, which runs
+ * them itself (run_reviewers) and reads it with list_reviewers; what the user says in the chat, or a memory, goes over it.
+ */
+export type ReviewerTiming = "pr" | "finish";
 
 /** A PR reviewer's review of one commit in a task, one of its chats' (main/prReviews.ts), as its task's Background tab and its bot's Runs list it. */
 export interface ReviewRun {
@@ -18,4 +25,9 @@ export interface ReviewRun {
   at: number;
   /** Its review chat: a thread kept out of the state's (Thread.reviewRun); none's made for one canceled before it started. */
   chat: string;
+  /**
+   * The app reviewing it (main/instances.ts AppProcess): its main process, and when that started. Another app with the same
+   * data folder open leaves it be while that one's open. None on one canceled before it started, or from before runs said.
+   */
+  app?: { pid: number; since: number };
 }

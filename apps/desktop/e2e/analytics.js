@@ -155,10 +155,10 @@ const openToggles = async (page) => {
     const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
     const { threadId } = await page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text, spec: true }), { projectId, text: PROMPT });
     // Its reply, which the window asks for, ends.
-    const replied = await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id) && s.threads.find((t) => t.id === id)?.messages.some((m) => m.role === "assistant")), threadId), 30000);
+    const replied = await until(() => page.evaluate((id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => !s.replying.includes(id) && chat?.messages.some((m) => m.role === "assistant")), threadId), 30000);
     check(!!replied, "the spec's first reply came and ended");
     // An item sent to it, and the reply to that ending: a second answer, and nothing replying.
-    const answers = (id) => window.api.getState().then((s) => (s.replying.includes(id) ? -1 : s.threads.find((t) => t.id === id).messages.filter((m) => m.role === "assistant").length));
+    const answers = (id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => (s.replying.includes(id) ? -1 : chat.messages.filter((m) => m.role === "assistant").length));
     const first = await page.evaluate(answers, threadId);
     await page.evaluate(({ threadId, text }) => window.api.sendSpec(threadId, text, []), { threadId, text: ITEM });
     check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the item's reply came and ended");

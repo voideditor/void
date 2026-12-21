@@ -17,6 +17,7 @@ const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "previews");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -76,7 +77,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   const errors = [];
   const launch = async () => {
     const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-    app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+    quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
     const page = await app.firstWindow();
     page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -124,13 +125,9 @@ const saved = (id) => threads().find((t) => t.id === id);
   const shownAddress = () => page.locator(".side .browser-view .browser-address").inputValue().catch(() => "");
   const previewLinks = () => page.locator(".messages:not([hidden]) .reply .chat-link:has(svg.lucide-app-window)");
 
-  // ---- the Main agent is told to start branches wherever it can, and to link their previews
+  // ---- preview guidance doesn't require delegating the work
   let { reply } = await ask("/system");
-  check(
-    reply.text.includes("start them wherever you can") && reply.text.includes("so does a single change that's more than quick") && reply.text.includes("(void-desktop://chat/…/preview/…)") && reply.text.includes("link that preview instead") && reply.text.includes("start_preview"),
-    "the Main agent hands work to branches wherever it can, and links a branch's preview (its chat › its preview) instead of its chat",
-    reply.text.slice(-2400),
-  );
+  check(!reply.text.includes("start them wherever you can") && reply.text.includes("start_preview"), "the Main agent can share a preview without delegating first");
   check(reply.text.includes("When your work has something the user can look at") && !reply.text.includes("You're one of a task's agents"), "any agent starts a preview of what there is to see; the Main agent isn't told it's a branch's agent");
 
   // ---- a page of its own: kept in the app's folder, served over http (a file:// page could read any file), opened beside the chat
@@ -248,7 +245,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   check(parts.text === "Agent 1Pricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
-  await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check);
+  await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check, 8);
   const line = await crumb.evaluate((el) => ({ decoration: getComputedStyle(el).textDecorationLine, line: getComputedStyle(el).backgroundImage, size: getComputedStyle(el).backgroundSize }));
   check(line.decoration === "none" && line.line.startsWith("linear-gradient") && line.size === "100% 1px", "it reads as one link: one line under all of it, icons and chevron too, not the words' own underline", line);
   const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");
@@ -270,7 +267,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await page.evaluate((id) => window.api.stopReply(id), threadId);
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), threadId)), "the Main agent's reply stopped");
   const told = saved(branchChat?.id)?.messages.at(-1)?.text ?? "";
-  check(told.includes("You're one of a task's agents, on a branch of your own") && told.includes("end each turn with wrap_up") && told.includes("your preview's link") && !told.includes("start_agent"), "an agent is told its report (its recap, its final message) goes to the Main agent, its preview's link in it", told.slice(-1600));
+  check(told.includes("start a preview of it with start_preview") && !/wrap_up|start_agent|message_parent/.test(told), "agents get the same preview guidance without a reporting protocol", told.slice(-600));
 
   // ---- the Main agent reads its agent's chat, as Claude's agents read their other sessions: the newest messages, each the
   // words and the tool calls, a line each, paged back; and finds it by what was run in it
@@ -279,7 +276,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   r = await call("read_chat", { id: branchChat?.id, before: newest?.earlier });
   const older = r.out;
   check(
-    newest?.messages === 6 && typeof newest.earlier === "string" && /^(?:User|Void): (?:\[text 3\] )?\/system/.test(newest.transcript) && !newest.transcript.includes("Slow page") &&
+    newest?.messages === 6 && typeof newest.earlier === "string" && newest.transcript.startsWith('[Agent message from "Main"] /system') && !newest.transcript.includes("Slow page") &&
       older?.transcript.includes('[start_preview {"title":"Slow page","command":"node slow.js"}] → {"link":"[Slow page](void-desktop://chat/') && older.earlier === undefined,
     "read_chat: the newest messages first, each the agent's words and its tool calls ([tool, given] → what came of it), and earlier to page back",
     { newest, older: older?.transcript.slice(0, 1200) },

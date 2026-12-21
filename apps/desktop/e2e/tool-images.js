@@ -48,19 +48,22 @@ function bridge() {
   const user = { id: "q", role: "user", createdAt: now, text, parts: [{ type: "file", mediaType: "image/png", filename: "sample.png", url: window.images[0] }, { type: "text", text }] };
   const messages = [user, { id: "a", role: "assistant", createdAt: now, text: "", parts, finished: true }];
   const projects = [{ id: "studio", name: "Studio", repo: null, path: null, git: false, archived: [], worktrees: [] }];
-  const threads = [{ id: "chat", projectId: "studio", title: "Image review", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, messages }];
+  // The chat as listed (its info), its messages read as it's opened (readChat, readChatNow), as the main process sends them.
+  const threads = [{ id: "chat", projectId: "studio", title: "Image review", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, specWaits: false, sentAt: now, lastAt: now, asked: text, steering: false }];
+  const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   navigator.clipboard.write = async ([item]) => {
     window.copied = await createImageBitmap(await item.getType("image/png"));
   };
   window.bridge = {
-    platform: "darwin", home: "/tmp", on: () => () => {},
+    platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
       if (name === "saveImage") window.saveRequest = args;
       if (name === "setup") return { needed: false };
-      if (name === "getState") return state;
+      if (name === "getState") return { ...state, messages: {}, delta: true };
+      if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
       if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];
@@ -73,6 +76,9 @@ async function check(page, app) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
   page.setDefaultTimeout(6000);
+  // Measured at the size it was written at (the one it goes back to below), whatever the screen: a group with a result open
+  // fits in half of it, unscrolled, as it doesn't in a window cut down to a CI Mac's smaller screen.
+  await page.setViewportSize({ width: 1050, height: 728 });
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
   await page.locator('.kanban .task-row[data-title="Image review"]').click();
@@ -323,7 +329,8 @@ if (process.versions.electron) {
   const { saveImage } = require("../dist/main/saveImage");
   app.dock?.hide();
   app.whenReady().then(() => {
-    global.win = new BrowserWindow({ show: false, width: 1050, height: 760 });
+    // As large as it's made, whatever the screen, as the app's window for the checks is (main.ts): a CI Mac's is smaller.
+    global.win = new BrowserWindow({ show: false, width: 1050, height: 760, enableLargerThanScreen: true });
     // Use the built file saver, with the system picker restricted to this test's scratch directory.
     global.testSave = async ({ args, cancel }) => {
       const file = path.join(app.getPath("userData"), cancel ? "cancelled" : "saved");

@@ -3,6 +3,7 @@ import type { ChatStatus, ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../shared/specState";
 import type { AppState, Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
+import { chatIn, letGo, readChat } from "./chatMessages";
 import { whenMade } from "./making";
 import { queryClient, stateKey } from "./queries";
 
@@ -39,12 +40,40 @@ const transport: ChatTransport<UIMessage> = {
 };
 
 const chats = new Map<string, Chat<UIMessage>>();
+/** The chats drawn here (a ThreadView each: KeptChats), by how many views draw each. */
+const drawn = new Map<string, number>();
 
-/** One Chat per thread for the session, so a reply keeps streaming while another chat is open. */
+/**
+ * One Chat per thread while it's drawn or a reply's going in it here, so a reply keeps streaming while another chat is open.
+ * One drawn anew with no reply going is as saved (it may have changed since: a reply failed while it wasn't drawn).
+ */
 export function chatFor(thread: Thread): Chat<UIMessage> {
-  const chat = chats.get(thread.id) ?? new Chat<UIMessage>({ id: thread.id, transport, messages: savedLog(thread.messages) });
-  chats.set(thread.id, chat);
+  let chat = chats.get(thread.id);
+  if (!chat) chats.set(thread.id, (chat = new Chat<UIMessage>({ id: thread.id, transport, messages: savedLog(thread.messages), onFinish: () => setTimeout(() => sweep(thread.id)) })));
+  else if (!drawn.get(thread.id) && !replyGoing(thread.id)) chat.messages = savedLog(thread.messages);
   return chat;
+}
+
+/**
+ * A chat neither drawn nor replying here: its Chat let go, and its messages (but one whose reply failed: its error's shown once
+ * it's drawn). Every chat's history is never held: only those in use (chatMessages.ts).
+ */
+function sweep(id: string): void {
+  const chat = chats.get(id);
+  if (drawn.get(id) || replyGoing(id)) return;
+  if (chat && chat.status !== "error") chats.delete(id);
+  letGo(id, "reply");
+}
+
+/** The chat drawn (a ThreadView's), as it's drawn and till it isn't: its Chat kept meanwhile. */
+export function drawChat(id: string): () => void {
+  drawn.set(id, (drawn.get(id) ?? 0) + 1);
+  return () => {
+    const left = (drawn.get(id) ?? 1) - 1;
+    if (left > 0) drawn.set(id, left);
+    else drawn.delete(id);
+    sweep(id);
+  };
 }
 
 /** Whether a reply is going in the chat here: streaming, or ended but not yet closed. */
@@ -69,22 +98,32 @@ function asSaved(thread: Thread): Chat<UIMessage> | null {
  */
 export const isReplying = (status: ChatStatus, going: boolean): boolean => status === "submitted" || status === "streaming" || going;
 
-/** A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved. */
+/** The chat as saved now, its messages read (it's held, so a state read has them as they are). */
+async function savedNow(threadId: string): Promise<Thread | null> {
+  return chatIn(await api.getState(), threadId);
+}
+
+/**
+ * A chat saved with a message to reply to (a task's branch's first, or one the task sent it): its reply starts, as saved, its
+ * messages held while it goes (chatMessages.ts), whether it's drawn or not.
+ */
 export async function replyToSaved(threadId: string): Promise<void> {
   // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
+  const saved = (await readChat(threadId, "reply")) ? await savedNow(threadId) : null;
   const to = saved?.messages.at(-1);
-  if (!saved || to?.role !== "user") return;
+  if (!saved || to?.role !== "user") return sweep(threadId);
   // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
   // never its Working first: this read can be ahead of the page's (a spec's message, before its send's answer).
   await inState(threadId, to.id);
-  void asSaved(saved)?.regenerate({ metadata: "chat:reply" });
+  const chat = asSaved(saved);
+  if (chat) void chat.regenerate({ metadata: "chat:reply" });
+  else sweep(threadId);
 }
 
 /** Once the page's state has the message `id` in the chat `threadId`; or 2s on, so one that never comes holds nothing up. */
 function inState(threadId: string, id: string): Promise<void> {
-  const has = () => queryClient.getQueryData<AppState>(stateKey)?.threads.some((t) => t.id === threadId && t.messages.some((m) => m.id === id)) === true;
+  const has = () => queryClient.getQueryData<AppState>(stateKey)?.messages?.[threadId]?.messages.some((m) => m.id === id) === true;
   return new Promise((resolve) => {
     if (has()) return resolve();
     const done = () => {
@@ -106,7 +145,8 @@ function inState(threadId: string, id: string): Promise<void> {
 export async function showSaved(threadId: string): Promise<void> {
   if (!chats.has(threadId)) return;
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
-  const saved = (await api.getState()).threads.find((t) => t.id === threadId);
+  // One not drawn (its Chat kept for its failed reply's error) is made as saved as it's drawn (chatFor).
+  const saved = drawn.get(threadId) ? await savedNow(threadId) : null;
   if (saved) asSaved(saved);
 }
 

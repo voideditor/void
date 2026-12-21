@@ -3,12 +3,13 @@ import { Tabs } from "radix-ui";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
-import type { RepoReviewer, Review, ReviewRun, Thread } from "../shared/types";
+import type { RepoReviewer, Review, ReviewRun, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { BotModel, BotTiming } from "./BotModel";
 import { BotOnboard } from "./BotOnboard";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
+import { Find } from "./find/FindBar";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
 import { useOwnEscape } from "./NameInput";
 import { queryClient, updateState } from "./queries";
@@ -71,6 +72,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
           <header className="bar main-header">
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
           </header>
+          <Find id={`bot:${bot.id}:${view.tab}`} region="main" />
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
           <Kept
             ids={tabs}
@@ -258,8 +260,8 @@ function BotTabs({ tab, onPick }: { tab: BotTab; onPick: (tab: BotTab) => void }
  * A bot's runs, newest first, each with its task: its own chat (its first with no role: its Main agent), looked for once
  * a task, and its title; with none, its worktree's name.
  */
-function runsOf(reviewRuns: ReviewRun[], threads: Thread[], botId: string) {
-  const chats = new Map<string, Thread | undefined>();
+function runsOf(reviewRuns: ReviewRun[], threads: ThreadInfo[], botId: string) {
+  const chats = new Map<string, ThreadInfo | undefined>();
   const chatOf = (task: string) => {
     if (!chats.has(task)) chats.set(task, chatsIn(threads, task).find((t) => !t.role));
     return chats.get(task);
@@ -304,10 +306,10 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
 
 /**
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
- * it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's call, Dec 18: "instead of having go to
+ * it, as atop a run's page in a task's Background tab, its breadcrumbs (the user's call, Dec 18: "instead of having go to
  * session, go to commit, it shows up as breadcrumbs"): Session: its task (`task`, its title; none for a task that's gone), its
- * page with its column's Background tasks tab open on its list, not on this run (the user's call, Dec 18: "it should have
- * Background tasks tab open not to the bot though"); › Commit: its short id, its page with its column's Changes on that
+ * page with its column's Background tab open on its list, not on this run (the user's call, Dec 18: "it should have
+ * Background tab open not to the bot though"); › Commit: its short id, its page with its column's Changes on that
  * commit; each with `ArrowUpRight` after it, a link's (the user's call, Dec 18: "write a link icon to their right").
  * Then what that tab shows of it (A run).
  */
@@ -343,6 +345,7 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
               </div>
             )}
             <ReviewRunView key={run.id} id={run.id} cwd={run.task} onOpenFile={onOpenFile} />
+            <Find id={`transcript:${run.id}`} region="side" />
           </div>
         </section>
       </Panel>

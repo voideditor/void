@@ -10,6 +10,7 @@ import { CiView, ciQuery } from "./CiView";
 import { readChanges } from "./changesFirst";
 import { DiffView } from "./DiffView";
 import { FilesView } from "./FilesView";
+import { FindBar, FindPlace, useFind, type FindScope } from "./find/FindBar";
 import { KeptViews } from "./kept";
 import { prsQuery, PullRequestView } from "./PullRequestView";
 import { filesQuery, openWhenRead, queryClient, useProjectStatus } from "./queries";
@@ -82,24 +83,27 @@ export function SidePanel({ panes, toggles, chats, ...props }: SidePanelProps) {
 function SideHalf({ place, panes, chats, toggles, ...props }: Omit<SidePanelProps, "toggles"> & { place: Place; toggles?: ReactNode }) {
   const half = place === "low" && panes.low ? panes.low : panes;
   const tab = half.side.find((t) => t.key === half.shown);
+  // ⌘F here: its tab's own find (docs/design.md, Find); a browser tab's in its page, its bar in its toolbar.
+  const find = useFind(`side:${props.at.column}\n${tab?.key ?? ""}`, tab?.kind === "browser" ? tab.id : undefined);
   return (
     <>
       <SideTabs panes={panes} place={place} chats={chats} actions={props.at.actions} toggles={toggles} />
       <div className="side-body" data-place={place}>
-        {tab && <SideBody tab={tab} {...props} />}
+        {tab && <SideBody tab={tab} find={find} {...props} />}
+        <FindPlace find={find} region="side" bar={tab?.kind !== "browser"} />
         {panes.low ? <DropZone place={place} /> : <DropZone place="low" below />}
       </div>
     </>
   );
 }
 
-function SideBody({ tab, at: { column, cwd, projectId, actions, owner }, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab }): ReactNode {
+function SideBody({ tab, find, at: { column, cwd, projectId, actions, owner }, canChat, coming, chat, kept }: Omit<SidePanelProps, "panes" | "toggles" | "chats"> & { tab: SideTab; find: FindScope }): ReactNode {
   if (isKept(tab)) return kept(tab.key);
   switch (tab.kind) {
     case "terminal":
       return cwd !== null && <TerminalView key={cwd} cwd={cwd} />;
     case "browser":
-      return <SideBrowser key={tab.id} id={tab.id} />;
+      return <SideBrowser key={tab.id} id={tab.id} find={find.state.open && <FindBar find={find} />} />;
     case "chat":
       return chat(tab.id);
     case "new":
@@ -118,7 +122,7 @@ function keptView(tab: KeptTab, { column, cwd, projectId, actions, owner, runs }
     case "changes":
       return (
         cwd !== null && (
-          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.commit && tab.at !== undefined ? { commit: tab.commit, at: tab.at } : undefined} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
+          <DiffView key={cwd} cwd={cwd} projectId={projectId} asked={tab.commit && tab.at !== undefined ? { commit: tab.commit, at: tab.at, file: tab.file, label: tab.label } : undefined} onEdit={(file, line) => open(file, (p) => openFile(p, file, line))} onOpenPr={(url) => update((p) => openSide(p, "pr", url))} />
         )
       );
     case "ci":
@@ -154,10 +158,13 @@ export function KeptTabViews({ kept: { kept, boxes, shown, tabOf }, at }: { kept
   return <KeptViews kept={kept} boxes={boxes} shown={shown} view={view} />;
 }
 
-/** A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). */
-function SideBrowser({ id }: { id: string }) {
+/**
+ * A browser tab's page: hidden while a tab's dragged, or it'd take the pointer from the drag (it's drawn over the app). Its
+ * find's bar (`find`) in its toolbar.
+ */
+function SideBrowser({ id, find }: { id: string; find: ReactNode }) {
   const dragging = useDragging();
-  return <BrowserView id={id} visible={!dragging} />;
+  return <BrowserView id={id} visible={!dragging} find={find} />;
 }
 
 /** A choice of the New tab's: a large list item, its icon and name; what it shows read as the pointer (or the focus) comes to it. */
@@ -216,7 +223,7 @@ function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actio
       {(canChat || coming || canRun) && (
         <div className="side-new-group">
           {(canChat || coming) && <Choice icon={MessageSquare} label="Side Chat" onChoose={newChat} />}
-          {canRun && <Choice icon={Layers} label="Background tasks" onChoose={running} />}
+          {canRun && <Choice icon={Layers} label="Background" onChoose={running} />}
         </div>
       )}
       {groups.map((group) => (

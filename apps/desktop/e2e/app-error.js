@@ -9,7 +9,7 @@ const { TMP } = require("./lib/scratch");
 function bridge() {
   const failure = sessionStorage.recovered ? null : new URLSearchParams(location.search).get("fail");
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects: [], threads: [], cloud, remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects: [], threads: [], cloud, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   window.calls = [];
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {},
@@ -22,6 +22,12 @@ function bridge() {
           if (failure === "refresh" && window.calls.filter((name) => name === method).length > 1) throw Error("offline");
           // An incompatible response that passes the initial read but fails when the board renders.
           return failure === "render" ? { ...state, remoteTasks: null } : state;
+        case "appUpdate": return failure === "sidebar" ? { version: "1.2.3", downloaded: true } : null;
+        case "installUpdate":
+          if (failure === "sidebar" && !window.failInstall) {
+            await new Promise((_, reject) => { window.failInstall = () => reject(Error("Installer unavailable")); });
+          }
+          return;
         case "checkForUpdate":
           if (window.pauseUpdate) await new Promise((resolve) => { window.resumeUpdate = resolve; });
           return window.available ? { version: "1.2.3", downloaded: true } : null;
@@ -80,6 +86,22 @@ async function check(page, out) {
   await page.locator(".sidebar").waitFor();
   assert.equal(await heading.count(), 0);
   console.log("ok a failed background refresh keeps the last board");
+
+  url.searchParams.set("fail", "sidebar");
+  await page.goto(url.href);
+  const install = page.locator(".sidebar").getByRole("button", { name: "Update to 1.2.3" });
+  await install.click();
+  await install.locator(".spin").waitFor();
+  await page.evaluate(() => window.failInstall());
+  const popup = page.locator('.error-popup[data-state="open"]', { hasText: "Couldn’t update" });
+  await popup.waitFor();
+  assert.equal(await popup.locator(".error-popup-message").innerText(), "Installer unavailable");
+  await install.locator(".spin").waitFor({ state: "detached" });
+  await popup.locator(".error-popup-close").click();
+  await install.click();
+  await page.waitForFunction(() => window.calls.filter((name) => name === "installUpdate").length === 2);
+  assert.equal(await heading.count(), 0);
+  console.log("ok a failed sidebar update shows its error and the button accepts another attempt");
 
   await open("render");
   await page.evaluate(() => { window.available = true; });

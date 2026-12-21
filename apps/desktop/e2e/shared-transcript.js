@@ -61,12 +61,14 @@ test("live and saved replies share only fresh display fields, with no phantom ro
   assert.deepEqual(rowsOf("chat", messages, answer("reply", hidden)).map((r) => r.id), ["prompt"]);
   const live = rowsOf("chat", messages, saved);
   assert.deepEqual(live.map((r) => [r.id, r.seq, r.done]), [["prompt", 0, true], ["reply", 1, false]]);
+  assert.equal((await receive("chat", live)).streaming, true);
   assert.deepEqual(live[1].parts, [text("Visible")]);
   assert.equal(rowsOf("chat", messages, saved)[1].created_at, live[1].created_at);
   const final = rowsOf("chat", [...messages, saved], saved);
   assert.deepEqual(final[1].parts, live[1].parts);
   assert.equal(final.length, 2);
   assert.equal(final[1].done, true);
+  assert.equal((await receive("chat", final)).streaming, false);
   assert.deepEqual(saved, before);
   assert.doesNotMatch(JSON.stringify([live, final, await receive("chat", final)]), /PRIVATE/);
 });

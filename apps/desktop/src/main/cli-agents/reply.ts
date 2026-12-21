@@ -8,13 +8,14 @@ import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
+import { undoNotes, withNote } from "../agent/undoNotes";
 import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
-import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart } from "./types";
+import { messageOf, type AgentEvent, type AgentPrompt, type AgentTurn, type Levels, type PromptPart, type TakeInput } from "./types";
 
 /**
  * A reply from an agent's model: one of its turns, its words and tool calls written as the chunks a reply from an API
@@ -118,17 +119,19 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 /** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
 function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSignal, accepted: (message: Message) => void) {
   const serialize = oneAtATime();
-  let take: ((prompt: AgentPrompt) => Promise<boolean>) | null = null;
+  let take: TakeInput | null = null;
   const steer = () => serialize(async () => {
     const send = take;
     if (!send || !steers || signal.aborted || steers.undelivered) return;
     for (const message of await steers.take()) {
-      if (!(await send(promptOf(modelParts(message, spec, inlineImage))).catch(() => false))) {
+      const prompt = promptOf(modelParts(message, spec, inlineImage));
+      const result = await send(prompt, { id: message.id, place: () => accepted(message) }).catch(() => false);
+      if (!result) {
         // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
         steers.undelivered = true;
         return;
       }
-      accepted(message);
+      if (result === true) accepted(message);
     }
   });
   const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
@@ -149,8 +152,8 @@ function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSigna
 async function agentReply({ agent, found, tools, write, keepPartial, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
-  const closeText = () => {
-    if (text) write({ type: "text-end", id: text });
+  const closeText = (discard = false) => {
+    if (text) write({ type: "text-end", id: text, ...(discard && { providerMetadata: { void: { discarded: true } } }) });
     text = null;
   };
   const { steer, steerable, finish } = delivery(steers, spec, turn.signal, (message) => {
@@ -178,6 +181,11 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
     compaction = { id: compaction?.id ?? randomUUID(), going: false };
     return write({ type: "data-compaction", id: compaction.id, data: { compacted: true, ...(summary && { summary }) } });
   };
+  /** One of its own calls ended; or, its turn stopped, left to end as every call going then does, saying who stopped it (replies.ts endedAsStopped). */
+  const ended = ({ id, output, error }: Extract<AgentEvent, { type: "tool-end" }>) => {
+    if (!own.delete(id) || turn.signal.aborted) return;
+    write(error ? { type: "tool-output-error", toolCallId: id, errorText: output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
+  };
   const emit = (event: AgentEvent) => {
     switch (event.type) {
       case "session":
@@ -190,14 +198,15 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
           write({ type: "text-start", id: text });
         }
         return write({ type: "text-delta", id: text, delta: event.delta });
+      case "text-end":
+        return closeText(event.discard);
       case "tool-start":
         if (event.server === "void") return;
         closeText();
         own.add(event.id);
         return write({ type: "tool-input-available", toolCallId: event.id, toolName: event.server ? `${event.server}: ${event.name}` : event.name, input: event.input ?? {}, dynamic: true });
       case "tool-end":
-        if (!own.delete(event.id)) return;
-        return write(event.error ? { type: "tool-output-error", toolCallId: event.id, errorText: event.output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: event.id, output: event.output, dynamic: true });
+        return ended(event);
       case "compaction":
         return compacted(event.state, event.summary);
     }
@@ -213,7 +222,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
     await finish();
     closeText();
     compacted("dropped");
-    for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: turn.signal.aborted ? "Stopped." : "It didn't finish.", dynamic: true });
+    if (!turn.signal.aborted) for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: "It didn't finish.", dynamic: true });
     write({ type: "finish-step" });
     served.stop();
   }
@@ -235,12 +244,17 @@ export function agentOnly(option: ModelOption): ProviderModel {
 
 /** A coding agent's short answer: a turn of its own with no tools, not kept. */
 export async function agentAnswer({ agent, found, model }: AgentModelOf, ask: { system: string; prompt: string; signal: AbortSignal }): Promise<string> {
+  const complete: string[] = [];
   let said = "";
   const emit = (event: AgentEvent) => {
     if (event.type === "text") said += event.delta;
+    if (event.type === "text-end") {
+      if (said && !event.discard) complete.push(said);
+      said = "";
+    }
   };
   await agent.run(found, { cwd: noFolder(), model, effort: null, fast: null, session: null, ...ask, mcp: null, ephemeral: true, env: await shellEnv(), approve: async () => false, emit });
-  return said;
+  return [...complete, said].filter(Boolean).join("\n\n");
 }
 
 /**
@@ -269,7 +283,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
           steers,
           ephemeral: false,
           signal: ctx.signal,
-          // A command the user's GitHub instructions refuse (agent/shipping.ts gate) is declined: the agent's own shell can't be told why.
+          // Native tools receive an approval decision. Void's own tools handle their commands separately.
           approve: ({ id, tool, summary }) => ctx.approve(id ?? randomUUID(), tool, summary).catch(() => false),
           // Keep Cursor's new session only if there's a partial reply for Retry to continue.
           keepPartial: async (id) => {
@@ -328,8 +342,8 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
-const wordsOf = (message: Message, spec: boolean) =>
-  modelParts(message, spec, inlineImage)
+const wordsOf = (message: Message, spec: boolean, note?: string) =>
+  withNote(note, modelParts(message, spec, inlineImage))
     .flatMap((part) => {
       if (part.type === "file") return [NO_IMAGE];
       return part.type === "text" ? [part.text] : [];
@@ -340,13 +354,14 @@ const wordsOf = (message: Message, spec: boolean) =>
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
   const spec = thread.mode === "spec";
+  const notes = undoNotes(thread.messages);
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec, inlineImage) : []));
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? withNote(notes.get(m.id), modelParts(m, spec, inlineImage)) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return promptOf(now);
-  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec, notes.get(m.id))}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
   return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);
 }

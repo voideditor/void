@@ -315,7 +315,7 @@ function buildForMe(bot: RepoReviewer, shell: Shell) {
   const target = projectTarget(bot.projectId);
   const now = asTyped(bot.instructions).trim();
   const text = [`Build the review bot “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
-  makeTask(shell, { target, send: null, files: [] }, target, { text, task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
+  makeTask(shell, { target, files: [] }, { text, task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
 }
 
 /** An example to start from: its words the bot's instructions, after what's there (nothing written over). */

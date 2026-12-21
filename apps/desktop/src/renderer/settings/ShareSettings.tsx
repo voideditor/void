@@ -35,17 +35,21 @@ const teamProjectsQuery = (account: string | undefined, teamId: string) => query
   refetchInterval: MEMBERSHIP_INTERVAL,
 });
 
-/** Use live board state for the current team. Reading other teams' lists leaves the board and drafts in place. */
+/**
+ * Use live board state for the current team. Reading other teams' lists leaves the board and drafts in place. The current
+ * team's own list is read too, though not shown: once another team's picked (a project's settings opened under it, a team
+ * made or joined), this one's list is there in that frame, not a frame after.
+ */
 function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & { teamId: string | null }) {
   const current = teamId === cloud.currentTeam;
-  const other = useQuery({ ...teamProjectsQuery(cloud.me?.id, teamId ?? ""), enabled: !current && !!teamId });
+  const listed = useQuery({ ...teamProjectsQuery(cloud.me?.id, teamId ?? ""), enabled: !!teamId });
   // Keep the team's project order and ignore stale links during a team or account switch.
-  const links = (current ? projects : other.data ?? []).filter((p) =>
-    p.gitScope ? p.gitScope.teamId === teamId && p.gitScope.userId === cloud.me?.id : !("remote" in p && p.remote),
+  const links = (current ? projects : listed.data ?? []).filter((p) =>
+    p.teamScope ? p.teamScope.teamId === teamId && p.teamScope.userId === cloud.me?.id : !("remote" in p && p.remote),
   );
   return (
     <div className="team-projects" data-current={current || undefined}>
-      {!current && other.isError && <p className="setting empty">Couldn’t load team projects</p>}
+      {!current && listed.isError && <p className="setting empty">Couldn’t load team projects</p>}
       {links.length > 0 && (
         <div className="team-project-list" role="group" aria-label={teamId ? "Team projects" : "Projects"}>
           <div className="team-project-label">{teamId ? "Team projects" : "Projects"}</div>
@@ -155,8 +159,8 @@ const inviteLockQuery = (teamId: string) => queryOptions({ queryKey: ["invite-lo
 export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
   const account = cloud.me?.id;
+  // Team's two message choices, signed in to the cloud or not (Settings shows them either way): there as it opens.
   useEffect(() => {
-    if (!account) return;
     void client.prefetchQuery(teammateSettingsQuery(account, "outgoing"));
     void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
   }, [account, client]);

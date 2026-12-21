@@ -166,7 +166,11 @@ for (const mode of ["chat", "spec"]) test(`resume ${mode} interrupted before its
   const resume = page.locator(resumeButton);
   await resume.waitFor();
   if (mode === "spec") await page.locator(".spec-mark.interrupted-icon").waitFor();
-  const chat = () => page.evaluate(async () => (await window.api.getState()).threads[0]);
+  // Its info and its messages (read per chat: the state lists chats without them).
+  const chat = () => page.evaluate(async () => {
+    const [info] = (await window.api.getState()).threads;
+    return { ...info, ...(await window.api.readChat(info.id)) };
+  });
   const before = await chat();
   assert.equal(before.mode, mode);
   assert.deepEqual(before.messages.map((m) => m.role), ["user"]);
@@ -199,7 +203,11 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   } else await input.press("Escape");
   await resume.waitFor();
   assert.equal(await page.locator(".interrupted-icon").count(), 0);
-  const chat = () => page.evaluate(async () => (await window.api.getState()).threads[0]);
+  // Its info and its messages (read per chat: the state lists chats without them).
+  const chat = () => page.evaluate(async () => {
+    const [info] = (await window.api.getState()).threads;
+    return { ...info, ...(await window.api.readChat(info.id)) };
+  });
   assert.equal((await chat()).stopped?.by, "you");
   await input.press("Enter");
   await input.fill("A different request");
@@ -265,7 +273,10 @@ test("Stop withdraws a reply the page hasn't started yet", async (t) => {
   await input.fill("Focus on shipping instead");
   await input.press("Enter");
   await page.locator('.thread-composer .send[aria-label="Send"]:disabled').waitFor();
-  const saved = await page.evaluate(async () => (await window.api.getState()).threads[0]);
+  const saved = await page.evaluate(async () => {
+    const [info] = (await window.api.getState()).threads;
+    return { ...info, ...(await window.api.readChat(info.id)) };
+  });
   assert.deepEqual(saved.messages.filter((m) => m.role === "user").map((m) => m.text), [question, "Check tax too", "Focus on shipping instead"]);
   assert.equal(saved.stopped, undefined);
   assert.equal(await live.evaluate((c) => c.prompts.length), 2);
@@ -335,14 +346,19 @@ test("Resume after the step limit continues the same reply with a pause icon, an
   await resume.click();
   const send = page.locator('.thread-composer .send[aria-label="Send"]:disabled');
   await send.waitFor();
-  const { messages } = await page.evaluate(async () => (await window.api.getState()).threads[0]);
+  const { messages } = await page.evaluate(async () => window.api.readChat((await window.api.getState()).threads[0].id));
   assert.deepEqual(messages.map((m) => m.role), ["user", "assistant"]);
   assert.equal(messages[1].finished, true);
   assert.equal(messages[1].parts.filter((p) => p.type === "tool-todo_write").length, 3);
   const composer = page.locator(".thread-composer textarea");
   await composer.fill('/tool ask_user_text {"awaiting":"Tax rate","message":"What tax rate should I use?"}');
   await composer.press("Enter");
-  await page.locator(".messages .asks").waitFor();
+  // The reply waits on its answer, given on its card's line: no Resume meanwhile, nor once it's gone on with it.
+  const line = page.locator(".messages .asks .reply-field");
+  await line.waitFor();
+  assert.equal(await resume.count(), 0);
+  await line.fill("8%");
+  await line.press("Enter");
   await send.waitFor();
   assert.equal(await resume.count(), 0);
   assert.deepEqual(errors, []);

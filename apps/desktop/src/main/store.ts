@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { FileUIPart } from "ai";
 import { hasSpecTools, isSpecTask, plainChatMessage } from "../shared/newChat";
 import { callText, itemIds } from "../shared/spec";
-import { NO_PROJECT, type FolderSetting, type GitPermissions, type Thread } from "../shared/types";
+import { listed } from "../shared/threadInfo";
+import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
-import { asAgentChat } from "./agent/plainChatHistory";
+import { asAgentChat, asAgentInfo } from "./agent/plainChatHistory";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -24,10 +26,8 @@ export interface StoredProject {
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
    */
   teams?: string[];
-  /** The branch its pull requests go into, picked in its settings (Merge into); none, its repository's default. */
+  /** Local comparison branch chosen in Merge into. Omit to use the repository default. */
   mergeInto?: string;
-  /** What its tasks' Main agents may do with their work, each picked in its settings (main/gitPermissions.ts); none, as at first. */
-  gitPermissions?: Partial<GitPermissions>;
 }
 
 /** The order the sidebar's lists were dragged into, and what else it keeps. */
@@ -96,13 +96,52 @@ const orNone =
     throw err;
   };
 
+/** Runs tasks `n` at a time, the rest waiting their turn in order. */
+function atMost(n: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (running >= n) await new Promise<void>((go) => waiting.push(go));
+    running++;
+    try {
+      return await task();
+    } finally {
+      running--;
+      waiting.shift()?.();
+    }
+  };
+}
+
+/** How many chats read whole are kept, those last used, besides those a page holds (`holding`); and how much of them, at most. */
+const WHOLE_KEPT = 8;
+const WHOLE_BYTES = 64e6;
+/** Thread files read (parsed whole, for their info) at once: a folder of them never all in memory together. */
+const READ_AT_ONCE = 4;
+
+/** A chat's file as last read or saved: its info, its size and time (read again only once they change), and its version. */
+type Kept = { info: ThreadInfo; size: number; mtimeMs: number; version: number };
+
 /** Plain JSON in `dir`: projects.json, sidebar.json, one file per thread in threads/. */
 export class Store {
-  /** Threads as last read or saved, by file name, read again only once the file's size or time changes. Never changed in place. */
-  private kept = new Map<string, { thread: Thread; size: number; mtimeMs: number }>();
-  /** Each thread's version, new each time it's read anew or saved: what the page has needn't be sent again. */
-  private versions = new WeakMap<Thread, number>();
+  /**
+   * Every thread file's chat as listed (ThreadInfo: no messages), by file name: read again only once its size or time
+   * changes. Never changed in place. All the app keeps of every chat: never their messages, which are the user's whole history.
+   */
+  private kept = new Map<string, Kept>();
+  /**
+   * Chats read or saved whole, by file name, the last used last: the few last used (WHOLE_KEPT) and those a page holds open,
+   * each as of its file's version (`kept`'s). Never changed in place.
+   */
+  private wholes = new Map<string, { thread: Thread; version: number }>();
+  /** The chats the page holds open (main/ipc.ts), by file name: kept whole while it does. */
+  private holding = new Set<string>();
+  /** Each info's version, new each time its file's read anew or saved: what the page has needn't be sent again. */
+  private versions = new WeakMap<ThreadInfo, number>();
   private version = 0;
+  /** Chats read as agents' though they were saved as specs (restoreAgentModes), by file name: read whole so too. */
+  private asAgents = new Set<string>();
+  /** Thread files being parsed, a few at a time (READ_AT_ONCE). */
+  private parsing = atMost(READ_AT_ONCE);
   /** Each thread file's writes, one after another, so what's kept is what's on disk. */
   private writes = new Map<string, Promise<unknown>>();
   /** Threads being made, by the IDs the page gave them (it shows each at once): until one's saved, what's asked of it waits. */
@@ -113,18 +152,19 @@ export class Store {
   constructor(readonly dir: string) {}
 
   async projects(): Promise<StoredProject[]> {
-    return (await readJson<StoredProject[]>(this.file("projects.json"))) ?? [];
+    const saved = await readJson<(StoredProject & { gitPermissions?: unknown })[]>(this.file("projects.json"));
+    return saved?.map(({ gitPermissions, ...project }) => project) ?? [];
   }
 
   saveProjects(projects: StoredProject[]): Promise<void> {
     return writeJson(this.file("projects.json"), projects);
   }
 
-  /** Every thread, as kept: not to be changed in place. */
-  async threads(): Promise<Thread[]> {
+  /** Every thread, as listed (without its messages: `thread` or `whole` reads them), as kept: not to be changed in place. */
+  async threads(): Promise<ThreadInfo[]> {
     const names = (await readdir(this.file("threads")).catch(orNone([]))).filter((name) => name.endsWith(".json"));
     const listed = new Set(names);
-    for (const name of this.kept.keys()) if (!listed.has(name)) this.kept.delete(name);
+    for (const name of this.kept.keys()) if (!listed.has(name)) this.forget(name);
     const threads = await Promise.all(
       names.map((name) =>
         this.read(name).catch((err: unknown) => {
@@ -134,6 +174,13 @@ export class Store {
       ),
     );
     return threads.filter((thread) => thread !== null);
+  }
+
+  /** A thread as listed (without its messages), as kept: not to be changed in place. */
+  async info(id: string): Promise<ThreadInfo | null> {
+    const making = this.making.get(id);
+    if (making) await making;
+    return isThreadId(id) ? this.read(`${id}.json`) : null;
   }
 
   /** The thread `id` is being made till `saved` settles: reading, changing or deleting it till then waits for it. */
@@ -149,12 +196,20 @@ export class Store {
     this.making.set(id, done);
   }
 
-  /** A thread, a copy of its own to change and save. */
+  /** A thread whole, its messages too, a copy of its own to change and save. */
   async thread(id: string): Promise<Thread | null> {
+    const thread = await this.whole(id);
+    return thread && structuredClone(thread);
+  }
+
+  /**
+   * A thread whole, its messages too, as saved: not to be changed (`thread` gives a copy to change). Kept for the next read,
+   * with the few last read; not `keep`, read only (one of many read in turn, as a search reads them).
+   */
+  async whole(id: string, { keep = true }: { keep?: boolean } = {}): Promise<Thread | null> {
     const making = this.making.get(id);
     if (making) await making;
-    const thread = isThreadId(id) ? await this.read(`${id}.json`) : null;
-    return thread && structuredClone(thread);
+    return isThreadId(id) ? this.readWhole(`${id}.json`, keep) : null;
   }
 
   /** As `thread`, there or an error saying it isn't. */
@@ -177,12 +232,62 @@ export class Store {
     });
   }
 
-  versionOf(thread: Thread): number {
+  versionOf(thread: ThreadInfo): number {
     return this.versions.get(thread) ?? 0;
   }
 
+  /** The chats a page holds open (their messages: renderer/chatMessages.ts), as its latest call says: kept whole while it does. */
+  held(holding: Holding): void {
+    this.holding = new Set(Object.keys(holding).filter(isThreadId).map((id) => `${id}.json`));
+  }
+
+  /** As `held`; and each read whole now, if it isn't kept whole as it is, to be sent (main/ipc.ts). */
+  async hold(holding: Holding): Promise<void> {
+    this.held(holding);
+    await Promise.all([...this.holding].map((name) => this.readWhole(name, true).catch(() => null)));
+    this.trim();
+  }
+
+  /** A chat's messages, read whole for a page that's to hold them (renderer/chatMessages.ts readChat); null for none. */
+  async messagesOf(id: string): Promise<ChatMessages | null> {
+    const thread = await this.whole(id);
+    if (!thread) return null;
+    return this.messagesNow(id) ?? { version: 0, messages: thread.messages, ...(thread.steers && { steers: thread.steers }) };
+  }
+
+  /**
+   * A chat's messages at once, read from its file now if they aren't kept whole as it is: for a page to show it in the frame
+   * it's asked for in, with whatever else changed then (renderer/chatMessages.ts readChatNow), when it wasn't read ahead.
+   * Null for none, or one being made (the page has its own).
+   */
+  messagesAtOnce(id: string): ChatMessages | null {
+    if (!isThreadId(id) || this.making.has(id)) return null;
+    const name = `${id}.json`;
+    const file = this.file("threads", name);
+    try {
+      const stats = statSync(file);
+      const kept = this.kept.get(name);
+      if (kept?.size !== stats.size || kept.mtimeMs !== stats.mtimeMs || this.wholes.get(name)?.version !== kept.version) {
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app's own file, as it wrote it
+        this.took(name, JSON.parse(readFileSync(file, "utf8")) as Earlier, { stats, was: kept }, true);
+      }
+    } catch {
+      return null;
+    }
+    return this.messagesNow(id);
+  }
+
+  /** A chat's messages as kept whole now, at its version now; null if it isn't (`hold` reads it). */
+  messagesNow(id: string): ChatMessages | null {
+    const name = `${id}.json`;
+    const whole = this.wholes.get(name);
+    const kept = this.kept.get(name);
+    if (!whole || !kept || whole.version !== kept.version) return null;
+    return { version: whole.version, messages: whole.thread.messages, ...(whole.thread.steers && { steers: whole.thread.steers }) };
+  }
+
   /** Older agent tabs had no role. Once repository layout is known, migrate them in memory just like current(). */
-  restoreAgentModes(threads: Thread[], repositories: ReadonlySet<string>, branches: Layout["branches"]): Thread[] {
+  restoreAgentModes(threads: ThreadInfo[], repositories: ReadonlySet<string>, branches: Layout["branches"]): ThreadInfo[] {
     const mains = new Set<string>();
     // The page lists open chats oldest first. Only the first in each repository worktree is its main chat.
     return threads.map((thread) => {
@@ -192,13 +297,16 @@ export class Store {
         mains.add(worktree);
         return thread;
       }
-      const chat = asAgentChat(thread);
-      if (chat !== thread) {
-        const name = `${thread.id}.json`;
-        const kept = this.kept.get(name);
-        if (kept?.thread === thread) this.keep(name, chat, kept.size, kept.mtimeMs);
-      }
-      return chat;
+      if (thread.mode !== "spec") return thread;
+      const name = `${thread.id}.json`;
+      const kept = this.kept.get(name);
+      if (kept?.info.mode !== "spec") return asAgentInfo(thread);
+      // Kept so, and read whole so from now on (asAgentChat): what a page has of it, read again.
+      const chat = asAgentInfo(kept.info);
+      this.asAgents.add(name);
+      this.wholes.delete(name);
+      this.keep(name, chat, kept);
+      return kept.info === thread ? chat : asAgentInfo(thread);
     });
   }
 
@@ -209,8 +317,8 @@ export class Store {
     return this.writing(name, async () => {
       const file = this.file("threads", name);
       await writeJson(file, thread);
-      const { size, mtimeMs } = await stat(file);
-      this.keep(name, thread, size, mtimeMs);
+      const version = this.keep(name, listed(thread), await stat(file));
+      this.keepWhole(name, thread, version);
     });
   }
 
@@ -227,7 +335,7 @@ export class Store {
     await serialized(() =>
       this.writing(name, async () => {
         await rm(this.file("threads", name), { force: true });
-        this.kept.delete(name);
+        this.forget(name);
       }),
     );
     if (gone) for (const told of this.deleted) told(gone);
@@ -238,26 +346,92 @@ export class Store {
     this.deleted.push(listener);
   }
 
-  private keep(name: string, thread: Thread, size: number, mtimeMs: number): void {
-    this.kept.set(name, { thread, size, mtimeMs });
-    this.versions.set(thread, ++this.version);
+  /** Keeps a chat's info, as of its file now (its size and time), at a new version: that version. */
+  private keep(name: string, info: ThreadInfo, { size, mtimeMs }: { size: number; mtimeMs: number }): number {
+    const version = ++this.version;
+    this.kept.set(name, { info, size, mtimeMs, version });
+    this.versions.set(info, version);
+    return version;
   }
 
-  /** The thread file as kept, unless it's changed since (or isn't kept yet): then as it's read now. */
-  private async read(name: string): Promise<Thread | null> {
-    const file = this.file("threads", name);
-    const info = await stat(file).catch(orNone(null));
-    if (!info) {
-      this.kept.delete(name);
+  private forget(name: string): void {
+    this.kept.delete(name);
+    this.wholes.delete(name);
+    this.asAgents.delete(name);
+  }
+
+  /** A chat read or saved whole, kept as the last used (with the few before it, and those held: `trim`). */
+  private keepWhole(name: string, thread: Thread, version: number): void {
+    this.wholes.delete(name);
+    this.wholes.set(name, { thread, version });
+    this.trim();
+  }
+
+  /** The chats kept whole, but those held: the last used, WHOLE_KEPT of them at most, and WHOLE_BYTES of files; always the last. */
+  private trim(): void {
+    let count = 0;
+    let bytes = 0;
+    for (const name of [...this.wholes.keys()].reverse()) {
+      if (this.holding.has(name)) continue;
+      count++;
+      bytes += this.kept.get(name)?.size ?? 0;
+      if (count > 1 && (count > WHOLE_KEPT || bytes > WHOLE_BYTES)) this.wholes.delete(name);
+    }
+  }
+
+  /** The thread file's info as kept, unless it's changed since (or isn't kept yet): then as it's read now. */
+  private async read(name: string): Promise<ThreadInfo | null> {
+    const stats = await stat(this.file("threads", name)).catch(orNone(null));
+    if (!stats) {
+      this.forget(name);
       return null;
     }
     const kept = this.kept.get(name);
-    if (kept?.size === info.size && kept.mtimeMs === info.mtimeMs) return kept.thread;
-    const saved = await readJson<Earlier>(file);
-    if (!saved) return null;
-    const thread = current(saved);
-    this.keep(name, thread, info.size, info.mtimeMs);
-    return thread;
+    if (kept?.size === stats.size && kept.mtimeMs === stats.mtimeMs) return kept.info;
+    // Parsed whole, a few files at once: its info kept, its messages not (but for one kept whole already, as it's read again).
+    return this.parsing(async () => (await this.readFile(name, stats))?.info ?? null);
+  }
+
+  /**
+   * The thread file read whole now (as it was at `stats`), and its info kept (`kept`): whole too, if it was (or `keep`). One
+   * saved meanwhile is as it was saved: what this read may be older.
+   */
+  private async readFile(name: string, stats: { size: number; mtimeMs: number }, keep = false): Promise<{ thread: Thread; info: ThreadInfo } | null> {
+    const was = this.kept.get(name);
+    const saved = await readJson<Earlier>(this.file("threads", name));
+    return saved && this.took(name, saved, { stats, was }, keep);
+  }
+
+  /** A thread file as read (as it was at `stats`; `was`, what was kept as it was read), kept as `readFile` says. */
+  private took(name: string, saved: Earlier, { stats, was }: { stats: { size: number; mtimeMs: number }; was: Kept | undefined }, keep: boolean): { thread: Thread; info: ThreadInfo } {
+    const read = current(saved);
+    const thread = this.asAgents.has(name) ? asAgentChat(read) : read;
+    const now = this.kept.get(name);
+    if (now && now !== was) {
+      const whole = this.wholes.get(name);
+      return { info: now.info, thread: whole?.version === now.version ? whole.thread : thread };
+    }
+    const info = listed(thread);
+    const version = this.keep(name, info, stats);
+    if (keep || this.wholes.has(name)) this.keepWhole(name, thread, version);
+    else this.wholes.delete(name);
+    return { thread, info };
+  }
+
+  /** The thread file whole: as kept, unless it's changed since (or isn't kept whole): then as it's read now, kept whole if `keep`. */
+  private async readWhole(name: string, keep: boolean): Promise<Thread | null> {
+    const stats = await stat(this.file("threads", name)).catch(orNone(null));
+    if (!stats) {
+      this.forget(name);
+      return null;
+    }
+    const kept = this.kept.get(name);
+    const whole = this.wholes.get(name);
+    if (kept?.size === stats.size && kept.mtimeMs === stats.mtimeMs && whole?.version === kept.version) {
+      if (keep) this.keepWhole(name, whole.thread, whole.version);
+      return whole.thread;
+    }
+    return (await this.readFile(name, stats, keep))?.thread ?? null;
   }
 
   private writing(name: string, write: () => Promise<void>): Promise<void> {

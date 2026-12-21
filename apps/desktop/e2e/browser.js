@@ -13,6 +13,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "browser");
 const DATA = path.join(WORK, "data");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -126,7 +127,7 @@ const server = http.createServer((req, res) => {
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
   const gpu = /^(\[[^\]]*ERROR:(gpu\/command_buffer\/service\/shared_image\/shared_image_manager\.cc:\d+\] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox\.|components\/viz\/service\/display_embedder\/skia_output_device_buffer_queue\.cc:\d+\] Invalid mailbox\.)\s*)+$/;
-  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

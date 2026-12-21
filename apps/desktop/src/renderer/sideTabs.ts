@@ -1,3 +1,5 @@
+import type { ThreadInfo } from "../shared/types";
+
 /** A kind of tab beside the chat that opens once: another of it shows that one instead. */
 type SingleKind = "changes" | "ci" | "terminal";
 
@@ -16,7 +18,7 @@ export type PrPart = "conversation" | "files";
  * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: "changes"; commit?: string; at?: number }
+  | { kind: "changes"; commit?: string; at?: number; file?: string; label?: string }
   | { kind: "ci" }
   | { kind: "terminal" }
   | { kind: "new" }
@@ -149,12 +151,16 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
+/** What Changes' bar calls a turn's changes, opened from a file under its reply. */
+export const TURN_CHANGES = "This turn";
+
 /**
  * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
- * from a bot's Runs. `at` tells it's asked for again, the same commit too (DiffView).
+ * from a bot's Runs; a turn's (its edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked
+ * under its reply (A turn's edits). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now() };
+export function openCommit(panes: Panes, hash: string, file?: string, label?: string): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...(file && { file }), ...(label && { label }) };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
@@ -184,6 +190,10 @@ function without(half: Half, gone: (tab: SideTab) => boolean): Half {
   const kept = half.side.slice(0, i).filter((t) => !gone(t));
   return { side, shown: (side.at(kept.length) ?? side.at(-1))?.key ?? null };
 }
+
+/** A chat's side chats (docs/design.md, A side chat), oldest first: its column's tabs. */
+export const sideChatsOf = (threads: readonly Pick<ThreadInfo, "id" | "sideOf" | "archivedAt" | "createdAt">[], key: string): string[] =>
+  threads.filter((t) => t.sideOf === key && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt).map((t) => t.id);
 
 /**
  * The column's chat tabs, its side chats' (`ids`, oldest first): one made elsewhere or opened again added at the end, one

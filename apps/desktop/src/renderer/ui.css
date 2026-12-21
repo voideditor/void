@@ -229,56 +229,23 @@
   color: var(--faint);
 }
 
-.dictation-level {
-  --level: 0;
-  --response: 110ms;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 18px;
-  height: 20px;
-  contain: strict;
-}
-
-.dictation-level[data-falling] {
-  --response: 240ms;
-}
-
-.dictation:not(:disabled) .dictation-level {
+/* The voice button's face while recording: a spinner opening and closing the microphone, a check to finish. */
+.dictation:not(:disabled) .dictation-face {
   color: var(--text);
 }
 
-.dictation-level > span {
-  /* Give quieter speech more movement while keeping silence and full volume fixed. */
-  --volume: calc(var(--level) * (2 - var(--level)));
-  --scale: calc(0.2 + 0.8 * var(--volume));
-  width: 2px;
-  height: 15px;
-  background: currentColor;
-  /* Scale around the center for subpixel movement. Keep the ends round even at the smallest scale. */
-  transform: scaleY(var(--scale));
-  border-radius: 50% / calc(1px / var(--scale));
-  transition-property: transform, border-radius;
-  transition-duration: var(--response);
-  transition-timing-function: cubic-bezier(0.25, 0.3, 0.35, 1);
+/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text; blue opening. */
+.dictation-meter {
+  /* As big as where it's put, never making it bigger. */
+  contain: strict;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+  pointer-events: none;
 }
 
-.dictation-level > span:is(:first-child, :last-child) {
-  --scale: calc(0.25 + 0.75 * var(--volume));
-  height: 8px;
-  transition-duration: calc(var(--response) + 20ms);
-}
-
-.dictation-level > span:nth-child(3) {
-  height: 20px;
-  transition-duration: calc(var(--response) - 20ms);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dictation-level > span {
-    --volume: 0.5;
-    transition: none;
-  }
+.dictation-meter[data-opening] {
+  color: var(--dictation-opening);
 }
 
 ::highlight(dictating) {
@@ -410,6 +377,33 @@
   from {
     opacity: 0;
   }
+}
+
+/*
+ * A line's words changing (WordsIn): a name's crossfade, from how far in it is (--since), but the old words are drawn alone,
+ * never read out, lying over the line, out of its flow, so the new set its width, which glides from the old's; cut off at
+ * its end as it does, never an ellipsis moving along it.
+ */
+.words-in {
+  position: relative;
+  overflow: hidden;
+}
+
+.words-in::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: attr(data-was) / "";
+  mix-blend-mode: plus-lighter;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  animation: name-out var(--name-fade) ease-in-out var(--since) both;
+}
+
+.words-in > .name-in {
+  text-overflow: clip;
+  animation-delay: var(--since);
 }
 
 /* A field with its name over it, and what it's for under that: in a dialog asking for keys. */
@@ -685,10 +679,17 @@
   top: 0;
 }
 
-/* Leave 14px on each side of the visible chevron, including its SVG inset and any gap the bar provides. */
+/* Plain items sit 8px from the visible stroke. Count the SVG inset and any gap the bar provides. */
 .crumb-sep {
-  margin-inline: calc(14px - 14px / 3 - var(--bar-gap, 0px));
+  --crumb-gap: 8px;
+  margin-inline: calc(var(--crumb-gap) - 14px / 3 - var(--bar-gap, 0px));
   vertical-align: -2px;
+}
+
+/* Either neighbor's hover fill calls for the wider gap on both sides, even before hover. */
+.crumb + .crumb-sep,
+.crumb-sep:has(+ .crumb) {
+  --crumb-gap: 14px;
 }
 
 .bar > .crumb-sep {
@@ -734,7 +735,7 @@
 }
 
 /*
- * A review's bot atop its page in a task's Background tasks tab: its robot and name one crumb (clicked, its page), the robot
+ * A review's bot atop its page in a task's Background tab: its robot and name one crumb (clicked, its page), the robot
  * where it was (not a pixel up: its words are) and 6 before its name, as Bot icon has it; the name cut short, the body's.
  */
 .bar.sub-bar > .crumb.bot-crumb {
@@ -835,9 +836,12 @@
 /*
  * Under its button, the row's own icon or dot never takes the pointer: faded (under 1), it's drawn over the button, unseen,
  * and took its clicks (the session opened, not its picker) and its hover (the icon flickering) (the user's call, Dec 19:
- * "the hitbox for clicking the status icon seems totally broken eg todo etc").
+ * "the hitbox for clicking the status icon seems totally broken eg todo etc"). With no button (a teammate's row, a bot's), the
+ * row under it is what's pointed at all the same. Not as a :has() with any element after it (`:has(> .task-status) > *`):
+ * Chromium keeps one list of what a :has() change restyles, and with any element on it, each child the body gained or lost
+ * (Settings, a menu, a tooltip) restyled the whole page, 14,000 elements beside a long chat, 30 ms or more each time.
  */
-.task-state:has(> .task-status) > :not(.task-status) {
+.task-state > :not(.task-status) {
   pointer-events: none;
 }
 
@@ -2025,6 +2029,86 @@
   padding-right: calc(var(--control-sm) + 8px);
 }
 
+/*
+ * Find (docs/design.md, Find): ⌘F's bar, a field (28 tall, outlined in --border typed in or not, as a list's search) that
+ * floats at its place's top right (FindPlace: an anchor under the place's bar, as tall as nothing, moved under a tab's own
+ * bars), 6 under it and 16 in from its right: what's typed, which of how many, Previous, Next and ×, 2 apart, the × 2 in
+ * from its end as from its top and bottom. A browser tab's in its toolbar, after its address, not floating.
+ */
+.find-place {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 0;
+}
+
+/* A pane's body's (the column's): after what it shows, so what it shows is its first; over its top all the same. */
+.side-body > .find-place {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.find-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  width: 280px;
+  height: var(--control-md);
+  padding-right: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  -webkit-app-region: no-drag;
+}
+
+.find-place > .find-bar {
+  position: absolute;
+  top: 6px;
+  right: var(--inset);
+  max-width: calc(100% - 2 * var(--inset));
+  box-shadow: var(--shadow-md);
+}
+
+.browser-bar > .find-bar {
+  max-width: 50%;
+}
+
+/* Its words 8 in, as a field's (its outline's pixel and 7). */
+.find-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 7px;
+  border: 0;
+  background: none;
+  user-select: text;
+}
+
+.find-input::placeholder {
+  color: var(--faint);
+}
+
+.find-count {
+  flex: none;
+  padding-right: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Every match it finds in a page's words (the CSS highlight API: nothing's added to the page), the one picked over them. */
+::highlight(find) {
+  background-color: var(--find);
+}
+
+::highlight(find-current) {
+  background-color: var(--find-current);
+}
+
 /* Its room at its end, 4, inside it: its fade runs to its edge, nothing blank between it and what's under it. Under its
    search, its top's a hard edge, 4 under the search (no fade there). */
 .command-list {
@@ -2109,7 +2193,8 @@
   font: inherit;
 }
 
-.keys > * + * {
+/* Not `> * + *`, the same keys: a sibling rule of any element restyled the whole page as Settings, a menu or a tooltip came and went. */
+.keys > :not(:first-child) {
   margin-left: 1px;
 }
 

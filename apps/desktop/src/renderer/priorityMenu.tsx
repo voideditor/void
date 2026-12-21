@@ -1,4 +1,4 @@
-import { PRIORITIES, type Priority, type Recurring, type RepoReviewer, type Thread } from "../shared/types";
+import { PRIORITIES, type Priority, type Recurring, type RepoReviewer, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { removeRecurring, updateState } from "./queries";
@@ -9,7 +9,7 @@ import { showError } from "./ui/ErrorPopups";
 
 /** Its priority, set at once, then saved; never watched for a move (moved.ts): a priority doesn't move a row. */
 function setPriority(threadId: string, priority: Priority | null) {
-  const set = (t: Thread): Thread => {
+  const set = (t: ThreadInfo): ThreadInfo => {
     const { priority: _, ...rest } = t;
     return priority ? { ...rest, priority } : rest;
   };
@@ -35,7 +35,7 @@ const priorityEntries = (picked: Priority | null, set: (priority: Priority | nul
   [null, ...PRIORITIES].map((p, i) => ({ label: p ? PRIORITY_LABEL[p] : "No priority", key: String(i), icon: <PriorityIcon priority={p ?? undefined} />, checked: picked === p, run: () => set(p) }));
 
 /** A task's priority menu, as its row and its title bar have it: each priority, its own checked; picked, set at once, then saved. */
-export const priorityMenu = (chat: Thread): MenuEntry[] => priorityEntries(chat.priority ?? null, (p) => setPriority(chat.id, p));
+export const priorityMenu = (chat: ThreadInfo): MenuEntry[] => priorityEntries(chat.priority ?? null, (p) => setPriority(chat.id, p));
 
 /** A bot's, as a task's is (its row on the board). */
 export const botPriorityMenu = (bot: RepoReviewer): MenuEntry[] => priorityEntries(bot.priority ?? null, (p) => setBotPriority(bot.id, p));

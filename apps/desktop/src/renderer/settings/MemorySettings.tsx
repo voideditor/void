@@ -62,7 +62,7 @@ function useModels(current: string | null | undefined, defaults: MemorySettings 
 function tipOf(scope: Target): string {
   if (scope === null) return "Sign in and select a team that has this GitHub repository on its project list.";
   if (scope !== "global" && scope.teamId === null) return "Save useful facts on this computer when you mark a session Done.";
-  return "Save useful facts for your team when you or the main agent mark a shared session Done.";
+  return "Save useful facts for your team when you mark a shared session Done.";
 }
 
 /** Both choices are personal. Only the resulting project memories are shared. */

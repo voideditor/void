@@ -91,8 +91,8 @@ function record(box, text) {
     await held.dispose();
     return async () => {
       const counts = await watch.evaluate((w) => w.stop());
-      const saved = await page.evaluate(({ id, text }) => window.api.getState().then((state) =>
-        state.threads.find((t) => t.id === id).messages.filter((m) => m.role === "user" && m.text.endsWith(text)).length
+      const saved = await page.evaluate(({ id, text }) => window.api.readChat(id).then((chat) =>
+        chat.messages.filter((m) => m.role === "user" && m.text.endsWith(text)).length
       ), { id: kind === "Spec" ? world.ids.spec : world.ids.checkout, text });
       check(counts.length === 1 && counts[0] === 1 && saved === 1, `${kind}: one message throughout and one saved`, { counts, saved });
     };
@@ -102,8 +102,7 @@ function record(box, text) {
   const chat = await send("Chat", "Check the receipt");
   await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
   const steer = await send("Steer", "Add a footer too (quiet)");
-  await page.waitForFunction((id) => window.api.getState().then((state) => {
-    const messages = state.threads.find((t) => t.id === id).messages;
+  await page.waitForFunction((id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([state, { messages }]) => {
     return !state.replying.includes(id) && messages.at(-2)?.steered && messages.at(-1)?.role === "assistant";
   }), world.ids.checkout);
   await page.locator(".messages .steer").waitFor({ state: "detached" });

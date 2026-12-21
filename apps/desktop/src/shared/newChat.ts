@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { placedAt } from "./kanban";
 import { sentText } from "./spec";
-import type { Attachment, ChatMode, CreateThreadInput, Message, Steer, Thread } from "./types";
+import type { Attachment, ChatMode, CreateThreadInput, Message, Steer, Thread, ThreadHead } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
 
@@ -20,7 +20,7 @@ export function isSpecTask(thread: Pick<Thread, "mode" | "role" | "parentId" | "
 }
 
 /** A repository worktree's first open chat is its task. Further chats and chats on its branches are agent tabs. */
-export function isAgentTab(threads: Thread[], worktree: string, task: string | undefined): boolean {
+export function isAgentTab(threads: readonly ThreadHead[], worktree: string, task: string | undefined): boolean {
   return !!task || threads.some((t) => t.worktreePath === worktree && !t.archivedAt && !t.role && !t.reviewRun);
 }
 
@@ -51,10 +51,10 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** The user's message as saved, numbered only for Spec (see sentText); with files, its parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
   const { typed, files, ...source } = sent;
   // Incoming messages can add a new item, never act on an existing one or impersonate an app report.
-  const text = mode === "spec" ? sentText(typed, messages, !!source.inboxId || !!source.viaChat) : typed;
+  const text = mode === "spec" && !source.fromAgent ? sentText(typed, messages, !!source.inboxId || !!source.viaChat) : typed;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
 }

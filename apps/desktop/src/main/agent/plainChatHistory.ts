@@ -1,7 +1,7 @@
 import { hasSpecTools, plainChatMessage, syncedChatMode } from "../../shared/newChat";
 import { userCall, type Action } from "../../shared/spec";
 import { fieldsOf } from "../../shared/specState";
-import type { Message, RemoteChat, Thread } from "../../shared/types";
+import type { Message, RemoteChat, Thread, ThreadInfo } from "../../shared/types";
 import { textOf } from "../transcript";
 
 type Part = NonNullable<Message["parts"]>[number];
@@ -51,6 +51,7 @@ function chatPart(part: Part): Part[] {
 export function plainChatHistory(messages: Message[]): Message[] {
   const requests = new Map<number, string>();
   return messages.map((message) => {
+    if (message.fromAgent) return message;
     if (message.role === "user") {
       const text = userWords(message.text, requests);
       const parts = message.parts?.map((part) => part.type === "text" && part.text === message.text ? { ...part, text } : part);
@@ -69,6 +70,13 @@ export function asAgentChat(thread: Thread): Thread {
   if (thread.mode !== "spec") return thread;
   const { agentSession: _session, ...rest } = thread;
   return { ...rest, mode: "chat", messages: plainChatHistory(thread.messages) };
+}
+
+/** A chat's info as asAgentChat makes it: in Chat mode, its messages plain chat's, nothing asked. */
+export function asAgentInfo(info: ThreadInfo): ThreadInfo {
+  if (info.mode !== "spec") return info;
+  const { agentSession: _session, ...rest } = info;
+  return { ...rest, mode: "chat", awaiting: false, specWaits: false, asked: info.asked?.replace(/^\[(?:text )?\d+\](?: |$)/, "") ?? null };
 }
 
 /** The shared chat's kind takes precedence over any Spec mode inherited from its manager. */

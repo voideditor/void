@@ -1,0 +1,124 @@
+/* A turn's edits (docs/design.md, A turn's edits): a block under its reply, its files' rows under its head. */
+.turn-edits {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+
+.turn-edits-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+}
+
+/* Its words, its lines and its caret: pointed at, --hover behind them, out past them so they stay where they are. */
+.turn-edits-toggle {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.turn-edits-toggle:hover::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2px -6px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  content: "";
+}
+
+.turn-edits-toggle:focus-visible > .turn-edits-title {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.turn-edits-title {
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+}
+
+.turn-edits-undo,
+.turn-edits-undone {
+  margin-left: auto;
+}
+
+.turn-edits-undone {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+/* Its files: a row each, scrolling past a group of tool calls' height. */
+.turn-edits-files {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(360px, 50vh);
+  overflow-y: auto;
+  padding: 4px;
+  border-top: 1px solid var(--border);
+}
+
+/* Undone, what it changed is no longer in the worktree: still there to read. */
+.turn-edits[data-undone] :is(.turn-edits-files, .turn-edits-head .line-counts) {
+  opacity: var(--dimmed);
+}
+
+.turn-edits-file {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--control-md);
+  padding: 0 var(--inset-row);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.turn-edits-file:hover {
+  background: var(--hover);
+}
+
+.turn-edits-file:focus-visible > .turn-edits-name {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.turn-edits-file > svg {
+  flex: none;
+}
+
+.turn-edits-name {
+  flex: none;
+  white-space: nowrap;
+}
+
+.turn-edits-folder {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.turn-edits-lines {
+  margin-left: auto;
+}
+
+.turn-edits-more {
+  padding: 4px var(--inset-row);
+  color: var(--muted);
+  font-size: var(--text-sm);
+}

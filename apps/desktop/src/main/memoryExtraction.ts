@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { TaskStatus } from "../shared/kanban";
 import { fromApp, userCall } from "../shared/spec";
 import { fieldsOf, savedLog, specOf } from "../shared/specState";
-import type { Message, ProjectMemory, Thread } from "../shared/types";
+import type { Message, ProjectMemory, Thread, ThreadHead } from "../shared/types";
 import { store } from "./data";
 import { parseAs } from "./json";
 import { oneAtATime } from "./layout";
@@ -130,12 +130,14 @@ function evidence(thread: Thread, answer: Message, secrets: string[]) {
  * A session's own chat, not Just me: a team's (its maker this account), or this Mac's alone (no team's: memories.ts keeps its
  * memories here; made signed out, it has no maker).
  */
-function sessionRoot(thread: Thread, user: string): boolean {
+function sessionRoot(thread: ThreadHead, user: string): boolean {
   return thread.visibility === "shared" && !!thread.projectId && (thread.teamId ? thread.creator?.id === user : !thread.creator || thread.creator.id === user) &&
     !thread.role && !thread.parentId && !thread.taskId && !thread.reviewRun && !thread.archivedAt && !thread.unassigned && !thread.shelved && !thread.sideOf;
 }
 
-const settled = (thread: Thread) => !thread.stopped && !thread.steers?.length && !isBusy(thread.id) && !replyFailed(thread.id);
+/** Its reply over, nothing waiting to be sent to it; `quiet`, as much of that as its listing says (no steers there). */
+const quiet = (thread: ThreadHead) => !thread.stopped && !isBusy(thread.id) && !replyFailed(thread.id);
+const settled = (thread: Thread) => quiet(thread) && !thread.steers?.length;
 
 /** Respect an opt-out, including any declined drafts in older chats. */
 function skipAutomatic(thread: Thread): boolean {
@@ -203,19 +205,30 @@ async function extract(thread: Thread, user: string, answer: Message): Promise<v
 }
 
 /** Marked Done during this run and not tried since: worth looking at for memories (localMemoryPass.ts, before anything slower). */
-export const doneSinceStart = (thread: Thread): boolean =>
+export const doneSinceStart = (thread: ThreadHead): boolean =>
   thread.doneAt !== undefined && thread.doneAt >= startedAt && attempted.get(thread.id)?.doneAt !== thread.doneAt;
 
 /**
- * Only a whole task marked Done during this run, even if it finished before its first sync. The board reports Done
- * once the user or manager has marked it and the task has no pending replies or asks. Repeated uploads are harmless.
+ * A task marked Done during this run, not tried yet as it's marked now, one that can be remembered as it's listed (its own
+ * session's, its reply over): its chat whole, read from its file only then. Each round asks (every 1.5 s, localMemoryPass.ts
+ * too), so one that can't be is never read.
  */
-export async function rememberCompletedTask(thread: Thread, status: TaskStatus, user: string): Promise<void> {
-  if (status !== "done" || thread.doneAt === undefined || thread.doneAt < startedAt) return;
-  if (process.argv.includes("--mock-ai") || !sessionRoot(thread, user) || !settled(thread)) return;
+async function doneNow(task: ThreadHead, status: TaskStatus, user: string): Promise<Thread | null> {
+  if (status !== "done" || task.doneAt === undefined || task.doneAt < startedAt || process.argv.includes("--mock-ai")) return null;
+  if (attempted.get(task.id)?.doneAt === task.doneAt || !sessionRoot(task, user) || !quiet(task)) return null;
+  return store.whole(task.id, { keep: false });
+}
+
+/**
+ * Only a whole task marked Done during this run, even if it finished before its first sync. The board reports Done
+ * once the user has marked it and the task has no pending replies or asks. Repeated uploads are harmless.
+ */
+export async function rememberCompletedTask(task: ThreadHead, status: TaskStatus, user: string): Promise<void> {
+  const thread = await doneNow(task, status, user);
+  if (!thread || !sessionRoot(thread, user) || !settled(thread)) return;
   const answer = outcome(thread);
   const previous = attempted.get(thread.id);
-  if (!answer || previous?.doneAt === thread.doneAt || previous?.answerId === answer.id) return;
+  if (!answer || thread.doneAt === undefined || previous?.doneAt === thread.doneAt || previous?.answerId === answer.id) return;
   attempted.set(thread.id, { doneAt: thread.doneAt, answerId: answer.id });
   if (skipAutomatic(thread)) return;
   await extractOne(() => extract(thread, user, answer)).catch(() => {

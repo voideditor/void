@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "command-reports");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -79,7 +80,7 @@ const firstLine = (m) => m.text.split("\n")[0];
 (async () => {
   const errors = [];
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
-  app.process().stderr.on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -118,10 +119,32 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(title === 'Background command "sleep 1; echo first; echo bg-done; exit 3" failed (exit code 3)' && opened.includes("first\nbg-done"), "in the chat, a line that opens to what it printed", { title, opened });
   await fold.locator(".tool-call-head").click();
 
-  // ---- one that finishes, and one a signal ends
-  await send(background("sleep 1; echo fine"));
+  // ---- a report that comes while the reply waits on a question waits too: answered on its card's line, the reply goes on with
+  // the answer, then the report (a question waits for its answer now: agent/user.ts)
+  const question = tool("ask_user_text", { awaiting: "Choose a color" });
+  await send(`${background("sleep 1; echo fine")}\n${question}`);
+  const chat = page.locator(".messages:not([hidden])");
+  await chat.locator(".asks-title", { hasText: "Choose a color" }).waitFor({ timeout: 10000 });
+  await until(async () => (await workItem(`bg-${started}`))?.endedAt, "its end");
+  await sleep(1000);
+  check(reports().length === 1 && (await chat.locator(".asks-title", { hasText: "Choose a color" }).count()) === 1, "its report doesn't skip the question: it waits for the reply, which waits on the user", reports().length);
+  await chat.locator(".asks .reply-field").fill("Blue");
+  await chat.locator(".asks .reply-field").press("Enter");
   await reported(2, "the finished command's report, answered");
   check(firstLine(reports()[1]) === '[agent report] Background command "sleep 1; echo fine" finished (exit code 0)' && reports()[1].text.includes("fine"), "one that finishes: exit code 0", reports()[1].text);
+  const prompt = saved().messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
+  const shown = await chat.locator(".message-text", { hasText: "Blue" }).last().innerText();
+  check(prompt?.output?.answer === "Blue" && shown === "Choose a color\nBlue" && !(await chat.locator(".asks-title").count()), "answered, its call returns the answer, shown under the prompt; nothing waits", { output: prompt?.output, shown });
+  const bubbleFor = async (text) => {
+    const had = saved().messages.length;
+    await send(text);
+    await turnOver(had, text);
+    return chat.locator(".user-message .message-text").last().innerText();
+  };
+  const request = await bubbleFor("Fix the docs.");
+  check(request === "Fix the docs.", "the prompt isn't above the next message", request);
+
+  // ---- one a signal ends
   await send(background("echo before; sleep 1; kill -KILL $$"));
   await reported(3, "the killed command's report, answered");
   report = reports()[2];

@@ -9,7 +9,8 @@
 // the side panel shown or hidden beside the chat) at 250ms and 500ms (the chat lays out 9000
 // elements), and the chat the first time, its text parsed, at 350ms and 600ms; making something at
 // 150ms and 400ms; and what waits on git (a new worktree, a new project) has its click answered (its page
-// there at once) within a switch's limits, then what's made within 3s and 8s. And resizing, the window or a panel's edge dragged a step a
+// there at once) within a switch's limits, then what's made within 3s and 8s. And find (⌘F) in the chat of 500 messages and
+// in the file of 6000 lines, its bar opened, a letter typed (every match found and counted), ↩ and Escape, as a switch. And resizing, the window or a panel's edge dragged a step a
 // frame beside a chat of 500 messages and the 6000-line file or the changes' diffs: each frame at
 // 34ms and 200ms. And pointing right after a switch (a project's row, its board; Projects, every
 // project's; a task's tab; a tab beside its chat; the window back from the background): the pointer
@@ -17,7 +18,16 @@
 // pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
 // two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
 // set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
+// A turn's edits, in a worktree of 3000 files more: a file under a reply picked, Changes on the turn's diff at that file (a
+// pick's limits); Undo asked first (a switch's), shown undone (making something's), its files put back on disk at 300ms and
+// 800ms; and what a turn's edits add to the end of its reply (its checkpoint, its files read, its block drawn), over a reply
+// that edits none, at 150ms and 400ms.
+// ⌘K's search of the chats: opened and shut at a switch's limits; a word typed, the chats with it shown (its 150ms rest, then
+// the chats' files read as it's asked: there's no index), a word one chat has (every file read) and one most have, at 400ms and
+// 800ms; and one found, picked, its chat of 500 messages at that message, at a chat shown the first time's.
 // In separate clients, time Play through the command's visible output, then a teammate's messages while fresh reads are held.
+// It runs in CI, never on a computer of ours: .github/workflows/speed.yml, on a Mac with nothing else running, on every pull
+// request, each push to main that changes the app, and by hand (gh workflow run speed.yml --ref <branch>).
 // Usage: node e2e/speed.js [--teammates | --terminal]  (either flag runs just those checks, no local repositories)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -28,6 +38,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "speed");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -67,10 +78,19 @@ const LONG_FIRST = { median: 350, worst: 600 };
 const MAKE = { median: 150, worst: 400 };
 /** A pick from a menu: it shuts, then what's picked shows (Changes' file, gone to). */
 const PICKED = { median: 150, worst: 300 };
+/**
+ * A word typed in ⌘K's search, to the chats with it shown: its rest (150ms: ChatSearch's), then the chats' files read for it as
+ * it's asked (no index: main/chatSearch.ts), and its rows drawn.
+ */
+const SEARCH = { median: 400, worst: 800 };
 /** A frame while the window or a panel's edge is dragged: smooth at the median (two frames at 60 a second), a hitch at the slowest. */
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
 const GIT = { median: 3000, worst: 8000 };
+/** A turn's edits put back (Undo, once asked): from the click to its files on disk as they were, in a worktree of 3000 files. */
+const UNDO = { median: 300, worst: 800 };
+/** What a turn's edits add to the end of its reply (the checkpoint as it ends, its files read, its block drawn), over one with none. */
+const TURN_END = { median: 150, worst: 400 };
 /**
  * The pointer moved right after a switch: the longest a move waits for a frame to show it, what's under it drawn pointed at, in
  * the second after the switch is drawn. A frame or two; a moment where pointing shows nothing fails.
@@ -222,11 +242,47 @@ const closed = chat("Closed one", "p0", P0.tasks[0], 30, 1, { archivedAt: now - 
 const fixAgent = chat("Fix agent", "p0", FIX, 30);
 const heavyC = chat("Heavy C", "p0", P0.tasks[1], 250, 2);
 const heavyD = chat("Heavy D", "p1", projects[1].tasks[0], 250, 2);
+// A word no other chat has, far up Heavy D, for ⌘K's search to find (every chat's file read for it).
+const FOUND = heavyD.messages[20];
+FOUND.text = "Heavy D, part 10: where does the quokka go?";
+fs.writeFileSync(path.join(DATA, "threads", `${heavyD.id}.json`), JSON.stringify(heavyD));
 for (const project of projects) {
   for (const [t, tree] of project.tasks.entries()) {
     const have = threads.filter((th) => th.worktreePath === tree && !th.archivedAt).length;
     for (let c = have; c < 3; c++) chat(`${project.name} t${t} c${c}`, project.id, tree, 30);
   }
+}
+// proj6's task0: 3000 files more, and its task's chat, whose six turns each rewrote three of its files (A turn's edits): each
+// turn's files as it began and as it ended, checkpoints as the app keeps them (each a commit on the one before), on its reply.
+const EDITS_TREE = projects[6].tasks[0];
+fs.mkdirSync(path.join(EDITS_TREE, "vendor"));
+for (let f = 0; f < 3000; f++) fs.writeFileSync(path.join(EDITS_TREE, "vendor", `lib${f}.js`), `module.exports = ${f};\n`);
+git(EDITS_TREE, "add", ".");
+git(EDITS_TREE, "commit", "-qm", "Vendor");
+const edited = chat("Edited turns", "p6", EDITS_TREE, 6, 1, { createdAt: now - 6e6 });
+{
+  const index = path.join(WORK, "edits-index");
+  const own = (...args) => execFileSync("git", args, { cwd: EDITS_TREE, env: { ...env, GIT_INDEX_FILE: index } }).toString().trim();
+  own("read-tree", "HEAD");
+  const kept = (parent) => {
+    own("add", "-A");
+    const commit = own("commit-tree", own("write-tree"), "-p", parent, "-m", "Void checkpoint");
+    own("update-ref", `refs/void/checkpoints/${edited.id}/${commit}`, commit);
+    return commit;
+  };
+  let from = kept(git(EDITS_TREE, "rev-parse", "HEAD"));
+  for (let k = 0; k < 6; k++) {
+    for (let f = 3 * k; f < 3 * k + 3; f++) fs.writeFileSync(path.join(EDITS_TREE, "src", `file${f}.ts`), `${code(200)}\n`);
+    const to = kept(from);
+    const files = own("diff-tree", "-r", "--numstat", from, to).split("\n").map((line) => {
+      const [added, removed, file] = line.split("\t");
+      return { path: file, status: "modified", added: Number(added), removed: Number(removed) };
+    });
+    edited.messages[2 * k + 1].edits = { from, to, files, count: files.length, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0) };
+    from = to;
+  }
+  fs.rmSync(index, { force: true });
+  fs.writeFileSync(path.join(DATA, "threads", `${edited.id}.json`), JSON.stringify(edited));
 }
 // Chats to delete, in proj0's task2, after its own.
 const doomed = [0, 1, 2].map((i) => chat(`Doomed ${i}`, "p0", P0.tasks[2], 3));
@@ -406,7 +462,7 @@ async function client(environment) {
     timeout: 60000,
   });
   // What goes wrong in the main process, and the window's page crashing, as they happen.
-  app.process().stderr.on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   let closing = false;
@@ -839,6 +895,56 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     await click(tabOf("app.ts"));
     await page.waitForFunction(fileShown, "app.ts");
   }
+  // ---- find (⌘F: docs/design.md, Find), in the chat of 500 messages, then beside it in the file of 6000 lines: its bar, a
+  // letter typed (every match found and lit, counted), ↩ (the next, scrolled to), Escape; each shut after, as it was
+  {
+    const MAIN = ".conversation";
+    const SIDE = '[data-pane="side"] .side-body';
+    const barOpen = (where) => !!document.activeElement?.matches(`${where} .find-input`);
+    const counted = ([where, total]) => (document.querySelector(`${where} .find-count`)?.textContent ?? "").endsWith(`/${total}`);
+    const picked = ([where, count]) => document.querySelector(`${where} .find-count`)?.textContent === count;
+    const shut = (where) => !document.querySelector(`${where} .find-bar`);
+    /**
+     * Find in `where`, pressed in `at` first (where ⌘F finds): ⌘F; `word` typed but its last letter (not timed), then that
+     * letter, its `total` matches counted; ↩; Escape. Each timed, `n` times.
+     */
+    const finds = async (n, at, where, word, total) => {
+      const times = [[], [], [], []];
+      for (let r = 0; r < n; r++) {
+        await page.locator(at).first().dispatchEvent("pointerdown");
+        times[0].push(await timed(shortcut("F", "meta"), barOpen, where));
+        await page.keyboard.insertText(word.slice(0, -1));
+        await idle();
+        times[1].push(await timed(key(word.at(-1)), counted, [where, total]));
+        await idle();
+        const [i] = (await page.locator(`${where} .find-count`).textContent()).split("/").map(Number);
+        times[2].push(await timed(key("Enter"), picked, [where, `${(i % total) + 1}/${total}`]));
+        await idle();
+        times[3].push(await timed(key("Escape"), shut, where));
+        await idle();
+      }
+      return times;
+    };
+    // "part 24": part 24 and parts 240 to 249, each in a message and in its reply (Here's part 24:).
+    const [a, b, c, d] = await finds(3, `${MAIN} .messages`, MAIN, "part 24", 22);
+    within("⌘F in a chat of 500 messages: its find bar, ready to type in", a, SWITCH);
+    within("a letter typed in its find: every match in the chat found, lit and counted", b, SWITCH);
+    within("↩ in its find: the next match, scrolled to", c, SWITCH);
+    within("Escape: its find shut, its lights out", d, SWITCH);
+    const bigTab = page.locator(".file-tab", { has: page.locator('.label:text-is("big.ts")') }).locator(".file-tab-main");
+    const front = (name) => document.querySelector(".file-tab.selected .label")?.textContent === name && !!document.querySelector(".file-editor .cm-content .cm-line");
+    await click(bigTab);
+    await page.waitForFunction(front, "big.ts");
+    await idle();
+    // "value59": value59, value590 to value599 and value5900 to value5999, in all of its text, not only what's drawn.
+    const [e, f, g] = await finds(3, `${SIDE} .cm-editor`, SIDE, "value59", 111);
+    within("⌘F beside it, in a file of 6000 lines: its find bar", e, SWITCH);
+    within("a letter typed in the file's find: every match in its 6000 lines found, lit and counted", f, SWITCH);
+    within("↩ in the file's find: the next match, scrolled to", g, SWITCH);
+    await click(page.locator(".file-tab", { has: page.locator('.label:text-is("app.ts")') }).locator(".file-tab-main"));
+    await page.waitForFunction(front, "app.ts");
+    await idle();
+  }
   // ---- a tab beside the chat closed (its ×) while it's in front: the one before it in front; then Files in front, as it was
   {
     const closedTabs = [];
@@ -947,6 +1053,67 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a section of Settings", times.flat(), SWITCH);
     await page.keyboard.press("Escape");
     await page.waitForFunction(closedNow);
+  }
+
+  // ---- ⌘K: the chats' search opened and shut; a word typed, the chats with it shown (its rest, then every chat's file read as
+  // it's asked: no index, main/chatSearch.ts), a word one chat has far up it (each file read) and one most have (it stops at
+  // 50 found); and one found, picked: its chat of 500 messages at that message, in its middle.
+  {
+    const box = ".chat-search .command-input";
+    const opened = () => document.activeElement === document.querySelector(".chat-search .command-input");
+    const shut = () => !document.querySelector(".chat-search");
+    const [a, b] = await rounds(4, [[() => shortcut("K", "meta"), opened], [() => key("Escape"), shut]]);
+    within("⌘K: the chats' search, opened", a, SWITCH);
+    within("⌘K's search, shut (Escape)", b, SWITCH);
+    /** It open on a project's Kanban, nothing typed in it, settled. */
+    const ready = async () => {
+      if (await page.evaluate(shut)) {
+        await toKanban("proj0");
+        await shortcut("K", "meta")();
+        await page.waitForFunction(opened);
+      }
+      await page.fill(box, "");
+      await page.waitForFunction(() => !document.querySelector(".chat-search[aria-busy=true], .chat-search-item"));
+      await idle();
+    };
+    /** What it found for `word` shown, its first row `title`'s (any's, with none), the word lit in it. */
+    const found = ([word, title]) => {
+      const first = document.querySelector(".chat-search:not([aria-busy=true]) .chat-search-item");
+      return !!first && (title === null || first.querySelector(".chat-search-title")?.textContent === title) && [...first.querySelectorAll("mark")].some((m) => m.textContent.toLowerCase() === word);
+    };
+    const typing = (word, title) => [
+      async () => {
+        await ready();
+        return () => page.keyboard.type(word).then(() => null);
+      },
+      found,
+      [word, title],
+    ];
+    const [rare, common] = await rounds(4, [typing("quokka", "Heavy D"), typing("water", null)]);
+    const corpus = `${threads.length} chats, ${(total / 1e6).toFixed(0)} MB`;
+    within(`a word typed in ⌘K's search, one chat's far up it: that chat, each chat's file read (${corpus})`, rare, SEARCH);
+    within(`a word typed in it, most chats': the 50 it finds first (${corpus})`, common, SEARCH);
+    /** The message, drawn in the chat shown, in sight. */
+    const atMessage = (id) => {
+      const el = [...document.querySelectorAll(`.messages-inner > [data-message="${id}"]`)].find((m) => m.getClientRects().length > 0);
+      const scroll = el?.closest(".messages");
+      if (!el || !scroll) return false;
+      const [at, view] = [el.getBoundingClientRect(), scroll.getBoundingClientRect()];
+      return at.top >= view.top && at.bottom <= view.bottom;
+    };
+    const picking = [
+      async () => {
+        await ready();
+        await page.keyboard.type("quokka");
+        await page.waitForFunction(found, ["quokka", "Heavy D"]);
+        await idle();
+        return key("Enter");
+      },
+      atMessage,
+      FOUND.id,
+    ];
+    const [picked] = await rounds(3, [picking]);
+    within("a chat ⌘K found, picked: its chat of 500 messages at that message, in its middle", picked, LONG_FIRST);
   }
 
   // ---- pointing right after a switch: a project's row (its board; Projects, every project's), a task's tab, a tab beside its
@@ -1082,6 +1249,88 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     }
     within("the Kanban box's worktree picker, opened", opened, SWITCH);
     within("another worktree, picked in it", chosen, SWITCH);
+  }
+
+  // ---- a turn's edits: a file under a reply picked, Changes beside the chat on that turn's diff, gone to it; Undo, asked
+  // first, shown undone, its files put back; and what a turn's edits add to the end of its reply, over one that edits none
+  {
+    await show(edited);
+    const blocks = ".messages:not([hidden]) .turn-edits";
+    const nameOf = (k) => `file${3 * k + 2}.ts`;
+    const turnFile = (k) => page.locator(blocks).nth(k).locator(`.turn-edits-file[data-path="src/${nameOf(k)}"]`);
+    /** Changes shows a turn's diff (This turn), the file named so at its top, its lines drawn: the one shown, not one kept out of sight. */
+    const turnShown = (name) => {
+      const review = [...document.querySelectorAll(".side-body .review")].find((r) => r.checkVisibility());
+      const bar = review?.querySelector('.review-bar button[aria-label="Changes shown"]')?.textContent ?? "";
+      const changes = review?.querySelector(".changes");
+      const file = changes && [...changes.querySelectorAll(".changed-file")].find((f) => f.querySelector(".changed-file-name")?.textContent === name);
+      return bar.includes("This turn") && !!file?.querySelector(".diff") && Math.abs(file.getBoundingClientRect().top - changes.getBoundingClientRect().top) <= 1;
+    };
+    // The first, not timed: Changes' code loaded, as a chat's column has it once it's been opened.
+    await click(turnFile(0));
+    await page.waitForFunction(turnShown, nameOf(0));
+    await idle();
+    const picked = [];
+    for (const k of [1, 2, 3, 4, 5, 1]) {
+      picked.push(await timed(await clickOn(turnFile(k)), turnShown, nameOf(k)));
+      await idle();
+    }
+    within("a file under a turn's reply, picked: Changes on the turn's diff, at that file", picked, PICKED);
+
+    const asked = [];
+    const undone = [];
+    const putBack = [];
+    for (const k of [5, 4, 3, 2, 1]) {
+      asked.push(await timed(await clickOn(page.locator(blocks).nth(k).locator('button[aria-label="Undo edits"]')), () => !!document.querySelector(".alert")));
+      const file = path.join(EDITS_TREE, "src", nameOf(k));
+      const before = git(EDITS_TREE, "show", `${edited.messages[2 * k + 1].edits.from}:src/${nameOf(k)}`);
+      const confirm = await clickOn(page.locator(".alert").getByRole("button", { name: "Undo", exact: true }));
+      const began = Date.now();
+      // git writes a file it puts back anew: gone, a moment, between.
+      const read = () => {
+        try {
+          return fs.readFileSync(file, "utf8").trim();
+        } catch {
+          return null;
+        }
+      };
+      const back = (async () => {
+        while (read() !== before && Date.now() - began < 20000) await sleep(5);
+        return Date.now() - began;
+      })();
+      undone.push(await timed(confirm, (k) => !!document.querySelectorAll(".messages:not([hidden]) .turn-edits")[k]?.querySelector(".turn-edits-undone"), k));
+      putBack.push(await back);
+      await idle();
+    }
+    within("Undo, under a turn's reply: asked first", asked, SWITCH);
+    within("Undo, asked: the turn's edits shown undone", undone, MAKE);
+    within("Undo, asked: the turn's files put back on disk, in a worktree of 3000 files", putBack, UNDO);
+
+    /** The reply to the message just sent has ended, its output `mark` in it, and the chat has `count` blocks of edits. */
+    const ended = ([mark, count]) =>
+      [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .reply")].at(-1)?.textContent.includes(mark) === true &&
+      !document.querySelector('.thread-composer button[aria-label="Stop"]') &&
+      document.querySelectorAll(".messages:not([hidden]) .turn-edits").length === count;
+    const reply = async (command, mark, count) => {
+      await page.fill(".thread-composer textarea", `/tool bash ${JSON.stringify({ command })}`);
+      await sleep(100);
+      const time = await timed(key("Enter"), ended, [mark, count]);
+      await idle();
+      return time;
+    };
+    // The agent's told of the edits undone with the next message, not timed: the mock answers it in words.
+    await page.fill(".thread-composer textarea", "Noted the undo (quiet)");
+    await page.press(".thread-composer textarea", "Enter");
+    await page.waitForFunction(() => [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .reply")].at(-1)?.textContent.includes("Noted.") && !document.querySelector('.thread-composer button[aria-label="Stop"]'));
+    await idle();
+    const added = [];
+    let count = await page.locator(blocks).count();
+    for (let r = 0; r < 5; r++) {
+      const plain = await reply(`printf 'plain-%s' ${r}`, `plain-${r}`, count);
+      const edits = await reply(`printf 'export const turn${r} = ${r};\\n' >> src/file30.ts && printf 'edit-%s' ${r}`, `edit-${r}`, ++count);
+      added.push(edits - plain);
+    }
+    within("what a turn's edits add to the end of its reply (in a worktree of 3000 files), over one that edits none", added, TURN_END);
   }
 
   // ---- making things: a message, a new chat, a new worktree's chat, a project, a chat's new name

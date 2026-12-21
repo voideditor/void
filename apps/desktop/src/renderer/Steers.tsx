@@ -8,7 +8,7 @@ import { X } from "lucide-react";
 import { useMemo, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from "react";
 import { orderedSteers } from "../shared/newChat";
 import { savedLog } from "../shared/specState";
-import type { Message, Steer, Thread } from "../shared/types";
+import type { AppState, Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
@@ -47,8 +47,8 @@ export function withSent(messages: UIMessage[], saved: Message[], going: boolean
   return sent.length > 0 ? [...messages, ...savedLog(sent)] : messages;
 }
 
-/** Keep activity above the interruption across the save and provider acknowledgement. Only subsequent
- * output should advance the transcript past it. A stream can arrive before the persisted copy. */
+/** Keep the plan and requests above interruptions across the save and provider acknowledgement.
+ * The thinking cube follows even the messages still waiting for delivery. */
 export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; messages: UIMessage[]; saved: Message[] }, activity: ReactElement) {
   const { shown, messages, saved } = log;
   let at = shown.length;
@@ -87,9 +87,12 @@ export function useSteers(thread: Thread, messages: UIMessage[], box: Box, savin
     box.setText((typed) => (typed ? `${taken.text}\n${typed}` : taken.text));
     box.setFiles((files) => [...(taken.files ?? []), ...files]);
   };
-  const ordered = (ids: string[]) => (t: Thread): Thread => (t.id === thread.id && t.steers ? { ...t, steers: orderedSteers(t.steers, ids) } : t);
-  const move = (ids: string[]) =>
-    void updateState(() => api.moveSteers(thread.id, ids), (s) => ({ ...s, threads: s.threads.map(ordered(ids)) })).catch((err: unknown) => showError("Couldn’t move the message", err));
+  // Its steers are with its messages, which the page holds while it's shown (chatMessages.ts).
+  const ordered = (ids: string[]) => (s: AppState): AppState => {
+    const held = s.messages?.[thread.id];
+    return held?.steers ? { ...s, messages: { ...s.messages, [thread.id]: { ...held, steers: orderedSteers(held.steers, ids) } } } : s;
+  };
+  const move = (ids: string[]) => void updateState(() => api.moveSteers(thread.id, ids), ordered(ids)).catch((err: unknown) => showError("Couldn’t move the message", err));
   return <Steers steers={steers} saving={saving} onTakeBack={(steer) => void takeBack(steer).catch((err: unknown) => showError("Couldn’t take the message back", err))} onMove={move} />;
 }
 

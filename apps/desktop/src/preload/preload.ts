@@ -20,6 +20,8 @@ const bridge: Bridge = {
     if (typeof method !== "string" || method === linkChannel) return Promise.reject(new Error("Invalid method."));
     return ipcRenderer.invoke(method, args, page);
   },
+  // oxlint-disable-next-line typescript/no-unsafe-return -- main's answer (main/ipc.ts readChatNow), as Bridge types it
+  readChatNow: (threadId) => ipcRenderer.sendSync("readChatNow", threadId),
   on: (event, listener) => {
     const handler = (_event: IpcRendererEvent, ...args: Parameters<typeof listener>) => listener(...args);
     ipcRenderer.on(event, handler);

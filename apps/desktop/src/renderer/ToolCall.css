@@ -56,19 +56,40 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   min-width: 0;
 }
 
+/* A run's line changing its icon (LineIcon): the old over the new, where it was, fading as their words do (WordsIn). */
+:is(.tool-call-head, .tool-group-head):has(> .icon-out) {
+  position: relative;
+}
+
+.icon-out {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  translate: 0 -50%;
+  pointer-events: none;
+  animation: name-out var(--name-fade) ease-in-out var(--since) both;
+}
+
+.icon-in {
+  animation: name-in var(--name-fade) ease-in-out var(--since) both;
+}
+
 .tool-call-warning {
   color: var(--warning);
 }
 
-/* The pictures are buttons beside the fold, so opening one never folds or unfolds the call. */
-.with-images {
+/*
+ * What's beside a line, 8 after its caret: the lines it changed (LineCounts), then its pictures, buttons beside the fold,
+ * so opening one never folds or unfolds the call.
+ */
+.with-aside {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   column-gap: 8px;
 }
 
-.with-images > :is(.tool-group-body, .tool-call-body) {
+.with-aside > :is(.tool-group-body, .tool-call-body) {
   flex-basis: 100%;
   min-width: 0;
 }
@@ -141,7 +162,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 }
 
 /* Leave room for the other calls above and below this result. */
-.tool-group-body .tool-call-body {
+.tool-group-body :is(.tool-call-body, .agent-report-body, .todo-list) {
   --result-height: min(160px, 25vh);
 }
 
@@ -289,9 +310,10 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   overflow-wrap: anywhere;
 }
 
-/* The current plan scrolls with the chat. A long checklist still scrolls within its own box. */
+/* The current plan scrolls with the chat, all of a long checklist shown up to most of the window's height (the user's call,
+   Dec 20: "a very tall max height"); past that, it scrolls within its own box. */
 .chat-plan .todo-list {
-  max-height: 168px;
+  max-height: 70vh;
   overflow-y: auto;
   padding-right: calc(12px - var(--scrollbar-size));
 }

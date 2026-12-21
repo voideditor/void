@@ -26,7 +26,7 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
       moveDraft(draftKey(from.target), draftKey(to));
       s.markBox(from.target, false);
     }
-    s.startNew(to, null, from?.files);
+    s.startNew(to, from?.files);
   };
   void make().then(done, (err: unknown) => {
     done(null);

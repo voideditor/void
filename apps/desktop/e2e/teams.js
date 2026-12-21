@@ -16,6 +16,7 @@ const { fakeCloud } = require("./fakes/cloud");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "teams");
 const HOME = path.join(WORK, "home");
 const DATA = path.join(WORK, "data");
@@ -159,7 +160,7 @@ const mutedNow = (page) => page.evaluate(() => {
     env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" },
     timeout: 30000,
   });
-  app.process().stderr.on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error|exception/i.test(String(d)) && !/Debugger|task_policy_set/.test(String(d)) && errors.push(`[main] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (msg) => ["error", "warning"].includes(msg.type()) && errors.push(`[${msg.type()}] ${msg.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -330,29 +331,27 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await tool.locator("svg.lucide-settings").count()) === 1, "A gear identifies the project settings link");
   const toolRow = tool.locator("..");
   const noProject = projectLinks(SIDE).filter({ hasText: /^No project$/ });
+  const divider = (row) => row.evaluate((el) => getComputedStyle(el).backgroundImage !== "none");
+  const afterProjects = team(SIDE).locator(".team-projects + .setting");
+  await noProject.hover();
+  check(!(await divider(noProject.locator(".."))) && !(await divider(toolRow)) && await divider(afterProjects), "No project hides only the dividers touching its highlight");
   await toolRow.hover();
-  const more = toolRow.getByRole("button", { name: "More", exact: true });
-  const [row, link, dots, arrow, plainArrow] = await Promise.all(
-    [toolRow, tool, more, tool.locator("svg").last(), noProject.locator("svg").last()].map((el) => el.boundingBox()),
+  check(!(await divider(toolRow)) && !(await divider(afterProjects)), "the last project's highlight ends flush above the next setting");
+  const [row, link, name, arrow] = await Promise.all(
+    [toolRow, tool, tool.locator(".label"), tool.locator("svg.lucide-chevron-right")].map((el) => el.boundingBox()),
   );
-  const gap = arrow.x - (dots.x + dots.width);
-  await more.click();
-  const menu = page.getByRole("menuitem", { name: "Delete project", exact: true });
-  await menu.waitFor();
-  const opens = await menu.isVisible();
-  await page.keyboard.press("Escape");
-  await menu.waitFor({ state: "detached" });
   check(
-    near(link.x, row.x) && near(link.width, row.width) && near(arrow.x, plainArrow.x) && gap >= 0 && gap < dots.width &&
-      near(dots.y + dots.height / 2, arrow.y + arrow.height / 2) && opens && !(await projectPage.isVisible()),
-    "More sits inside the full-width link just before the aligned chevron and opens its menu without navigating",
-    { row, link, dots, arrow, plainArrow, opens },
+    near(link.x, row.x) && near(link.width, row.width) && near(link.height, 40) && near(arrow.x - name.x - name.width, 8) &&
+      near(link.y + link.height / 2, arrow.y + arrow.height / 2) && !(await settings.locator(".team-project-row button:not(.project-settings-link)").count()),
+    "a project row has one full-width link with a chevron beside the name and no secondary menu",
+    { row, link, name, arrow },
   );
-  await tool.click();
+  await team(SIDE).locator(".team-project-label").hover();
+  check(await divider(toolRow) && await divider(afterProjects), "leaving the project rows restores both dividers");
+  await tool.click({ position: { x: link.width - 5, y: link.height / 2 } });
   await projectPage.waitFor();
-  // Delete project is also at the end of its own settings.
-  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && (await projectPage.locator('[data-section="delete"]').getByRole("button", { name: "Delete…", exact: true }).count()) === 1,
-    "A member can open project settings from the team's list, Delete project at their end");
+  check((await projectPage.locator(".project-settings-title").textContent()) === "tool" && (await projectPage.locator(".settings-section").last().getByRole("button", { name: "Delete…", exact: true }).count()) === 1,
+    "clicking the far edge opens that team's project settings with Delete project at the bottom");
   await projectPage.locator(".page-back").click();
   await projectPage.waitFor({ state: "detached" });
   await currentList(SIDE).waitFor();

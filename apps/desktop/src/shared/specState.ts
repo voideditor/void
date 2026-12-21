@@ -2,7 +2,7 @@ import type { DynamicToolUIPart, FileUIPart, ToolUIPart, UIMessage } from "ai";
 import { SAYS, reportedAs } from "./reports";
 import { saidNo } from "./saidNo";
 import { forAgent, itemless, userCall, weave, type Action } from "./spec";
-import type { Question, Thread } from "./types";
+import { answersTaken, replyTaken, type Question, type RequestAnswer, type Thread, type UserRequest } from "./types";
 
 /**
  * A spec's items and what's become of each, read from its chat (nothing here loads the ESM-only AI SDK, so main can use it).
@@ -49,7 +49,7 @@ export interface Item {
 const filesOf = (m: UIMessage): FileUIPart[] => m.parts.filter((part): part is FileUIPart => part.type === "file");
 
 type ToolPart = ToolUIPart | DynamicToolUIPart;
-type Fields = Readonly<Record<string, unknown>>;
+export type Fields = Readonly<Record<string, unknown>>;
 
 const isTool = (part: UIMessage["parts"][number]): part is ToolPart => part.type.startsWith("tool-") || part.type === "dynamic-tool";
 
@@ -71,20 +71,69 @@ export function toldText(part: ToolPart): string | null {
   return typeof text === "string" && text.trim() ? text : null;
 }
 
-/** Chat questions store the user's answers by question. Earlier versions recorded a skip as a tool error. */
+/**
+ * Chat questions store the user's answers by question; a chat's text question (ask_user_text) its reply, by its few words.
+ * Earlier versions recorded a skip as a tool error.
+ */
 export function questionResult(part: ToolPart): "skipped" | Fields | null {
-  const commandReply = toolName(part) === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
-  if (!commandReply && toolName(part) !== "ask_user_options") return null;
+  const name = toolName(part);
+  const commandReply = name === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
+  if (!commandReply && name !== "ask_user_options" && name !== "ask_user_text") return null;
   if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
   if (part.state !== "output-available") return null;
-  const { skipped, answers } = fieldsOf(part.output);
+  const { skipped, answers, answer } = fieldsOf(part.output);
   if (skipped === true) return "skipped";
+  if (name === "ask_user_text") {
+    const { awaiting } = fieldsOf(part.input);
+    return typeof answer === "string" && typeof awaiting === "string" ? { [awaiting]: answer } : null;
+  }
   return typeof answers === "object" && answers !== null ? fieldsOf(answers) : null;
 }
 
-/** A chat's text prompt is answered by the next message. Spec prompts name the item they belong to instead. */
+/**
+ * What a question's call returns once it's answered (agent/user.ts), its answer as it's taken (questions.ts): the answers by
+ * question, or the reply in their own words; with none, skipped. Null for another request (a tool call to allow, a secret).
+ */
+export function answeredAs(request: UserRequest, answer: RequestAnswer): Fields | null {
+  if (request.kind === "questions") {
+    const answers = answersTaken(request.questions, answer);
+    return answers ? { answers } : { skipped: true };
+  }
+  if (request.kind !== "text") return null;
+  const reply = replyTaken(answer);
+  return reply === null ? { skipped: true } : { answer: reply };
+}
+
+/**
+ * The chat with each call waiting on a question answered here (`given`: what it'll return, answeredAs, by its ID) returned
+ * so: what it was answered (questionResult) shows from the frame its question goes, never its call's line, still waiting, a
+ * frame after, till its result's back.
+ */
+export function withAnswers(messages: UIMessage[], given: ReadonlyMap<string, Fields>): UIMessage[] {
+  if (given.size === 0) return messages;
+  const answered = (part: UIMessage["parts"][number]): UIMessage["parts"][number] => {
+    if (!isTool(part) || part.state !== "input-available") return part;
+    const output = given.get(part.toolCallId);
+    return output ? { ...part, state: "output-available", output } : part;
+  };
+  return messages.map((m) => {
+    const parts = m.parts.map(answered);
+    return parts.some((part, i) => part !== m.parts[i]) ? { ...m, parts } : m;
+  });
+}
+
+/** A chat's text question (ask_user_text naming no item): on its card while it waits, then its answer; never a line of its own. */
+export const chatAsk = (call: ToolPart): boolean => toolName(call) === "ask_user_text" && typeof fieldsOf(call.input).id !== "number";
+
+/** A chat's text prompt never put to the user: they'd written since, without seeing it (agent/user.ts). Nothing to show or answer. */
+export const unasked = (call: ToolPart): boolean => toolName(call) === "ask_user_text" && call.state === "output-available" && fieldsOf(call.output).shown === false;
+
+/**
+ * An earlier version's chat text prompt, which ended its reply: answered by the next message (a chat's now waits for its answer,
+ * questionResult). Spec prompts name the item they belong to instead.
+ */
 export function textPrompt(call: ToolPart): string | null {
-  if (call.state !== "output-available" || toolName(call) !== "ask_user_text") return null;
+  if (call.state !== "output-available" || toolName(call) !== "ask_user_text" || unasked(call) || questionResult(call)) return null;
   const { awaiting, id } = fieldsOf(call.input);
   return typeof awaiting === "string" && typeof id !== "number" ? awaiting : null;
 }
@@ -127,12 +176,15 @@ export function interrupted(messages: Thread["messages"]): boolean {
   return !messages[last]?.finished || messages.slice(last + 1).some((m) => m.role === "user" && forAgent(userCall(m.text)));
 }
 
-/** The chat as saved, as the AI SDK has a chat: a task's name typed with its first message, and a reply its agent ended (`finished`), in its metadata. */
+/**
+ * The chat as saved, as the AI SDK has a chat: a task's name typed with its first message, a reply its agent ended (`finished`),
+ * and a message sent while a reply went (`steered`), in its metadata.
+ */
 export function savedLog(messages: Thread["messages"]): UIMessage[] {
   return messages.map((m) => {
     const metadata = {
-      ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.app && { app: true }),
-      ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
+      ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.app && { app: true }), ...(m.steered && { steered: true }),
+      ...(m.fromAgent && { fromAgent: m.fromAgent }), ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
     };
     return { id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(Object.keys(metadata).length > 0 && { metadata }) };
   });
@@ -235,6 +287,8 @@ const TOOLS: Partial<Record<string, (item: Item, part: ToolPart, input: Fields) 
   },
   ask_user_text: (item, part, { awaiting, message }) => {
     if (part.state === "output-error" || typeof awaiting !== "string") return;
+    // Asked in a chat, it waits as a request of its own (Asks), as questions do; answered, skipped or never asked, nothing waits.
+    if ((chatAsk(part) && part.state === "input-available") || questionResult(part) || unasked(part)) return;
     item.awaiting.push({ kind: "ask", key: part.toolCallId, what: awaiting, ...(typeof message === "string" && message.trim() !== "" && { message }) });
   },
   ask_user_env_var: (item, part, { name }) => {
@@ -358,7 +412,10 @@ export function specOf(log: UIMessage[], replying: boolean): Item[] {
     if (fieldsOf(m.metadata).finished === true) endTurn();
   };
 
-  for (const m of log) (m.role === "user" ? userSaid : agentDid)(m);
+  for (const m of log) {
+    if (fieldsOf(m.metadata).fromAgent) continue; // Neither a Spec item nor a command, whatever the text.
+    (m.role === "user" ? userSaid : agentDid)(m);
+  }
   if (!replying) for (const item of items) if (item.state === "in_progress") item.state = "stopped";
   return items;
 }

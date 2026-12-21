@@ -4,12 +4,13 @@ import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { useKept } from "./kept";
+import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
 import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
-import { chooseChat, isKept, openRunning, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
+import { chooseChat, isKept, openCommit, openRunning, shownTabs, tabsOf, TURN_CHANGES, unchooseChat } from "./sideTabs";
 import { agentsAtWork } from "./taskTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
@@ -119,7 +120,7 @@ export function KeptSideChats({ shell, actions, kept }: { shell: Shell; actions:
     <OpenAttachment.Provider value={actions.openAttachment}>
       <KeptChats {...kept}>
         {(id) => {
-          const chat = shell.state.threads.find((t) => t.id === id);
+          const chat = chatIn(shell.state, id);
           return chat && <SideChat chat={chat} state={shell.state} actions={actions} />;
         }}
       </KeptChats>
@@ -145,6 +146,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}
+      onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
       onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}

@@ -12,8 +12,7 @@
     "desktop": "pnpm --filter @void/desktop start",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
-    "e2e": "pnpm --filter @void/desktop e2e"
+    "test": "pnpm -r test"
   },
   "pnpm": {
     "supportedArchitectures": {

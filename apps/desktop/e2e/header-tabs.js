@@ -10,6 +10,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
 const WORK = path.join(TMP, "header-tabs");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -60,7 +61,7 @@ const appMode = () => readJson("chat-settings.json")?.mode;
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: Object.fromEntries(
       Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),

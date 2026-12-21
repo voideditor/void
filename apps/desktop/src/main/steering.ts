@@ -25,7 +25,7 @@ export interface TeammateMessage {
   text: string;
   inboxId: string;
   sender: NonNullable<Message["sender"]>;
-  viaChat?: true;
+  viaChat?: NonNullable<Message["viaChat"]>;
   valid: (thread: Thread) => boolean;
 }
 
@@ -122,7 +122,7 @@ export function inputsAfter(thread: Thread) {
 export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return after.some((m) => m.role === "user" && (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text))));
+  return after.some((m) => m.role === "user" && (m.fromAgent || (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text)))));
 }
 
 /** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
@@ -132,7 +132,7 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
   if (!steered) return false;
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return !after.some((m) => m.viaChat) || after.some((m) => m.steered && !m.viaChat && !m.app);
+  return !after.some((m) => m.viaChat || m.fromAgent) || after.some((m) => m.steered && !m.viaChat && !m.app);
 }
 
 function keep(thread: Thread, steers: Steer[]): void {
@@ -157,5 +157,5 @@ export function appendSteers(thread: Thread, steers = thread.steers): Message[] 
 
 /** Steers left as the app last quit, with the reply they waited for: sent as the app starts, none replied to till the user writes again. */
 export async function sendLeftOver(): Promise<void> {
-  for (const thread of await store.threads()) if (thread.steers) await takeSteers(thread.id);
+  for (const thread of await store.threads()) if (thread.steering) await takeSteers(thread.id);
 }

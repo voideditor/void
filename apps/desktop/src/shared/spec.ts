@@ -1,4 +1,5 @@
 import type { UIMessage } from "ai";
+import { discardedText } from "./compacting";
 
 /**
  * What the user sends the agent, as its message's text: "[text 3] …" is item 3 (or more about it, if there is one), "[revoke 3]",
@@ -76,7 +77,7 @@ export const forAgent = (call: UserCall): boolean => !NOT_FOR_AGENT.has(call.nam
 export function itemIds(messages: { role: string; text: string }[]): number[] {
   const ids: number[] = [];
   for (const m of messages) {
-    const call = m.role === "user" ? userCall(m.text) : null;
+    const call = m.role === "user" && !("fromAgent" in m) ? userCall(m.text) : null;
     if (call?.name === "text" && !ids.includes(call.id)) ids.push(call.id);
   }
   return ids;
@@ -108,7 +109,7 @@ export function weave<M extends { id: string }>(arrived: M[], parts: Parts): ({ 
   for (const part of parts) {
     const user = part.type === "steering-message" ? waiting.get(part.id) : undefined;
     if (!user) {
-      if (part.type !== "steering-message") run.push(part);
+      if (part.type !== "steering-message" && !discardedText(part)) run.push(part);
       continue;
     }
     flush();

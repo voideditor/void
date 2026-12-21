@@ -11,7 +11,7 @@ import { attachmentBytes, attachmentInfo } from "./attachments";
 import type { NativeTools, ToolContext } from "./context";
 import { createTools, systemPrompt } from "./index";
 import { replyChunks, type ReplyCall } from "./stream";
-import { ASK_TEXT_TOOL } from "./user";
+import { undoNotes, withNote } from "./undoNotes";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */
 
@@ -37,13 +37,19 @@ export type Tokens = { input: number; cacheRead: number; cacheWrite: number };
 /** Attribution goes to both SDK and CLI models, on live steers and on replay. Never put it in the saved text. */
 function from({ viaChat, sender }: Message): string {
   if (!viaChat) return `From teammate ${JSON.stringify(sender?.name ?? "Teammate")}.`;
-  const chat = viaChat === true ? "" : ` (${JSON.stringify(viaChat.title)})`;
+  const chat = viaChat === true || !("title" in viaChat) ? "" : ` (${JSON.stringify(viaChat.title)})`;
   const by = sender ? ` on behalf of ${JSON.stringify(sender.name)}` : "";
   return `From another chat’s agent${chat}${by}, not typed by the user. Don’t reply or forward it automatically.`;
 }
 
 /** Keep a Spec’s host-assigned item number first. Chat input is literal. Only the agent's copy carries this explanation of who sent it. */
 export function modelParts(message: Message, spec: boolean, inline: (type: string) => boolean = inlineFile): UIMessage["parts"] {
+  if (message.fromAgent) {
+    const { id, name, assignment } = message.fromAgent;
+    const context = message.inheritedFromFork ? "" : assignment;
+    const sender = `[Agent message from ${JSON.stringify(name)}; id=${JSON.stringify(id)}]`;
+    return [{ type: "text", text: `${sender}${context ? ` ${context}` : ""}\n${message.text}` }];
+  }
   if (!message.inboxId && !message.viaChat) {
     const parts = message.parts ?? [{ type: "text" as const, text: message.text }];
     return parts.map((part, index) => {
@@ -73,13 +79,16 @@ export function modelSpec(thread: Thread, live: UIMessage | null) {
 }
 
 // A task's first message with the name typed for it: the agent gets the name first.
-export const historyOf = (thread: Thread): UIMessage[] =>
-  savedLog(thread.messages).map((m, i) => {
+export const historyOf = (thread: Thread): UIMessage[] => {
+  const notes = undoNotes(thread.messages);
+  return savedLog(thread.messages).map((m, i) => {
     const saved = thread.messages[i];
     if (!saved) return m;
     const { title } = saved;
-    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved, thread.mode === "spec")] };
+    // What the app tells the agent with it, before its words: edits undone since its last turn (undoNotes.ts).
+    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...withNote(notes.get(saved.id), modelParts(saved, thread.mode === "spec"))] };
   });
+};
 
 /** A reply cut off partway, up to its last whole step (one whose tool calls have results); none, if it has none. */
 function wholeSteps(reply: UIMessage): UIMessage[] {
@@ -151,8 +160,8 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
     tools,
     compactions,
     steering,
-    // A background agent blocked on its parent pauses here, just as a chat asking the user does.
-    stopWhen: [stepCountIs(MAX_STEPS), ({ steps }) => !ctx.spec && !!steps.at(-1)?.toolResults.some((r) => r.toolName === ASK_TEXT_TOOL || (ctx.background && r.toolName === "message_parent"))],
+    // Asking the user for a reply waits for it (ask_user_text, as ask_user_options does): the turn goes on with it.
+    stopWhen: [stepCountIs(MAX_STEPS)],
     onStepFinish: async ({ toolCalls, usage: used }) => {
       if (ctx.cwd && toolCalls.length > 0) worktreeChanged(ctx.cwd);
       usage = (used.inputTokens ?? 0) + (used.outputTokens ?? 0) || undefined;

@@ -9,6 +9,8 @@
 // control is done once, wherever it shows first; a menu's items too. Screens whose controls are in the same place (each
 // board's, a task's chats', each tab beside the chat's, Settings' sections', a bot's) are one group, gone over in turn, as
 // that's what makes a kind's first screen the same every time; groups share no control, so each can run apart (--parts).
+// Settings' sections are three groups, so none runs too long: the controls they share (the sections' list, Back), each goes
+// over in its first section.
 // Settings › Team is signed in (to the checks' stand-in for Void's cloud, fakes/cloud.js), so its teams are there to go over.
 const fs = require("node:fs");
 const path = require("node:path");
@@ -32,7 +34,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // it: an unstarted one's agent starts). And a menu's Session (New › Session, Makes' Session): its
 // words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
 // (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one.
-const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d)\\b";
+const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|undo edits)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -130,6 +132,8 @@ async function sweep(part, names, only = []) {
     await sleep(500);
   };
   const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
+  // Their groups, about as long as each other (Toggles' the longest), by a section's id: one in none is the rest's.
+  const SECTION_GROUPS = { account: "Settings: Account and Team", share: "Settings: Account and Team", configurations: "Settings: Toggles" };
 
   // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
   const newAgent = {
@@ -165,10 +169,10 @@ async function sweep(part, names, only = []) {
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
     ),
-    // Settings, each section.
-    // Settings, each section. A theme picked: the system recolors the window a frame or two after its name shows (it's main's).
+    // Settings, each section, in its group (SECTION_GROUPS). A theme picked: the system recolors the window a frame or two
+    // after its name shows (it's main's).
     ...Object.entries(SECTIONS).map(([id, label]) =>
-      screen(`Settings › ${label}`, () => settings(label), [(id) => !document.querySelector(".page.project-settings") && !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: "Settings", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
+      screen(`Settings › ${label}`, () => settings(label), [(id) => !document.querySelector(".page.project-settings") && !!document.querySelector(`.page.settings [data-section="${id}"]`) && document.querySelector(".settings-nav-item[aria-current]")?.textContent === document.querySelector(`.page.settings [data-section="${id}"]`)?.getAttribute("aria-label"), id], [`.page.settings [data-section="${id}"]`, ".page.settings .settings-nav", ".page.settings > .bar, .page.settings .page-back"], { slow: { Theme: true }, group: SECTION_GROUPS[id] ?? "Settings: the rest", ...(id === "plugins" && { deny: PLUGINS_DENY }), ...(id === "share" && { teams: true }) }),
     ),
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
@@ -217,8 +221,21 @@ async function sweep(part, names, only = []) {
     await watched("⌘J again: it closes", () => shortcut("J", "meta"), { skip: SHELL });
     await side(true);
     await watched("⌘\\: the column beside the chat closes", () => shortcut("\\", "meta"));
+    // The chats' search: what's typed, then what it finds under it once its search is back (busy till then: a stop).
+    await watched("⌘K: the chats' search opens", () => shortcut("K", "meta"));
+    await watched("typed in: what it finds, under it", () => page.fill(".chat-search .command-input", "the checkout"), { busy: "[aria-busy=true]", quiet: 30 });
+    await watched("typed in again: what it finds now, in its place", () => page.fill(".chat-search .command-input", "the cart"), { busy: "[aria-busy=true]", quiet: 30 });
+    await watched("Escape: it shuts", () => page.keyboard.press("Escape"));
+    await watched("⌘K: it opens again, nothing typed", () => shortcut("K", "meta"));
+    await watched("⌘K again: it shuts", () => shortcut("K", "meta"));
     await watched("⌃Tab: the next chat, the task's agent's", () => shortcut("Tab", "control"));
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
+    // The chat's find (docs/design.md, Find): its bar at its top right, what's typed found, on and back, closed.
+    await watched("⌘F: the chat's find bar, ready to type in", () => shortcut("F", "meta"));
+    await watched("a word typed in it: its matches counted", () => page.keyboard.insertText("part"));
+    await watched("⌘G: on to the next match", () => shortcut("G", "meta"));
+    await watched("⇧⌘G: back to the one before", () => shortcut("G", "meta", "shift"));
+    await watched("Escape: the find bar closes", () => page.keyboard.press("Escape"));
     // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
     // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
     await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops });

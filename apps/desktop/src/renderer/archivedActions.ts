@@ -1,7 +1,7 @@
 import { api } from "./api";
 import { lightDeleteOf } from "./ui/light";
 import { queryClient, stateKey } from "./queries";
-import { whenSettingsRead } from "./SettingsModal";
+import { readSettings, whenSettingsRead } from "./SettingsModal";
 import { readProjectSettings } from "./settings/ProjectSettings";
 import { askToShare } from "./ShareTeamDialog";
 import type { Shell } from "./shell";
@@ -54,16 +54,24 @@ export function inviteActions(s: Shell) {
  * delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there, till then).
  */
 export function projectDeleteActions(s: Shell) {
+  // Its settings read first, so they open whole (its memory settings and skills too, on this computer for a project of no
+  // team's).
+  const read = (projectId: string) => {
+    const project = s.state.projects.find((p) => p.id === projectId);
+    return project ? readProjectSettings(queryClient, project, s.state.cloud) : undefined;
+  };
   return {
-    showProjectDelete: (projectId: string) => {
-      // Its settings read first, so they open whole (its memory settings too, on this computer for a project of no team's).
-      const project = s.state.projects.find((p) => p.id === projectId);
-      const read = project ? readProjectSettings(queryClient, project, s.state.cloud) : undefined;
+    /**
+     * Delete project… reached (pointed at, or come to by the keyboard): all it waits on as it's picked, read now. Its menu
+     * shuts the moment it's picked, so its settings must be there in that frame: read only then, they came a frame or more
+     * after (slower Macs, CI's), the menu gone and nothing in its place meanwhile.
+     */
+    reachProjectDelete: (projectId: string) => void Promise.allSettled([readSettings(), read(projectId)]),
+    showProjectDelete: (projectId: string) =>
       whenSettingsRead(() => {
         s.setInviting(false);
         lightDeleteOf(projectId);
         s.setProjectSettingsFor(projectId);
-      }, read);
-    },
+      }, read(projectId)),
   };
 }

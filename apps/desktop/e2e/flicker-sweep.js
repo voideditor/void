@@ -6,7 +6,8 @@
 // the menu; a chat
 // sent from the Kanban's box shows at once, whole, its reply started, nothing between; a
 // reply streaming in keeps the chat at its bottom in every frame; questions scroll with the chat and
-// disappear as soon as they're answered; the changes and a file open colored, the files' tree drawn, from their first frame, each tab
+// disappear as soon as they're answered, their answers in their calls' place in that frame; the changes and a file open
+// colored, the files' tree drawn, from their first frame, each tab
 // straight from the one before; a file opened replaces the last one at once.
 // Usage: node e2e/flicker-sweep.js
 const { _electron: electron } = require("playwright-core");
@@ -375,14 +376,16 @@ const RECORDER = `(() => {
       () => ({
         asked: !!document.querySelector(".messages:not([hidden]) .messages-inner > .asks"),
         line: [...document.querySelectorAll(".thread .tool-call .tool-call-title")].some((t) => t.textContent.includes("Which database")),
+        // Its answer, in a bubble of the user's under the question (docs/design.md, Asks).
+        answer: [...document.querySelectorAll(".thread .message-text")].some((t) => t.querySelector(".message-title")?.textContent === "Which database should we use?" && t.textContent.endsWith("SQLite")),
       }),
       () => question.getByRole("button", { name: "Submit" }).click(),
       2500,
     );
     const seen = values(log);
     check(
-      seen.length === 2 && seen[0].asked && !seen[1].asked && seen.every((v) => v.line),
-      "an answered question leaves the chat at once, for good; its call's line there all along",
+      JSON.stringify(seen) === JSON.stringify([{ asked: true, line: true, answer: false }, { asked: false, line: false, answer: true }]),
+      "an answered question leaves the chat at once, for good; its answer in its call's line's place in that frame, never neither",
       seen,
     );
   }

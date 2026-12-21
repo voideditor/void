@@ -12,6 +12,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "worktree-place");
 const DATA = path.join(WORK, "data");
@@ -66,7 +67,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
     timeout: 30000,
   });
   const mainErrors = [];
-  app.process().stderr.on("data", (d) => /error/i.test(String(d)) && (mainErrors.push(String(d)), process.stdout.write(`  [main:err] ${d}`)));
+  quiet(app.process().stderr).on("data", (d) => /error/i.test(String(d)) && (mainErrors.push(String(d)), process.stdout.write(`  [main:err] ${d}`)));
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 800));
   const logs = [];

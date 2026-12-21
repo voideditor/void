@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "terminal-context");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
@@ -73,7 +74,7 @@ async function launch(shell) {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, HOME, SHELL: shell, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
   // ▶ while a command's running fails on purpose: its handler's error is logged, with where it was thrown.
   const expected = /Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY|ERROR:(gpu|components\/viz)|Error occurred in handler for 'terminalRun': Error: The terminal’s running a command\.|^\s+at |^\s*$/;
-  app.process().stderr.on("data", (d) => errors.push(...String(d).split("\n").filter((line) => !expected.test(line)).map((line) => `[main] ${line}`)));
+  quiet(app.process().stderr).on("data", (d) => errors.push(...String(d).split("\n").filter((line) => !expected.test(line)).map((line) => `[main] ${line}`)));
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));

@@ -1,5 +1,5 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { savedLog } from "../shared/specState";
 import type { OutgoingMessage, RemoteChat, RemoteTask, Thread } from "../shared/types";
 import { api, errorMessage, on } from "./api";
@@ -8,6 +8,7 @@ import { agentTabValue, MainTabs, useSpecTranscripts } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
+import { Find } from "./find/FindBar";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { openProject } from "./openProjects";
 import { remoteKey, remoteQuery } from "./remoteReads";
@@ -17,7 +18,7 @@ import { showError, useErrorPopup } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { RightClickMenus } from "./RightClickMenu";
 import { SpecView } from "./SpecView";
-import { MessageList } from "./ThreadView";
+import { MessageList, ReplyPending } from "./ThreadView";
 import { UserBubble } from "./UserBubble";
 import { Remote } from "./Widget";
 
@@ -88,10 +89,21 @@ function remoteTabs(chats: RemoteChat[], shownId: string | null) {
   return { manager, agents, shown };
 }
 
+interface PageProps {
+  task: RemoteTask;
+  viewer: string;
+  shownId: string | null;
+  setShownId: (chatId: string | null) => void;
+  crumb: ReactNode;
+  setup: ReactNode;
+}
+
+/** Its find's own, each of its tabs' (docs/design.md, Find). */
+const findKey = (task: RemoteTask, shown: RemoteChat | undefined) => `remote:${task.id}:${shown?.id ?? ""}`;
+
 /** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
-export function RemoteTaskPage({ task, viewer, crumb, setup }: { task: RemoteTask; viewer: string; crumb: ReactNode; setup: ReactNode }) {
+export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup }: PageProps) {
   const chats = useRemoteChats(task, viewer);
-  const [shownId, setShownId] = useState<string | null>(null);
   const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
   const empty = chats?.length === 0;
   const kept = useKeptChats(shown?.id, chats ?? []);
@@ -116,15 +128,19 @@ export function RemoteTaskPage({ task, viewer, crumb, setup }: { task: RemoteTas
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />
       </header>
+      <Find id={findKey(task, shown)} region="main" />
       <div className="thread">
         <ChatPlace chats={kept} id={shown?.id} focus={!!task.canMessage} />
         <KeptChats {...kept}>
           {(id) => {
             const chat = chats?.find((c) => c.id === id);
+            if (!chat) return null;
             const showSpec = spec && chat === manager && !transcripts.shown.get(id);
-            return chat && (
+            // A lone chat can be working before it shares any text. With several, only mark the chat actually streaming.
+            const thinking = task.status === "working" && (chats?.length === 1 || chat.streaming);
+            return (
               <>
-                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} />
+                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} thinking={thinking} />
                 {task.canMessage && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
               </>
             );
@@ -138,7 +154,7 @@ export function RemoteTaskPage({ task, viewer, crumb, setup }: { task: RemoteTas
   );
 }
 
-function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: RemoteChat; spec: boolean; viewer: string }) {
+function SharedChat({ task, chat, spec, viewer, thinking }: RemoteProps & { spec: boolean; thinking: boolean }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
   const { scrollRef, contentRef } = useChatScroll(true);
   return (
@@ -150,7 +166,10 @@ function SharedChat({ task, chat, spec, viewer }: { task: RemoteTask; chat: Remo
             {spec ? (
               <SpecView thread={asThread(task, chat)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
             ) : (
-              <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
+              <>
+                <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
+                {thinking && <ReplyPending />}
+              </>
             )}
             <Outbox task={task} chat={chat} viewer={viewer} />
           </div>
@@ -233,7 +252,7 @@ function OutboxRow({ entry, children }: { entry: OutgoingMessage; children: Reac
       {children}
     </div>
   );
-  if (viaChat) return <div className={row}><IncomingMessage viaChat text={text} sender={senderName} hideCopy={!!children} />{actions}</div>;
+  if (viaChat) return <div className={row}><IncomingMessage viaChat={viaChat} text={text} sender={senderName} hideCopy={!!children} />{actions}</div>;
   return <UserBubble id={id} row={row} hideCopy={!!children} title={null} text={text} sender={senderName} before={actions} />;
 }
 
@@ -249,7 +268,7 @@ function RemoteComposer({ task, chat, viewer }: RemoteProps) {
       return;
     }
     const requestId = draft.retry?.text === text ? draft.retry.id : crypto.randomUUID();
-    openProject(task.projectId);
+    if (task.own) openProject(task.projectId);
     update(() => ({ text: "", saving: true }));
     try {
       const id = await api.sendTeammateMessage(chat.id, text, requestId);

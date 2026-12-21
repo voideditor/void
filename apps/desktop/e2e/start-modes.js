@@ -158,7 +158,7 @@ const settings = () => JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings
     await closeSettings();
   };
 
-  const old = await page.evaluate((id) => window.api.getState().then((s) => s.threads.find((t) => t.id === id)), ROOT);
+  const old = await page.evaluate((id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => ({ ...s.threads.find((t) => t.id === id), messages: chat?.messages ?? [] })), ROOT);
   check(old?.mode === "chat" && old.messages[0]?.text === "Write the notes", "previous Chat tasks load without their old item number", old);
   await openToggles();
   const first = await pill.locator(".pill-label").innerText();

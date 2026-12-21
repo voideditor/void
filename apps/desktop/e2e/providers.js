@@ -423,11 +423,12 @@ async function launch(providerEnv) {
   );
   await removeProvider(page, "Box");
   await ask.getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Box"), 3000);
+  // Gone from the list at once; saved as it's answered.
+  await until(async () => !(await connected()).some(([n]) => n === "Box") && !("custom-box" in (readJson("providers.json") ?? {})), 3000);
   check(!(await connected()).some(([n]) => n === "Box") && !("custom-box" in (readJson("providers.json") ?? {})), "disconnected, an OpenAI-compatible API is gone", readJson("providers.json"));
   await removeProvider(page, "Amazon Bedrock");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Amazon Bedrock"), 3000);
+  await until(async () => !(await connected()).some(([n]) => n === "Amazon Bedrock") && same(readJson("providers.json")?.["amazon-bedrock"], { hidden: true }), 3000);
   check(same(readJson("providers.json")?.["amazon-bedrock"], { hidden: true }), "a provider disconnected isn't used, even if the environment has it", readJson("providers.json")?.["amazon-bedrock"]);
   await closeSettings();
   check(logs.length === 0, "no errors or warnings in the page", logs);
@@ -462,12 +463,65 @@ async function launch(providerEnv) {
     "Ollama's models that call tools (not one that only embeds), and the environment's provider's; few enough to list without a search; no provider's name over them",
     listedNow,
   );
+  // Groq's model picked, then Groq removed while a read of the AI settings is on its way (the menu opened reads them again),
+  // that read answering, with them as they were, once it's gone: it never brings Groq back, its model picked or in the
+  // menu, not for a moment.
+  const pill = page.locator('.composer button[aria-label="Model"]');
+  await page.getByRole("menuitemradio", { name: "Llama 4 Scout" }).click();
+  await page.keyboard.press("Escape");
+  await until(async () => (await pill.innerText()).trim() === "Llama 4 Scout" && readJson("chat-settings.json")?.model === "groq/llama-4-scout", 3000);
+  // The read asked for once `answerLate` is set answers 1.5 s late, with the settings as they were when it was asked.
+  await app.evaluate(({ ipcMain }, file) => {
+    const { aiSettings } = process.mainModule.require(file);
+    ipcMain.removeHandler("getAiSettings");
+    ipcMain.handle("getAiSettings", async () => {
+      const late = globalThis.answerLate;
+      globalThis.answerLate = false;
+      const answer = await aiSettings();
+      if (!late) return answer;
+      await new Promise((wait) => setTimeout(wait, 1500));
+      globalThis.answeredLate = true;
+      return answer;
+    });
+    globalThis.answerLate = true;
+  }, path.join(APP, "dist/main/ai.js"));
+  await pill.click();
+  await page.locator(".model-menu").waitFor();
   await page.keyboard.press("Escape");
   await openSettings();
   await removeProvider(page, "Groq API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
-  await until(async () => !(await connected()).some(([n]) => n === "Groq API"), 3000);
+  await until(async () => !(await connected()).some(([n]) => n === "Groq API") && same(readJson("providers.json")?.groq, { hidden: true }), 3000);
   check(same(readJson("providers.json")?.groq, { hidden: true }), "one from the environment, disconnected, is left out", readJson("providers.json")?.groq);
+  await closeSettings();
+  // Every pill and model menu shown from here on.
+  await page.evaluate(() => {
+    window.groqShown = [];
+    const look = () => {
+      const pill = document.querySelector('.composer button[aria-label="Model"]')?.innerText.trim();
+      const menu = [...document.querySelectorAll(".model-menu [role=menuitemradio], .model-menu-rail button")].map((el) => el.innerText.trim() || el.getAttribute("aria-label"));
+      for (const shown of [pill, ...menu]) if (shown === "Llama 4 Scout" || shown === "Groq API") window.groqShown.push(shown);
+    };
+    new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  const pillAfter = (await pill.innerText()).trim();
+  await until(() => app.evaluate(() => globalThis.answeredLate === true), 5000);
+  // And the menu opened again, its own read answered (its list as main has it).
+  await pill.click();
+  await page.locator(".model-menu").waitFor();
+  await until(async () => same(await page.getByRole("menuitemradio").allInnerTexts(), ["Claude Sonnet 5", "Llama 4", "DeepSeek V4", "qwen3:8b"]), 3000);
+  const after = { pill: pillAfter, shown: await page.evaluate(() => window.groqShown), models: await page.getByRole("menuitemradio").allInnerTexts() };
+  const fallback = await page.evaluate(async () => {
+    const ai = await window.api.getAiSettings();
+    return ai.models.find((m) => m.id === ai.model)?.label;
+  });
+  check(
+    after.pill === fallback && after.pill !== "Llama 4 Scout" && after.shown.length === 0 && !after.models.includes("Llama 4 Scout"),
+    "a provider removed while a read of the AI settings is on its way: its model's no longer picked (the default in its place) or in the menu, and the read, answering after, never brings either back",
+    { ...after, fallback },
+  );
+  await page.keyboard.press("Escape");
+  await openSettings();
   await choose("groq", "Groq API");
   await page.fill('input[aria-label="Groq API key"]', "gsk-typed-1111");
   await connect("Groq API");

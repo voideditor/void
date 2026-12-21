@@ -64,6 +64,24 @@ export class AppUpdates {
     updater.autoInstallOnAppQuit = !native;
   }
 
+  /** Opening Void again can bring back an existing process. The network may still be coming up at login. */
+  start(lifecycle: Electron.App): void {
+    let retry: NodeJS.Timeout | undefined;
+    const poll = () => void this.check().catch(() => {});
+    const launch = () => {
+      clearTimeout(retry);
+      void this.check().catch(() => {
+        // Several launches can share the same failed check. Retry just once before the next hourly poll.
+        clearTimeout(retry);
+        retry = setTimeout(poll, 60_000);
+      });
+    };
+    lifecycle.on("activate", launch); // Mac Dock
+    lifecycle.on("second-instance", launch); // Windows and Linux
+    setInterval(poll, HOURLY);
+    launch();
+  }
+
   private show(update: AppUpdate | null) {
     this.found = update;
     this.announce(update);
@@ -202,7 +220,5 @@ export async function keepUpdated(): Promise<void> {
   if (!app.isPackaged) return;
   const { autoUpdater } = (await import("electron-updater")).default;
   updates = new AppUpdates(autoUpdater, process.platform === "darwin" ? nativeUpdater : null, (update) => emit("update:changed", update));
-  const look = () => void updates?.check().catch(() => {});
-  setInterval(look, HOURLY);
-  look();
+  updates.start(app);
 }

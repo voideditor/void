@@ -30,6 +30,7 @@ const ELECTRON = require("electron");
 const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
+const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "flicker");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -256,6 +257,8 @@ function installRecorder() {
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
+      // What a board asks for in its box's place (a project whose folder's gone: Folder disconnected).
+      notice: document.querySelector(".kanban .new-chat .notice-title")?.textContent ?? null,
       // A page's bars: the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
       add: rect(document.querySelector('.main-header button[aria-label="New agent"]')),
       toggle: rect(document.querySelector(".panel-toggles")),
@@ -315,7 +318,7 @@ function installRecorder() {
   const page = await app.firstWindow();
   // What goes wrong in the main process, and the window's page crashing or closing, as they happen.
   let closing = false;
-  app.process().stderr.on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => /error|crash|fatal/i.test(String(d)) && process.stdout.write(`  [main:err] ${d}`));
   page.on("crash", () => console.log("  [the window's page crashed]"));
   page.on("close", () => closing || console.log("  [the window's page closed]"));
   await resize(1200);
@@ -397,7 +400,7 @@ function installRecorder() {
   const short = (frames) =>
     frames.map(
       (f) =>
-        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
+        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""}${f.notice ? ` notice ${f.notice}` : ""} rows …${f.rows.slice(-60)}`,
     );
   const noBar = (bars) => bars.every((b) => !b);
 
@@ -942,6 +945,11 @@ function installRecorder() {
     [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
     { bottom: false },
   );
+  // Its few words (under 5): its page opened on its onboarding, a dialog over everything (bot-page.js), which a click off
+  // it only closes; closed (Escape) before going on.
+  await page.locator(".onboard").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".onboard").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();
@@ -1007,27 +1015,36 @@ function installRecorder() {
   await page.locator('.alert button:has-text("Delete")').waitFor();
   await show("a task deleted, from its row's ⋯ on the Kanban: its row goes", await click(page.locator('.alert button:has-text("Delete")')), () => !!document.querySelector(".kanban .new-chat") && !document.querySelector('.kanban .task-row[data-title="Delta one"]'));
 
-  // A task sent in a project whose folder's gone: its page at once; then, as it can't be made, its board again as it was,
-  // what was typed back in its box; one error (why), and nothing left of it.
-  fs.rmSync(LOST, { recursive: true, force: true });
+  // A task sent in a project whose folder's gone: its page at once; then, as it can't be made, its board again, which knows
+  // now that its folder's gone; one error (why), and nothing left of it.
   await (await click(projectRow("lost")))();
   await page.waitForFunction(...kanban("lost"));
   await page.fill(".new-chat .composer textarea", "Make it anyway");
   await sleep(300);
   {
     const { frames } = await record(
-      () => page.press(".new-chat .composer textarea", "Enter"),
-      () => !!document.querySelector(".error-popup") && document.querySelector(".new-chat .composer textarea")?.value === "Make it anyway",
+      // Its folder gone as it's sent: till then its board has its box (the app reads the state again whenever it's told
+      // something changed, and then asks for the folder in its place: docs/design.md, Folder disconnected).
+      () => {
+        fs.rmSync(LOST, { recursive: true, force: true });
+        return page.press(".new-chat .composer textarea", "Enter");
+      },
+      () => !!document.querySelector(".error-popup") && document.querySelector(".kanban .new-chat .notice-title")?.textContent === "Folder disconnected",
     );
-    // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
-    // there (No folder, its first pill's words), once it's back.
-    // (The box's arrows are an icon, no words: the Worktree picker's are the first pill's.)
-    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
-    const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
+    // Its board as it was but for its box: the app finds the folder gone as it can't make the task, and asks for it there
+    // (Folder disconnected) from the frame the board's back, what was typed kept for its box; never its box a frame first.
+    const board = (f) => JSON.stringify([f.view, f.title, f.tasks]);
+    const kind = (f) => {
+      if (JSON.stringify(f) === JSON.stringify(frames[0])) return "board";
+      if (f.title === "Make it anyway" && f.view !== "kanban") return `chat ${JSON.stringify(f)}`;
+      return board(f) === board(frames[0]) && f.notice === "Folder disconnected" ? "asks" : "other";
+    };
+    const kinds = frames.map(kind);
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat board" && frames[0].page.startsWith("main · ") && frames.at(-1).page.startsWith("No folder · "),
-      "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box; its folder found gone, its Worktree picker says so",
+      // Its box's pills as sent: the kind (Session), then its worktree (main), its folder still there.
+      order.join(" ") === "board chat asks" && frames[0].page.includes(" · main · "),
+      "a task that can't be made: its page at once, whole and still, then its board, its folder found gone: Folder disconnected in its box's place from the frame it's back",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );
     const errors = await page.locator(".error-popup").allInnerTexts();

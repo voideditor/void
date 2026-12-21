@@ -178,7 +178,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
     const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
     // Delete project last, its own card under no title (a project but No project).
-    check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills", "git"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists Environment variables between General and Memories, and Skills after Memories", sections);
+    check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists General, Environment variables, Memories and Skills", sections);
     await repo.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
     const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment variables"]');
     const heading = repo.locator(".settings-page").getByText("Environment variables", { exact: true });
@@ -259,9 +259,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await shot("configurations");
   const worktreeLabel = page.locator('.settings-section[data-section="configurations"] .setting-name:text-is("New worktree mode")');
   check(await worktreeLabel.evaluate((el) => el.scrollWidth <= el.clientWidth), "New worktree mode is visible in full in Toggles");
-  // Every choice in it a dropdown, each in words (docs/design.md, On or off), none a switch anywhere in Settings: each row's
-  // label, and what it's set to. Each at its row's right; each's arrow in its middle, its words a pixel up beside it, as words
-  // beside icons are.
+  // Each dropdown's label and current value, with a centered chevron at the right.
   const pickers = await page.evaluate(() => {
     const section = document.querySelector('.settings-page [data-section="configurations"]');
     const right = (el) => Math.round(el.getBoundingClientRect().right);
@@ -275,17 +273,16 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   });
   const teamRows = await page.locator('.page.settings [data-section="share"] .setting-name').allTextContents();
   check(same(teamRows.slice(0, 2), ["My AI can message teammates", "Teammates can message my AI"]), "Both message permissions come first in Team", teamRows);
-  // A switch where its label names what's on (Interrupt review bots, Analytics: the user's call, Dec 20, Cursor's, black and
-  // white); every other choice a dropdown in words.
+  // A switch where its label names what's on. Every other choice is a dropdown.
   const switches = await page.locator('.page.settings [data-section="configurations"] .setting').evaluateAll((rows) => rows
     .filter((row) => row.querySelector(":scope > .switch"))
     .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)]));
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
-    same(switches, [["Interrupt review bots", "checked", true], ["Analytics", "checked", true]]) &&
+    same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
       same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "While agents are running", "Theme", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
-    "Toggles: Interrupt review bots and Analytics switches, on, at their rows' right; every other choice a dropdown in words: Permissions Full access (as saved here), While agents are running Caffeinate",
+    "Review interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
@@ -449,7 +446,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   };
   const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
   // Each switch, clicked: off at once and saved so; clicked again, on.
-  for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Analytics", "getPrivacyMode", false]]) {
+  for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
     const state = async () => ({ on: (await toggle.getAttribute("data-state")) === "checked", saved: await page.evaluate((name) => window.api[name](), read) });
     const first = await state();

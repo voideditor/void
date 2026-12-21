@@ -39,11 +39,14 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 60_000;
-const chat = (title, extra) =>
+// Each in its file by its id, as the app saves it (its messages are read from it as it's shown).
+const chat = (title, extra) => {
+  const id = randomUUID();
   fs.writeFileSync(
-    path.join(DATA, "threads", `${randomUUID()}.json`),
-    JSON.stringify({ id: randomUUID(), projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
+    path.join(DATA, "threads", `${id}.json`),
+    JSON.stringify({ id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
   );
+};
 chat("Talk", {});
 // Its agent asked for a review of item 1: a field to reply on, under it.
 const review = { type: "tool-ask_user_text", toolCallId: "call-review", state: "output-available", input: { id: 1, awaiting: "Review the page", message: "Does it read right?" }, output: { shown: true } };
@@ -212,13 +215,13 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("a spec's field to reply on, the window made narrower and wider", add, windows);
   await page.fill(add, "");
 
-  // ---- Settings' internal prompt, opened (Merge branches': long enough to wrap), to read
+  // ---- The read-only System prompt in Settings
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
-  await page.locator('.internal-prompt[data-prompt="merge-branches"] .internal-prompt-trigger').click();
-  const shown = '.internal-prompt[data-prompt="merge-branches"] .internal-prompt-text';
+  await page.locator('.internal-prompt[data-prompt="system-prompt"] .internal-prompt-trigger').click();
+  const shown = '.internal-prompt[data-prompt="system-prompt"] .internal-prompt-text';
   await page.locator(shown).waitFor();
-  await through("an internal prompt's words in Settings, the window made narrower and wider", shown, windows);
+  await through("the System prompt in Settings, the window made narrower and wider", shown, windows);
   await page.keyboard.press("Escape");
 
   await app.close();

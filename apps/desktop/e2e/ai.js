@@ -10,6 +10,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { removeProvider } = require("./lib/settingsMenu");
+const { quiet } = require("./lib/quiet");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "ai");
 // The app's own home: what it makes in one (new worktrees, in .void/worktrees) stays out of the real one.
@@ -55,7 +56,7 @@ async function launch() {
     timeout: 30000,
   });
   app.process().stdout.on("data", (d) => process.stdout.write(`  [main] ${d}`));
-  app.process().stderr.on("data", (d) => process.stdout.write(`  [main:err] ${d}`));
+  quiet(app.process().stderr).on("data", (d) => process.stdout.write(`  [main:err] ${d}`));
   const page = await app.firstWindow();
   page.on("console", (m) => m.type() === "error" && console.log(`  [page:error] ${m.text()}`));
   page.on("pageerror", (e) => console.log(`  [page:exception] ${e.message}`));
@@ -78,9 +79,9 @@ async function send(page, text) {
   await page.press(".composer textarea", "Enter");
 }
 
-/** Waits for the reply to finish: the stop button turns back into the send button. */
+/** Waits for the reply to finish: the stop button turns back into the send button (Resume, once it's been stopped: Resume.tsx). */
 async function settled(page) {
-  await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
+  await page.waitForSelector('button[aria-label="Send"], button[aria-label="Resume"]', { timeout: 15000 });
 }
 
 /** The error popups showing (docs/design.md, Error popup), oldest first: what failed, why, and whether there's Retry. */
@@ -197,7 +198,8 @@ const litIn = (page, selector) =>
   await removeProvider(page, "Anthropic API");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await page.waitForSelector(".connect-list");
-  check(!("anthropic" in readJson("api-keys.json")), "disconnect: the key removed from the file");
+  // Gone from the list at once; its key cleared as it's answered.
+  check(await until(() => !("anthropic" in readJson("api-keys.json"))), "disconnect: the key removed from the file");
   await section("Toggles");
   check((await defaultModel.isVisible()) && (await defaultModel.isDisabled()), "disconnecting the last provider disables Default model in place");
   await section("Providers");
@@ -594,13 +596,15 @@ const litIn = (page, selector) =>
     const bubble = el.querySelector(".message");
     const look = getComputedStyle(bubble);
     const chat = el.closest(".messages-inner");
-    return { last: !!chat && chat.lastElementChild.contains(el), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
+    // Only the thinking cube after it, which follows the latest message (docs/design.md, Steering a reply).
+    const after = chat ? [...chat.children].slice([...chat.children].findIndex((c) => c.contains(el)) + 1) : [];
+    return { last: !!chat && after.every((c) => c.matches(".reply-pending")), after: after.map((c) => c.className), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
   });
   const boxAfter = await page.locator(".composer textarea").inputValue();
   const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
     firstSteer.last && firstSteer.opacity === "1" && firstSteer.outline === "none" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
-    `sent while the reply goes: a full-contrast message at the chat's end, with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
+    `sent while the reply goes: a full-contrast message at the chat's end (the thinking cube under it), with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
   await send(page, "Then a header");
   await send(page, "Drop this one");
@@ -795,9 +799,12 @@ const litIn = (page, selector) =>
   await page.click('.kanban .task-row[data-title^="Hello there"]');
   await page.waitForSelector(".markdown table");
   // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, the
-  // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped.
+  // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped;
+  // and the one stopped mid-reply, kept since a stopped call stays in its reply (ec46445e4) when the stop came as one went.
   const savedReplies = threads()[0].messages.filter((message) => message.role === "assistant").length;
-  check(savedReplies === 11 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 11 replies shown", savedReplies);
+  const shownReplies = (await page.$$(".messages-inner > .reply")).length;
+  const allShown = (savedReplies === 11 || savedReplies === 12) && shownReplies === savedReplies;
+  check(allShown, `restart: all its replies shown (11, or 12 with the stopped one kept)${allShown ? "" : ` (saved ${savedReplies}, shown ${shownReplies})`}`);
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "restart: reply content");
   await shot(app, "6-after-restart.png");
 

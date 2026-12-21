@@ -17,6 +17,7 @@ import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
 import { installTextUndo } from "./textUndo";
 import { installScrollbars } from "./scroll";
+import { installFind } from "./find/state";
 import { accountQuery, agentThreadsQuery, aiSettingsQuery, linkedQuery, queryClient, stateKey, statusQuery } from "./queries";
 import { ErrorPopups } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -26,6 +27,7 @@ document.documentElement.dataset.platform = platform;
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
 installScrollbars();
+installFind();
 // A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
 // a press anywhere else does (the user's call, Dec 18: "I'm clicking out of text in header etc and it's not unfocusing").
 on("window:drag-pressed", () => {
@@ -36,6 +38,8 @@ on("window:drag-pressed", () => {
 // reached (readSettings), while each was still connecting, it was kept as it was then, Connecting… forever, where they were
 // done before Plugins was opened (the user's call, Dec 20: "plugins seem to load forever connecting").
 on("plugins:changed", () => void queryClient.invalidateQueries({ queryKey: ["plugins"] }));
+// A launch download can finish between the first read and the sidebar mounting.
+on("update:changed", (update) => queryClient.setQueryData(["update"], update));
 
 interface Welcome {
   screen: ComponentType<{ state: SetupState; onDone: () => void }>;
@@ -54,7 +58,7 @@ async function readFirst(): Promise<Welcome | null> {
   queryClient.setQueryData(["setup"], setup);
   const welcome = setup.needed ? await welcomeFor(setup) : null;
   const account = queryClient.prefetchQuery(accountQuery);
-  // The GitHub account linked, not waited for: what asks for GitHub (Create PR, New GitHub Repo) then knows at once it's connected.
+  // Prefetch the linked account for the PR pane and New GitHub Repo.
   void queryClient.prefetchQuery(linkedQuery);
   // The state asked for first, as before: the settings read after it never hold it up.
   const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
@@ -64,6 +68,7 @@ async function readFirst(): Promise<Welcome | null> {
     ["Search engine", api.getSearchEngine],
     ["privacy-mode", api.getPrivacyMode],
     ["cancel-stale-reviews", api.getCancelStaleReviews],
+    ["commit-credit", api.getCommitCredit],
     ["caffeinate", api.getCaffeinate],
     ["Default project location", api.getProjectsFolder],
     ["Default worktree location", api.getWorktreesFolder],

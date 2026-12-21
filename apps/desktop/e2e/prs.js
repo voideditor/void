@@ -174,8 +174,7 @@ if (args.includes("--input")) {
 `,
   { mode: 0o755 },
 );
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 // Signed in to Void (the stand-in account), its GitHub not linked: a pull request here needs the GitHub CLI alone.
 fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-1", email: "t@example.com" }, profile: {}, devices: [] }));
 const chat = {
@@ -545,7 +544,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
   await openByHand(page);
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background tasks", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background (no Board: the board's the sidebar's), then changes and files, the terminal and the browser, a PR review and CI Overview", options);
+  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background (no Board: the board's the sidebar's), then changes and files, the terminal and the browser, a PR review and CI Overview", options);
   const center = await page.evaluate(() => {
     const body = document.querySelector(".side-body").getBoundingClientRect();
     const groups = [...document.querySelectorAll(".side-new > .side-new-group")].map((g) => g.getBoundingClientRect());
@@ -670,30 +669,19 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side").waitFor();
   check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button opens it on a new tab", await sideTabs());
 
-  // ---- Settings › Internal prompts: what the app has an agent follow (Push, Create PR, Merge PR, Merge branches), then the
-  // System prompt, each to read, not to change (the user's call, Dec 19: "the user will never want to change these prompts
-  // really, they should not really be in settings ... For now you can put them in Internal prompts")
+  // ---- Settings › Internal prompts contains only the read-only System prompt.
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
-  await page.locator(".internal-prompt").first().waitFor();
-  const promptNames = await until(async () => {
-    const names = await page.locator(".internal-prompt-name").allInnerTexts();
-    return names.length === 5 && names;
-  }, 5000);
+  const systemPrompt = page.locator('.internal-prompt[data-prompt="system-prompt"]');
+  await systemPrompt.locator(".internal-prompt-trigger").click();
+  const promptNames = await page.locator(".internal-prompt-name").allInnerTexts();
+  check(promptNames.length === 1 && promptNames[0] === "System prompt", "Internal prompts shows only the System prompt", promptNames);
+  const promptText = systemPrompt.locator(".internal-prompt-text");
   check(
-    JSON.stringify(promptNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "System prompt"]),
-    "Settings has Internal prompts: Push, Create PR, Merge PR, Merge branches; then the System prompt",
-    await page.locator(".internal-prompt-name").allInnerTexts(),
-  );
-  const createPrompt = page.locator('.internal-prompt[data-prompt="create-pr"]');
-  // Each its name at first: opened, its words, to read.
-  await createPrompt.locator(".internal-prompt-trigger").click();
-  const createText = createPrompt.locator(".internal-prompt-text");
-  check(
-    (await createText.inputValue()) === "Open a PR for the pushed branch. Summarize the changes and the checks you ran in its description." &&
-      (await createText.getAttribute("readonly")) !== null &&
-      (await createPrompt.getByRole("button", { name: "More", exact: true }).count()) === 0,
-    "each as the app has it, to read: no editing, no menu",
+    (await promptText.inputValue()).length > 0 &&
+      (await promptText.getAttribute("readonly")) !== null &&
+      (await systemPrompt.getByRole("button", { name: "More", exact: true }).count()) === 0,
+    "the System prompt is read-only",
   );
   await shot("light-internal-prompts");
   await page.keyboard.press("Escape");

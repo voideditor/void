@@ -10,7 +10,6 @@ import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from
 import { releaseAttachments } from "./agent/attachments";
 import { apiChunks, historyOf, howItEnded, modelSpec, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
-import { checkCommand } from "./agent/shipping";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
 import { isBackgroundChat, onBusy } from "./backgroundChats";
@@ -28,7 +27,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askPage, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -36,6 +35,7 @@ import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
+import { duringTurn, endTurn, type TurnStart } from "./turnEdits";
 import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
@@ -200,8 +200,9 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     env: async () => (mockAi ? checksEnv() : shellEnv()),
     ...(fixture === undefined ? {} : { catalogFixture: fixture }),
     // VOID_REAL_AGENTS: a check's stand-in account and data, its chats' agents (Claude Code, Codex…) the real ones here;
-    // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts).
-    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: onChange }),
+    // VOID_AGENT_BIN, stand-ins for them, there (cli-agents/types.ts). Looked for again (one signed out, say), or a model's
+    // levels learned: the page's AI settings read again, not left offering a model that's gone till the model menu's opened.
+    agents: new CliAgents(store.dir, { mock: mockAi && !process.env.VOID_REAL_AGENTS && !process.env.VOID_AGENT_BIN, env: shellEnv, changed: () => { onChange(); emit("ai:changed"); } }),
   });
   const envVars = new EnvVars(path.join(store.dir, "env-vars.json"), encryptor, keysChanged);
   const plugins = new PluginStore(store.dir, encryptor);
@@ -255,7 +256,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: (await defaultChatMode()) === "spec", lead: null, branch: false, background: null, parent: null, instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: (await defaultChatMode()) === "spec", instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -299,15 +300,15 @@ export async function reply(id: string, requested = false): Promise<void> {
     // An empty failed continuation must not lose the partial answer that Retry resumes.
     const last = thread.messages.at(-1);
     if (last?.role === "assistant" && last.id === cut) retry = last.id;
-    entry.draft = new ReplyDraft(app().store, thread);
+    const draft = (entry.draft = new ReplyDraft(app().store, thread));
     entry.take = inputsAfter(thread);
-    // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back).
-    const [turn] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
+    // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back; its edits count from them).
+    const [prepared, from] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
     if (isClosing()) return;
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
-    void run(turn, entry.draft, retry).finally(() => {
+    void duringTurn(thread, from, (start) => run({ ...prepared, start }, draft, retry)).finally(() => {
       if (isClosing()) return;
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {
@@ -351,9 +352,8 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 const approval =
   (ctx: ToolContext, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
-    if (!always) checkCommand(ctx, tool, summary);
-    // The chat its asks show in (a review's, its task's): its own Full access, as it is now. An unreadable file means asking.
-    if (autoApprovedIn(await app().store.thread(ctx.requestTarget.threadId), await saved().catch(() => ({})))) return true;
+    const chat = await app().store.thread(ctx.requestTarget.threadId);
+    if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
     return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };
@@ -382,6 +382,8 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
     notify,
+    // The user's own, not the app's, a teammate's or another chat's.
+    unread: async () => !!(await store.thread(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
     ...(await promptContext(store, thread, { model: option.id })),
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {
@@ -456,8 +458,11 @@ async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk)
   return { seen, steps, finishReason };
 }
 
-/** Stream to the page and a recoverable draft. Only the final save changes the conversation. */
-async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDraft, retry: string | null): Promise<void> {
+/**
+ * Stream to the page and a recoverable draft. Only the final save changes the conversation, with what its turn changed in its
+ * worktree (turnEdits.ts).
+ */
+async function run({ thread, option, ctx, entry, produce, start }: Turn & { start: TurnStart | null }, draft: ReplyDraft, retry: string | null): Promise<void> {
   const send = (chunk: UIMessageChunk | null) => emit("ai:chunk", thread.id, chunk);
   const began = Date.now();
   let steps = 0;
@@ -470,7 +475,8 @@ async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDr
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
     tokens = count;
     const { readUIMessageStream } = await import("ai");
-    const [toPage, toMessage] = chunks.tee();
+    // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
+    const [toPage, toMessage] = endedAsStopped(chunks, entry, thread.id).tee();
     const reading = (async () => {
       for await (const message of readUIMessageStream({ ...(resumed && { message: resumed }), stream: toMessage })) {
         entry.message = message;
@@ -483,7 +489,7 @@ async function run({ thread, option, ctx, entry, produce }: Turn, draft: ReplyDr
     if (isClosing()) return;
     const erred = seen.has("error");
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
-    const kept = await draft.finish({ finished, ranOut, usage: usage?.() });
+    const kept = await draft.finish({ finished, ranOut, usage: usage?.(), edits: await endTurn(start, seen) });
     if (!kept || erred) failed.set(thread.id, kept ?? retry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.

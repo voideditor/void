@@ -51,7 +51,9 @@ function bridge() {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
       if (name === "setup") return { needed: false };
-      if (name === "getState") return { ...state, messages: {}, delta: true };
+      // The state, as the main process answers a change with it, the chat seen as it's opened (useSeen) too. With null, the
+      // page's state would be null: the app would stop at its error page (React's #185) a moment after the click.
+      if (name === "getState" || name === "setSeen") return { ...state, messages: {}, delta: true };
       if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
@@ -71,6 +73,8 @@ const countsOf = (rows) => rows.evaluateAll((els) => els.map((el) => {
 async function check(page) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
+  // What the app's error page catches, React says in the console (as e2e/lib/world.js counts them).
+  page.on("console", (msg) => { if (msg.type() === "error") { errors.push(msg.text()); console.error(msg.text()); } });
   page.setDefaultTimeout(6000);
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);

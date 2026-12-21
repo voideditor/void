@@ -62,7 +62,9 @@ function bridge() {
     invoke: async (name, args) => {
       if (name === "saveImage") window.saveRequest = args;
       if (name === "setup") return { needed: false };
-      if (name === "getState") return { ...state, messages: {}, delta: true };
+      // The state, as the main process answers a change with it, the chat seen as it's opened (useSeen) too. With null, the
+      // page's state would be null: the app would stop at its error page (React's #185) a moment after the click.
+      if (name === "getState" || name === "setSeen") return { ...state, messages: {}, delta: true };
       if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
       if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
@@ -75,6 +77,8 @@ function bridge() {
 async function check(page, app) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
+  // What the app's error page catches, React says in the console (as e2e/lib/world.js counts them).
+  page.on("console", (msg) => { if (msg.type() === "error") { errors.push(msg.text()); console.error(msg.text()); } });
   page.setDefaultTimeout(6000);
   // Measured at the size it was written at (the one it goes back to below), whatever the screen: a group with a result open
   // fits in half of it, unscrolled, as it doesn't in a window cut down to a CI Mac's smaller screen.

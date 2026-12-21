@@ -297,7 +297,8 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await row.click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
-  await page.locator(".project-tasks .interrupted-icon").waitFor();
+  // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
+  await page.locator(".project-tasks .interrupted-icon").waitFor({ state: "attached" });
   const resume = page.locator(resumeButton);
   await resume.hover();
   await page.getByRole("tooltip", { name: "Resume" }).waitFor();

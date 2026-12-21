@@ -343,7 +343,8 @@ svg {
 
 /* Its icon and name; or, in their place, the name typed (a new project's, or a project's new one). */
 .row-main,
-.row-edit {
+.row-edit,
+.project-tasks-none {
   display: flex;
   flex: 1;
   align-items: center;
@@ -362,7 +363,8 @@ svg {
  * In the sidebar, a row's icon (New's +, Settings' gear) 3 in, its name 6 past its box (the user's call, Dec 17: "too much
  * space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
  */
-.sidebar .row-main > svg {
+.sidebar .row-main > svg,
+.row-mark {
   margin: 0 -3px 0 3px;
 }
 
@@ -535,8 +537,20 @@ svg {
   rotate: 90deg;
 }
 
-/* Keep the status or opening spinner visible beside the menu. */
+/* Reserve the leading icon slot even on quiet sessions, See more and the empty state. */
+.project-tasks-none::before,
+.see-more .row-main::before {
+  content: "";
+}
+
 .row-mark,
+.project-tasks-none::before,
+.see-more .row-main::before {
+  display: grid;
+  flex: 0 0 14px;
+  place-items: center;
+}
+
 .row-end {
   display: grid;
   flex: none;
@@ -570,7 +584,7 @@ svg {
   --row-tint: var(--selected);
 }
 
-/* Changes and history take only the space they need, ahead of the fixed status and menu slot. */
+/* Changes and history take only the space they need, ahead of the fixed menu slot. */
 .project-tasks .row > .line-counts {
   margin-right: 4px;
 }
@@ -596,8 +610,6 @@ svg {
 }
 
 .project-tasks-none {
-  display: flex;
-  align-items: center;
   height: 34px;
   margin: 0;
   padding-left: 8px;

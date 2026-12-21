@@ -259,7 +259,7 @@ function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick
   );
 }
 
-/** A row's name typed over, where its label was; `end`, what's at its right end as it was (a session's status). */
+/** A row's name typed over, where its label was; keep room for the menu at the end. */
 function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?: ReactNode }) {
   return (
     <div {...trigger} className="row">
@@ -299,8 +299,7 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 }
 
 /**
- * A project's sessions In progress (useInProgress), under its row while it's opened out. Each title from its row's start, its
- * status at the right before the menu slot (TaskItem).
+ * A project's sessions In progress (useInProgress), under its row while it's opened out.
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -346,7 +345,7 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 }
 
 /**
- * The title, changes and history, then the status and a fixed slot for ⋯.
+ * Status, title, changes and history, then a fixed slot for ⋯.
  * Double-click a local session to rename it in place.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
@@ -359,7 +358,8 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
   if (renaming && onRename) {
     return (
-      <RenameRow end={<>{mark}<span className="row-end" /></>}>
+      <RenameRow end={<span className="row-end" />}>
+        {mark}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
@@ -376,6 +376,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   return (
     <RightClickMenu entries={menu}>
       <Row
+        icon={mark}
         label={row.title}
         tipWhenCut
         selected={selected}
@@ -386,7 +387,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
           <>
             {lines}
             {history}
-            {mark}
             {end}
           </>
         }

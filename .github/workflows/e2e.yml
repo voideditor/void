@@ -94,14 +94,14 @@ jobs:
 
       - name: e2e
         working-directory: apps/desktop
-        # As a Mac the checks were written on has it: the app drawn at 2x (VOID_E2E_SCALE: the runner's screen is 1x), and zsh,
-        # macOS's shell (the runner's is bash, which says so at each start), in the app's terminal, with no mark for a line its
-        # first prompt starts on (PROMPT_EOL_MARK's %), which a terminal's view, fitted to its column after, draws and its screen doesn't.
+        # As a Mac the checks were written on has it: zsh, macOS's shell (the runner's is bash, which says so at each start), in
+        # the app's terminal, with no mark for a line its first prompt starts on (PROMPT_EOL_MARK's %), which a terminal's view,
+        # fitted to its column after, draws and its screen doesn't. Its screen is 1x: the checks that measure pixels draw the app
+        # at 2x themselves (e2e/lib/retina.js).
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           CHECKS: ${{ inputs.checks }}
           VOID_E2E_TMP: ${{ runner.temp }}/e2e
-          VOID_E2E_SCALE: "2"
           SHELL: /bin/zsh
           PROMPT_EOL_MARK: ""
         run: |

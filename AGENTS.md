@@ -39,4 +39,6 @@ disable buttons and change labels only after the user selects a path. Cancel mus
 - A test with parts (a sweep's groups of screens, flicker.js's passes: `--parts` lists them) has each run apart, at once.
   Each in a scratch folder of its own (`e2e/lib/scratch.js`): tests never share one. A test waits on what it's checking,
   never a fixed sleep where a condition will do.
+- A test that measures to the pixel launches the app with `RETINA` (`e2e/lib/retina.js`): drawn at 2x, as on a Retina
+  Mac, whatever the screen (CI's is 1x).
 - Don't run a formatter: the code is formatted by hand.

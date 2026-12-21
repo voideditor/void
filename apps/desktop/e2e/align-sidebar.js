@@ -19,6 +19,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "align-sidebar");
@@ -873,7 +874,7 @@ function checkSettings(theme, page, s) {
 (async () => {
   app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: path.join(WORK, "api.json") },
   });
   page = await app.firstWindow();

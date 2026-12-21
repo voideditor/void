@@ -527,7 +527,7 @@ const mutedNow = (page) => page.evaluate(() => {
     // By its words: the question's open, so the page under it is out of the accessibility tree.
     listed: await team(accepted).count(), link: await team(accepted).locator("button", { hasText: "Create link…" }).count(),
   };
-  check(question.said?.includes("securely store your sessions, memories and skills so everyone in Design can see them") && question.said.includes("never used to train AI") &&
+  check(question.said === "Void will securely store your sessions, memories and skills so everyone in Design can see them. Other teams and workspaces are not affected. What gets shared?" &&
     same(question.buttons, ["Not now", "Share"]) && question.listed === 1 && question.link === 1,
     "a newly approved team: listed, not shared with yet (no invite link, Create link…), and asked first (how its data's kept; Not now or Share)", question);
   await joining.getByRole("button", { name: "Share", exact: true }).click();

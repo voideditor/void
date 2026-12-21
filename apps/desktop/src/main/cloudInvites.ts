@@ -5,8 +5,16 @@ import type { Handlers } from "./ipc";
 
 const JOIN = `${APP_WEBSITE}/join/`;
 
-/** A team's invite link (Settings › Team): made, reset and locked. `need`: the session signed in (cloud.ts). */
+/**
+ * A team's invite link (Settings › Team): made, reset and locked; and what sharing with it sends, asked first as anyone's
+ * invited (ShareTeamDialog). `need`: the session signed in (cloud.ts).
+ */
 export const inviteHandlers = (need: () => Session) => ({
+  sharedFiles: async (team) => {
+    const s = need();
+    if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
+    return (await import("./sharedFiles.js")).sharedFiles(s, team);
+  },
   // Only for a team shared with: inviting someone asks first (ShareTeamDialog.tsx).
   inviteLink: async (team) => {
     const s = need();

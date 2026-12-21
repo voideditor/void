@@ -88,6 +88,8 @@ export interface Api {
   inviteLink: (teamId: string) => Promise<string>;
   /** A new invite link: the old one stops working. */
   resetInvite: (teamId: string) => Promise<string>;
+  /** What sharing with the team sends from this computer (its sessions, memories and skills), made into one folder: its path. */
+  sharedFiles: (teamId: string) => Promise<string>;
   /** Whether the team's invite link is locked: then nobody new joins with it. */
   inviteLocked: (teamId: string) => Promise<boolean>;
   /** Locks or unlocks the team's invite link (its owners'): whether it's locked now. */

@@ -135,11 +135,20 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
   await question.waitFor({ timeout: 5000 });
   const said = await question.locator(".alert-description").textContent();
   const buttons = await question.locator(".alert-buttons button").allTextContents();
+  // What gets shared?: one folder of the team's, made from this computer's files (not opened here: that's Finder's).
+  const link = await question.locator(".alert-description").getByRole("button", { name: "What gets shared?", exact: true }).count();
+  const folder = await page.evaluate((team) => window.api.sharedFiles(team), STARTER);
+  const listed = (dir, at = "") => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? listed(path.join(dir, e.name), `${at}${e.name}/`) : [`${at}${e.name}`]));
+  const files = listed(folder).sort();
+  const session = fs.readFileSync(path.join(folder, "Sessions", "Make a dark mode toggle.md"), "utf8");
   await question.getByRole("button", { name: "Cancel" }).click();
   await question.waitFor({ state: "detached" });
-  check(said?.includes("securely store your sessions, memories and skills so everyone in Andrew’s team can see them") && said.includes("never used to train AI") &&
-    said.includes("Just me sessions stay on this computer") && buttons.join(" ") === "Cancel Share" && uploads().length === 0 && (await own.locator(".copy-field").count()) === 0,
-    "Create link…: asked first, how its data's kept (Cancel or Share); Cancel, nothing made or uploaded", { said, buttons });
+  check(said === "Void will securely store your sessions, memories and skills so everyone in Andrew’s team can see them. Other teams and workspaces are not affected. What gets shared?" &&
+    link === 1 && buttons.join(" ") === "Cancel Share" && uploads().length === 0 && (await own.locator(".copy-field").count()) === 0,
+    "Create link…: asked first, in the user's words with What gets shared? (Cancel or Share); Cancel, nothing made or uploaded", { said, link, buttons });
+  check(JSON.stringify(files) === JSON.stringify(["Memories/demo · Theme.md", "README.md", "Sessions/Make a dark mode toggle.md", "Skills/demo · new-skill.md"]) &&
+    session.includes("You: Make a dark mode toggle") && session.includes("Agent: Done.") && uploads().length === 0,
+    "What gets shared?: the team's folder, its session as Share sends it, the memory from it and the project's skill; nothing uploaded", { files, session });
   await own.getByRole("button", { name: "Add a member" }).click();
   await ask("Andrew’s team").getByRole("button", { name: "Share", exact: true }).click();
   await own.locator(".copy-field .input[data-linked]").waitFor({ timeout: 10000 }).catch(() => {});

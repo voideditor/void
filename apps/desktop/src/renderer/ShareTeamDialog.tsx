@@ -3,21 +3,33 @@ import type { CloudState, Team } from "../shared/types";
 import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
 import { queryClient, stateKey } from "./queries";
-import { report } from "./ui/ErrorPopups";
+import { report, showError } from "./ui/ErrorPopups";
 
 /**
- * What sharing with a team does, said as it's asked (main/sharing.ts; the user's call, Dec 20: "that modal thing that allows
- * us to securely store their data (sessions, memories, skill files) across team, private and never trained on").
+ * What sharing with a team does, said as it's asked (main/sharing.ts), in the user's words (Dec 20); What gets shared? shows
+ * it all in Finder, one folder of the team's (main/sharedFiles.ts: Void keeps them in files of every team's).
  */
-export const sharingTerms = (team: string) =>
-  `Void will securely store your sessions, memories and skills so everyone in ${team} can see them. They stay private to the team and are never used to train AI. Just me sessions stay on this computer.`;
+function SharingTerms({ team }: { team: Team }) {
+  const show = () =>
+    void api
+      .sharedFiles(team.id)
+      .then((folder) => api.openInEditor("finder", folder))
+      .catch((err: unknown) => showError("Couldn’t show what gets shared", err));
+  return (
+    <>
+      Void will securely store your sessions, memories and skills so everyone in {team.name} can see them. Other teams and
+      workspaces are not affected.{" "}
+      <button type="button" className="link" onClick={show}>What gets shared?</button>
+    </>
+  );
+}
 
 /**
  * Share with a team, asked first: as someone's invited to it (Cancel leaves it as it is), or about one they've joined
  * (`joined`: Not now, not asked again; Share shows it). Whether it's shared with now.
  */
 export async function askToShare(confirm: Confirm, team: Team, joined: boolean): Promise<boolean> {
-  const yes = await confirm({ title: `Share your work with ${team.name}?`, description: sharingTerms(team.name), action: "Share", ...(joined && { cancel: "Not now" }) });
+  const yes = await confirm({ title: `Share your work with ${team.name}?`, description: <SharingTerms team={team} />, action: "Share", ...(joined && { cancel: "Not now" }) });
   if (yes) {
     await api.shareTeam(team.id);
     if (joined) await api.switchTeam(team.id);

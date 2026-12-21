@@ -12,6 +12,7 @@ import { closeTab, listTabs } from "./browser";
 import { exec } from "./children";
 import { dataFile, store } from "./data";
 import { createWorktree, deleteWorktree, git } from "./git";
+import { stillOpen, thisApp, type AppProcess } from "./instances";
 import { emit, type Handlers } from "./ipc";
 import { appMessage, branchName } from "./messages";
 import * as repoReviewers from "./repoReviewers";
@@ -171,9 +172,9 @@ async function workCommit(worktree: string): Promise<string | null> {
 export const pendingReview = (projectId: string, sha: string, reviewer: string): boolean =>
   wanted.get(requestKey(projectId, sha))?.only.includes(reviewer) ?? false;
 
-/** From now on; what was being reviewed as the app last quit, settled first. */
+/** From now on; what was being reviewed as an app last quit, settled first. */
 export function startPrReviews(): void {
-  void settleLeft()
+  void settleLeft(true)
     .catch((err: unknown) => console.error("couldn't settle the reviews left going:", err))
     .finally(() => setInterval(() => void look(), EVERY));
 }
@@ -231,10 +232,12 @@ async function dueNow(newestOnly: boolean): Promise<{ due: Asked[]; passed: Aske
 }
 
 /**
- * Stale reviews stopped first, and those of the commits passed over before they began canceled; then each due commit's
- * reviewers that haven't, newest first, as many as there's room for (each run made first).
+ * Those left going by an app that's gone settled, stale reviews stopped, and those of the commits passed over before they
+ * began canceled; then each due commit's reviewers that haven't, newest first, as many as there's room for (each run made
+ * first).
  */
 async function lookOnce(): Promise<void> {
+  await settleLeft(false);
   const newestOnly = await cancelsStale();
   const going = async () => (await reviewRuns.list()).filter((r) => r.review.state === "running");
   if (newestOnly) for (const run of await going()) if (await isStale(run)) await stop(run, { state: "canceled" });
@@ -268,10 +271,10 @@ async function cancelUnbegun(asked: Asked, taken: Set<string>): Promise<void> {
 /** A reviewer's run of an asked commit, as it starts (going), or as it's canceled before it began. */
 const runOf = ({ projectId, task, commit }: Asked, reviewer: RepoReviewer, review: Review): ReviewRun => ({ id: randomUUID(), reviewerId: reviewer.id, reviewer: reviewer.name, projectId, task, commit: { sha: commit.sha, subject: commit.subject }, instructions: reviewer.instructions, review, at: Date.now(), chat: randomUUID() });
 
-/** Its run made at once (so it's never started twice), then the rest of it as it can be. */
+/** Its run made at once (so it's never started twice), saying it's this app's, then the rest of it as it can be. */
 async function start(asked: Asked, reviewer: RepoReviewer): Promise<void> {
   const { repo, commit } = asked;
-  const run = runOf(asked, reviewer, { state: "running" });
+  const run: ReviewRun = { ...runOf(asked, reviewer, { state: "running" }), app: thisApp };
   await reviewRuns.add(run);
   placeOf.set(run.id, asked);
   // Not stateChanged: a review opens or merges no pull request, so the ones known stay so.
@@ -357,9 +360,23 @@ export async function prReviewEnded(threadId: string): Promise<void> {
   if ((await finish(run, worktreeOf(chat))).state !== "none") void look();
 }
 
-/** As the app starts: the reviews it was at as it last quit, done. */
-async function settleLeft(): Promise<void> {
+/**
+ * The reviews an app left going as it went (quit, or crashed), done: as the app starts, and as it looks. Another app with this
+ * data folder open (an installed copy and a development build can share it) goes on with its own, so neither ends the
+ * other's (the user's call, Dec 20); once one's gone, the other ends what it left. A run from before runs said whose app's,
+ * as the app starts only.
+ */
+async function settleLeft(starting: boolean): Promise<void> {
+  // Each app asked about once a look.
+  const open = new Map<string, Promise<boolean>>();
+  const isOpen = (app: AppProcess) => {
+    const key = `${app.pid} ${app.since}`;
+    const asked = open.get(key) ?? stillOpen(app);
+    open.set(key, asked);
+    return asked;
+  };
   for (const run of (await reviewRuns.list()).filter((r) => r.review.state === "running")) {
+    if (run.app ? await isOpen(run.app) : !starting) continue;
     if (claim(run)) await finish(run, worktreeOf(await store.thread(run.chat)));
   }
 }

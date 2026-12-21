@@ -18,4 +18,9 @@ export interface ReviewRun {
   at: number;
   /** Its review chat: a thread kept out of the state's (Thread.reviewRun); none's made for one canceled before it started. */
   chat: string;
+  /**
+   * The app reviewing it (main/instances.ts AppProcess): its main process, and when that started. Another app with the same
+   * data folder open leaves it be while that one's open. None on one canceled before it started, or from before runs said.
+   */
+  app?: { pid: number; since: number };
 }

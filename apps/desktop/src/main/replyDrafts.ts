@@ -5,6 +5,7 @@ import { savedPart } from "../shared/compacting";
 import { weave } from "../shared/spec";
 import type { Message, Thread } from "../shared/types";
 import { store } from "./data";
+import { anotherInstance } from "./instances";
 import { oneAtATime, serialized } from "./layout";
 import { replies } from "./replies";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
@@ -137,17 +138,6 @@ export async function flushReplies(target: Store = store): Promise<void> {
   }));
   const failed = results.find((r) => r.status === "rejected");
   if (failed) throw new Error("Couldn’t save all replies in progress.", { cause: failed.reason });
-}
-
-/** On macOS an installed copy and a development build can have the same profile open. */
-function anotherInstance(pid: number): boolean {
-  if (pid === process.pid || !Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Recover before cloud sync, agent reports and queued messages. A turn without words still gets

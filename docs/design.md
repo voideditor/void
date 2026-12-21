@@ -1429,7 +1429,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and editing tools. Their instructions tell them to run relevant tests, report the results and leave all edits to the
   Main agent. Any permission requests appear in the manager's chat with the reviewer's name. The reviewer ends with
   finish_review. Its verdict and feedback are a run of that reviewer on that task (its Background tab's, its bot's Runs'; an agent's commit, its
-  task's), and its worktree goes once it's done. They take turns, the app's in one queue: newest commits first (a chat
+  task's), and its worktree goes once it's done. A review is its app's: an installed copy and a development build can have
+  one data folder open at once, and neither ends the other's reviews. One an app left going as it went (quit, or crashed)
+  is ended, no verdict and its worktree gone, by an app as it opens, or within a look (5s) by one open (a run from before
+  runs said whose app's, only as an app opens). They take turns, the app's in one queue: newest commits first (a chat
   with many old ones holds up no new one), two at once. With Interrupt review bots at Cancel (Settings › Toggles; so
   at first), a branch's newest commit alone is asked, those under it never (no run); once its branch gets a newer commit
   (one on top of its own, or its own amended or rebased), a review of it going is stopped within a look (5s), canceled

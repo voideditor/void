@@ -5,7 +5,7 @@ import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, S
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement } from "react";
-import { reportedAs } from "../shared/reports";
+import { reportBody, reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentReport, chevron, Fold } from "./AppLines";
@@ -35,6 +35,8 @@ const clip = (text: string, max = 40) => {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 };
 const short = (text: string) => clip(text, 30);
+/** Never use a routing id as a display name, even before a call resolves or after a chat is deleted. */
+export const agentLabel = (name: string) => !name || /^[\da-f]{8}-[\da-f-]*$/i.test(name) ? "agent" : name;
 const baseName = (path: string) => path.replace(/\/+$/, "").split("/").at(-1) || path;
 const site = (url: string) => URL.parse(url)?.host.replace(/^www\./, "") || clip(url);
 
@@ -202,9 +204,9 @@ const TOOLS: [string, Describe][] = [
   ["start_preview", preview],
   ["list_agents list_branches", () => step(GitBranch, "Check", "on the agents")],
   ["wait_for_agents wait_for_branches", () => step(Hourglass, "Wait for", "the agents")],
-  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => pick(i, "agent branch"), clip)],
-  ["stop_agent", on(X, "Stop", field("agent"), clip)],
-  ["kill_agent", on(X, "Close", field("agent"), clip)],
+  ["message_agent message_branch", on(MessagesSquare, "Message", (i) => agentLabel(pick(i, "agent branch")), clip)],
+  ["interrupt_agent stop_agent", on(X, "Stop", (i) => agentLabel(str(i.agent)), clip)],
+  ["kill_agent", on(X, "Close", (i) => agentLabel(str(i.agent)), clip)],
   // A child's to its parent (an earlier version's message_manager too), and the recap its report opens with.
   ["message_parent message_manager", (i) => step(MessagesSquare, "Message", "parent agent", `its parent: ${str(i.message ?? i.needed)}`)],
   ["wrap_up", (i) => named(ListChecks, `Recap: ${str(i.recap)}`)],
@@ -444,7 +446,8 @@ function shownOutput(output: unknown): ReactElement | null {
 /** A command's output, or a background agent's report: words, as it gave them. */
 function wordsOutput(output: Input): ReactElement | null {
   if (isString(output.output) && "exitCode" in output) return commandOutput(output.output, output.exitCode, output.timedOut);
-  return isString(output.report) && output.report.trim() ? <div className="tool-call-report"><Markdown text={output.report} /></div> : null;
+  const body = isString(output.report) ? reportBody(output.report) : "";
+  return body.trim() ? <div className="tool-call-report"><Markdown text={body} /></div> : null;
 }
 
 /** A file other than an image, a search's links, answers. */

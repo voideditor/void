@@ -77,7 +77,7 @@ export const forAgent = (call: UserCall): boolean => !NOT_FOR_AGENT.has(call.nam
 export function itemIds(messages: { role: string; text: string }[]): number[] {
   const ids: number[] = [];
   for (const m of messages) {
-    const call = m.role === "user" ? userCall(m.text) : null;
+    const call = m.role === "user" && !("fromAgent" in m) ? userCall(m.text) : null;
     if (call?.name === "text" && !ids.includes(call.id)) ids.push(call.id);
   }
   return ids;

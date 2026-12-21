@@ -116,7 +116,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   r = await ask(tool("start_background_agent", { title: "Mine", prompt: "Say hi", wait: true }), "start_background_agent");
   const own = r.out?.report ?? "";
   r = await ask(tool("start_background_agent", { title: "Another", prompt: "Say hi", model: other.id, wait: true }), "start_background_agent");
-  check(own.includes(`> **${mine.label}** (mock)`) && r.out?.report?.includes(`> **${other.label}** (mock)`) && threads().find((t) => t.title === "Another")?.model === other.id, "model: by default the chat's; given one, that one", { own: own.slice(0, 200), other: r.out?.report?.slice(0, 200) });
+  check(own.includes(`**${mine.label}** (mock)`) && r.out?.report?.includes(`**${other.label}** (mock)`) && threads().find((t) => t.title === "Another")?.model === other.id, "model: by default the chat's; given one, that one", { own: own.slice(0, 200), other: r.out?.report?.slice(0, 200) });
   failing = true;
   r = await ask(tool("start_background_agent", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_background_agent");
   failing = false;
@@ -124,7 +124,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
 
   // ---- read_only: told it only reads; no tool to run a command with
   r = await ask(tool("start_background_agent", { title: "Only look", prompt: "/system", read_only: true, wait: true }), "start_background_agent");
-  check(r.out?.report?.includes("You only read and search"), "read_only: it's told it only reads and searches", r.out?.report?.slice(-800));
+  check(!r.out?.report?.includes("You only read and search") && saved(r.out.id).messages[0].fromAgent.assignment.includes("read-only background agent"), "read_only is part of the assignment, not a special system prompt", r.out?.report?.slice(-800));
   failing = true;
   r = await ask(tool("start_background_agent", { title: "Try to write", prompt: tool("bash", { command: "touch ro.txt" }), read_only: true, wait: true }), "start_background_agent");
   failing = false;
@@ -135,6 +135,7 @@ const listed = () => git(MAIN, "worktree", "list", "--porcelain").split("\n").fl
   const agent = await until(() => threads().find((t) => t.role === "agent" && t.title === "On another model"), "the agent's chat");
   await until(async () => saved(agent.id).messages.at(-1)?.role === "assistant" && !(await replying(agent.id)), "its reply", 30000);
   check(saved(agent.id).model === other.id && saved(agent.id).messages.at(-1).text.startsWith(`**${other.label}** (mock)`), "start_agent's model: the agent's chat is on it, and replies with it", { model: saved(agent.id).model, reply: saved(agent.id).messages.at(-1).text.slice(0, 60) });
+  await until(async () => saved(M).messages.some((m) => m.text.startsWith("[agent report] On another model finished")) && saved(M).messages.at(-1).role === "assistant" && !(await replying(M)), "the completed branch report to be answered", 30000);
   failing = true;
   r = await ask(tool("start_agent", { title: "Nowhere", prompt: "Say hi", model: "no-such-model" }), "start_agent");
   failing = false;

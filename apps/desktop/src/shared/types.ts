@@ -158,6 +158,8 @@ export interface Message {
   inheritedFromFork?: true;
   /** The person who sent this message, captured at send time. Absent when signed out, automated or unknown. */
   sender?: { id: string; name: string };
+  /** Sender within this task. The first message also tells the model its assignment context. */
+  fromAgent?: { id: string; name: string; background?: true; assignment?: string };
   /** Sent by another chat's agent (message_chat). Only local delivery keeps the source title. */
   viaChat?: TeammateSource | { id: string; title: string };
   /** A message delivered by this inbox entry. Its text and sender stay together. */
@@ -199,6 +201,7 @@ export interface Steer {
   /** Capture the sender when queued, even if another account is active when the agent takes it in. */
   sender?: NonNullable<Message["sender"]>;
   viaChat?: NonNullable<Message["viaChat"]>;
+  fromAgent?: NonNullable<Message["fromAgent"]>;
   inboxId?: string;
   text: string;
   files?: FileUIPart[];
@@ -383,13 +386,11 @@ export interface Thread {
   taskId?: string;
   /**
    * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
-   * any chat, for a background agent (start_background_agent). Its reports and messages go there.
+   * any chat, for a background agent (start_background_agent). Sending messages doesn't transfer ownership.
    */
   parentId?: string;
-  /** A turn its parent began goes on: its report's owed (kept, so a restart can say it was cut off). */
+  /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
-  /** What it said of its turn as it ended it (wrap_up): its report's first part. Cleared as a turn its parent began starts. */
-  recap?: string;
   /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
   stopped?: { at: number; by: StopBy };
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */
@@ -463,7 +464,7 @@ export interface Recurring extends Schedule {
  */
 export type Role = "agent" | "reviewer" | "side" | "background";
 
-/** Who stopped an agent's turn: you (its Stop, its card's), its parent (stop_agent, kill_agent), or the app quitting. */
+/** Who stopped an agent's turn: you (its Stop, its card's), its parent (interrupt_agent, kill_agent), or the app quitting. */
 export type StopBy = "you" | "parent" | "quit";
 
 /** Kept out of the state's chats: a PR review's (its task's Past Reviews shows it), or a reviewer agent's from before (Role). */

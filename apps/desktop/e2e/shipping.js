@@ -69,16 +69,21 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   const task = page.locator('.kanban .task-row[data-title="Write the notes"]');
   const turn = async (text) => {
-    const before = chat().messages.length;
+    // The chat's file can lag the app's state: count and read where the wait looks.
+    const before = await page.evaluate(async (id) => (await window.api.getState()).threads.find((t) => t.id === id).messages.length, ROOT);
     const input = page.locator(".thread-composer textarea:visible");
     await input.fill(text);
     await input.press("Enter");
-    await page.waitForFunction(async ({ id, before }) => {
-      const { threads, replying } = await window.api.getState();
-      const messages = threads.find((t) => t.id === id).messages;
-      return messages.length > before + 1 && messages.at(-1).role === "assistant" && !replying.includes(id);
-    }, { id: ROOT, before }, { polling: 150, timeout: 30000 });
-    return chat().messages.at(-1).text;
+    const end = Date.now() + 30000;
+    for (;;) {
+      const { messages, replying } = await page.evaluate(async (id) => {
+        const state = await window.api.getState();
+        return { messages: state.threads.find((t) => t.id === id).messages, replying: state.replying.includes(id) };
+      }, ROOT);
+      if (messages.length > before + 1 && messages.at(-1).role === "assistant" && !replying) return messages.at(-1).text;
+      if (Date.now() > end) throw new Error(`No reply to ${text}: ${JSON.stringify(messages.slice(-3).map((m) => [m.role, m.text.slice(0, 80)]))}`);
+      await page.waitForTimeout(150);
+    }
   };
 
   // A task with its own commit starts in progress. Its project still offers the local branch picker.
@@ -111,15 +116,14 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   await task.click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   const prompt = await turn("/system");
-  assert.match(prompt, /you lead it/);
-  assert.ok(prompt.includes(TASK));
+  assert.ok(prompt.includes(TASK), prompt.slice(0, 600));
   const retired = /user_git_(permissions|preferences)|propose_(commit|push|create_pr|merge_pr)/;
   assert.doesNotMatch(prompt, retired);
   assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base|list_reviewers|run_reviewers/i);
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
   const offered = tools.split(" ");
-  for (const name of ["bash", "ask_user_options", "list_reviewers", "run_reviewers"]) assert.ok(offered.includes(name), name);
+  for (const name of ["bash", "ask_user_options", "start_agent", "list_reviewers", "run_reviewers"]) assert.ok(offered.includes(name), name);
   assert.ok(!offered.includes("set_task_status"));
 
   // Only the user moves the task to Done. A follow-up message preserves that choice.

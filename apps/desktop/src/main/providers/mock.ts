@@ -16,7 +16,7 @@ import type { ProviderModel } from "./connections";
  */
 
 /** What it was sent. */
-type MockCall = { prompt: Prompt; tools?: { name: string }[] | undefined; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
+type MockCall = { prompt: Prompt; tools?: { name: string; description?: string | undefined }[] | undefined; providerOptions?: unknown; reasoning?: unknown; maxOutputTokens?: number | undefined };
 /** Its answer: words, `delay` ms before they start and `gap` ms between them; or a tool's call (`delay` ms before it, 100 if none). */
 type Answer = { say: string; delay: number; gap: number } | { tool: string; input: string; delay?: number };
 
@@ -30,7 +30,12 @@ const kept = (mark: unknown) => (typeof mark === "object" && mark !== null && "t
 
 /** Its commands answered in words (a check's view of what the model's sent), and how many ms before they start. */
 const COMMANDS = new Map<string, [number, (call: MockCall) => string]>([
-  ["/messages", [50, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [] : [`${m.role}: ${promptText(m).replace(/\s+/g, " ").slice(0, 60)}`])).join("\n\n")]],
+  ["/messages", [50, ({ prompt }) => prompt.flatMap((m) => {
+    if (m.role === "system") return [];
+    const text = promptText(m).replace(/\s+/g, " ");
+    return [`${m.role}: ${text.slice(0, text.startsWith("[Agent message from ") ? 160 : 60)}`];
+  }).join("\n\n")]],
+  ["/bash-description", [50, ({ tools }) => tools?.find((t) => t.name === "bash")?.description ?? "none"]],
   ["/system", [100, ({ prompt }) => prompt.flatMap((m) => (m.role === "system" ? [m.content] : [])).join("\n")]],
   ["/no images", [50, ({ prompt }) => mockNoImages(prompt)]],
   ["/options", [100, ({ providerOptions }) => JSON.stringify(providerOptions ?? {})]],
@@ -69,6 +74,8 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
 
 /** Only Spec sends item numbers. A bracketed prefix in Chat is part of the user's words. */
 function userWords(call: MockCall, text: string): string {
+  // Test commands belong to the payload, not the app's sender and assignment line.
+  if (text.startsWith("[Agent message from ")) return text.slice(text.indexOf("\n") + 1);
   if (!call.tools?.some((tool) => tool.name === "item_status")) return text;
   return text.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
 }

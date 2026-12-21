@@ -37,6 +37,7 @@ function callLine(part: Part, resultChars: number): string | null {
 
 function userLine(message: Message, user: string): string {
   // Another chat’s words are literal, even if they begin with [agent report] or [terminal].
+  if (message.fromAgent) return `[Agent message from ${JSON.stringify(message.fromAgent.name)}] ${message.text}`;
   if (message.viaChat) {
     const person = oneLine(message.sender?.name ?? user, 120);
     const from = message.viaChat === true || !("title" in message.viaChat) ? "" : ` in ${JSON.stringify(message.viaChat.title)}`;

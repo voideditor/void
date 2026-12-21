@@ -47,7 +47,7 @@ export function taskTools(ctx: ToolContext) {
       execute: async ({ id, wait_seconds = 0 }) => given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)),
     }),
     stop_background: tool({
-      description: "Stop a background command of yours and everything it started. A stopped command sends no report. For a background agent use stop_agent.",
+      description: "Stop a background command of yours and everything it started. A stopped command sends no report. For a background agent use interrupt_agent.",
       inputSchema: z.object({ id: z.string().describe("Its id, e.g. bg-1") }),
       execute: async ({ id }) => given(stopTask(id, ctx.threadId)),
     }),

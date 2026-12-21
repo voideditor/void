@@ -122,7 +122,7 @@ export function inputsAfter(thread: Thread) {
 export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return after.some((m) => m.role === "user" && (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text))));
+  return after.some((m) => m.role === "user" && (m.fromAgent || (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text)))));
 }
 
 /** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
@@ -132,7 +132,7 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
   if (!steered) return false;
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return !after.some((m) => m.viaChat) || after.some((m) => m.steered && !m.viaChat && !m.app);
+  return !after.some((m) => m.viaChat || m.fromAgent) || after.some((m) => m.steered && !m.viaChat && !m.app);
 }
 
 function keep(thread: Thread, steers: Steer[]): void {

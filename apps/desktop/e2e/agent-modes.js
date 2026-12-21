@@ -31,6 +31,7 @@ const ctx = {
   cwd: "/tmp/project",
   worktreeLabel: "main",
   spec: false,
+  requestTarget: { threadId: "main" },
   lead: { repo: "/tmp/project", task: "/tmp/project", projectId: "project", model: "model" },
   branch: false,
   background: null,
@@ -188,23 +189,34 @@ test("only successful question answers and known skips replace tool lines", () =
   assert.equal(questionResult({ ...legacy, errorText: "Invalid input" }), null);
 });
 
-test("background agents can only ask for specific help and never send a separate recap", () => {
+test("one prompt, the same messaging tools, and role limits enforced by tool availability", () => {
   const child = { ...ctx, lead: null, parent: "parent" };
-  for (const readOnly of [false, true]) {
-    const context = { ...child, background: { readOnly, branch: null } };
+  const backgrounds = [false, true].map((readOnly) => ({ ...child, background: { readOnly, branch: null } }));
+  for (const context of [ctx, { ...child, branch: true }, ...backgrounds]) {
     const tools = createTools(context, {});
-    assert.equal(tools.wrap_up, undefined);
-    const schema = tools.message_parent.inputSchema;
-    assert.equal(schema.safeParse({ message: "Starting work" }).success, false);
-    assert.equal(schema.safeParse({ blocker: "Missing file", needed: " " }).success, false);
-    assert.equal(schema.safeParse({ blocker: "x".repeat(501), needed: "Which file?" }).success, false);
-    assert.equal(schema.safeParse({ blocker: "Missing file", needed: "Which file?" }).success, true);
-    assert.match(systemPrompt(context), /one concise final answer/);
-    assert.doesNotMatch(systemPrompt(context), /wrap_up/);
+    assert.equal(systemPrompt(context), systemPrompt(ctx));
+    assert.doesNotMatch(systemPrompt(context), /wrap_up|message_parent|you lead it|by default, not to you/);
+    for (const old of ["wrap_up", "message_parent", "stop_agent"]) assert.equal(tools[old], undefined);
+    assert.deepEqual(Object.keys(tools.list_agents.inputSchema.shape), []);
+    const schema = tools.message_agent.inputSchema;
+    assert.equal(schema.safeParse({ agent: "Main", message: "Which color?" }).success, true);
+    assert.equal(schema.safeParse({ message: "Which color?" }).success, false);
+    assert.equal(schema.safeParse({ agent: "Main", message: " " }).success, false);
+    assert.equal(!!tools.start_agent, !!context.lead);
+    for (const name of ["start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
+    if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
-  const branch = createTools({ ...child, branch: true }, {});
-  assert.ok(branch.wrap_up);
-  assert.ok(branch.message_parent.inputSchema.safeParse({ message: "Which color?" }).success);
+});
+
+test("old chat reports show the words once, preserving Markdown and previews", () => {
+  const { reportBody } = require("../dist/shared/reports");
+  const link = "[Preview](void-desktop://chat/id/preview/page)";
+  const address = "- Chat: [Work](void-desktop://chat/id)";
+  assert.equal(reportBody(`${address}\n\nIts message:\n\n> **Done**\n> \n> Next.`), "**Done**\n\nNext.");
+  assert.equal(reportBody(`${address}\n- Previews: ${link}\n- Branch: work\n\nIts recap:\n\n> Older\n\nIts final message:\n\n> Ready`), `${link}\n\nReady`);
+  assert.equal(reportBody(`- Id: id\n\n> A quote\n\nMore`), "> A quote\n\nMore");
+  assert.equal(reportBody("- Id: id"), "");
+  assert.equal(reportBody(`An ordinary link: ${link}`), `An ordinary link: ${link}`);
 });
 
 test("list_agents gives the full background answer without progress or a recap", async (t) => {
@@ -216,7 +228,7 @@ test("list_agents gives the full background answer without progress or a recap",
   const chat = { id: "child", role: "background", messages: [answer], recap: "Old recap" };
   const result = () => describe({}, chat);
   assert.equal((await result()).finalMessage, "Done");
-  assert.equal((await result()).recap, null);
+  assert.equal((await result()).recap, undefined);
   answer.parts = [text("Working"), call];
   assert.equal((await result()).finalMessage, "");
   const full = "Start" + "x".repeat(25_000) + "End";
@@ -422,8 +434,16 @@ test("read_attachment reads only the selected external file, with no command or 
   }
 });
 
+test("the model can reply by id to same-named helpers on different branches without changing the visible message", () => {
+  const ids = [randomUUID(), randomUUID()];
+  const messages = ids.map((id) => ({ id: randomUUID(), role: "user", text: "Ready", app: true, fromAgent: { id, name: "Tests", background: true } }));
+  const history = historyOf({ mode: "chat", messages });
+  assert.deepEqual(history.map((m) => m.parts[0].text), ids.map((id) => `[Agent message from "Tests"; id="${id}"]\nReady`));
+  assert.deepEqual(messages.map((m) => m.text), ["Ready", "Ready"]);
+});
+
 test("forks keep inherited context locally without creating another shared send", () => {
-  const parent = { mode: "spec", messages: [
+  const parent = { id: "main", mode: "spec", messages: [
     { id: "request", role: "user", text: "[text 1] Review", sender: { id: "owner", name: "Sam" } },
     { id: "update", role: "user", text: "[text 2] Check totals", inboxId: "inbox" },
     { id: "reply", role: "assistant", text: "", parts: [
@@ -431,19 +451,24 @@ test("forks keep inherited context locally without creating another shared send"
       { type: "tool-read_file", toolCallId: "r", state: "output-available", input: { path: "cart" }, output: "cart" },
     ] },
   ] };
-  const child = firstMessages(parent, "Check refunds", true, 5);
+  const who = { now: 5, name: "Agent 1", parent: "Main", branch: true };
+  const child = firstMessages(parent, "Check refunds", true, who);
+  assert.match(JSON.stringify(historyOf({ messages: child })), /You are Agent 1, started by Main\. Your final response goes to Main automatically/);
   assert.deepEqual(child.map((m) => m.text), ["Review", "Check totals", "", "Check refunds"]);
   assert.deepEqual(child.map((m) => m.inheritedFromFork), [true, true, true, undefined]);
   assert.equal(child[2].parts[0].id, child[1].id);
   assert.deepEqual(child[2].parts[1], parent.messages[2].parts[1]);
   assert.equal(parent.messages[2].parts[0].id, "update");
   assert.ok(parent.messages.every((m) => !m.inheritedFromFork));
-  const next = firstMessages({ mode: "chat", messages: child }, "Check taxes", true, 6);
+  const next = firstMessages({ id: "branch", mode: "chat", messages: child }, "Check taxes", true, { now: 6, name: "Tax helper", parent: who.name });
+  const history = JSON.stringify(historyOf({ messages: next }));
+  assert.match(history, /You are Tax helper, started by Agent 1/);
+  assert.doesNotMatch(history, /You are Agent 1/);
   assert.deepEqual(next.map((m) => m.inheritedFromFork), [true, true, true, true, undefined]);
   assert.equal(next[2].parts[0].id, next[1].id);
   const all = [...parent.messages, ...child, ...next];
   assert.equal(new Set(all.map((m) => m.id)).size, all.length);
-  assert.equal(firstMessages(parent, "New branch", false, 7).length, 1);
+  assert.equal(firstMessages(parent, "New branch", false, who).length, 1);
 });
 
 test("a Chat fork keeps the conversation and ordinary tool calls without Spec controls", () => {
@@ -494,6 +519,7 @@ test("Chat, Spec and helpers get worktree context without a built-in Git workflo
       assert.ok(!prompt.includes(name));
     }
     if (context.lead) assert.ok(tools.bash && tools.list_reviewers && tools.run_reviewers && tools.start_agent && tools.start_background_agent);
+    assert.doesNotMatch(tools.bash?.description ?? "", workflow);
     for (const tool of [tools.start_agent, tools.start_background_agent].filter(Boolean)) {
       const schema = await asSchema(tool.inputSchema).jsonSchema;
       assert.doesNotMatch(JSON.stringify([tool.description, schema]), workflow);

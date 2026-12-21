@@ -21,7 +21,7 @@ export interface WorkItem {
   endedAt: number | null;
   /** A command's exit code; a background agent's 0, or 1 if it failed or was stopped. */
   exitCode: number | null;
-  /** Stopped (stop_background, stop_agent, or the user's Stop), not ended by itself. */
+  /** Stopped (stop_background, interrupt_agent, or the user's Stop), not ended by itself. */
   stopped: boolean;
   /** Void closed during the agent's turn. */
   interrupted?: boolean;

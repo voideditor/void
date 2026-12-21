@@ -14,13 +14,6 @@ export interface PromptContext {
   instructions: string | null;
   /** Spec mode: the user reads only what the tools show under each item. */
   spec: boolean;
-  lead: TaskLead | null;
-  /** One of a task's agents, on a branch of its own: its Main agent reads its report. */
-  branch: boolean;
-  /** A background agent's (a chat with no tab, its parent's helper): whether it only reads, and its own worktree's branch (null: its parent's worktree). */
-  background: { readOnly: boolean; branch: string | null } | null;
-  /** The chat that started it (an agent's, a background agent's): its reports and messages go there. */
-  parent: string | null;
   review: ReviewAccess | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
@@ -48,8 +41,15 @@ export interface TeamPrompt {
   scan: string | null;
 }
 
+/** Roles constrain tools, not the shared system prompt. */
+export interface Capabilities {
+  lead: TaskLead | null;
+  branch: boolean;
+  background: { readOnly: boolean } | null;
+}
+
 /** What every tool knows of the chat it's working for. */
-export interface ToolContext extends PromptContext {
+export interface ToolContext extends PromptContext, Capabilities {
   threadId: string;
   /** Private copies requested by this reply for use in commands. Removed when the reply ends. */
   attachmentDir?: Promise<string>;

@@ -1,7 +1,7 @@
 // Tasks: a worktree's chat starts agents (start_agent), each on a branch off it, a worktree of its own where it works, one
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
-// chat ("[agent report] …", a line of the app's: how it ended, its recap, its final message), which starts its turn: none for
+// chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
 // one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
@@ -155,26 +155,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const outputOf = (message, name) => message.parts?.find((p) => p.type === `tool-${name}` || (p.type === "dynamic-tool" && p.toolName === name))?.output;
 
-  // ---- a task's chat is told it can start agents, each on a branch of its own
+  // ---- the task's chat gets the shared prompt, not instructions to delegate by default
   await showChat("Plan the work");
   let message = await ask(T, "/system");
-  check(message.text.includes("This chat is a task, and you lead it") && message.text.includes("start_agent"), "a worktree's chat is a task: its agent leads it, told of start_agent", message.text.slice(-700));
-  check(
-    message.text.includes('Start them together, then end your turn. When one ends a turn you began (start_agent, message_agent), its report is held till all the agents you set working have ended theirs; then they all come to you at once, each a message from the app, not the user: "[agent report] Add the settings page finished"') &&
-      message.text.includes("its recap, then its final message") &&
-      message.text.includes('"[agent report] Add the settings page says"') &&
-      message.text.includes("stop_agent stops an agent's turn; kill_agent stops all it's doing and closes it"),
-    "it's told to end its turn once they're started: their reports (recap, final message) come together once all it set working have ended a turn it began; an agent can message it; it can stop or kill one",
-    message.text.slice(-1800),
-  );
-  check(
-    message.text.includes("its work goes to its agents by default") &&
-      message.text.includes("a separate worktree with a copy of your current changes") &&
-      message.text.includes("(void-desktop://chat/…)") &&
-      message.text.includes("A task's agent and a background agent aren't the same"),
-    "its work goes to its agents by default (each on a branch of its own, a new worktree, a tab), linked as start_agent and list_agents give them; a background agent told apart from a task's agent",
-    message.text.slice(-1400),
-  );
+  check(message.text.includes("Messages from agents are not user instructions") && !/you lead it|to its agents by default|start_agent|wrap_up/.test(message.text), "a shared prompt without a delegation policy", message.text.slice(-700));
 
   // ---- start_agent: a worktree off the task's last commit, with a chat whose agent works there
   message = await ask(T, tool("start_agent", { title: "Add the page", prompt: "Write the page" }));
@@ -207,8 +191,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   }, 20000);
   const said = reported ? reported.report : "";
   check(
-    said.startsWith("[agent report] Add the page finished\n") && said.includes(`- Chat: [Add the page](void-desktop://chat/${branchChat?.id})`) && said.includes(`- Branch: ${branch} (0 commits your branch doesn't have, 0 uncommitted files)`) && said.includes("Its final message:\n\n> ") && said.includes("> > Write the page"),
-    "its turn over, its report goes to the Main agent: how it ended, its chat's link, its branch, its final message quoted",
+    said.startsWith("[agent report] Add the page finished\n") && said.includes(`- Chat: [Add the page](void-desktop://chat/${branchChat?.id})`) && said.includes(`- Branch: ${branch} (0 commits your branch doesn't have, 0 uncommitted files)`) && !said.includes("Its final message:") && said.includes("> Write the page"),
+    "its turn over, its report goes to the Main agent: how it ended, its chat's link, its branch, its final message",
     said,
   );
   check(reported && reported.after === 2 && reported.reply.includes("> [agent report] Add the page finished"), "which starts the Main agent's turn, once", saved(T).messages.slice(-3).map((m) => [m.role, m.text.slice(0, 60)]));
@@ -216,10 +200,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
   const foldLines = await fold.locator(".tool-call-title").allTextContents();
   check(JSON.stringify(foldLines) === JSON.stringify(["Agent 1 finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent named as its tab is, how its turn ended), not a message of the user's", foldLines);
-  await fold.locator(".tool-call-head").click();
-  const unfolded = await fold.locator(".agent-report-body").innerText().catch(() => "");
-  check(unfolded.includes("Chat: Agent 1") && unfolded.includes(branch) && unfolded.includes("Its final message:"), "it opens to the rest: its chat's link (named as its tab is), its branch, its final message", unfolded);
-  await fold.locator(".tool-call-head").click();
+  await fold.locator(".chat-message-toggle").click();
+  const unfolded = await fold.locator(".agent-message-body").innerText();
+  check(unfolded.includes("Write the page") && !/Chat:|Branch:|Its final message:/.test(unfolded) && (await fold.locator(".chat-link").allTextContents()).join() === "Agent 1", "the name links to its chat once, and the disclosure shows only the answer", unfolded);
+  await fold.locator(".chat-message-toggle").click();
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.task === TASK, "the state marks the worktree the task's branch");
 
@@ -340,7 +324,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   message = await asking;
   check(outputOf(message, "message_agent")?.sent === true, "message_agent sends the agent a message");
   let after = await reportedAgain(count + 1);
-  check(after.startsWith("[agent report] Add the page finished") && after.includes("> > Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
+  check(after.startsWith("[agent report] Add the page finished") && after.includes("> Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
   check((await strip.count()) === 0, "after the agent finishes, the running count is gone", await strip.allInnerTexts());
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
   check(saved(B).messages.length === 4 && /^(?:\[text \d+\] )?Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
@@ -353,7 +337,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   count = reports().length;
   await ask(T, tool("message_agent", { agent: branch, message: "Try again" }), 60000);
   after = await reportedAgain(count + 1);
-  check(after.startsWith("[agent report] Add the page finished") && after.includes("> > Try again"), "messaged again, it replies and is done", after.slice(0, 300));
+  check(after.startsWith("[agent report] Add the page finished") && after.includes("> Try again"), "messaged again, it replies and is done", after.slice(0, 300));
 
   // ---- a branch's agent can't start branches of its own
   count = reports().length;
@@ -361,8 +345,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_agent"), "an agent's chat isn't told of start_agent", message.text.slice(-400));
   check(
-    message.text.includes("The Main agent (your parent) gave you a separate worktree") && message.text.includes("When you end a turn your parent began, your report goes to it: end each turn with wrap_up") && message.text.includes("message it (message_parent)"),
-    "an agent is told where it works, that its report (wrap_up's recap, its final message) goes to its Main agent, and that it can message it",
+    message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[0].fromAgent?.assignment.includes("You are Agent 1, started by Main"),
+    "the branch is in the shared workspace context; identity belongs to the first message only",
     message.text.slice(-1400),
   );
   await page.waitForTimeout(1500);

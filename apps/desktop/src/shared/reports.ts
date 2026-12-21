@@ -3,7 +3,18 @@
  * agent and says how its turn ended.
  */
 export const ENDED = { done: "finished", failed: "failed", waiting: "is waiting on the user", working: "is working" } as const;
-/** An agent's message to its parent as it works (message_parent): "[agent report] Add the page says". */
+/** Display only the answer and previews, never the routing or Git metadata. Older reports quoted the answer. */
+export function reportBody(body: string): string {
+  const header = /^(?:\[agent report\] Background agent [^\n]+\n\n)?- (?:Chat: [^\n]+|Id: \S+)(?:\n- Previews: (.+))?(?:\n- Branch: .+)?(?:\n\n|$)/.exec(body);
+  if (!header) return body;
+  const previews = header[1];
+  const rest = body.slice(header[0].length);
+  const old = /(?:^|\n\n)Its (?:final )?message:\n\n(> [\s\S]*)$/.exec(rest);
+  const answer = old?.[1]?.replace(/^> ?/gm, "") ?? rest;
+  return previews && !answer.includes(previews) ? `${previews}\n\n${answer}`.trim() : answer;
+}
+
+/** Legacy messages: "[agent report] Add the page says". */
 export const SAYS = "says";
 /** How an agent its parent set working ended other than by itself (a line, which wakes nothing): "[agent report] Add the page was stopped by the user". */
 export const CUT = { user: "was stopped by the user", archived: "was archived", deleted: "was deleted", quit: "was cut off as the app quit" } as const;

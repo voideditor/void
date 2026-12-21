@@ -78,11 +78,11 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: st
   const { title, result } = await serialized(async () => {
     const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
     if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");
-    if (chat.role === "background") throw new Error("Background agents receive messages from their parent with message_agent.");
+    if (chat.role === "background") throw new Error("Background agents receive messages within their task with message_agent.");
     const family = await rootOf(store, chat);
     await checkProject(store, chat);
     const { source, root, sender } = await senderFor(ctx, store);
-    if (family.id === root.id) throw new Error("Use message_agent or message_parent within your family.");
+    if (family.id === root.id) throw new Error("Use message_agent within your task.");
     checkHere(chat, sender);
     checkHere(family, sender);
     if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");

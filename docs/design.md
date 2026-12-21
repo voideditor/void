@@ -2183,7 +2183,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in line with the fields; Back, and Cancel while Google's open in the browser, go back to where they came from. An
   error is an error popup. AI connections is the Plugins page's step (Connecting plugins, in the first run) as it draws
   itself. Its plugin lists scroll within the column, leaving 40px above the title and below the controls. From one screen to the
-  next at once, no fade. Only its top, the title bar's strip, moves the window.
+  next at once, no fade, and no transition: one drew the two over each other while it ran (the user's call, Dec 21). Only its
+  top, the title bar's strip, moves the window.
 - **A name being made into something** (a new project, which can take a few seconds): its row keeps the name, a spinner
   (14, `--muted`) at its right, until the row it makes takes its place.
 

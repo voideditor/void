@@ -117,13 +117,17 @@ export function hostedHere(s: Session, thread: Thread): boolean {
   return (!thread.creator || thread.creator.id === s.me.id) && (!thread.deviceId || thread.deviceId === installId());
 }
 
-/** A worktree and its branches can be archived without marking any chat archived. */
-export function availableWorktree(chat: Thread, { archivedWorktrees, branches }: Layout): boolean {
+/** A worktree and its branches can be archived without marking any chat archived: its worktree's, or (a branch's) its task's. */
+function inArchivedWorktree({ worktreePath: path }: Thread, { archivedWorktrees, branches }: Layout): boolean {
+  const task = path ? branches[path] : undefined;
+  return !!path && (archivedWorktrees.includes(path) || (task !== undefined && archivedWorktrees.includes(task)));
+}
+
+export function availableWorktree(chat: Thread, layout: Layout): boolean {
   const path = chat.worktreePath;
   if (!path) return true;
-  const task = branches[path];
-  const open = (dir: string) => !archivedWorktrees.includes(dir) && existsSync(dir);
-  return open(path) && (!task || open(task));
+  const task = layout.branches[path];
+  return !inArchivedWorktree(chat, layout) && existsSync(path) && (!task || existsSync(task));
 }
 
 /** Don't publish a deleted project's tasks into its replacement or wake them with a chat message. */
@@ -138,7 +142,9 @@ export async function sharedTasks(threads: Thread[]) {
   const { branches } = layout;
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
-    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isAside(t) && !isHiddenChat(t));
+    // Nor an archived task's, its worktree archived: archived tasks stay off the team (docs/design.md, Team limits), so it's
+    // taken down as it's archived, and sent again as it's restored (the user's call, Dec 21, on one stuck on another copy's board).
+    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !inArchivedWorktree(t, layout) && !isAside(t) && !isHiddenChat(t));
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.

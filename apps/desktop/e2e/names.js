@@ -5,9 +5,11 @@
 // title swaps. Another task's page shows its own name at once; a board shown again after a rename, the new name at once; with
 // less motion asked for, a new name's there at once. A long name double-clicked in its row, its chat not open: typed in place
 // where it showed, from its start, its chat opening not taking the focus. Every frame and every change to the page seen
-// (lib/swap.js).
+// (lib/swap.js). Its worktree, made at once on a branch named after its first line: that branch named after the model's name
+// as soon as it's named, its folder where it was.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/names.js
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { seed, launch } = require("./lib/world");
@@ -81,6 +83,28 @@ async function run(page) {
   if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
   await rowNamed(NAMED);
   check(true, "and its row in the sidebar, the one picked out, has the model's name");
+
+  // ---- its worktree, made at once on a branch named after its first line: the branch named after the model's name, as git and
+  // its chat have it, the first gone; its folder where it was
+  const place = await page
+    .waitForFunction(
+      (title) =>
+        window.api.getState().then((s) => {
+          const task = s.threads.find((t) => t.title === title);
+          const worktree = s.projects.flatMap((p) => p.worktrees).find((w) => w.path === task?.worktreePath);
+          return worktree?.branch?.startsWith("tidy-the-footer-links-") && task.worktreeLabel === worktree.branch ? { folder: worktree.path, branch: worktree.branch } : null;
+        }),
+      NAMED,
+      { timeout: 15000 },
+    )
+    .then((found) => found.jsonValue(), () => null);
+  const branches = place && execFileSync("git", ["-C", place.folder, "branch", "--list", "--format=%(refname:short)"], { encoding: "utf8" }).split("\n").filter(Boolean);
+  const on = place && execFileSync("git", ["-C", place.folder, "branch", "--show-current"], { encoding: "utf8" }).trim();
+  check(
+    !!place && on === place.branch && /^make-the-footer-s-links-[0-9a-f]{4}$/.test(path.basename(place.folder)) && !branches.some((b) => b.startsWith("make-the-footer-s-links-")),
+    "its worktree, made on a branch named after its first line: the branch named after the model's name, as git and its chat have it, the first gone; its folder where it was",
+    { place, on, branches },
+  );
 
   // ---- renamed in its sidebar row: the row as typed, at once; its page's title swaps. Its reply over first (its row's dot still), so
   // nothing else changes meanwhile.

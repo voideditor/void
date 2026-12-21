@@ -607,7 +607,7 @@ export interface CreateThreadInput {
   /** In a project with a folder, `null` creates a new worktree for the thread; otherwise always `null`. */
   worktreePath: string | null;
   text: string;
-  /** What a new worktree's branch is named after; the message if not given. */
+  /** What a new worktree's branch is named after; not given, the message, till the model names the task (main/taskLife.ts nameBranch). */
   worktreeName?: string;
   /** The model for its replies, and how (as the task box shows them); not given, the latest new tasks start with. */
   model?: string;

@@ -29,7 +29,7 @@ import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
-import { goOnPastMerge } from "./taskLife";
+import { goOnPastMerge, nameBranch } from "./taskLife";
 
 /** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
 async function newWorktree(repo: string, name: string): Promise<Worktree> {
@@ -101,8 +101,10 @@ export async function createThread(input: CreateThreadInput, automatic = false):
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
   const { thread, worktree, given, text, files, fresh } = await saving;
-  // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile.
-  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text);
+  // A new task with no name given: its first line's till the model names it, unless it's renamed meanwhile; its new
+  // worktree's branch too, unless it was given a name of its own.
+  const branch = worktree?.isMain === false && !input.worktreeName?.trim() ? worktree : null;
+  if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text, branch);
   track("chat_created", { mode: thread.mode === "spec" ? "spec" : "chat", new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
   // A chat's first reply is asked for by the window that made it (one it gave an ID, which it shows, as it's shown); a spec
   // made otherwise, here.
@@ -110,8 +112,12 @@ export async function createThread(input: CreateThreadInput, automatic = false):
   return thread.id;
 }
 
-/** A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
-async function nameByModel(threadId: string, was: string, text: string): Promise<void> {
+/**
+ * A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. The new
+ * worktree made for it, on a branch named after its first line, its branch named after the model's name then (nameBranch):
+ * first, so the page's told of both at once, and draws them in one go.
+ */
+async function nameByModel(threadId: string, was: string, text: string, worktree: Worktree | null): Promise<void> {
   const name = await nameTask(text);
   if (!name || name === was) return;
   const renamed = await store
@@ -121,7 +127,9 @@ async function nameByModel(threadId: string, was: string, text: string): Promise
       return true;
     })
     .catch(() => false);
-  if (renamed) stateChanged();
+  if (!renamed) return;
+  if (worktree) await nameBranch(worktree, name).catch((err: unknown) => console.error("couldn't name a task's branch after it:", err));
+  stateChanged();
 }
 
 /** A review bot named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
@@ -300,7 +308,7 @@ async function start(threadId: string, to?: "in_progress") {
   });
   // A backlog draft stays off the model until the user starts the task.
   const words = thread.mode === "spec" ? first?.text.replace(/^\[text \d+\] ?/, "") : first?.text;
-  if (words && !first?.title && thread.title === chatTitle("", words)) void nameByModel(threadId, thread.title, words);
+  if (words && !first?.title && thread.title === chatTitle("", words)) void nameByModel(threadId, thread.title, words, worktree?.isMain === false ? worktree : null);
   replyTo(threadId);
   return loadState();
 }

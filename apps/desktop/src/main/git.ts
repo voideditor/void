@@ -163,6 +163,22 @@ export async function moveWorktree(repo: string, from: string, to: string): Prom
 }
 
 /**
+ * A worktree's branch renamed `to`, its folder left where it is: the worktree as it is then. Null, left as it was, if the
+ * worktree's on another branch by then, or a remote has its branch (pushed, it keeps the name it's known by there).
+ */
+export async function renameBranch(worktree: Worktree, to: string): Promise<Worktree | null> {
+  const from = worktree.branch;
+  if (!from) return null;
+  const [on, pushed] = await Promise.all([
+    git(worktree.path, "symbolic-ref", "--quiet", "--short", "HEAD").then((out) => out.trim(), () => ""),
+    git(worktree.path, "for-each-ref", "--count=1", "--format=%(refname)", `refs/remotes/*/${from}`).then((out) => out.trim() !== "", () => true),
+  ]);
+  if (on !== from || pushed) return null;
+  await git(worktree.path, "branch", "--move", from, to).catch((err: unknown) => Promise.reject(failure(err)));
+  return { ...worktree, label: to, branch: to };
+}
+
+/**
  * Python 3 and its first arguments, for the copy-on-write tool: on Windows (where python.org's installer makes no python3) the
  * py launcher or python; null with none (Windows' Store alias for python, which only says to install it, isn't one).
  */

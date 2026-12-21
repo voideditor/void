@@ -63,7 +63,8 @@ const Text = z.object({ type: z.string(), text: z.string().optional() });
 const ToolCall = z.object({
   toolCallId: z.string(), name: z.string().optional(), title: z.string().optional(), kind: z.string().optional(), status: z.string().optional(),
   rawInput: z.unknown().optional(), args: z.unknown().optional(), rawOutput: z.unknown().optional(),
-  content: z.array(z.object({ type: z.string(), content: Text.optional(), path: z.string().optional() })).nullish(),
+  // A "diff" part: an edit's file, as it was (none, a new one) and as it is now.
+  content: z.array(z.object({ type: z.string(), content: Text.optional(), path: z.string().optional(), oldText: z.string().nullish().catch(null), newText: z.string().optional().catch((): undefined => {}) })).nullish(),
 });
 type ToolCall = z.infer<typeof ToolCall>;
 const Update = z.discriminatedUnion("sessionUpdate", [
@@ -166,7 +167,13 @@ function describe(call: ToolCall, mcp: string | null): Described {
   const ours = mcp && `mcp_${mcp.replace(/[^A-Za-z0-9_]/g, "_")}_`;
   if (ours && name.startsWith(ours)) return { name: name.slice(ours.length), server: mcp, input };
   const [, server = null, tool = name] = /^mcp_([^_]+)_(.+)$/.exec(name) ?? [];
-  return { name: tool, server, input };
+  return { name: tool, server, input: { ...input, ...diffsOf(call) } };
+}
+
+/** An edit's files as it was and is (its "diff" parts), for its line counts beside its call (renderer/toolLines.ts). */
+function diffsOf(call: ToolCall): { diffs?: { path: string; oldText: string; newText: string }[] } {
+  const diffs = (call.content ?? []).flatMap((part) => (part.type === "diff" && part.newText !== undefined ? [{ path: part.path ?? "", oldText: part.oldText ?? "", newText: part.newText }] : []));
+  return diffs.length ? { diffs } : {};
 }
 
 /** What a finished call gave back: its text, else what it did to files, else its raw output. */

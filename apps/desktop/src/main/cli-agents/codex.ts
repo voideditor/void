@@ -46,7 +46,9 @@ const Models = z.object({ data: z.array(Listed) });
 /** Its own sign-in with ChatGPT: the page to open, then its word that it's done. */
 const LoginStarted = z.object({ loginId: z.string(), authUrl: z.string() });
 const LoginCompleted = z.object({ loginId: z.string().nullish(), success: z.boolean(), error: z.string().nullish() });
-const FileUpdate = z.object({ path: z.string() });
+/** An edit's file: its path, how (added, deleted, updated: `kind.type`), and its diff (an added or deleted file's text whole). */
+const FileUpdate = z.object({ path: z.string(), kind: z.unknown().optional(), diff: z.string().optional().catch((): undefined => {}) });
+type FileUpdate = z.infer<typeof FileUpdate>;
 const TurnError = z.object({ message: z.string(), codexErrorInfo: z.unknown().optional() });
 type TurnError = z.infer<typeof TurnError>;
 const McpResult = z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })).default([]), structuredContent: z.unknown().optional(), isError: z.boolean().optional() });
@@ -148,6 +150,7 @@ class CodexTurn {
   private readonly calls = new Calls((event) => this.emit(event));
   private readonly messages = new CodexMessages((event) => this.emit(event));
   private readonly files = new Map<string, string[]>();
+  private readonly changes = new Map<string, FileUpdate[]>();
   /** Its compactions said to start. */
   private readonly compactions = new Set<string>();
   private lastError: TurnError | null = null;
@@ -232,10 +235,12 @@ class CodexTurn {
   }
 
   /** An edit's call, once its files are known. */
-  private startEdit(id: string, changes: { path: string }[]): void {
+  private startEdit(id: string, changes: FileUpdate[]): void {
     if (changes.length) this.files.set(id, changes.map((c) => shortPath(this.turn.cwd, c.path)));
+    if (changes.length) this.changes.set(id, changes.map((c) => ({ ...c, path: shortPath(this.turn.cwd, c.path) })));
     const files = this.files.get(id);
-    if (files) this.calls.start(id, { name: "apply_patch", server: null, input: { files: files.join(", ") } });
+    // Its diffs too, for its line counts beside its call (renderer/toolLines.ts).
+    if (files) this.calls.start(id, { name: "apply_patch", server: null, input: { files: files.join(", "), changes: this.changes.get(id) ?? [] } });
   }
 
   private startItem(item: Item): void {

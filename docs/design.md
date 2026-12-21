@@ -690,6 +690,14 @@ Opening the run shows each call's own thumbnails beside its words. A call that r
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
 
+A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
+agent's) shows the lines it changed beside its call, where thumbnails go: `LineCounts` (+N −M, `--text-sm`, `--added` and
+`--removed`, its digits tabular, as a task's row has them), 8 after its caret, before any thumbnails. A write counts all its
+lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
+They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
+refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
+(`renderer/toolLines.ts`).
+
 The attachment viewer opens at the image picked. For a set, a bar centered below the image shows its place in the
 set between Previous and Next (icon buttons). The bar is on `--input` with `--radius-md` and `--shadow-sm`, 8 from
 the window's bottom. The buttons and the left and right arrow keys cycle through just that run of calls. Escape,

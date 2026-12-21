@@ -1,6 +1,8 @@
 import type { FileUIPart } from "ai";
 import { viewFrom } from "./FileCards";
 import { imageMenu } from "./imageMenu";
+import { LineCounts } from "./LineCounts";
+import type { Lines } from "./toolLines";
 import { MenuOn } from "./RightClickMenu";
 
 const PREVIEWS = 3;
@@ -38,7 +40,17 @@ export function imagesOf(output: Record<string, unknown>): FileUIPart[] {
 /** Each call shows its own images but opens the whole run, in call order. */
 export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
 
-export function ToolImages({ gallery, start, count }: Pictures) {
+/** What's beside a call's line, or a run's: the lines it changed (toolLines.ts), then its pictures. */
+export function ToolImages({ lines, ...pictures }: Pictures & { lines: Lines | null }) {
+  return (
+    <>
+      {lines && <LineCounts lines={lines} />}
+      <Thumbnails {...pictures} />
+    </>
+  );
+}
+
+function Thumbnails({ gallery, start, count }: Pictures) {
   if (!count) return null;
   const more = count - PREVIEWS;
   return (

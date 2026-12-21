@@ -2193,7 +2193,8 @@
   font: inherit;
 }
 
-.keys > * + * {
+/* Not `> * + *`, the same keys: a sibling rule of any element restyled the whole page as Settings, a menu or a tooltip came and went. */
+.keys > :not(:first-child) {
   margin-left: 1px;
 }
 

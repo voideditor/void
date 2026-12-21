@@ -625,7 +625,8 @@
   padding-inline: var(--card-in);
 }
 
-:is(.settings-card, .team-settings, .settings-page .plugins-list, .projects-settings, .archived) > * + *,
+/* Not `> * + *`, the same rows: a sibling rule of any element restyled the whole page as Settings opened and shut. */
+:is(.settings-card, .team-settings, .settings-page .plugins-list, .projects-settings, .archived) > :not(:first-child),
 .settings-page .setting-list > li {
   background-image: linear-gradient(var(--card-line), var(--card-line));
   background-repeat: no-repeat;

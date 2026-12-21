@@ -1,10 +1,10 @@
-import { ArrowUpRight, LoaderCircle, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Bot, LoaderCircle, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
 
 /** A background agent's icon, or a command's: their lines' and their cards' in the Background tab. */
-export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind === "agent" ? Sparkles : SquareTerminal);
+export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind === "agent" ? Bot : SquareTerminal);
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
 

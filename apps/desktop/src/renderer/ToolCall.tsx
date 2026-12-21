@@ -1,7 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, ChevronRight, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, Sparkles, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
+import { Bot, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUp, ArrowUpRight, Braces, GitMerge, GitPullRequestArrow, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, useState, type ReactElement, type ReactNode } from "react";
@@ -141,9 +141,9 @@ const TOOLS: [string, Describe][] = [
   ["WebSearch", (i) => webSearch(str(i.query))],
   // The provider's search: OpenAI's names no query.
   ["web_search", (i) => webSearch(pick(i, "searchTerm search_term") || pattern(i))],
-  ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Sparkles, `Background agent: ${pick(i, "title description task_name")}`)],
+  ["start_background_agent agent Task Agent spawn_agent task task_v2", (i) => named(Bot, `Background agent: ${pick(i, "title description task_name")}`)],
   // An earlier version's follow-up to a background agent (message_agent's now).
-  ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
+  ["message_background_agent", (i) => step(Bot, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
   ["ask_user_options ask_user", questions],
   ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],

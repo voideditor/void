@@ -477,12 +477,13 @@ another Pi's), its name's first letter (`--text-xs` 500) on a square of `--bubbl
 
 ### Bot icon — `BotIcon`, `.bot-icon`
 
-A review bot, wherever its name is: lucide's `Bot` (14; 13 on a tab, as its icons are) before it, in `--muted`,
+A review bot, wherever its name is: our own robot (`stateIcons.tsx`'s `BotIcon`, a rounded head on an antenna; not lucide's `Bot`) (14; 13 on a tab, as its icons are) before it, in `--muted`,
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
 an icon in that place is: its row on the board (where a task's status is), its
 page's title (after the crumb's chevron, 6 before its name), a run's row (after its verdict), its card and page in the
-Background tab, its project's Review bots. Only a bot has the robot (and the board's
-Bots heading): an agent, a chat's or a background one, has `Sparkles` (in `--muted`), and a plugin's tool (or any the app
+Background tab, its project's Review bots. Only a bot has its own robot, this one (and the board's
+Bots heading): a background agent has lucide's plain `Bot` (in `--muted`, as any icon: never a bot's own drawing),
+a branch's agent `Sparkles` (in `--muted`), and a plugin's tool (or any the app
 doesn't know) `Blocks`, as a plugin with no logo has.
 
 ### Task row — `.task-row`
@@ -888,14 +889,15 @@ in it too, what goes first in it (newest first), then what's ended (the latest t
 icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"); both open at first, each as it was left (As it was left: a page
 opened and back again, another tab or task and back). A bot's robot only ever by a bot's name ("user should easily be able
-to tell if its a swarm vs a bot ... ideally ... organization tells you"): a Bots row is its bot's robot, its name, and the
+to tell if its a swarm vs a bot ... ideally ... organization tells you"); a background agent has lucide's plain `Bot` instead, in
+`--muted` as any icon, never a bot's own robot (Bot icon): a Bots row is its bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there).
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts, then its kind's (turning while it goes; then
 `CircleCheck` in `--added` or `CircleX` in `--removed`; a review's, its verdict, a magnifier: `Search`, 14; a check,
 `SearchCheck`, in `--added` once it passed the commit; a cross, `SearchX`, in `--removed` once it failed it; turning while it
 reviews; slashed, `SearchSlash`, once it was canceled for a newer commit), its kind's icon, named by
-its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Bot, its bot's robot: Bot icon), its
+its tooltip (Background agent, lucide's plain `Bot`; Background command, `SquareTerminal`; Bot, its bot's robot: Bot icon), its
 words (what a background agent's for; Running command, Ran command, then a short preview of the command in `--font-mono`,
 `--text-sm`, cut short; "Bot: " and a bot's name, its commit, "Commit: " and its short id, at the row's right before when,
 lined up row to row, as a bot's Runs have it: the user's call, Dec 18), how it ended (Stopped, Exited with 1; `.list-detail`), and how long
@@ -1241,7 +1243,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
   own, its worktree its own, which tells it and its manager so; how they talk, and its report, are Agents'. In Chat view, a
-  report or line of an agent's is a line (`Fold`, `.agent-report`: `Sparkles`, a background command's `SquareTerminal`; the
+  report or line of an agent's is a line (`Fold`, `.agent-report`: a branch's agent's `Sparkles`, a background agent's lucide's plain `Bot`, a background command's `SquareTerminal`; the
   agent named as its tab is, a background agent "Background agent" and its title, then how its turn ended, or that it says
   something: "Agent 1 finished", "Agent 1 says", "Agent 1 was stopped by the user") that opens to the rest, in the box a
   compaction's has; nothing in Spec mode. An agent stays an agent: its tab has no menu, and nothing in its chat makes it anything

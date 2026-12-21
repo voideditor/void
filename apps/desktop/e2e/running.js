@@ -132,7 +132,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const botsFolded = await bots.getAttribute("aria-expanded");
   await bots.click();
   check(JSON.stringify(botsWas) === JSON.stringify({ open: "true", caret: 1 }) && botsFolded === "false" && (await bots.getAttribute("aria-expanded")) === "true" && (await page.locator('.side-body .running-part[data-part="Bots"] .running-row').count()) === 0, "Bots with none: its caret, clicked as any heading (folds, opens), nothing under it", { botsWas, botsFolded });
-  // Each kind's icon, named by its tooltip.
+  // Each kind's icon, named by its tooltip: a background agent's lucide's plain robot (not a bot's own, colored one), a command's its terminal.
+  const kindIcons = await Promise.all([`work:${agent}`, `work:${command}`].map((key) => page.locator(`.side-body .running-row[data-running="${key}"] .running-kind svg`).first().getAttribute("class")));
   const tips = [];
   for (const key of [`work:${agent}`, `work:${command}`]) {
     await page.locator(`.side-body .running-row[data-running="${key}"] .running-kind`).hover();
@@ -140,7 +141,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     await page.mouse.move(0, 0);
     await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
   }
-  check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]), "each card's kind, its icon's tooltip: Background agent (Sparkles), Background command", tips);
+  check(JSON.stringify(tips) === JSON.stringify(["Background agent", "Background command"]) && /\blucide-bot\b/.test(kindIcons[0] ?? "") && !/\bbot-icon\b/.test(kindIcons[0] ?? "") && /\blucide-square-terminal\b/.test(kindIcons[1] ?? ""), "each card's kind, its icon's tooltip: Background agent (lucide's plain Bot, not a bot's robot), Background command (SquareTerminal)", { tips, kindIcons });
 
   // ---- the command's card clicked: its page in the tab, Back and Background › the command, how it stands (no Stop: that's on its
   // card); its terminal, the command after a prompt, then its output as it prints it, in a box as tall as what it shows up to

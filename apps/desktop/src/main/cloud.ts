@@ -1,30 +1,34 @@
 import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
 import { chatsOf, requestHistory } from "./remoteChats";
 import { app } from "electron";
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import path from "node:path";
-import { BOT_COLORS, type CloudState, type PrBot, type RemoteTask, type Team } from "../shared/types";
+import type { CloudState, RemoteTask, Team } from "../shared/types";
 import { cloudClient, currentAccount, ok, onAccountChange, registerDevice, type Cloud, type TaskRow } from "./account";
 import { followInbox, registerInbox } from "./chatInbox";
 import { installId } from "./analytics";
-import { existingProjectRow, forgetSent, gitHubProjects, isSent, projectRow, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
+import { forgetSent, gitHubProjects, isSent, sendShared, sentRanks, why, type Deps, type Session } from "./cloudSync";
 import { followBoard, readBoard, type Shared } from "./remoteBoard";
+import { keptFile, readKept, type Kept } from "./cloudKept";
+import { botsChanged, botsOf, deleteBot } from "./cloudBots";
 import { watchTranscript } from "./remoteWatch";
 import { refreshSyncPlans } from "./teamSync";
 import { rateDelay } from "./cloudLimits";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
-import { APP_WEBSITE } from "./identity";
+import { inviteHandlers } from "./cloudInvites";
 import { oneAtATime } from "./layout";
+import { rememberHere } from "./localMemoryPass";
 import { clearMemoryCache } from "./memoryCache";
+import { forgetTeam, putOff, shareWith, sortTeams, type Sorted } from "./sharing";
+import { moveSkillsUp } from "./skills";
 import { readJson, writeJson } from "./store";
-import { forgetDeleted, keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects, type TeamProject } from "./teamProjects";
+import { forgetDeleted, keepTeamProjects, listedRepos, placeProjects, readTeamProjects, teamProjects } from "./teamProjects";
 
 // What's shared with the account's teams (orgs, to the database): this computer's shared tasks, sent as they change
 // (cloudSync.ts), and others' in the team picked, followed live. Supabase's row level security says who
 // reads and writes what.
 
-const JOIN = `${APP_WEBSITE}/join/`;
 /** A round of sharing every 1.5 s; for the checks (--mock-ai), as often as VOID_SHARE_EVERY_MS says (cloudSync.ts counts them). */
 const EVERY = (process.argv.includes("--mock-ai") && Number(process.env.VOID_SHARE_EVERY_MS)) || 1500;
 
@@ -43,28 +47,12 @@ const persist = oneAtATime();
 const teamsWork = (work: () => Promise<void>, version = accountVersion) => serial(async () => {
   if (version === accountVersion) await work();
 });
-let botsTimer: ReturnType<typeof setTimeout> | null = null;
 
-/**
- * What the cloud last said (cloud.json): who's signed in, their teams, the team's names and its members' shared tasks. Read
- * as the app starts, before its window, it's what the board first shows, till the cloud's reached and says again: so nothing
- * on it changes as it is (whose a task is, the team switcher, a teammate's tasks), unless the cloud has changed.
- */
-interface Kept {
-  account: string;
-  me: { id: string; name: string };
-  teams: Team[];
-  current: string | null;
-  names: [string, string][];
-  others: Shared[];
-  projects: [string, string][];
-  teamProjects: TeamProject[];
-}
 let kept: Kept | null = null;
 let keeping: ReturnType<typeof setTimeout> | undefined;
 
-const keptFile = () => path.join(store.dir, "cloud.json");
 const savedTeam = () => path.join(store.dir, "team.json");
+const keptPath = () => keptFile(store.dir);
 const changed = () => {
   emit("state:changed");
   keepSoon();
@@ -81,28 +69,15 @@ function keepSoon(): void {
   keeping = setTimeout(() => {
     const s = session;
     if (!s) return;
-    const now = { account: s.me.id, me: s.me, teams: s.teams, current: s.current, names: [...board.names], others: [...board.others.values()], projects: [...projectByRepo], teamProjects: teamProjects() };
+    const now = { account: s.me.id, me: s.me, teams: s.teams, shared: s.shared ?? [], current: s.current, names: [...board.names], others: [...board.others.values()], projects: [...projectByRepo], teamProjects: teamProjects() };
     const snapshot = board;
     persist(async () => {
       if (snapshot !== board) return;
-      await writeJson(keptFile(), now);
+      await writeJson(keptPath(), now);
       // A sign-out may have removed the cache while its temporary file was being written.
-      if (snapshot !== board) rmSync(keptFile(), { force: true });
+      if (snapshot !== board) rmSync(keptPath(), { force: true });
     }).catch((err: unknown) => console.error("couldn't keep the cloud's state:", why(err)));
   }, 1000);
-}
-
-/** As it was kept; null with none (never signed in here, or signed out since), or one not as it's written. */
-function readKept(): Kept | null {
-  try {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the app's own file, as keepSoon wrote it (checked just below)
-    const read = JSON.parse(readFileSync(keptFile(), "utf8")) as Partial<Kept> | null;
-    if (!read?.account || !read.me?.id || !Array.isArray(read.teams) || !Array.isArray(read.names) || !Array.isArray(read.others) || !Array.isArray(read.projects)) return null;
-    const listed = Array.isArray(read.teamProjects) ? read.teamProjects : [];
-    return { account: read.account, me: read.me, teams: read.teams, current: read.current ?? null, names: read.names, others: read.others, projects: read.projects, teamProjects: listed };
-  } catch {
-    return null;
-  }
 }
 
 /** Signed in to an account with teams, the cloud reached: what a chat's AI reads its team's tasks with (teamChats.ts). */
@@ -111,7 +86,9 @@ export const cloudSession = (): Session | null => session;
 /** The cloud's, as it's last said; till it's reached as the app starts, as it was last time (kept). */
 export const cloudState = (): CloudState => {
   const known = session ?? kept;
-  return known ? { available: true, me: known.me, teams: known.teams, currentTeam: known.current, ...(!session && { cached: true }) } : { available: false, me: null, teams: [], currentTeam: null };
+  if (!known) return { available: false, me: null, teams: [], currentTeam: null };
+  const sorted = session ? { shared: session.shared ?? [], ask: session.ask ?? null } : { cached: true, shared: kept?.shared ?? [] };
+  return { available: true, me: known.me, teams: known.teams, currentTeam: known.current, ...sorted };
 };
 
 export const remoteTasks = (): RemoteTask[] =>
@@ -133,6 +110,23 @@ export const remoteTasks = (): RemoteTask[] =>
   }));
 
 const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc("my_orgs"));
+
+/** The account's teams, every one, and which this computer shares with (sharing.ts): what's made in the others stays here. */
+function sortedInto(s: Session, sorted: Sorted): void {
+  s.teams = sorted.teams;
+  s.shared = sorted.shared;
+  s.ask = sorted.ask;
+}
+
+const sortedTeams = async (client: Cloud, account: string): Promise<Sorted> => sortTeams(client, account, await readTeams(client));
+
+/** Read and sorted again (a team made, shared with or put off). */
+async function resort(s: Session): Promise<void> {
+  const sorted = await sortedTeams(s.client, s.me.id);
+  if (session !== s) return;
+  sortedInto(s, sorted);
+  changed();
+}
 const restart = (): Promise<void> => teamsWork(startAgain);
 
 let retryOpening: ReturnType<typeof setTimeout> | undefined;
@@ -143,7 +137,7 @@ function forgetBoard() {
   projectByRepo.clear();
   wanted = null;
   keepTeamProjects([]);
-  rmSync(keptFile(), { force: true });
+  rmSync(keptPath(), { force: true });
 }
 
 /** Stop using the old account synchronously. A switch or login already queued may be
@@ -222,7 +216,8 @@ async function openSession(previous: string | undefined, version: number): Promi
   if (!client || !account) return null;
   if (previous && account.id !== previous) forgetBoard();
   const profile = ok(await client.from("profiles").select("display_name").eq("id", account.id).maybeSingle());
-  const teams = await readTeams(client);
+  const sorted = await sortedTeams(client, account.id);
+  const { teams } = sorted;
   // The team picked last (org.json before teams were called teams).
   const pickedIn = (file: string) => readJson<{ current?: string }>(file).catch(() => null);
   const picked = ((await pickedIn(savedTeam())) ?? (await pickedIn(path.join(store.dir, "org.json"))))?.current;
@@ -233,6 +228,7 @@ async function openSession(previous: string | undefined, version: number): Promi
     current: (teams.find((o) => o.id === picked) ?? teams.find((o) => o.role === "owner") ?? teams.at(0))?.id ?? null,
     device: await deviceOf(client),
   };
+  sortedInto(s, sorted);
   await follow(s, s.current, version);
   return s;
 }
@@ -272,6 +268,9 @@ async function remap(team: string | null): Promise<void> {
 /** Projects here changed (added, set up, renamed or deleted). */
 export const projectsChanged = (): Promise<void> => remap(session?.current ?? kept?.current ?? null);
 
+/** Skills made on this Mac for projects on the team's list now: up to it (skills.ts), each time its list may have changed. */
+const skillsUp = (s: Session) => void moveSkillsUp(s).catch((err: unknown) => console.error("couldn't move skills to the team:", why(err)));
+
 /** The team's list changed in the cloud (a teammate's added to it, say), or may have (the window's back): read again. */
 async function relist(s: Session): Promise<void> {
   const before = JSON.stringify(teamProjects());
@@ -279,6 +278,7 @@ async function relist(s: Session): Promise<void> {
   if (session !== s) return keepTeamProjects([]);
   await remap(s.current);
   if (JSON.stringify(teamProjects()) !== before) changed();
+  skillsUp(s);
 }
 
 /** Read before replacing the active board. A failed switch leaves both the previous team
@@ -309,6 +309,7 @@ async function follow(s: Session, team: string | null, version = accountVersion)
     .subscribe((status) => {
       if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) relisted();
     });
+  skillsUp(s);
 }
 
 /**
@@ -350,56 +351,6 @@ async function remoteTask(id: string, scope?: { teamId: string; userId: string }
   return board === current && current.others.has(id) && session === s ? chats : [];
 }
 
-/** The project's in the team picked, made there if need be (`make`); else, not made by looking (a project the team hasn't got has nothing shared and no bots), null. */
-async function cloudProjectOf(projectId: string, make: boolean): Promise<{ s: Session; team: string; id: string } | null> {
-  const s = session;
-  const found = (await gitHubProjects()).find(({ project }) => project.id === projectId);
-  if (!s?.current || !found) return null;
-  const team = s.current;
-  const id = make ? await projectRow(s, team, found.repo, found.project.name) : await existingProjectRow(s, team, found.repo);
-  return id ? { s, team, id } : null;
-}
-
-async function botsOf(projectId: string): Promise<PrBot[]> {
-  const project = await cloudProjectOf(projectId, false);
-  if (!project) return [];
-  const rows = ok(await project.s.client.from("pr_bots").select("id, name, color, system_prompt, enabled").eq("project_id", project.id).order("created_at"));
-  return rows.map((r) => ({ id: r.id, name: r.name, color: r.color, systemPrompt: r.system_prompt, enabled: r.enabled }));
-}
-
-/** A PR reviewer's bot in the team's cloud: none's made while that's off (repoReviewers.ts makes each one that runs here). */
-export async function newBot(projectId: string, name: string, instructions: string): Promise<string> {
-  const taken = new Set((await botsOf(projectId)).map((b) => b.color));
-  const color = BOT_COLORS.find((c) => !taken.has(c)) ?? BOT_COLORS[0];
-  if (!session?.current) throw new Error("Can’t reach Void’s servers right now, so the bot can’t be saved.");
-  const project = await cloudProjectOf(projectId, true);
-  if (!project) throw new Error("Review bots review pull requests on GitHub, and this project’s folder has no GitHub remote.");
-  const bot = { name: name.trim().slice(0, 60) || `${color} bot`, color, system_prompt: instructions.trim() || "Review the pull request.", enabled: true };
-  const saved = await project.s.client.from("pr_bots").insert({ ...bot, project_id: project.id, org_id: project.team }).select("id").single();
-  if (saved.error?.code === "23505") throw new Error(`Another of this project’s bots is ${color}: pick another color.`);
-  botsChanged();
-  return ok(saved).id;
-}
-
-/** What a bot checks, changed on its page (A bot). */
-export async function setBotInstructions(botId: string, instructions: string): Promise<void> {
-  ok(await need().client.from("pr_bots").update({ system_prompt: instructions.trim() || "Review the pull request." }).eq("id", botId));
-  botsChanged();
-}
-
-export async function deleteBot(botId: string): Promise<void> {
-  ok(await need().client.from("pr_bots").delete().eq("id", botId));
-  botsChanged();
-}
-
-/** The windows read the bots again, once for a burst of changes. */
-function botsChanged(): void {
-  botsTimer ??= setTimeout(() => {
-    botsTimer = null;
-    emit("cloud:bots-changed");
-  }, 500);
-}
-
 async function pick(s: Session, team: string): Promise<void> {
   if (s !== session || team === s.current) return;
   if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
@@ -407,19 +358,35 @@ async function pick(s: Session, team: string): Promise<void> {
   changed();
 }
 
+/** Left or deleted: asked about again if it's joined again. */
+async function gone(s: Session, team: string): Promise<void> {
+  await forgetTeam(s.me.id, team);
+  await restart();
+}
+
+/** Shared with now (the question's Share): the team shown's projects on its list, and its skills up, at once (sessions go up as they're sent). */
+async function sharedNow(s: Session, team: string): Promise<void> {
+  await resort(s);
+  if (session !== s || s.current !== team) return;
+  await listProjects(s, accountVersion);
+  skillsUp(s);
+}
+
 /** Refresh each team's projects for Settings. Only window focus also refreshes the board and sync limits. */
 const refreshTeams = (source: "focus" | "settings") => teamsWork(async () => {
   const s = session;
   if (!s) return source === "focus" ? startAgain() : undefined;
   if (source === "focus") refreshSyncPlans(s);
-  const read = await readTeams(s.client).catch(() => null);
+  const read = await sortedTeams(s.client, s.me.id).catch(() => null);
   if (!read || session !== s) return;
-  const joined = read.find((t) => !s.teams.some((o) => o.id === t.id));
-  const same = JSON.stringify(read) === JSON.stringify(s.teams);
-  s.teams = read;
+  // A team joined elsewhere that's shared with already (a session of the account's on it): shown, as it was. One that isn't is
+  // asked about first (CloudState's ask), and shown once it's shared with.
+  const joined = read.teams.find((t) => !s.teams.some((o) => o.id === t.id) && read.shared.includes(t.id));
+  const same = JSON.stringify([read.teams, read.shared, read.ask]) === JSON.stringify([s.teams, s.shared, s.ask]);
+  sortedInto(s, read);
   // Still show a newly joined team in Settings if loading its board fails.
-  if (joined) return follow(s, joined.id).finally(() => { if (session === s) changed(); });
-  if (!read.some((o) => o.id === s.current)) {
+  if (joined) return pick(s, joined.id).finally(() => { if (session === s) changed(); });
+  if (s.current && !read.teams.some((o) => o.id === s.current)) {
     forgetBoard();
     return startAgain();
   }
@@ -429,44 +396,67 @@ const refreshTeams = (source: "focus" | "settings") => teamsWork(async () => {
 });
 
 export function registerCloud(deps: Deps) {
-  kept = readKept();
+  kept = readKept(keptPath());
   board.names = new Map(kept?.names);
   projectByRepo = new Map(kept?.projects);
   keepTeamProjects(kept?.teamProjects ?? []);
   for (const row of kept?.others ?? []) if (row.org_id === kept?.current) board.others.set(row.id, row);
   onAccountChange(accountChanged);
   void restart();
-  setInterval(() => void sendShared(session, deps), EVERY);
+  setInterval(() => {
+    void sendShared(session, deps);
+    void rememberHere(deps.replying).catch((err: unknown) => console.error("couldn't remember a session here:", why(err)));
+  }, EVERY);
   app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
     ...registerInbox(need),
     refreshTeams: () => refreshTeams("settings"),
     switchTeam: (team) => teamsWork(() => pick(need(), team)),
+    // Theirs alone, so nothing's shared with it till they invite someone (sharing.ts).
     createTeam: async (name) => {
       const s = need();
       const team = ok(await s.client.rpc("create_team", { name }));
       await teamsWork(async () => {
         if (s !== session) return;
-        s.teams = await readTeams(s.client);
+        await resort(s);
         await pick(s, team);
       });
       return team;
     },
-    inviteLink: async (team) => JOIN + ok(await need().client.rpc("invite_link", { org: team })),
-    resetInvite: async (team) => JOIN + ok(await need().client.rpc("reset_invite", { org: team })),
+    // Share in the question asked as they invite someone to a team, or about one they've joined (ShareTeamDialog.tsx).
+    shareTeam: async (team) => {
+      const s = need();
+      if (!s.teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
+      await shareWith(s.me.id, team);
+      await teamsWork(async () => {
+        if (s === session) await sharedNow(s, team);
+      });
+    },
+    laterTeam: async (team) => {
+      const s = need();
+      await putOff(s.me.id, team);
+      await teamsWork(async () => {
+        if (s === session) await resort(s);
+      });
+      changed();
+    },
+    ...inviteHandlers(need),
     teamMembers: async (team) =>
       ok(await need().client.rpc("org_members_of", { org: team })).map((r) => ({ userId: r.user_id, name: r.display_name || "Someone", githubLogin: r.github_login, role: r.role })),
     removeMember: async (team, person) => {
       ok(await need().client.rpc("remove_member", { org: team, person }));
     },
     leaveTeam: async (team) => {
-      ok(await need().client.rpc("leave_org", { org: team }));
-      await restart();
+      const s = need();
+      ok(await s.client.rpc("leave_org", { org: team }));
+      await gone(s, team);
     },
-    // By one of its owners, while the account has another team: gone for everyone, with all of it (delete_org).
+    // By one of its owners, while the account has another team (its sign-up one, shown or not): gone for everyone, with all of
+    // it (delete_org).
     deleteTeam: async (team) => {
-      ok(await need().client.rpc("delete_org", { org: team }));
-      await restart();
+      const s = need();
+      ok(await s.client.rpc("delete_org", { org: team }));
+      await gone(s, team);
     },
     renameTeam: async (team, name) => {
       const s = need();

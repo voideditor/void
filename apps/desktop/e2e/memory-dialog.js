@@ -36,7 +36,9 @@ function bridge() {
       return () => events[event].delete(listener);
     },
     invoke: async (method, [scope, ...args]) => {
-      if (/Memor(y|ies)/.test(method) && scope !== null && (!state.projects[0].repo || !state.projects[0].teamScope || scope.teamId !== state.cloud.currentTeam || scope.userId !== state.cloud.me?.id || scope.projectId !== projects[0].id)) {
+      // A project on no team's list, here: its memories this computer's (main/sharing.ts), by its id alone.
+      const local = scope?.teamId === null && scope.userId === null && scope.projectId === projects[0].id && !state.projects[0].teamScope && !state.projects[0].remote;
+      if (/Memor(y|ies)/.test(method) && scope !== null && !local && (!state.projects[0].repo || !state.projects[0].teamScope || scope.teamId !== state.cloud.currentTeam || scope.userId !== state.cloud.me?.id || scope.projectId !== projects[0].id)) {
         window.memories.invalidRequests.push(method);
         throw Error("Wrong memory scope");
       }
@@ -265,17 +267,22 @@ async function check(page) {
   await picker.getByText("main", { exact: true }).waitFor();
   assert.deepEqual(await page.evaluate(() => window.memories.mergeTarget), ["project", null]);
   console.log("ok a local checkout can change and reset its merge branch in General");
-  await checkUnavailableMemories();
-  await configure({ project: { remote: false, teamScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
+  // On no team's list (main/sharing.ts): its memories this computer's, there to change and open.
   await automatic.and(projectSettings.locator("button:enabled")).waitFor();
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.memories.opened.at(-1)), { projectId: "project", teamId: null, userId: null });
+  console.log("ok a local repository on no team's list keeps its memories on this computer");
+  await configure({ project: { remote: false, teamScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
+  await automatic.and(projectSettings.locator("button:enabled")).waitFor();
+  await view.click();
+  await page.waitForFunction(() => window.memories.opened.length === 3);
   assert.equal(await page.evaluate(() => window.memories.opened.at(-1).projectId), "project");
   console.log("ok a local repository gains memory access when listed on the team, keeping its local project ID");
   await configure({ project: { repo: null, remote: false, teamScope: null } });
-  await checkUnavailableMemories();
+  await automatic.and(projectSettings.locator("button:enabled")).waitFor();
   assert.deepEqual(await page.evaluate(() => window.memories.invalidRequests), []);
-  console.log("ok memories remain visible but disabled when signed out or when the project has no repository");
+  console.log("ok memories stay visible but unavailable for a team's project out of reach; one with no repository keeps them on this computer");
   await projectSettings.locator(".page-back").click();
   await closeSettingsAfterProject(page);
   assert.equal(await page.locator(".kanban .board-title").innerText(), "Orbit");

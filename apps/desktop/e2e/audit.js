@@ -218,11 +218,12 @@ const byId = (id) => saved().find((t) => t.id === id);
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
       rowIcons.length > 0 &&
       rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
-      // A dot alone in In progress; over its icon in Todo or Backlog; never in Repeats, Done or Canceled (the user's calls,
-      // Dec 18-19: "dont show the status indicator dot if its anything but inprogress", then "todo/backlog should show the dot
-      // overlayed on the status symbol keep that").
-      dots.every(([state, color, group, overIcon]) => (group === "in_progress" ? !overIcon : (group === "todo" || group === "backlog") && overIcon) && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, In progress, Todo, Backlog, Done, Canceled (Bots and Repeats over all the sessions' groups, Done and Canceled at the very bottom: the user's calls, Dec 19); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, never one in Repeats, Done or Canceled",
+      // A dot alone in In progress; over its icon in Todo or Backlog, and in Repeats while it's for you (asking or new); never
+      // in Done or Canceled (the user's calls, Dec 18-20: "dont show the status indicator dot if its anything but inprogress",
+      // "todo/backlog should show the dot overlayed on the status symbol keep that", then "repeats should be able to have a
+      // status (read/unread, orange)").
+      dots.every(([state, color, group, overIcon]) => (group === "in_progress" ? !overIcon : (group === "todo" || group === "backlog" || (group === "recurring" && state !== "running")) && overIcon) && COLOR[state]?.includes(color)),
+    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, In progress, Todo, Backlog, Done, Canceled (Bots and Repeats over all the sessions' groups, Done and Canceled at the very bottom: the user's calls, Dec 19); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, a Repeats one's only while it's for you, never one in Done or Canceled",
     { statuses, rowIcons, dots },
   );
   // Its status button's icon (a Done row's, over its check): never shown over an icon already there, its row pointed at or
@@ -619,9 +620,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(
     same(repo, ["Name", "Folder", "Merge into", "Automatic memories", "Memory model", "Memories", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
-      (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
+      (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show the merge branch after Folder and centered picker chevrons without a team",
+    "16. Project settings show the merge branch after Folder, Memories (this computer's) and centered picker chevrons without a team",
     { repo, skills, chevrons },
   );
   await projectSettings.locator(".page-back").click();

@@ -269,10 +269,11 @@ async function shownFolders(): Promise<string[]> {
 export const projectHandlers = {
   getState: loadState,
   teamProjects: async (team) => {
-    const { me, teams } = cloudState();
+    const { me, teams, shared } = cloudState();
     if (!me || !teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
     const [all, layout] = await Promise.all([store.projects(), store.layout()]);
-    const listed = await listedIn(team, all.filter((p) => !p.removedAt), me.id);
+    // Its scope only once this computer shares with the team (sharing.ts), as the sidebar's (state.ts).
+    const listed = await listedIn(team, all.filter((p) => !p.removedAt), shared?.includes(team) ? me.id : undefined);
     const links = await Promise.all(listed.map(async ({ project, name, remote, teamScope }) => {
       if (project.id === NO_PROJECT) return { id: project.id, name, repo: null };
       return { id: project.id, name, repo: remote ?? await projectRepo(project), ...(teamScope && { teamScope }) };

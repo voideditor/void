@@ -210,7 +210,8 @@ fs.writeFileSync(
   }));
   check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
   // Its memories always the team's (Memories' folder, synced across it); every other row this computer's alone.
-  check(labels.every((l) => l.scope === (l.text === "Memories" ? "Syncs across the team" : "Only you")), "An unshared project's name, folder, merge target and environment variables are all local", labels);
+  // Its memories too (main/sharing.ts): a project on no team's list keeps them on this computer.
+  check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, merge target, environment variables and memories are all local", labels);
   check(labels.every((l) => l.gap !== null && l.gap === labels[0].gap) && labels[0].gap > 0 && labels[0].gap <= 8, "Long paths and variable names keep each scope icon just after its name, the same gap on each", labels);
   await shot("light-settings");
   await page.evaluate(() => window.api.setTheme("dark"));

@@ -141,8 +141,9 @@ export function loadState(): Promise<AppState> {
     const inShown = <T extends { projectId: string }>(items: T[]) => items.filter((item) => shown.has(item.projectId));
     const before = JSON.stringify([layout.projects, layout.worktrees]);
     // The team shown's (main/teamProjects.ts); signed out, every project here.
-    const { currentTeam: team, me } = cloudState();
-    const listed = team ? await listedIn(team, stored, me?.id) : stored.map((project): Listed => ({ project, name: project.name, remote: null }));
+    const { currentTeam: team, me, shared } = cloudState();
+    // A team's scope (its memories, skills and keys) only once this computer shares with it (sharing.ts); till then, this computer's.
+    const listed = team ? await listedIn(team, stored, shared?.includes(team) ? me?.id : undefined) : stored.map((project): Listed => ({ project, name: project.name, remote: null }));
     // New projects go under the others, in the order they were added; other teams' keep their places, for when they're shown.
     // Each project here has its place from the first, in the order added, whichever team's shown then (none yet, signed in
     // or not): a team shown later finds its own where they were added, not under the first team's.

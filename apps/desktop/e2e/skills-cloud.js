@@ -51,7 +51,7 @@ test("team project skills: the cloud's, every member's to change, synced to a fo
   keepTeamProjects(projects.map((p) => ({ ...p, removed_at: null })));
   const token = "test." + Buffer.from(JSON.stringify({ sub: "me" })).toString("base64url") + ".test";
   const client = createClient(fake.url, "test", { accessToken: async () => token });
-  session = { client, device: "desktop", current: "one", me: { id: "me", name: "Lee" }, teams: [{ id: "one" }, { id: "two" }] };
+  session = { client, device: "desktop", current: "one", me: { id: "me", name: "Lee" }, teams: [{ id: "one" }, { id: "two" }], shared: ["one", "two"] };
   const scope = { teamId: "one", userId: "me", projectId: "checkout" };
 
   // Read: the team project's, by name, who changed each last.

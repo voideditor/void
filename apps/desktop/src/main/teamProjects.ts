@@ -99,11 +99,13 @@ export async function placeProjects(s: Session): Promise<void> {
     return all;
   });
   let added = false;
+  // On the lists of the teams this computer shares with alone (sharing.ts): another team's is told nothing of them.
+  const shared = new Set(s.shared);
   for (const p of projects) {
     const repo = !p.removedAt && p.path ? await repoOf(p.path) : null;
     if (!repo) continue;
     for (const t of p.teams ?? []) {
-      if (!ours.has(t) || rows.some((r) => r.org_id === t && r.repo === repo)) continue;
+      if (!ours.has(t) || !shared.has(t) || rows.some((r) => r.org_id === t && r.repo === repo)) continue;
       await projectRow(s, t, repo, p.name);
       added = true;
     }
@@ -159,7 +161,8 @@ export async function joinTeam(s: Session | null, team: string | null, projectId
     return p;
   });
   const repo = project?.path ? await repoOf(project.path) : null;
-  if (!s || !project || !repo) return;
+  // On its list only once this computer shares with it (sharing.ts); till then, it's in the team here alone.
+  if (!s || !project || !repo || !s.shared?.includes(team)) return;
   const id = await projectRow(s, team, repo, project.name);
   const removed = rows.find((r) => r.id === id && !onList(r));
   if (removed) {

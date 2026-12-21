@@ -6,26 +6,33 @@ import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
 import { asAgentChat, asAgentInfo } from "./agent/plainChatHistory";
 import { runningSubagents } from "./backgroundChats";
-import { exec } from "./children";
 import { rateDelay, sharingBatches, SharingLimits } from "./cloudLimits";
 import { sharedParts, trimmed } from "./sharedTranscript";
 import { store } from "./data";
+import { gitHubProjects } from "./gitHubRepos";
 import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
-import type { Layout, StoredProject } from "./store";
+import type { Layout } from "./store";
 import type { TeamProject } from "./teamProjects";
+
+export { gitHubProjects, projectRepo, repoOf } from "./gitHubRepos";
 
 // This computer's shared tasks, sent to their teams as they change (cloud.ts follows the team's): each task, its chats and their
 // messages, only what's changed since it was last sent.
 
-/** Signed in to an account that has teams; `device` is this computer's row in `devices`, which its tasks name. */
+/**
+ * Signed in to an account and its teams; `device` is this computer's row in `devices`, which its tasks name. `shared`: the
+ * teams this computer shares with (sharing.ts), the only ones anything of its goes up to; `ask`, one to ask about.
+ */
 export interface Session {
   client: Cloud;
   me: { id: string; name: string };
   teams: Team[];
   current: string | null;
   device: string | null;
+  shared?: string[];
+  ask?: Team | null;
 }
 
 /** What sharing needs of the app's replies and worktrees (main.ts gives it, as the app starts). */
@@ -60,7 +67,6 @@ const goingSince = new Map<string, { id: string; at: number }>();
 /** Each chat's version (Store.versionOf) whose messages were all sent: not read from its file again till it changes. */
 const sentVersions = new Map<string, number>();
 const projectRows = new Map<string, { id: Promise<string>; cutoff?: number }>();
-const repos = new Map<string, Promise<string | null>>();
 const statuses = new Map<string, { at: number; status: Promise<Record<string, WorktreeStatus>> }>();
 /** What's gone wrong sharing, as it was last said: a round's (""), or a task's (its id). */
 const wrong = new Map<string, unknown>();
@@ -73,33 +79,6 @@ export const why = (err: unknown) => (err instanceof Error ? err.message : err);
 const iso = (ms: number) => new Date(ms).toISOString();
 const branch = (chat: ThreadHead) => chat.worktreeLabel || null;
 export const isSent = (taskId: string) => sentTasks.has(taskId);
-
-/** As the cloud names it: github.com/owner/name, lowercase. */
-export function repoOf(folder: string, refresh = false): Promise<string | null> {
-  if (refresh) repos.delete(folder);
-  const found =
-    repos.get(folder) ??
-    exec("git", ["remote", "get-url", "origin"], { cwd: folder }).then(({ stdout }) => {
-      const match = /github\.com[/:]([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(stdout.trim());
-      return match ? `github.com/${match[1]}/${match[2]}`.toLowerCase() : null;
-    }, () => null);
-  repos.set(folder, found);
-  return found;
-}
-
-/** Disconnecting a local checkout must not take the project's shared tasks off the team. */
-export const projectRepo = (project: StoredProject): Promise<string | null> =>
-  project.path ? repoOf(project.path) : Promise.resolve(project.detachedRepo ?? null);
-
-/** The projects here with a repository on GitHub. */
-export async function gitHubProjects() {
-  const found = [];
-  for (const project of await store.projects()) {
-    const repo = project.removedAt ? null : await projectRepo(project);
-    if (repo) found.push({ project, repo });
-  }
-  return found;
-}
 
 /** Sent again from scratch: all of it (another account's, perhaps, to what it can see), or which tasks are up (another team's). */
 export function forgetSent(all: boolean): void {
@@ -114,13 +93,17 @@ export function hostedHere(s: Session, thread: ThreadHead): boolean {
   return (!thread.creator || thread.creator.id === s.me.id) && (!thread.deviceId || thread.deviceId === installId());
 }
 
-/** A worktree and its branches can be archived without marking any chat archived. */
-export function availableWorktree(chat: ThreadHead, { archivedWorktrees, branches }: Layout): boolean {
+/** A worktree and its branches can be archived without marking any chat archived: its worktree's, or (a branch's) its task's. */
+function inArchivedWorktree({ worktreePath: path }: ThreadHead, { archivedWorktrees, branches }: Layout): boolean {
+  const task = path ? branches[path] : undefined;
+  return !!path && (archivedWorktrees.includes(path) || (task !== undefined && archivedWorktrees.includes(task)));
+}
+
+export function availableWorktree(chat: ThreadHead, layout: Layout): boolean {
   const path = chat.worktreePath;
   if (!path) return true;
-  const task = branches[path];
-  const open = (dir: string) => !archivedWorktrees.includes(dir) && existsSync(dir);
-  return open(path) && (!task || open(task));
+  const task = layout.branches[path];
+  return !inArchivedWorktree(chat, layout) && existsSync(path) && (!task || existsSync(task));
 }
 
 /** Don't publish a deleted project's tasks into its replacement or wake them with a chat message. */
@@ -135,7 +118,9 @@ export async function sharedTasks(threads: ThreadInfo[]) {
   const { branches } = layout;
   return projects.flatMap(({ project, repo }) => {
     // A side chat is no task's, nor any of its chats (docs/design.md, A side chat); nor is a PR review's, or a reviewer agent's from before.
-    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !isAside(t) && !isHiddenChat(t));
+    // Nor an archived task's, its worktree archived: archived tasks stay off the team (docs/design.md, Team limits), so it's
+    // taken down as it's archived, and sent again as it's restored (the user's call, Dec 21, on one stuck on another copy's board).
+    const open = threads.filter((t) => t.projectId === project.id && !t.archivedAt && !inArchivedWorktree(t, layout) && !isAside(t) && !isHiddenChat(t));
     const first = (worktree: string) => open.filter((t) => t.worktreePath === worktree).sort((a, b) => a.createdAt - b.createdAt).at(0);
     // A task's first chat: alone without a worktree (Unassigned), else the oldest in a worktree that isn't a branch; its
     // agents, its branches' first chats.
@@ -242,7 +227,7 @@ declare global {
 
 /** Each task on its own, so one that can't be sent (its team left, say) holds up none of the others; one round at a time. */
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
-  if (sending || !s?.current || limits.paused(s.me.id, "")) return;
+  if (sending || !s?.current || !s.shared?.length || limits.paused(s.me.id, "")) return;
   const round = new AbortController();
   sending = round;
   try {
@@ -278,14 +263,16 @@ async function upload(s: Session, deps: Deps): Promise<void> {
   const threads = await store.threads();
   const tasks = (await sharedTasks(threads)).filter((task) => afterProjectCutoff(task, active));
   checkSession();
-  const sharing = new Set(tasks.filter(({ root }) => s.teams.some((o) => o.id === (root.teamId ?? active))).map(({ root }) => root.id));
+  // Only to the teams this computer shares with (sharing.ts): another team's sessions stay here.
+  const shared = new Set(s.shared);
+  const sharing = new Set(tasks.filter(({ root }) => shared.has(root.teamId ?? active ?? "")).map(({ root }) => root.id));
   // What's up is the server's to say (one may have stopped being shared while the app was closed): asked as the account
   // or team changes, then only when one here stops being shared.
   const ask = !lastSharing || [...lastSharing].some((id) => !sharing.has(id));
   lastSharing = !ask || (await takeDown(s, sharing)) ? sharing : null;
   // Paused tasks must stay in sharing above. Otherwise takeDown would delete their shared history.
   const pending = threads.filter((t) => t.pendingTeamSends?.length && hostedHere(s, t));
-  for (const { id } of s.teams) {
+  for (const id of shared) {
     checkSession();
     const own = tasks.filter(({ root }) => (root.teamId ?? active) === id && hostedHere(s, root))
       .map((task) => ({ ...task, agents: task.agents.filter((agent) => hostedHere(s, agent) && (!agent.teamId || agent.teamId === id)) }));
@@ -374,12 +361,12 @@ function forgetTask(id: string) {
   sentChats.delete(id);
 }
 
-/** Whether all went. */
-async function takeDown({ client, me, device }: Session, sharing: Set<string>): Promise<boolean> {
+/** Whether all went. Only on the teams this computer shares with (sharing.ts): another team's tasks are left as they are. */
+async function takeDown({ client, me, device, shared = [] }: Session, sharing: Set<string>): Promise<boolean> {
   const up: { id: string }[] = [];
   for (let from = 0; ; from += PAGE) {
     checkSession();
-    const own = client.from("tasks").select("id").eq("creator_id", me.id);
+    const own = client.from("tasks").select("id").eq("creator_id", me.id).in("org_id", shared);
     const mine = device ? own.or(`device_id.eq.${device},device_id.is.null`) : own.is("device_id", null);
     const page = ok(await mine.order("id").range(from, from + PAGE - 1));
     up.push(...page);
@@ -436,8 +423,17 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   if (plan.seats) return;
   // Only after the shared chat itself made it to the cloud. Neither sharing nor the task waits for extraction.
   if (team === s.current) void rememberCompletedTask(root, task.status, s.me.id);
+  if (team === s.current) memoriesUp(s, team, task.project_id, root);
   // Last, so nothing else waits on it.
   await sendRank(s, root);
+}
+
+/** Its memories made on this Mac before its project was on the team's list: up with it now (memories.ts moveUp). */
+function memoriesUp(s: Session, team: string, id: string, root: ThreadHead): void {
+  const here = root.projectId;
+  if (!here) return;
+  void import("./memories.js").then(({ moveUp }) => moveUp(s, { team, id, here }, root.id))
+    .catch((err: unknown) => console.error("couldn't move a session's memories to its team:", why(err)));
 }
 
 async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, { deps, read, plan }: Upload) {

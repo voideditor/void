@@ -29,7 +29,6 @@ import { chatsIn } from "./target";
 import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
-import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
@@ -216,9 +215,8 @@ function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: Menu
  * its chats as if never shown); while it's unread, Mark as read. None on one with nothing finished yet.
  */
 export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
-  // None on a Repeats one: its row never shows it (its icon alone, no dot: the user's call, Dec 20: "you shouldnt be able to
-  // mark a repeats as read/unread right in menu since it doesnt show it").
-  if (row.repeats) return [];
+  // A Repeats one's too, now its row shows it (RowState: the dot over its icon; the user's call, Dec 20: "repeats should be
+  // able to have a status (read/unread, orange)").
   const chats = taskChats(state, row.chat);
   if (!chats.some((t) => t.finishedAt)) return [];
   if (row.unread) return [{ label: "Mark as read", key: "u", run: () => markRead(row.chat.id) }];
@@ -371,7 +369,6 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
             {/* Where the sessions' groups start, under Bots and Repeats: what says there are none. */}
             {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
-            {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}
             {groups.filter((g) => !ON_TOP.has(g.id)).map(groupView)}
             {suggestions}
           </div>

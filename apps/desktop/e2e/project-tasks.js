@@ -149,23 +149,16 @@ const launch = async () => {
     { first, turned },
   );
 
-  // ---- No project stays hidden without an unarchived session of my own. A project with none says No sessions in progress.
+  // ---- No project stays hidden without an unarchived session of my own. A project with none, opened out, shows nothing under
+  // it and says nothing (the user's call, Dec 20: "just dont say these things").
   check((await page.locator('.tree .row-main > .label:text-is("No project")').count()) === 0, "neither my archived session nor another account's session reveals No project");
   const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("empty")') });
   const toggle = empty.getByRole("button", { name: "Sessions", exact: true });
   const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
   await toggle.press("Enter");
-  const none = await empty.locator('.project-tasks-none:text-is("No sessions in progress")').evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return {
-      height: el.getBoundingClientRect().height, margin: getComputedStyle(el).margin,
-      group: el.closest(".group").getBoundingClientRect().height,
-      left: range.getBoundingClientRect().left, taskLeft: document.querySelector(".project-tasks .row .label").getBoundingClientRect().left,
-    };
-  });
-  check((await toggle.getAttribute("aria-expanded")) === "true" && none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
-    "an empty project, opened from the keyboard: No sessions in progress in exactly one sidebar row, no extra margins, where task titles start", { closed, ...none });
+  const none = await empty.evaluate((group) => ({ group: group.getBoundingClientRect().height, text: group.querySelector(".project-tasks")?.textContent ?? null }));
+  check((await toggle.getAttribute("aria-expanded")) === "true" && none.group === closed && none.text === "",
+    "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
   // A session keeps its title and status in place as the menu appears in a dedicated slot.
@@ -197,6 +190,26 @@ const launch = async () => {
     "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
     { atRest, pointed },
   );
+  // The session shown: its row's ⋯ in its status's place, the pointer away or not (the user's call, Dec 20: "if row is
+  // selected in sidebar it should show ... not the status").
+  const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
+  await shownRow.locator(".row-main").click();
+  await page.mouse.move(700, 400);
+  const endLook = () => shownRow.evaluate((row) => ({
+    selected: row.classList.contains("selected"),
+    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
+  }));
+  const shownEnd = await until(async () => {
+    const got = await endLook();
+    return got.selected && got.status === "hidden" && got.more === "visible" ? got : null;
+  }, 3000);
+  check(!!shownEnd, "the session shown: its row's ⋯ in its status's place, the pointer away", shownEnd ?? (await endLook()));
+  // Back to its board, no session shown, as the checks after this have it.
+  await page.locator(".tree .row-main", { hasText: "demo" }).click();
+  await page.locator(".kanban").waitFor();
+  await until(async () => ((await shownRow.getAttribute("class"))?.includes("selected") ? null : true), 3000);
+  await page.mouse.move(700, 400);
   await page.locator(".project-tasks .see-more").click();
   const second = await listed();
   check(same(second, active.slice(0, 20)) && (await seeMore()) === 1, "See more reveals the next ten tasks in order", second);
@@ -254,6 +267,25 @@ const launch = async () => {
     return got.side === null && got.board === null ? got : null;
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
+
+  // ---- A Repeats row too (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which
+  // showsup in middle as a dot if present overlayed over status symbol"): Mark as unread in its board menu, its blue dot over
+  // its Repeats icon; Mark as read takes it off.
+  const weekly = page.locator('.kanban .task-row[data-title="Weekly report"]');
+  const weeklyMenu = async () => {
+    await weekly.hover();
+    await weekly.locator('.row-buttons button[aria-label="More"]').click();
+    return page.locator(".menu .menu-item > .label").allTextContents();
+  };
+  const overIcon = () => weekly.evaluate((r) => r.querySelector('.task-state .state-icon[data-state="recurring"] > .activity-dot')?.dataset.activity ?? null);
+  const weeklyBefore = { menu: await weeklyMenu(), dot: await overIcon() };
+  await page.locator(".menu .menu-item", { hasText: "Mark as unread" }).click();
+  const weeklyNew = await until(async () => ((await overIcon()) === "new" ? "new" : null), 3000);
+  const weeklyAfter = await weeklyMenu();
+  await page.locator(".menu .menu-item", { hasText: "Mark as read" }).click();
+  const weeklyCleared = await until(async () => ((await overIcon()) === null ? "none" : null), 3000);
+  check(weeklyBefore.dot === null && weeklyBefore.menu.includes("Mark as unread") && weeklyNew === "new" && weeklyAfter.includes("Mark as read") && weeklyCleared === "none",
+    "a Repeats row: Mark as unread in its menu, its blue dot over its Repeats icon; Mark as read takes it off", { before: weeklyBefore, marked: weeklyNew, after: weeklyAfter, cleared: weeklyCleared });
 
   // ---- View on board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
   await sideRow("Started three").locator(".row-main").click();

@@ -230,13 +230,15 @@ export function familyTools(ctx: ToolContext, store: Store) {
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({
-      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task.",
+      description: "List this project's PR reviewers by name, with their instructions, when the user suggests running each (runs) and its latest verdict on this task. Use run_reviewers to ask them for a review.",
       inputSchema: z.object({}),
       execute: async () => ({ reviewers: await listed(lead) }),
     }),
     run_reviewers: tool({
       description:
-        "Ask this project's review bots to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer runs relevant tests and reports problems for you to fix. It checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead.",
+        "Ask this project's review bots to review the task now. They review a snapshot of uncommitted work if present, otherwise the task's commits, including its agents' branches. A reviewer runs relevant tests and reports problems for you to fix. It checks a given commit just once. You'll get their verdicts together in an [agent report] Reviewers finished message. With wait, get their verdicts in this call instead. " +
+        // When (ReviewerTiming): the user's suggestion on each bot's page, as list_reviewers gives it (runs).
+        "Run each bot when list_reviewers says it runs: before each pull request (after integrating your agents' work, before opening or merging a PR), or when the session's work is finished. Those are the user's suggestions: what the user says in the chat, or a project memory, goes over them. Fix failures and rerun those reviewers. Tell the user what you can't fix.",
       inputSchema: z.object({
         reviewers: z.array(z.string()).optional().describe("Only these PR reviewers, by name from list_reviewers. Defaults to all of them."),
         wait: z.boolean().optional().describe("Wait for the verdicts instead of getting a report later"),

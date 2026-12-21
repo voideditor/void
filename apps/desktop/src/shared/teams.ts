@@ -38,14 +38,20 @@ export interface CloudState {
   me: { id: string; name: string } | null;
   teams: Team[];
   currentTeam: string | null;
+  /**
+   * The teams this computer shares with (main/sharing.ts, docs/design.md, Sharing): what's made in any other (its sessions,
+   * memories and skills) stays on this computer till it's shared with, as someone's invited to it or it's been joined.
+   */
+  shared?: string[];
+  /** A team joined elsewhere (someone else in it) not shared with yet, to ask about now (not put off with Not now). */
+  ask?: Team | null;
 }
 
-/** A project as the user opened it. A team or account switch must never redirect a pending write. */
-export interface MemoryScope {
-  projectId: string;
-  teamId: string;
-  userId: string;
-}
+/**
+ * A project as the user opened it: its team's (on the team's list, signed in), or this Mac's alone (`teamId` and `userId`
+ * null: memories and skills kept here). A team or account switch must never redirect a pending write.
+ */
+export type MemoryScope = { projectId: string; teamId: string; userId: string } | { projectId: string; teamId: null; userId: null };
 
 /** Local preferences. Missing project fields inherit their global values. A null model follows the task. */
 export interface MemorySettings {

@@ -183,12 +183,12 @@ const own = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${OWN}.
     const output = called?.parts?.find((p) => p.type === "tool-read_skill")?.output;
     check(output?.name === "ui-review" && output.content === "Sam's way: every screen, both themes." && output.changedBy === "Sam Rivera", "read_skill: what the skill says, who changed it last", output);
 
-    // ---- signed out: the project's no team's, None, greyed
+    // ---- signed out: the project's no team's, its skills this computer's (main/sharing.ts): none yet, New skill there
     await app.close();
     ({ app, page } = await launch(false));
     const out = await skillsIn().catch(() => null);
-    const line = out && (await out.locator('.setting[aria-disabled="true"] .setting-value').textContent().catch(() => null));
-    check(line === "None" && (await out.getByRole("button", { name: "New skill" }).count()) === 0, "signed out: no skills to change, None, greyed", line);
+    const line = out && (await out.locator(".empty").textContent().catch(() => null));
+    check(line === "No skills" && (await out.getByRole("button", { name: "New skill" }).count()) === 1, "signed out: the project's own skills, on this computer: none yet, New skill", line);
     check(errors.length === 0, "no page errors", errors);
   } finally {
     await app.close();

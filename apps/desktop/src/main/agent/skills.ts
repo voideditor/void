@@ -1,8 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import { NO_PROJECT, type Thread } from "../../shared/types";
+import { NO_PROJECT, type MemoryScope, type Thread } from "../../shared/types";
 import { cloudSession } from "../cloud";
-import { cachedSkills, skillProject } from "../skills";
+import { sharesWith } from "../sharesWith";
+import { store } from "../data";
+import { skillsFor } from "../skills";
+import { rowOf } from "../teamProjects";
 import { tool, type PromptContext, type SkillsPrompt, type ToolContext } from "./context";
 
 /** How much of the system prompt their list may take. */
@@ -24,17 +27,26 @@ function indexOf(skills: { name: string; description: string }[]): string {
 }
 
 /**
- * Its team project's skills for a reply, every agent's (docs/design.md, Skills): their list, while signed in to the
- * project's team; none out of one, or with none.
+ * Whose a session's project's skills are: its team's (a session of the team shown, in a project on its list), or this Mac's
+ * (a session of no team, or in a project not on the list); another team's session, none.
  */
-export async function skillsPrompt(thread: Thread): Promise<SkillsPrompt | null> {
+async function scopeOf(thread: Thread): Promise<MemoryScope | null> {
+  const projectId = thread.projectId;
+  if (!projectId || projectId === NO_PROJECT) return null;
   const session = cloudSession();
-  if (!session?.current || !thread.projectId || thread.projectId === NO_PROJECT) return null;
-  const teamId = thread.teamId ?? session.current;
-  if (teamId !== session.current) return null;
-  const scope = { teamId, userId: session.me.id, projectId: thread.projectId };
-  const read = skillProject(scope).then((project) => cachedSkills(project));
-  const skills = await Promise.race([read, delay(INDEX_MS, null, { ref: false })]).catch(() => null);
+  if (thread.teamId) {
+    if (!session || thread.teamId !== session.current) return null;
+    if (sharesWith(session, thread.teamId) && (await rowOf(thread.teamId, projectId)).row) return { teamId: thread.teamId, userId: session.me.id, projectId };
+  }
+  const here = (await store.projects()).some((p) => p.id === projectId && !p.removedAt);
+  return here ? { teamId: null, userId: null, projectId } : null;
+}
+
+/** Its project's skills for a reply, every agent's (docs/design.md, Skills): their list; none with none. */
+export async function skillsPrompt(thread: Thread): Promise<SkillsPrompt | null> {
+  const scope = await scopeOf(thread);
+  if (!scope) return null;
+  const skills = await Promise.race([skillsFor(scope), delay(INDEX_MS, null, { ref: false })]).catch(() => null);
   return skills?.length ? { scope, index: indexOf(skills) } : null;
 }
 
@@ -42,7 +54,7 @@ export function skillLines(ctx: PromptContext): string[] {
   const skills = ctx.skills;
   if (!skills?.index) return [];
   return [
-    "The project's skills, its team's (Project settings › Skills), each how to do something in it: when what you're doing matches one, read it with read_skill and follow it.",
+    "The project's skills (Project settings › Skills), each how to do something in it: when what you're doing matches one, read it with read_skill and follow it.",
     `<project_skills>\n${skills.index}\n</project_skills>`,
   ];
 }
@@ -55,7 +67,7 @@ export function skillTools(ctx: ToolContext) {
       description: "Read one of the project's skills (listed in your instructions) by its name: what it says to do.",
       inputSchema: z.strictObject({ name: z.string().min(1).describe("The skill's name, as listed") }),
       execute: async ({ name }) => {
-        const skill = (await cachedSkills(await skillProject(skills.scope))).find((s) => s.name === name);
+        const skill = (await skillsFor(skills.scope)).find((s) => s.name === name);
         ctx.signal.throwIfAborted();
         if (!skill) throw new Error(`No skill named ${name} in this project.`);
         return { name: skill.name, description: skill.description, content: skill.content, changedBy: skill.updatedBy };

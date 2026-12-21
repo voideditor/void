@@ -53,6 +53,7 @@ function fixture(t) {
   replace("data", { store });
   replace("ipc", { emit: (name, data) => events.push([name, data.team.id, data.seats]) });
   replace("memoryExtraction", { rememberCompletedTask() {} });
+  replace("memories", { moveUp: async () => {} });
   replace("requests", { pendingRequests: () => [] });
   const { sendShared, forgetSent } = require("../dist/main/cloudSync");
   const { noteTeamSend, refreshSyncPlans } = require("../dist/main/teamSync");
@@ -101,6 +102,7 @@ function fixture(t) {
         select() { return this; },
         eq(key, value) { rows = rows.filter((row) => row[key] === value); return this; },
         or() { return this; }, // All fixtures belong to one device.
+        in(key, values) { rows = rows.filter((row) => values.includes(row[key])); return this; },
         order() { return this; },
         range(start, end) { return success(rows.slice(start, end + 1).map(({ id, seq }) => ({ id, seq }))); },
         maybeSingle() { return success(rows[0]); },
@@ -127,7 +129,8 @@ function fixture(t) {
       };
     },
   };
-  const session = { client, me, teams, device: "device", current: "one" };
+  // Shared with both (main/sharing.ts): what's made in each goes up.
+  const session = { client, me, teams, device: "device", current: "one", shared: teams.map(({ id }) => id) };
   const deps = { replying: () => [...live.keys()], liveReply: (id) => live.get(id), status: async () => ({}) };
   function task(id, teamId = "one") {
     const row = { id, teamId, projectId: "local", creator: me, deviceId: "install", title: id, createdAt: ++now,

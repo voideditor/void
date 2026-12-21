@@ -23,15 +23,16 @@ export interface PromptContext {
   skills?: SkillsPrompt | null;
 }
 
-/** A team project's skills for a reply: the project (read_skill reads them from its team's server) and their list. */
+/** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */
 export interface SkillsPrompt {
   scope: MemoryScope;
   index: string;
 }
 
+/** Its memories' index; whose they are, the team's (`teamId`, signed in to `accountId`) or this Mac's (both null). */
 export interface MemoryPrompt {
-  accountId: string;
-  teamId: string;
+  accountId: string | null;
+  teamId: string | null;
   index: string;
 }
 

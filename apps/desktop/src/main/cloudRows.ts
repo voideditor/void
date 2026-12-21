@@ -94,7 +94,10 @@ type ChatRoute = { expected_owner: string; expected_conversation: string; expect
 export type Database = {
   public: {
     Tables: {
-      profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean; teammate_messages: TeammateMessages; outgoing_agent_messages: TeammateMessages }>;
+      profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean; teammate_messages: TeammateMessages; outgoing_agent_messages: TeammateMessages; created_at: string }>;
+      // Each team (orgs, to the database): who made it and when, which tells the one made with an account at sign-up (sharing.ts);
+      // whether its invite link is locked (none before supabase/migrations' lock_invite_links).
+      orgs: Columns<{ id: string; name: string; created_by: string | null; created_at: string; invite_locked?: boolean }>;
       chat_inbox: Columns<InboxRow>;
       memories: Columns<MemoryRow>;
       memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
@@ -124,6 +127,7 @@ export type Database = {
       reserve_team_messages: Rpc<{ org: string; message_ids: string[] }, { accepted: number; seats: number }[]>;
       invite_link: Rpc<{ org: string }, string>;
       reset_invite: Rpc<{ org: string }, string>;
+      lock_invite: Rpc<{ org: string; locked: boolean }, boolean>;
       remove_member: Rpc<{ org: string; person: string }, undefined>;
       leave_org: Rpc<{ org: string }, undefined>;
       delete_org: Rpc<{ org: string }, undefined>;

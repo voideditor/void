@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, ReviewerTiming, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
@@ -85,12 +85,22 @@ export interface Api {
   createSideChat: (beside: string, id?: string) => Promise<{ state: AppState; threadId: string }>;
   refreshTeams: () => Promise<void>;
   switchTeam: (teamId: string) => Promise<void>;
-  /** Makes a team, its maker its owner, and shows it: its id. */
+  /** Makes a team, its maker its owner, and shows it: its id. Nothing's shared with it till someone's invited (asked first). */
   createTeam: (name: string) => Promise<string>;
+  /** Shared with from this Mac from now on (ShareTeamDialog asked first): its sessions, memories and skills upload. */
+  shareTeam: (teamId: string) => Promise<void>;
+  /** Not now, to sharing with a team joined elsewhere: not asked about again. */
+  laterTeam: (teamId: string) => Promise<void>;
   /** The team's invite link, made if there's none. */
   inviteLink: (teamId: string) => Promise<string>;
   /** A new invite link: the old one stops working. */
   resetInvite: (teamId: string) => Promise<string>;
+  /** What sharing with the team sends from this computer (its sessions, memories and skills), made into one folder: its path. */
+  sharedFiles: (teamId: string) => Promise<string>;
+  /** Whether the team's invite link is locked: then nobody new joins with it. */
+  inviteLocked: (teamId: string) => Promise<boolean>;
+  /** Locks or unlocks the team's invite link (its owners'): whether it's locked now. */
+  lockInvite: (teamId: string, locked: boolean) => Promise<boolean>;
   teamMembers: (teamId: string) => Promise<TeamMember[]>;
   billingTeams: () => Promise<BillingTeam[]>;
   openTeamBilling: (teamId: string, action: "checkout" | "portal" | "handoff") => Promise<void>;
@@ -151,6 +161,8 @@ export interface Api {
   setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
   /** The model its reviews reply with, and that model's effort and fast mode (none given, the model's own): its page's picker. */
   setRepoReviewerSettings: (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) => Promise<AppState>;
+  /** When a review bot's to run (its page's picker): the Main agent's suggestion (list_reviewers). */
+  setRepoReviewerTiming: (id: string, timing: ReviewerTiming) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */

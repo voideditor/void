@@ -343,8 +343,7 @@ svg {
 
 /* Its icon and name; or, in their place, the name typed (a new project's, or a project's new one). */
 .row-main,
-.row-edit,
-.project-tasks-none {
+.row-edit {
   display: flex;
   flex: 1;
   align-items: center;
@@ -431,7 +430,6 @@ svg {
 .side-tab-main > .label,
 .pill .pill-label,
 .review-bar .pill-label,
-.bot-instructions-note > .label,
 .bot-onboard > .button > .label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
@@ -489,11 +487,14 @@ svg {
   visibility: hidden;
 }
 
-/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at). */
+/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at); a sidebar session's ⋯ while it's
+   the one shown too, in its status's place (the user's call, Dec 20: "if row is selected in sidebar it should show ... not the
+   status"). */
 .row:hover .row-keys,
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
+.row.selected > .row-end > .row-buttons,
 :is(.task-row, .bot-row):hover .row-buttons,
 :is(.task-row, .bot-row)[data-state="open"] .row-buttons,
 :is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
@@ -537,14 +538,12 @@ svg {
   rotate: 90deg;
 }
 
-/* Reserve the leading icon slot even on quiet sessions, See more and the empty state. */
-.project-tasks-none::before,
+/* Reserve the leading icon slot even on quiet sessions and See more. */
 .see-more .row-main::before {
   content: "";
 }
 
 .row-mark,
-.project-tasks-none::before,
 .see-more .row-main::before {
   display: grid;
   flex: 0 0 14px;
@@ -569,6 +568,10 @@ svg {
 
 .row-end > .row-buttons {
   margin-right: 0;
+}
+
+.row:is(:hover, .selected, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+  visibility: hidden;
 }
 
 /* The hover buttons sit on the row's own background. Only project rows let them cover the name. */
@@ -606,13 +609,6 @@ svg {
 }
 
 .see-more .label {
-  color: var(--muted);
-}
-
-.project-tasks-none {
-  height: 34px;
-  margin: 0;
-  padding-left: 8px;
   color: var(--muted);
 }
 
@@ -866,31 +862,6 @@ svg {
 
 .kanban-tasks {
   margin-bottom: auto;
-}
-
-/*
- * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (12 under its title bar, 16 over the box), so its line is in the board's very middle.
- */
-.kanban-tasks:has(> .empty-state) {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  margin-bottom: 0;
-}
-
-/* Bots stay clickable through the empty state. */
-.kanban-tasks > .empty-state {
-  position: absolute;
-  inset: -12px 0 -16px;
-  pointer-events: none;
-}
-
-/* With suggestions on an otherwise empty board, center the hint in the space below them. */
-.kanban-tasks:has(> .new-chat-agents) > .empty-state {
-  position: static;
-  order: 1;
 }
 
 /* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all

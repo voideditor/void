@@ -1,5 +1,5 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, UserMinus } from "lucide-react";
+import { Lock, LockOpen, Plus, UserMinus } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { CloudState, Project, Team } from "../../shared/types";
 import { api } from "../api";
@@ -15,6 +15,8 @@ import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling
 import { InactiveKeys } from "./SavedKeys";
 import "./Settings.css";
 import { DiscardIcon } from "../stateIcons";
+import { askToShare } from "../ShareTeamDialog";
+import { Tip } from "../Tip";
 
 // Settings is only ever open signed in: no teams means Void's servers weren't reached (offline, or the checks' stand-in).
 const unavailable = <p className="setting empty">Teams aren’t available right now</p>;
@@ -49,8 +51,8 @@ function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & {
     <div className="team-projects" data-current={current || undefined}>
       {!current && listed.isError && <p className="setting empty">Couldn’t load team projects</p>}
       {links.length > 0 && (
-        <div className="team-project-list" role="group" aria-label="Team projects">
-          <div className="team-project-label">Team projects</div>
+        <div className="team-project-list" role="group" aria-label={teamId ? "Team projects" : "Projects"}>
+          <div className="team-project-label">{teamId ? "Team projects" : "Projects"}</div>
           <ProjectLinks projects={links} teamId={teamId} actions={actions} current={current} />
         </div>
       )}
@@ -63,7 +65,8 @@ function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & {
  * Settings › Team: every team the account's in, as the team switcher lists them, a little apart; each team's owners rename it
  * (Edit), make a new invite link, take others out and (but the account's only team) delete it, and the others can leave it.
  * Under each team's members, Add a member, which shows its invite link lit (`show`: as Settings shows what a link points at).
- * Last, Create a new team.
+ * A team this computer doesn't share with yet (main/sharing.ts) has no link to copy till it's asked first (Create link…, Add
+ * a member). Last, Create a new team.
  */
 export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectProps & { show: (el: HTMLElement) => void }) {
   const billing = useBilling(cloud);
@@ -88,7 +91,7 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
     <>
       {cloud.teams.map((team) => (
         <div key={team.id} className="team-settings" data-team={team.id}>
-          <TeamSettings billing={billing} team={team} me={cloud.me?.id} deletable={cloud.teams.length > 1} onAddMember={showInvite}>
+          <TeamSettings billing={billing} team={team} me={cloud.me?.id} shared={!!cloud.shared?.includes(team.id)} deletable={cloud.teams.length > 1} onAddMember={showInvite}>
             {links(team.id)}
           </TeamSettings>
         </div>
@@ -98,16 +101,59 @@ export function TeamsSettings({ cloud, projects, actions, show }: TeamProjectPro
   );
 }
 
+/**
+ * Inviting someone to a team this computer doesn't share with yet asks first (ShareTeamDialog.tsx: what Void stores, and
+ * how). Shared with then, Add a member shows its link lit once it's there, as it does at once for a team shared with.
+ */
+function useInviteFirst(team: Team, shared: boolean, link: string | undefined, onAddMember: ((button: HTMLElement) => void) | undefined) {
+  const confirm = useConfirm();
+  const lightLater = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!shared || !link || !lightLater.current) return;
+    onAddMember?.(lightLater.current);
+    lightLater.current = null;
+  }, [shared, link, onAddMember]);
+  const ask = (button: HTMLElement | null) => {
+    lightLater.current = button;
+    void askToShare(confirm, team, false)
+      .then((yes) => { if (!yes) lightLater.current = null; })
+      .catch((err: unknown) => showError("Couldn’t share with the team", err));
+  };
+  const addMember = (button: HTMLElement) => (shared ? onAddMember?.(button) : ask(button));
+  return { ask, addMember };
+}
+
+/** Out of a team, asked first: Delete team (its owners': gone for everyone) or Leave team. */
+function useTeamExits(team: Team) {
+  const client = useQueryClient();
+  const confirm = useConfirm();
+  const asked = (question: Confirmation, failed: string, action: () => Promise<unknown>) =>
+    void confirm(question).then((yes) => yes && action()).catch((err: unknown) => showError(failed, err));
+  const deleteTeam = () =>
+    asked({ title: `Delete ${team.name}?`, description: "This will delete everything in the team, and can't be undone. Are you sure?", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
+      await api.deleteTeam(team.id);
+      await client.invalidateQueries({ queryKey: stateKey });
+    });
+  const leave = () =>
+    asked({ title: `Leave ${team.name}?`, description: `You’ll lose access to ${team.name}. Are you sure you want to continue?`, action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
+      await api.leaveTeam(team.id);
+      await client.invalidateQueries({ queryKey: stateKey });
+    });
+  return { deleteTeam, leave };
+}
+
 /** Invite people…'s: the team picked in the sidebar's settings, as Settings › Team has them. */
 export function ShareSettings({ cloud, billing, showBilling }: { cloud: CloudState; billing: ReturnType<typeof useBilling>; showBilling: boolean }) {
   const team = cloud.teams.find((o) => o.id === cloud.currentTeam);
   if (!cloud.available || !team) return unavailable;
-  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} inviteOnly />;
+  return <TeamSettings billing={billing} showBilling={showBilling} key={team.id} team={team} me={cloud.me?.id} shared={!!cloud.shared?.includes(team.id)} inviteOnly />;
 }
 
 /** A team's members, and its invite link: read as the teams are known (TeamsSettings), so its rows are there as it opens. */
 export const teamMembersQuery = (teamId: string) => queryOptions({ queryKey: ["team-members", teamId], queryFn: () => api.teamMembers(teamId) });
 export const inviteLinkQuery = (teamId: string) => queryOptions({ queryKey: ["invite-link", teamId], queryFn: () => api.inviteLink(teamId), staleTime: Infinity });
+/** Whether it's locked: read again as Settings opens, so a lock from another computer or owner shows. */
+const inviteLockQuery = (teamId: string) => queryOptions({ queryKey: ["invite-lock", teamId], queryFn: () => api.inviteLocked(teamId), staleTime: 0 });
 
 /** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
 export function useTeamsRead(cloud: CloudState) {
@@ -119,6 +165,8 @@ export function useTeamsRead(cloud: CloudState) {
     void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
   }, [account, client]);
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
+  // Invite links only for teams shared with: one that isn't asks first (TeamSettings), and has none made till then.
+  const shared = cloud.shared?.join(" ") ?? "";
   const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;
   useEffect(() => {
     if (!ids) return;
@@ -133,10 +181,13 @@ export function useTeamsRead(cloud: CloudState) {
   useEffect(() => {
     for (const id of ids.split(" ").filter(Boolean)) {
       void client.prefetchQuery(teamMembersQuery(id));
-      void client.prefetchQuery(inviteLinkQuery(id));
+      if (shared.split(" ").includes(id)) {
+        void client.prefetchQuery(inviteLinkQuery(id));
+        void client.prefetchQuery(inviteLockQuery(id));
+      }
       if (id !== cloud.currentTeam) void client.prefetchQuery(teamProjectsQuery(account, id));
     }
-  }, [account, client, cloud.currentTeam, ids]);
+  }, [account, client, cloud.currentTeam, ids, shared]);
 }
 
 /**
@@ -161,9 +212,11 @@ function TeamEnd({ owner, onAddMember, onDelete, onLeave }: { owner: boolean; on
   );
 }
 
-function TeamSettings({ team, me, deletable, billing, showBilling = true, inviteOnly = false, onAddMember, children }: {
+function TeamSettings({ team, me, shared, deletable, billing, showBilling = true, inviteOnly = false, onAddMember, children }: {
   team: Team;
   me: string | undefined;
+  /** This computer shares with it (main/sharing.ts): else inviting anyone asks first, and there's no link till then. */
+  shared: boolean;
   deletable?: boolean;
   inviteOnly?: boolean;
   billing: ReturnType<typeof useBilling>;
@@ -175,7 +228,8 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
   const client = useQueryClient();
   const confirm = useConfirm();
   const owner = team.role === "owner";
-  const link = useQuery(inviteLinkQuery(team.id)).data;
+  const link = useQuery({ ...inviteLinkQuery(team.id), enabled: shared }).data;
+  const invite = useInviteFirst(team, shared, link, onAddMember);
   // Refresh only displayed rosters. A join and a departure can leave the billed seat count unchanged.
   const { data: members = [] } = useQuery({ ...teamMembersQuery(team.id), staleTime: 0, refetchInterval: MEMBERSHIP_INTERVAL });
   const attempt = (failed: string, action: () => Promise<unknown>) => void action().catch((err: unknown) => showError(failed, err));
@@ -189,16 +243,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
       await api.removeMember(team.id, userId);
       await Promise.all([client.invalidateQueries({ queryKey: ["team-members", team.id] }), client.invalidateQueries({ queryKey: billingKey }), client.invalidateQueries({ queryKey: ["saved-keys", "team", team.id] })]);
     });
-  const deleteTeam = () =>
-    asked({ title: `Delete ${team.name}?`, description: "This will delete everything in the team, and can't be undone. Are you sure?", action: "Delete", danger: true, typed: team.name }, `Couldn’t delete ${team.name}`, async () => {
-      await api.deleteTeam(team.id);
-      await client.invalidateQueries({ queryKey: stateKey });
-    });
-  const leave = () =>
-    asked({ title: `Leave ${team.name}?`, description: `You’ll lose access to ${team.name}. Are you sure you want to continue?`, action: "Leave", danger: true }, `Couldn’t leave ${team.name}`, async () => {
-      await api.leaveTeam(team.id);
-      await client.invalidateQueries({ queryKey: stateKey });
-    });
+  const { deleteTeam, leave } = useTeamExits(team);
   return (
     <>
       {!inviteOnly && (owner ? (
@@ -212,11 +257,7 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
       ))}
       {children}
       {owner && showBilling && <TeamBilling teamId={team.id} billing={billing} />}
-      {/* Its link to copy rightmost (what's clicked goes at the row's right), Reset link at its left. */}
-      <Setting label="Invite link">
-        {owner && <IconAction label="Reset link" disabled={!link} onClick={reset}><DiscardIcon size={14} /></IconAction>}
-        <CopyField value={link} label="Invite link" />
-      </Setting>
+      <InviteLink team={team} shared={shared} link={link} onCreate={() => invite.ask(null)} onReset={reset} />
       {/* Its members, a list under its label as every list in Settings is (the user's call, Dec 20: nothing floating). */}
       <Setting label="Members" className="list-setting share-members">
         <ul className="setting-list">
@@ -233,8 +274,43 @@ function TeamSettings({ team, me, deletable, billing, showBilling = true, invite
           ))}
         </ul>
       </Setting>
-      {onAddMember && <TeamEnd owner={owner} onAddMember={onAddMember} onDelete={deletable ? deleteTeam : null} onLeave={leave} />}
+      {onAddMember && <TeamEnd owner={owner} onAddMember={invite.addMember} onDelete={deletable ? deleteTeam : null} onLeave={leave} />}
     </>
+  );
+}
+
+/**
+ * Its invite link to copy rightmost (what's clicked goes at the row's right); right beside it, Lock link (the user's call,
+ * Dec 20: "a lock symbol next to the invite link"), then Reset link, both its owners'. Locked, nobody new joins with the link
+ * (supabase/migrations' lock_invite_links), and unlocked it works again; others see the lock where it is, muted. A team not
+ * shared with yet, Create link…, which asks first (main/sharing.ts: inviting anyone shares with it).
+ */
+function InviteLink({ team, shared, link, onCreate, onReset }: { team: Team; shared: boolean; link: string | undefined; onCreate: () => void; onReset: () => void }) {
+  const client = useQueryClient();
+  const owner = team.role === "owner";
+  const { queryKey } = inviteLockQuery(team.id);
+  const locked = useQuery({ ...inviteLockQuery(team.id), enabled: shared }).data ?? false;
+  const lock = () => {
+    client.setQueryData(queryKey, !locked);
+    void api.lockInvite(team.id, !locked).then(
+      (now) => client.setQueryData(queryKey, now),
+      (err: unknown) => {
+        client.setQueryData(queryKey, locked);
+        showError(locked ? "Couldn’t unlock the invite link" : "Couldn’t lock the invite link", err);
+      },
+    );
+  };
+  return (
+    <Setting label="Invite link">
+      {shared && owner && <IconAction label="Reset link" disabled={!link} onClick={onReset}><DiscardIcon size={14} /></IconAction>}
+      {shared && owner && <IconAction label={locked ? "Unlock link" : "Lock link"} onClick={lock}>{locked ? <Lock size={14} /> : <LockOpen size={14} />}</IconAction>}
+      {shared && !owner && locked && (
+        <Tip label="Locked by an owner">
+          <span className="setting-action setting-state" role="img" aria-label="Locked"><Lock size={14} /></span>
+        </Tip>
+      )}
+      {shared ? <CopyField value={link} label="Invite link" /> : <button type="button" className="button" onClick={onCreate}>Create link…</button>}
+    </Setting>
   );
 }
 
@@ -255,8 +331,9 @@ function TeamName({ team }: { team: Team }) {
 
 /**
  * Create a new team: New team, which becomes a field for its name and Create team beside it. Enter or Create team makes it,
- * its maker its owner, and it's the team picked; with nothing typed, nothing's made and New team's back, as on Escape or a
- * click away. A click away with a name typed leaves it as it is.
+ * its maker its owner, and it's the team picked (theirs alone: nothing's shared with it till they invite someone, asked first:
+ * main/sharing.ts); with nothing typed, nothing's made and New team's back, as on Escape or a click away. A click away with a
+ * name typed leaves it as it is.
  */
 function CreateTeam() {
   const client = useQueryClient();

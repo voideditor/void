@@ -1,8 +1,8 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronRight, Folder, FolderMinus, FolderPlus, GitBranch, Settings, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
-import type { CloudState, MemoryScope, Project, TeamProjectLink } from "../../shared/types";
+import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { useOwnEscape } from "../NameInput";
 import { updateState, useReadChoice } from "../queries";
@@ -105,8 +105,22 @@ export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars"
 // The preferences are read locally. The memory API needs the checkout's ID even if its team entry has a different ID.
 export const memoryQuery = (scope: MemoryScope | null) =>
   queryOptions({ queryKey: ["memory-settings", scope], queryFn: () => api.getMemorySettings(scope), networkMode: "always" });
-export const projectMemoryScope = (project: TeamProjectLink) =>
+export const projectMemoryScope = (project: TeamProjectLink): MemoryScope | null =>
   project.repo && project.teamScope ? { ...project.teamScope, projectId: project.id } : null;
+/** A project on no team's list: its memories and skills this computer's (main/sharing.ts). */
+export const localScope = (projectId: string): MemoryScope => ({ projectId, teamId: null, userId: null });
+
+/** A team project's memories and skills are its team's; one on no team's list (main/sharing.ts), this computer's; No project has none. */
+export function knowledgeScope(project: Project, cloud: CloudState): MemoryScope | null {
+  if (hasTeamAccess(project, cloud)) return projectMemoryScope(project);
+  return !project.teamScope && !project.remote && project.id !== NO_PROJECT ? localScope(project.id) : null;
+}
+
+/** What a project's settings show first, read before they open (as a link to them reads it as it's reached). */
+export function readProjectSettings(client: QueryClient, project: Project, cloud: CloudState): Promise<unknown> {
+  const scope = knowledgeScope(project, cloud);
+  return Promise.allSettled([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
+}
 
 /** The whole row opens the project's settings. */
 export function ProjectLinks({ teamId, projects, actions, current }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; current: boolean }) {
@@ -116,7 +130,7 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
   // have their actual values on the project's first frame.
   const read = async (project: TeamProjectLink) => {
     if (!current) return;
-    const scope = projectMemoryScope(project);
+    const scope = projectMemoryScope(project) ?? (project.teamScope || project.id === NO_PROJECT ? null : localScope(project.id));
     await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
   };
   return projects.map((project) => (
@@ -276,14 +290,17 @@ export function DeleteProject({ onDelete }: { onDelete: () => void }) {
   );
 }
 
-/** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
+/**
+ * A team's project, even before it's set up here: only this account's completed shared tasks can contribute. One on no team's
+ * list: this computer's, its sessions'.
+ */
 export function MemorySetting({ scope }: { scope: MemoryScope | null }) {
   const view = useMutation({ mutationFn: (target: MemoryScope) => api.viewMemories(target) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");
   // A row as the others are: who it's for by its name, at its left; its button at its right (the user's call, Dec 20: "the
   // person icon is on LHS in first 2 rows why would u make it on RHS on last row").
   return (
-    <Setting label="Memories" scope="shared" className="setting-choice">
+    <Setting label="Memories" scope={scope?.teamId === null ? "local" : "shared"} className="setting-choice">
       <button type="button" className="button" disabled={!scope || view.isPending} onClick={() => scope && view.mutate(scope)}>View memories</button>
     </Setting>
   );

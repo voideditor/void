@@ -11,7 +11,7 @@ import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { MemoryControls } from "./settings/MemorySettings";
-import { DeleteProject, hasTeamAccess, memoryQuery, MemorySetting, ProjectGeneralSettings, projectMemoryScope, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { DeleteProject, knowledgeScope, memoryQuery, MemorySetting, ProjectGeneralSettings, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
@@ -58,9 +58,9 @@ export const readSettings = () =>
       .then((list) => readLogos(list.pages.flatMap((page) => page.servers))),
   ]);
 
-/** `open` (Settings shown) once it's read (as it mostly is by then: readSettings); not waiting long for a slow read. */
-export function whenSettingsRead(open: () => void): void {
-  void Promise.race([readSettings(), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
+/** `open` (Settings shown) once it's read (as it mostly is by then: readSettings, and `also`); not waiting long for a slow read. */
+export function whenSettingsRead(open: () => void, also?: Promise<unknown>): void {
+  void Promise.race([Promise.allSettled([readSettings(), also]), new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(open));
 }
 
 /** Settings' sections (sectionsOf). */
@@ -172,7 +172,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...prop
   // settings and at the bottom").
   const [deleting] = useState(() => !!onDelete && takeDeleteLight(project.id));
   const [shown, setShown] = useState<ProjectSection>(deleting ? "delete" : "general");
-  const scope = hasTeamAccess(project, cloud) ? projectMemoryScope(project) : null;
+  const scope = knowledgeScope(project, cloud);
   const sections: Section<ProjectSection>[] = [
     {
       id: "general",
@@ -197,8 +197,13 @@ export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...prop
         </Fragment>
       ),
     },
-    // Its skills, every agent of it gets (docs/design.md, Skills), its team's, kept on its server as its memories are.
-    { id: "skills", label: "Skills", icon: BookOpen, bare: true, content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} /> },
+    // Its skills, every agent of it gets (docs/design.md, Skills): its team's, kept on its server as its memories are; or, on no
+    // team's list, this computer's, said after its name as Environment variables' are.
+    {
+      id: "skills", label: "Skills", icon: BookOpen, bare: true,
+      ...(scope?.teamId === null && { heading: <>Skills<SettingScope scope="local" /></> }),
+      content: <ProjectSkills key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} />,
+    },
     // Last, its own card, under no title, in no nav: Delete project.
     ...(onDelete ? [{ id: "delete" as const, label: "Delete project", icon: Trash2, unlisted: true, content: <DeleteProject onDelete={onDelete} /> }] : []),
   ];

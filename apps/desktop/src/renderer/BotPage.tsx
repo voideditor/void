@@ -5,7 +5,7 @@ import { Group, Panel, Separator } from "react-resizable-panels";
 import { asTyped } from "../shared/instructions";
 import type { RepoReviewer, Review, ReviewRun, ThreadInfo } from "../shared/types";
 import { api } from "./api";
-import { BotModel } from "./BotModel";
+import { BotModel, BotTiming } from "./BotModel";
 import { BotOnboard } from "./BotOnboard";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
@@ -164,10 +164,7 @@ function Instructions({ bot, shell, onOpenSettings }: { bot: RepoReviewer; shell
       <BotTitle bot={bot} />
       <textarea ref={box} className="bot-instructions-box" aria-label="Instructions" placeholder={PLACEHOLDER} value={typed ?? asTyped(bot.instructions)} spellCheck={false} onChange={(e) => change(e.target.value)} onBlur={leave} />
       <div className="bot-instructions-foot">
-        <span className="bot-instructions-note">
-          <BotIcon color={undefined} size={14} />
-          <span className="label">Runs when sessions finish</span>
-        </span>
+        <BotTiming bot={bot} />
         <BotModel bot={bot} onOpenSettings={onOpenSettings} />
         <BotOnboard bot={bot} shell={shell} />
       </div>

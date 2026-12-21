@@ -31,6 +31,7 @@ import { InviteDialog } from "./InviteDialog";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
 import { SetUp } from "./SetUp";
 import { useTeamsRead } from "./settings/ShareSettings";
+import { useShareAsk } from "./ShareTeamDialog";
 import { useShell, type Box, type Shell as ShellModel, type View } from "./shell";
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
@@ -101,6 +102,8 @@ function Shell({ state }: { state: AppState }) {
   useHeldKept([...kept.kept, ...sideKept.kept]);
   const tabsKept = useKeptTabs(shell);
   useTeamsRead(state.cloud);
+  // A team joined elsewhere: whether to share with it, asked here, in the app (not over getting started).
+  useShareAsk(state.cloud);
   // Files dropped anywhere on the window go to the box they're for (Attachments).
   useWindowDrops();
   const page = { shell, actions };

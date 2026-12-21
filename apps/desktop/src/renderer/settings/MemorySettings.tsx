@@ -58,15 +58,20 @@ function useModels(current: string | null | undefined, defaults: MemorySettings 
   return { options, groups };
 }
 
+/** What Automatic memories does: for the team, or (a project on no team's list) on this computer. */
+function tipOf(scope: Target): string {
+  if (scope === null) return "Sign in and select a team that has this GitHub repository on its project list.";
+  if (scope !== "global" && scope.teamId === null) return "Save useful facts on this computer when you mark a session Done.";
+  return "Save useful facts for your team when you mark a shared session Done.";
+}
+
 /** Both choices are personal. Only the resulting project memories are shared. */
 export function MemoryControls({ scope = "global" }: { scope?: Target }) {
   const { defaults, current, ready, change, error } = useMemorySettings(scope);
   const placeholder = scope === null || error ? "Unavailable" : "";
   const models = useModels(current.model, defaults);
   const local = scope === "global" ? undefined : "local";
-  const tip = scope === null
-    ? "Sign in and select a team that has this GitHub repository on its project list."
-    : "Save useful facts for your team when you mark a shared session Done.";
+  const tip = tipOf(scope);
   const options = [true, false].map((on) => ({ value: String(on), label: saveLabel(on) }));
   if (defaults) options.unshift(inherit(saveLabel(!!defaults.enabled)));
   const modelDisabled = !ready || !(current.enabled ?? defaults?.enabled);

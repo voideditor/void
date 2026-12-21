@@ -13,7 +13,10 @@ function awaiting(thread: Thread): boolean {
     .reverse()
     .find((part) => (part.type === "tool-ask_user_text" || part.type === "tool-wait_for_user") && "state" in part && part.state === "output-available");
   const { awaiting: what } = fieldsOf(asked && "input" in asked ? asked.input : null);
-  return typeof what === "string" && what.trim() !== "";
+  // Not put to the user, who'd written since (the reply went on to what they wrote), or a chat's, answered or skipped: its card
+  // waited as a request (a chat's waits for its answer: agent/user.ts), which says it needs them while it does.
+  const { shown, answer, skipped } = fieldsOf(asked && "output" in asked ? asked.output : null);
+  return typeof what === "string" && what.trim() !== "" && shown !== false && answer === undefined && skipped !== true;
 }
 
 /** Something in the chat's spec waits on the user (an item's orange dot). */

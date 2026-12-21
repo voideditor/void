@@ -5,8 +5,8 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { QuestionRequest } from "./questions";
-export { isActionQuestion, type Question, type QuestionRequest } from "./questions";
+import type { QuestionRequest, TextRequest } from "./questions";
+export { isActionQuestion, type Question, type QuestionRequest, type TextRequest } from "./questions";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -223,7 +223,7 @@ export interface AppUpdate {
 /** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean }
-  | MessagePermission | QuestionRequest
+  | MessagePermission | QuestionRequest | TextRequest
   | EnvRequest
 );
 
@@ -232,9 +232,9 @@ export type Approval = Extract<UserRequest, { kind: "approval" }>;
 
 /**
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
- * answer to each question (by question), or the secret. null: skipped.
+ * answer to each question (by question), their reply in their own words (a string), or the secret. null: skipped.
  */
-export type RequestAnswer = boolean | "always" | Record<string, string> | { value: string; scope?: KeyScope } | null;
+export type RequestAnswer = boolean | string | Record<string, string> | { value: string; scope?: KeyScope } | null;
 
 /** The browser panel's page, for its toolbar. */
 export interface BrowserState {

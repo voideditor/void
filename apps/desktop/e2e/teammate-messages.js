@@ -272,6 +272,14 @@ async function caller(cloud, page, who) {
       assert.equal(await ask.locator(".chat-message-route").textContent(), "Send a message to Sam Rivera’s agent Review totals");
       assert.equal(await ask.locator(".chat-message-toggle").getAttribute("aria-expanded"), "true");
       assert.equal(await ask.locator(".chat-message-body:visible").innerText(), message);
+      // Its status, then Approve and Reject on the line under it: at the row's left, as every ask's buttons are, the main one first.
+      const actions = await ask.locator(".chat-request-actions > *").evaluateAll((els) => els.map((el) => {
+        const box = el.getBoundingClientRect();
+        return { text: el.textContent.trim(), left: box.left, top: box.top, bottom: box.bottom };
+      }));
+      const [status, approve, reject] = actions;
+      assert.deepEqual(actions.map((a) => a.text), ["Message permission", "Approve", "Reject"]);
+      assert.ok(approve.top >= status.bottom && approve.top === reject.top && Math.abs(approve.left - status.left) < 1 && approve.left < reject.left, "status, then Approve and Reject under it, at the row's left");
       assert.equal(await outgoingRows.count(), next + 1, "one approval card, no extra Waiting for you call");
       assert.equal(await thread.locator('.asks:visible, [role="radio"]:visible').count(), 0);
       assert.equal(await thread.getByRole("button", { name: "Submit", exact: true }).count(), 0);
@@ -299,7 +307,7 @@ async function caller(cloud, page, who) {
     if (status === "requested" && !automatic) {
       await linkedChat(outgoing, "Review totals");
       assert.equal(await outgoing.locator(".chat-message-route").textContent(), "Requested · Send a message to Sam Rivera’s agent Review totals");
-      if (answer === "Send") await capture(page, "sender-requested", outgoing);
+      if (answer === "Approve") await capture(page, "sender-requested", outgoing);
     }
     const label = await outgoing.locator(".chat-message-head").innerText();
     if (!automatic) assert.doesNotMatch(label, /^Sent a message/);
@@ -307,7 +315,7 @@ async function caller(cloud, page, who) {
     if (call.output?.title) assert.ok(label.includes(call.output.title));
     if (call.output?.by) assert.ok(label.includes(call.output.by));
     await openRemoteMessage(outgoing, message);
-    if (answer === "Cancel") assert.equal(attempts(), sent, "cancel never calls the RPC");
+    if (answer === "Reject") assert.equal(attempts(), sent, "reject never calls the RPC");
     return call;
   };
 }
@@ -324,7 +332,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
   const destination = { id: agent, title: "Review totals" };
   const before = db.chat_inbox.length;
-  const canceled = await call("Do not send this.", "Cancel", async (link, ask) => {
+  const canceled = await call("Do not send this.", "Reject", async (link, ask) => {
     await link.click();
     await viewer.locator('.remote-task[data-title="Review checkout"] .main-tab[data-state="active"]', { hasText: "Agent 1" }).waitFor();
     await row(viewer, "Coordinate receipts").click();
@@ -334,20 +342,20 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(canceled.output, { ...destination, by: "Sam Rivera", status: "declined" });
   const target = db.task_chats.find((c) => c.id === agent);
   const conversation = target.conversation_id;
-  const stale = await call("For the old conversation.", "Send", () => { target.conversation_id = uuid(); });
+  const stale = await call("For the old conversation.", "Approve", () => { target.conversation_id = uuid(); });
   target.conversation_id = conversation;
   assert.equal(stale.state, "output-error");
   assert.equal(db.chat_inbox.length, before);
-  console.log("ok   message_chat asks even with Full access and never sends on cancel or to a replacement chat");
+  console.log("ok   message_chat asks even with Full access and never sends on reject or to a replacement chat");
 
   const text = "Check the tax on returns.";
-  const sent = await call(text, "Send", async (_link, ask) => {
+  const sent = await call(text, "Approve", async (_link, ask) => {
     await checkAgentAvatar(ask);
     await capture(viewer, "send-permission", ask);
     await checkPermissionBody(ask);
     await ask.locator(".chat-message-toggle").click();
     await ask.locator(".chat-message-body").waitFor({ state: "hidden" });
-    await ask.getByRole("button", { name: "Cancel", exact: true }).waitFor();
+    await ask.getByRole("button", { name: "Reject", exact: true }).waitFor();
   });
   const request = db.chat_inbox.at(-1);
   assert.deepEqual(sent.output, { ...destination, by: "Sam Rivera", status: "requested", inboxId: request.id });
@@ -504,13 +512,13 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   // A failed read must not reuse the last Allow. Switching back to Ask must take effect in the same chat too.
   cloud.refusing["GET profiles.outgoing_agent_messages"] = "Test connection failure";
   try {
-    assert.equal((await call("Unavailable preference.", "Cancel")).output.status, "declined");
+    assert.equal((await call("Unavailable preference.", "Reject")).output.status, "declined");
   } finally {
     delete cloud.refusing["GET profiles.outgoing_agent_messages"];
   }
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
   assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
-  assert.equal((await call("Ask again.", "Cancel")).output.status, "declined");
+  assert.equal((await call("Ask again.", "Reject")).output.status, "declined");
   assert.equal(db.chat_inbox.length, before + 6);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
 }

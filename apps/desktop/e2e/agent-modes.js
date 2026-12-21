@@ -581,12 +581,13 @@ test("Chat and Spec expose their own prompts and tool schemas to API and CLI mod
 
 test("Chat questions wait for answers without item IDs, Spec questions attach to an item", async () => {
   const questions = [{ question: "Where?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }];
-  const chat = createTools({ ...ctx, ask: async () => ({ "Where?": "Local" }), notify() {} }, {});
+  // A text question waits for a reply in the user's own words; a question with options, for answers by question.
+  const chat = createTools({ ...ctx, ask: async (_, request) => (request.kind === "text" ? "Looks good" : { "Where?": "Local" }), notify() {} }, {});
   const spec = createTools({ ...ctx, spec: true, specItems: async () => [{ id: 3 }], notify() {} }, {});
   const call = { toolCallId: "ask" };
   assert.deepEqual(chat.ask_user_text.inputSchema.parse({ awaiting: "Review the plan" }), { awaiting: "Review the plan" });
   assert.deepEqual(chat.ask_user_options.inputSchema.parse({ questions }), { questions });
-  assert.deepEqual(await chat.ask_user_text.execute({ awaiting: "Review the plan" }), { shown: true });
+  assert.deepEqual(await chat.ask_user_text.execute({ awaiting: "Review the plan" }, call), { answer: "Looks good" });
   assert.equal(spec.ask_user_text.inputSchema.safeParse({ awaiting: "Review the plan" }).success, false);
   assert.equal(spec.ask_user_options.inputSchema.safeParse({ questions }).success, false);
   assert.deepEqual(await chat.ask_user_options.execute({ questions }, call), { answers: { "Where?": "Local" } });

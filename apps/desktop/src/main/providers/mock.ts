@@ -8,7 +8,8 @@ import type { ProviderModel } from "./connections";
 
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
- * tool, then reports its result (several "/tool" lines call each in turn); "fail", "fail long", "/fail once" (last) and
+ * tool, then reports its result (several "/tool" lines call each in turn; "/tool@<ms>", that long after the step begins, as a
+ * model writing a while first does); "fail", "fail long", "/fail once" (last) and
  * "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its commands answer in words. A
  * PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
  * written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a long one would take minutes, word
@@ -133,11 +134,11 @@ const verdictOn = (read: string) => (read.includes("do not ship") ? { verdict: "
 function toolAnswer(asked: string, turn: Prompt): Answer | null {
   const results = turn.filter((m) => m.role === "tool");
   if (asked.includes("End with finish_review.")) return prReviewAnswer(results);
-  const calls = asked.trim().split(/\n(?=\/tool\s)/).map((line) => /^\/tool\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
+  const calls = asked.trim().split(/\n(?=\/tool[@\s])/).map((line) => /^\/tool(?:@(\d+))?\s+([\w-]+)\s*([\s\S]*)$/.exec(line));
   const call = calls[0] ? calls[results.length] : null;
   if (!call) return null;
-  const [, tool = "", input = ""] = call;
-  return { tool, input: input.trim() || "{}" };
+  const [, delay, tool = "", input = ""] = call;
+  return { tool, input: input.trim() || "{}", ...(delay ? { delay: Number(delay) } : {}) };
 }
 
 /**

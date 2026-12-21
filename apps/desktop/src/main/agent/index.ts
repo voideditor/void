@@ -163,7 +163,7 @@ function specLines(folder: boolean): string[] {
 function chatLines(): string[] {
   return [
     "Reply directly in the chat. You can receive additional messages between steps.",
-    "When a choice is the user's to make, ask with ask_user_options; when you can't go on without them, end with ask_user_text. If those tools aren't available, ask the agent that assigned the work.",
+    "When a choice is the user's to make, ask with ask_user_options; when you can't go on without their own words, ask with ask_user_text. Both wait for their answer. If those tools aren't available, ask the agent that assigned the work.",
     "When a picture says it better than words (a diagram, a chart, a mockup), draw it with show_widget.",
   ];
 }

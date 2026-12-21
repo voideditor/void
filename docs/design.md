@@ -719,7 +719,10 @@ report. In Spec it keeps its item’s status mark.
 
 With **My AI can message teammates** on Ask, Void shows a single expanded message row before sending, even with
 Full access. “Send a message to” names the owner and destination above the literal text. An orange dot and
-“Message permission” sit opposite Cancel and Send. Only Send confirms. Folding the text leaves both buttons visible.
+“Message permission” come first, then Approve and Reject on the line under them, at the row's left as every ask's buttons
+are, the main one first (the user's calls, Dec 20: "put the buttons as Approve or Reject and put them on left side not right,
+like everything else", then "put Approve and reject below message permission"). Only Approve sends. Folding the text leaves
+both buttons visible.
 Both agent permission cards omit Copy and its extra line below the message.
 Allow skips this step. The recipient’s **Teammates can message my AI** choice still applies. The user’s own chats
 need no approval, including on another computer. Only a source shared with the same team can supply a link.
@@ -851,7 +854,7 @@ its own is picked, then all of them are its own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply, Add to spec) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (Reply, Steer while a reply goes, Add to spec) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -1074,15 +1077,22 @@ Skip affects only the current question. Its tab shows a minus until the user sel
 sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
 (when available for a plugin) and Deny. No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
-once, and the next one waiting shows. What a chat-mode reply ended waiting
-for (ask_user_text) is about "Waiting for you", with 8px above the label and 5px under its last line. The input box answers it, and its
-next message ends it. In Chat, choice and text questions appear together at the end of the conversation and scroll
+once, and the next one waiting shows. What a chat-mode reply waits for the user to say in their own words (ask_user_text) is
+about "Waiting for you": its few words, then a line to reply on (`ReplyField`, as a spec's text ask has), whose reply is the
+answer, which its call returns, the reply going on with it (the user's call, Dec 20: "change the tool that waits for a user's
+reply to have a reply box so theres a distinction between replying to that tool and replying in the main chat (and skipping
+the tool)"). The input box doesn't answer it: what's sent there is a steer, which skips it, as it does a choice question, its
+agent told it was skipped and that their message comes next. An earlier version's, which ended its reply, has no line (8px
+above its label, 5px under its last line): the input box answers it. In Chat, choice and text questions appear together at the end of the conversation and scroll
 with it. This includes questions from a spec and from background agents. Tool approvals and secrets
 scroll in a separate card after questions and before the plan. In Spec mode, each message's own are under it, and those that name none (a tool call
 to allow, a question asked in Chat view, Waiting for you) after the last (A spec's messages). Switching views loses none.
 In Chat, each submitted answer stays in a user bubble with the question above it, outside groups of tools.
-The bubble lets the user copy the answer. A text prompt appears once on the waiting card, then above the user's reply.
-Sending a regular message skips any choice questions waiting in that chat once the message is saved or queued.
+The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
+version's, above the user's next message; never above a steer, sent before its reply ended asking). One asked while the
+user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without seeing it and
+that their words come next, to answer, then ask again if it still needs to.
+Sending a regular message skips any choice or text questions waiting in that chat once the message is saved or queued.
 Skipping the whole batch completes the call and leaves no question in the conversation. In Spec mode, answers stay under
 their questions among the item's followups. Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -2047,7 +2057,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In any chat, including one without a folder, `read_attachment` reads the selected file by ID in chunks of UTF-8
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
-- **Steering a reply** (`Steers`, `main/steering.ts`). In Chat view, pressing Enter immediately clears the input and
+- **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
+  Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
+  Reply"). In Chat view, pressing Enter immediately clears the input and
   shows an ordinary message below questions, requests and the plan. The thinking cube and running counts
   follow the latest message immediately, even while it waits for delivery. Interruptions scroll with the
   conversation and use the usual spacing, with no queue animation.

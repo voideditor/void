@@ -1974,20 +1974,20 @@ svg.interrupted-icon {
   border-radius: var(--radius-lg);
 }
 
+/* Its status, then Approve and Reject on the line under it: at the row's left, as every ask's buttons are (docs/design.md, Asks). */
 .chat-request-actions {
   grid-area: 2 / 1 / 3 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
   gap: 8px;
 }
 
 .chat-request-actions .field-about {
   display: flex;
+  flex-basis: 100%;
   align-items: center;
   gap: 6px;
-  margin-right: auto;
 }
 
 /*

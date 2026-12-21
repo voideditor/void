@@ -15,6 +15,12 @@ export interface QuestionRequest {
   layout?: "actions" | undefined;
 }
 
+/** What a chat's reply waits on the user to say in their own words (ask_user_text): its few words, answered on a line of its card. */
+export interface TextRequest {
+  kind: "text";
+  what: string;
+}
+
 /** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
 export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {
   const [q] = questions;

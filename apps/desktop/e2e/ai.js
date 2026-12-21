@@ -78,9 +78,9 @@ async function send(page, text) {
   await page.press(".composer textarea", "Enter");
 }
 
-/** Waits for the reply to finish: the stop button turns back into the send button. */
+/** Waits for the reply to finish: the stop button turns back into the send button (Resume, once it's been stopped: Resume.tsx). */
 async function settled(page) {
-  await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
+  await page.waitForSelector('button[aria-label="Send"], button[aria-label="Resume"]', { timeout: 15000 });
 }
 
 /** The error popups showing (docs/design.md, Error popup), oldest first: what failed, why, and whether there's Retry. */
@@ -594,13 +594,15 @@ const litIn = (page, selector) =>
     const bubble = el.querySelector(".message");
     const look = getComputedStyle(bubble);
     const chat = el.closest(".messages-inner");
-    return { last: !!chat && chat.lastElementChild.contains(el), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
+    // Only the thinking cube after it, which follows the latest message (docs/design.md, Steering a reply).
+    const after = chat ? [...chat.children].slice([...chat.children].findIndex((c) => c.contains(el)) + 1) : [];
+    return { last: !!chat && after.every((c) => c.matches(".reply-pending")), after: after.map((c) => c.className), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
   });
   const boxAfter = await page.locator(".composer textarea").inputValue();
   const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
     firstSteer.last && firstSteer.opacity === "1" && firstSteer.outline === "none" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
-    `sent while the reply goes: a full-contrast message at the chat's end, with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
+    `sent while the reply goes: a full-contrast message at the chat's end (the thinking cube under it), with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
   await send(page, "Then a header");
   await send(page, "Drop this one");

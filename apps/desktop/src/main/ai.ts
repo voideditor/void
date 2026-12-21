@@ -380,6 +380,8 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
     notify,
+    // The user's own, not the app's, a teammate's or another chat's.
+    unread: async () => !!(await store.thread(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
     ...(await promptContext(store, thread, { model: option.id })),
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {

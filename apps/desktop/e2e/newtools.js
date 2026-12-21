@@ -244,6 +244,13 @@ const server = http.createServer((req, res) => {
     await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
     await page.locator(`.asks button:text-is("${button}")`).last().click();
   };
+  /** A text question (ask_user_text) answered on its card's line: its reply waits on it till then. */
+  const replyOnLine = (text) => async () => {
+    const line = page.locator(".asks .reply-field").last();
+    await line.waitFor({ timeout: 15000 });
+    await line.fill(text);
+    await line.press("Enter");
+  };
 
   // ---- AGENTS.md and CLAUDE.md: the model is told to follow them (the system prompt isn't shown atop the chat: it's in
   // Settings › Internal prompts)
@@ -434,7 +441,7 @@ const server = http.createServer((req, res) => {
   check((await notes()).length === 1, "so far one notification: for the change that waited to be allowed", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
-  await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }));
+  await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });
   check(JSON.stringify(await notes()) === JSON.stringify([{ title: "Read the docs", body: "Review the plan" }]), "ask_user_text notifies with what it waits for", await notes());
   await ask(A, tool("bash", { command: "echo notified" }), { during: answer("Deny") });
   check(JSON.stringify((await notes())[1]) === JSON.stringify({ title: "Read the docs", body: "Allow a command: echo notified" }), "so does a command waiting to be allowed", await notes());
@@ -459,7 +466,7 @@ const server = http.createServer((req, res) => {
     globalThis.notes = [];
     globalThis.focused = true;
   });
-  await ask(A, tool("ask_user_text", { awaiting: "Check it" }));
+  await ask(A, tool("ask_user_text", { awaiting: "Check it" }), { during: replyOnLine("Checked") });
   check((await notes()).length === 0, "none while the app has focus", await notes());
 
   // A plan and a question in the same turn. Also check the folded header when another call precedes the question.

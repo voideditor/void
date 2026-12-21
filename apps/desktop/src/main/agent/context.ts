@@ -3,7 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -59,13 +59,15 @@ export interface ToolContext extends PromptContext, Capabilities {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** A message, questions or a secret, waited for. Skipping or stopping the reply returns null. */
-  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions, a reply in their own words or a secret, waited for. Skipping or stopping the reply returns null. */
+  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
   /** Tells the user (in a notification, while they're in another app) that the chat waits on them for `what`. */
   notify: (what: string) => void;
+  /** Whether the user's sent the chat messages its reply hasn't taken in yet (steers waiting): written without seeing what it's said since. */
+  unread?: () => Promise<boolean>;
   specItems: () => Promise<Item[]>;
   /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
   chatModels: ModelChoice[];

@@ -360,7 +360,10 @@ function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: strin
   );
 }
 
-/** What it waits for, in their own words: its few words, all of it (a spec's), and a line to reply on; none where the input box answers it. */
+/**
+ * What it waits for, in their own words: its few words, all of it (a spec's), and a line to reply on, whose reply is its answer
+ * (the input box's skips it); none on an earlier version's, which the input box answered.
+ */
 function TextStep({ ask, count, onDone }: { ask: AskOf<"text">; count: string | null; onDone: () => void }) {
   const { send } = ask;
   return (
@@ -371,7 +374,7 @@ function TextStep({ ask, count, onDone }: { ask: AskOf<"text">; count: string | 
   );
 }
 
-/** A request of main's as an ask: questions, a secret, or a tool call to allow, with all of what it does (a background agent's, in words). */
+/** A request of main's as an ask: questions, a reply in their own words, a secret, or a tool call to allow, with all of what it does (a background agent's, in words). */
 export function requestAsk(request: UserRequest, part: Part | undefined, onAnswer: OnAnswer): Ask {
   const answer = (value: RequestAnswer) => onAnswer(request.id, value);
   const { id: key } = request;
@@ -379,6 +382,8 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "message":
     case "questions":
       return { ...request, key, about: request.reviewer, answer };
+    case "text":
+      return { kind: "text", key, about: request.reviewer ?? "Waiting for you", what: request.what, send: async (text) => answer(text) };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {

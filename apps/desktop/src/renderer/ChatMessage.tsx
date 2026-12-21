@@ -53,10 +53,11 @@ export function SendMessage({ request, answer }: { request: MessagePermission; a
   return (
     <div className="message-row chat-request pending-request" role="group" aria-label={`Send message to ${by}’s agent ${title}`}>
       <ChatMessage sharedId={chatId} sender={by} title={title} text={text} status="confirm" defaultOpen hideCopy />
+      {/* What it is, then its buttons on the line under it, at the row's left as every ask's are, the main one first. */}
       <div className="chat-request-actions">
         <span className="field-about"><ActivityDot activity="asking" />Message permission</span>
-        <button type="button" className="button small" onClick={() => answer(false)}>Cancel</button>
-        <button type="button" className="button small primary" onClick={() => answer(true)}>Send</button>
+        <button type="button" className="button small primary" onClick={() => answer(true)}>Approve</button>
+        <button type="button" className="button small" onClick={() => answer(false)}>Reject</button>
       </div>
     </div>
   );

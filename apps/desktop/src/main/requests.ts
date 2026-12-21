@@ -1,4 +1,4 @@
-import type { Approval, EnvRequest, KeyScope, MessagePermission, QuestionRequest, RequestAnswer, UserRequest } from "../shared/types";
+import type { Approval, EnvRequest, KeyScope, MessagePermission, QuestionRequest, RequestAnswer, TextRequest, UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -15,9 +15,11 @@ const ALLOW: Record<string, string> = {
   browser_upload: "Allow an upload",
 };
 
-/** A request in a few words, as its notification says it. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | QuestionRequest | { kind: "env"; name: string }): string {
+/** A request in a few words, as its notification says it: a text question, what it waits for. */
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | QuestionRequest | TextRequest | { kind: "env"; name: string }): string {
   switch (request.kind) {
+    case "text":
+      return request.what;
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
     case "env":
@@ -69,6 +71,8 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
       return envAnswer(request, answer);
     case "message":
       return answer === true;
+    case "text":
+      return typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 100_000) : null;
     case "questions": {
       if (typeof answer !== "object" || answer === null) return null;
       const given: Record<string, string> = answer;
@@ -89,9 +93,9 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
   waiting?.resolve(taken(waiting.request, answer));
 }
 
-/** Capture only questions and message drafts waiting when the user sent a chat message. Release them once that message is saved. */
+/** Capture only questions (with options, or to answer in words) and message drafts waiting when the user sent a chat message. Release them once that message is saved. */
 export function questionsAtSend(threadId: string): () => void {
-  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "message"));
+  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "text" || request.kind === "message"));
   return () => {
     for (const question of questions) question.resolve(null);
   };

@@ -8,6 +8,7 @@ import { agentTabValue, MainTabs, useSpecTranscripts } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
+import { Find } from "./find/FindBar";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { openProject } from "./openProjects";
 import { remoteKey, remoteQuery } from "./remoteReads";
@@ -97,6 +98,9 @@ interface PageProps {
   setup: ReactNode;
 }
 
+/** Its find's own, each of its tabs' (docs/design.md, Find). */
+const findKey = (task: RemoteTask, shown: RemoteChat | undefined) => `remote:${task.id}:${shown?.id ?? ""}`;
+
 /** The host owns the transcript. Pending requests are private and declined requests are visible to the team. */
 export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup }: PageProps) {
   const chats = useRemoteChats(task, viewer);
@@ -124,6 +128,7 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />
       </header>
+      <Find id={findKey(task, shown)} region="main" />
       <div className="thread">
         <ChatPlace chats={kept} id={shown?.id} focus={!!task.canMessage} />
         <KeptChats {...kept}>

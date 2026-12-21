@@ -72,6 +72,7 @@ new, and GitHub's for pull requests.
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
 | `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved (Moved rows) |
+| `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--border` | Every line and outline |
 | `--text` | Text |
 | `--muted` | Secondary text: details, descriptions, inactive tabs, icons in rows, empty states |
@@ -910,6 +911,33 @@ these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
 model menu's long name). Over its thing's middle; on a row as wide as the sidebar (Projects, whose words don't say it
 shows every project's tasks), `align` end: its right edge at the row's.
+
+### Find — `FindBar`, `.find-bar` (`renderer/find/`)
+
+⌘F finds words in what's shown, as a browser's find bar does, in two places, each its own (the user's call, Dec 20: "one
+that appears in the top right of the main content section and the other that appears in the top right of ... the actual
+right sidebar"): the main area (a chat, a board, a bot's page, a teammate's session) and the column beside it (the tab in
+front in the half last clicked in, where it's split; a bot's Transcript). Which is where the user last clicked or moved the
+focus: in the column, its; anywhere else, the main area's; a browser tab's page having the focus, that tab's. Its bar floats
+at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
+open files', a run's) and 16 in from its right, as a field (28 tall, `--input`, outlined in `--border` whether it's typed in
+or not, as a list's search is; `--radius-sm`) that floats (`--shadow-md`), 280 wide (less where there's less room): what's
+typed, its placeholder "Find"; which of how many ("3/12", `--text-sm` in `--muted`, its digits tabular; "0/0" with none;
+past the most it finds, 10,000 in words or a file and 1,000 in a terminal, "3/10000+"; nothing with nothing typed);
+Previous match and Next match (small icon buttons, `ChevronUp` and `ChevronDown` 14, their tooltips under them with their
+keys, ⇧↩ and ↩), off with no match; and × (12, no tooltip), 2 in from its end as from its top and bottom, the buttons 2
+apart, none of them taking the focus from what's typed. A browser tab's sits in its toolbar instead, after its address,
+which narrows for it (nothing of the app's can be drawn over a page), outlined and not floating. Every match is lit
+`--find`, the one picked `--find-current` over it (the CSS highlight API: nothing's added to the page), and the one picked is scrolled to
+at once (no smooth scroll), to its view's middle, when it isn't in sight clear of the bar. What's typed finds as it's typed,
+from the match picked (the first time, the first in sight); ↩ and ⇧↩ go on and back, round the ends, as ⌘G and ⇧⌘G do
+anywhere in its place; Escape or × closes it and its lights go; ⌘F with it open picks what's typed in it again. Case doesn't
+matter, and a space finds any run of space, a line's end too. It finds what's shown: nothing folded, in a bar or in an input
+box. As what's found changes (a reply coming in), it keeps up, the match picked staying picked and the view where the user
+has it. Each tab's find is its own (a chat's, each agent's, a board's, each tab beside it), kept as it was left: shown again,
+it's open or not as it was, with what was typed and the match picked; a tab's parts (a pull request's Conversation and Files
+changed, Files' open files) share their tab's. Files finds in its open file, all of it (CodeMirror's text, not what's drawn),
+the terminal in all it keeps (xterm's search), a browser tab in its page (Chromium's own find and lights).
 
 ### Dialog — `.alert`, `.modal`
 

@@ -1,6 +1,6 @@
 import type { WebContents } from "electron";
 import type { AppCommand } from "../shared/types";
-import { emit } from "./ipc";
+import { appWindow, emit } from "./ipc";
 
 const mod = process.platform === "darwin" ? "meta" : "ctrl";
 
@@ -24,6 +24,10 @@ const SHORTCUTS = new Map<string, AppCommand>(
     // A new task on the project's board; a new agent for the task shown.
     "mod+KeyN": "new-task",
     "mod+KeyT": "new-agent",
+    // Find in the main area or the column beside it, where the user is, as a browser's find bar (docs/design.md, Find).
+    "mod+KeyF": "find",
+    "mod+KeyG": "find-next",
+    "mod+shift+KeyG": "find-previous",
   } satisfies Record<string, AppCommand>).map(([keys, command]) => [keys.replace("mod", mod), command]),
 );
 
@@ -38,6 +42,8 @@ export function handleShortcuts(source: WebContents, inBrowser: boolean): void {
     const command = SHORTCUTS.get(keys);
     if (!command) return;
     event.preventDefault();
+    // A browser tab's find is typed in the app's page: the keys go there from now on.
+    if (inBrowser && command === "find") appWindow()?.webContents.focus();
     emit("app:command", command, inBrowser);
   });
 }

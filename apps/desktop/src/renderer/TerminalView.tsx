@@ -1,8 +1,11 @@
 import { FitAddon } from "@xterm/addon-fit";
+import { SearchAddon } from "@xterm/addon-search";
 import { Terminal } from "@xterm/xterm";
 import "@xterm/xterm/css/xterm.css";
 import { useLayoutEffect, useRef } from "react";
 import { api, on } from "./api";
+import { provideFinder } from "./find/finder";
+import { TERMINAL_MOST, terminalFinder } from "./find/terminal";
 
 interface Kept {
   term: Terminal;
@@ -45,12 +48,17 @@ function keptTerminal(cwd: string, host: HTMLElement): Kept {
     host.appendChild(found.term.element);
     return found;
   }
-  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage() });
+  // Its find's lights are decorations, which xterm still calls proposed.
+  const term = new Terminal({ fontFamily: TERMINAL_FONT, fontSize: 12, cursorBlink: true, scrollback: 5000, theme: themeFromPage(), allowProposedApi: true });
   // Follows the app between light and dark.
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => (term.options.theme = themeFromPage()));
   const fit = new FitAddon();
   term.loadAddon(fit);
+  const search = new SearchAddon({ highlightLimit: TERMINAL_MOST });
+  term.loadAddon(search);
   term.open(host);
+  // ⌘F beside it finds in all it keeps (docs/design.md, Find).
+  if (term.element) provideFinder(term.element, (found) => terminalFinder(term, search, found));
   const spot = document.createElement("div");
   spot.className = "terminal-parked";
   const made = { term, fit, spot };

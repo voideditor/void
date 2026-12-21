@@ -12,6 +12,7 @@ import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
+import { findCommand } from "./find/state";
 import { startDeleting } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
@@ -336,6 +337,10 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     "toggle-side": s.toggleSide,
     "new-task": () => s.newTask(),
     "new-agent": s.addAgent,
+    // Where the user is: the main area, or the column beside it (docs/design.md, Find).
+    find: (inBrowser) => findCommand("find", inBrowser),
+    "find-next": (inBrowser) => findCommand("find-next", inBrowser),
+    "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
     "close-pane": (inBrowser) => {
       const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;

@@ -2026,6 +2026,86 @@
   padding-right: calc(var(--control-sm) + 8px);
 }
 
+/*
+ * Find (docs/design.md, Find): ⌘F's bar, a field (28 tall, outlined in --border typed in or not, as a list's search) that
+ * floats at its place's top right (FindPlace: an anchor under the place's bar, as tall as nothing, moved under a tab's own
+ * bars), 6 under it and 16 in from its right: what's typed, which of how many, Previous, Next and ×, 2 apart, the × 2 in
+ * from its end as from its top and bottom. A browser tab's in its toolbar, after its address, not floating.
+ */
+.find-place {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: 0;
+}
+
+/* A pane's body's (the column's): after what it shows, so what it shows is its first; over its top all the same. */
+.side-body > .find-place {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+}
+
+.find-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  width: 280px;
+  height: var(--control-md);
+  padding-right: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--input);
+  -webkit-app-region: no-drag;
+}
+
+.find-place > .find-bar {
+  position: absolute;
+  top: 6px;
+  right: var(--inset);
+  max-width: calc(100% - 2 * var(--inset));
+  box-shadow: var(--shadow-md);
+}
+
+.browser-bar > .find-bar {
+  max-width: 50%;
+}
+
+/* Its words 8 in, as a field's (its outline's pixel and 7). */
+.find-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px 0 7px;
+  border: 0;
+  background: none;
+  user-select: text;
+}
+
+.find-input::placeholder {
+  color: var(--faint);
+}
+
+.find-count {
+  flex: none;
+  padding-right: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Every match it finds in a page's words (the CSS highlight API: nothing's added to the page), the one picked over them. */
+::highlight(find) {
+  background-color: var(--find);
+}
+
+::highlight(find-current) {
+  background-color: var(--find-current);
+}
+
 /* Its room at its end, 4, inside it: its fade runs to its edge, nothing blank between it and what's under it. Under its
    search, its top's a hard edge, 4 under the search (no fade there). */
 .command-list {

@@ -219,6 +219,12 @@ async function sweep(part, names, only = []) {
     await watched("⌘\\: the column beside the chat closes", () => shortcut("\\", "meta"));
     await watched("⌃Tab: the next chat, the task's agent's", () => shortcut("Tab", "control"));
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
+    // The chat's find (docs/design.md, Find): its bar at its top right, what's typed found, on and back, closed.
+    await watched("⌘F: the chat's find bar, ready to type in", () => shortcut("F", "meta"));
+    await watched("a word typed in it: its matches counted", () => page.keyboard.insertText("part"));
+    await watched("⌘G: on to the next match", () => shortcut("G", "meta"));
+    await watched("⇧⌘G: back to the one before", () => shortcut("G", "meta", "shift"));
+    await watched("Escape: the find bar closes", () => page.keyboard.press("Escape"));
     // Watched till its branch is made (half a second or so): its tab and chat whole at once, its tab's lines none till its
     // branch is made and its status read (taskTabs.ts), then there (a stop for each), its column as it was.
     await watched("⌘T: a new agent, its tab and chat, then its tab's lines once its branch is read", () => shortcut("T", "meta").then(newAgent.wait), { stops: newAgent.stops });

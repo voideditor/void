@@ -108,8 +108,11 @@ function showBrowser(id: string, el: HTMLElement) {
   };
 }
 
-/** A browser tab's toolbar and the box its page goes in. */
-export function BrowserView({ id, visible }: { id: string; visible: boolean }) {
+/**
+ * A browser tab's toolbar and the box its page goes in. Its find's bar (`find`, docs/design.md, Find) at the toolbar's end,
+ * its address narrowed for it: nothing of the app's can be drawn over the page.
+ */
+export function BrowserView({ id, visible, find }: { id: string; visible: boolean; find?: ReactNode }) {
   const viewport = useRef<HTMLDivElement>(null);
   const page = useBrowserState(id);
   const blank = !page?.url || page.url === "about:blank";
@@ -150,6 +153,7 @@ export function BrowserView({ id, visible }: { id: string; visible: boolean }) {
           onBlur={() => setTyped(null)}
           onChange={(e) => setTyped(e.target.value)}
         />
+        {find}
       </form>
       {/* A page on its way (a preview's server starting) shows nothing meanwhile; only an empty tab says what goes in it. */}
       <div className="browser-viewport" ref={viewport} data-page={showPage || undefined}>

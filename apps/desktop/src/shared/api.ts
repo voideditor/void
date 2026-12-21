@@ -2,6 +2,7 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { Found } from "./find";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
@@ -321,6 +322,10 @@ export interface Api {
   browserBack: (id: string) => Promise<void>;
   browserForward: (id: string) => Promise<void>;
   browserReload: (id: string) => Promise<void>;
+  /** Finds `text` in a browser tab's page (Chromium's find): anew, or on to the next match or back; what's found comes as "browser:found". */
+  browserFind: (id: string, text: string, step: "new" | "next" | "previous") => Promise<void>;
+  /** Ends a browser tab's find, its lights gone. */
+  browserStopFind: (id: string) => Promise<void>;
   /**
    * A preview's page (main/previews.ts), its server started again first if it stopped, in front in the column of `chat`, the
    * chat its link's in, where the user is (none, or gone: the chat whose agent made it): that chat, and the page's address.
@@ -391,6 +396,8 @@ export interface Events {
   "terminal:data": [cwd: string, data: string, seq: number];
   "terminal:exit": [cwd: string];
   "browser:state": [id: string, state: BrowserState];
+  /** What a browser tab's find found (browserFind). */
+  "browser:found": [id: string, found: Found];
   /** A chat's agent opened a page in a new browser tab. */
   "browser:opened": [threadId: string, id: string];
   /** A chat's agent closed a browser tab. */

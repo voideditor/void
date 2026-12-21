@@ -9,6 +9,7 @@ import { BotModel } from "./BotModel";
 import { BotOnboard } from "./BotOnboard";
 import { TabItem } from "./ChatTabs";
 import { commitsQuery, diffQuery } from "./DiffView";
+import { Find } from "./find/FindBar";
 import { Kept, KeptPlace, KeptViews, useDrawn, useKept } from "./kept";
 import { useOwnEscape } from "./NameInput";
 import { queryClient, updateState } from "./queries";
@@ -71,6 +72,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
           <header className="bar main-header">
             <BotTabs tab={view.tab} onPick={(tab) => shell.setView(botPage(bot, tab))} />
           </header>
+          <Find id={`bot:${bot.id}:${view.tab}`} region="main" />
           {/* Each tab kept as it was left while the other's shown: its runs folded, where each is scrolled, its instructions being changed. */}
           <Kept
             ids={tabs}
@@ -346,6 +348,7 @@ function Transcript({ run, task, onGo, onCommit, onClose, onOpenFile }: { run: R
               </div>
             )}
             <ReviewRunView key={run.id} id={run.id} cwd={run.task} onOpenFile={onOpenFile} />
+            <Find id={`transcript:${run.id}`} region="side" />
           </div>
         </section>
       </Panel>

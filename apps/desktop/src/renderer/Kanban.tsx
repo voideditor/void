@@ -7,6 +7,7 @@ import { ArrowUpRight, House, UsersRound } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type Thread, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
+import { Find } from "./find/FindBar";
 import { FOLDED, GROUPS, ON_TOP, useOpenAdded, type GroupId } from "./boardStatus";
 import { byOrder, Group, useBoardOrder, type Drag } from "./boardOrder";
 import { useOpenIn } from "./fileMenu";
@@ -359,6 +360,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} person={person} people={people} onFilter={(next) => setFilters((all) => ({ ...all, [scopeKey]: next }))} />
+      <Find id={`board:${scopeKey}`} region="main" />
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <div className="kanban-tasks">

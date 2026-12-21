@@ -8,6 +8,7 @@ import { NO_PROJECT, ownsSession, type AppState, type Thread, type UserRequest, 
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
+import { Find } from "./find/FindBar";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
@@ -290,6 +291,8 @@ function ChatRow({ shell, actions, sideActions, kept, sideKept, tabsKept, chatPa
                 <TaskTabs shell={shell} actions={actions} />
                 {!sideShown && toggles}
               </header>
+              {/* ⌘F here: the chat's own find, each tab's (docs/design.md, Find). */}
+              <Find id={`chat:${thread?.id ?? (agentThread ? agentKey(agentThread) : "")}`} region="main" />
               <ChatPlace chats={kept} id={thread?.id} />
               {!thread && agentThread && (
                 <Suspense fallback={null}>

@@ -801,7 +801,8 @@ const litIn = (page, selector) =>
   // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, the
   // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped.
   const savedReplies = threads()[0].messages.filter((message) => message.role === "assistant").length;
-  check(savedReplies === 11 && (await page.$$(".messages-inner > .reply")).length === savedReplies, "restart: all 11 replies shown", savedReplies);
+  const shownReplies = (await page.$$(".messages-inner > .reply")).length;
+  check(savedReplies === 11 && shownReplies === savedReplies, `restart: all 11 replies shown${savedReplies === 11 && shownReplies === savedReplies ? "" : ` (saved ${savedReplies}, shown ${shownReplies})`}`);
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "restart: reply content");
   await shot(app, "6-after-restart.png");
 

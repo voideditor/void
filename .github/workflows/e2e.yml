@@ -62,11 +62,12 @@ jobs:
     steps:
       # A runner just started is busy its first minutes with Spotlight indexing its disk (speed.yml), much of a share's run:
       # off before the checkout and install, so there's less of it for the checks' frames to share the Mac with.
-      # And a name as short as a Mac's usually is: a terminal's prompt has it, and the runner's (40 and more) wraps it.
+      # And a name as short as a Mac's usually is (a terminal's prompt has it, and the runner's, 40 and more, wraps it), .local
+      # as a Mac's is: git makes up an identity from it where none's set, as the app's checks expect (github.ts identity).
       - name: Quiet
         run: |
           sudo mdutil -a -i off > /dev/null || true
-          sudo scutil --set HostName void-ci && sudo scutil --set LocalHostName void-ci && sudo scutil --set ComputerName void-ci || true
+          sudo scutil --set HostName void-ci.local && sudo scutil --set LocalHostName void-ci && sudo scutil --set ComputerName void-ci || true
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -94,13 +95,15 @@ jobs:
       - name: e2e
         working-directory: apps/desktop
         # As a Mac the checks were written on has it: the app drawn at 2x (VOID_E2E_SCALE: the runner's screen is 1x), and zsh,
-        # macOS's shell (the runner's is bash, which says so at each start), in the app's terminal.
+        # macOS's shell (the runner's is bash, which says so at each start), in the app's terminal, with no mark for a line its
+        # first prompt starts on (PROMPT_EOL_MARK's %), which a terminal's view, fitted to its column after, draws and its screen doesn't.
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
           CHECKS: ${{ inputs.checks }}
           VOID_E2E_TMP: ${{ runner.temp }}/e2e
           VOID_E2E_SCALE: "2"
           SHELL: /bin/zsh
+          PROMPT_EOL_MARK: ""
         run: |
           set +e
           node e2e/run.js --shard "$SHARD" "$CHECKS" 2>&1 | tee "$RUNNER_TEMP/e2e.log"

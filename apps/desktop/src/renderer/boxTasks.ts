@@ -33,7 +33,8 @@ function newTask(s: Shell, input: CreateThreadInput) {
 /**
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
  * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
- * its column stays the board's. If it can't be made, back to the box, what was typed back in it.
+ * its column stays the board's. If it can't be made, back to its board as the app has it then, what was typed back in its
+ * box (a project whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
  */
 function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
   const from = s.view;
@@ -66,10 +67,20 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
     (err: unknown) => {
       // What was typed back in its box (unless something else has been typed there since), shown as the chat goes.
       if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
-      const shown = s.viewNow.current;
-      if (shown.kind === "thread" && shown.threadId === chat.id) flushSync(() => s.setView(from));
-      done(false);
-      report(err);
+      // The state read again first, and set with the board in one frame (its page reads it as it's drawn: useDrawnWithChanges),
+      // so its board's drawn whole as the chat goes, as it now is: what failed may have changed it (a folder found gone asks
+      // for its folder in its box's place), never its box a frame before that.
+      const back = (next?: AppState) => {
+        const shown = s.viewNow.current;
+        flushSync(() => {
+          if (next) queryClient.setQueryData(stateKey, next);
+          if (shown.kind === "thread" && shown.threadId === chat.id) s.setView(from);
+        });
+        done(false);
+        report(err);
+      };
+      void queryClient.cancelQueries({ queryKey: stateKey }, { revert: false });
+      void api.getState().then(back, () => back());
     },
   );
 }

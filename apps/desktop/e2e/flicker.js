@@ -1042,7 +1042,8 @@ function installRecorder() {
     const kinds = frames.map(kind);
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat asks" && frames[0].page.startsWith("main · "),
+      // Its box's pills as sent: the kind (Session), then its worktree (main), its folder still there.
+      order.join(" ") === "board chat asks" && frames[0].page.includes(" · main · "),
       "a task that can't be made: its page at once, whole and still, then its board, its folder found gone: Folder disconnected in its box's place from the frame it's back",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );

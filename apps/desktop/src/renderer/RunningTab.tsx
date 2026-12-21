@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronRight, Layers, Square } from "lucide-react";
+import { Layers, Square } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
@@ -18,6 +18,7 @@ import { ago } from "./time";
 import { BotIcon, botColor } from "./ui/BotIcon";
 import { NameIn } from "./ui/NameIn";
 import { Caret } from "./ui/Caret";
+import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
@@ -212,7 +213,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds, bots: boolean): Gr
   const ordered = (entries: Entry[]) => [...going(entries), ...ended(entries)];
   if (by === "kind") {
     const kinds = [
-      { id: "background", label: "Background tasks", entries: listed.filter((e) => e.pick.kind !== "run") },
+      { id: "background", label: "Background", entries: listed.filter((e) => e.pick.kind !== "run") },
       ...(bots ? [{ id: "bots", label: "Bots", entries: listed.filter((e) => e.pick.kind === "run") }] : []),
     ];
     return kinds.map((k) => ({ ...k, entries: ordered(k.entries), open: folds[k.id] ?? true }));
@@ -248,7 +249,7 @@ export function RunningList({ entries, by, bots = false, folds, picked, onFold, 
 }
 
 /**
- * One's page, as a task's is from its board: Background tasks (its tab's icon, `Layers`, and its name: one button, which goes back
+ * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
  * to the list) › what it is, then what it did (A run). A review's, its bot's robot and name a crumb too: clicked, the bot's page
  * (`onOpenBot`; the user's call, Dec 18: "you should also be able to click on the bot ... bring you to the bot page").
  */
@@ -259,9 +260,9 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
       <div className="bar sub-bar">
         <button type="button" className="crumb" onClick={onBack}>
           <Layers size={14} className="crumb-icon" aria-hidden />
-          Background tasks
+          Background
         </button>
-        <ChevronRight size={14} className="crumb-sep" aria-hidden />
+        <CrumbSeparator />
         {botId && onOpenBot ? (
           <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
             {entry.bot}

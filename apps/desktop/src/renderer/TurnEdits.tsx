@@ -1,7 +1,8 @@
 import { Undo2 } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, memo, useContext, useMemo, useState } from "react";
-import type { AppState, TurnEdits, TurnFile } from "../shared/types";
+import type { TurnEdits, TurnFile } from "../shared/turnEdits";
+import type { AppState } from "../shared/types";
 import { api } from "./api";
 import { useConfirm } from "./ConfirmDialog";
 import { diffQuery } from "./DiffView";

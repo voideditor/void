@@ -14,7 +14,7 @@ import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { imageMenu } from "./imageMenu";
 import { fileQuery, filesQuery, refreshWorktree } from "./queries";
-import { attachmentOf, attachmentText, isAttachment } from "./attachmentFiles";
+import { attachmentOf, attachmentText, isAttachment, previewImage } from "./attachmentFiles";
 import { useConfirm } from "./ConfirmDialog";
 import { closeFileTab, draftOf, setDraft, useDrafts } from "./fileDrafts";
 import { useFileMenu } from "./fileMenu";
@@ -154,7 +154,7 @@ function useSave(cwd: string | null) {
 
 /** An attachment, read-only: an image as itself, text in the editor, anything else said to be binary. */
 function AttachmentView({ file }: { file: FileUIPart | null }) {
-  const image = !!file?.mediaType.startsWith("image/");
+  const image = file && previewImage(file.mediaType);
   const text = useMemo(() => (file && !image ? attachmentText(file) : null), [file, image]);
   if (!file) return null;
   if (image) return (

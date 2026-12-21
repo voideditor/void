@@ -122,13 +122,14 @@ const openToggles = async (page) => {
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await page.locator(".page.settings").waitFor();
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
-  const picker = page.locator('.page.settings button.pill[aria-label="Analytics"]');
-  await picker.waitFor();
+  // A switch (docs/design.md, On or off): on, it shares (Share, as this test calls it); off, its privacy mode (Don’t share).
+  const toggle = page.locator('.page.settings button.switch[aria-label="Analytics"]');
+  await toggle.waitFor();
+  const shown = async () => ((await toggle.getAttribute("data-state")) === "checked" ? "Share" : "Don’t share");
   return {
-    shown: () => picker.locator(".pill-label").innerText(),
+    shown,
     pick: async (name) => {
-      await picker.click();
-      await page.getByRole("option", { name, exact: true }).click();
+      if ((await shown()) !== name) await toggle.click();
     },
   };
 };

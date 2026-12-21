@@ -161,8 +161,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     await page.press(".thread-composer textarea", "Enter");
   };
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
-  /** The page's reply over too, once the app's is: its input box's button Send again, not Stop. */
-  const pageIdle = (ms = 15000) => page.locator('.thread-composer .send[aria-label="Send"]').waitFor({ timeout: ms }).catch(() => {});
+  /** Once the reply is over the empty box offers Send or Resume. */
+  const pageIdle = (ms = 15000) => page.locator('.thread-composer .send:is([aria-label="Send"], [aria-label="Resume"])').waitFor({ timeout: ms }).catch(() => {});
 
   // A worktree's task, from the project's Kanban (its row in the sidebar): its row, named for its first chat, opens that chat.
   const projectRow = page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') });
@@ -307,8 +307,9 @@ const status = (id, state) => ["item_status", { id, status: state }];
     steps,
   );
   await until(async () => !(await replying()), 15000);
-  await plan.waitFor({ state: "detached", timeout: 5000 });
-  check((await plan.count()) === 0 && (await activity.count()) === 0, "the finished reply leaves no activity or live plan in Spec");
+  await pageIdle();
+  const planSteps = () => plan.locator(".todo-step:visible").allTextContents();
+  check(same(await planSteps(), ["Look", "Change"]) && (await activity.count()) === 0, "Spec keeps the plan visible without a separate activity line when the reply ends");
 
   // ---- questions under an item (Asks), answered there as [text n] …; the agent goes on meanwhile. Answered, the question is a
   // followup of it, and under it the answer alone, theirs
@@ -324,7 +325,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
     "its questions show under it, the agent stopped meanwhile; its mark an orange dot, waiting on the user",
     { state: await stateOf(5), under: await under(5), mark: await markOf(5) },
   );
-  check((await page.locator(".asks-dock:not([hidden])").count()) === 0, "in Spec mode, under its message only: nothing over the input box");
+  check((await page.locator(".thread .asks:visible").count()) === 1, "Spec shows one question card under its message");
+  check(same(await planSteps(), ["Look", "Change"]), "a later Spec item without a plan leaves the last plan visible");
   await shot("asked");
   await ask.locator(".question-option", { hasText: "SQLite" }).click();
   await ask.getByRole("button", { name: "Submit" }).click();
@@ -395,8 +397,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await approval.getByRole("button", { name: "Allow", exact: true }).waitFor({ timeout: 15000 });
   const placedAt = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .spec-view").children].map((el) => el.classList[0]).filter((c, i, all) => c !== all[i - 1]));
   check(
-    (await page.locator(".spec-item .asks").count()) === 0 && same(placedAt, ["spec-item", "asks"]) && (await approval.locator(".asks-title").innerText()) === "Run echo approved > spec.txt",
-    "a command waiting for approval shows after the items, all of what it runs, not under an item",
+    (await page.locator(".spec-item .asks").count()) === 0 && same(placedAt, ["spec-item", "asks", "todo-list"]) && (await approval.locator(".asks-title").innerText()) === "Run echo approved > spec.txt",
+    "a command waiting for approval shows after the items and before the retained plan, all of what it runs, not under an item",
     placedAt,
   );
   await shot("approval");
@@ -491,11 +493,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
     { stopShown, sendShown, stopTook, replying: await replying(), working: await stateOf(next), another: await stateOf(another), pausedMarks },
   );
 
-  // ---- stopped with items left: Resume over the input box, where Create PR goes (Send stays Send); it sends [keep going], which
+  // ---- stopped with items left: Resume replaces Send. It sends [keep going], which
   // isn't an item, and a reply goes on, Resume gone while it does, and once it ends as the agent ended it
-  const resume = page.locator('.composer-suggestion .pr-suggestion[data-kind="resume"]');
+  const resume = page.locator('.thread-composer .send[aria-label="Resume"]');
   await resume.waitFor({ timeout: 3000 }).catch(() => {});
-  const resumeShown = { label: await resume.innerText().catch(() => null), send: await sendButton() };
+  const resumeShown = await sendButton();
   const itemsBefore = (await items()).length;
   await resume.click();
   await until(() => userTexts().at(-1) === "[keep going]", 5000);
@@ -507,8 +509,8 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await sleep(500);
   const afterKeepGoing = await resume.count();
   check(
-    resumeShown.label === "Resume" && resumeShown.send === "Send" && userTexts().at(-1) === "[keep going]" && !!resumed && !!going && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
-    "stopped with items left, Resume shows over the input box (Send stays Send); it sends [keep going], not an item, and a reply goes on, Resume gone while it does and once it ends as the agent ended it, items left or not",
+    resumeShown === "Resume" && userTexts().at(-1) === "[keep going]" && !!resumed && !!going && during === 0 && afterKeepGoing === 0 && (await items()).length === itemsBefore,
+    "stopped with items left, Resume replaces Send and continues the spec without adding another item",
     { resumeShown, sent: userTexts().slice(-2), resumed, going, during, afterKeepGoing, items: (await items()).length, itemsBefore },
   );
 
@@ -581,7 +583,7 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await until(() => saved().messages.at(-1)?.role === "assistant" && saved().messages.at(-1).text.includes("spec"), 15000);
   const system = saved().messages.at(-1).text;
   check(
-    ["- [text 3] Add a settings page: item 3, if there's none yet", "- [keep going]: they stopped you", "They see none of the text you write, and none of your other tool calls: only the spec.", "reaches them only through tell_user, show_widget, ask_user_options, ask_user_text or ask_user_env_var, under its item; text you write anywhere else is lost to them.", "What shows under each item, by its number:", "item_status(3, in_progress | done)", "tell_user(3, text)", "It shows under item 3, as your reply to it", "ask_user_options(3, questions)", "ask_user_text(3, what, message)", "ask_user_env_var(3, name, reason)", "list_items(states?)", "You can use several of these at once", "By default, each item goes to an agent of its own (start_agent", "Mark each done the moment it's finished", "Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (ask_user_options, ask_user_text or ask_user_env_var), but one you handed off", "wanted only a word from you: a question you've answered, a greeting"].every((line) => system.includes(line)) &&
+    ["- [text 3] Add a settings page: item 3, if there's none yet", "- [keep going]: they stopped you", "They see none of the text you write, and none of your other tool calls: only the spec.", "reaches them only through tell_user, show_widget, ask_user_options, ask_user_text or ask_user_env_var, under its item; text you write anywhere else is lost to them.", "What shows under each item, by its number:", "item_status(3, in_progress | done)", "tell_user(3, text)", "It shows under item 3, as your reply to it", "ask_user_options(3, questions)", "ask_user_text(3, what, message)", "ask_user_env_var(3, name, reason)", "list_items(states?)", "You can use several of these at once", "If you delegate work, pass its item numbers in items", "Mark each done the moment it's finished", "Before you end your turn, every item is marked done with item_status (after what you tell_user or show_widget about it) or waits on their answer (ask_user_options, ask_user_text or ask_user_env_var), but one you handed off", "wanted only a word from you: a question you've answered, a greeting"].every((line) => system.includes(line)) &&
       !["answer_question", "[add to", "[response", "irrelevant", "[revoke 3]", "[done 3]", "mark it done", "waits on them as tell_user", "not your replies' text"].some((gone) => system.includes(gone)),
     "the system prompt lists the messages, says the user sees none of the agent's words or other calls (only what its tools for it show, under its item: else it's lost to them) and what shows under each item (nothing the user can no longer do), each item going to a branch by default (the chat's a task)",
     system.slice(-900),
@@ -616,11 +618,11 @@ const status = (id, state) => ["item_status", { id, status: state }];
   await item(spec8).locator(".asks .question-option").first().waitFor({ timeout: 15000 });
   await until(async () => !(await replying()), 15000);
   await switchTo("Chat");
-  const questions = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child");
+  const questions = page.locator(".messages:not([hidden]) .messages-inner > .asks");
   await questions.locator(".question-option").first().waitFor({ timeout: 5000 });
   const itemWords = userTexts().find((t) => t.startsWith(`[text ${spec8}] `))?.slice(`[text ${spec8}] `.length);
   const inChat = await questions.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent }));
-  check(same(inChat, { about: itemWords, title: "Which font?" }) && (await page.locator(".asks-dock:not([hidden])").count()) === 0, "a spec question appears at the end of Chat with its item as context", inChat);
+  check(same(inChat, { about: itemWords, title: "Which font?" }) && (await page.locator(".thread .asks:visible").count()) === 1, "a spec question appears at the end of Chat with its item as context", inChat);
   await questions.locator(".question-option", { hasText: "Inter" }).click();
   await switchTo("Spec");
   await switchTo("Chat");
@@ -715,10 +717,14 @@ const status = (id, state) => ["item_status", { id, status: state }];
   // The quick one's agent done, its report held till its siblings' turns end: it owes it still, so the message is still its.
   await until(() => page.evaluate((id) => window.api.getState().then((s) => !s.replying.includes(id) && s.owing.includes(id)), agents.Quick), 30000);
   check(same(await markOf(quick), theirs[0]), "its agent done, its report held while the others work: still turning, its agent's", await markOf(quick));
+  const strip = page.locator(`.thread[data-chat="${CHAT}"] .running:visible`);
+  const showsCount = (text) => until(async () => same(await strip.allInnerTexts(), [text]), 5000);
+  check(await showsCount("2 agents running"), "2 agents running: the finished agent with a report held doesn't count", await strip.allInnerTexts());
   // Its agent stopped by the user: its line in the chat (which wakes nothing), the message as any other: cut short, paused.
   await page.evaluate((id) => window.api.stopReply(id), agents.Stopping);
   await until(async () => (await markOf(stopping))?.label === "Paused", 10000);
   check(same(await markOf(stopping), { label: "Paused", spin: false }), "its agent stopped by the user: as any other message, paused, its turn cut short", await markOf(stopping));
+  check(await showsCount("1 agent running"), "one stopped, only 1 agent running", await strip.allInnerTexts());
   // Marked done while its agent's still at work: done.
   await add(tools(status(slow, "done")));
   await until(async () => (await stateOf(slow)) === "done", 15000);

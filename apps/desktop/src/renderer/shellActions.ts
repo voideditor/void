@@ -6,6 +6,7 @@ import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
+import { archivedActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
@@ -18,7 +19,7 @@ import type { NewProjectAsk } from "./newProject";
 import { chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
-import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, type Panes, type SideTab } from "./sideTabs";
+import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -27,7 +28,7 @@ declare global {
     /** A link clicked in an agent's visual (Widget): beside the chat, or (`outside`) in the system's browser. */
     "void:open-link": CustomEvent<{ url: string; outside: boolean }>;
     /** A chat a reply links (Markdown's ChatLink). */
-    "void:open-chat": CustomEvent<string>;
+    "void:open-chat": CustomEvent<string | { taskId: string; chatId: string }>;
   }
 }
 
@@ -52,7 +53,7 @@ function boxActions(s: Shell) {
       if (!box) return shown;
       const files = change(box.files);
       if (files === box.files) return shown;
-      return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, box.send, files);
+      return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, files);
     });
   return {
     changeFiles,
@@ -65,9 +66,9 @@ function boxActions(s: Shell) {
       if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target, files: box.files });
       if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      s.setView(boxAt(target, box.send, box.files));
+      s.setView(boxAt(target, box.files));
     },
-    makeTask: (box: Box, target: Target, text: string, task: NewTask) => makeTask(s, box, target, { text, task }),
+    makeTask: (box: Box, sent: { text: string; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
   };
 }
 
@@ -106,15 +107,15 @@ function projectActions(s: Shell) {
     },
     deleteProject: (teamId: string | null, link: TeamProjectLink) =>
       void (async () => {
-        const team = s.state.cloud.teams.find((t) => t.id === link.gitScope?.teamId);
-        if (link.gitScope && !team) throw new Error("The team changed. Try again.");
+        const team = s.state.cloud.teams.find((t) => t.id === link.teamScope?.teamId);
+        if (link.teamScope && !team) throw new Error("The team changed. Try again.");
         const description = team
           ? `This permanently deletes the project from ${team.name} for everyone on the team. Local files stay on disk.`
           : "This permanently deletes the project from Void. Local files stay on disk.";
         if (!(await s.confirm({ title: `Delete “${link.name}”?`, description, action: "Delete project", danger: true }))) return;
         const project = await settingsProject(s.state.cloud, teamId, link);
         if (project.name !== link.name) throw new Error("The project changed. Try again.");
-        await updateState(() => api.removeProject(project.id, teamId, project.gitScope));
+        await updateState(() => api.removeProject(project.id, teamId, project.teamScope));
         s.setView((current) => (showing(s.state, current, project.id) ? null : current));
         void queryClient.invalidateQueries({ queryKey: ["team-projects"] });
         void queryClient.invalidateQueries({ queryKey: ["env-vars", project.id] });
@@ -137,12 +138,11 @@ function projectActions(s: Shell) {
     /** A bot deleted from its row's ⋯ on the board, asked first, as a task is. */
     removeBot: (bot: RepoReviewer) =>
       void (async () => {
-        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "Deletes the bot. Can’t be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete “${bot.name}”?`, description: "This will delete the bot and its instructions. It can't be undone.", action: "Delete", danger: true }))) return;
         await updateState(() => api.deleteRepoReviewer(bot.id), (st) => ({ ...st, repoReviewers: st.repoReviewers.filter((r) => r.id !== bot.id) }));
       })().catch(report),
-    /** A bot renamed in its row on the board: at once, then saved. */
-    renameBot: (id: string, name: string) =>
-      void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report),
+    /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
+    renameBot,
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
@@ -157,23 +157,11 @@ function projectActions(s: Shell) {
     openNewTeam: () => s.settingsAt({ to: "new-team" }),
     openBilling: () => s.settingsAt({ to: "team-billing" }),
     newTask: s.newTask,
+    newTaskIn: s.newTaskIn,
     // Settings' (its Closed chats, Worktrees and Projects).
     renameProject, setProjectFolder, restoreWorktree, unarchive,
   };
 }
-
-/**
- * Has the worktree's agent do `text`, with `files` (in spec mode, as a new item): the chat shown, if it's there, else the one
- * there written in last. With none there, a box sends it (keeping what's open beside the chat shown, if it's there).
- */
-const instructing = (s: Shell) => (projectId: string, worktreePath: string, text: string, files: FileUIPart[]) => {
-  const there = (t: Thread | undefined): t is Thread => !!t && t.projectId === projectId && t.worktreePath === worktreePath && !t.archivedAt && !isSideChat(t);
-  const chat = there(s.thread) ? s.thread : s.state.threads.filter(there).sort((a, b) => b.updatedAt - a.updatedAt).at(0);
-  const here = s.at?.projectId === projectId && s.at.worktreePath === worktreePath;
-  if (!chat) return s.startNew({ projectId, worktreePath }, { id: Date.now(), text, worktreeName: "" }, files, here ? s.panes : undefined);
-  // In either mode: the agent gets it in its reply going, or in one of its own.
-  void updateState(() => api.sendSpec(chat.id, text, files)).catch(report);
-};
 
 /**
  * A task's Main agent's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
@@ -191,7 +179,7 @@ function closeManager(s: Shell) {
       const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
       picked = await s.choose({ title: "Close Main agent?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
     } else {
-      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes its chat and starts a new one. Can’t be undone.", action: "Start new", danger: true })) ? "" : null;
+      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes the chat and starts a new one. Can't be undone.", action: "Start new", danger: true })) ? "" : null;
     }
     if (picked === null) return;
     await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));
@@ -201,18 +189,7 @@ function closeManager(s: Shell) {
 }
 
 function taskActions(s: Shell) {
-  const instructIn = instructing(s);
   return {
-    instructIn,
-    mergeBranches: (projectId: string, task: string) =>
-      void (async () => {
-        const project = s.state.projects.find((p) => p.id === projectId);
-        const worktree = project?.worktrees.find((w) => w.path === task);
-        const skill = (await queryClient.ensureQueryData({ queryKey: ["skills"], queryFn: api.skills })).find((k) => k.id === "merge-worktrees");
-        if (!project || !worktree || !skill) return;
-        const message = skill.content.replaceAll("{branch}", worktree.branch ?? worktree.label).replaceAll("{base}", project.defaultBranch ?? "the default branch");
-        instructIn(projectId, task, message.trim(), []);
-      })().catch(report),
     archiveWorktree: (projectId: string, worktreePath: string) =>
       void (async () => {
         const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);
@@ -220,7 +197,7 @@ function taskActions(s: Shell) {
         // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
         // again here would leave its row a frame after its menu's gone.
         const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
-        const description = `Its uncommitted changes (+${status?.added} −${status?.removed}) stay in its folder.`;
+        const description = `This will archive the chat, but the +${status?.added} -${status?.removed} changes will stay in the folder.`;
         if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
         if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
@@ -272,7 +249,7 @@ function taskActions(s: Shell) {
       const gone = s.state.threads.find((t) => t.id === threadId);
       if (!gone) return;
       void (async () => {
-        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes its chat. Can’t be undone.", action: "Delete", danger: true }))) return;
+        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes the chat. Can’t be undone.", action: "Delete", danger: true }))) return;
         const next = await api.deleteThread(threadId);
         s.leaveChat(gone.id);
         queryClient.setQueryData(stateKey, next);
@@ -323,7 +300,7 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
     /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
     openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
-    continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, null, [file]),
+    continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, [file]),
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
 }
@@ -357,7 +334,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
       else s.openBeside((p) => openSide(p, "terminal"));
     },
     "toggle-side": s.toggleSide,
-    "new-task": s.newTask,
+    "new-task": () => s.newTask(),
     "new-agent": s.addAgent,
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
     "close-pane": (inBrowser) => {
@@ -407,14 +384,18 @@ const withoutBrowser = (s: Shell, id: string) =>
     const key = `browser:${id}`;
     const has = (side: (typeof sides)[string]) => tabsOf(side.panes).some((t) => t.key === key);
     if (!Object.values(sides).some(has)) return sides;
-    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? { ...side, panes: closeSide(side.panes, key) } : side]));
+    return Object.fromEntries(Object.entries(sides).map(([k, side]) => [k, has(side) ? withPanes(side, closeSide(side.panes, key)) : side]));
   });
+
+/** A bot renamed, in its row on the board or its title on its page: at once, then saved. */
+export const renameBot = (id: string, name: string) =>
+  void updateState(() => api.renameRepoReviewer(id, name), (st) => ({ ...st, repoReviewers: st.repoReviewers.map((r) => (r.id === id ? { ...r, name } : r)) })).catch(report);
 
 export function useShellActions(s: Shell) {
   // The tab each link opened beside each chat (by the chat's key and the link's address; its page's id, null while it's
   // made): clicked again, the link brings that tab to the front, as a browser goes to a page that's open.
   const [linkTabs] = useState(() => new Map<string, { id: string | null }>());
-  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
+  const actions = useStableCallbacks({ ...projectActions(s), ...taskActions(s), ...archivedActions(s), ...projectDeleteActions(s), ...besideActions(s, linkTabs), ...boxActions(s), closeBrowser: (id: string) => withoutBrowser(s, id), closeManager: () => closeManager(s) });
   // ⌘← and ⌘→: back and forward, wherever the keys aren't a field's or a menu's.
   useBackKeys(s);
   const sideActions = useStableCallbacks({
@@ -474,7 +455,7 @@ export function useShellActions(s: Shell) {
         else actions.openUrl(href);
       }),
       listen("void:open-link", ({ detail }) => (detail.outside ? void api.openExternal(detail.url).catch(report) : actions.openUrl(detail.url))),
-      listen("void:open-chat", ({ detail }) => actions.openChat(detail)),
+      listen("void:open-chat", ({ detail }) => typeof detail === "string" ? actions.openChat(detail) : actions.openRemote(detail.taskId, detail.chatId)),
     ];
     void api.settingsReady(true);
     void queryClient.invalidateQueries({ queryKey: stateKey });

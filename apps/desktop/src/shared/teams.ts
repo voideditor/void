@@ -68,7 +68,14 @@ export interface ProjectMemory {
   sourceTaskId: string | null;
 }
 
+export type MessageDirection = "outgoing" | "incoming";
 export type TeammateMessages = "ask" | "immediate";
+
+/** The destination and literal text verified by Void for a single outgoing send. */
+export type MessagePermission = { kind: "message"; chatId: string; title: string; by: string; text: string };
+
+/** Older or private sources are anonymous. A shared ID needs a fresh access check before showing its title. */
+export type TeammateSource = true | { sharedId: string };
 
 /** The owner sees these before they enter the chat or reach any model. */
 export interface TeammateRequest {
@@ -78,14 +85,19 @@ export interface TeammateRequest {
   teamId: string;
   senderName: string;
   text: string;
+  viaChat?: TeammateSource;
 }
 
 export type OutgoingMessage = {
   id: string;
   text: string;
   senderName?: string;
+  viaChat?: TeammateSource;
   status: "pending" | "accepted" | "declined" | "delivered";
 };
+
+/** The sender's copy of a decision, keyed by the inbox row returned by send_chat_message. */
+export type MessageReceipt = { id: string; chat_id: string; status: OutgoingMessage["status"] | "revoked" };
 
 /** A task shared with the team picked by someone else (or by this account on another computer). */
 export interface RemoteTask {
@@ -113,6 +125,8 @@ export interface RemoteTask {
 export interface RemoteChat {
   mode?: ChatMode;
   id: string;
+  /** The host has shared an unfinished reply in this particular chat. */
+  streaming: boolean;
   outbox?: OutgoingMessage[];
   kind: "manager" | "agent";
   ordinal: number;

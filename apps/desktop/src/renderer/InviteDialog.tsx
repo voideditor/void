@@ -31,9 +31,7 @@ export function InviteDialog({ cloud, onClose, onNewTeam }: { cloud: CloudState;
           }}
         >
           <Dialog.Title className="alert-title">Invite people to {team.name}</Dialog.Title>
-          <Dialog.Description className="alert-description">
-            Share this link to invite people.{paid && " If joining would increase the bill, the billing owner must approve the request."}
-          </Dialog.Description>
+          <Dialog.Description className="alert-description">Share this link to invite people.</Dialog.Description>
           <div className="alert-body invite-team">
             <ShareSettings cloud={cloud} billing={billing} showBilling={paid} />
           </div>

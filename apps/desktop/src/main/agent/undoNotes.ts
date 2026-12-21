@@ -1,4 +1,8 @@
+import type { UIMessage } from "ai";
 import type { Message } from "../../shared/types";
+
+/** A message's parts as the agent's sent them, `note` (what the app tells it with them) before its words. */
+export const withNote = (note: string | undefined, parts: UIMessage["parts"]): UIMessage["parts"] => (note ? [{ type: "text", text: note }, ...parts] : parts);
 
 /**
  * What the agent's told of a turn's edits undone (Undo, under its reply: turnEdits.ts), with the first message it gets after:

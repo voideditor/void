@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Command } from "cmdk";
 import { ChevronDown, ChevronRight, LayoutGrid, Plug, Plus, Zap } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { AiSettings, Effort, ModelOption, ProviderStatus } from "../shared/types";
 import { MENU_INSET, usePopupBounds } from "./popups";
 import { ProviderIcon } from "./ProviderIcon";
@@ -43,8 +43,8 @@ const LEVEL_ROW = 24;
 
 type Groups = { provider: ProviderStatus; models: ModelOption[] }[];
 
-/** The provider clicked last in the menu's column, by its ID ("" for All providers), kept for it to open on (this Mac's). */
-const CLICKED = "void.model-menu-provider";
+/** Only the explicit All providers choice ("") applies across chats. Ignore provider IDs saved by older versions. */
+const PROVIDER_FILTER = "void.model-menu-provider";
 const modelKey = (provider: string) => `void.model-menu-model.${provider}`;
 
 /** Remember picks from either model list, including All providers. Seed the original model on the first switch. */
@@ -59,22 +59,27 @@ function rememberPicks(settings: AiSettings, current: ModelOption, onChange: (id
   };
 }
 
-/** What the menu opens on: the provider clicked last (All providers, null) while it's still there; else the picked model's. */
-function openedOn(groups: Groups, model: ModelOption): string | null {
-  const clicked = localStorage.getItem(CLICKED);
-  if (clicked === "") return null;
-  const there = (id: string | null) => groups.some((g) => g.provider.id === id);
-  if (there(clicked)) return clicked;
-  return there(model.provider) ? model.provider : null;
+/** Follow the pill even if the active model changes when settings refresh. With one provider, always show its icon as selected. */
+function showing(settings: AiSettings, model: ModelOption, showAll: boolean) {
+  const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
+  const group = showAll && groups.length > 1 ? undefined : groups.find((g) => g.provider.id === model.provider);
+  return { groups, on: group?.provider.id ?? null, shown: group ? [group] : groups };
 }
 
-/**
- * The provider whose models show (null: every one's, All providers), and theirs. With one provider, no All providers (it'd
- * list the same): that one's, whatever was clicked last (All providers, kept, back with a second).
- */
-function showing(groups: Groups, filter: string | null): { on: string | null; shown: Groups } {
-  const on = groups.length > 1 ? filter : (groups[0]?.provider.id ?? null);
-  return { on, shown: on ? groups.filter((g) => g.provider.id === on) : groups };
+/** Wait for Radix to size and focus the menu before revealing the selection in each scrollable list. */
+function useMenuFocus(open: boolean, many: boolean) {
+  const menu = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      const root = menu.current;
+      root?.querySelector<HTMLInputElement>("[cmdk-input]")?.focus();
+      root?.querySelector('.model-menu-rail [aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+      root?.querySelector(".model-menu-models :is([data-checked], [aria-checked=true])")?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, many]);
+  return menu;
 }
 
 interface ModelPickerProps {
@@ -87,26 +92,16 @@ interface ModelPickerProps {
 }
 
 /**
- * The model replies come from, in a composer (a chat's own, `value`; else the default), by provider (searched, with many),
- * the one picked by its background; its providers' icons in a card floating at the menu's left (All providers first, with
- * two or more), one clicked its models alone (its search searches them), the one clicked last's as it opens (till one is,
- * the picked model's provider's); a name cut short, said whole in a tooltip; under them, what that model can be told,
- * disabled where it can't: how hard it thinks (Effort, a menu of its levels) and its fast mode. With no provider yet, a way
- * to Settings instead.
+ * The composer's model, either the chat's own (`value`) or the default. The menu shows the active model's provider
+ * unless All providers was chosen. Effort and Fast apply to the selected model. With no provider yet, link to Settings.
  */
 export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPickerProps) {
   const settings = useAiSettings();
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState<string | null>(null);
-  const search = useRef<HTMLInputElement>(null);
+  const [showAll, setShowAll] = useState(false);
   const bounds = usePopupBounds();
   const many = (settings?.models.length ?? 0) > LISTED;
-  // With many, straight into the search once the menu has put the focus in itself.
-  useEffect(() => {
-    if (!open || !many) return;
-    const frame = requestAnimationFrame(() => search.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [open, many]);
+  const menu = useMenuFocus(open, many);
   if (!settings) return null;
   // A model whose provider has gone falls back to the default, as its replies do.
   const model = settings.models.find((m) => m.id === value) ?? settings.models.find((m) => m.id === settings.model) ?? settings.models.at(0);
@@ -120,11 +115,10 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
   }
   const levels = model.efforts.length > 1;
   const tuned = tuningOf(model, settings, chat);
-  const groups = settings.providers.map((provider) => ({ provider, models: settings.models.filter((m) => m.provider === provider.id) })).filter((g) => g.models.length > 0);
-  const { on, shown } = showing(groups, filter);
+  const { groups, on, shown } = showing(settings, model, showAll);
   const pick = rememberPicks(settings, model, onChange);
   const filterBy = (id: string | null) => {
-    setFilter(id);
+    setShowAll(id === null);
     if (!id || id === model.provider) return;
     const choices = groups.find((g) => g.provider.id === id)?.models;
     if (!choices) return;
@@ -132,11 +126,10 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
     const next = choices.find((m) => m.id === last) ?? choices.find((m) => m.id === settings.model) ?? choices[0];
     if (next) pick(next.id);
   };
-  // Read again as it opens: an agent's models' levels are learned as they're used. It opens on the provider clicked last
-  // (openedOn), lined up with its pill's right edge (the pill's at the box's right).
+  // Read again as it opens: an agent's models' levels are learned as they're used.
   const onOpenChange = (next: boolean) => {
     if (next) {
-      setFilter(openedOn(groups, model));
+      setShowAll(localStorage.getItem(PROVIDER_FILTER) === "");
       void queryClient.invalidateQueries({ queryKey: aiSettingsKey });
     }
     setOpen(next);
@@ -154,7 +147,7 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu model-menu" align="end" sideOffset={6} {...bounds}>
+        <DropdownMenu.Content ref={menu} className="menu model-menu" align="end" sideOffset={6} {...bounds}>
           {/* Always, with one provider too: its + (Add provider) is there whatever's connected. */}
           <ProviderRail
             groups={groups}
@@ -167,7 +160,7 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
           />
           <div className="model-menu-main">
             <div className="model-menu-models">
-              {many ? <SearchedModels groups={shown} picked={model.id} search={search} onPick={pick} /> : <ListedModels groups={shown} picked={model.id} onPick={pick} />}
+              {many ? <SearchedModels groups={shown} picked={model.id} onPick={pick} /> : <ListedModels groups={shown} picked={model.id} onPick={pick} />}
             </div>
             <DropdownMenu.Separator className="menu-separator" />
             <EffortMenu model={model} effort={tuned.effort} disabled={!levels} onPick={tuned.onEffort} />
@@ -185,7 +178,8 @@ export function ModelPicker({ value, chat, onChange, onOpenSettings }: ModelPick
  */
 function ProviderRail({ groups, filter, onFilter, onAdd }: { groups: Groups; filter: string | null; onFilter: (id: string | null) => void; onAdd: () => void }) {
   const click = (id: string | null) => {
-    localStorage.setItem(CLICKED, id ?? "");
+    if (id === null) localStorage.setItem(PROVIDER_FILTER, "");
+    else localStorage.removeItem(PROVIDER_FILTER);
     onFilter(id);
   };
   return (
@@ -255,11 +249,11 @@ function ModelName({ label }: { label: string }) {
  * never changes which is picked, and another clicked, its models are searched for the same. A provider's name, its group's
  * heading, is only read out (`.model-menu`'s CSS hides it); a separator between one provider's and the next's.
  */
-function SearchedModels({ groups, picked, search, onPick }: { groups: Groups; picked: string; search: RefObject<HTMLInputElement | null>; onPick: (id: string) => void }) {
+function SearchedModels({ groups, picked, onPick }: { groups: Groups; picked: string; onPick: (id: string) => void }) {
   const [query, setQuery] = useState("");
   return (
-    <Command className="command" label="Models" onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
-      <Command.Input ref={search} className="command-input" placeholder="Search models" value={query} onValueChange={setQuery} />
+    <Command className="command" label="Models" defaultValue={picked} onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
+      <Command.Input className="command-input" placeholder="Search models" value={query} onValueChange={setQuery} />
       <Command.List className="command-list">
         <Command.Empty className="command-empty">No models found</Command.Empty>
         {groups.map(({ provider, models }, i) => (

@@ -1,6 +1,6 @@
 // Pull requests: a branch's in its Changes tab's picker, under Pull requests (not the sidebar or the Kanban), the PR tab (conversation, files, each drawn
 // whole in the frame its tab shows, line comments kept pending and submitted as one review), nothing over the input box (a
-// branch's pull request is its Main agent's to open and merge), Settings › Skills, the side column's tabs and +, and
+// branch's pull request is its Main agent's to open and merge), Settings › Internal prompts, the side column's tabs and +, and
 // the CI tab.
 // A fake gh answers from fixtures and logs every call; nothing reaches GitHub.
 // Usage: node e2e/prs.js [shots-prefix]
@@ -174,8 +174,7 @@ if (args.includes("--input")) {
 `,
   { mode: 0o755 },
 );
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 // Signed in to Void (the stand-in account), its GitHub not linked: a pull request here needs the GitHub CLI alone.
 fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-1", email: "t@example.com" }, profile: {}, devices: [] }));
 const chat = {
@@ -392,8 +391,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await prTab("Files changed");
 
   // ---- the branch has an open pull request: nothing over its input box for it (it's its Main agent's to merge)
-  /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
-  const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await page.locator(".thread:not([hidden]) .thread-composer textarea").count()) === 1 && (await floating()).length === 0, "its pull request open: nothing over its input box", await floating());
   /**
    * What the task's row on the Kanban shows it needs next, once it's `kind`: from the Kanban; then the task again, its pull
@@ -546,7 +544,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "New tab"]) && (await shownSideTab()) === "New tab", "+ opens a new tab at the end, and shows it", await sideTabs());
   await openByHand(page);
   const options = await page.locator(".side-new-option .label").allInnerTexts();
-  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background tasks", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background (no Board: the board's the sidebar's), then changes and files, the terminal and the browser, a PR review and CI Overview", options);
+  check(JSON.stringify(options) === JSON.stringify(["Side Chat", "Background", "Changes", "Files", "Terminal", "Browser", "PR", "CI"]), "offering, all at once, a side chat and Background (no Board: the board's the sidebar's), then changes and files, the terminal and the browser, a PR review and CI Overview", options);
   const center = await page.evaluate(() => {
     const body = document.querySelector(".side-body").getBoundingClientRect();
     const groups = [...document.querySelectorAll(".side-new > .side-new-group")].map((g) => g.getBoundingClientRect());
@@ -665,46 +663,27 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     await tab.locator(".side-tab-close").click();
   };
   for (const label of ["PR 5", "PR 7", "CI", "Changes"]) await closeTab(label);
-  await until(async () => JSON.stringify(await sideTabs()) === '["New tab"]');
-  check(JSON.stringify(await sideTabs()) === '["New tab"]' && (await page.locator(".side").count()) === 1, "closing every tab leaves the column open, on a new tab", await sideTabs());
-  check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");
-  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor({ state: "detached" });
+  check((await sideTabs()).length === 0, "closing every tab hides the column", await sideTabs());
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button hides it, and brings it back on its new tab", await sideTabs());
+  check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button opens it on a new tab", await sideTabs());
 
-  // ---- Settings › Skills: each of the app's skills, as built in, to change
+  // ---- Settings › Internal prompts contains only the read-only System prompt.
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: "Skills" }).click();
-  await page.locator(".skill").first().waitFor();
-  const skillNames = await until(async () => {
-    const names = await page.locator(".skill-name").allInnerTexts();
-    return names.length === 6 && names;
-  }, 5000);
+  await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
+  const systemPrompt = page.locator('.internal-prompt[data-prompt="system-prompt"]');
+  await systemPrompt.locator(".internal-prompt-trigger").click();
+  const promptNames = await page.locator(".internal-prompt-name").allInnerTexts();
+  check(promptNames.length === 1 && promptNames[0] === "System prompt", "Internal prompts shows only the System prompt", promptNames);
+  const promptText = systemPrompt.locator(".internal-prompt-text");
   check(
-    JSON.stringify(skillNames) === JSON.stringify(["Push", "Create PR", "Merge PR", "Merge branches", "Check for overlap", "System prompt"]),
-    "Settings has Skills: Push, Create PR, Merge PR, Merge branches, Check for overlap; then the System prompt, to read",
-    await page.locator(".skill-name").allInnerTexts(),
+    (await promptText.inputValue()).length > 0 &&
+      (await promptText.getAttribute("readonly")) !== null &&
+      (await systemPrompt.getByRole("button", { name: "More", exact: true }).count()) === 0,
+    "the System prompt is read-only",
   );
-  const createSkill = page.locator('.skill[data-skill="create-pr"]');
-  const skillMenu = createSkill.getByRole("button", { name: "More", exact: true });
-  // Each its name at first: opened, its box.
-  await createSkill.locator(".skill-trigger").click();
-  check(
-    (await createSkill.locator(".skill-editor").inputValue()) === "Push this branch with git, then open a pull request for it with gh into the branch named (--base; none named, the repository's default), with a title and description that sum up its changes.\n" &&
-      (await skillMenu.count()) === 0,
-    "each as built in, with no Reset",
-  );
-  await shot("light-skills");
-  await createSkill.locator(".skill-editor").fill("Open a draft pull request for this branch with gh.");
-  // Out of the box: it's saved.
-  await createSkill.locator(".skill-about").click();
-  const skillFile = path.join(DATA, "skills", "create-pr.md");
-  await until(() => fs.existsSync(skillFile));
-  check(fs.existsSync(skillFile) && fs.readFileSync(skillFile, "utf8") === "Open a draft pull request for this branch with gh.\n", "a changed one is kept as a Markdown file", fs.existsSync(skillFile) && fs.readFileSync(skillFile, "utf8"));
-  await until(async () => (await skillMenu.count()) === 1, 3000);
-  check((await skillMenu.count()) === 1, "with a menu to reset the custom skill");
+  await shot("light-internal-prompts");
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
 
@@ -729,21 +708,6 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   const none = { rows: await pastRows.allInnerTexts(), line: await pastRows.first().evaluate((el) => ({ role: el.getAttribute("role"), disabled: el.hasAttribute("data-disabled"), empty: el.classList.contains("empty"), opacity: getComputedStyle(el).opacity })) };
   check(same(none.rows, ["No pull requests"]) && same(none.line, { role: null, disabled: false, empty: true, opacity: "1" }) && (await pastCount()) === "0", "a branch without pull requests: Changes' picker says so under Pull requests, in an entry's place but no entry (Empty: not disabled, not faded)", none);
   await page.keyboard.press("Escape");
-
-  // Reset in Settings: the built-in one again.
-  await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
-  await page.locator(".settings-nav-item", { hasText: "Skills" }).click();
-  await skillMenu.click();
-  await page.getByRole("menuitem", { name: "Reset skill", exact: true }).click();
-  await page.getByRole("button", { name: "Reset skill", exact: true }).click();
-  await until(async () => !fs.existsSync(skillFile) && (await skillMenu.count()) === 0, 3000);
-  await createSkill.locator(".skill-trigger").click();
-  check(
-    !fs.existsSync(skillFile) && (await createSkill.locator(".skill-editor").inputValue()).startsWith("Push this branch") && (await skillMenu.count()) === 0,
-    "Reset puts the built-in one back",
-  );
-  await page.keyboard.press("Escape");
-  await page.locator(".page.settings").waitFor({ state: "detached" });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

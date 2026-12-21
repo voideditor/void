@@ -2,24 +2,31 @@ import { User } from "lucide-react";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 
-/** Who made the task or bot. */
-export function RowPerson({ person }: { person: string | null }) {
+/**
+ * Who it's for, one column (the user's call, Dec 19, the board's columns: "the justme move to the who or justme"): Just me
+ * on your private tasks (only you see them, so whose is plain), else whose it is, their face (yours on your own once you're
+ * signed in, a teammate's on theirs); a bot's, its maker's.
+ */
+export function RowPerson({ person, shared = null }: { person: string | null; shared?: boolean | null }) {
   return (
     <span className="task-person">
-      {person && (
-        <Tip label={person}>
-          <span className="task-avatar">
-            <Avatar name={person} />
-          </span>
-        </Tip>
+      {shared === false ? (
+        <JustMe />
+      ) : (
+        person && (
+          <Tip label={person}>
+            <span className="task-avatar">
+              <Avatar name={person} />
+            </span>
+          </Tip>
+        )
       )}
     </span>
   );
 }
 
-/** Only Just me tasks show an icon after the change counts. */
-export function RowShare({ shared }: { shared: boolean | null }) {
-  if (shared !== false) return null;
+/** A private task's mark: its icon, named Just me. */
+function JustMe() {
   return (
     <Tip label="Just me">
       <span className="task-share-icon" role="img" aria-label="Just me">

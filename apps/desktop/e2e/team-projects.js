@@ -12,7 +12,6 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
-const { createClient } = require("@supabase/supabase-js");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -159,53 +158,48 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     teamsOf(),
   );
 
-  // ---- The same local checkout has two teams' settings. In Acme I'm the owner, in Side project a member.
+  // ---- The same local checkout belongs to two teams. In Acme I'm the owner, in Side project a member.
   const bothRepo = "github.com/acme/both";
   const bothId = (team) => cloud.db.projects.find((p) => p.org_id === team && p.repo === bothRepo).id;
   const acmeBoth = bothId(ACME);
   const sideBoth = bothId(SIDE);
-  const shared = (id) => cloud.db.projects.find((p) => p.id === id).git_project_settings;
   const local = () => readProjects().find((p) => p.id === "p-both");
   const projectSettings = page.locator(".page.project-settings");
   const teamScope = "Syncs across the team";
   const localScope = "Only you";
-  const gitRows = projectSettings.locator('[data-section="git"]');
-  const option = (label) => gitRows.locator(`button.pill[aria-label="${label}"]`);
-  const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
+  const mergeInto = projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true });
+  const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shownProject = (id = "p-both") => page.evaluate((pid) => window.api.getState().then((s) => s.projects.find((p) => p.id === pid)), id);
   async function openBoth() {
     await projectRow("both").hover();
     await projectRow("both").getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
     await followProjectLink(page, "both");
-    await gitRows.waitFor({ timeout: 8000 });
-    const scopes = await projectSettings.locator('.settings-section:not([data-section="env-vars"]) .setting').evaluateAll((rows) => rows.map((row) => {
-      const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
-      const box = icon?.getBoundingClientRect();
+    await mergeInto.waitFor({ timeout: 8000 });
+    // Who each is for, an icon just after its name, every row alike (the user's call, Dec 20: "the person icon is on LHS in
+    // first 2 rows why would u make it on RHS on last row"): its gap from the name's words.
+    // Every setting's row (not Delete project, at the end: something done, no one it's for).
+    const scopes = await projectSettings.locator('.settings-section:not([data-section="env-vars"]):not([data-section="delete"]) .setting').evaluateAll((rows) => rows.map((row) => {
+      const name = row.querySelector(".setting-name");
+      const icon = name?.querySelector('.setting-scope[role="img"]');
+      const words = document.createRange();
+      if (name?.firstChild) words.selectNodeContents(name.firstChild);
       return {
-        label: row.querySelector(".setting-label, button")?.textContent,
+        label: name?.textContent,
         scope: icon?.getAttribute("aria-label"),
-        gap: box?.width ? row.getBoundingClientRect().right - box.right : null,
+        gap: icon && name?.firstChild ? Math.round(icon.getBoundingClientRect().left - words.getBoundingClientRect().right) : null,
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope],
-      ["Automatic memories", localScope], ["Memory model", localScope], ["View memories", teamScope],
-      ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
-      ["Merge PR", teamScope], ["Merge into", localScope],
+      ["Name", teamScope], ["Folder", localScope], ["Merge into", localScope],
+      ["Automatic memories", localScope], ["Memory model", localScope], ["Memories", teamScope],
     ];
-    check(same(scopes.map(({ label, scope }) => [label, scope]), expected) && !(await gitRows.getByRole("radiogroup").count()),
-      "Each row shows who the setting affects, with no GitHub mode switch", scopes);
-    check(scopes.every(({ gap }) => gap !== null && Math.abs(gap) <= 1), "Every scope icon sits at the right edge of its row", scopes);
+    check(same(scopes.map(({ label, scope }) => [label, scope]), expected), "Each row shows who the setting affects", scopes);
+    check(new Set(scopes.map(({ gap }) => gap)).size === 1 && scopes[0].gap !== null && scopes[0].gap > 0 && scopes[0].gap <= 8, "Every scope icon sits just after its row's name, the same gap on each", scopes);
   }
   async function closeSettings() {
     await page.keyboard.press("Escape");
     await closeSettingsAfterProject(page);
-  }
-  async function pick(label, name) {
-    await option(label).click();
-    await page.getByRole("option", { name, exact: true }).click();
-    await page.getByRole("listbox").waitFor({ state: "detached" });
   }
   async function tipOf(target, words) {
     await target.hover();
@@ -215,38 +209,15 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
 
   await openBoth();
-  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope]]) {
+  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope], ["Merge into", localScope]]) {
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check((await option("Push").textContent()) === "Ask first" && (await option("Pull requests").textContent()) === "Use pull requests" &&
-    shared(acmeBoth).prs === undefined, "Team projects start with Ask first and Use pull requests before GitHub is connected");
-  check(!(await gitRows.locator(".setting-info").count()), "Owners with a repository see no read-only help");
+  check(await mergeInto.isEnabled() && (await mergeInto.textContent()) === "main", "An owner sees the local repository's default branch");
   await shot("team-owner");
-  await pick("Push", "Push without asking");
-  check(await within(() => shared(acmeBoth).push === "allow"), "An owner edits the team's Push instruction", shared(acmeBoth));
-  await pick("Pull requests", "Push only");
-  check(await within(() => shared(acmeBoth).prs === false && shared(acmeBoth).push === "allow") && (await option("Create PR").isDisabled()),
-    "The team's PR choice preserves Push and disables Create PR", shared(acmeBoth));
-  check(!local().gitPermissions && cloud.db.profiles.every((p) => !Object.hasOwn(p, "git_project_settings")),
-    "Team instructions are stored on the project alone");
   await closeSettings();
-  const other = await shownProject("p-demo");
-  check(other.gitScope?.teamId === ACME && other.gitPermissions.push === "ask" && other.gitPermissions.prs, "A second project in Acme keeps its own instructions", other);
 
-  // Lee owns Side project. Use the same API against the local stand-in.
-  const client = (sub) => createClient(cloud.url, "test", { accessToken: async () => "test." + Buffer.from(JSON.stringify({ sub })).toString("base64url") + ".test" });
-  const lee = client(LEE);
-  const me = client(ME);
-  const setSide = (as, patch) => as.rpc("set_project_git_instruction", { p_project_id: sideBoth, p_patch: patch });
-  await setSide(lee, { push: "ask", prs: true, create: "allow", merge: "ask" }).throwOnError();
-  const denied = await setSide(me, { push: "allow" });
-  const direct = await me.from("projects").update({ git_project_settings: {} }).eq("id", sideBoth);
-  check(denied.error?.code === "42501" && direct.error?.code === "42501", "A member cannot change instructions through the RPC or the table");
-  const branch = await setSide(lee, { mergeInto: "main" });
-  check(branch.error?.code === "22023", "Even an owner cannot save a branch as a team instruction");
-
-  // ---- Settings lists even an empty No project once per team alongside its local and shared projects.
+  // Even when empty in the sidebar, No project belongs in each team's list alongside local and shared projects.
   const SIDE_LIST = ["both", "side", "notes", "tool", "lib"];
   await page.locator(".sidebar-bottom .row-main", { hasText: /^Settings$/ }).click();
   const settings = page.locator(".page.settings");
@@ -255,50 +226,29 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await teamList(ACME).and(page.locator("[data-current]")).waitFor();
   await teamList(SIDE).getByRole("button", { name: "Open tool settings", exact: true }).waitFor();
   for (const [team, name, expected] of [[ACME, "Acme", ACME_LIST], [SIDE, "Side project", SIDE_LIST]]) {
-    const list = teamList(team);
-    const group = list.getByRole("group", { name: "Team projects", exact: true });
+    const group = teamList(team).getByRole("group", { name: "Team projects", exact: true });
     const links = await group.locator(".project-settings-link").allTextContents();
     check((await group.count()) === 1 && same(links.sort(), [...expected, "No project"].sort()) &&
-      !(await list.getByText("On this computer", { exact: true }).count()),
-      `${name} groups its own local and shared projects with No project under Team projects`, links);
-    const loose = list.locator('.team-project-row:has([data-project-id="no-project"])');
-    check((await loose.count()) === 1 && (await loose.locator("button").count()) === 1,
-      `${name} has one No project link without a delete menu`);
+      (await group.locator(".team-project-row button").count()) === links.length,
+      `${name} lists one settings link per project including No project, without extra menus`, links);
   }
   await teamList(SIDE).getByRole("button", { name: "Open No project settings", exact: true }).click();
   await projectSettings.waitFor();
   check((await projectSettings.locator(".project-settings-title").textContent()) === "No project" &&
-    (await page.evaluate(() => window.api.getState().then((s) => s.cloud.currentTeam))) === SIDE,
-    "Opening No project for the other team switches to its settings");
+    (await page.evaluate(() => window.api.getState().then((s) => s.cloud.currentTeam))) === SIDE &&
+    (await projectSettings.locator('[data-section="delete"]').count()) === 0,
+    "Opening No project switches teams and offers no project deletion");
   await closeSettings();
 
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
   check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
-  const readonly = gitRows.locator(".git-readonly");
-  check(
-    same(await readonly.allTextContents(), ["Make commits", "Ask first", "Use pull requests", "Create without asking", "Ask first"]) &&
-      (await gitRows.locator("button.pill").count()) === 1 && (await option("Merge into").isEnabled()),
-    "Members see the owner's settings and can pick only the local merge target", await gitRows.locator(".setting").allTextContents(),
-  );
-  const help = gitRows.locator(".setting-label button.setting-info");
-  check(same(await help.evaluateAll((icons) => icons.map((icon) => icon.getAttribute("aria-label"))),
-    ["About Commits", "About Push", "About Pull requests", "About Create PR", "About Merge PR"]), "Each read-only instruction has a help icon beside its label");
-  check(!!(await tipOf(setting("Push").getByRole("button", { name: "About Push" }), "Only team owners")), "The Push help icon explains who can edit it");
-  await option("Merge into").click();
+  await mergeInto.click();
   await page.getByRole("menuitem", { name: "release", exact: true }).click();
-  check(await within(async () => local().mergeInto === "release" && (await option("Merge into").textContent()) === "release") &&
-    !Object.hasOwn(shared(sideBoth), "mergeInto"), "A member's branch is saved only on the local project");
+  check(await within(async () => local().mergeInto === "release" && (await mergeInto.textContent()) === "release") &&
+    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "A member's branch is saved only on the local project");
   await page.mouse.move(10, 10);
   await shot("team-member");
-  await setSide(lee, { commits: false, create: "ask", merge: "allow" }).throwOnError();
-  await app.evaluate(({ app: electronApp }) => electronApp.emit("browser-window-focus"));
-  check(await within(async () => (await option("Merge into").isDisabled()) && (await setting("Merge PR").textContent()).includes("Merge without asking")),
-    "Refreshing after the owner turns commits off disables the local branch picker and shows the updated team instructions");
-  await setSide(lee, { commits: true }).throwOnError();
-  await app.evaluate(({ app: electronApp }) => electronApp.emit("browser-window-focus"));
-  check(await within(async () => (await option("Merge into").isEnabled()) && (await option("Merge into").textContent()) === "release"),
-    "Restoring commits brings back the same local branch");
   await closeSettings();
   await projectRow("tool").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "tool");
@@ -311,11 +261,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await defaultLocation.isVisible() && await folderOptions.isVisible() && (await setUp.locator("button").count()) === 2;
   const chooseLocation = async (key, folder) => {
     await app.evaluate(({ dialog }) => {
+      dialog.lastFolderPick = null;
       dialog.showOpenDialog = (...args) => new Promise((resolve) => {
         dialog.lastFolderPick = args.at(-1).buttonLabel;
         dialog.finishFolderPick = (dir) => resolve(dir === null ? { canceled: true, filePaths: [] } : { canceled: false, filePaths: [dir] });
       });
-      dialog.lastFolderPick = null;
     });
     await folderOptions.click();
     await page.getByRole("menuitem", { name: "Folder already exists" }).waitFor();
@@ -334,24 +284,24 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     { buttons: await setUp.locator("button").allTextContents(), tasks: await titles() },
   );
   const noticeBounds = await setUp.boundingBox();
-  const edges = await setUp.evaluate((el) => [
-    el.firstElementChild.getBoundingClientRect().left,
-    el.lastElementChild.getBoundingClientRect().right,
-  ]);
+  const edges = await setUp.evaluate((el) => [el.firstElementChild.getBoundingClientRect().left, el.lastElementChild.getBoundingClientRect().right]);
   await shot("set-up");
   await folderOptions.click();
   const choices = await page.getByRole("menuitem").evaluateAll((items) => items.map((item) => [item.querySelector(".label").textContent, item.getAttribute("aria-keyshortcuts")]));
   check(same(choices, [["Folder already exists", "E"], ["Clone in custom folder", "O"]]), "The two checkout choices and shortcuts", choices);
   await shot("set-up-options");
   await page.keyboard.press("Escape");
-  await chooseLocation("o", null);
-  check(await within(async () => await defaultLocation.isVisible() && await defaultLocation.isEnabled()) && !readProjects().some((p) => p.id === P_TOOL) && !fs.existsSync(path.join(DATA, "projects", "tool")),
-    "Cancelling the clone picker keeps the project disconnected without an automatic clone");
+  for (const key of ["o", "e"]) {
+    await chooseLocation(key, null);
+    check(await setupShown() && await defaultLocation.isEnabled() && await folderOptions.isEnabled() &&
+      !readProjects().some((p) => p.id === P_TOOL) && !fs.existsSync(path.join(DATA, "projects", "tool")),
+      `Cancelling the ${key === "o" ? "clone" : "existing folder"} picker keeps the project disconnected`);
+  }
   await defaultLocation.click();
   await page.locator(".kanban .composer").waitFor({ timeout: 20000 });
   const composerBounds = await page.locator(".kanban .composer").boundingBox();
   check(composerBounds && same(noticeBounds, composerBounds) && same(edges, [composerBounds.x, composerBounds.x + composerBounds.width]),
-    "Folder disconnected fills the empty project composer, with the icon and action aligned to its edges", { noticeBounds, composerBounds, edges });
+    "Folder disconnected fills the empty project composer with its icon and action aligned to the composer edges", { noticeBounds, composerBounds, edges });
   const tool = readProjects().find((p) => p.id === P_TOOL);
   check(
     tool?.path === path.join(DATA, "projects", "tool") && fs.existsSync(path.join(tool.path, "README.md")) && same(tool.teams, [SIDE]) && (await page.locator(".kanban .board-title").textContent()) === "tool",
@@ -378,7 +328,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const custom = readProjects().filter((p) => p.id === P_TOOL);
   check(custom.length === 1 && custom[0].path === path.join(REPOS, "tool") && fs.existsSync(path.join(REPOS, "tool", "README.md")) &&
     fs.existsSync(path.join(tool.path, "README.md")) && same(await titles(), ["Speed up the parser"]),
-    "Clone in custom folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
+    "Clone inside a folder creates a checkout inside the chosen parent, preserving the default checkout and team session", custom);
 
   // ---- lib set up by a folder chosen (its settings' Add folder…, or Set up's Folder already exists): not one of its repository's
   // refused; its checkout here, made a project there, with the list's id
@@ -393,7 +343,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // An existing automatic memory preference belongs to the team project across local folder changes.
   cloud.db.memory_preferences.push({ id: id(710), project_id: sideBoth, org_id: SIDE, user_id: ME });
   const keepsMemories = async () => {
-    const scope = (await shownProject())?.gitScope;
+    const scope = (await shownProject())?.teamScope;
     return cloud.db.memory_preferences.some((p) => p.project_id === scope?.projectId && p.org_id === scope.teamId && p.user_id === scope.userId);
   };
   async function checkBothFolder(folder) {
@@ -405,15 +355,14 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     );
     const project = rows[0];
     check(
-      project?.gitScope?.projectId === sideBoth && project.gitScope.userId === ME && project.gitScope.teamId === SIDE &&
-        project.gitPermissions.merge === "allow" && project.gitPermissions.create === "ask" && project.mergeInto === "release",
-      "The team's instructions and the local merge target survive folder changes",
+      project?.teamScope?.projectId === sideBoth && project.teamScope.userId === ME && project.teamScope.teamId === SIDE && project.mergeInto === "release",
+      "The team association and local merge target survive folder changes",
       project,
     );
   }
   await projectRow("both").locator(".row-main").click();
   await openBoth();
-  await settingsAction(page, projectSettings.locator(".project-folder-setting"), "Disconnect folder");
+  await settingsAction(page, projectSettings.locator(".project-folder-row"), "Disconnect folder");
   await projectSettings.getByRole("button", { name: "Add folder…" }).waitFor();
   await closeSettings();
   await setUp.waitFor({ timeout: 5000 });
@@ -427,13 +376,10 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   );
 
   // ---- renamed while disconnected in Side project: its name on Side project's list (and here), not on Acme's
-  await openBoth();
-  await projectSettings.getByRole("button", { name: "Edit", exact: true }).click();
-  const projectName = projectSettings.getByRole("textbox", { name: "Project name" });
-  await projectName.fill("both, on the side");
-  await projectName.press("Enter");
-  await projectName.waitFor({ state: "detached" });
-  await closeSettings();
+  await projectRow("both").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await page.locator(".tree .row-input").fill("both, on the side");
+  await page.locator(".tree .row-input").press("Enter");
   await within(() => cloud.db.projects.some((p) => p.org_id === SIDE && p.name === "both, on the side"));
   check(
     same(listOf(SIDE)[0], { repo: "github.com/acme/both", name: "both, on the side", on: true }) && listOf(ACME)[0].name === "both" && (await shows(["both, on the side", "side", "notes", "tool", "lib"])),
@@ -481,8 +427,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["demo", "both", "scratch"]), "Acme's: in its order as it was, both by Acme's name for it", await names());
   const back = await shownProject();
   check(
-    back.gitScope?.projectId === acmeBoth && back.gitPermissions.push === "allow" && !back.gitPermissions.prs && back.gitPermissions.merge === "ask" && back.mergeInto === "release",
-    "The same checkout uses Acme's own instructions again and keeps its local branch",
+    back.teamScope?.projectId === acmeBoth && back.mergeInto === "release",
+    "The same checkout returns to Acme's team project and keeps its local branch",
     back,
   );
   // tool's board was shown: not Acme's, so Acme's first project's is, its box sending there (not to tool).
@@ -490,14 +436,14 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(same(board, { title: "demo", picker: 0 }), "switched to Acme from tool's board: Acme's first project's board, not tool's", board);
 
   // ---- permanent deletion removes this team's copy for everyone. Local files and the other team's projects remain.
-  const demoId = (await shownProject("p-demo")).gitScope.projectId;
+  const demoId = (await shownProject("p-demo")).teamScope.projectId;
   const sideBefore = listOf(SIDE);
   await projectRow("demo").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete project…" }).click();
-  const teamLink = page.locator('.team-projects[data-current] [data-project-id="p-demo"]');
-  await teamLink.and(page.locator("[data-linked]")).waitFor();
+  // Its own settings, at their end, Delete project lit there (the user's call, Dec 20).
+  await page.locator('.page.project-settings [data-section="delete"] .setting[data-linked]').waitFor();
   check(!(await page.getByRole("alertdialog").count()) && listOf(ACME).some((p) => p.name === "demo" && p.on),
-    "The sidebar shortcut opens Team settings without deleting the project");
+    "The sidebar shortcut opens the project's settings at Delete project without deleting the project");
   await askDeleteProject(page, "demo");
   const alert = page.getByRole("alertdialog");
   await alert.waitFor({ timeout: 5000 });
@@ -509,7 +455,9 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   );
   await alert.getByRole("button", { name: "Delete project" }).click();
   await projectRow("demo").waitFor({ state: "detached", timeout: 5000 });
-  await teamLink.waitFor({ state: "detached" });
+  // Its settings closed with it, gone from Team's list too.
+  await page.locator(".page.project-settings").waitFor({ state: "detached" });
+  await page.locator('.team-projects[data-current] [data-project-id="p-demo"]').waitFor({ state: "detached" });
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
   await within(() => typeof readProjects().find((p) => p.id === "p-demo")?.removedAt === "number");
@@ -528,7 +476,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(await shows(["notes", "both", "scratch", "demo"]), "Acme's sidebar: notes and demo added to it", await names());
   check(
     same(teamsOf()["p-notes"], [ACME, SIDE]) && listOf(ACME).find((p) => p.repo === "github.com/acme/demo")?.on === true && listOf(ACME).length === 3 &&
-      (await shownProject("p-demo")).gitScope.projectId !== demoId,
+      (await shownProject("p-demo")).teamScope.projectId !== demoId,
     "notes remains in both teams here and adding demo again creates a fresh team project",
     { notes: readProjects().find((p) => p.id === "p-notes"), acme: listOf(ACME) },
   );
@@ -549,7 +497,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // An older build kept personal overrides and a team merge target in the same cache entry.
   const kept = cached();
   kept.teamProjects.find((p) => p.id === acmeBoth).git = {
-    userId: ME, defaults: { ...shared(acmeBoth), mergeInto: "main" }, picks: { mode: "personal", push: "ask", prs: true, mergeInto: "stale" },
+    userId: ME, defaults: { mergeInto: "main" }, picks: { mode: "personal", push: "ask", prs: true, mergeInto: "stale" },
   };
   fs.writeFileSync(cache, JSON.stringify(kept));
   const again = await electron.launch({
@@ -563,9 +511,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const first = await offline.locator(".tree .row .label").allTextContents();
   check(same(first, ["notes", "both", "scratch", "demo"]), "started again offline: Acme's list as it was kept, from the first", first);
   const restored = await offline.evaluate(() => window.api.getState().then((s) => s.projects.find((p) => p.id === "p-both")));
-  check(restored.gitScope?.projectId === acmeBoth && restored.gitPermissions.push === "allow" && !restored.gitPermissions.prs &&
-    restored.mergeInto === "release" && !Object.hasOwn(restored.gitScope, "mode"),
-    "Offline startup reads shared instructions from an older cache and ignores obsolete picks and branch values", restored);
+  check(restored.teamScope?.projectId === acmeBoth && restored.mergeInto === "release" && !Object.hasOwn(restored, "gitPermissions"),
+    "Offline startup keeps the team association and local branch and ignores legacy Git settings", restored);
   await again.close();
   console.log(`\n${failures === 0 ? "all passed" : `${failures} failed`}`);
   process.exit(failures === 0 ? 0 : 1);

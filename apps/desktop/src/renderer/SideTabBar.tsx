@@ -37,7 +37,7 @@ function useTabName(tab: SideTab, chats: readonly string[]): TabName {
 /** A new tab's, Running's, a side chat's by its place among them, a pull request's by its number, and each kind's own. */
 function plainTabName(tab: Exclude<SideTab, { kind: "browser" }>, chats: readonly string[]): TabName {
   if (tab.kind === "new") return { label: "New tab" };
-  if (tab.kind === "running") return { label: "Background tasks", icon: Layers };
+  if (tab.kind === "running") return { label: "Background", icon: Layers };
   if (tab.kind === "chat") return { label: `Side Chat ${chats.indexOf(tab.id) + 1}`, icon: MessageSquare };
   // "PR 12", no "#": a tab's name, as every tab's is, plain words.
   if (tab.kind === "pr" && tab.url) return { label: `PR ${/\/pull\/(\d+)/.exec(tab.url)?.[1] ?? ""}`, icon: GitPullRequest };
@@ -150,7 +150,7 @@ export function SideTabs({ panes, place, chats, actions, toggles }: { panes: Pan
   );
 }
 
-/** A tab in a half, dragged by any of it, with an × (a lone new tab's closes the column; a side chat's closes it). */
+/** A tab in a half, dragged by any of it, with an × that closes the column when this is its last tab. */
 function SideTabItem({ tab, place, chats, selected, onClose }: { tab: SideTab; place: Place; chats: readonly string[]; selected: boolean; onClose: () => void }) {
   const { label, icon: Icon } = useTabName(tab, chats);
   const { setNodeRef, transform, transition, listeners, isDragging } = useSortable({ id: tab.key, data: { place, tab: true } });

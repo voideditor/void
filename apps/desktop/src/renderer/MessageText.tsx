@@ -16,12 +16,8 @@ export function MessageSender({ name }: { name: string }) {
   );
 }
 
-/**
- * Its words in their bubble, the files sent with them atop it, inside it (FileCards); past ten lines, folded there as Claude's
- * are, fading out into the bubble, See more under them opening it all, See less folding it again. Measured before it's drawn,
- * so it never shows unfolded first.
- */
-export function MessageText({ title, text, files = [], sender }: { title: string | null; text: string; files?: FileUIPart[] | undefined; sender?: string | undefined }) {
+/** Human bubbles and messages between chats fold past ten lines. Measure before the first frame, so they never flash open. */
+export function useMessageFold(text: string, title?: string | null) {
   const words = useRef<HTMLDivElement>(null);
   const [long, setLong] = useState(false);
   const [open, setOpen] = useState(false);
@@ -37,19 +33,26 @@ export function MessageText({ title, text, files = [], sender }: { title: string
     observer.observe(el);
     return () => observer.disconnect();
   }, [text, title, open]);
+  const more = long && (
+    <button type="button" className="button ghost small message-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+      {open ? "See less" : "See more"}
+    </button>
+  );
+  return { words, more, fold: clsx(long && "long", open && "open") };
+}
+
+/** Its words in their bubble, the files sent with them atop it, inside it (FileCards). */
+export function MessageText({ title, text, files = [], sender }: { title: string | null; text: string; files?: FileUIPart[] | undefined; sender?: string | undefined }) {
+  const { words, more, fold } = useMessageFold(text, title);
   return (
-    <div className={clsx("message", sender && "with-sender", long && "long", open && "open")}>
+    <div className={clsx("message", sender && "with-sender", fold)}>
       {sender && <MessageSender name={sender} />}
       <FileCards className="message-attachments" files={files} />
       <div ref={words} className="message-text">
         {title && <strong className="message-title">{title}</strong>}
         {text}
       </div>
-      {long && (
-        <button type="button" className="button ghost small message-more" onClick={() => setOpen(!open)}>
-          {open ? "See less" : "See more"}
-        </button>
-      )}
+      {more}
     </div>
   );
 }

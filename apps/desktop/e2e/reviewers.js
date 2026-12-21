@@ -42,7 +42,7 @@ const commit = (file, text, subject) => {
   git(TASK, "commit", "-qm", subject);
   return git(TASK, "rev-parse", "HEAD");
 };
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 const OLD = "aaaaaaaa-0000-4000-8000-000000000002";

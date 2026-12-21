@@ -20,7 +20,8 @@ for (const name of ["compaction", "compactor", "status", "agent/index", "agent/s
 
 const { currentSender, origin } = require("../dist/main/origin");
 const { appMessage } = require("../dist/main/messages");
-const { acceptTeammate, addSteer, steerOf, takeBack, takeSteers } = require("../dist/main/steering");
+const { replies } = require("../dist/main/replies");
+const { acceptIncoming, acceptTeammate, addSteer, needsFollowUp, reorder, steerOf, takeBack, takeSteers } = require("../dist/main/steering");
 const { acknowledgeSends, checkTeamSync } = require("../dist/main/teamSync");
 const { linesOf } = require("../dist/main/transcript");
 const { historyOf, modelParts } = require("../dist/main/agent/loop");
@@ -29,6 +30,7 @@ const { savedLog, senderLabel, specOf } = require("../dist/shared/specState");
 const initial = (mode) => userMessage({ id: "first", typed: "Read this", files: [], createdAt: 1, sender: owner }, [], mode);
 const first = initial("spec");
 const request = (text, inboxId = "entry") => ({ text, inboxId, sender: teammate, valid: () => true });
+test.afterEach(() => replies.clear());
 
 test("the active account supplies the sender, even when the cached profile belongs to someone else", async () => {
   assert.deepEqual(await origin(), { creator: owner, teamId: "project", deviceId: "machine" });
@@ -73,12 +75,82 @@ test("a pending steer keeps the original sender and cannot be withdrawn into the
   assert.equal(acceptTeammate(chat, incoming, { steering: {} }), "queued");
   assert.equal(acceptTeammate(chat, incoming), "duplicate");
   assert.equal(await takeBack("chat", incoming.inboxId), null);
-  await addSteer("chat", { ...steerOf("Local follow-up", [], "local"), sender: owner }, () => true);
+  replies.set(chat.id, { state: "going" });
+  await addSteer("chat", { ...steerOf("Local follow-up", [], "local"), sender: owner });
   const sent = await takeSteers("chat");
   assert.deepEqual(sent.map((m) => [m.sender, m.text]), [[teammate, "[done 1]"], [owner, "Local follow-up"]]);
   assert.deepEqual(chat.pendingTeamSends.map((entry) => [entry.id, !!entry.reserved]), [["entry", true], ["local", false]]);
   assert.equal(acceptTeammate(chat, incoming), "duplicate");
   assert.equal(chat.steers, undefined);
+});
+
+test("moving or withdrawing user messages cannot take an agent report into the composer or reorder it", async () => {
+  chat = { id: "chat", messages: [], mode: "chat" };
+  const queued = [];
+  replies.set(chat.id, { state: "going", onQueued: () => queued.push(chat.steers.at(-1).id) });
+  await addSteer(chat.id, steerOf("First", [], "a"));
+  await addSteer(chat.id, { ...steerOf("[agent report] Check", [], "report"), app: true });
+  await addSteer(chat.id, steerOf("Second", [], "b"));
+  await addSteer(chat.id, steerOf("New arrival", [], "c"));
+  assert.deepEqual(queued, ["a", "report", "b", "c"]);
+  assert.equal(await takeBack(chat.id, "report"), null);
+  await reorder(chat.id, ["b", "a"]);
+  assert.deepEqual(chat.steers.map((s) => s.id), ["b", "report", "a", "c"]);
+  assert.equal((await takeBack(chat.id, "a")).text, "First");
+  assert.deepEqual((await takeSteers(chat.id)).map((m) => m.id), ["b", "report", "c"]);
+});
+
+test("a send during settlement requests a follow-up even after the final drain and never drops older messages", async () => {
+  chat = { id: "chat", messages: [], mode: "chat" };
+  const reply = { state: "going" };
+  replies.set(chat.id, reply);
+  assert.equal(await addSteer(chat.id, steerOf("First", [], "a")), true);
+  reply.over = true;
+  assert.equal(await addSteer(chat.id, steerOf("Second", [], "b")), false);
+  assert.deepEqual(await takeSteers(chat.id), []);
+  assert.equal(await addSteer(chat.id, steerOf("Third", [], "c")), false);
+  assert.equal(chat.steers, undefined);
+  assert.deepEqual(chat.messages.map((m) => m.id), ["a", "b", "c"]);
+});
+
+test("a message from another chat stays attributed through the queue and cannot undo Stop", async () => {
+  const viaChat = { id: "source", title: "Review checkout" };
+  const note = { id: "note", text: "[done 1]", viaChat };
+  chat = { id: "chat", mode: "chat", messages: [] };
+  assert.equal(acceptIncoming(chat, note, {}), "queued");
+  assert.equal(await takeBack(chat.id, note.id), null);
+  const [queued] = await takeSteers(chat.id);
+  assert.deepEqual(queued.viaChat, viaChat);
+  assert.equal(queued.text, note.text);
+  assert.equal(needsFollowUp(chat, { stopped: true }, 0, true), false);
+  assert.equal(needsFollowUp(chat, { stopped: false }, 0, true), true);
+  assert.equal(needsFollowUp(chat, { stopped: true, more: true }, 0, true), true);
+  acceptIncoming(chat, { id: "manual", text: "One more thing" }, {});
+  await takeSteers(chat.id);
+  assert.equal(needsFollowUp(chat, { stopped: true }, 0, true), true);
+
+  chat = { id: "spec", mode: "spec", messages: [first] };
+  const received = acceptIncoming(chat, note, {});
+  assert.equal(chat.steers, undefined);
+  assert.deepEqual(received.viaChat, viaChat);
+  assert.equal(received.text, "[text 2] [done 1]");
+  assert.deepEqual(specOf(savedLog(chat.messages), false).map((item) => item.text), ["Read this", note.text]);
+
+  chat.stopped = { by: "you", at: Date.now() };
+  assert.equal(acceptIncoming(chat, { ...note, id: "next" }), "saved");
+  assert.equal(chat.messages.at(-1).id, "next");
+  assert.equal(chat.stopped.by, "you");
+  assert.equal(chat.steers, undefined);
+});
+
+test("an incoming chat message during Stop leaves the user's queued follow-up for settlement", async () => {
+  chat = { id: "chat", mode: "chat", messages: [], steers: [steerOf("Follow up", [], "manual")] };
+  const reply = { stopped: true, over: true };
+  const note = { id: "note", text: "Update", viaChat: { id: "other", title: "Other" } };
+  assert.equal(acceptIncoming(chat, note, reply), "queued");
+  const drained = await takeSteers(chat.id);
+  assert.deepEqual(drained.map((m) => m.id), ["manual", "note"]);
+  assert.equal(needsFollowUp(chat, reply, 0, drained.length > 0), true);
 });
 
 test("sync admits already-reserved teammate prompts but only charges the host's local sends", async () => {
@@ -94,7 +166,8 @@ test("sync admits already-reserved teammate prompts but only charges the host's 
   };
   const sync = () => checkTeamSync(session, chat.teamId, [chat], { shared: new Set([chat.id]), signal: new AbortController().signal });
   acceptTeammate(chat, request("First request", "now"));
-  await addSteer(chat.id, { ...steerOf("Local question", [], "local"), sender: owner }, () => true);
+  replies.set(chat.id, { state: "going" });
+  await addSteer(chat.id, { ...steerOf("Local question", [], "local"), sender: owner });
   acceptTeammate(chat, request("Second request", "waiting"), { steering: {} });
   await takeSteers(chat.id);
   const { accepted } = await sync();

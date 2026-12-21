@@ -1,5 +1,5 @@
-// list_chats reports each task row's status in the board field. These saved tasks have Backlog rows and are searchable
-// by unassigned status. Removed projects are excluded unless archived chats are requested and then marked as removed.
+// list_chats reports each task's board group. Saved unstarted tasks appear in the Backlog and remain searchable by
+// unassigned status. Removed projects are excluded unless archived chats are requested and then marked as removed.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world, with a removed project named as a live one.
 // Usage: node e2e/list-chats-board.js
 const fs = require("node:fs");
@@ -56,7 +56,7 @@ const saved = (id) => JSON.parse(fs.readFileSync(path.join(world.DATA, "threads"
   // By title: the world's tasks were all last active at once, so their order (most recently active first) is a tie.
   const rows = (out) => (out?.chats ?? []).map((c) => ({ title: c.title, project: c.project, status: c.status, board: c.board, ...(c.archived && { archived: true }) })).sort((a, b) => a.title.localeCompare(b.title));
 
-  // The saved tasks have never started and their rows default to Backlog.
+  // Saved unstarted tasks are in the Backlog (not started).
   let out = await list({ status: ["unassigned"], kind: ["task"] });
   check(
     JSON.stringify(rows(out)) ===
@@ -64,7 +64,7 @@ const saved = (id) => JSON.parse(fs.readFileSync(path.join(world.DATA, "threads"
         { title: "Add a receipt page", project: "shop", status: "unassigned", board: "Backlog" },
         { title: "Write the docs", project: "shop", status: "unassigned", board: "Backlog" },
       ]),
-    "saved unstarted tasks report Backlog and the removed project is excluded",
+    "saved unstarted tasks appear in the Backlog and exclude the removed project",
     rows(out),
   );
 
@@ -73,11 +73,11 @@ const saved = (id) => JSON.parse(fs.readFileSync(path.join(world.DATA, "threads"
   const old = rows(out).find((r) => r.title === "An idea from the old shop");
   check(JSON.stringify(old) === JSON.stringify({ title: "An idea from the old shop", project: "shop (removed)", status: "unassigned", board: "Backlog", archived: true }), "including archived chats identifies the removed project and its unstarted task", rows(out));
 
-  // The board field follows each row's status.
+  // ---- every task its group: Done, In progress
   out = await list({ kind: ["task"], title: "Set up the repo" });
-  check(rows(out)[0]?.board === "Done", "a completed task reports Done", rows(out));
+  check(rows(out)[0]?.board === "Done", "a task marked done: Done", rows(out));
   out = await list({ kind: ["task"], title: "Fix totals" });
-  check(rows(out)[0]?.board === "In progress", "an active task reports In progress", rows(out));
+  check(rows(out)[0]?.board === "In progress", "one at work: In progress", rows(out));
 
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

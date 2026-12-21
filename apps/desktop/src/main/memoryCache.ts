@@ -1,11 +1,11 @@
 import { REALTIME_SUBSCRIBE_STATES, type RealtimeChannel } from "@supabase/supabase-js";
-import { randomUUID } from "node:crypto";
-import { mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { ProjectMemory } from "../shared/types";
 import { ok, type MemoryRow } from "./account";
 import type { Session } from "./cloudSync";
 import { store } from "./data";
+import { asFileName, syncFolder, unique } from "./folderSync";
 import { oneAtATime } from "./layout";
 
 export interface MemoryProject {
@@ -33,30 +33,46 @@ let watch: Watch | undefined;
 let generation = 0;
 const disk = oneAtATime();
 
-/** Only resolved account, org and project ids form paths. Names and bodies are plain text inside a single file. */
-function file({ session, team }: Watch, id: string): string {
+/**
+ * Only resolved account, org and project ids form its path. In it, each teammate's memories in a folder of their own,
+ * named for them, one file each, named for it (the user's call, Dec 19: "memory folder with a subfolder per person with
+ * that person's agent's memories which are writeonly by the person and readonly by all": the team's database lets each
+ * person change only their own, and everyone read all).
+ */
+function folder({ session, team }: Watch, id: string): string {
   const parts = [session.me.id, team, id];
   if (parts.some((key) => !/^[a-zA-Z0-9-]+$/.test(key))) throw new Error("Invalid memory folder.");
-  return path.join(store.dir, "memories", ...parts, "Project memories.txt");
+  return path.join(store.dir, "memories", ...parts);
 }
 
-async function mirror(active: Watch, id: string, rows: ProjectMemory[]) {
-  const target = file(active, id);
-  const notes = rows.map((row) => [row.name, `${row.author} · ${new Date(row.updatedAt).toISOString()}`, row.content].join("\n"));
-  const text = "Project memories · Synced by Void. Local edits are overwritten.\n\n" + (notes.join("\n\n---\n\n") || "No memories yet.") + "\n";
-  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
-  const tmp = `${target}.${randomUUID()}.tmp`;
-  try {
-    await writeFile(tmp, text, { mode: 0o600, flag: "wx" });
-    await rename(tmp, target);
-  } finally {
-    await rm(tmp, { force: true });
+const README =
+  "Project memories · Synced by Void. A folder for each teammate, their agents' memories in this project, one file each: each person's are theirs alone to change, everyone's to read. Local edits are overwritten.\n";
+
+/** What the folder should hold, by each file's path in it: its README, and each memory's file in its author's folder. */
+function filesOf(rows: ProjectMemory[]): Map<string, string> {
+  const files = new Map([["README.md", README]]);
+  const people = new Map<string, { folder: string; taken: Set<string> }>();
+  const folders = new Set(["readme.md"]);
+  for (const row of rows) {
+    let person = people.get(row.createdBy);
+    if (!person) {
+      person = { folder: unique(asFileName(row.author, "Teammate"), folders), taken: new Set() };
+      people.set(row.createdBy, person);
+    }
+    const name = unique(asFileName(row.name, "Memory"), person.taken);
+    files.set(path.join(person.folder, `${name}.md`), `# ${row.name}\n\n${row.author} · ${row.origin} · ${new Date(row.updatedAt).toISOString()}\n\n${row.content}\n`);
   }
+  return files;
+}
+
+/** The folder made what the memories are, in place (a window open on it stays open), each file replaced whole. */
+async function mirror(active: Watch, id: string, rows: ProjectMemory[]) {
+  await syncFolder(folder(active, id), filesOf(rows));
 }
 
 function forget(active: Watch, id: string): void {
   active.entries.delete(id);
-  void disk(() => rm(file(active, id), { force: true })).catch(() => console.warn("Couldn't clear local project memories."));
+  void disk(() => rm(folder(active, id), { recursive: true, force: true })).catch(() => console.warn("Couldn't clear local project memories."));
 }
 
 export function clearMemoryCache(): void {
@@ -171,5 +187,5 @@ export async function cachedMemories(project: MemoryProject, refreshNow = false)
 export async function viewMemoryFolder(project: MemoryProject): Promise<string> {
   await cachedMemories(project, true);
   if (watch?.session !== project.session || watch.team !== project.team) throw new Error("The active team changed.");
-  return path.dirname(file(watch, project.id));
+  return folder(watch, project.id);
 }

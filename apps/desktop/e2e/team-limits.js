@@ -265,7 +265,8 @@ async function limits(app, page, db, data) {
   await create.locator("input").fill("Design");
   await create.getByRole("button", { name: "Create team" }).click();
   await create.getByRole("button", { name: "New team" }).waitFor();
-  await page.locator(".team-settings .setting-value", { hasText: /^Design$/ }).waitFor();
+  // Its name a field at its row's right, typed in where it is (its maker its owner).
+  await page.waitForFunction(() => [...document.querySelectorAll(".team-settings .setting-field")].some((el) => el.value === "Design"));
   assert.equal(db.orgs.length, 3);
   assert.equal(await page.locator(".alert").count(), 0);
   db.team_subscriptions.push({ org_id: ACME, payer_id: ME });
@@ -331,7 +332,7 @@ async function inviteSettings(app, page) {
   const invite = page.locator(".alert.invite");
   await invite.getByText("Join requests", { exact: true }).waitFor();
   await invite.getByRole("button", { name: "Manage billing" }).waitFor();
-  await invite.getByText(/the billing owner must approve the request/).waitFor();
+  assert.equal(await invite.locator(".alert-description").innerText(), "Share this link to invite people.");
   await page.mouse.move(0, 0);
   await capture(page, "invite-people");
   await invite.getByRole("button", { name: "Done" }).click();
@@ -356,7 +357,7 @@ async function billingSettings(app, page, { db, billing }) {
   await acme.locator(".setting-plan .setting-value", { hasText: /^Team$/ }).waitFor();
   await acme.locator(".share-member").getByText("Sam Rivera").waitFor();
   await side.locator(".setting-plan .setting-value", { hasText: /^Free$/ }).waitFor();
-  assert.equal(await page.locator(".setting-plan .setting-info").count(), 0);
+  assert.equal(await page.locator(".setting-plan .setting-about").count(), 0);
   assert.equal(await page.locator(".setting-plan").getByText(/\$/).count(), 0);
   await button(acme, "Manage billing").click();
   await opened(`https://billing.stripe.com/${ACME}`);
@@ -380,17 +381,16 @@ async function billingSettings(app, page, { db, billing }) {
   await side.locator(".share-member").getByText("Lee Park").waitFor();
   await side.getByText("Join requests", { exact: true }).waitFor();
   await side.scrollIntoViewIfNeeded();
-  const columns = await side.locator(".setting-label + .setting-value").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
-  assert.equal(new Set(columns).size, 1, "team name, plan and join requests share a value column");
-  const members = await side.locator(".share-member .share-person").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
-  const left = await side.evaluate((el) => el.getBoundingClientRect().left);
-  assert.deepEqual(members, [left, left], "both members align with the left edge of the team");
+  // Each row's control (or value) at its right, all on one edge (the user's call, Dec 20: one row anatomy; a column of
+  // values after a 104 label column till then).
+  const columns = await side.locator(".setting:not(.list-setting)").evaluateAll((rows) => rows.map((row) => Math.round(row.lastElementChild.getBoundingClientRect().right)));
+  assert.equal(new Set(columns).size, 1, "team settings' controls end on one edge");
   await page.mouse.move(0, 0);
   await capture(page, "team-settings");
   await inviteSettings(app, page);
   await button(side, "Approve").click();
   await dialog.getByText("Add Sam Rivera to Side project?").waitFor();
-  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $20 to $40/mo.");
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $20/mo to $40/mo.");
   await capture(page, "approve-seat");
   await button(dialog, "Cancel").click();
   assert.equal(billing.calls.filter((c) => c.action === "approve").length, 0);
@@ -404,7 +404,7 @@ async function billingSettings(app, page, { db, billing }) {
   await back();
   await button(side, "Approve").click();
   await dialog.getByText("Add Pat to Side project?").waitFor();
-  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $40 to $60/mo.");
+  assert.equal(await dialog.locator(".alert-description").innerText(), "This will increase your bill from $40/mo to $60/mo.");
   db.org_members = db.org_members.filter((m) => !(m.org_id === SIDE && m.user_id === LEE));
   await button(dialog, "Approve").click();
   await page.locator(".error-popup").getByText("Team members changed. Try again.").waitFor();
@@ -416,7 +416,7 @@ async function billingSettings(app, page, { db, billing }) {
   await back();
   await side.locator(".share-member").getByText("Sam Rivera").waitFor({ state: "detached" });
   await button(side, "Approve").click();
-  await dialog.getByText("This will increase your bill from $0 to $20/mo.").waitFor();
+  await dialog.getByText("This will increase your bill from $0/mo to $20/mo.").waitFor();
   await capture(page, "approve-second-seat");
   await button(dialog, "Cancel").click();
   await button(side, "Decline").click();

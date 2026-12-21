@@ -1,10 +1,10 @@
 // Background agents (docs/design.md, Agents) through the mock model (--mock-ai), in the built desktop app, hidden: each a
 // chat of its own its parent started (start_background_agent), never among the state's chats, a card in its parent's
 // Background tab whose page is its chat. Its turn's end reports to its parent, "[agent report] Background agent … finished",
-// its recap (wrap_up) and its final message: two started at once report together, one turn for both; one waited for (wait),
+// with one final answer. Two started at once report together, one turn for both. One waited for (wait) reports
 // as that call's result, nothing after. message_agent asks one more (its conversation goes on), and reaches a busy one at its
-// next tool call; stop_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
-// kill_agent archives it, off its card; message_parent reaches its parent; list_agents lists its parent's children, or its
+// next tool call; interrupt_agent stops its turn, no report; your Stop on its card leaves its parent a line, which wakes nothing;
+// kill_agent archives it, off its card; message_agent also reaches its parent; list_agents lists its
 // whole family. One that failed says so. A task's agent with one at work isn't done: its report comes once that one's has.
 // Usage: node e2e/background-agents.js
 const { _electron: electron } = require("playwright-core");
@@ -111,9 +111,17 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(same(reports().map(firstLine), ["[agent report] Background agent Quick one finished", "[agent report] Background agent Slow one finished"]), "each reports as its turn ends, the quick one's first", reports().map(firstLine));
   check(same(kinds(saved(M).messages), ["message", "reply", "report", "report", "reply"]), "both together, once both have ended: one turn for both", kinds(saved(M).messages));
   const quickReport = reports()[0].text;
-  check(quickReport.includes(`- Id: ${quick?.id}`) && quickReport.includes("Its final message:\n\n> ") && quickReport.includes("> Say hi"), "its report: its id, then its final message quoted", quickReport);
-  const folds = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
-  check(same(folds, ["Background agent Quick one finished", "Background agent Slow one finished"]), "in the chat, a line each", folds);
+  check(quickReport.includes(`- Id: ${quick?.id}`) && !quickReport.includes("Its final message:") && quickReport.includes("> Say hi"), "its report: routing information and just the answer", quickReport);
+  const group = page.locator(".messages:not([hidden]) .tool-group").last();
+  const toggle = group.locator(".tool-group-head");
+  check(await toggle.getAttribute("aria-expanded") === "false", "the reports start folded together");
+  await toggle.click();
+  const folds = await group.locator(".tool-call-title").allTextContents();
+  check(same(folds, ["Background agent Quick one finished", "Background agent Slow one finished"]), "one group with both reports in order", folds);
+  await group.locator(".tool-call-head").first().click();
+  const shown = await group.locator(".tool-call-report").innerText();
+  check(shown.includes("Say hi") && !shown.includes(quick.id) && !shown.includes("Its final message:"), "the first report opens to the result alone", shown);
+  await toggle.click();
   const bothCards = await cards(M);
   check(bothCards["Quick one"]?.endedAt && bothCards["Quick one"].exitCode === 0 && bothCards["Quick one"].background === true && bothCards["Slow one"]?.endedAt, "a card each in the Background tab, done", bothCards);
 
@@ -129,7 +137,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   await send(tool("message_agent", { agent: "Quick one", message: "/messages" }));
   await reported(count + 1, "the quick one's report again");
   const again = reports().at(-1).text;
-  check(again.startsWith("[agent report] Background agent Quick one finished") && /> user: .*Say hi/.test(again) && /> user: .*\/messages/.test(again), "a message to one that's done: it goes on with its conversation, then reports", again);
+  const fromMain = `user: [Agent message from "Main"; id="${M}"]`;
+  check(again.startsWith("[agent report] Background agent Quick one finished") && again.includes(`${fromMain} You are background agent`) && again.includes(`${fromMain} /messages`), "a message to one that's done: it goes on with its conversation, then reports", again);
 
   // ---- message_agent to a busy one: it takes it in at its next tool call, in that turn
   count = reports().length;
@@ -141,13 +150,13 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(same(kinds(stepper), ["message", "reply", "message", "reply"]) && stepper[2].text.endsWith("Change of plan") && stepper[3].text.includes("> Change of plan"), "a message to a busy one: taken in at its next tool call, the same turn going on from it", stepper.map((m) => `${m.role}:${m.text.slice(0, 40)}`));
   check(reports().at(-1).text.includes("> > Change of plan") || reports().at(-1).text.includes("> Change of plan"), "its one report after, its final message on the message", reports().at(-1).text.slice(0, 300));
 
-  // ---- stop_agent: its turn stops, no report; a message starts it again
+  // ---- interrupt_agent: its turn stops, no report; a message starts it again
   count = reports().length;
   await send(background("Long one", LONG));
   await until(async () => (await replying(child("Long one")?.id)) && !(await replying(M)), "the long one at work");
-  r = await ask(tool("stop_agent", { agent: "Long one" }), "stop_agent");
+  r = await ask(tool("interrupt_agent", { agent: "Long one" }), "interrupt_agent");
   await sleep(1500);
-  check(r.out?.stopped === true && r.out.agent?.state === "stopped" && r.out.agent.stoppedBy === "parent" && !(await replying(child("Long one").id)), "stop_agent stops its turn, and says so", r.out);
+  check(r.out?.stopped === true && r.out.agent?.state === "stopped" && r.out.agent.stoppedBy === "parent" && !(await replying(child("Long one").id)), "interrupt_agent stops its turn, and says so", r.out);
   check(reports().length === count && saved(M).messages.at(-1).role === "assistant", "no report of a turn its parent stopped", reports().slice(count).map(firstLine));
 
   // ---- your Stop on its card: its parent gets a line, which wakes nothing
@@ -167,13 +176,20 @@ const firstLine = (m) => m.text.split("\n")[0];
   r = await ask(tool("kill_agent", { agent: "Doomed" }), "kill_agent");
   check(same(r.out?.killed, ["Doomed"]) && !!saved(doomed).archivedAt && !(await replying(doomed)) && !(await cards(M))["Doomed"], "kill_agent stops it and archives it: its card's gone", { out: r.out, archived: saved(doomed).archivedAt });
 
-  // ---- message_parent and wrap_up: its message reaches its parent; its recap opens its report
+  // ---- Direct messages go to Main independently of the one final result, even with wait and read_only.
   count = reports().length;
-  await send(background("Talker", `${tool("message_parent", { message: "Which color?" })}\n${tool("wrap_up", { recap: "Asked which color." })}`));
-  await reported(count + 2, "the talker's message and its report");
-  const [says, done] = reports().slice(count);
-  check(says.text.startsWith("[agent report] Background agent Talker says\n") && says.text.includes("Its message:\n\n> Which color?"), "message_parent: its parent gets its message", says.text);
-  check(done.text.startsWith("[agent report] Background agent Talker finished") && done.text.includes("Its recap:\n\n> Asked which color.") && done.text.indexOf("Its recap:") < done.text.indexOf("Its final message:"), "wrap_up: its recap opens its report, its final message after", done.text);
+  const question = tool("message_agent", { agent: "Main", message: "Which color should I use?" });
+  await send(background("Talker", question));
+  await reported(count + 1, "the final result after the direct message");
+  const from = (title) => saved(M).messages.filter((m) => m.fromAgent?.id === child(title)?.id);
+  check(from("Talker").length === 1 && from("Talker")[0].text === "Which color should I use?" && !saved(M).parentId, "a direct message, attributed to its sender, not a report", from("Talker"));
+  await send(tool("message_agent", { agent: "Talker", message: "Use blue." }));
+  await reported(count + 2, "one result after the answer");
+  const done = reports().at(-1);
+  check(done.text.startsWith("[agent report] Background agent Talker finished") && done.text.includes("Use blue.") && !/Its recap:|Which color/.test(done.text), "the resumed agent sends only its final answer", done.text);
+  await send(background("Reader", question, { wait: true, read_only: true }));
+  const waited = await until(() => saved(M).messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-start_background_agent" && p.input.title === "Reader" && p.output), "the read-only helper's result");
+  check(waited.output.report.includes("Reader finished") && from("Reader").length === 1 && reports().length === count + 2, "wait returns the final result once, apart from the message", waited.output);
 
   // ---- list_agents: its children, both how each stands; from a child, its whole family
   r = await ask(tool("list_agents", {}), "list_agents");
@@ -181,7 +197,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const longOne = r.out?.agents?.find((a) => a.agent === "Long one");
   check(names.includes("Quick one") && names.includes("Talker") && !names.includes("Doomed") && longOne?.kind === "background agent" && longOne.state === "stopped" && longOne.stoppedBy === "parent", "list_agents: the task's background agents (not one killed), each how it stands", r.out?.agents?.map((a) => [a.agent, a.state]));
   count = reports().length;
-  await send(tool("message_agent", { agent: "Quick one", message: tool("list_agents", { family: true }) }));
+  await send(tool("message_agent", { agent: "Quick one", message: tool("list_agents", {}) }));
   await reported(count + 1, "the family listed");
   const family = saved(child("Quick one").id).messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-list_agents")?.output?.agents ?? [];
   const related = Object.fromEntries(family.map((a) => [a.agent, a.relation]));

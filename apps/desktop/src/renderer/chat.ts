@@ -12,7 +12,7 @@ import { queryClient, stateKey } from "./queries";
  * why).
  */
 const transport: ChatTransport<UIMessage> = {
-  async sendMessages({ chatId, abortSignal }) {
+  async sendMessages({ chatId, abortSignal, metadata }) {
     let off = () => {};
     const stream = new ReadableStream<UIMessageChunk>({
       start(controller) {
@@ -27,7 +27,7 @@ const transport: ChatTransport<UIMessage> = {
     });
     abortSignal?.addEventListener("abort", () => void api.stopReply(chatId));
     try {
-      await api.reply(chatId);
+      await api.reply(chatId, metadata === "chat:reply");
     } catch (err) {
       off();
       if (!(await whenMade(chatId))) throw new DOMException("No reply", "AbortError");
@@ -65,8 +65,7 @@ function asSaved(thread: Thread): Chat<UIMessage> | null {
  * Whether a reply's going in the chat: streaming here (its AI SDK Chat's `status`), or going as the app has it (`going`,
  * AppState.replying: asked for, which the main process does before it answers with what's sent; or its stream here over but
  * not saved and over there yet). So it starts in the frame the chat shows what's sent in, and ends in the frame it's shown
- * saved in, as the rest of the app (its task's row) does: never a frame of a spec's message paused, Resume over the input
- * box, between.
+ * saved in, as the rest of the app (its task's row) does. No flash of a paused Spec or Resume between replies.
  */
 export const isReplying = (status: ChatStatus, going: boolean): boolean => status === "submitted" || status === "streaming" || going;
 
@@ -80,7 +79,7 @@ export async function replyToSaved(threadId: string): Promise<void> {
   // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
   // never its Working first: this read can be ahead of the page's (a spec's message, before its send's answer).
   await inState(threadId, to.id);
-  void asSaved(saved)?.regenerate();
+  void asSaved(saved)?.regenerate({ metadata: "chat:reply" });
 }
 
 /** Once the page's state has the message `id` in the chat `threadId`; or 2s on, so one that never comes holds nothing up. */

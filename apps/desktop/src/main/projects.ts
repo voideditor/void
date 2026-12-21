@@ -14,8 +14,6 @@ import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
 import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
-import { gitChange, gitInstructions } from "./gitPermissions";
-import { saveTeamGit } from "./gitSettings";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
@@ -274,11 +272,10 @@ export const projectHandlers = {
     const { me, teams } = cloudState();
     if (!me || !teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
     const [all, layout] = await Promise.all([store.projects(), store.layout()]);
-    const listed = await listedIn(team, all.filter((p) => !p.removedAt));
-    const links = await Promise.all(listed.map(async ({ project, name, remote }) => {
+    const listed = await listedIn(team, all.filter((p) => !p.removedAt), me.id);
+    const links = await Promise.all(listed.map(async ({ project, name, remote, teamScope }) => {
       if (project.id === NO_PROJECT) return { id: project.id, name, repo: null };
-      const { gitScope } = await gitInstructions(project, team);
-      return { id: project.id, name, repo: remote ?? await projectRepo(project), ...(gitScope && { gitScope }) };
+      return { id: project.id, name, repo: remote ?? await projectRepo(project), ...(teamScope && { teamScope }) };
     }));
     const current = cloudState();
     if (me.id !== current.me?.id || !current.teams.some((t) => t.id === team)) throw new Error("The account or team changed. Try again.");
@@ -337,11 +334,6 @@ export const projectHandlers = {
       if (branch) project.mergeInto = oneLine(branch);
       else delete project.mergeInto;
     }),
-  setGitPermissions: (projectId, change, scope) => {
-    const kept = gitChange(change);
-    if (scope) return saveTeamGit(projectId, scope, kept);
-    return changeProject(projectId, (project) => void (project.gitPermissions = { ...project.gitPermissions, ...kept }));
-  },
   setUpProject: async (projectId, how, dir, confirmed) => {
     const { currentTeam: team, me } = projectDestination(confirmed);
     const location = await setupLocation(how, dir);
@@ -398,7 +390,7 @@ export const projectHandlers = {
   worktreeDeletion: async (projectId, worktreePath) => {
     const { worktree, chats, label } = await deletable(projectId, worktreePath);
     const agents = (await branchesOf(worktreePath)).length;
-    // What goes with it, its branch by name: "Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone."
+    // List the branch by name, followed by any chats and agent branches that will also be deleted.
     const some = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
     const has = [
       ...(worktree?.branch ? [`branch ${worktree.branch}`] : []),
@@ -406,7 +398,7 @@ export const projectHandlers = {
       ...(agents ? [`its ${some(agents, "agent’s branch", "agents’ branches")}`] : []),
     ];
     const listed = has.length > 1 ? `${has.slice(0, -1).join(", ")} and ${has.at(-1)}` : (has[0] ?? "its folder");
-    return { label, detail: `Deletes ${listed}. Can’t be undone.` };
+    return { label, detail: `You're about to delete ${listed}. This can't be undone.` };
   },
   deleteWorktree: async (projectId, where) => {
     const deleted = await deleteTask(projectId, where);

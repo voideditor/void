@@ -1,8 +1,18 @@
 import type { FileUIPart } from "ai";
+import { placedAt } from "./kanban";
 import { sentText } from "./spec";
-import type { Attachment, ChatMode, CreateThreadInput, Message, Thread } from "./types";
+import type { Attachment, ChatMode, CreateThreadInput, Message, Steer, Thread } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
+
+/** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
+export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
+  const order = new Map(ids.map((id, i) => [id, i]));
+  const shown = (s: Steer) => !s.app && order.has(s.id);
+  const moved = steers.filter(shown).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  let next = 0;
+  return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
+}
 
 /** Only a task's own chat can run the Spec protocol, even if an older agent inherited its parent's mode. */
 export function isSpecTask(thread: Pick<Thread, "mode" | "role" | "parentId" | "taskId" | "sideOf" | "reviewRun" | "reviewFor">): boolean {
@@ -41,9 +51,10 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
 }
 
 /** The user's message as saved, numbered only for Spec (see sentText); with files, its parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
   const { typed, files, ...source } = sent;
-  const text = mode === "spec" ? sentText(typed, messages, source.inboxId !== undefined) : typed;
+  // Incoming messages can add a new item, never act on an existing one or impersonate an app report.
+  const text = mode === "spec" && !source.fromAgent ? sentText(typed, messages, !!source.inboxId || !!source.viaChat) : typed;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
 }
@@ -79,18 +90,20 @@ export function plainChatMessage(message: Message): Message {
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
 /**
- * The optimistic and saved versions of a new chat share its model settings, visibility, priority and recurring task.
- * The main process picks Chat or Spec (threads.ts worktreeFor).
+ * Settings shared by the optimistic and saved versions of a new chat: what it has only if it's given it: its model, its team
+ * (a project's), priority, where it starts on its board (its Status: started all the same, shelved in Backlog or Todo) and
+ * recurring task. Its mode (Chat or Spec) is the main process's to pick (threads.ts worktreeFor).
  */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
   ...(typeof input.autoApprove === "boolean" && { autoApprove: input.autoApprove }),
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
+  ...(input.status && placedAt(input.status, Date.now(), false)),
   ...(input.recurringId ? { recurringId: input.recurringId } : {}),
 });

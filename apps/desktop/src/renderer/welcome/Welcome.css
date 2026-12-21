@@ -1,8 +1,6 @@
-/* Getting started, the first run's Welcome screen (docs/design.md, Layouts): the cube in dots behind, a step's words in a column
-   at the left. Always dark: the app asks for the dark theme while it shows (setup.ts). Only its top, the title bar's strip,
-   moves the window. A step's own title and words are the column's children: what's nested (an error note, step 3) keeps
-   its own. */
-.welcome {
+/* Welcome and recovery share the cube and the column on its left. Getting started asks for dark, recovery keeps
+   the current theme. Only the title bar's strip moves the window. */
+:is(.welcome, .app-error) {
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -10,7 +8,7 @@
 }
 
 /* The strip that moves the window (styles.css), across the top. */
-.welcome > .titlebar {
+:is(.welcome, .app-error) > .titlebar {
   position: absolute;
   top: 0;
   right: 0;
@@ -60,6 +58,10 @@
   color: var(--muted);
   font-size: var(--text-2xl);
   line-height: var(--leading-2xl);
+}
+
+.app-error .welcome-copy > :is(h1, p) {
+  text-wrap: balance;
 }
 
 /* A step's fields and buttons (and what else it can do, under it), 8 apart. */

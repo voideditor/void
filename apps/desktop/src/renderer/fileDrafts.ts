@@ -25,7 +25,7 @@ export const useDrafts = (): ReadonlyMap<string, string> => useSyncExternalStore
 /** Closes a file's tab (its ×, or ⌘W while it's in front); with unsaved edits, once the user agrees to lose them. */
 export async function closeFileTab(file: string, confirm: (question: Confirmation) => Promise<boolean>, onClose: (file: string) => void): Promise<void> {
   if (draftOf(file) !== null) {
-    if (!(await confirm({ title: `Close ${file.split("/").pop()}?`, description: "Its edits aren’t saved.", action: "Discard edits", danger: true }))) return;
+    if (!(await confirm({ title: `Close ${file.split("/").pop()}?`, description: "This will discard the current changes.", action: "Discard edits", danger: true }))) return;
     setDraft(file, null);
   }
   onClose(file);

@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { TMP } = require("./lib/scratch");
+const { describe, watch } = require("./lib/frames");
 const { removeProvider } = require("./lib/settingsMenu");
 const { followProjectLink, askRemoveKey, closeSettingsAfterProject } = require("./lib/projectSettings");
 
@@ -15,10 +16,11 @@ function bridge() {
   const models = [{ id: "primary", label: "Primary" }, { id: "small", label: "Small" }].map((m) => ({ ...m, provider: "mock", efforts: [] }));
   let ai = { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
-  const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, gitScope: { projectId: "project", teamId: team.id, userId: me.id }, gitPermissions: { commits: true, push: "ask", prs: false, create: "ask", merge: "ask" }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
+  const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, teamScope: { projectId: "project", teamId: team.id, userId: me.id }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
   let envVars = ["SHOP_REGION"];
+  let commitCredit = true;
   window.memories = {
     opened: [], invalidRequests: [], global: { enabled: true, model: null }, project: {},
     configure: ({ account, project }) => {
@@ -34,12 +36,18 @@ function bridge() {
       return () => events[event].delete(listener);
     },
     invoke: async (method, [scope, ...args]) => {
-      if (/Memor(y|ies)/.test(method) && scope !== null && (!state.projects[0].repo || !state.projects[0].gitScope || scope.teamId !== state.cloud.currentTeam || scope.userId !== state.cloud.me?.id || scope.projectId !== projects[0].id)) {
+      if (/Memor(y|ies)/.test(method) && scope !== null && (!state.projects[0].repo || !state.projects[0].teamScope || scope.teamId !== state.cloud.currentTeam || scope.userId !== state.cloud.me?.id || scope.projectId !== projects[0].id)) {
         window.memories.invalidRequests.push(method);
         throw Error("Wrong memory scope");
       }
       switch (method) {
+        case "setup": return { needed: false };
         case "getState": return structuredClone(state);
+        case "intoBranches": return { branches: ["main", "release"], repoDefault: "main" };
+        case "setMergeInto":
+          window.memories.mergeTarget = [scope, ...args];
+          state.projects[0].defaultBranch = args[0] ?? "main";
+          return structuredClone(state);
         case "getAiSettings": return ai;
         case "disconnectProvider":
           ai = { ...ai, model: null, providers: [], models: [] };
@@ -49,16 +57,20 @@ function bridge() {
           window.memories[scope ? "project" : "global"] = structuredClone(args[0]);
           return args[0];
         case "getStatus": return {};
-        case "plugins": case "importableServers": case "billingTeams": case "teamKeys": case "savedKeys": return [];
+        case "plugins": case "importableServers": case "billingTeams": case "teamKeys": case "savedKeys": case "projectSkills": return [];
         case "pluginRegistry": return { servers: [], next: null };
         case "getTeammateMessages": return "ask";
         case "getTheme": return "system";
         case "getSearchEngine": return "google";
         case "getCancelStaleReviews": case "getCaffeinate": return true;
+        case "getCommitCredit": return commitCredit;
+        case "setCommitCredit":
+          commitCredit = scope;
+          return commitCredit;
         case "getPrivacyMode": return false;
         case "appVersion": return "0.2.32";
         case "ownSystemPrompt": return "The main agent’s instructions.";
-        case "getAgentThreads": case "skills": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
+        case "getAgentThreads": case "providerChoices": case "teamMembers": case "suggestProjects": return [];
         case "envVarNames": return envVars;
         case "removeEnvVar":
           envVars = envVars.filter((name) => name !== args[0]);
@@ -81,7 +93,8 @@ async function check(page) {
   const renderer = process.env.VOID_TEST_RENDERER || path.resolve(__dirname, "../dist/renderer");
   await page.goto(pathToFileURL(path.join(renderer, "index.html")).href);
   const projectSettings = page.locator(".page.project-settings");
-  const close = projectSettings.getByRole("button", { name: "Close", exact: true });
+  // Its Back, its sidebar's first row (no × at all: the user's call, Dec 19).
+  const back = projectSettings.locator(".page-nav > .page-back");
   const view = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const heading = projectSettings.locator(".settings-section").getByRole("heading", { name: "Memories", exact: true });
   const automatic = projectSettings.getByRole("combobox", { name: "Automatic memories" });
@@ -94,14 +107,19 @@ async function check(page) {
   const settings = page.locator(".page.settings");
   const showSettings = () => page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   const toggles = () => settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
-  const screenshots = async (name, checkClose = false) => {
+  const clickAndCheckFrames = async (control) => {
+    await control.hover();
+    const frames = await watch(page, () => control.click(), { hoverLag: true });
+    assert.ok(frames.ok && frames.settled, describe(frames).join("\n"));
+  };
+  const screenshots = async (name, checkBack = false) => {
     for (const colorScheme of ["light", "dark"]) {
       await page.emulateMedia({ colorScheme });
-      if (checkClose) await close.hover();
+      if (checkBack) await back.hover();
       await page.mouse.move(20, 700);
-      if (checkClose) {
-        assert.equal(await close.evaluate((el) => el.matches(":hover")), false);
-        assert.ok(await close.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Close stays visible off hover");
+      if (checkBack) {
+        assert.equal(await back.evaluate((el) => el.matches(":hover")), false);
+        assert.ok(await back.evaluate((el) => el.checkVisibility({ opacityProperty: true })), "Back stays visible off hover");
       }
       await page.screenshot({ path: path.join(TMP, `${name}-${colorScheme}.png`), scale: "css", animations: "disabled" });
     }
@@ -119,7 +137,16 @@ async function check(page) {
   await page.waitForFunction(() => window.memories.global.model === "small" && window.memories.global.enabled);
   const defaultModel = settings.getByRole("combobox", { name: "Default model", exact: true });
   assert.equal(await defaultModel.innerText(), "Primary");
+  const creditRow = settings.locator(".setting", { hasText: "Credit Void on commits" });
+  const credit = creditRow.getByRole("switch", { name: "Credit Void on commits", exact: true });
+  assert.ok(await credit.isChecked());
+  const creditTip = creditRow.locator(".setting-about");
+  assert.match(await creditTip.innerText(), /void-swarm\[bot\].*co-author.*agent commits.*new projects/);
   await screenshots("global-memory-settings");
+  await clickAndCheckFrames(credit);
+  assert.equal(await credit.isChecked(), false);
+  assert.equal(await page.evaluate(() => window.api.getCommitCredit()), false);
+  await screenshots("commit-credit-off");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
   console.log("ok global memory controls can disable automatic saving or choose a separate model");
@@ -140,20 +167,10 @@ async function check(page) {
   await page.waitForFunction(() => window.memories.setup);
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
+  // What a setting's for, under its label, as every one's is (the user's call, Dec 20; an (i) to point at till then).
   async function checkHelp(row, label, text) {
-    const info = row.locator(".setting-label button.setting-info");
-    assert.equal(await info.getAttribute("aria-label"), "About " + label);
-    await info.hover();
-    const tip = page.getByRole("tooltip").filter({ hasText: text });
-    assert.equal(await tip.textContent(), text);
-    assert.equal(await info.getAttribute("aria-describedby"), await tip.getAttribute("id"));
-    await info.click();
-    assert.ok(await tip.isVisible());
-    await page.mouse.move(20, 90);
-    await tip.waitFor({ state: "hidden" });
-    await info.click();
-    await tip.waitFor();
-    await page.mouse.move(20, 90);
+    assert.equal(await row.locator(".setting-label > .setting-name").textContent(), label);
+    assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
   }
   await heading.waitFor();
   const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
@@ -162,8 +179,11 @@ async function check(page) {
   await variables.getByText("None", { exact: true }).waitFor();
   assert.equal(await variables.getAttribute("aria-disabled"), "true");
   console.log("ok removing the last environment variable leaves the disabled row in place");
-  const mergeInto = projectSettings.locator(".setting", { hasText: "Merge into" });
-  assert.equal(await mergeInto.locator("button:not(.setting-info)").count(), 0);
+  assert.deepEqual(await projectSettings.locator(".settings-nav-item").allInnerTexts(), ["General", "Environment variables", "Memories", "Skills"]);
+  const general = projectSettings.locator('[data-section="general"]');
+  assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder", "Merge into"]);
+  const mergeInto = general.locator(".setting", { hasText: "Merge into" });
+  assert.equal(await mergeInto.locator("button").count(), 0);
   assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
   await checkHelp(mergeInto, "Merge into", "Add a Git repository to choose a branch.");
   console.log("ok a remote project explains why there is no branch picker before folder setup");
@@ -186,7 +206,7 @@ async function check(page) {
   console.log("ok project overrides affect only you and disabling automatic memories leaves team memories readable");
   assert.equal(await controls.locator("input,textarea").count(), 0);
   console.log("ok project folder opens for the selected team and account");
-  await close.click();
+  await back.click();
   await closeSettingsAfterProject(page);
   await page.locator(".board-more").click();
   await open();
@@ -227,27 +247,32 @@ async function check(page) {
   await automatic.and(projectSettings.locator("button:enabled")).waitFor();
   assert.ok(await automatic.isEnabled() && await model.isEnabled() && await view.isEnabled());
   console.log("ok losing the selected team disables the memory section and reselecting it restores the controls");
-  await configure({ project: { gitScope: null } });
+  await configure({ project: { teamScope: null } });
   await checkUnavailableMemories();
-  const instructions = projectSettings.locator('[data-section="git"]');
-  await instructions.locator('.setting[aria-disabled="true"]', { hasText: "Commits" }).waitFor();
-  assert.equal(await instructions.locator('.setting:is([aria-disabled="true"], [data-disabled])').count(), 6);
-  assert.equal(await instructions.locator("button:enabled:not(.setting-info)").count(), 0);
-  assert.ok(await instructions.getByRole("heading", { name: "AI GitHub instructions" }).isVisible());
-  console.log("ok the remote project's GitHub settings stay present without shared permissions");
-  await configure({ account: { available: false, me: null, currentTeam: null, teams: [] }, project: { gitScope: null } });
+  assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
+  await configure({ account: { available: false, me: null, currentTeam: null, teams: [] }, project: { teamScope: null } });
   await checkUnavailableMemories();
   await screenshots("project-settings-unavailable");
-  await configure({ project: { remote: false, gitScope: null } });
-  await instructions.getByRole("combobox", { name: "Commits" }).and(instructions.locator("button:enabled")).waitFor();
+  await configure({ project: { remote: false, teamScope: null, path: "/tmp/orbit", git: true, branch: "feature", defaultBranch: "main" } });
+  const picker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
+  await clickAndCheckFrames(picker);
+  await clickAndCheckFrames(page.getByRole("menuitem", { name: "release", exact: true }));
+  await picker.getByText("release", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.memories.mergeTarget), ["project", "release"]);
+  await screenshots("project-settings-local");
+  await clickAndCheckFrames(picker);
+  await clickAndCheckFrames(page.getByRole("menuitem", { name: /^main/ }));
+  await picker.getByText("main", { exact: true }).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.memories.mergeTarget), ["project", null]);
+  console.log("ok a local checkout can change and reset its merge branch in General");
   await checkUnavailableMemories();
-  await configure({ project: { remote: false, gitScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
+  await configure({ project: { remote: false, teamScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
   await automatic.and(projectSettings.locator("button:enabled")).waitFor();
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 2);
   assert.equal(await page.evaluate(() => window.memories.opened.at(-1).projectId), "project");
   console.log("ok a local repository gains memory access when listed on the team, keeping its local project ID");
-  await configure({ project: { repo: null, remote: false, gitScope: null } });
+  await configure({ project: { repo: null, remote: false, teamScope: null } });
   await checkUnavailableMemories();
   assert.deepEqual(await page.evaluate(() => window.memories.invalidRequests), []);
   console.log("ok memories remain visible but disabled when signed out or when the project has no repository");
@@ -256,6 +281,26 @@ async function check(page) {
   assert.equal(await page.locator(".kanban .board-title").innerText(), "Orbit");
   console.log("ok project settings closes with X, Escape or Back and returns to Orbit");
   await showSettings();
+  await settings.locator(".settings-nav-item", { hasText: /^Team$/ }).click();
+  const projectRow = settings.locator(".team-projects[data-current] .team-project-row");
+  const link = projectRow.getByRole("button", { name: "Open Orbit settings", exact: true });
+  await link.hover();
+  assert.equal(await projectRow.getByRole("button").count(), 1);
+  assert.deepEqual(await link.boundingBox(), await projectRow.boundingBox());
+  const label = await link.locator(".label").boundingBox();
+  const arrow = await link.locator(".lucide-chevron-right").boundingBox();
+  assert.ok(Math.abs(arrow.x - label.x - label.width - 8) < 1);
+  await link.press("Enter");
+  await projectSettings.waitFor();
+  assert.equal(await projectSettings.locator(".settings-section").last().getAttribute("data-section"), "delete");
+  await projectSettings.locator(".page-back").click();
+  await projectSettings.waitFor({ state: "detached" });
+  console.log("ok the whole Team project row opens settings, with the chevron beside the name and Delete at the bottom");
+  await settings.locator(".settings-nav-item", { hasText: /^Internal prompts$/ }).click();
+  await clickAndCheckFrames(settings.locator('[data-prompt="system-prompt"] .internal-prompt-trigger'));
+  assert.deepEqual(await settings.locator(".internal-prompt-name").allInnerTexts(), ["System prompt"]);
+  assert.equal(await settings.locator(".internal-prompt-text").inputValue(), "The main agent’s instructions.");
+  await screenshots("internal-prompts");
   await settings.locator(".settings-nav-item", { hasText: /^Providers$/ }).click();
   await removeProvider(page, "Test provider");
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
@@ -264,6 +309,11 @@ async function check(page) {
   assert.equal(await defaultModel.innerText(), "No provider yet");
   assert.ok(await save.isVisible() && await memoryModel.isVisible());
   assert.equal(await memoryModel.innerText(), "Unavailable (small)");
+  assert.equal(await credit.isChecked(), false);
+  await clickAndCheckFrames(credit);
+  assert.ok(await credit.isChecked());
+  assert.equal(await page.evaluate(() => window.api.getCommitCredit()), true);
+  console.log("ok commit credit stays off across settings visits and can be re-enabled without a provider");
   await screenshots("global-settings-unavailable");
   assert.deepEqual(errors, []);
   console.log("ok disconnecting the final provider keeps the default model and memory settings visible");

@@ -364,13 +364,14 @@ async function browse(url) {
   await until(async () => (await registryNames()).length > 0, "the curated plugins");
   const first = await registryNames();
   check(same(first, CURATED), "not searched, the curated plugins alone, in their order (the registry's are searched)", first);
+  // A part's name a group's, over its card, small and muted, as Grok Build's are (the user's call, Dec 20); its rows' --text.
   const dark = await page.evaluate(() => {
-    const color = (q) => getComputedStyle(document.querySelector(q)).color;
-    return { part: color(".plugins-scroll h2.section-label"), row: color(".plugins-scroll .plugin-row .label") };
+    const style = (q) => getComputedStyle(document.querySelector(q));
+    return { part: style(".plugins-scroll h2.section-label").color, size: style(".plugins-scroll h2.section-label").fontSize, row: style(".plugins-scroll .plugin-row .label").color };
   });
-  check(dark.part === dark.row, "a part's name is as dark as its rows' names (--text), never lighter", dark);
-  // Its parts: each a section label, no line after it (a divider's a Settings section's), its rows 4 under it; the first 24
-  // under the search, the next 24 under the one before.
+  check(dark.part !== dark.row && dark.size === "12px", "a part's name small and muted (--muted, 12) over its card, its rows' names --text", dark);
+  // Its parts: each a section label, no line after it (a divider's a Settings section's), its card 8 under it; the first 20
+  // under the search, the next 20 under the one before.
   const parts = await page.evaluate(() => {
     const search = document.querySelector(".plugins-scroll .command-search").getBoundingClientRect();
     return [...document.querySelectorAll(".plugins-scroll section")].map((part, i, all) => {
@@ -385,8 +386,8 @@ async function browse(url) {
     });
   });
   check(
-    parts.length > 0 && parts.every((part) => part.label && part.under === 24 && part.rows === 4),
-    "each part's name a section label, no line after it, its rows 4 under it; the first 24 under the search, each next 24 under the one before",
+    parts.length > 0 && parts.every((part) => part.label && part.under === 20 && part.rows === 8),
+    "each part's name a section label, no line after it, its card 8 under it; the first 20 under the search, each next 20 under the one before",
     parts,
   );
   check((await row("io.test/notes").locator(".list-detail").textContent()) === "Your notes, to read and tidy", "a server shows its description");
@@ -497,8 +498,8 @@ async function browse(url) {
   check(asked.code_challenge_method === "S256" && asked.code_challenge?.length >= 43, "with a PKCE challenge (S256)");
   check(CIMD.redirect_uris.includes(asked.redirect_uri) && /^http:\/\/127\.0\.0\.1:\d+\/callback$/.test(asked.redirect_uri), "it comes back to the app's loopback, which the document lists", asked.redirect_uri);
   check(asked.resource === `${base}/notes/mcp` && !!asked.state, "for the server's resource, with a state", asked);
-  await until(async () => (await detail("notes")) === "Signing in", "Notes signing in", 5000).catch(() => {});
-  check((await detail("notes")) === "Signing in" && (await button("notes", "Cancel").count()) === 1, "while it signs in, the plugin says so, with Cancel");
+  await until(async () => (await detail("notes")) === "Signing in…", "Notes signing in", 5000).catch(() => {});
+  check((await detail("notes")) === "Signing in…" && (await button("notes", "Cancel").count()) === 1, "while it signs in, the plugin says so, with Cancel");
   await shot("signing-in");
   const back = await browse(notesUrl.href);
   check(back.status === 200 && /Signed in/.test(back.text), "back from the browser, its page says it's signed in", back);
@@ -648,8 +649,8 @@ async function browse(url) {
   const before = seen.token.length;
   void page.evaluate(() => window.api.reconnectPlugin("notes").catch(() => {}));
   await until(() => seen.token.slice(before).some((t) => t.mode === "cimd" && t.grant_type === "refresh_token"), "Notes' token's refresh asked for");
-  await row("notes").locator('button[aria-label="More"]').click();
-  await page.getByRole("menuitem", { name: "Remove…" }).click();
+  // Its trash, right there (no ⋯ of one: the user's call, Dec 20).
+  await row("notes").getByRole("button", { name: "Remove…", exact: true }).click();
   const confirm = page.getByRole("alertdialog");
   await confirm.waitFor();
   check((await confirm.locator(".alert-title").textContent()) === "Remove “Notes”?", "Remove asks first");

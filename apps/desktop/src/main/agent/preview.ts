@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { withCommitCredit } from "../commitCredit";
 import { makePreview, PREVIEW_WAIT_S, type PreviewSource } from "../previews";
 import { commandShellName } from "../shellEnv";
 import { approve, inside, tool, type ToolContext } from "./context";
@@ -33,8 +34,9 @@ export function previewTools(ctx: ToolContext) {
         else if (cwd === null) throw new Error("This chat has no folder: give it html.");
         else if (file !== undefined) source = { file: inside({ ...ctx, cwd }, file) };
         else {
-          await approve(ctx, toolCallId, "start_preview", command ?? "");
-          source = { command: command ?? "", path: page };
+          const server = await withCommitCredit(command ?? "", commandShellName);
+          await approve(ctx, toolCallId, "start_preview", server);
+          source = { command: server, path: page };
         }
         return makePreview(ctx.threadId, title, source, wait_seconds * 1000);
       },

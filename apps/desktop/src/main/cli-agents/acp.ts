@@ -9,6 +9,7 @@ import { asText, parseAs } from "../json";
 import { userShell } from "../shellEnv";
 import { conductorCopies, isProgram, pathDirs } from "../which";
 import { stdioServer } from "./bridge";
+import { CursorReply } from "./cursor";
 import { notHandled, onServer, RpcProcess, within, type Json, type Said } from "./rpc";
 import { agentEnv, Calls, messageOf, notHere, notSignedIn, promptParts, saidBy, signInAgain, standIns, stopped, type Agent, type AgentModel, type AgentTurn, type Call, type Found, type Levels, type SignIn } from "./types";
 
@@ -67,8 +68,8 @@ const ToolCall = z.object({
 type ToolCall = z.infer<typeof ToolCall>;
 const Update = z.discriminatedUnion("sessionUpdate", [
   z.object({ sessionUpdate: z.literal("agent_message_chunk"), content: Text }),
-  ToolCall.extend({ sessionUpdate: z.literal("tool_call") }),
-  ToolCall.extend({ sessionUpdate: z.literal("tool_call_update") }),
+  // A tool update rules out replay even when its details aren't in a shape we display.
+  z.looseObject({ sessionUpdate: z.enum(["tool_call", "tool_call_update"]) }),
 ]);
 const SessionUpdate = z.object({ sessionId: z.string(), update: Update });
 const Permission = z.object({ toolCall: ToolCall, options: z.array(z.object({ optionId: z.string(), kind: z.string().optional() })) });
@@ -189,6 +190,7 @@ class AcpTurn {
   private sessionId: string | null = null;
   /** Updates before the prompt (a loaded session's history, replayed) aren't this turn's. */
   private live = false;
+  private readonly cursor: CursorReply | null;
   private readonly calls: Calls<Described>;
   /** Calls the user didn't allow: each ends saying so (SAID_NO), whatever the agent says of it. */
   private readonly declined = new Set<string>();
@@ -199,6 +201,7 @@ class AcpTurn {
     found: Found,
     private readonly turn: AgentTurn,
   ) {
+    this.cursor = spec.id === "cursor-agent" ? new CursorReply(turn) : null;
     this.calls = new Calls(turn.emit);
     this.acp = server(spec, { found, cwd: turn.cwd, env: turn.env });
     this.acp.onNotification = (said) => this.updated(said);
@@ -236,19 +239,31 @@ class AcpTurn {
     // Where its system prompt can't take it, the app's goes before the conversation's first message.
     const preface = fresh && !inSystemPrompt && turn.system ? [{ type: "text", text: `<system-instructions>\n${turn.system}\n</system-instructions>` }] : [];
     const content = promptParts(turn.prompt).map((part) => part.type === "image" && !capabilities.promptCapabilities?.image ? { type: "text", text: NO_IMAGE } : part);
+    const params = { sessionId: id, prompt: [...preface, ...content] };
+    const send = () => acp.request({ method: "session/prompt", params, schema: z.unknown() });
     this.live = true;
-    await acp.request({ method: "session/prompt", params: { sessionId: id, prompt: [...preface, ...content] }, schema: z.unknown() });
+    if (this.cursor) await this.cursor.prompt(send);
+    else await send();
   }
 
   private updated(said: Said): void {
     const note = SessionUpdate.safeParse(said.params);
     if (said.method !== "session/update" || !note.success || !this.live || note.data.sessionId !== this.sessionId) return;
     const update = note.data.update;
-    if (update.sessionUpdate === "agent_message_chunk") return this.turn.emit({ type: "text", delta: update.content.text ?? "" });
-    this.start(update);
-    if (update.status !== "completed" && update.status !== "failed") return;
-    const ended = this.declined.has(update.toolCallId) ? { output: SAID_NO.declined, error: true } : { output: outputOf(update), error: failed(update) };
-    this.calls.end(update.toolCallId, ended);
+    if (update.sessionUpdate === "agent_message_chunk") {
+      const delta = update.content.text ?? "";
+      if (!this.cursor) return this.turn.emit({ type: "text", delta });
+      if (update.content.type !== "text") this.cursor.activity();
+      return this.cursor.text(delta);
+    }
+    this.cursor?.activity();
+    const parsed = ToolCall.safeParse(update);
+    if (!parsed.success) return;
+    const call = parsed.data;
+    this.start(call);
+    if (call.status !== "completed" && call.status !== "failed") return;
+    const ended = this.declined.has(call.toolCallId) ? { output: SAID_NO.declined, error: true } : { output: outputOf(call), error: failed(call) };
+    this.calls.end(call.toolCallId, ended);
   }
 
   /** Reports a call's start, once; gives what it is. */
@@ -258,6 +273,7 @@ class AcpTurn {
 
   private async permission(said: Said): Promise<Json> {
     if (said.method !== "session/request_permission") throw notHandled(said.method);
+    this.cursor?.activity();
     const { toolCall, options } = Permission.parse(said.params);
     const described = this.start(toolCall);
     // The app's own tools ask the user themselves.

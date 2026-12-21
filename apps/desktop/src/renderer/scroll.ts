@@ -1,5 +1,5 @@
 /** What of a long chat is laid out only near where it's scrolled (styles.css, SpecView.css: content-visibility). */
-const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message), .spec-view > .spec-item";
+const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message, .chat-message), .spec-view > .spec-item";
 
 /**
  * As a kept view's box leaves the page: each of its chats' messages kept as tall as it is now (inside its padding, as the

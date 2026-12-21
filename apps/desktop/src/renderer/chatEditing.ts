@@ -1,15 +1,23 @@
 import type { FileUIPart } from "ai";
 import { useMemo } from "react";
 import { userCall } from "../shared/spec";
-import type { Message, Thread } from "../shared/types";
+import { ownsSession, type AppState, type Message, type Thread } from "../shared/types";
 import { api } from "./api";
 import { useChoose } from "./ConfirmDialog";
-import { updateState, useStableCallbacks } from "./queries";
+import { openProject } from "./openProjects";
+import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
+import { taskRootOf } from "./shell";
 import type { Editing } from "./UserBubble";
+
+/** Sending to a session (including one of its agents) only expands its project if the session is mine. */
+export function openChatProject(chat: Thread) {
+  const state = queryClient.getQueryData<AppState>(stateKey);
+  if (state && ownsSession(taskRootOf(state, chat), state.accountId)) openProject(chat.projectId);
+}
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */
 function typed(m: Message, spec: boolean): boolean {
-  if (m.role !== "user" || m.inboxId) return false;
+  if (m.role !== "user" || m.inboxId || m.viaChat) return false;
   if (!spec && !m.app) return m.text.trim() !== "";
   const call = userCall(m.text);
   return (call.name === "text" || call.name === "message") && call.text.trim() !== "";
@@ -25,9 +33,16 @@ export function useChatEditing(thread: Thread, readOnly: boolean): Editing | nul
   const send = async (id: string, text: string, attached?: FileUIPart[]) => {
     const changed = await api.editChanged(thread.id, id);
     const rewind = changed
-      ? await choose({ title: "Rewind the files too?", description: "Should we rewind just the chat, or also the files? You can always undo this.", action: "Chat and files", also: "Chat only" })
+      ? await choose({
+          title: "Rewind the files too?",
+          description: "Should we rewind just the chat, or also the files? You can always undo this.",
+          action: "Chat and files",
+          also: "Chat only",
+          cancelOnBackdrop: true,
+        })
       : "also";
     if (rewind === null) return false;
+    openChatProject(thread);
     await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }, rewind === "action"));
     return true;
   };

@@ -252,8 +252,8 @@ function installRecorder() {
       // Whether it shows no words at all; a terminal, whether it's drawn to the width it's shown at.
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
-      // The Kanban's box: where it goes, what's typed, the other agents' chats it suggests.
-      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${page.querySelectorAll(".new-chat-agent").length}` : null,
+      // The Kanban's box, what's typed and the other agents' chats on the board.
+      page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
       pending: document.querySelector(".page-pending .bar-title")?.textContent ?? null,
       // A page's bars: the + for another agent, the column's toggle; its title bar's facts (priority, who made it).
@@ -559,7 +559,7 @@ function installRecorder() {
   /**
    * The column beside a chat: each kind of tab chosen in a new tab (a shell starting the first
    * time: its lines come as it prints them), each shown again, files opened from the tree and their
-   * tabs closed, each tab closed, the last leaving a new tab.
+   * tabs closed, each tab closed, the last hiding the column.
    */
   const sideTabs = async (label, firstTime) => {
     await open("Alpha two");
@@ -588,16 +588,17 @@ function installRecorder() {
     const closed = (file) => !document.querySelector('[aria-label="Close AGENTS.md"]') && document.querySelector(".file-tab.selected .label")?.textContent === file && !!document.querySelector(".file-editor .cm-content .cm-line");
     await show(`${label}: the file in front's ×, the one before it in front`, await click(page.locator('.file-tab button[aria-label="Close AGENTS.md"]')), [closed, "README.md"]);
     await show(`${label}: ⌘W, on the file in front`, () => shortcut("W", "meta"), () => !document.querySelector(".file-tab") && !!document.querySelector(".file-editor-pane .empty-state"));
-    // Each tab closed while it's in front: its × (the browser's, ⌘W), the one after it in front; the last, a new tab in its place.
+    // Each tab closed while it's in front: its × (the browser's, ⌘W), the one after it in front, until the column closes.
     await (await click(sideTab("changes")))();
     await page.waitForFunction(...front("changes"));
     for (const [i, [kind, name]] of KINDS.entries()) {
       const next = KINDS[i + 1]?.[0];
-      const shownNext = next ? front(next) : () => document.querySelectorAll(".side-tab").length === 1 && !!document.querySelector(".side-tab.selected[data-side-tab=new]") && !!document.querySelector(".side-body .side-new");
-      const what = next ? `the one after it in front` : `a new tab in its place`;
+      const shownNext = next ? front(next) : () => !document.querySelector(".side");
+      const what = next ? "the one after it in front" : "the column closes";
       if (kind === "browser") await show(`${label}: ⌘W, on the ${name} tab in front beside the chat: ${what}`, () => shortcut("W", "meta"), shownNext);
       else await show(`${label}: the ${name} tab's ×: ${what}`, await click(page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-close`)), shownNext);
     }
+    await show(`${label}: reopening the column on a new tab`, await click(page.locator('button[aria-label="Side panel"]')), () => document.querySelectorAll(".side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   };
 
   /** Chats of 400 messages: shown from the Kanban and from one another, the Kanban from them, their Chat and Tests tabs (scrolled up too), a Spec task and its transcript. */
@@ -720,11 +721,12 @@ function installRecorder() {
         await sleep(200);
       }
       await page.locator(".side .side-tab").first().waitFor();
-      // Its changes' tab closed (a chat with changes opens with them beside it): a new tab in its place, as its button opens it on.
+      // Close Changes if it opened with the chat, then reopen the column on a new tab.
       const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
       if ((await changes.count()) > 0) {
         await changes.hover();
         await changes.locator(".side-tab-close").click();
+        await button.click();
       }
       await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]"));
       if (!opened) await button.click();
@@ -817,7 +819,9 @@ function installRecorder() {
       await (await click(page.locator('.side-new-option:has-text("Terminal")')))();
       await page.waitForFunction(...front("terminal"));
       await (await click(page.locator('.side-tab[data-side-tab="terminal"] .side-tab-close')))();
-      await page.waitForFunction(() => !document.querySelector('.side-tab[data-side-tab="terminal"]') && !!document.querySelector(".side-body .side-new"));
+      await page.locator(".side").waitFor({ state: "detached" });
+      await page.click('button[aria-label="Side panel"]');
+      await page.locator(".side-body .side-new").waitFor();
       await at900();
     }
     await sideTabs("900, dark", false);
@@ -924,18 +928,18 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // Select Review bot and give it enough instructions to open its page directly.
+  // A review bot made (Review bot picked in the board's box, ↩): its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.locator('.new-chat .composer-settings > [aria-label="Makes"]').click();
+  await page.fill(".new-chat .composer textarea", "Plan the launch");
+  await page.locator('.new-chat .composer-actions > [aria-label="Makes"]').click();
   await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  await page.fill(".new-chat .composer textarea", "Review every change before launch");
   await sleep(300);
   await show(
-    "Enter with Review bot selected opens the new bot's page immediately",
+    "Review bot, ↩ in the board's box: a review bot made, its page",
     () => page.press(".new-chat .composer textarea", "Enter"),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Review every change before launch", null],
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
     { bottom: false },
   );
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats

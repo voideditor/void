@@ -156,7 +156,7 @@ fs.writeFileSync(
   const item = await line(page.locator(".select-menu .menu-item .label", { hasText: BRANCH }));
   const itemHeight = await page.locator(".select-menu .menu-item", { hasText: BRANCH }).evaluate((el) => el.getBoundingClientRect().height);
   const menuWidth = await page.locator(".select-menu").evaluate((el) => el.getBoundingClientRect().width);
-  check(item.cut && item.ellipsis && itemHeight === 28 && menuWidth <= 360, "in the worktree picker, a long name is one line with an ellipsis, in a menu no wider than 360px", { item, itemHeight, menuWidth });
+  check(item.cut && item.ellipsis && itemHeight === 24 && menuWidth <= 360, "in the worktree picker, a long name is one line with an ellipsis, in a menu no wider than 360px", { item, itemHeight, menuWidth });
   await shot("light-picker");
   await page.getByRole("option", { name: BRANCH, exact: true }).click();
   await page.waitForFunction((b) => document.querySelector('.kanban .new-chat button[aria-label="Worktree"]')?.textContent === b, BRANCH);
@@ -172,7 +172,7 @@ fs.writeFileSync(
   await page.locator(".menu .menu-item").first().waitFor();
   const entries = await page.locator(".menu .menu-item").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
   const entryLabel = await line(page.locator(".menu .menu-item .label").first());
-  check(entries.every((h) => h === 28) && entryLabel.ellipsis, "a right-click menu's entries are each one line, ending in an ellipsis if they're long", { entries, entryLabel });
+  check(entries.every((h) => h === 24) && entryLabel.ellipsis, "a right-click menu's entries are each one line, ending in an ellipsis if they're long", { entries, entryLabel });
   await page.keyboard.press("Escape");
 
   // ---- Settings: its sections' names, uncut; Project settings from the row's context menu (S)
@@ -195,29 +195,34 @@ fs.writeFileSync(
   check(folderPath.oneLine && folderPath.cut && folderPath.ellipsis, "the full path has its own line, cut with an ellipsis", folderPath);
   const variable = await line(active.locator('[data-setting="Environment variables"] .setting-list-name'));
   check(variable.oneLine && variable.cut && variable.ellipsis, "a long environment variable's name is one line, cut with an ellipsis", variable);
-  const labels = await active.locator('.setting:has(.setting-label), .setting[data-setting="Environment variables"]').evaluateAll((rows) => rows.map((row) => {
-    const el = row.querySelector(".setting-label") ?? row.closest(".settings-section").querySelector("h2");
-    const icon = row.querySelector(':scope > .setting-scope[role="img"]:last-child');
-    const box = icon?.getBoundingClientRect();
+  // Who each is for, an icon just after its name (a section's title, Environment variables', with no row name of its own), the
+  // same gap on every one (the user's call, Dec 20: "HAVE CONSISTENCY").
+  // Every setting's row (not Delete project, at the end: something done, no one it's for).
+  const labels = await active.locator('.settings-section:not([data-section="delete"]) :is(.setting:has(.setting-name), .setting[data-setting="Environment variables"])').evaluateAll((rows) => rows.map((row) => {
+    const el = row.querySelector(".setting-name") ?? row.closest(".settings-section").querySelector("h2");
+    const icon = el.querySelector('.setting-scope[role="img"]');
+    const words = document.createRange();
+    words.selectNodeContents(el.firstChild);
     return {
       text: el.textContent, cut: el.scrollWidth > el.clientWidth, scope: icon?.getAttribute("aria-label"),
-      gap: box?.width ? row.getBoundingClientRect().right - box.right : null,
+      gap: icon ? Math.round(icon.getBoundingClientRect().left - words.getBoundingClientRect().right) : null,
     };
   }));
   check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
-  check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, environment variables and GitHub instructions are all local", labels);
-  check(labels.every((l) => l.gap !== null && Math.abs(l.gap) <= 1), "Long paths and variable names keep scope icons at the right edge", labels);
+  // Its memories always the team's (Memories' folder, synced across it); every other row this computer's alone.
+  check(labels.every((l) => l.scope === (l.text === "Memories" ? "Syncs across the team" : "Only you")), "An unshared project's name, folder, merge target and environment variables are all local", labels);
+  check(labels.every((l) => l.gap !== null && l.gap === labels[0].gap) && labels[0].gap > 0 && labels[0].gap <= 8, "Long paths and variable names keep each scope icon just after its name, the same gap on each", labels);
   await shot("light-settings");
   await page.evaluate(() => window.api.setTheme("dark"));
   await shot("dark-settings");
   await page.evaluate(() => window.api.setTheme("light"));
 
-  await settingsAction(page, active.locator(".project-folder-setting"), "Disconnect folder");
+  await settingsAction(page, active.locator(".project-folder-row"), "Disconnect folder");
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
-  const mergeInto = active.locator(".setting", { has: page.locator('.setting-label:text-is("Merge into")') });
+  const mergeInto = active.locator('[data-section="general"] .setting', { has: page.locator('.setting-name:text-is("Merge into")') });
   const target = await line(mergeInto.locator(".label"));
   const branchPicker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
-  check(labels.at(-1).text === "Merge into" && target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
+  check(target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
   check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

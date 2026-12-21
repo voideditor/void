@@ -1,9 +1,10 @@
-import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Play, Plus, RotateCw, User, X } from "lucide-react";
+import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Plus, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
-import { errorMessage, platform } from "./api";
-import { useStacked } from "./boxStack";
+import { errorMessage } from "./api";
+import { STATUS_OPTIONS } from "./boardStatus";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
@@ -11,7 +12,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { BotIcon } from "./stateIcons";
+import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -28,11 +29,11 @@ const NEW_WORKTREE = "__new_worktree__";
 
 /** What the box makes: a Session, a Review bot or Repeats (a session on a schedule), those three alone (the user's calls, Dec 17: no Backlog; every row a session; "rename recurring to repeats everywhere"). */
 export type Kind = "run" | "reviewer" | "recurring";
-// Each its tooltip in Makes' menu: what it makes.
-const KIND: Record<Kind, { label: string; icon: ReactNode; tip: string }> = {
-  run: { label: "Session", icon: <Play size={14} />, tip: "Adds to Sessions" },
-  reviewer: { label: "Review bot", icon: <BotIcon size={14} />, tip: "Reviews new PRs" },
-  recurring: { label: "Repeats", icon: <RotateCw size={14} />, tip: "Runs on a schedule" },
+// No tooltip on any in Makes' menu (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu").
+const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
+  run: { label: "Session", icon: <SessionIcon size={14} /> },
+  reviewer: { label: "Review bot", icon: <BotIcon size={14} /> },
+  recurring: { label: "Repeats", icon: <RepeatsIcon size={14} /> },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
 
@@ -46,8 +47,11 @@ let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = nul
 let waiting: Ask | null = null;
 
 /**
- * The board’s New menu picks a mode in the visible composer. + New and ⌘N request a session in the selected project.
- * Focus the matching composer when shown, preserving its draft and whether it’s expanded.
+ * New › picked on a board (no project given: the box shown), + New, a project's row's New session or New review bot
+ * (`projectId`): its box making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
+ * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
+ * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
+ * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
  */
 export function askBox(kind: Kind, projectId?: string): void {
   if (asking && (projectId === undefined || asking.projectId === projectId)) return asking.ask({ kind });
@@ -69,11 +73,14 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
   }, [projectId]);
 }
 
-const enter = platform === "darwin" ? "↩" : "Enter";
+/**
+ * The box's placeholder, a question for what's picked (the user's words, Dec 20). Nothing of its keys: ⌘↩ (Ctrl+Enter off a
+ * Mac) sends it and stays on the board, never said here ("dont mention this in the chatbar").
+ */
 const HINT: Record<Kind, string> = {
-  run: `${enter} to run`,
-  reviewer: "Check each PR for…",
-  recurring: `${enter} to schedule`,
+  run: "What should we work on?",
+  reviewer: "Check each pull request for…",
+  recurring: "What should I repeat?",
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
 const PRIORITY_OPTIONS = [
@@ -81,32 +88,31 @@ const PRIORITY_OPTIONS = [
   ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
 ];
 
-/** The board creates sessions, review bots and scheduled runs. */
-export type NewTask = { title: string; priority?: Priority; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+/** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status) and who sees it. */
+export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
 
-type Fields = { title: string; priority: Priority | undefined; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, kind: "run" };
+type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
+const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
 /** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
-function useEditor(target: Target, send: string | null, onMoved: () => void) {
-  const key = send === null ? draftKey(target) : null;
-  const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
+function useEditor(target: Target, onMoved: () => void) {
+  const key = draftKey(target);
+  const [text, setText] = useState(() => draftOf(key));
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
-    setText(key ? draftOf(key) : "");
+    setText(draftOf(key));
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
     setOpen(false);
     setClosing(false);
     onMoved();
   }
   const area = useEasing(open, closing, () => setClosing(false));
-  useStacked(area, text);
   const focus = () => area.current?.querySelector("textarea")?.focus();
   /** Opened out by the user (its arrows, and only they: Andrew's way, the user's call, Dec 17): eased. */
   const openOut = () => {
@@ -121,7 +127,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   /** What's in it, and its board's draft. */
   const write = (typed: string) => {
     setText(typed);
-    if (key) setDraft(key, typed);
+    setDraft(key, typed);
   };
   // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
   useAsked(target.projectId, ({ kind }) => {
@@ -133,7 +139,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed goes with it. */
-    move: (to: Target) => key && moveDraft(key, draftKey(to)),
+    move: (to: Target) => moveDraft(key, draftKey(to)),
     toggle: () => {
       if (open) fold();
       else openOut();
@@ -144,8 +150,9 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
   };
 }
 
-/** The footer shows the selected task type next to the model. */
-export function NewChat({ shell: { state, view, justMeFor }, box: { target, send, files }, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
+/** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
+export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
+  const { target, files } = here;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -154,17 +161,17 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
-  const box = useEditor(target, send?.text ?? null, () => setError(null));
+  const box = useEditor(target, () => setError(null));
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
     box.move(moved);
     actions.moveBox(moved, via);
   };
-  // A project made or added from its picker: its page at once, then its board, with what's in the box.
-  const here: Box = { target, send: null, files };
   /** Just me applies to one task and resets when the task is sent. */
-  const submit = async (typed: string) => {
+  // ⌘↩ (`stay`): sent, the board stays, its new row on it (the user's call, Dec 20: "cmd+enter to send without going to the
+  // chat"; a review bot made of what's typed, whatever's picked, till then).
+  const submit = (how: Kind, stay = false) => async (typed: string) => {
     setBusy(true);
     setError(null);
     // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
@@ -174,13 +181,13 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
       box.fold();
       box.write("");
     };
-    if (making === "run") shut();
-    const { title, priority } = box.fields;
-    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
-    const made: NewTask = making === "recurring" ? { ...task, kind: making, schedule } : { ...task, kind: making };
+    if (how === "run") shut();
+    const { title, priority, status } = box.fields;
+    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(how === "run" && status !== "in_progress" && { status }) } as const;
+    const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
-      await actions.makeTask({ target, send, files }, target, typed, made);
-      if (making !== "run") shut();
+      await actions.makeTask(here, { text: typed, task: made, stay });
+      if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -193,7 +200,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   };
   return (
     <div className="new-chat">
-      <AgentChats target={target} onContinue={actions.attachAgentChat} />
       <div className="new-chat-box" ref={box.area}>
         <Composer
           draftId={draftKey(target)}
@@ -203,7 +209,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           onClearError={() => setError(null)}
           text={box.text}
           onTextChange={box.type}
-          autoSubmit={send !== null}
           files={files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
@@ -211,15 +216,16 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
           beside={justMe.pill}
+          kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
           trailing={
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
-              <KindPicker kind={making} onChange={(kind) => box.change({ kind })} />
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
               <PermissionPicker />
             </div>
           }
-          onSubmit={submit}
+          onSubmit={submit(making)}
+          onSubmitAlt={submit(making, true)}
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
@@ -245,11 +251,27 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   );
 }
 
-/** The expanded box shows priority and who's making the session. */
+/**
+ * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
+ * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes. A review
+ * bot's no Status (it's in its board's Bots, in no status's group), nor a repeating one's (its place is its schedule's,
+ * Repeats); their Priority they keep, as their rows' (the user's calls, Dec 19: "review bot shouldnt be able to specify
+ * priority / status ... oh wait priority yes, but in progress no", "for repeats u shouldnt be able to change its status in
+ * the chatbar").
+ */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
-  const { priority } = fields;
+  const { status, priority, kind } = fields;
   return (
     <>
+      {kind === "run" && (
+        <Picker
+          label="Status"
+          icon={<StateIcon state={status} />}
+          value={status}
+          options={STATUS_OPTIONS}
+          onChange={(value) => onChange({ status: STATUS_OPTIONS.find((o) => o.value === value)?.value ?? "in_progress" })}
+        />
+      )}
       <Picker
         label="Priority"
         icon={<PriorityIcon priority={priority} />}
@@ -265,14 +287,16 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
   );
 }
 
+/** What the box makes, ↩ at the picked one's right, no tooltips. */
 function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
+  const keysOf = (value: string) => (value === kind ? "↩" : undefined);
   return (
     <Picker
       label="Makes"
       align="end"
       icon={KIND[kind].icon}
       value={kind}
-      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: value === kind ? enter : undefined }))}
+      options={Object.entries(KIND).map(([value, option]) => ({ value, ...option, keys: keysOf(value) }))}
       onChange={(value) => isKind(value) && onChange(value)}
     />
   );
@@ -346,8 +370,8 @@ function JustMe({ onOff }: { onOff: () => void }) {
   );
 }
 
-/** Over the box, with a worktree picked: the three newest chats other agents have there, each to go on with here (attached). */
-function AgentChats({ target, onContinue }: { target: Target; onContinue: (thread: AgentThread) => void }) {
+/** The board ends with up to three recent chats from other agents in the selected worktree. */
+export function AgentChats({ target, onContinue }: { target: Target; onContinue: (thread: AgentThread) => void }) {
   const chats = useAgentThreads(target.worktreePath ? target.projectId : null).filter((t) => t.worktreePath === target.worktreePath).slice(0, 3);
   if (chats.length === 0) return null;
   return (

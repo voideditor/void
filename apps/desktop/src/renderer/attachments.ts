@@ -1,8 +1,7 @@
+import { inlineFile, LINKED_FILE, MAX_SNAPSHOT_BYTES } from "../shared/attachmentTypes";
 import type { Attachment, PickedAttachment } from "../shared/types";
-import { home, pathOf, platform } from "./api";
+import { home, linkFile, pathOf, platform } from "./api";
 
-/** Kinds of file both providers take as they are. Any other file is sent as text, if it is text. */
-const SENT_AS_IS = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
 const utf8 = new TextDecoder("utf-8", { fatal: true });
 const sep = platform === "win32" ? "\\" : "/";
 export const FOLDER_TYPE = "text/x-void-folder";
@@ -24,35 +23,49 @@ function folderOf(full: string): string | null {
   return home && (folder === home || folder.startsWith(home + sep)) ? `~${folder.slice(home.length)}` : folder;
 }
 
-/**
- * A file as it's sent: a PDF or an image as it is, anything else as text, whatever its type says (code often has none, or a
- * wrong one: .ts is video). A folder carries just its location as text, never the files inside it.
- */
+/** A file's type is only a hint. Code often has none, or a wrong one (.ts is video). */
+function mediaTypeOf(bytes: Uint8Array, type: string): string {
+  if (inlineFile(type)) return type;
+  const mime = /^[\w.+-]+\/[\w.+-]+$/.test(type) ? type : "";
+  if (!bytes.includes(0)) {
+    try {
+      utf8.decode(bytes);
+      return mime.startsWith("text/") && mime !== FOLDER_TYPE ? mime : "text/plain";
+    } catch {
+      // Non-UTF-8 files keep their bytes too.
+    }
+  }
+  return mime && !mime.startsWith("text/") && mime !== LINKED_FILE ? mime : "application/octet-stream";
+}
+
+/** Files made by a page or the clipboard may have no path. Keep their bytes even when large. */
+async function fromBrowser(file: File): Promise<PickedAttachment> {
+  const path = pathOf(file);
+  if (path && file.size > MAX_SNAPSHOT_BYTES) return { kind: "link", path, url: await linkFile(file) };
+  return { kind: "file", path, bytes: new Uint8Array(await file.arrayBuffer()), mediaType: file.type };
+}
+
 async function attachment(file: File | PickedAttachment): Promise<Attachment | null> {
   try {
-    const path = file instanceof File ? pathOf(file) : file.path;
+    const source = file instanceof File ? await fromBrowser(file) : file;
+    if (source.kind === "unreadable") return null;
+    const { path } = source;
     const filename = file instanceof File ? file.name : path.slice(path.lastIndexOf(sep) + 1) || path;
     const from = folderOf(path);
     const info = { filename, ...(from && { from }) };
-    if ("kind" in file && file.kind === "folder") {
-      return { type: "file", mediaType: FOLDER_TYPE, url: textDataUrl(path, FOLDER_TYPE), ...info };
-    }
-    const bytes = file instanceof File ? new Uint8Array(await file.arrayBuffer()) : file.bytes;
-    const type = file instanceof File ? file.type : file.mediaType;
-    const asIs = SENT_AS_IS.has(type);
-    if (!asIs && bytes.includes(0)) return null;
-    if (!asIs) utf8.decode(bytes); // throws if it isn't text
-    const mediaType = asIs || type.startsWith("text/") ? type : "text/plain";
-    return { type: "file", mediaType, url: dataUrl(bytes, mediaType), ...info };
+    if (source.kind === "link") return { type: "file", mediaType: LINKED_FILE, url: source.url, ...info };
+    if (source.kind === "folder") return { type: "file", mediaType: FOLDER_TYPE, url: textDataUrl(path, FOLDER_TYPE), ...info };
+    const mediaType = mediaTypeOf(source.bytes, source.mediaType);
+    return { type: "file", mediaType, url: dataUrl(source.bytes, mediaType), ...info };
   } catch {
     return null;
   }
 }
 
 /** Why some files dropped weren't taken. */
-export const TURNED_AWAY = "Only text files, images and PDFs can be attached.";
+export const TURNED_AWAY = "Couldn’t read one or more files.";
 
-/** Take a snapshot of each file at attachment time. Never traverse a dropped directory. */
+/** Never traverse a dropped directory. */
 export function droppedFiles(data: DataTransfer): (File | PickedAttachment)[] {
   const items = Array.from(data.items).filter((item) => item.kind === "file");
   return Array.from(data.files, (file, i) => {

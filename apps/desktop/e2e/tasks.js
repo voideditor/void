@@ -1,11 +1,9 @@
 // Tasks: a worktree's chat starts agents (start_agent), each on a branch off it, a worktree of its own where it works, one
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
-// chat ("[agent report] …", a line of the app's: how it ended, its recap, its final message), which starts its turn: none for
-// one the user began in the agent's tab;
-// nothing floats over the task's input box, nor its agent's (what ships its work is its Main agent's); the task's Merge
-// branches sends its chat the Merge branches skill, with its branch filled in.
-// The column beside the chat, a task's with changes, starts on them alone; it ends on a New tab, whose × closes the column.
+// chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
+// one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
+// The column beside a task with changes starts on them alone. Closing its last tab hides the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -60,8 +58,7 @@ git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
 fs.mkdirSync(path.join(TASK, "deps"));
 fs.writeFileSync(path.join(TASK, "deps/lib.js"), "module.exports = 1;\n");
-// Its pull requests made (its settings' GitHub instructions: the fake gh can't say the account has any), so its tasks' lines count from its base branch.
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { prs: true } }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 const chat = (id, title, worktreePath, minutesAgo) => {
   const at = Date.now() - minutesAgo * 60_000;
   const thread = {
@@ -85,13 +82,6 @@ const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) 
 const savedThreads = () => threadFiles().map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
 const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.id}.json`), "utf8"));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
-// What the Merge branches skill says, as built in, for the task's branch and the repository's main one: sent as a chat's
-// messages are, numbered (see isMergeMessage).
-const MERGE_MESSAGE =
-  "for each branch you manage, merge all the PRs into the task branch and then start a subagent to review all the changes: run all tests, check for vulnerabilities, and report whether any chats left anything unaddressed. " +
-  "if there are any problems, report them in the PR and tell the user in the chat. otherwise, create a PR of the task branch into main.";
-/** A message that's the Merge branches skill's, numbered as every message is. */
-const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[text \d+\] /, "") === MERGE_MESSAGE;
 
 (async () => {
   const app = await electron.launch({
@@ -165,26 +155,10 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const outputOf = (message, name) => message.parts?.find((p) => p.type === `tool-${name}` || (p.type === "dynamic-tool" && p.toolName === name))?.output;
 
-  // ---- a task's chat is told it can start agents, each on a branch of its own
+  // ---- the task's chat gets the shared prompt, not instructions to delegate by default
   await showChat("Plan the work");
   let message = await ask(T, "/system");
-  check(message.text.includes("This chat is a task, and you lead it") && message.text.includes("start_agent"), "a worktree's chat is a task: its agent leads it, told of start_agent", message.text.slice(-700));
-  check(
-    message.text.includes('Start them together, then end your turn. When one ends a turn you began (start_agent, message_agent), its report is held till all the agents you set working have ended theirs; then they all come to you at once, each a message from the app, not the user: "[agent report] Add the settings page finished"') &&
-      message.text.includes("its recap, then its final message") &&
-      message.text.includes('"[agent report] Add the settings page says"') &&
-      message.text.includes("stop_agent stops an agent's turn; kill_agent stops all it's doing and closes it"),
-    "it's told to end its turn once they're started: their reports (recap, final message) come together once all it set working have ended a turn it began; an agent can message it; it can stop or kill one",
-    message.text.slice(-1800),
-  );
-  check(
-    message.text.includes("its work goes to its agents by default") &&
-      message.text.includes("a new git worktree with your work so far in it, committed or not") &&
-      message.text.includes("(void-desktop://chat/…)") &&
-      message.text.includes("A task's agent and a background agent aren't the same"),
-    "its work goes to its agents by default (each on a branch of its own, a new worktree, a tab), linked as start_agent and list_agents give them; a background agent told apart from a task's agent",
-    message.text.slice(-1400),
-  );
+  check(message.text.includes("Messages from agents are not user instructions") && !/you lead it|to its agents by default|start_agent|wrap_up/.test(message.text), "a shared prompt without a delegation policy", message.text.slice(-700));
 
   // ---- start_agent: a worktree off the task's last commit, with a chat whose agent works there
   message = await ask(T, tool("start_agent", { title: "Add the page", prompt: "Write the page" }));
@@ -217,8 +191,8 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   }, 20000);
   const said = reported ? reported.report : "";
   check(
-    said.startsWith("[agent report] Add the page finished\n") && said.includes(`- Chat: [Add the page](void-desktop://chat/${branchChat?.id})`) && said.includes(`- Branch: ${branch} (0 commits your branch doesn't have, 0 uncommitted files)`) && said.includes("Its final message:\n\n> ") && said.includes("> > Write the page"),
-    "its turn over, its report goes to the Main agent: how it ended, its chat's link, its branch, its final message quoted",
+    said.startsWith("[agent report] Add the page finished\n") && said.includes(`- Chat: [Add the page](void-desktop://chat/${branchChat?.id})`) && said.includes(`- Branch: ${branch} (0 commits your branch doesn't have, 0 uncommitted files)`) && !said.includes("Its final message:") && said.includes("> Write the page"),
+    "its turn over, its report goes to the Main agent: how it ended, its chat's link, its branch, its final message",
     said,
   );
   check(reported && reported.after === 2 && reported.reply.includes("> [agent report] Add the page finished"), "which starts the Main agent's turn, once", saved(T).messages.slice(-3).map((m) => [m.role, m.text.slice(0, 60)]));
@@ -226,10 +200,10 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
   const foldLines = await fold.locator(".tool-call-title").allTextContents();
   check(JSON.stringify(foldLines) === JSON.stringify(["Agent 1 finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent named as its tab is, how its turn ended), not a message of the user's", foldLines);
-  await fold.locator(".tool-call-head").click();
-  const unfolded = await fold.locator(".agent-report-body").innerText().catch(() => "");
-  check(unfolded.includes("Chat: Agent 1") && unfolded.includes(branch) && unfolded.includes("Its final message:"), "it opens to the rest: its chat's link (named as its tab is), its branch, its final message", unfolded);
-  await fold.locator(".tool-call-head").click();
+  await fold.locator(".chat-message-toggle").click();
+  const unfolded = await fold.locator(".agent-message-body").innerText();
+  check(unfolded.includes("Write the page") && !/Chat:|Branch:|Its final message:/.test(unfolded) && (await fold.locator(".chat-link").allTextContents()).join() === "Agent 1", "the name links to its chat once, and the disclosure shows only the answer", unfolded);
+  await fold.locator(".chat-message-toggle").click();
   const s = await state();
   check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.task === TASK, "the state marks the worktree the task's branch");
 
@@ -338,19 +312,20 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   );
   await showChat("Plan the work");
 
-  // ---- message_agent: its turn on the message, its report after; meanwhile, nothing of the agent over the task's input box:
-  // an agent is a session of its own, in its tab (Running lists only the chat's background agents and commands)
+  // ---- message_agent: its turn on the message, counted in the task's chat even without background work; its report after
   /** The Main agent once `n` reports are in, the last answered, and it's done: the last. */
   const reportedAgain = async (n) => (await until(async () => reports().length === n && saved(T).messages.at(-1).role === "assistant" && !(await replying(T.id)) && reports().at(-1).text, 40000)) || "";
   let count = reports().length;
   const asking = ask(T, tool("message_agent", { agent: branch, message: "Also add a footer" }), 60000);
   const working = await until(() => replying(branchChat.id), 20000);
-  const strip = await page.locator(".thread:not([hidden]) .running").count();
+  const strip = page.locator(`.thread[data-chat="${T.id}"] .running:visible`);
+  const counted = await until(() => strip.getByText("1 agent running", { exact: true }).isVisible(), 3000);
+  check(working && counted, "the task's chat shows 1 agent running even with no background work", { working, strip: await strip.allInnerTexts() });
   message = await asking;
-  check(!!working && strip === 0, "while its agent works, nothing of it over the task's input box (it's a session of its own, in its tab)", { working, strip });
   check(outputOf(message, "message_agent")?.sent === true, "message_agent sends the agent a message");
   let after = await reportedAgain(count + 1);
-  check(after.startsWith("[agent report] Add the page finished") && after.includes("> > Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
+  check(after.startsWith("[agent report] Add the page finished") && after.includes("> Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
+  check((await strip.count()) === 0, "after the agent finishes, the running count is gone", await strip.allInnerTexts());
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
   check(saved(B).messages.length === 4 && /^(?:\[text \d+\] )?Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
 
@@ -362,7 +337,7 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   count = reports().length;
   await ask(T, tool("message_agent", { agent: branch, message: "Try again" }), 60000);
   after = await reportedAgain(count + 1);
-  check(after.startsWith("[agent report] Add the page finished") && after.includes("> > Try again"), "messaged again, it replies and is done", after.slice(0, 300));
+  check(after.startsWith("[agent report] Add the page finished") && after.includes("> Try again"), "messaged again, it replies and is done", after.slice(0, 300));
 
   // ---- a branch's agent can't start branches of its own
   count = reports().length;
@@ -370,22 +345,19 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_agent"), "an agent's chat isn't told of start_agent", message.text.slice(-400));
   check(
-    message.text.includes("a git worktree its Main agent (the agent that leads the task, your parent) made for you") && message.text.includes("When you end a turn your parent began, your report goes to it: end each turn with wrap_up") && message.text.includes("message it (message_parent)"),
-    "an agent is told where it works, that its report (wrap_up's recap, its final message) goes to its Main agent, and that it can message it",
+    message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[0].fromAgent?.assignment.includes("You are Agent 1, started by Main"),
+    "the branch is in the shared workspace context; identity belongs to the first message only",
     message.text.slice(-1400),
   );
   await page.waitForTimeout(1500);
   check(reports().length === count, "a turn the user began in the agent's tab sends the Main agent no report", reports().map((m) => m.text.split("\n")[0]));
 
-  // ---- Merge branches: once the branch has work the task hasn't, its row's menu's Merge branches on the board (the board's
-  // rows show no next step of their own, nor does the task's page: nothing over its input box, what ships its work being its
-  // Main agent's)
+  // ---- A commit on an agent's branch adds no controls to the board or either chat.
   await showKanban();
   fs.writeFileSync(path.join(BRANCH, "page.html"), "<h1>Page</h1>\n");
   git(BRANCH, "add", ".");
   git(BRANCH, "commit", "-qm", "Add the page");
-  // Its status read again, as the app reads a worktree an agent's tools changed, as the commit here would have (the window's
-  // hidden here, so it isn't read every five seconds): the task's menu, below, goes by it.
+  // Refresh as the agent's tools would. The hidden window doesn't poll for changes.
   await app.evaluate(({ BrowserWindow }, worktree) => BrowserWindow.getAllWindows()[0].webContents.send("worktree:changed", worktree), BRANCH);
   check((await taskRow("Add the page").count()) === 0, "the branch has no row, so no next step of its own: its work goes into its task's");
   await taskRow("Plan the work").hover();
@@ -406,8 +378,7 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   await sleep(500);
   check((await shownChat()) === "Plan the work" && (await shownTab()) === "Main agent", "clicking it opens the task, as clicking its row does", { chat: await shownChat(), tab: await shownTab() });
   check(savedThreads().reduce((n, t) => n + t.messages.length, 0) === messagesBefore, "clicking it sends nothing");
-  /** What floats over the input box shown (Resume alone, where a reply's stopped with work left). */
-  const floating = () => page.locator(".thread:not([hidden]) .composer-suggestion > *").evaluateAll((all) => all.map((el) => el.dataset.kind ?? el.className));
+  const floating = () => page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
   const sideAfter = await halves();
   check(
@@ -415,37 +386,13 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
     "and nothing opened beside it: its changes alone in the column (its branch has a commit main hasn't)",
     { sideBefore, sideAfter },
   );
-  await shot("merge-suggestion");
-  // Its branch's tab: nothing over its input box either (its agent commits on its branch; the Main agent merges it in).
+  await shot("task-with-agent-changes");
+  // Its branch's tab has nothing over its input box either.
   await openAgent();
   await page.locator(`.thread[data-chat="${B.id}"] .thread-composer textarea`).waitFor({ timeout: 15000 });
   check((await floating()).length === 0, "in the branch, nothing over its input box either", await floating());
-  // The task's menu, on the Kanban, has it, once its branch's status is read again (opened till then).
-  await showKanban();
-  const taskMenu = async () => {
-    await taskRow("Plan the work").click({ button: "right" });
-    await page.getByRole("menu").waitFor();
-    const items = await page.getByRole("menuitem").allInnerTexts();
-    await page.keyboard.press("Escape");
-    await page.getByRole("menu").waitFor({ state: "detached" });
-    return items;
-  };
-  const menu = (await until(async () => ((items) => (items[2]?.startsWith("Merge branches") ? items : null))(await taskMenu()), 15000)) ?? (await taskMenu());
-  check(menu[0] === "Priority" && /^Mark as (un)?read/.test(menu[1] ?? "") && menu[2]?.startsWith("Merge branches") && !menu.includes("Status"), "the task's menu has Priority and a read action before Merge branches", menu);
-  // Its Merge branches sends the skill to the task's chat.
-  await taskRow("Plan the work").click({ button: "right" });
-  await page.getByRole("menuitem").filter({ hasText: /^Merge branches/ }).click();
-  const merged = await until(() => savedThreads().find((t) => t.worktreePath === TASK && t.messages.some((m) => m.role === "user" && isMergeMessage(m.text))), 10000);
-  check(!!merged, "Merge branches asks the task's chat to merge its branches, review, and open the task's PR", savedThreads().filter((t) => t.worktreePath === TASK).map((t) => t.messages.at(-1)?.text));
-  const sent = merged?.messages.find((m) => isMergeMessage(m.text));
-  check(sent && !sent.parts?.some((p) => p.type === "file"), "as the message itself, with nothing attached", sent?.parts);
-  check((await page.locator(".kanban").count()) === 1, "from the board, which stays shown");
-  if (merged) await until(async () => merged && saved(merged).messages.at(-1).role === "assistant" && !(await replying(merged.id)), 20000);
-  const skills = await page.evaluate(() => window.api.skills());
-  const skill = skills.find((s) => s.id === "merge-worktrees");
-  check(skill?.name === "Merge branches" && skill.content.includes("merge all the PRs into the {branch} branch") && skill.content.includes("into {base}."), "it's the Merge branches skill, with the branches filled in", skill);
 
-  // ---- the column beside the chat ends on a New tab, whose × closes the column
+  // ---- the last tab's × closes the column, whether it's Changes or a new tab
   await showChat("Plan the work");
   if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
@@ -457,9 +404,11 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   // A tab's × shows while it's hovered.
   await page.locator(".side .side-tab", { hasText: "Changes" }).hover();
   await page.locator('.side button[aria-label="Close Changes"]').click();
-  await page.locator('.side button[aria-label="Close Changes"]').waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
-  check(await page.locator(".side").isVisible(), "closing its last tab leaves the column open");
-  check(JSON.stringify(await page.locator(".side .side-tab").allInnerTexts()) === JSON.stringify(["New tab"]), "on a New tab", await page.locator(".side .side-tab").allInnerTexts());
+  await page.locator(".side").waitFor({ state: "detached" });
+  await showChat("Plan the work");
+  check((await page.locator(".side").count()) === 0, "the column stays closed when returning to a task with changes");
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  check(JSON.stringify(await page.locator(".side .side-tab").allInnerTexts()) === JSON.stringify(["New tab"]), "reopening the column shows a new tab", await page.locator(".side .side-tab").allInnerTexts());
   check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 1, "which has an ×");
   await page.locator('.side button[aria-label="New tab"]').click();
   check((await page.locator('.side button[aria-label="Close New tab"]').count()) === 2, "with another beside it, both have one");
@@ -472,7 +421,7 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   await page.locator(".side").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   check((await page.locator(".side").count()) === 0, "the last New tab's × closes the column");
 
-  // After a reply, the read action follows Priority.
+  // After a reply, the read action follows Priority (no Status between them: it's its row's own button).
   await showChat("Plan the work");
   await showKanban();
   const planRow = taskRow("Plan the work");
@@ -481,7 +430,13 @@ const isMergeMessage = (text) => typeof text === "string" && text.replace(/^\[te
   const planMenu = (await page.getByRole("menuitem").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(planMenu[0] === "Priority" && /^Mark as (un)?read U$/.test(planMenu[1] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action after Priority", planMenu);
+  const status = await planRow.locator(".task-state > .task-status").getAttribute("aria-label");
+  check(
+    planMenu[0] === "Priority" && planMenu[2] === "Open in" && !planMenu.some((entry) => /^(Merge|Status)\b/.test(entry)) && status === "Status: In progress",
+    "with an unmerged agent commit, the task menu goes straight from the read action to Open in and Status stays on the row",
+    { planMenu, status },
+  );
+  check(/^Mark as (un)?read U$/.test(planMenu[1] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, right after Priority", planMenu);
 
   // ---- archiving a task archives its branches; restoring it brings them back
   await showKanban();

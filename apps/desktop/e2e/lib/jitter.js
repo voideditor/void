@@ -28,10 +28,11 @@ const TEAMS = {
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-// What isn't done anywhere: what can't be undone, or starts an agent's work. And a menu's Session (New › Session, Makes' Session): its
+// What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
+// it: an unstarted one's agent starts). And a menu's Session (New › Session, Makes' Session): its
 // words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
 // (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one.
-const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|undo edits)\\b";
+const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|undo edits)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -128,7 +129,7 @@ async function sweep(part, names, only = []) {
     await page.waitForFunction((s) => document.querySelector(".settings-nav-item[aria-current]")?.textContent === s, section);
     await sleep(500);
   };
-  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", skills: "Skills", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
+  const SECTIONS = { account: "Account", share: "Team", projects: "New projects", providers: "Providers", plugins: "Plugins", configurations: "Toggles", "internal-prompts": "Internal prompts", archived: "Closed chats", worktrees: "Archived worktrees", about: "About" };
 
   // The checkout has changes. Keep watching the new tab until Git has counted them on its branch, before hovering its end.
   const newAgent = {

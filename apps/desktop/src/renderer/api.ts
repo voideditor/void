@@ -5,6 +5,7 @@ export const platform = bridge.platform;
 export const canDictate = bridge.dictation;
 export const home = bridge.home;
 export const pathOf = bridge.pathOf;
+export const linkFile = bridge.linkFile;
 export const on = bridge.on;
 
 /** This page, to the main process: what it was sent of each thread, so far (main/ipc.ts). */

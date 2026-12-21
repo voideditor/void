@@ -18,7 +18,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
-const { askDeleteProject, closeSettingsAfterProject, followProjectLink } = require("./lib/projectSettings");
+const { askDeleteProject, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "flicker-sweep");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -214,32 +214,28 @@ const RECORDER = `(() => {
   // ---- renaming rows: once the name's typed, the row shows the new one, never the old one again: a project's in the sidebar, a
   // task's on its project's Kanban, a chat in no project's on theirs
   /** Once a name's input has the focus (a frame after it shows), its text selected. */
-  const typing = () => page.waitForFunction(() => document.activeElement?.matches(".row-input, .project-settings .setting-rename") && document.activeElement.selectionEnd === document.activeElement.value.length);
+  const typing = () => page.waitForFunction(() => document.activeElement?.matches(".row-input") && document.activeElement.selectionEnd === document.activeElement.value.length);
   const renamed = async (what, label, open, name) => {
     await open();
     await typing();
     await page.keyboard.type(name);
     const log = await watch(
       () => ({
-        input: !!document.querySelector(".project-settings .setting-rename, .kanban .row-input"),
+        input: !!document.querySelector(".tree .row-input, .kanban .row-input"),
         labels: [...document.querySelectorAll(".tree .row .label, .kanban .task-row .label")].map((l) => l.textContent),
       }),
       async () => {
         await page.keyboard.press("Enter");
-        await page.locator(".project-settings .setting-rename, .kanban .row-input").waitFor({ state: "detached", timeout: 15000 });
+        await page.locator(".tree .row-input, .kanban .row-input").waitFor({ state: "detached", timeout: 15000 });
       },
     );
     const after = values(log).filter((v) => !v.input);
     check(after.length > 0 && after.every((v) => v.labels.includes(name) && !v.labels.includes(label)), `${what}: the row's old name doesn't show again`, values(log));
   };
-  await renamed("a project renamed in Settings", "demo", async () => {
+  await renamed("a project renamed", "demo", async () => {
     await more(row("demo"));
-    await menuItem("Project settings").click();
-    const project = await followProjectLink(page, "demo");
-    await project.getByRole("button", { name: "Edit", exact: true }).click();
+    await menuItem("Rename").click();
   }, "demo2");
-  await page.locator(".page.project-settings .page-back").click();
-  await closeSettingsAfterProject(page);
   await kanban("demo2");
   await renamed("a task renamed, on its project's Kanban: its chat, as its row's named", "Other work", async () => {
     await more(taskRow("Other work"));
@@ -297,7 +293,7 @@ const RECORDER = `(() => {
   }
 
   // ---- sending from the Kanban's box, a worktree picked in it (the Kanban staying): the chat shows with its reply started, its
-  // Thinking line staying put
+  // Thinking line staying put until text arrives, then following the reply
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
   await page.fill(".new-chat .composer textarea", "Make the first page");
@@ -318,7 +314,7 @@ const RECORDER = `(() => {
       2500,
     );
     const shown = values(log).filter((v) => v.thread);
-    const positions = new Set(shown.map((v) => v.thinking).filter((y) => y !== null));
+    const positions = new Set(shown.filter((v) => !v.text).map((v) => v.thinking));
     // The page, then the chat, at once, as it's made: one at a time, never none (nothing drawn between them), and never
     // the page again.
     const one = (v) => [v.page, v.thread].filter(Boolean).length === 1;
@@ -326,7 +322,7 @@ const RECORDER = `(() => {
     const order = which.filter((w, i) => w !== which[i - 1]).join(" ");
     check(values(log).every(one) && order === "page chat", "a chat sent from the Kanban's box shows the chat at once, nothing between", values(log).map((v) => ({ page: v.page, thread: v.thread })));
     check(shown.length > 0 && shown[0].stop && shown[0].thinking !== null, "a chat sent from the Kanban's box shows with its reply started", shown.slice(0, 3));
-    check(positions.size === 1 && shown.some((v) => v.text) && shown.every((v) => v.text === (v.thinking === null)), "Thinking stays put until the reply's text takes its place", values(log));
+    check(positions.size === 1 && shown.some((v) => v.text && v.stop) && shown.every((v) => v.stop === (v.thinking !== null)), "Thinking stays put until text arrives and remains visible throughout the reply", values(log));
   }
   await replied();
 
@@ -400,6 +396,7 @@ const RECORDER = `(() => {
   if ((await changesTab.count()) > 0) {
     await changesTab.hover();
     await changesTab.locator(".side-tab-close").click();
+    await page.click('button[aria-label="Side panel"]');
   }
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   const sideView = () => {

@@ -40,6 +40,11 @@
   top: -1px;
 }
 
+.asks-shown {
+  margin: 0;
+  padding: 0;
+}
+
 /* The step shown: what it's about, its question or line, then what answers it; past a point, it scrolls. */
 .asks-body {
   display: flex;
@@ -48,6 +53,11 @@
   max-height: 45vh;
   padding: 10px calc(12px - var(--scrollbar-size)) 12px 12px;
   overflow-y: auto;
+}
+
+/* Chat uses the composer for its answer. Keep the last line close to the bottom of this short card. */
+.asks-body:only-child:has(> .asks-about + .asks-title:last-child) {
+  padding-block: 8px 5px;
 }
 
 .asks-about {
@@ -66,22 +76,18 @@
   font-size: var(--text-lg);
   font-weight: var(--weight-medium);
   line-height: var(--leading-lg);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Only a send alongside other decisions sits inside a tabbed group. */
+.asks > .chat-request {
+  margin: 12px;
 }
 
 .asks-body > .markdown {
   font-size: var(--text-md);
   line-height: var(--leading-md);
-}
-
-/* A long target branch can wrap without pushing Not now out of the card. */
-.asks-foot .proposal-action {
-  flex-shrink: 1;
-  min-width: 0;
-  height: auto;
-  min-height: var(--control-md);
-  overflow-wrap: anywhere;
-  white-space: normal;
 }
 
 /* A plugin's tool: its input, as it's to be given. */
@@ -105,6 +111,55 @@
   color: var(--muted);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Keep both answers visible below long questions. The reply fills a new row below the buttons and step count. */
+.asks-body:has(+ .asks-foot > .question-actions) {
+  padding-block: 12px 8px;
+}
+
+.asks-foot:has(> .question-actions) {
+  flex-wrap: wrap;
+}
+
+.question-actions {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+}
+
+.question-actions > .button {
+  max-width: 100%;
+  min-height: var(--control-md);
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.question-actions > .button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.question-actions + .question-option-other {
+  flex-basis: 100%;
+  min-width: 0;
+  order: 1;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.question-actions + .question-option-other > svg {
+  flex: none;
+  margin-top: 3px;
+  color: var(--muted);
+}
+
+.question-actions + .question-option-other .question-other::placeholder {
+  color: var(--muted);
 }
 
 /* A question's options: its radio (or checkbox) on its label's lowercase letters' middle, both in the middle of its background; the last, Something else. */
@@ -134,12 +189,33 @@
   line-height: 17px;
 }
 
-/* Something else: what's typed where an option's label is, as its label is (its words, before any, as dark), no field of its
-   own; the cursor in it as it's clicked. */
+/* The whole option is the field, including the radio or checkbox and the space around it. */
+.question-option-other {
+  min-height: var(--control-lg);
+  padding: 5px 9px 8px;
+  cursor: text;
+}
+
+.question-option-other:has(> [data-state="checked"]) {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.question-option-other:focus-within {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.question-option-other > :focus {
+  outline: 0;
+}
+
 .question-other {
   flex: 1;
   min-width: 0;
-  height: 19px;
+  max-height: 160px;
+  field-sizing: content;
+  resize: none;
+  overflow-wrap: anywhere;
+  scrollbar-gutter: stable;
   padding: 0;
   border: 0;
   background: none;
@@ -174,15 +250,4 @@
   field-sizing: content;
   resize: none;
   user-select: text;
-}
-
-/* In Chat view, over its input box, in its column (6 over it, as Running is). */
-.asks-dock {
-  flex: none;
-  padding: 0 32px 6px;
-}
-
-.asks-dock > .asks {
-  max-width: 720px;
-  margin: 0 auto;
 }

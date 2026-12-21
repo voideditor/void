@@ -2,13 +2,12 @@
 // (--mock-ai), in the built desktop app, hidden. A reply's ```bash block's ▶ types it into the chat's terminal, whose shell
 // marks where each command's output starts and ends (main/shellMarks.ts, OSC 133). Once it ends, the chat has a message of the
 // app's, "[terminal] Ran … in the terminal (exit code 3)", then what it printed, shown as a line that opens to it (no exit code
-// for 0); it starts no reply, and the next reply's prompt has it (the mock's /messages). None for what the user types in the
-// terminal; ▶ while a command's running there says so, and types nothing; one that ends as the chat replies comes after that
-// reply. The user's startup files run as before (zsh's ZDOTDIR put back). bash: its startup files too, and with bash 4.4 or
+// for 0). It starts one reply, even on failure. A result that comes as the chat replies waits its turn. A stopped chat stays
+// stopped. Nothing for what the user types in the terminal, and ▶ while a command's running there says so and types nothing.
+// The user's startup files run as before (zsh's ZDOTDIR put back). bash: its startup files too, and with bash 4.4 or
 // later (PS0), the same message; older (macOS's own), none.
 // Usage: node e2e/terminal-context.js
 const { _electron: electron } = require("playwright-core");
-const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -20,7 +19,6 @@ const WORK = path.join(TMP, "terminal-context");
 const DATA = path.join(WORK, "data");
 const HOME = path.join(WORK, "home");
 const BIN = path.join(WORK, "bin");
-const MAIN = path.join(WORK, "demo-repo");
 const REPO = path.join(WORK, "demo");
 
 let failures = 0;
@@ -40,18 +38,19 @@ async function until(fn, what, timeout = 20000) {
   }
 }
 
-// ---- a scratch repository, a worktree of it and a chat there; a home whose startup files set shell variables (not exported,
-// so only a shell that read them has them)
+// ---- a chat in a plain folder, and a home whose startup files set shell variables only a shell that read them has.
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [path.join(DATA, "threads"), MAIN, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+for (const dir of [path.join(DATA, "threads"), REPO, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+for (const tool of ["git", "gh"]) fs.writeFileSync(path.join(BIN, tool), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
 fs.writeFileSync(path.join(HOME, ".zshenv"), "ZSHENV_RAN=yes\n");
-fs.writeFileSync(path.join(HOME, ".zshrc"), "ZSHRC_RAN=yes\n");
+// A banner, then more than the old 500 ms quiet period of startup work. Play must wait for the actual prompt.
+// The exported value would be "yesyes" if the PTY inherited a separate probe shell's profile.
+fs.writeFileSync(path.join(HOME, ".zshrc"), 'echo loading-profile\nsleep 1\nunset zle_bracketed_paste\nexport ZSHRC_RAN="${ZSHRC_RAN}yes"\n');
 fs.writeFileSync(path.join(HOME, ".bash_profile"), "PROFILE_RAN=yes\n");
-const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com", BASH_SILENCE_DEPRECATION_WARNING: "1" };
-fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
-for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
+const env = { ...process.env, BASH_SILENCE_DEPRECATION_WARNING: "1" };
+delete env.ZDOTDIR;
+delete env.ZSHRC_RAN;
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "no-project", name: "No project" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const CHAT = randomUUID();
@@ -78,7 +77,7 @@ async function launch(shell) {
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
-  await page.waitForSelector(".sidebar .row");
+  await page.locator('.tree .row-main:has(.label:text-is("demo"))').click();
   await page.locator('.kanban .task-row[data-title="Work"]').click();
   await page.locator(".thread-composer textarea").waitFor();
   return { app, page, errors };
@@ -87,25 +86,34 @@ async function launch(shell) {
 (async () => {
   let { app, page, errors } = await launch(fs.existsSync("/bin/zsh") ? "/bin/zsh" : process.env.SHELL);
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
-  /** Sends `text` and waits for its reply, done: the reply's element. */
-  const ask = async (text) => {
-    const had = saved().messages.length;
+  const send = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
+  };
+  /** Keep the index of this reply so its buttons still work after another reply arrives. */
+  const ask = async (text) => {
+    const had = saved().messages.length;
+    await send(text);
     await until(async () => saved().messages.length >= had + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), "the reply", 30000);
-    return page.locator(".messages:not([hidden]) .reply").last();
+    return page.locator(".messages:not([hidden]) .reply").nth(saved().messages.filter((m) => m.role === "assistant").length - 1);
   };
   const play = async (reply, command) => {
     const block = reply.locator(".code-block").filter({ hasText: command });
     await block.hover();
     await block.locator('button[aria-label="Run in terminal"]').click();
   };
-  /** ▶ on `command` in `reply`, and the chat's message once it ends. */
+  /** One app message and one reply. The mock quotes its prompt line by line, including the command, exit code and output. */
+  const answered = async (had, what) => {
+    await until(async () => saved().messages.length >= had + 2 && saved().messages.at(-1).role === "assistant" && !(await replying()), what, 30000);
+    const added = saved().messages.slice(had);
+    const [result, answer] = added;
+    check(same(kinds(added), ["terminal", "reply"]) && result.app && answer.text.includes(result.text.replace(/^/gm, "> ")), what, { kinds: kinds(added), answer: answer.text });
+    return result;
+  };
   const ranFrom = async (reply, command, what) => {
-    const had = ran().length;
+    const had = saved().messages.length;
     await play(reply, command);
-    await until(() => ran().length > had, what);
-    return ran()[had];
+    return answered(had, what);
   };
   const terminalText = () => page.locator(".terminal-view .xterm-rows").textContent().catch(() => "");
   const folds = () => page.locator(".messages:not([hidden]) .terminal-ran .tool-call-title").allTextContents();
@@ -123,16 +131,6 @@ async function launch(shell) {
   const settled = async () => {
     for (let i = 0; i < 2; i++) await page.evaluate(() => window.api.getState());
   };
-  /** Whether a `name` process runs under the app now: what its terminal's shell (node-pty's) runs is. */
-  const runsUnderApp = (name) => {
-    const procs = execFileSync("ps", ["-A", "-o", "pid=,ppid=,comm="], { encoding: "utf8" }).trim().split("\n").map((line) => line.trim().split(/\s+/));
-    const parent = new Map(procs.map(([pid, ppid]) => [pid, ppid]));
-    const under = (pid) => {
-      for (let p = parent.get(pid), up = 0; p && up < 10; p = parent.get(p), up++) if (Number(p) === app.process().pid) return true;
-      return false;
-    };
-    return procs.some(([pid, , comm]) => path.basename(comm ?? "") === name && under(pid));
-  };
   // What the app tells the page of a chat (main/agent/reports.ts): chat:saved, a message of its own saved, starting no turn;
   // chat:reply, a turn asked for.
   await page.evaluate(() => {
@@ -144,12 +142,10 @@ async function launch(shell) {
   /** The first thing the page was told of the chat after `from`, once it has been. */
   const toldOf = (from) => page.evaluate(([id, from]) => window.told.slice(from).find((t) => t.id === id)?.word, [CHAT, from]);
 
-  // ---- ▶ on a command that fails: once it ends, the chat has what it printed and its exit code, starting no reply
+  // ---- ▶ on a command that fails: once it ends, its output and exit code start one reply without a user message.
   let reply = await ask(blocks(FAILS));
   let from = await toldSoFar();
-  await play(reply, "(exit 3)");
-  await until(() => ran().length === 1, "the failing command's output in the chat");
-  let message = ran()[0];
+  let message = await ranFrom(reply, "(exit 3)", "a failed command starts one reply with its exit code and output");
   check(message.text === `[terminal] Ran ${FAILS} in the terminal (exit code 3)\n\n\`\`\`\nfirst\nsecond\n\`\`\``, "▶ on a command: once it ends, the chat has what it printed and its exit code, as the app's message", message.text);
   await until(async () => (await folds()).length === 1, "its line in the chat", 5000).catch(() => {});
   check(same(await folds(), [`Ran ${FAILS} in the terminal (exit code 3)`]), "in the chat, a line saying what ran, and its exit code", await folds());
@@ -159,23 +155,23 @@ async function launch(shell) {
   check(opened.trim() === "first\nsecond", "which opens to what it printed", opened);
   await fold.locator(".tool-call-head").click();
   check((await page.locator(".messages:not([hidden]) .message", { hasText: "[terminal]" }).count()) === 0, "not a message of the user's");
-  // What the app told the page as it saved it: saved, starting no turn; or a turn asked for.
-  let word = await until(() => toldOf(from), "the page told of it");
-  check(same(kinds(saved().messages), ["message", "reply", "terminal"]) && word === "chat:saved" && !(await replying()), "it starts no reply", { kinds: kinds(saved().messages), word });
+  const word = await toldOf(from);
+  check(same(kinds(saved().messages), ["message", "reply", "terminal", "reply"]) && word === "chat:reply", "the app asked for a reply as it saved the result", { kinds: kinds(saved().messages), word });
 
   // ---- ▶ on one that finishes: no exit code on its line; the user's startup files ran, zsh's ZDOTDIR put back
-  await play(reply, "mock-run-button");
-  await until(() => ran().length === 2, "the finished command's output in the chat");
+  await ranFrom(reply, "mock-run-button", "a successful command starts one reply with its exit code and output");
   check(ran()[1].text === "[terminal] Ran echo mock-run-button in the terminal (exit code 0)\n\n```\nmock-run-button\n```", "one that finishes: exit code 0", ran()[1].text);
   await until(async () => (await folds()).length === 2, "its line", 5000).catch(() => {});
   check((await folds())[1] === "Ran echo mock-run-button in the terminal", "its line says no exit code", await folds());
   reply = await ask(blocks(STARTUP, "clear; echo after-clear"));
   const startup = /```\n(.*)\n```/.exec((await ranFrom(reply, "zshenv=", "the startup check's output")).text)?.[1] ?? "";
-  check(startup.startsWith("zshenv=yes zshrc=yes zdotdir=unset ") && !startup.includes(`${path.sep}shell${path.sep}zsh`), "zsh reads the user's own startup files, ZDOTDIR and HISTFILE theirs", startup);
+  check(startup.startsWith("zshenv=yes zshrc=yes zdotdir=unset ") && !startup.includes(`${path.sep}shell${path.sep}zsh`), "zsh reads the user's startup files once and keeps their ZDOTDIR and HISTFILE", startup);
   message = await ranFrom(reply, "after-clear", "the output after a clear");
   check(message.text === "[terminal] Ran clear; echo after-clear in the terminal (exit code 0)\n\n```\nafter-clear\n```", "one that clears the screen: what it printed after", message.text);
 
   // ---- what the user types in the terminal: nothing for the chat
+  from = await toldSoFar();
+  const beforeTyped = saved().messages.length;
   await page.locator(".terminal-view").click();
   await page.keyboard.type("echo typed-by-user\n");
   await until(async () => (await terminalText()).includes("typed-by-user"), "the user's command", 10000);
@@ -184,44 +180,64 @@ async function launch(shell) {
   await until(() => promptAfter(/^typed-by-user$/), "the shell at its prompt again", 10000);
   await terminalRead();
   await settled();
-  check(ran().length === count, "nothing for a command the user types in the terminal", ran().length - count);
+  check(saved().messages.length === beforeTyped && !(await toldOf(from)) && !(await replying()), "typing into the terminal sends nothing and starts no reply", kinds(saved().messages.slice(beforeTyped)));
 
-  // ---- ▶ while a command's running: it says so, and types nothing into it
-  reply = await ask(blocks("sleep 3; echo slept", "echo never-typed"));
-  await play(reply, "sleep 3");
-  await until(() => runsUnderApp("sleep"), "the sleep at work in the terminal", 10000);
+  // A shell builtin owns the terminal while it waits for input. A second Play must never answer it.
+  const finish = () => page.evaluate((cwd) => window.api.terminalInput(cwd, "\r"), REPO);
+  const waiting = "echo waiting-for-input; read -r answer; echo finished";
+  reply = await ask(blocks(waiting, "echo never-typed"));
+  const beforeRead = saved().messages.length;
+  await play(reply, waiting);
+  await until(async () => (await rows()).includes("waiting-for-input"), "the shell waiting for input");
   await play(reply, "never-typed");
   const popup = page.locator('.error-popup[data-state="open"]', { hasText: "Couldn’t run the command" });
   const said = await popup.locator(".error-popup-message").textContent({ timeout: 5000 }).catch(() => "");
   check(said === "The terminal’s running a command.", "▶ while a command's running there: it says so", said);
   await popup.locator(".error-popup-close").click().catch(() => {});
-  await until(() => ran().length === count + 1, "the sleep's output", 10000);
-  // The terminal shown up to what it printed: anything typed into it meanwhile (echoed as it's typed) shows above that.
-  await until(async () => (await rows()).includes("slept"), "what it printed, shown", 10000);
-  check(ran()[count].text.startsWith("[terminal] Ran sleep 3; echo slept in the terminal (exit code 0)") && !(await terminalText()).includes("never-typed") && ran().length === count + 1, "and types nothing into it", { last: ran().at(-1).text, terminal: (await terminalText()).slice(-300) });
+  await finish();
+  await answered(beforeRead, "only the running command gets a reply");
+  check(ran()[count].text.includes("\nfinished\n") && !(await terminalText()).includes("never-typed") && ran().length === count + 1, "and types nothing into it", { last: ran().at(-1).text, terminal: (await terminalText()).slice(-300) });
 
-  // ---- one that ends while the chat replies: after that reply, and still no reply of its own
-  reply = await ask(blocks("sleep 2; echo while-replying"));
-  await play(reply, "while-replying");
-  const had = saved().messages.length;
-  await page.fill(".thread-composer textarea", Array.from({ length: 90 }, (_, i) => `word${i}`).join(" "));
-  await page.press(".thread-composer textarea", "Enter");
-  // Its reply going: the page has been told to reply (chat:reply) by then.
-  await until(() => replying(), "the reply's start", 30000);
-  from = await toldSoFar();
-  await until(() => ran().length === count + 2, "the output that came as the chat replied", 30000);
-  await until(async () => !(await replying()), "the reply's end", 30000);
-  word = await until(() => toldOf(from), "the page told of it");
-  check(same(kinds(saved().messages.slice(had)), ["message", "reply", "terminal"]) && word === "chat:saved", "one that ends while the chat replies comes after that reply, starting none", { kinds: kinds(saved().messages.slice(had)), word });
+  // Hold a real command at read until the mock is streaming a different reply, or until the user stops that reply.
+  const duringReply = async (name) => {
+    const command = `echo waiting-${name}; read -r answer; echo ${name}`;
+    await play(await ask(blocks(command)), command);
+    await until(async () => (await rows()).includes(`waiting-${name}`), "the command waiting for input");
+    const had = saved().messages.length;
+    await send(Array.from({ length: 90 }, (_, i) => `${name}-word${i}`).join(" "));
+    await page.locator(".messages:not([hidden]) .reply").filter({ hasText: `${name}-word0` }).waitFor();
+    return had;
+  };
+
+  // ---- a command that ends as the chat replies: wait for that reply, then answer the result once.
+  const had = await duringReply("while-replying");
+  await finish();
+  await until(() => promptAfter(/^while-replying$/), "the command ending during the reply");
+  await terminalRead();
+  check((await replying()) && ran().length === count + 1, "the result waits for the current reply", kinds(saved().messages.slice(had)));
+  await answered(had + 2, "the held result gets one reply");
+  check(same(kinds(saved().messages.slice(had)), ["message", "reply", "terminal", "reply"]), "both replies in order", kinds(saved().messages.slice(had)));
   await until(async () => (await folds()).length === count + 2, "its line in the chat", 5000).catch(() => {});
-  check((await folds()).at(-1) === "Ran sleep 2; echo while-replying in the terminal", "and shows in the chat", await folds());
+  check((await folds()).at(-1)?.endsWith("echo while-replying in the terminal"), "and shows in the chat", await folds());
+
+  // ---- Stop while the command runs: its result is saved without restarting the chat.
+  await duringReply("after-stop");
+  await page.click('button[aria-label="Stop"]');
+  await until(async () => saved().stopped?.by === "you" && !(await replying()), "the stopped chat");
+  from = await toldSoFar();
+  const stopped = saved().messages.length;
+  await finish();
+  const notice = await until(() => toldOf(from), "the result in the stopped chat");
+  await settled();
+  const added = saved().messages.slice(stopped);
+  check(notice === "chat:saved" && same(kinds(added), ["terminal"]) && added[0].text.includes("\nafter-stop\n") && !(await replying()), "a stopped chat stays stopped with its result saved", { notice, added });
 
   // ---- the next reply's prompt has them; the system prompt says what they are
   reply = await ask("/messages");
   const sent = await reply.innerText();
   check(sent.includes(`user: [terminal] Ran ${FAILS}`.slice(0, 66)) && sent.includes("user: [terminal] Ran echo mock-run-button"), "the next reply's prompt has them", sent.slice(0, 1500));
   reply = await ask("/system");
-  check((await reply.innerText()).includes('"[terminal] Ran npm test in the terminal (exit code 1)", then its output. It doesn\'t start a turn of yours'), "the system prompt says what they are");
+  check((await reply.innerText()).includes("the app automatically resumes your turn when the command finishes"), "the system prompt says when the agent resumes");
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();
@@ -230,6 +246,7 @@ async function launch(shell) {
   ({ app, page, errors } = await launch("/bin/bash"));
   const before = ran().length;
   reply = await ask(blocks('echo "profile=$PROFILE_RAN bash=${BASH_VERSINFO[0]}.${BASH_VERSINFO[1]}"'));
+  const beforeBash = saved().messages.length;
   await play(reply, "profile=");
   const shown = await until(async () => /profile=(\w*) bash=(\d+)\.(\d+)/.exec(await terminalText()), "bash's answer", 15000);
   check(shown[1] === "yes", "bash reads the user's startup files, as a login shell", shown[0]);
@@ -238,6 +255,7 @@ async function launch(shell) {
   await until(() => promptAfter(/^profile=\w* bash=\d+\.\d+$/), "bash at its prompt again", 15000);
   await terminalRead();
   await settled();
+  if (ps0) await answered(beforeBash, "bash 4.4 or later resumes the chat once");
   const got = ran().length - before;
   check(ps0 ? got === 1 && ran().at(-1).text.includes("profile=yes") : got === 0, ps0 ? "bash 4.4 or later: the same message" : "older bash (no PS0): no message, nothing guessed", { got, bash: shown[0] });
   check(errors.length === 0, "no errors or warnings (bash)", errors);

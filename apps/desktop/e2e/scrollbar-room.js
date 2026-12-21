@@ -102,7 +102,16 @@ function measure([scroller, content, outside]) {
   const chat = () => measured(".thread .messages:not([hidden])", ".messages-inner", ".thread-composer .composer-box");
   const chatTall = await chat();
   await size(SHORT);
-  same("a chat, the window made shorter: it scrolls, its column as far in and as wide, lined up with its input box", chatTall, await chat());
+  // Its input box as long as a board's (--bar-width; the user's call, Dec 19: "the chatbar seems slightly less long in
+  // session vs projectboard"), wider than its 720 column once there's room: the column centered on it, before and after.
+  const chatShort = await chat();
+  const centered = (m) => !!m && m.offLeft !== undefined && Math.abs(m.offLeft + m.offRight) < 0.01;
+  check(
+    !!chatTall && !!chatShort && !chatTall.scrolls && chatShort.scrolls && chatTall.left === chatShort.left && chatTall.width === chatShort.width &&
+      centered(chatTall) && centered(chatShort) && chatTall.offLeft === chatShort.offLeft,
+    "a chat, the window made shorter: it scrolls, its column as far in and as wide, centered on its input box",
+    { before: chatTall, after: chatShort },
+  );
 
   // ---- Settings: its first section alone, then all of them
   await size(TALL);

@@ -39,7 +39,6 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
-  perform public.set_project_git_instruction(project, '{"commits":true}');
   perform public.save_project_key(team, project, 'API_KEY', 'first', null);
   perform public.save_project_key(team, sibling, 'API_KEY', 'second', null);
   perform public.save_project_key(other_team, elsewhere, 'API_KEY', 'third', null);
@@ -77,7 +76,7 @@ begin
   set local role authenticated;
   select * into strict marker from public.projects where org_id = team and repo = 'github.com/test/demo';
   if marker.removed_at is null or marker.deleted_before is distinct from marker.removed_at
-    or marker.created_by is not null or marker.git_project_settings <> '{}' or marker.name <> 'demo' then
+    or marker.created_by is not null or marker.name <> 'demo' then
     raise exception 'Invalid deletion marker';
   end if;
   begin

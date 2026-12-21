@@ -144,10 +144,10 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   check((await active.getByRole("button", { name: "Open No project settings", exact: true }).isVisible()) && !(await dialog.count()),
     "Signed out of GitHub, Settings links to No project without asking for sign-in");
   await openSection("New projects", "projects");
-  const row = (label) => active.locator(".setting", { has: page.locator(`.setting-label:text-is("${label}")`) });
+  const row = (label) => active.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shown = async () => ({
-    title: await active.locator(".divider").textContent(),
-    labels: await active.locator(".setting-label").allTextContents(),
+    title: await active.locator(".settings-heading").textContent(),
+    labels: await active.locator(".setting-name").allTextContents(),
     name: await row("Default project location").locator(".folder-name").textContent(),
     path: await row("Default project location").locator(".folder-path").textContent(),
     worktrees: await row("Default worktree location").locator(".folder-name").textContent(),
@@ -177,17 +177,21 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await error.locator(".error-popup-close").click();
   for (const label of ["Default project location", "Default worktree location"]) {
     const picker = row(label).locator(".folder-setting");
-    const original = await picker.locator(".folder-path").textContent();
-    const layout = await picker.evaluate((el) => {
-      const name = el.querySelector(".folder-name").getBoundingClientRect();
-      const path = el.querySelector(".folder-path").getBoundingClientRect();
-      return el.offsetHeight === 60 && name.x === path.x && name.bottom <= path.top;
+    const pathOf = () => row(label).locator(".folder-path").textContent();
+    const original = await pathOf();
+    // Its folder's name in its picker, rightmost in its row (the user's rules, Dec 20: what's edited at the row's right, boxes
+    // rightmost); its path under the row's name.
+    const layout = await row(label).evaluate((el) => {
+      const box = (q) => el.querySelector(q).getBoundingClientRect();
+      const [picker, name, path] = [box(".folder-setting"), box(".setting-name"), box(".folder-path")];
+      const rightmost = [...el.children].every((child) => child.getBoundingClientRect().right <= picker.right);
+      return picker.height === 24 && rightmost && name.x === path.x && name.bottom <= path.top && !!el.querySelector(".folder-setting .folder-name");
     });
     await dropInto(picker, DATA);
     const reset = row(label).getByRole("button", { name: "Reset" });
     await reset.waitFor({ timeout: 5000 });
-    check(layout && (await picker.locator(".folder-path").textContent()) === DATA, label + " stacks name and path, and accepts a new folder by drop");
-    // Hold the native picker open so we catch a premature disabled state even when cancellation restores the row.
+    check(layout && (await pathOf()) === DATA, label + ": its folder's name in its picker at the row's right, its path under the row's name; it accepts a new folder by drop");
+    // Keep the native picker open long enough to check the controls behind it.
     await app.evaluate(({ dialog }) => {
       dialog.cancelPick = null;
       dialog.showOpenDialog = () => new Promise((resolve) => {
@@ -196,13 +200,13 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     });
     await picker.click();
     const picking = await until(() => app.evaluate(({ dialog }) => !!dialog.cancelPick), 3000);
-    check(picking && await picker.isEnabled() && await reset.isEnabled() && (await picker.locator(".folder-path").textContent()) === DATA,
-      label + " keeps its path and buttons unchanged while the picker is open");
+    check(picking && await picker.isEnabled() && await reset.isEnabled() && (await pathOf()) === DATA,
+      label + " keeps its path and both controls enabled while the native picker is open");
     await app.evaluate(({ dialog }) => dialog.cancelPick?.());
-    check((await picker.locator(".folder-path").textContent()) === DATA && await reset.isVisible(), label + " keeps the custom location after cancellation");
+    check((await pathOf()) === DATA && await reset.isVisible() && await picker.isEnabled(), label + " keeps the custom folder after cancellation");
     await reset.click();
     await reset.waitFor({ state: "detached", timeout: 5000 });
-    check((await picker.locator(".folder-path").textContent()) === original, label + " resets after a drop");
+    check((await pathOf()) === original, label + " resets after a drop");
   }
   await cdp.detach();
   await app.evaluate(({ dialog }, dir) => {
@@ -245,8 +249,8 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await dialog.waitFor({ timeout: 5000 });
   const ask = await asked();
   check(
-    ask.title === "Connect GitHub" && ask.words === "We’ll make a new private Hello World repository on your GitHub." && same(ask.buttons, ["Cancel", "Connect GitHub"]),
-    "New GitHub Repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub.), Cancel and Connect GitHub",
+    ask.title === "Connect GitHub" && ask.words === "We’ll make a new private Hello World repository on your GitHub account." && same(ask.buttons, ["Cancel", "Connect GitHub"]),
+    "New GitHub Repo, named, not connected: Connect GitHub asked for first, saying why (We’ll make a new private Hello World repository on your GitHub account.), Cancel and Connect GitHub",
     ask,
   );
   check((await dialog.locator(".alert-buttons .button.primary svg").count()) === 1, "Connect GitHub, the primary button, with GitHub's mark before its words");
@@ -312,7 +316,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   const made = {
     saved: projects().find((p) => p.name === "Hello World")?.path,
     readme: fs.existsSync(path.join(folder, "README.md")) ? fs.readFileSync(path.join(folder, "README.md"), "utf8") : null,
-    log: fs.existsSync(folder) ? git(folder, "log", "--format=%s") : null,
+    log: fs.existsSync(folder) ? git(folder, "log", "--format=%B") : null,
     branch: fs.existsSync(folder) ? git(folder, "branch", "--show-current") : null,
     origin: fs.existsSync(folder) ? git(folder, "remote", "get-url", "origin") : null,
     pushed: fs.existsSync(path.join(REMOTES, "Hello-World.git")) ? git(REMOTES, "--git-dir", "Hello-World.git", "log", "--format=%s", "main") : null,
@@ -320,7 +324,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     kanban: await page.locator(".kanban .board-title").textContent(),
   };
   check(
-    made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit" && made.branch === "main" && made.kanban === "Hello World",
+    made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit\n\nCo-Authored-By: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>" && made.branch === "main" && made.kanban === "Hello World",
     "New project: a folder of its name (as a repository's: Hello-World) in the folder chosen, a git repository on main with its README committed, and its Kanban shown",
     made,
   );
@@ -377,7 +381,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   await openSection("Account", "account");
   await until(async () => (await rowOf()).value === "@octo", 5000);
   const connected = await rowOf();
-  check(connected.value === "@octo" && same(connected.buttons, ["More"]), "The connected GitHub account has a More menu", connected);
+  check(connected.value === "@octo" && same(connected.buttons, ["Disconnect GitHub"]), "The connected GitHub account has Disconnect GitHub, right there (no ⋯ of one)", connected);
   await shot("settings-connected");
   const disconnect = async () => {
     await settingsAction(page, gitHubRow, "Disconnect GitHub");
@@ -389,7 +393,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
   };
   const question = await disconnect();
   check(
-    question.title === "Disconnect GitHub?" && question.words === "Void unlinks your GitHub account, and signs out the GitHub CLI if Void signed it in." && question.danger === "Disconnect",
+    question.title === "Disconnect GitHub?" && question.words === "We'll unlink Void from your GitHub account. You can always reconnect your account later." && question.danger === "Disconnect",
     "Disconnect asks first: Disconnect GitHub?, what it does, and Disconnect (red)",
     question,
   );

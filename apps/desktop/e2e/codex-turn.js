@@ -2,11 +2,15 @@
 // (its code mode's host off; in its thread's settings its own tools off, the user's own MCP servers off, the app's server's
 // tools offered directly, and its model told to ask with them); its words, two messages one after the other a paragraph
 // apart, never run together (a question and "Sent the question through the tool." came as "…BothSent …"), and a message
-// after a call not; its own questions (none's offered), answered, and when said as its words followed, by telling it to
-// ask with ask_user_options. A turn with no tools (a quick answer) has nothing said of them.
+// after a call; its own questions (none's offered), answered, and when said as its words followed, by telling it to
+// ask with ask_user_options. A turn with no tools (a quick answer) has nothing said of them. New chats and their
+// follow-ups run in Void's own Codex home using the original home's login. Older chats resume in their original
+// home and are marked read there, preserving earlier unread turns. A live turn accepts follow-ups and agent reports
+// in order and tells the app when a message needs another turn.
 // Usage: node e2e/codex-turn.js   (after a build)
 const fs = require("node:fs");
 const path = require("node:path");
+const { isDeepStrictEqual } = require("node:util");
 const { TMP } = require("./lib/scratch");
 // codex.ts asks Electron whether the app's packaged. Out of Electron its module is only its program's path (codex-pick.js).
 const electron = require.resolve("electron");
@@ -21,6 +25,7 @@ function check(ok, what, got) {
 
 const WORK = path.join(TMP, "codex-turn");
 const HOME = path.join(WORK, "codex-home");
+const PRIVATE = path.join(HOME, "void");
 const LOG = path.join(WORK, "said.jsonl");
 const STAND_IN = path.join(WORK, "codex");
 fs.rmSync(WORK, { recursive: true, force: true });
@@ -37,17 +42,34 @@ fs.writeFileSync(
   STAND_IN,
   `#!${process.execPath}
 const fs = require("node:fs");
-const log = (entry) => fs.appendFileSync(${JSON.stringify(LOG)}, JSON.stringify(entry) + "\\n");
-log({ argv: process.argv.slice(2) });
+const home = process.env.CODEX_HOME;
+const login = process.env.TEST_LOGIN;
+const log = (entry) => fs.appendFileSync(${JSON.stringify(LOG)}, JSON.stringify({ home, ...entry }) + "\\n");
+log({ argv: process.argv.slice(2), sqlite: process.env.CODEX_SQLITE_HOME, hasToolToken: !!process.env.VOID_MCP_TOKEN });
 const said = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\\n");
-const note = (method, params) => said({ method, params: { threadId: "t1", turnId: "u1", ...params } });
+let threadId = "t1";
+const note = (method, params) => said({ method, params: { threadId, turnId: "u1", ...params } });
 const item = (item) => (note("item/started", { item }), note("item/completed", { item }));
 const answers = new Map();
 const asked = (method, params) => new Promise((resolve) => { const id = 900 + answers.size; answers.set(id, resolve); said({ id, method, params }); });
 let tools = false;
+let active = "fake-org";
 let told = () => {};
-const end = () => note("turn/completed", { turn: { id: "u1", status: "completed", error: null } });
+function end() {
+  const firstUnread = { type: "turn", turnId: threadId === "earlier" ? "u0" : "u1" };
+  note("thread/readState/changed", { readState: { firstUnread, revision: "r1" } });
+  note("thread/readState/changed", { threadId: "other", readState: { firstUnread, revision: "other" } });
+  note("turn/completed", { turn: { id: "u1", status: "completed", error: null } });
+}
 async function play() {
+  // Keep this turn open until the last steer, even without a tool call. Time out if steering never registers.
+  if (threadId === "live") return setTimeout(end, 5000);
+  if (home === ${JSON.stringify(PRIVATE)} && ["refresh", "switch", "rotated"].includes(login)) {
+    if (login === "rotated") fs.writeFileSync(${JSON.stringify(path.join(WORK, "rotated"))}, "ready");
+    const refresh = (previousAccountId) => asked("account/chatgptAuthTokens/refresh", { reason: "unauthorized", previousAccountId });
+    log({ refreshed: await refresh("fake-org") });
+    if (login === "refresh") log({ wrongWorkspace: await refresh("another-org") });
+  }
   if (!tools) return item({ type: "agentMessage", id: "m0", text: "Short answer." }), end();
   log({ answered: await asked("item/tool/requestUserInput", { threadId: "t1", turnId: "u1", itemId: "c1", isBlocking: true, questions: [{ id: "q1", header: "Testing", question: ${JSON.stringify(QUESTION.title)}, isOther: true, isSecret: false, options: ${JSON.stringify(QUESTION.options.map((label) => ({ label, description: "" })))} }] }) });
   const steered = new Promise((resolve) => { told = resolve; setTimeout(resolve, 5000); });
@@ -69,9 +91,36 @@ process.stdin.on("data", (chunk) => {
     if (m.method === undefined) { answers.get(m.id)?.(m.result ?? m.error); continue; }
     log({ method: m.method, params: m.params });
     if (m.id === undefined) continue;
-    if (m.method === "account/read") said({ id: m.id, result: { account: { type: "chatgpt" }, requiresOpenaiAuth: true } });
-    else if (m.method === "thread/start") { tools = Object.hasOwn(m.params.config, "mcp_servers.void"); said({ id: m.id, result: { thread: { id: "t1" } } }); }
+    if (m.method === "account/read") said({ id: m.id, result: { account: login === "out" ? null : { type: "chatgpt" }, requiresOpenaiAuth: true } });
+    else if (m.method === "config/read") said({ id: m.id, result: { config: {
+      cli_auth_credentials_store: login === "persist" ? "file" : "ephemeral",
+      sqlite_home: login === "shared" ? ${JSON.stringify(HOME)} : null,
+    } } });
+    else if (m.method === "getAuthStatus") {
+      let status = { authMethod: "chatgpt", authToken: m.params.refreshToken ? "new-access" : "fake-access" };
+      if (login === "rotated" && fs.existsSync(${JSON.stringify(path.join(WORK, "rotated"))})) status.authToken = "already-replaced";
+      if (login === "switch" && m.params.refreshToken) active = "switched-org";
+      if (login === "out") status = { authMethod: null, authToken: null };
+      if (login === "key") status = { authMethod: "apikey", authToken: "fake-key" };
+      said({ id: m.id, result: { ...status, requiresOpenaiAuth: true } });
+    }
+    else if (m.method === "accountSession/list") said({ id: m.id, result: { sessions: [
+      { isActive: false, selectedWorkspaceAccountId: "another-org" },
+      { isActive: true, selectedWorkspaceAccountId: active },
+    ] } });
+    else if (m.method === "account/login/start" && login === "error") said({ id: m.id, error: { code: -32000, message: "Rejected " + m.params.accessToken } });
+    else if (m.method === "account/login/start") said({ id: m.id, result: { type: m.params.type } });
+    else if (m.method === "thread/start" || m.method === "thread/resume") {
+      threadId = m.params.threadId ?? "t1";
+      tools = Object.hasOwn(m.params.config, "mcp_servers.void");
+      said({ id: m.id, result: { thread: { id: threadId } } });
+    }
+    else if (m.method === "thread/readState/update" && threadId === "conflict") said({ id: m.id, error: { code: -32000, message: "Read state changed" } });
     else if (m.method === "turn/start") { said({ id: m.id, result: { turn: { id: "u1" } } }); void play(); }
+    else if (m.method === "turn/steer" && threadId === "live" && m.params.input[0]?.text === "Next turn") {
+      said({ id: m.id, error: { code: -32000, message: "No active turn" } });
+      end();
+    }
     else if (m.method === "turn/steer") { said({ id: m.id, result: { turnId: "u1" } }); told(); }
     else said({ id: m.id, result: {} });
   }
@@ -81,45 +130,111 @@ process.stdin.on("data", (chunk) => {
 );
 
 /** One turn on the stand-in: what it was run with and told (LOG), and its words, a part each, as the reply writes them (a call ends one). */
-async function turn(mcp) {
+async function turn(mcp, { session = null, ephemeral = false, steerable, login = "chatgpt" } = {}) {
   fs.rmSync(LOG, { force: true });
   const parts = [""];
+  let saved;
   const emit = (event) => {
-    if (event.type === "text") parts[parts.length - 1] += event.delta;
-    else if (event.type !== "session" && parts.at(-1) !== "") parts.push("");
+    if (event.type === "session") saved = event.id;
+    else if (event.type === "text") parts[parts.length - 1] += event.delta;
+    else if (parts.at(-1) !== "") parts.push("");
   };
-  const env = { PATH: process.env.PATH, HOME: WORK, CODEX_HOME: HOME };
-  await codex.run({ path: STAND_IN, how: "ChatGPT plan" }, { cwd: WORK, model: "", effort: null, fast: null, session: null, prompt: "call a tool to ask me the q", system: "You're in Void.", mcp, ephemeral: false, approve: async () => false, emit, signal: new AbortController().signal, env });
-  const said = fs.readFileSync(LOG, "utf8").trim().split("\n").map((line) => JSON.parse(line));
-  return { said, parts: parts.filter(Boolean), of: (method) => said.find((entry) => entry.method === method)?.params };
+  const env = { PATH: process.env.PATH, HOME: WORK, CODEX_HOME: HOME, TEST_LOGIN: login };
+  await codex.run({ path: STAND_IN, how: "ChatGPT plan" }, { cwd: WORK, model: "", effort: null, fast: null, session, prompt: "call a tool to ask me the q", system: "You're in Void.", mcp, ephemeral, approve: async () => false, emit, steerable, signal: new AbortController().signal, env });
+  const said = messages();
+  return { said, saved, parts: parts.filter(Boolean), of: (method) => said.find((entry) => entry.method === method)?.params };
 }
 
+const messages = () => fs.readFileSync(LOG, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+
 (async () => {
-  const { said, parts, of } = await turn({ name: "void", url: "http://127.0.0.1:9/mcp", token: "t0ken" });
+  const appServer = { name: "void", url: "http://127.0.0.1:9/mcp", token: "t0ken" };
+  const { said, saved, parts, of } = await turn(appServer);
   const { clientInfo } = of("initialize");
   check(clientInfo.name === "void" && clientInfo.title === "Void" && clientInfo.version === require("../package.json").version, "Codex receives Void's name and the desktop app's version", clientInfo);
-  check(JSON.stringify(said[0].argv) === JSON.stringify(["app-server", "--disable", "code_mode_host"]), "run as its app-server with its code mode's host off (exec and wait run nothing)", said[0].argv);
+  const helper = said.find((m) => m.home === HOME && m.argv);
+  const chat = said.find((m) => m.home === PRIVATE && m.argv);
+  check(chat?.sqlite === PRIVATE && isDeepStrictEqual(chat.argv, ["app-server", "--disable", "code_mode_host", "-c", 'cli_auth_credentials_store="ephemeral"']), "the chat server uses Void's Codex home and database with the code mode host off and credentials in memory", chat);
+  check(helper && !helper.hasToolToken && chat?.hasToolToken, "only the chat server receives the app's MCP token", helper);
+  const got = said.find((m) => m.method === "getAuthStatus");
+  const signedIn = said.find((m) => m.method === "account/login/start");
+  check(got?.home === HOME && got.params.includeToken && !got.params.refreshToken, "read the existing login from the user's Codex home", got);
+  check(signedIn?.home === PRIVATE && signedIn.params.type === "chatgptAuthTokens" && signedIn.params.accessToken === "fake-access" && signedIn.params.chatgptAccountId === "fake-org", "use the active workspace's login without another browser sign-in", signedIn);
+  check(saved === "void:t1" && said.find((m) => m.method === "thread/start")?.home === PRIVATE && !of("thread/start").ephemeral, "a new persistent chat saves a private session ID", saved);
   const { config, developerInstructions } = of("thread/start");
   const off = ["shell_tool", "unified_exec", "view_image", "image_generation", "computer_use", "browser_use", "in_app_browser", "apps", "plugins", "goals", "sleep_tool", "tool_suggest", "hooks"].filter((f) => config[`features.${f}`] !== false);
   check(off.length === 0 && config.web_search === "disabled", "its shell, images, browsers, apps, plugins, goals, sleep, tool suggestions, hooks and web search off", off);
   check(config["tools.experimental_request_user_input"]?.enabled === false, "its own questions off (request_user_input and its async twin)", config["tools.experimental_request_user_input"]);
   check(config["agents.enabled"] === false, "its subagents off (spawn_agent and the rest)", config["agents.enabled"]);
   check(JSON.stringify(config["features.code_mode"]?.excluded_tool_namespaces) === JSON.stringify(["functions", "clock"]), "its own tools inside exec (apply_patch, its MCP resources', its clock's) off", config["features.code_mode"]);
-  check(config["mcp_servers.theirs.enabled"] === false, "the user's own MCP servers (their Codex config's) off", config["mcp_servers.theirs.enabled"]);
+  check(!Object.hasOwn(config, "mcp_servers.theirs.enabled"), "no override for a server missing from Void's home (Codex would reject its missing transport)");
   const app = config["mcp_servers.void"];
   check(app?.url === "http://127.0.0.1:9/mcp" && app.default_tools_approval_mode === "approve" && app.bearer_token_env_var === "VOID_MCP_TOKEN", "the app's MCP server, its token by its variable, its tools allowed without asking", app);
   check(JSON.stringify(app?.omit_tools_from) === JSON.stringify(["deferred", "code_mode"]), "its tools offered directly: not deferred to a tool search, nor only inside exec", app?.omit_tools_from);
   check(/ask_user_options/.test(developerInstructions) && /never send_message_to_user_async/.test(developerInstructions) && /never through exec/.test(developerInstructions), "its model told to call the app's tools directly, and ask with them, not with send_message_to_user_async", developerInstructions);
+  check(/ask_user_text/.test(developerInstructions) && /Void asks for permission/.test(developerInstructions) && !/\bgit\b|proposal tools/i.test(developerInstructions), "Codex gets the normal question and approval instructions without a Git workflow", developerInstructions);
 
   const answered = said.find((entry) => entry.answered)?.answered;
   check(/ask_user_options/.test(answered?.answers?.q1?.answers?.[0] ?? ""), "its own question (item/tool/requestUserInput) answered by telling it to ask with ask_user_options, not with nothing", answered);
   const steered = of("turn/steer");
   check(steered?.threadId === "t1" && steered.expectedTurnId === "u1" && /ask_user_options/.test(steered.input?.[0]?.text ?? ""), "its own question said as its words: it's told, as its turn goes on, to ask with ask_user_options", steered);
 
-  const words = [`${ASKED}\n\nSent the question through the tool.`, "Done."];
-  check(JSON.stringify(parts) === JSON.stringify(words), "two messages one after the other a paragraph apart (never run together), a message after a call not", parts);
+  const words = [ASKED, "Sent the question through the tool.", "Done."];
+  check(isDeepStrictEqual(parts, words), "consecutive completed messages and the message after a call each get their own text part", parts);
 
-  const quick = await turn(null);
+  const update = "thread/readState/update";
+  check(!of(update), "private chats need no read receipt in the user's Codex app", of(update));
+  fs.writeFileSync(path.join(PRIVATE, "config.toml"), '[mcp_servers.extra]\ncommand = "extra-server"\n');
+  const again = await turn(null, { session: saved, login: "refresh" });
+  const resumedIn = again.said.find((m) => m.method === "thread/resume");
+  check(resumedIn?.home === PRIVATE && resumedIn.params.threadId === "t1" && !again.of("thread/start") && again.saved === saved, "resume the same thread in Void's home across server restarts", resumedIn?.home);
+  check(resumedIn?.params.config["mcp_servers.extra.enabled"] === false, "MCP servers in the private Codex config are also disabled");
+  const refreshed = again.said.find((m) => m.refreshed)?.refreshed;
+  check(again.said.some((m) => m.home === HOME && m.method === "getAuthStatus" && m.params.refreshToken) && refreshed?.accessToken === "new-access" && refreshed.chatgptAccountId === "fake-org", "request fresh access from the original login on a refresh", refreshed);
+  const wrong = again.said.find((m) => m.wrongWorkspace)?.wrongWorkspace;
+  check(wrong?.code < 0 && !wrong.accessToken, "never return tokens for a different workspace", wrong);
+  const rotated = await turn(null, { session: saved, login: "rotated" });
+  check(rotated.said.some((m) => m.refreshed?.accessToken === "already-replaced") && !rotated.said.some((m) => m.params?.refreshToken), "use a login already refreshed by Codex without forcing another refresh");
+  const switched = await turn(null, { session: saved, login: "switch" });
+  const denied = switched.said.find((m) => m.refreshed)?.refreshed;
+  check(denied?.code < 0 && !denied.accessToken, "a workspace switch in Codex cannot change the login during a turn", denied);
+  const key = await turn(null, { login: "key" });
+  check(isDeepStrictEqual(key.of("account/login/start"), { type: "apiKey", apiKey: "fake-key" }) && key.saved === "void:t1", "an existing API key login also works in memory");
+  for (const [login, reason] of [["out", "sign-out"], ["persist", "forced file storage"], ["shared", "a forced shared database"]]) {
+    const refused = await turn(null, { session: saved, login }).then(() => false, () => true);
+    check(refused && !messages().some((m) => ["account/login/start", "thread/start", "thread/resume", "turn/start"].includes(m.method)), `no login or shared chat fallback after ${reason}`);
+  }
+  const failure = await turn(null, { login: "error" }).then(() => null, (error) => error.message);
+  check(failure && !failure.includes("fake-access") && !messages().some((m) => m.method === "thread/start"), "a rejected login cannot expose the access token in the error");
+
+  const old = await turn(null, { session: "legacy" });
+  check(old.of("thread/resume")?.config["mcp_servers.theirs.enabled"] === false, "legacy turns still disable the original profile's MCP servers");
+  check(old.saved === "legacy" && old.of("thread/resume")?.threadId === "legacy" && old.said.every((m) => m.home === HOME), "an older chat resumes with its original ID and Codex home", old.saved);
+  const mark = old.of(update);
+  check(mark?.threadId === "legacy" && mark.operation?.type === "read" && mark.expectedRevision === "r1", "mark this reply read in Codex using its own thread's revision", mark);
+  const resumed = await turn(null, { session: "conflict" });
+  check(resumed.of(update)?.threadId === "conflict" && resumed.said.filter((m) => m.method === update).length === 1 && resumed.parts[0] === "Short answer.", "a resumed chat keeps the reply and never retries over a newer read state", resumed.of(update));
+  const earlier = await turn(null, { session: "earlier" });
+  check(!earlier.of(update), "leave earlier unread turns alone", earlier.of(update));
+
+  const ready = Promise.withResolvers();
+  const running = turn(appServer, { session: "live", steerable: ready.resolve });
+  const take = await Promise.race([ready.promise, running.then(() => null)]);
+  const report = "[agent report] Background agent says hello";
+  const image = [{ type: "image", mimeType: "image/png", data: "AQID" }, { type: "text", text: "See this" }];
+  const outcomes = [];
+  if (take) for (const prompt of ["Check totals", image, report, "Next turn"]) {
+    outcomes.push(await take(prompt, { id: "input-" + outcomes.length, place() { throw new Error("No echoes on this server"); } }));
+  }
+  const received = (await running).said.filter((m) => m.method === "turn/steer").map((m) => m.params);
+  const text = (value) => ({ type: "text", text: value, text_elements: [] });
+  const inputs = [[text("Check totals")], [{ type: "image", url: "data:image/png;base64,AQID" }, text("See this")], [text(report)], [text("Next turn")]];
+  check(isDeepStrictEqual(received.map((m) => m.input), inputs) && received.every((m) => m.threadId === "live" && m.expectedTurnId === "u1"), "text, images and agent reports reach the active turn once each, in order", received);
+  check(received.every((m, i) => m.clientUserMessageId === "input-" + i), "each steer carries its own message ID", received);
+  check(isDeepStrictEqual(outcomes, [true, true, true, false]), "without userMessage echoes, place at acknowledgement and follow up only for the rejected message", outcomes);
+
+  const quick = await turn(null, { ephemeral: true });
+  check(quick.said.every((m) => m.home === HOME) && !quick.of(update), "an ephemeral answer uses the original home without read receipts", quick.of(update));
   const bare = quick.of("thread/start");
   check(bare.developerInstructions === null && !Object.keys(bare.config).some((key) => key.startsWith("mcp_servers.void")), "a turn with no tools (a quick answer): no app's server, nothing said of its tools", bare);
   check(JSON.stringify(quick.parts) === JSON.stringify(["Short answer."]), "its one message said as it is", quick.parts);

@@ -2,7 +2,7 @@
 // apart, each its name in a divider over its rows; the one at the page's top chosen in its sidebar as it
 // scrolls (and at its end, the last), and one chosen there scrolled to and kept
 // chosen, then shown again as Settings opens again. About shows the Void version and Check for updates
-// (Update once one's known). Skills'
+// (Update once one's known). Internal prompts'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
 // task later or once it's saved. And no system prompt atop a spec or a chat: Settings has it; the model still gets the
@@ -140,7 +140,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
           exact: s.getBoundingClientRect().top - top,
           height: Math.round(s.getBoundingClientRect().height),
           filled: Math.round(s.lastElementChild.getBoundingClientRect().bottom - s.getBoundingClientRect().top),
-          name: s.firstElementChild.matches(".divider") ? s.firstElementChild.textContent : null,
+          name: s.firstElementChild.matches(".settings-heading") ? s.firstElementChild.textContent : null,
           // Its divider: how far in from its left its name starts, and which sides of the name have a line.
           lead: (() => {
             const words = document.createRange();
@@ -148,7 +148,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
             return Math.round(words.getBoundingClientRect().left - s.firstElementChild.getBoundingClientRect().left);
           })(),
           lines: ["::before", "::after"].filter((side) => getComputedStyle(s.firstElementChild, side).content !== "none"),
-          dividers: s.querySelectorAll(".divider").length,
+          dividers: s.querySelectorAll(".settings-heading").length,
         })),
         names: [...document.querySelectorAll(".page.settings .settings-nav-item")].map((n) => n.textContent),
         chosen: [...document.querySelectorAll('.page.settings .settings-nav-item[data-state="active"]')].map((n) => n.textContent),
@@ -177,7 +177,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     const title = await repo.locator(".project-settings-title").textContent();
     check(title === name && (await modal.count()) === 1, `Project settings (S) highlights ${name} and its link opens that project's page`, title);
     const sections = await repo.locator(".settings-section").evaluateAll((items) => items.map((el) => el.dataset.section));
-    check(same(sections, ["general", "env-vars", "memories", "git"]), "Project settings lists Environment variables between General and Memories", sections);
+    // Delete project last, its own card under no title (a project but No project).
+    check(same(sections.filter((s) => s !== "delete"), ["general", "env-vars", "memories", "skills"]) && [-1, sections.length - 1].includes(sections.indexOf("delete")), "Project settings lists General, Environment variables, Memories and Skills", sections);
     await repo.locator(".settings-nav").getByRole("button", { name: "Environment variables", exact: true }).click();
     const variables = repo.locator('[data-section="env-vars"][data-state="active"] [data-setting="Environment variables"]');
     const heading = repo.locator(".settings-page").getByText("Environment variables", { exact: true });
@@ -192,28 +193,29 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^Account$/ }).click();
   let got = (await atTop("account", "Account")) || (await layout());
   check(
-    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "plugins", "configurations", "skills", "archived", "worktrees", "about"]),
+    same(got.sections.map((s) => s.id), ["account", "share", "projects", "providers", "plugins", "configurations", "internal-prompts", "archived", "worktrees", "about"]),
     "Team contains the project links and is followed by New projects, Providers and Plugins",
     got.sections.map((s) => s.id),
   );
   check(
     same(got.sections.map((s) => s.name), got.names),
-    "each its name in a divider over it, as the sidebar has it",
+    "each its name in a heading over it, as the sidebar has it",
     { sections: got.sections.map((s) => s.name), sidebar: got.names },
   );
   check(
-    got.sections.every((s) => s.lead === 0 && same(s.lines, ["::after"])),
-    "each divider's name at its left, its line on to the right of it",
+    // No line after it (the user's call, Dec 20, of the redesign's; a divider's line till then).
+    got.sections.every((s) => s.lead === 0 && same(s.lines, [])),
+    "each heading's name at its left, no line on either side of it",
     got.sections.map(({ id, lead, lines }) => ({ id, lead, lines })),
   );
   check(
     got.sections.every((s) => s.dividers === 1),
-    "a divider (its line) names a section and nothing in it: a group within one (Plugins' Added, All plugins) has a section label",
+    "a heading names a section and nothing in it: a group within one (Plugins' Added, All plugins) has a section label",
     got.sections.map(({ id, dividers }) => ({ id, dividers })),
   );
   check(
-    got.sections.every((s, i) => s.height === s.filled && (i === 0 || s.top === got.sections[i - 1].top + got.sections[i - 1].height + 24)),
-    "each as tall as what's in it, the next 24 under it: no room under one with little in it, and the same between each",
+    got.sections.every((s, i) => s.height === s.filled && (i === 0 || s.top === got.sections[i - 1].top + got.sections[i - 1].height + 40)),
+    "each as tall as what's in it, the next 40 under it: no room under one with little in it, and the same between each",
     got.sections.map(({ id, top, height, filled }) => ({ id, top, height, filled })),
   );
   check(got.sections.every((s) => Math.abs(s.exact - Math.round(s.exact)) < 0.01), "each on a whole pixel", got.sections.map((s) => s.exact));
@@ -221,22 +223,22 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   // Account's GitHub, one row (the GitHub CLI here and the account linked, which PR reviewers go by): its @login with More → Disconnect GitHub,
   // which asks first; then Not connected, with Connect (the CLI signed in already, only Void authorized on GitHub: the checks'
   // stand-in at once), its @login again.
-  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-label:text-is("GitHub")') });
+  const gitHubRow = page.locator('.page.settings [data-section="account"] .setting', { has: page.locator('.setting-name:text-is("GitHub")') });
   const gitHubShown = async () => ({
     value: await gitHubRow.locator(".setting-value").innerText(),
     buttons: await gitHubRow.locator("button").evaluateAll((items) => items.map((b) => b.getAttribute("aria-label") ?? b.textContent)),
   });
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["More"] }), "The linked GitHub account has a More menu", await gitHubShown());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect GitHub"] }), "The linked GitHub account has Disconnect GitHub, right there (no ⋯ of one)", await gitHubShown());
   await settingsAction(page, gitHubRow, "Disconnect GitHub");
   await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "Not connected" }).waitFor({ timeout: 5000 });
   check(same(await gitHubShown(), { value: "Not connected", buttons: ["Connect"] }), "Disconnect, asked first: Not connected, with Connect", await gitHubShown());
   await gitHubRow.getByRole("button", { name: "Connect" }).click();
   await gitHubRow.locator(".setting-value", { hasText: "@void-tester" }).waitFor({ timeout: 5000 });
-  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["More"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and More menu", await gitHubShown());
+  check(same(await gitHubShown(), { value: "@void-tester", buttons: ["Disconnect GitHub"] }) && (await page.getByRole("alertdialog").count()) === 0, "Reconnecting restores the login and Disconnect GitHub", await gitHubShown());
   // No GitHub Access (void-swarm's repositories): it was for PR reviewers in the cloud, out of the app for now.
-  const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-label').allInnerTexts();
+  const accountRows = await page.locator('.page.settings [data-section="account"] .setting .setting-name').allInnerTexts();
   check(same(accountRows, ["Email", "GitHub"]), "Account: Email and GitHub alone (no GitHub Access: the cloud's reviewers are out of the app)", accountRows);
   await shot("providers");
 
@@ -255,36 +257,40 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     faded && { padding: faded.padding, fade: faded.fade, top: sectionOf(faded, "configurations").top },
   );
   await shot("configurations");
-  const worktreeLabel = page.locator('.settings-section[data-section="configurations"] .setting-label:text-is("New worktree mode")');
+  const worktreeLabel = page.locator('.settings-section[data-section="configurations"] .setting-name:text-is("New worktree mode")');
   check(await worktreeLabel.evaluate((el) => el.scrollWidth <= el.clientWidth), "New worktree mode is visible in full in Toggles");
-  // Every choice in it a dropdown, each in words (docs/design.md, On or off), none a switch anywhere in Settings: each row's
-  // label, and what it's set to. Each at its row's right; each's arrow in its middle, its words a pixel up beside it, as words
-  // beside icons are.
+  // Each dropdown's label and current value, with a centered chevron at the right.
   const pickers = await page.evaluate(() => {
     const section = document.querySelector('.settings-page [data-section="configurations"]');
     const right = (el) => Math.round(el.getBoundingClientRect().right);
+    // A row's right: inside its padding (a card's row spans the card, its words and controls 12 in).
+    const rowRight = (row) => Math.round(row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight));
     return [...section.querySelectorAll(".setting > .pill")].map((pill) => {
       const [box, arrow] = [pill.getBoundingClientRect(), pill.querySelector(".pill-chevron svg").getBoundingClientRect()];
       const words = pill.querySelector(".pill-label");
-      return [pill.parentElement.firstElementChild.textContent, words.textContent, right(pill) === right(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
+      return [pill.parentElement.querySelector(".setting-name").textContent, words.textContent, right(pill) === rowRight(pill.parentElement), Math.abs(arrow.top + arrow.height / 2 - (box.top + box.height / 2)) < 0.6, getComputedStyle(words).top];
     });
   });
-  const firstTeamRow = page.locator('.page.settings [data-section="share"] .setting').first();
-  check((await firstTeamRow.locator(".setting-label").textContent()) === "Teammate messages", "Teammate messages comes first in Team");
-  const switches = await page.locator(".page.settings :is([role=switch], .switch, .segmented)").count();
+  const teamRows = await page.locator('.page.settings [data-section="share"] .setting-name').allTextContents();
+  check(same(teamRows.slice(0, 2), ["My AI can message teammates", "Teammates can message my AI"]), "Both message permissions come first in Team", teamRows);
+  // A switch where its label names what's on. Every other choice is a dropdown.
+  const switches = await page.locator('.page.settings [data-section="configurations"] .setting').evaluateAll((rows) => rows
+    .filter((row) => row.querySelector(":scope > .switch"))
+    .map((row) => [row.querySelector(".setting-name").textContent, row.querySelector(".switch").getAttribute("data-state"), row.querySelector(".switch").getBoundingClientRect().right === row.getBoundingClientRect().right - parseFloat(getComputedStyle(row).paddingRight)]));
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
-    switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
-      same([setTo.Permissions, setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
-    "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt review bots Cancel, While agents are running Caffeinate, Analytics Share",
+    same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "While agents are running", "Theme", "Search engine"]) &&
+      same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
+    "Review interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
   );
   check(pickers.every(([, , atRight, centered, up]) => atRight && centered && up === "-1px"), "each at its row's right; each's arrow in its middle, its words a pixel up", pickers);
 
-  const reviewInfo = page.locator('.page.settings [data-section="configurations"] .setting-label button.setting-info[aria-label="About Interrupt review bots"]');
-  check(await reviewInfo.isVisible() && await reviewInfo.evaluate((icon) => icon.tabIndex === 0 && !!icon.querySelector("svg")),
-    "Interrupt review bots has a keyboard-focusable help icon next to its label");
+  // What a setting's for, under its label, the same way on every one (the user's call, Dec 20: "nonuniform way of doing text
+  // and descriptions"; an (i) to point at till then).
+  const reviewAbout = await page.locator('.page.settings [data-section="configurations"] .setting:has(.setting-name:text-is("Interrupt review bots")) .setting-label > .setting-about').textContent().catch(() => null);
+  check(!!reviewAbout && reviewAbout.length > 10, "Interrupt review bots says what it's for under its label", reviewAbout);
 
   // ---- About shows the Void version and Check for updates (run from source, it finds none: Up to date); once
   // one's known, that it's ready, with Update (which puts it in: never clicked here) in Check for updates' place
@@ -292,7 +298,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".page.settings .settings-nav-item", { hasText: /^About$/ }).click();
   const versionRow = page.locator('.page.settings [data-section="about"][data-state="active"] .setting');
   const version = async () => ({
-    label: await versionRow.locator(".setting-label").innerText(),
+    label: await versionRow.locator(".setting-name").innerText(),
     value: await versionRow.locator(".setting-value").innerText(),
     buttons: await versionRow.getByRole("button").allInnerTexts(),
   });
@@ -344,7 +350,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(!!(await atTop("configurations", "Toggles")), "opened again, it's at the section last in view", await layout());
 
   // ---- at the page's end: the last chosen, though it can't reach the page's top; one of the last few chosen there stays so.
-  // A window a little taller here: the last skill's in view at the page's end, over the last few sections (Closed chats on).
+  // A window a little taller here: the last internal prompt's in view at the page's end, over the last few sections (Closed chats on).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 1040));
   await sleep(300);
   await page.evaluate(() => {
@@ -359,39 +365,46 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await sleep(500);
   got = await layout();
   check(got.end && inView(got, "archived") && same(got.chosen, ["Closed chats"]), "one of the last few chosen: scrolled to as far as the page goes, at its end, and it's chosen, not the last", got);
-  // something done in the page then, a skill opened over it: nothing moves but the skill
-  const prompted = page.locator('.page.settings .skill[data-skill="system-prompt"]');
-  const was = (await prompted.locator(".skill-trigger").boundingBox()).y;
-  await prompted.locator(".skill-trigger").click();
+  // something done in the page then, an internal prompt opened over it: nothing moves but the prompt
+  const prompted = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"]');
+  const was = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
+  await prompted.locator(".internal-prompt-trigger").click();
   await prompted.locator("textarea").waitFor({ timeout: 5000 });
   await sleep(400);
-  const now = (await prompted.locator(".skill-trigger").boundingBox()).y;
-  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "a skill opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
-  await prompted.locator(".skill-trigger").click();
+  const now = (await prompted.locator(".internal-prompt-trigger").boundingBox()).y;
+  check(Math.abs(now - was) < 1 && same((await layout()).chosen, ["Closed chats"]), "an internal prompt opened over it there: it stays where it was, not scrolled away to Closed chats, which stays chosen", { was, now, chosen: (await layout()).chosen });
+  await prompted.locator(".internal-prompt-trigger").click();
   await until(async () => (await prompted.locator("textarea").count()) === 0, 3000);
   await scrollTo("plugins", -0.9);
   check(await chosen("Plugins"), "scrolled from there by hand: the one across the line chosen again", await layout());
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   await sleep(300);
 
-  // ---- Skills' System prompt: the app's own part of each agent's, to read
-  await page.locator(".page.settings .settings-nav-item", { hasText: /^Skills$/ }).click();
-  // Each skill's its name at first: opened, its box.
-  await page.locator('.page.settings .skill[data-skill="system-prompt"] .skill-trigger').click();
-  const field = page.locator('.page.settings .skill[data-skill="system-prompt"] textarea');
+  // ---- Internal prompts' System prompt: the app's own part of each agent's, to read
+  await page.locator(".page.settings .settings-nav-item", { hasText: /^Internal prompts$/ }).click();
+  // Each its name at first: opened, its box.
+  await page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"] .internal-prompt-trigger').click();
+  const field = page.locator('.page.settings .internal-prompt[data-prompt="system-prompt"] textarea');
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
     prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.includes("The user works from a spec.") && prompt.trimEnd().endsWith("Be concise."),
-    "Skills has the System prompt: the app's own part, a spec's, its worktree as placeholders",
+    "Internal prompts has the System prompt: the app's own part, a spec's, its worktree as placeholders",
     prompt.slice(0, 300),
+  );
+  // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
+  // prompt always, dont multiplex if user is in a team or not"), its project a placeholder; no team's part out of one.
+  check(
+    prompt.includes("check that no teammate is already on it: list_chats with who others, kind task and project <project>") && !prompt.includes("read them with the user's own"),
+    "and Check for overlap, out of a team all the same (no team's part)",
+    prompt.slice(-900),
   );
   check(!prompt.includes("Keep the cart fast") && !prompt.includes("instructions for agents"), "without any worktree's instructions", prompt.slice(-300));
   check((await field.getAttribute("readonly")) !== null, "read-only");
   await field.click();
   await page.keyboard.type("xyz");
   check((await field.inputValue()) === prompt, "typing in it changes nothing");
-  await field.evaluate((el) => el.closest(".skill").scrollIntoView());
+  await field.evaluate((el) => el.closest(".internal-prompt").scrollIntoView());
   await shot("system-prompt");
 
   // ---- closed chats and archived worktrees: no project named while they're all one project's
@@ -431,7 +444,18 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "New worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
+  // Each switch, clicked: off at once and saved so; clicked again, on.
+  for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
+    const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
+    const state = async () => ({ on: (await toggle.getAttribute("data-state")) === "checked", saved: await page.evaluate((name) => window.api[name](), read) });
+    const first = await state();
+    await toggle.click();
+    const off = await until(async () => { const now = await state(); return !now.on && now.saved === !on && now; }, 5000);
+    await toggle.click();
+    const back = await until(async () => { const now = await state(); return now.on && now.saved === on && now; }, 5000);
+    check(first.on && first.saved === on && !!off && !!back, `${label}: a switch, on; clicked, off and saved so; clicked again, on`, { first, off, back });
+  }
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
   const atFirst = {};
@@ -459,12 +483,12 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions and New Task Mode were saved in this fixture.
-  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Accept", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "My AI can message teammates": "Ask", "Teammates can message my AI": "Allow", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- no system prompt atop a spec or a chat (it's in Settings › Skills); the model still gets the whole of it
+  // ---- no system prompt atop a spec or a chat (it's in Settings › Internal prompts); the model still gets the whole of it
   await openTask("shop", "Plan");
   await page.locator(".spec-view .spec-item").first().waitFor({ timeout: 10000 });
   await sleep(500);

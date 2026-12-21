@@ -1,7 +1,7 @@
 // Alignment to the pixel, in light and dark. In the sidebar's rows (Plugins, the projects, the No project row, New
 // project, Settings) icons sit on the middle of their name's lowercase letters, every name at one edge and every icon (a
 // project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update button over New
-// project and Settings is on their ⋯' column, at their right, in a row's height. On the Kanban's task rows, a table's,
+// project and Settings is on the projects' + column, at their right, in a row's height. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
 // edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their state's icons under its name and
@@ -19,6 +19,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const WORK = path.join(TMP, "align-sidebar");
 const DATA = path.join(WORK, "data");
@@ -33,6 +34,12 @@ const DIRTY = path.join(WORK, "demo-dirty");
 const FRESH = path.join(WORK, "demo-fresh");
 /** How far an icon's middle may be from its words' lowercase letters' middle, and other things that should line up. */
 const NEAR = 0.5;
+/**
+ * How far a board row's status (its icon, its dot, its Status button's icon) is out from where its heading's name
+ * starts, further from its title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be
+ * further left"): its 14 then ends 13 before its title (22 + 5 − 14).
+ */
+const STATUS_OUT = 5;
 
 let failures = 0;
 function check(ok, what, got) {
@@ -60,7 +67,7 @@ git(MAIN, "worktree", "add", "-qb", "task", TASK);
 write(path.join(TASK, "plan.md"), "# Plan\n");
 git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Plan");
-// A branch with work its task hasn't taken in (the task's next step: merging it), and one with lines uncommitted.
+// A branch with work its task hasn't taken in, and one with lines uncommitted.
 git(MAIN, "worktree", "add", "-qb", "task-api", API, "task");
 write(path.join(API, "api.ts"), "export {};\n");
 git(API, "add", ".");
@@ -133,9 +140,11 @@ write(
   ]),
 );
 write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-notes"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [API]: TASK, [UI]: TASK } }));
+// The task used to check inline renaming belongs to the signed-in account.
+write(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-ada", email: "ada@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 let n = 0;
-/** Ada's chats have avatars. An owned, signed-out session has no creator and can be renamed here. */
-const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility, own } = {}) => {
+/** A chat, Ada's (its task's row's avatar): waiting on the user (its last reply says so), closed, or its last reply finished (as its agent ended it). */
+const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility } = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const at = Date.now() - minutesAgo * 60_000;
   const reply = waiting
@@ -149,7 +158,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
     title,
     createdAt: at,
     updatedAt: at + 1000,
-    creator: own ? undefined : { id: "u-ada", name: "Ada Lovelace" },
+    creator: { id: "u-ada", name: "Ada Lovelace" },
     visibility,
     model: "claude-sonnet-5-5",
     messages: [
@@ -162,7 +171,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
   return t;
 };
 const T = {
-  plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90, own: true }),
+  plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
   // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
@@ -181,6 +190,8 @@ const T = {
   ideas: thread("p-notes", null, "Ideas", { minutesAgo: 31 }),
   loose: thread(null, null, "A loose chat", { minutesAgo: 30, waiting: "Say which one" }),
 };
+// Closed chats from two projects show the project and worktree together for the demo chat.
+thread("p-notes", null, "Old notes", { archived: true });
 // Claude Code's sessions in the task's folder: in its Past chats, and suggested on its new chat page.
 const claudeSession = (cwd, title, minutes) => {
   const id = randomUUID();
@@ -235,13 +246,11 @@ function install() {
   };
   function settingsHeader(page) {
     const bar = page.querySelector(".page-main > .titlebar");
-    const back = bar.querySelector(":scope > .page-back");
-    const close = bar.querySelector(":scope > .dialog-close");
+    const back = page.querySelector(".page-nav > .page-back");
     return {
-      bar: box(bar),
-      back: box(back), icon: box(back.querySelector("svg")), label: text(back.querySelector(".label")),
-      close: box(close),
-      regions: [back, close].map((button) => getComputedStyle(button).webkitAppRegion),
+      barButtons: bar.querySelectorAll("button").length,
+      back: back && box(back), icon: back && box(back.querySelector("svg")), label: back && text(back.querySelector(".label")),
+      region: back && getComputedStyle(back).webkitAppRegion,
       navBar: box(page.querySelector(".page-nav > .titlebar")),
       firstSection: box(page.querySelector(".page-nav > .settings-nav-item")),
     };
@@ -282,7 +291,7 @@ function sidebarRows() {
 }
 
 /**
- * A row's last button (its ⋯, Projects' +) as far in from the row's end as from its background's top and bottom (docs/
+ * A row's last button (+) as far in from the row's end as from its background's top and bottom (docs/
  * design.md, Hover buttons): its background 1 in from the row's top and bottom, the sidebar's and the board's.
  */
 function endInsets(what, row, button) {
@@ -328,14 +337,18 @@ function kanbanRows() {
       row: box(row),
       // Each column's left edge.
       columns: [...row.children].map((el) => box(el).x),
-      // Just me, immediately after the line counts.
-      ghost: box(title?.querySelector(":scope > .task-share-icon svg")),
+      // Just me, in its who column (the user's call, Dec 19: "the justme move to the who or justme").
+      ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
-      // Its state's dot, in its first column; its pull requests' button.
-      dot: box(row.querySelector(":scope > .task-state .activity-dot")),
-      // Not in progress, its group's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
-      icon: box(row.querySelector(":scope > .task-state .state-icon")),
+      // Its state's dot, in its first column (RowState's: its Status button, laid over it, has none); its pull requests' button.
+      dot: box(row.querySelector(":scope > .task-state .activity-dot:not(.task-status *)")),
+      // Not in progress, its status's icon there instead (the user's call, Dec 17: icons on rows, none on headings): RowState's
+      // own, not its Status button's (shown in its place only while the row's pointed at).
+      icon: box(row.querySelector(":scope > .task-state > .state-icon")),
+      // Its Status button (a square on its icon, 7 out every way), laid over RowState, and its icon: in RowState's place too.
+      statusButton: box(row.querySelector(":scope > .task-state > .task-status")),
+      status: box(row.querySelector(":scope > .task-state > .task-status > .state-icon")),
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
@@ -425,7 +438,10 @@ function newChat() {
       head: text(list.querySelector(".new-chat-agents-head")),
       items: [...list.querySelectorAll(".new-chat-agent")].map((b) => ({ box: box(b), icon: box(b.querySelector(".agent-icon")), label: text(b.querySelector(".label")) })),
       textLeft: textarea.getBoundingClientRect().left + parseFloat(getComputedStyle(textarea).paddingLeft),
-      // Its arrows' icon (the box's Expander), where its words would start.
+      // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
+      plus: box(document.querySelector(".new-chat .composer-add")),
+      plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
+      // Its arrows' icon (the box's Expander), under the box, in that column.
       options: box(document.querySelector(".new-chat .composer-more svg")),
     }
   );
@@ -439,12 +455,14 @@ function projectSettings() {
   const folder = m.querySelector(".project-folder-setting");
   return {
     header: settingsHeader(page),
+    // Its picker at the row's right (its folder's icon and name), its path under the row's name.
     folder: folder && {
       box: box(folder),
       icons: [...folder.querySelectorAll("svg")].map(box),
       name: box(folder.querySelector(".folder-name")),
-      path: box(folder.querySelector(".folder-path")),
-      label: box(folder.closest(".setting").querySelector(".setting-label")),
+      path: box(folder.closest(".setting").querySelector(".folder-path")),
+      label: box(folder.closest(".setting").querySelector(".setting-name")),
+      row: box(folder.closest(".setting")),
     },
     envVars: [...m.querySelectorAll('[data-setting="Environment variables"] .setting-list li')].map((li) => ({ box: box(li), icons: [...li.querySelectorAll("svg")].map(box), name: text(li.querySelector(".setting-list-name")) })),
   };
@@ -471,7 +489,7 @@ function dialogs() {
       sidebar: box(document.querySelector(".sidebar")),
       nav: [...m.querySelectorAll(".settings-nav-item")].map((i) => ({ box: box(i), icon: box(iconOf(i)), label: text(i.querySelector(".label")) })),
       closed: [...(page?.querySelectorAll(".archived li") ?? [])].map((li) => ({ label: text(li.querySelector(".label")), svgs: [...li.querySelectorAll(".icon-button svg")].map(box) })),
-      back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-label"))?.left },
+      back: head && { svg: box(head.querySelector(".icon-button svg")), title: text(head.querySelector(".connect-title")), column: text(page.querySelector(".setting-name"))?.left },
       methods: [...m.querySelectorAll(".connect-method")].map((l) => ({ radio: box(l.querySelector(".radio")), label: text(l.querySelector(":scope > span")) })),
     },
   };
@@ -554,7 +572,7 @@ function checkSidebar(theme, { rows, head, heading, update }) {
   ];
   check(
     rows.some((r) => r.buttons.length > 0) && ends.length === 0,
-    at("a row's ⋯, and Projects' +, as far in from its end as from its background's top and bottom"),
+    at("the + on each project and on Projects is as far in from its end as from its background's top and bottom"),
     ends,
   );
   // Columns: New's and Settings' names at one edge, their icons' middles at another; the projects' names (no letter
@@ -570,17 +588,16 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     at("New's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),
     columns,
   );
-  // The update button, over the sidebar's bottom row (Settings), at its right: on the rows' ⋯' column (the projects'), in the
-  // middle of a line a row's height, right over Settings.
+  // The update button sits directly over Settings, in the same column as the projects' +.
   const first = rows.find((r) => r.where === "bottom");
-  const more = rows.flatMap((r) => r.buttons.filter((b) => b.label === "More"));
-  const off = update && more.length > 0
+  const plus = projects.flatMap((r) => r.buttons.filter((b) => b.label === "New session"));
+  const off = update && plus.length > 0
     ? [
         ...(first.name === "Settings" ? [] : [`the first row under it: ${first.name}`]),
         ...offPixels([["the update button", update.box], ["its icon", update.svg]]),
         ...offBy(
           [
-            ...more.map((b) => ["its middle − a row's ⋯'s, across", update.box.cx, b.box.cx]),
+            ...plus.map((b) => ["its middle − a row's +, across", update.box.cx, b.box.cx]),
             ["its icon's middle − its middle, across", update.svg.cx, update.box.cx],
             ["its icon's middle − its middle", update.svg.cy, update.box.cy],
             ["its middle − its line's", update.box.cy, update.top + first.row.h / 2],
@@ -589,15 +606,16 @@ function checkSidebar(theme, { rows, head, heading, update }) {
           0.01,
         ),
       ]
-    : [update ? "no row's ⋯" : "no update button"];
-  check(off.length === 0, at("the update button, over Settings at its right, is on the rows' ⋯' column, in the middle of a line a row's height, on whole pixels"), off);
+    : [update ? "no project's +" : "no update button"];
+  check(off.length === 0, at("the update button, over Settings at its right, lines up with the projects' + in the middle of a line a row's height, on whole pixels"), off);
 }
 
 /**
  * The Kanban's task rows: their dots, pull requests' buttons, avatars and buttons on their names' lowercase letters'
  * middle, in their rows' middle; their smaller words (who made it, when) on their names' baseline; all on whole pixels;
- * names, places and every column each at one edge. Each group's heading is as tall and wide as its rows.
- * Titles sit under its name and dots under its caret.
+ * names, places and every column each at one edge. Each group's heading: its caret and icon on its name's lowercase
+ * letters' middle, in its background's middle; as tall and wide as its rows; their titles under its name, their dots under
+ * its icon.
  */
 function checkKanban(theme, { rows, headings }) {
   const at = (what) => `${theme}: ${what}`;
@@ -608,21 +626,22 @@ function checkKanban(theme, { rows, headings }) {
   const privateRow = rows.find((r) => r.name === T.dirty.title);
   const teamRow = rows.find((r) => r.name === T.feature.title);
   check(
-    privateRow?.ghost && privateRow.lines && privateRow.lines.r + 8 === privateRow.ghost.x &&
+    privateRow?.ghost && Math.abs(privateRow.ghost.cx - privateRow.creator.cx) <= 0.5 &&
       teamRow && !teamRow.ghost && privateRow.timeCell.x === teamRow.timeCell.x && privateRow.background === teamRow.background,
-    at("only private tasks show Just me, 8px after the line counts. Both rows keep matching backgrounds and aligned timestamps"),
-    [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.lines]),
+    at("only private tasks show Just me, in the who column where a face would be. Both rows keep matching backgrounds and aligned timestamps"),
+    [privateRow, teamRow].map((r) => [r?.name, r?.background, r?.ghost, r?.creator]),
   );
   const counts = rows.filter((r) => r.lines);
   check(
-    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && (r.ghost ?? r.lines).r === r.title.r && r.title.r + 8 === r.history.x),
-    at("line counts and the optional Just me icon end 8px before the history column, including when it is empty"),
+    counts.some((r) => !r.prs) && counts.every((r) => r.lines.x >= r.label.box.r + 8 && r.lines.r === r.title.r && r.title.r + 8 === r.history.x),
+    at("line counts end 8px before the history column, including when it is empty"),
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
+    // Priority after history, where it was (the user's call, Dec 19: "move priority back to where it was before").
     rows.every((r) => [r.history, r.priority, r.creator, r.timeCell].every((cell, i) => cell.w === 24 && cell.x === r.history.x + 32 * i)
       && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
-    at("history, priority, creator and time columns are centered 32px apart with empty columns reserved"),
+    at("history, priority, who and time columns are centered 32px apart with empty columns reserved"),
     rows.map((r) => [r.name, r.history.cx, r.priority.cx, r.creator.cx, r.timeCell.cx]),
   );
   const centered = offCenter(
@@ -688,14 +707,27 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s caret over ${named(r)}'s icon`, h.caret.cx, r.icon.cx])),
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s caret over ${named(r)}'s dot`, h.caret.cx, r.dot.cx])),
-      ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, r.label?.left ?? 0])),
+      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status 5 further out than where
+      // its name starts (STATUS_OUT): their icons (its Status button's too) 5 before its name, a dot (8 across) by its middle
+      // 2 in (7 − 5); their Status buttons a square (28) on their icons, 7 out every way, so each ends 6 before its title.
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s icon`, h.label.left - STATUS_OUT, r.icon.x])),
+      ...offBy(under.filter((r) => r.status).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s Status button's icon`, h.label.left - STATUS_OUT, r.status.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s dot`, h.label.left + 7 - STATUS_OUT, r.dot.cx])),
+      ...offBy(
+        under.filter((r) => r.statusButton && r.status).flatMap((r) => [
+          [`${named(r)}'s Status button's left off its icon's − 7`, r.statusButton.x, r.status.x - 7],
+          [`${named(r)}'s Status button's top off its icon's − 7`, r.statusButton.y, r.status.y - 7],
+          [`${named(r)}'s Status button's width off its icon's + 14`, r.statusButton.w, r.status.w + 14],
+          [`${named(r)}'s Status button's height off its icon's + 14`, r.statusButton.h, r.status.h + 14],
+          [`${named(r)}'s Status button's end + 6 off its title`, r.statusButton.r + 6, r.title.x],
+        ]),
+      ),
+      ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each heading matches its rows, with the caret over their icons and dots and its name over their titles"), heads);
+  check(shown.length > 0 && rows.some((r) => r.status && r.statusButton) && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their icons, their Status buttons' icons and dots 5 out from where it starts, their Status buttons their icons' box grown 7 every way, ending 6 before their titles"), heads);
 }
 
 /**
@@ -760,53 +792,69 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The new chat page's other agents' chats: logos on their words' lowercase letters, in line with the input text and options icon. */
-function checkNewChat(theme, nc) {
-  const off = nc
-    ? [
-        ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
-        ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
-        ...offBy([
-          ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
-          ["logos' left − the input box's text's", nc.items[0].icon.x, nc.textLeft],
-          ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
-        ]),
-      ]
-    : ["no chats to go on with"];
-  check(off.length === 0, `${theme}: the new chat's other agents' chats line up with its input box's text, logos on their words`, off);
+/** The compact composer starts with +. Its text moves to the left edge when expanded. */
+function checkNewChat(theme, nc, expanded) {
+  const off = !nc
+    ? ["no chats to go on with"]
+    : !nc.plus || !nc.plusIcon
+      ? ["no + in the box"]
+      : [
+          ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
+          ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
+          ...offBy([
+            ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
+            ["logos' left − the arrows' icon's left", nc.items[0].icon.x, nc.options.x],
+            expanded
+              ? ["input text − logos' left", nc.textLeft, nc.items[0].icon.x]
+              : ["gap after the attachment button − 6px", nc.textLeft - nc.plus.r, 6],
+          ]),
+          ...offBy(
+            [
+              ...nc.items.map((i) => [`"${i.label.text}" logo's middle − the +'s icon's`, i.icon.cx, nc.plusIcon.cx]),
+              ["the arrows' icon's middle − the +'s icon's", nc.options.cx, nc.plusIcon.cx],
+            ],
+            1,
+          ),
+        ];
+  check(off.length === 0, `${theme}: Continue in Void and the ${expanded ? "expanded" : "compact"} new session box align`, off);
 }
 
-/** Both settings pages put Back and Close at opposite ends of the header. */
+/**
+ * Both settings pages: Back the column's first row, under its title bar, a section's row's size and where they start, 8
+ * more under it before them (the user's call, Dec 19: "shouldnt Back be in the sidebar not the top bar?"); no × at all, the
+ * header over the content empty ("there shouldnt be an x button in settings").
+ */
 function checkSettingsHeader(name, h) {
-  const off = [
-    ...offPixels([["Back", h.back, "xyh"], ["Back's arrow", h.icon], ["Close", h.close]]),
+  const off = !h.back ? ["no Back in the column"] : [
+    ...offPixels([["Back", h.back, "xyh"], ["Back's arrow", h.icon]]),
     ...offCenter([["Back's arrow", h.icon, h.label]]),
     ...offBy([
-      ["Back left inset", h.back.x - h.bar.x, 14],
-      ["Close right inset", h.bar.r - h.close.r, 14],
-      ["Back center", h.back.cy, h.bar.cy],
-      ["Close center", h.close.cy, h.bar.cy],
-      ["top of sections", h.firstSection.y, h.navBar.b],
+      ["Back under the column's title bar", h.back.y, h.navBar.b],
+      ["Back's left, the sections'", h.back.x, h.firstSection.x],
+      ["Back's width, a section's", h.back.w, h.firstSection.w],
+      ["Back's height, a section's", h.back.h, h.firstSection.h],
+      ["the sections 10 under Back (8, and the column's 2)", h.firstSection.y - h.back.b, 10],
     ], 0.01),
   ];
-  check(!off.length && h.label.text === "Back" && h.regions.every((region) => region === "no-drag"),
-    `${name} centers Back and Close in the header outside the drag area, with sections just below the navigation title bar`, { off, regions: h.regions });
+  check(!off.length && h.label?.text === "Back" && h.region === "no-drag" && h.barButtons === 0,
+    `${name}: Back atop its column of sections, a section's row's size, outside the drag area; nothing in the header (no ×)`, { off, region: h.region, barButtons: h.barButtons });
 }
 
 function checkProjectSettings(theme, s) {
   checkSettingsHeader(`${theme}: Project settings`, s.header);
   const off = [];
   if (s.folder) {
-    const { box, icons, name, path, label } = s.folder;
+    const { box, icons, name, path, label, row } = s.folder;
     off.push(...offBy([
       ...icons.map((icon, i) => ["folder icon " + i, icon.cy, box.cy]),
-      ["folder label", label.cy, box.cy],
-      ["folder name and path left edges", name.x, path.x],
+      ["folder name", name.cy, box.cy],
+      ["folder picker", box.cy, row.cy],
+      ["folder label and path left edges", label.x, path.x],
     ]));
-    if (path.y < name.b) off.push("folder path must be below its name");
+    if (path.y < label.b) off.push("folder path must be below its label");
   }
   for (const v of s.envVars) off.push(...offCenter(v.icons.map((icon, i) => [`"${v.name.text}" icon ${i}`, icon, v.name])), ...offPixels([[`"${v.name.text}"`, v.box, "xyh"]]));
-  check(s.folder?.icons.length === 2 && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings has a stacked folder name and path, centered folder icons and aligned variable rows`, off);
+  check(s.folder?.icons.length === 1 && s.envVars.length > 0 && off.length === 0, `${theme}: Project settings: its folder's name in its picker at the row's right (its icon centered), its path under the row's name; aligned variable rows`, off);
 }
 
 function checkSettings(theme, page, s) {
@@ -949,7 +997,7 @@ function checkSettings(theme, page, s) {
 
     // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    // Its agents' replies going: the task's row Working (its dot the void's static), under Sessions.
+    // Its agents' replies going: the task's row Working (its dot the void's static), in In progress.
     await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.dataset.status, T.plan.title)) === "working");
     await away();
     await settled(".kanban .task-row, .kanban .kanban-heading");
@@ -975,7 +1023,7 @@ function checkSettings(theme, page, s) {
     checkMenu(theme, "the board's ⋯ menu", await menu(() => page.locator(".board-more").click()));
     checkMenu(theme, "a task's right-click menu", await menu(() => featureRow.click({ button: "right" })));
     // In the footer, ↩ marks the selected kind.
-    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-settings > button[aria-label="Makes"]')));
+    checkMenu(theme, "the box's Makes", await menu(() => page.click('.kanban .composer-actions > button[aria-label="Makes"]')));
     checkMenu(
       theme,
       "a project's ⋯ menu",
@@ -987,10 +1035,10 @@ function checkSettings(theme, page, s) {
     );
     await away();
 
-    // ---- renaming in place: the same session on the Kanban and in the sidebar
+    // ---- renaming in place: a task's name, on the Kanban, a project's; the text where the name was
     for (const [name, target] of [
       ["a task", taskRow(T.plan.title)],
-      ["a sidebar session", page.locator(`.project-tasks .row[data-title="${T.plan.title}"]`)],
+      ["a project", demoRow],
     ]) {
       const before = await target.evaluate((r) => ({ left: window.__align.text(r.querySelector(".label")).left, row: window.__align.box(r) }));
       // Inside the input's borders (24 tall, in the row's middle: 11 over and under it), on the screen's pixels: a row off them
@@ -1031,7 +1079,13 @@ function checkSettings(theme, page, s) {
     await page.getByRole("option", { name: "task", exact: true }).click();
     await page.locator(".new-chat-agent").first().waitFor({ timeout: 15000 });
     await settled(".new-chat-agents, .new-chat .composer");
-    checkNewChat(theme, await page.evaluate(newChat));
+    checkNewChat(theme, await page.evaluate(newChat), false);
+    const expand = page.locator(".new-chat .composer-more");
+    await expand.click();
+    await page.locator(".new-chat .composer-box.opened").waitFor();
+    await settled(".new-chat-agents, .new-chat .composer");
+    checkNewChat(theme, await page.evaluate(newChat), true);
+    await expand.click();
     await show(T.plan);
 
     // ---- a confirmation: deleting a worktree, from its task's row on the Kanban, on whole pixels, its buttons' borders crisp
@@ -1064,6 +1118,7 @@ function checkSettings(theme, page, s) {
     await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
+    await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 8);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
     // Open Project settings with S in the project's context menu.

@@ -3,7 +3,7 @@ import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
 import type { Item } from "../../shared/specState";
-import type { EnvRequest, KeyScope, Proposal, Question, RequestAnswer, Review } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -14,18 +14,19 @@ export interface PromptContext {
   instructions: string | null;
   /** Spec mode: the user reads only what the tools show under each item. */
   spec: boolean;
-  lead: TaskLead | null;
-  /** One of a task's agents, on a branch of its own: its Main agent reads its report. */
-  branch: boolean;
-  /** A background agent's (a chat with no tab, its parent's helper): whether it only reads, and its own worktree's branch (null: its parent's worktree). */
-  background: { readOnly: boolean; branch: string | null } | null;
-  /** The chat that started it (an agent's, a background agent's): its reports and messages go there. */
-  parent: string | null;
   review: ReviewAccess | null;
-  /** Signed in to a team: its shared tasks are the agent's to read. */
+  /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
   /** The project memory index for this reply. Keep the account and team fixed if the user switches while a tool waits. */
   memories?: MemoryPrompt | null;
+  /** Its project's skills (agent/skills.ts): its folder, and the list of them the system prompt has. */
+  skills?: SkillsPrompt | null;
+}
+
+/** A team project's skills for a reply: the project (read_skill reads them from its team's server) and their list. */
+export interface SkillsPrompt {
+  scope: MemoryScope;
+  index: string;
 }
 
 export interface MemoryPrompt {
@@ -34,22 +35,32 @@ export interface MemoryPrompt {
   index: string;
 }
 
-/** What the system prompt says of the user's team: in a task's own chat, the check that no teammate is on it (Settings › Skills). */
+/** What the system prompt says of the user's team (`inTeam`: signed in to one) and, in a task's own chat, always, the check that no teammate is on it (`scan`, internalPrompts.ts). */
 export interface TeamPrompt {
+  inTeam: boolean;
   scan: string | null;
 }
 
+/** Roles constrain tools, not the shared system prompt. */
+export interface Capabilities {
+  lead: TaskLead | null;
+  branch: boolean;
+  background: { readOnly: boolean } | null;
+}
+
 /** What every tool knows of the chat it's working for. */
-export interface ToolContext extends PromptContext {
+export interface ToolContext extends PromptContext, Capabilities {
   threadId: string;
+  /** Private copies requested by this reply for use in commands. Removed when the reply ends. */
+  attachmentDir?: Promise<string>;
   /** A hidden chat waits for permission in the visible chat that started it. */
   requestTarget: { threadId: string; reviewer?: string };
   model: ProviderModel;
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** Questions, a secret or a step proposed (its yes: true), waited for; null if the user skips it or the reply stops. */
-  ask: (toolCallId: string, request: { kind: "questions"; questions: Question[] } | EnvRequest | Proposal) => Promise<RequestAnswer>;
+  /** A message, questions or a secret, waited for. Skipping or stopping the reply returns null. */
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;

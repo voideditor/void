@@ -334,7 +334,10 @@ and what was sent, is never put back. 100 steps kept a box, the field's own word
 A project's skills say how to do something in it (review its UI, write its release notes), and every agent of the project
 gets them by default (the user's call, Dec 19: "skills canonically are a list of files that every agent gets by default
 that instruct it on how to do things like ui review ... real skills per each project, similar to how we have memories per
-project"). They're the team's, kept on its server as its memories are ("we need skills to be cloud based like memories",
+project"). A project not on the list of a team shared with (its team not shared with yet, or no GitHub repository: Sharing,
+below) has its own, kept on this computer (`localSkills.ts`, Project settings › Skills with Only you after its name), till it's on one: then they go up to
+its team, each gone from here once it's there (one the team has word for word just gone; a name it has, with a number).
+On a team's list they're the team's, kept on its server as its memories are ("we need skills to be cloud based like memories",
 not in the repository), for projects on its list with a GitHub repository; but where a memory is only its author's to
 change, a skill is every member's to read, add, change and delete (`supabase/migrations`' project_skills: its table,
 rules and realtime; until a team's server has it applied, Project settings › Skills says it doesn't keep skills yet, and
@@ -347,6 +350,27 @@ agents, background agents, review bots), while signed in to its team, gets their
 (`<project_skills>`, a line each, its name and when to use it, 4000 characters at most; read again at most 30 s apart,
 and waited on 1.5 s at most), and `read_skill`, which reads one by name: what it says, and who changed it last; its line
 in the chat Read the <name> skill.
+
+### Sharing — `sharing.ts`, `ShareTeamDialog`
+
+Every account starts with its own team, "<first name>’s team", shown as every team is (the user's call, Dec 20: "User should
+not have to create a team they should still start out with a team eg Mathews Team"), but what's made in a team (its
+sessions, memories and skills) stays on this computer till it's shared with: "when they want to share with others or accept
+invite it should make them click that modal thing that allows us to securely store their data (sessions, memories, skill
+files) across team, private and never trained on". A team is shared with once that's said yes to on this computer, or a
+session of the account's is on it already (shared before this, or from another computer). Till then: nothing of it goes up
+(no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
+names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
+Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
+so everyone in <team> can see them. Other teams and workspaces are not affected. What gets shared?, a link: Cancel or
+Share; the user's words, Dec 20). What gets shared? opens in Finder one folder of the team's, `sharedFiles.ts`, made afresh
+from this computer's files each time: its README, Sessions (each as Share sends its chats), Memories and Skills (each file
+named for its project too). Void keeps them in files of every team's (threads/, local/), so the folder is a copy. Share: its link there (Add a member's lit), and what's made in it goes up: its sessions
+(Just me's stay here), its projects on its list, their skills, and each memory with its session (the server takes a memory
+only from a session it has; one whose session can't go, archived say, stays here and its project's agents still get it). A
+team joined elsewhere (an invite link, in the browser), someone else in it, is asked about the first time the app sees it,
+in the app (the same words; Not now or Share, which shows it): Not now isn't asked again, and it's listed, not shared with,
+till Create link… there. New team asks nothing: a new team is its maker's alone.
 
 ### Lit — `[data-linked]`, `SettingsLink`
 
@@ -1136,8 +1160,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   calls, Dec 17; the chevron about 6 from the name's words, "too much space between projectname and downarrow") points down
   while the list is open. The list is its sessions In progress alone, as its board orders them (the user's call, Dec 19:
   "sidebar should only show in progress things too"; till then the rest followed, Done and Canceled last): Repeats, Todo,
-  Backlog, Done and Canceled are on its board, archived ones in Settings. With none, it says No sessions in progress
-  (`--muted`, where a title starts). Each session starts with its title. Hovering a clipped title reveals its full name.
+  Backlog, Done and Canceled are on its board, archived ones in Settings. With none, nothing shows under it and nothing says
+  so (the user's call, Dec 20: "just dont say these things"). Each session starts with its title. Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. A teammate's avatar follows. Reserve the rightmost 24px slot for the status (`RowState`) or a
   spinner while a teammate's session opens. On hover or while the menu is open, ⋯ replaces the status or
@@ -1163,8 +1187,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Both ⋯ and right-click offer Project settings
   (Settings on All projects) and Just me where tasks can be created. Right-click also offers New on local boards.
   Task and bot rows keep their own menus. Its filter (Facepile, Everyone's E at least, its menu,
-  Everyone and each one who made a task there); none of who sees them. With none, "Send a message to start a session" in its
-  middle (Empty); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
+  Everyone and each one who made a task there); none of who sees them. With none, nothing is written on it (the user's call,
+  Dec 20); with none left by its filter, "No sessions match" in its first heading's place, its words where that heading's
   name would be (`.empty`). Under it,
   scrolled, a column at most 760 wide in the middle (`--bar-width`, its box's: the user's call, Dec 20, of the redesign's
   board, its rows' places "look way better"; 1100 till then; 32 in at least, as a chat's: Dec 19, "the bar for
@@ -1368,8 +1392,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
-  All three **Memories** controls stay visible and disabled until the user is signed in and the project's
-  GitHub repository is on the selected team's list. On team projects, **Automatic memories** and **Memory model** each start
+  A project not on the list of a team shared with (Sharing) has its memories on this computer: its controls work as a team project's do,
+  Memories with Only you after its name, View memories opening this computer's folder of them (a file each, and a README),
+  and Automatic memories saying it saves useful facts on this computer when you mark a session Done. A team's project out
+  of reach (another team shown, signed out) keeps all three visible and disabled. On team projects, **Automatic memories** and **Memory model** each start
   on **Use global** with the current default in parentheses. Each can be overridden independently for this
   account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
   visible and disabled. **Memories**, a row as the others (Syncs across the team just after its name), has View memories at
@@ -1541,7 +1567,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
   what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
   (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
-  to the next): its robot (14) and "Runs when sessions finish"; its model (the model picker every box has, `ModelPicker`,
+  to the next): when it runs (`BotTiming`, a pill and its menu, its robot (14) before its words: Runs before each pull
+  request, the default, or Runs when sessions finish; the user's call, Dec 20: "a dropdown between Runs when sessions
+  finish vs Runs when pull request is created ... defaults to runs before each pull request"), saved on the bot as its other
+  settings are, and the Main agent's to read (list_reviewers' runs) as the user's suggestion, what the user says in the
+  chat or a memory going over it; its model (the model picker every box has, `ModelPicker`,
   `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a bot is
   made with your default chat model, the box's, and one made before bots had their own replies with your default too and
   shows it; on Instructions alone); and its Onboard me (below).
@@ -1841,14 +1871,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
   **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Ask.
-  **Teammates can message my AI** covers both teammates and their AI agents. New accounts start on Allow for incoming
-  messages. Existing accounts keep their choice. Each setting applies across all teams and devices.
+  **Teammates can message my AI** covers both teammates and their AI agents. New accounts start on Ask for incoming
+  messages too (the user's call, Dec 20), so nobody else's message runs an agent unasked. Existing accounts keep their choice. Each setting applies across all teams and devices.
   Each team's Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
   at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
   Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at
   its row's right, typed in where it is (saved as it's left or on Enter, Escape putting it back); a member's, its words
-  there in `--muted`. Its invite link a field to copy at its row's right (Copied over its end as it's copied), Reset link
-  at its left (owners').
+  there in `--muted`. Its invite link a field to copy at its row's right (Copied over its end as it's copied); right beside
+  it Lock link (`LockOpen`; locked, `Lock` and Unlock link), then Reset link, both owners' (the user's call, Dec 20: "a lock
+  symbol next to the invite link"). Locked, nobody new joins with the link till it's unlocked, the same link working again
+  (`lock_invite`, kept on the team); members see the lock where it is, muted, no button, and a locked link's join page says
+  it's unavailable.
   Opening another team’s project switches teams before displaying its settings. Any member can revoke keys left inactive by older versions.
   **Providers** and **Plugins** each manage their own connections on this computer. They apply across
   projects and stay private to this setup. Project keys appear only in their project's **Environment variables** section
@@ -2066,7 +2099,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   their left, New team (a Button), which becomes a field for its name (Field, focused) and Create team (primary) 8 beside
   it: Enter or Create team makes it, theirs, and shows it. Create team's never off: with nothing typed, nothing's made and
   New team's back, as on Escape (Settings staying open) or a click away; a click away with a name typed leaves it as it
-  is. Void's servers out of reach (no teams read): a line, `.empty`, Teams
+  is. A team not shared with from this computer (Sharing) has Create link… where its link would be, and Add a member asks
+  first too. Void's servers out of reach (no teams read): a line, `.empty`, Teams
   aren’t available right now.
 - **Shared transcripts** contain user messages, attachment names, visible replies, questions, and Spec updates.
   The host keeps tool inputs and results, hidden Spec text, reasoning, app instructions, and forked context local.

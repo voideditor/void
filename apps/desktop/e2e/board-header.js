@@ -1,6 +1,6 @@
 // A board's header and its empty line (docs/design.md, The board; Empty): every board has its filter (Filter by creator,
 // Everyone's E at least; none of who sees them), No project's too, as tall with a project's ⋯ as without, so every board's
-// tasks start as high; with no tasks, "Send a message to start a session" in its middle. A task is shared only in a project on
+// tasks start as high; with no tasks, nothing written in it (the user's call, Dec 20). A task is shared only in a project on
 // GitHub: in one that isn't (or in no project), its row says nothing; every board's ⋯ has Just me. The task box's New project
 // (on every project's board)
 // opens New project's menu beside it, as Projects' + has it, and what's chosen there is done as from the +.
@@ -96,22 +96,12 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
   });
   const shopHead = await header();
   await open("blog");
-  const empty = await page.evaluate(() => {
-    const line = document.querySelector(".kanban .empty-state > p");
-    const column = document.querySelector(".kanban .kanban-scroll").getBoundingClientRect();
-    const range = document.createRange();
-    if (line) range.selectNodeContents(line);
-    const t = range.getBoundingClientRect();
-    return {
-      text: line?.textContent ?? null,
-      across: Math.round(t.left + t.width / 2 - (column.left + column.width / 2)),
-      down: Math.round(t.top + t.height / 2 - (column.top + column.height / 2)),
-      tools: document.querySelector(".board-tools").getBoundingClientRect().bottom,
-    };
-  });
+  const empty = await page.evaluate(() => ({
+    text: document.querySelector(".kanban .empty-state, .kanban .kanban-empty")?.textContent ?? null,
+    tools: document.querySelector(".board-tools").getBoundingClientRect().bottom,
+  }));
   const blogHead = await header();
-  check(empty.text === "Send a message to start a session" && Math.abs(empty.across) <= 1 && Math.abs(empty.down) <= 1 && empty.tools === full.tools,
-    "an empty board: Send a message to start a session in its middle (across and down), its header as high", { full, empty });
+  check(empty.text === null && empty.tools === full.tools, "an empty board: no line in it, its header as high", { full, empty });
   check(blogHead.tools && blogHead.e, "an empty board keeps its header: its filters, the E", blogHead);
   check(shopHead.seen.length === 0 && shopHead.tip === "Filter by creator", "its filter: Filter by creator alone (none of who sees them)", shopHead);
   // Shared only on GitHub: shop's rows say who sees them, docs' say nothing (its task's only yours); every board's ⋯ has

@@ -429,7 +429,6 @@ svg {
 .side-tab-main > .label,
 .pill .pill-label,
 .review-bar .pill-label,
-.bot-instructions-note > .label,
 .bot-onboard > .button > .label,
 .review-totals,
 :is(.changed-file-toggle) > span:not(.file-icon),
@@ -610,15 +609,6 @@ svg {
 }
 
 .see-more .label {
-  color: var(--muted);
-}
-
-.project-tasks-none {
-  display: flex;
-  align-items: center;
-  height: 34px;
-  margin: 0;
-  padding-left: 8px;
   color: var(--muted);
 }
 
@@ -872,31 +862,6 @@ svg {
 
 .kanban-tasks {
   margin-bottom: auto;
-}
-
-/*
- * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (12 under its title bar, 16 over the box), so its line is in the board's very middle.
- */
-.kanban-tasks:has(> .empty-state) {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  margin-bottom: 0;
-}
-
-/* Bots stay clickable through the empty state. */
-.kanban-tasks > .empty-state {
-  position: absolute;
-  inset: -12px 0 -16px;
-  pointer-events: none;
-}
-
-/* With suggestions on an otherwise empty board, center the hint in the space below them. */
-.kanban-tasks:has(> .new-chat-agents) > .empty-state {
-  position: static;
-  order: 1;
 }
 
 /* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all

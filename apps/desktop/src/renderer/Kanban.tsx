@@ -28,7 +28,6 @@ import { chatsIn } from "./target";
 import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
-import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
 export type Scope = { kind: "project"; project: Project } | { kind: "all" };
@@ -363,7 +362,6 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
             {/* Where the sessions' groups start, under Bots and Repeats: what says there are none. */}
             {groups.length === 0 && rows.length > 0 && <p className="empty kanban-empty">No sessions match</p>}
-            {rows.length === 0 && !project?.needsSetup && <EmptyState>Send a message to start a session</EmptyState>}
             {groups.filter((g) => !ON_TOP.has(g.id)).map(groupView)}
             {suggestions}
           </div>

@@ -145,23 +145,16 @@ const launch = async () => {
     { first, turned },
   );
 
-  // ---- No project is hidden with only archived sessions (Andrew's). A project with none, opened out, says No sessions in progress.
+  // ---- No project is hidden with only archived sessions (Andrew's). A project with none, opened out, shows nothing under it and
+  // says nothing (the user's call, Dec 20: "just dont say these things").
   check((await page.locator('.tree .row-main > .label:text-is("No project")').count()) === 0, "an archived session alone does not show No project");
   const empty = page.locator(".tree .group", { has: page.locator('.row-main > .label:text-is("empty")') });
   const toggle = empty.getByRole("button", { name: "Sessions", exact: true });
   const closed = await empty.evaluate((group) => group.getBoundingClientRect().height);
   await toggle.press("Enter");
-  const none = await empty.locator('.project-tasks-none:text-is("No sessions in progress")').evaluate((el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return {
-      height: el.getBoundingClientRect().height, margin: getComputedStyle(el).margin,
-      group: el.closest(".group").getBoundingClientRect().height,
-      left: range.getBoundingClientRect().left, taskLeft: document.querySelector(".project-tasks .row .label").getBoundingClientRect().left,
-    };
-  });
-  check((await toggle.getAttribute("aria-expanded")) === "true" && none.height === 34 && none.group - closed === 34 && none.margin === "0px" && none.left === none.taskLeft,
-    "an empty project, opened from the keyboard: No sessions in progress in exactly one sidebar row, no extra margins, where task titles start", { closed, ...none });
+  const none = await empty.evaluate((group) => ({ group: group.getBoundingClientRect().height, text: group.querySelector(".project-tasks")?.textContent ?? null }));
+  check((await toggle.getAttribute("aria-expanded")) === "true" && none.group === closed && none.text === "",
+    "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
   // As Claude and ChatGPT list chats (the user's call, Dec 17): each title from its row's start, where its project's name starts,

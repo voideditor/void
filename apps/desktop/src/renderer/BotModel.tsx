@@ -1,6 +1,26 @@
-import type { Effort, RepoReviewer } from "../shared/types";
+import type { Effort, RepoReviewer, ReviewerTiming } from "../shared/types";
 import { ModelPicker } from "./ModelPicker";
-import { setReviewerSettings, useAiSettings } from "./queries";
+import { setReviewerSettings, setReviewerTiming, useAiSettings } from "./queries";
+import { PillMenu } from "./RightClickMenu";
+import { BotIcon } from "./ui/BotIcon";
+
+const TIMINGS: { value: ReviewerTiming; label: string }[] = [
+  { value: "pr", label: "Runs before each pull request" },
+  { value: "finish", label: "Runs when sessions finish" },
+];
+
+/**
+ * When it's to run, first at the foot of its Instructions tab, its robot before it (the user's call, Dec 20: "a dropdown between
+ * Runs when sessions finish vs Runs when pull request is created ... defaults to runs before each pull request"), saved on the
+ * bot as its other settings are. The Main agent, which runs review bots itself, reads it with list_reviewers as the user's
+ * suggestion: what the user says in the chat, or a memory, goes over it.
+ */
+export function BotTiming({ bot }: { bot: RepoReviewer }) {
+  const timing = bot.timing ?? "pr";
+  const entries = TIMINGS.map(({ value, label }, i) => ({ label, key: String(i + 1), checked: value === timing, run: () => setReviewerTiming(bot.id, value) }));
+  const text = TIMINGS.find((t) => t.value === timing)?.label ?? "";
+  return <PillMenu label="When it runs" icon={<BotIcon color={undefined} size={14} />} text={text} entries={entries} />;
+}
 
 /**
  * A bot's model, at the foot of its Instructions tab, in its note (the user's call, Dec 18: "at the bottom near the description

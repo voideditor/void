@@ -126,8 +126,12 @@ function evidence(thread: Thread, answer: Message, secrets: string[]) {
   return { requests: discussion(thread, secrets), result: prose(finalText(answer), secrets).slice(-3600) };
 }
 
-function sharedRoot(thread: Thread, user: string): boolean {
-  return thread.visibility === "shared" && !!thread.teamId && !!thread.projectId && thread.creator?.id === user &&
+/**
+ * A session's own chat, not Just me: a team's (its maker this account), or this Mac's alone (no team's: memories.ts keeps its
+ * memories here; made signed out, it has no maker).
+ */
+function sessionRoot(thread: Thread, user: string): boolean {
+  return thread.visibility === "shared" && !!thread.projectId && (thread.teamId ? thread.creator?.id === user : !thread.creator || thread.creator.id === user) &&
     !thread.role && !thread.parentId && !thread.taskId && !thread.reviewRun && !thread.archivedAt && !thread.unassigned && !thread.shelved && !thread.sideOf;
 }
 
@@ -146,7 +150,7 @@ function skipAutomatic(thread: Thread): boolean {
 
 async function unchanged(thread: Thread, user: string, answer: Message): Promise<boolean> {
   const now = await store.thread(thread.id);
-  return !!now && sharedRoot(now, user) && settled(now) && now.model === thread.model && now.projectId === thread.projectId &&
+  return !!now && sessionRoot(now, user) && settled(now) && now.model === thread.model && now.projectId === thread.projectId &&
     now.teamId === thread.teamId && now.doneAt === thread.doneAt && outcome(now)?.id === answer.id;
 }
 
@@ -198,13 +202,17 @@ async function extract(thread: Thread, user: string, answer: Message): Promise<v
   }
 }
 
+/** Marked Done during this run and not tried since: worth looking at for memories (localMemoryPass.ts, before anything slower). */
+export const doneSinceStart = (thread: Thread): boolean =>
+  thread.doneAt !== undefined && thread.doneAt >= startedAt && attempted.get(thread.id)?.doneAt !== thread.doneAt;
+
 /**
  * Only a whole task marked Done during this run, even if it finished before its first sync. The board reports Done
  * once the user or manager has marked it and the task has no pending replies or asks. Repeated uploads are harmless.
  */
 export async function rememberCompletedTask(thread: Thread, status: TaskStatus, user: string): Promise<void> {
   if (status !== "done" || thread.doneAt === undefined || thread.doneAt < startedAt) return;
-  if (process.argv.includes("--mock-ai") || !sharedRoot(thread, user) || !settled(thread)) return;
+  if (process.argv.includes("--mock-ai") || !sessionRoot(thread, user) || !settled(thread)) return;
   const answer = outcome(thread);
   const previous = attempted.get(thread.id);
   if (!answer || previous?.doneAt === thread.doneAt || previous?.answerId === answer.id) return;

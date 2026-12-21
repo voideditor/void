@@ -246,7 +246,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   assert.deepEqual(await preferences(host), ["ask", "immediate"], "both settings persist after restart");
   await host.evaluate(() => window.api.setTeammateMessages("ask"));
   const call = await caller(cloud, viewer, sender);
-  assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
+  assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   const destination = { id: agent, title: "Review totals" };
   const before = db.chat_inbox.length;
   const canceled = await call("Do not send this.", "Cancel");
@@ -326,7 +326,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   await viewer.getByRole("option", { name: "Ask", exact: true }).click();
   await until(async () => await access.textContent() === "Ask", "Full access off");
   await viewer.evaluate(() => window.api.setTeammateMessages("immediate", "outgoing"));
-  assert.deepEqual(await preferences(viewer), ["immediate", "immediate"]);
+  assert.deepEqual(await preferences(viewer), ["immediate", "ask"]);
   assert.deepEqual(await preferences(host), ["ask", "ask"]);
   const question = "Check the credit on partial refunds.";
   assert.deepEqual((await call(question)).output, { ...destination, by: "Sam Rivera", status: "requested" });
@@ -358,7 +358,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
     delete cloud.refusing["GET profiles.outgoing_agent_messages"];
   }
   await viewer.evaluate(() => window.api.setTeammateMessages("ask", "outgoing"));
-  assert.deepEqual(await preferences(viewer), ["ask", "immediate"]);
+  assert.deepEqual(await preferences(viewer), ["ask", "ask"]);
   assert.equal((await call("Ask again.", "Cancel")).output.status, "declined");
   assert.equal(db.chat_inbox.length, before + 4);
   console.log("ok   outgoing Ask and Allow are independent of incoming review and failed reads ask before sending");
@@ -676,7 +676,7 @@ async function exercise(cloud) {
   const cloud = await fakeCloud(seed, { realtime: true });
   try {
     const profile = cloud.db.profiles.find((p) => p.id === sender);
-    assert.equal(profile.teammate_messages, "immediate", "New teammates start on Allow for incoming messages");
+    assert.equal(profile.teammate_messages, "ask", "New teammates start on Ask for incoming messages");
     assert.equal(profile.outgoing_agent_messages, "ask", "New teammates start on Ask for outgoing AI messages");
     await exercise(cloud);
   } catch (error) {

@@ -280,7 +280,7 @@ function standIn(dir: string, setUpBefore: boolean): Backend {
     analytics: (enabled) => edit((f) => ({ ...f, profile: { ...f.profile, analytics_enabled: enabled } })),
     teammateMessages: async (column, value) => {
       if (value) await edit((f) => ({ ...f, profile: { ...f.profile, [column]: value } }));
-      return (await fake.read()).profile[column] ?? (column === "outgoing_agent_messages" ? "ask" : "immediate");
+      return (await fake.read()).profile[column] ?? "ask";
     },
     linkGitHub: async () => (await fake.read()).github ?? null,
     deviceSeen: () => edit((f) => ({ ...f, devices: [...f.devices.filter((d) => d.install !== installId()), device()] })),

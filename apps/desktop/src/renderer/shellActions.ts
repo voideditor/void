@@ -7,7 +7,7 @@ import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
-import { archivedActions, projectDeleteActions } from "./archivedActions";
+import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
@@ -151,7 +151,7 @@ function projectActions(s: Shell) {
     // Add provider (the model menu's, the input box's): Settings › Providers, its Add a provider lit (with none connected, its
     // list's search).
     openApiKeys: () => s.settingsAt({ to: "add-provider" }),
-    openShare: () => s.setInviting(true),
+    ...inviteActions(s),
     openChatRequests: () => void openChatRequest(s).catch(report),
     reviewRequest: (id: string) => void openChatRequest(s, id).catch(report),
     /** Invite people…'s New team: Settings › Team, its New team lit. */

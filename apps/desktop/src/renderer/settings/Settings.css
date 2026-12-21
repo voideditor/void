@@ -789,6 +789,18 @@
   margin-right: -8px;
 }
 
+/* What only others change, seen where their button is (a locked invite link's lock, to its members; Invite people… too): the
+   button's size and color, no button. */
+.setting-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  color: var(--muted);
+}
+
 /*
  * Add a member, Add a provider, New skill, New team: under their lists, at their left, not a box as what's at a row's right is
  * (the user's rule, Dec 20: "add a XYZ which goes under a list of things, but this should look different from RHS"): its +

@@ -178,11 +178,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!title && title.bottom <= r.top && Math.abs(title.left - r.left) <= 0.5 && Math.abs(title.width - r.width) <= 0.5 && !!foot && foot.top >= r.bottom;
-      // Its note's own words.
-      const noteWords = document.querySelector(".bot-page .bot-instructions-note")?.textContent.trim() ?? "";
-      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!document.querySelector(".bot-page .bot-instructions-note svg"), fills };
+      // When it runs: its picker's words (the user's call, Dec 20: a dropdown, before each pull request by default).
+      const timing = document.querySelector('.bot-page .bot-instructions-foot button[aria-label="When it runs"]');
+      const noteWords = timing?.querySelector(".pill-label")?.textContent.trim() ?? "";
+      return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!timing?.querySelector("svg"), fills };
     });
-  const NOTE = "Runs when sessions finish";
+  const NOTE = "Runs before each pull request";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -256,18 +257,39 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     const title = document.querySelector(".bot-page .bot-instructions-title").getBoundingClientRect();
     const foot = document.querySelector(".bot-page .bot-instructions-foot");
     const line = foot.getBoundingClientRect();
-    const robot = foot.querySelector(".bot-instructions-note svg").getBoundingClientRect();
+    const robot = foot.querySelector('button[aria-label="When it runs"] svg').getBoundingClientRect();
     const box = document.querySelector(".bot-page .bot-instructions-box").getBoundingClientRect();
-    const parts = [...foot.querySelectorAll(":scope > .bot-instructions-note, :scope button")].map((el) => (el.matches(".bot-instructions-note") ? "note" : el.getAttribute("aria-label") ?? el.textContent.trim()));
+    const parts = [...foot.querySelectorAll(":scope button")].map((el) => el.getAttribute("aria-label") ?? el.textContent.trim());
     // Its three parts' words on one level, each a pixel up as words beside icons are.
-    const bottoms = [".bot-instructions-note > .label", 'button[aria-label="Model"] .pill-label', ".bot-onboard > .button > .label"].map((q) => foot.querySelector(q)?.getBoundingClientRect().bottom ?? NaN);
+    const bottoms = ['button[aria-label="When it runs"] .pill-label', 'button[aria-label="Model"] .pill-label', ".bot-onboard > .button > .label"].map((q) => foot.querySelector(q)?.getBoundingClientRect().bottom ?? NaN);
     const level = Math.max(...bottoms) - Math.min(...bottoms) <= 0.5;
     return { wordsUnder: Math.round(box.top - title.bottom), robotAtName: Math.round(robot.left - title.left), parts, level, underWords: Math.round(line.top - box.bottom), overBottom: Math.round(tab.bottom - line.bottom) };
   });
   check(
-    same(footLine, { wordsUnder: 12, robotAtName: 0, parts: ["note", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
+    same(footLine, { wordsUnder: 12, robotAtName: 0, parts: ["When it runs", "Model", "Onboard me"], level: true, underWords: 12, overBottom: 16 }),
     "its words 12 under its name; at the tab's very bottom, 12 under its words, one line: its robot (where its name starts) and when it runs, its model's picker, Onboard me, their words on one level",
     footLine,
+  );
+
+  // ---- when it runs, a dropdown (the user's call, Dec 20): before each pull request (the default) or when sessions finish,
+  // saved on the bot as its other settings are; back to the default, nothing kept
+  const timingPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="When it runs"]');
+  const timingOf = () => reviewers().find((r) => r.name === "Tests")?.timing ?? null;
+  await timingPill.click();
+  const timingMenu = page.locator(".menu.pill-menu");
+  await timingMenu.waitFor();
+  const offered = await timingMenu.locator(".menu-item .label").allTextContents();
+  const pickedTiming = await timingMenu.locator('.menu-item[data-checked="true"], .menu-item[aria-checked="true"]').locator(".label").allTextContents();
+  await timingMenu.locator(".menu-item", { hasText: "Runs when sessions finish" }).click();
+  const timingSaved = await until(() => timingOf() === "finish", 5000);
+  const shownAfter = (await timingPill.locator(".pill-label").textContent())?.trim();
+  await timingPill.click();
+  await page.locator(".menu.pill-menu .menu-item", { hasText: "Runs before each pull request" }).click();
+  const timingBack = await until(() => timingOf() === null, 5000);
+  check(
+    same(offered, ["Runs before each pull request", "Runs when sessions finish"]) && same(pickedTiming, ["Runs before each pull request"]) && timingSaved && shownAfter === "Runs when sessions finish" && timingBack,
+    "when it runs: a dropdown, before each pull request picked to start with; when sessions finish picked, saved and shown; back to the default, nothing kept",
+    { offered, pickedTiming, timingSaved, shownAfter, timingBack },
   );
 
   // ---- its model in the line at its Instructions' foot, under its words as a box's is under what's typed in it (the model
@@ -330,7 +352,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Enter");
   await page.keyboard.type("Lint it too");
   const saved = await until(() => reviewers().find((r) => r.id === "b-tests")?.instructions === `${TESTS}\nLint it too`, 5000);
-  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"], .bot-onboard > button)').count() };
+  const afterEdit = { text: await box.inputValue(), focused: await box.evaluate((el) => el === document.activeElement), buttons: await page.locator('.bot-page .bot-instructions button:not([aria-label="Model"], [aria-label="When it runs"], .bot-onboard > button)').count() };
   check(
     !!saved && same(afterEdit, { text: `${TESTS}\nLint it too`, focused: true, buttons: 0 }),
     "typed in at once, nothing to click: saved as it's typed (after a rest), as typed, the box keeping the focus; no Save button",

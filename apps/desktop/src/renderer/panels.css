@@ -853,14 +853,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   white-space: nowrap;
 }
 
-.bot-instructions-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--control-md);
-  padding: 0 8px;
-}
-
 .bot-instructions-box {
   flex: 1;
   min-height: 0;

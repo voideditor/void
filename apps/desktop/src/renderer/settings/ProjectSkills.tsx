@@ -95,7 +95,8 @@ function SkillList({ scope }: { scope: MemoryScope }) {
     save(null, { name, description: "", content: "" });
   };
   const askDelete = async (skill: ProjectSkill) => {
-    const ok = await confirm({ title: `Delete “${skill.name}”?`, description: "No agent of the project gets it then, your teammates’ too.", action: "Delete skill", danger: true });
+    const description = scope.teamId === null ? "No agent of the project gets it then." : "No agent of the project gets it then, your teammates’ too.";
+    const ok = await confirm({ title: `Delete “${skill.name}”?`, description, action: "Delete skill", danger: true });
     if (ok) remove.mutate(skill.id);
   };
   const list = skills.data ?? [];
@@ -130,11 +131,12 @@ function SkillList({ scope }: { scope: MemoryScope }) {
  * Project settings › Skills (docs/design.md, Skills): how to do something in the project, which every agent of it gets
  * (the user's call, Dec 19: "skills canonically are a list of files that every agent gets by default that instruct it on
  * how to do things like ui review"), kept on the team's server as its memories are ("we need skills to be cloud based like
- * memories"), every member's to read and change. A project not on the team's list has none.
+ * memories"), every member's to read and change; a project on no team's list, its own, kept on this computer (Dec 20:
+ * "everything (memories, skills, chats) should be local until the user joins/creates a team"). No project has none.
  */
 export function ProjectSkills({ scope }: { scope: MemoryScope | null }) {
-  // None, greyed, as Environment variables' with none: skills are the team's, kept only for projects on its list with a GitHub
-  // repository, so this one can't have any (the user's call, Dec 20: the line saying so was "a bit wordy").
+  // None, greyed, as Environment variables' with none: No project, or a team's project out of reach (the user's call, Dec 20:
+  // the line saying so was "a bit wordy").
   if (!scope) {
     return (
       <div className="settings-card">

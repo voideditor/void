@@ -2,7 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useCallback, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, Thread, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, ReviewerTiming, Suggestion, TeamProjectLink, Thread, WorktreeStatus } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
@@ -359,6 +359,20 @@ export const setReviewerSettings = (id: string, settings: { model: string; effor
         if (r.id !== id) return r;
         const { model: _model, effort: _effort, fast: _fast, ...rest } = r;
         return { ...rest, model: settings.model, ...(settings.effort && { effort: settings.effort }), ...(settings.fast && { fast: true as const }) };
+      }),
+    }),
+  );
+
+/** When a review bot's to run, picked on its page: saved, shown as it's picked (none kept for the default, before each pull request). */
+export const setReviewerTiming = (id: string, timing: ReviewerTiming) =>
+  save(
+    () => api.setRepoReviewerTiming(id, timing),
+    (s) => ({
+      ...s,
+      repoReviewers: s.repoReviewers.map((r) => {
+        if (r.id !== id) return r;
+        const { timing: _, ...rest } = r;
+        return timing === "finish" ? { ...rest, timing } : rest;
       }),
     }),
   );

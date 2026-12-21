@@ -107,7 +107,7 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   });
   client.channel = () => (channel = socket());
   client.removeChannel = async (old) => { old.removed = true; };
-  session = { client, device: thread.deviceId, current: "one", me: { id: "me", name: "Lee" }, teams: [{ id: "one" }, { id: "two" }] };
+  session = { client, device: thread.deviceId, current: "one", me: { id: "me", name: "Lee" }, teams: [{ id: "one" }, { id: "two" }], shared: ["one", "two"] };
   thread.messages = [{
     id: "message", role: "assistant", createdAt: Date.now(), text: "", parts: [
       { type: "tool-update_memory", input: { name: "declined draft" }, state: "output-error", errorText: "rejected" },

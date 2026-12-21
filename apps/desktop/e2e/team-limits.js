@@ -477,6 +477,8 @@ async function billingSettings(app, page, { db, billing }) {
   db.orgs.push({ id: guest.id, name: guest.name, created_by: LEE });
   db.org_members.push({ org_id: guest.id, user_id: ME, role: guest.role }, { org_id: guest.id, user_id: LEE, role: "owner" });
   await app.evaluate(({ app }) => void app.emit("browser-window-focus"));
+  // Joined elsewhere: asked first (main/sharing.ts), then shared with and shown.
+  await page.getByRole("alertdialog", { name: `Share your work with ${guest.name}?` }).getByRole("button", { name: "Share", exact: true }).click();
   await rows(guest.id).getByText("Lee Park").waitFor();
   assert.equal(await button(rows(guest.id), "Manage billing").count(), 0);
   await assert.rejects(page.evaluate((id) => window.api.openTeamBilling(id, "handoff"), guest.id), /Only a team owner/);

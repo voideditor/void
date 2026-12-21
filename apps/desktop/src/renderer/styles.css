@@ -1551,6 +1551,31 @@ svg.interrupted-icon {
   content-visibility: hidden;
 }
 
+/*
+ * A message ⌘K went to (docs/design.md, Search chats): a film of --flash over it that fades, as over a moved row (moved.ts
+ * flash): a reply's words, a user's bubble (its corners); in a layer of its own, never over what's round it, and never in the
+ * way of a click.
+ */
+.messages-inner > .reply,
+.messages-inner .message-row > .message {
+  position: relative;
+  isolation: isolate;
+}
+
+.messages-inner > .reply::before,
+.messages-inner .message-row > .message::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+}
+
+.messages-inner .message-row > .message::before {
+  border-radius: inherit;
+}
+
 /* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
 .message-title {
   display: block;

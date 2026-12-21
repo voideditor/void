@@ -319,6 +319,8 @@ function useShellState(state: AppState) {
   const [settingsSection, setSettingsSection] = useState<SettingsSection | SettingsLink>("account");
   // Invite people…'s dialog, open.
   const [inviting, setInviting] = useState(false);
+  // ⌘K's search of the chats, open (ChatSearch).
+  const [searching, setSearching] = useState(false);
   const [requestToShow, setRequestToShow] = useState<{ id: string }>();
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
@@ -364,7 +366,7 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
-  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, projectSettingsFor, setProjectSettingsFor };
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }

@@ -312,7 +312,7 @@ export type CodeKind = "signup" | "recovery";
 export type Editor = { id: string; name: string };
 
 /** What a keyboard shortcut asks the app to do. */
-export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous";
+export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "toggle-side" | "close-pane" | "close-tab" | "new-task" | "new-agent" | "find" | "find-next" | "find-previous" | "search-chats";
 
 export interface Thread {
   id: string;

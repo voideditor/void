@@ -460,5 +460,5 @@ const MessageItem = memo(function MessageItem({ message: m, previous, spec = fal
   show(edits && <TurnEditsBlock key="edits" id={m.id} edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
-  return shown.length > 0 ? <div className="reply">{later ? null : shown}</div> : null;
+  return shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : shown}</div> : null;
 });

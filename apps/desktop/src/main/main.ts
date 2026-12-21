@@ -47,6 +47,7 @@ import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { turnEditHandlers } from "./turnEdits";
+import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
 import { confirmUpdateOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
@@ -172,6 +173,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...threadHandlers,
     ...editHandlers,
     ...turnEditHandlers,
+    ...searchHandlers,
     ...gitHubHandlers,
     ...commitCreditHandlers,
     ...reviewHandlers,

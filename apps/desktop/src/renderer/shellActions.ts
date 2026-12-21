@@ -341,6 +341,8 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
     find: (inBrowser) => findCommand("find", inBrowser),
     "find-next": (inBrowser) => findCommand("find-next", inBrowser),
     "find-previous": (inBrowser) => findCommand("find-previous", inBrowser),
+    // ⌘K: the chats' search, or shut again.
+    "search-chats": () => s.setSearching((open) => !open),
     // The column beside the chat, when it has the focus (a browser tab's page has it outside this page).
     "close-pane": (inBrowser) => {
       const pane = inBrowser ? "side" : document.activeElement?.closest<HTMLElement>("[data-pane]")?.dataset.pane;

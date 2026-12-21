@@ -1,10 +1,20 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
 import { useShown } from "./kept";
-import { scrolledQuietly, scrollQuietly } from "./scroll";
+import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
 /** A chat drawn again after leaving the cache starts where it was read, unless it was following the bottom. */
 export const InitialChatTop = createContext<number | undefined>(undefined);
+
+/**
+ * The chat's scrolling box's way to stop keeping it at its bottom (the library's), for a message gone to in it (scroll.ts
+ * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown.
+ */
+function useStops(scrollRef: { current: HTMLElement | null }, stop: () => void, hidden: boolean) {
+  useEffect(() => {
+    if (scrollRef.current) stopsWith(scrollRef.current, stop);
+  }, [scrollRef, stop, hidden]);
+}
 
 /**
  * A chat's scrolling: at its bottom as it grows, unless the user scrolls up; there before it's first drawn, once `ready`. The
@@ -21,6 +31,7 @@ export function useChatScroll(ready: boolean, modeHidden = false, fromTop = fals
   // Only the mode on screen when the tab reopens should use its saved position.
   const initialTop = useRef(modeHidden ? undefined : (savedTop ?? (fromTop ? 0 : undefined)));
   const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = useStickToBottom({ initial: "instant", resize: "instant" });
+  useStops(scrollRef, stopScroll, hidden);
   const opened = useRef(false);
   /** The user opened or closed something in the chat, this frame or the last. */
   const toggled = useRef(false);

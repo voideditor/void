@@ -2,6 +2,7 @@ import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
@@ -128,6 +129,11 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
+  /**
+   * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
+   * the AI said, each by its message that has them.
+   */
+  searchChats: (query: string, chats: string[]) => Promise<ChatHit[]>;
   /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean; priority?: Priority }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */

@@ -22,6 +22,9 @@ import { answer, changeSettings, renameProject, renameThread, setProjectFolder, 
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
+import { ChatSearch } from "./ChatSearch";
+import { revealMessage } from "./moved";
+import { openProject } from "./openProjects";
 // After RemoteTask, as the stylesheets go: the chat's before Settings'.
 import { InviteDialog } from "./InviteDialog";
 import { ProjectSettingsPage, SettingsModal } from "./SettingsModal";
@@ -418,6 +421,21 @@ function Dialogs({ shell, actions }: PageProps) {
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
+      {shell.searching && (
+        <ChatSearch
+          state={state}
+          onClose={() => shell.setSearching(false)}
+          // Its chat, opened as its board's row opens it (its project opened out in the sidebar, Back to the board), at the
+          // message found: shut first, so the chat's what has the focus.
+          onOpen={(hit) => {
+            shell.setSearching(false);
+            const projectId = state.threads.find((t) => t.id === hit.threadId)?.projectId;
+            if (projectId) openProject(projectId);
+            actions.openChat(hit.threadId);
+            revealMessage(hit.messageId);
+          }}
+        />
+      )}
       {project && (
         <ProjectSettingsPage
           key={project.id}

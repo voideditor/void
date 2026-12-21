@@ -217,6 +217,13 @@ async function sweep(part, names, only = []) {
     await watched("⌘J again: it closes", () => shortcut("J", "meta"), { skip: SHELL });
     await side(true);
     await watched("⌘\\: the column beside the chat closes", () => shortcut("\\", "meta"));
+    // The chats' search: what's typed, then what it finds under it once its search is back (busy till then: a stop).
+    await watched("⌘K: the chats' search opens", () => shortcut("K", "meta"));
+    await watched("typed in: what it finds, under it", () => page.fill(".chat-search .command-input", "the checkout"), { busy: "[aria-busy=true]", quiet: 30 });
+    await watched("typed in again: what it finds now, in its place", () => page.fill(".chat-search .command-input", "the cart"), { busy: "[aria-busy=true]", quiet: 30 });
+    await watched("Escape: it shuts", () => page.keyboard.press("Escape"));
+    await watched("⌘K: it opens again, nothing typed", () => shortcut("K", "meta"));
+    await watched("⌘K again: it shuts", () => shortcut("K", "meta"));
     await watched("⌃Tab: the next chat, the task's agent's", () => shortcut("Tab", "control"));
     await watched("⌃⇧Tab: the chat before, the task's own", () => shortcut("Tab", "control", "shift"));
     // The chat's find (docs/design.md, Find): its bar at its top right, what's typed found, on and back, closed.

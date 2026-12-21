@@ -28,6 +28,8 @@ const SHORTCUTS = new Map<string, AppCommand>(
     "mod+KeyF": "find",
     "mod+KeyG": "find-next",
     "mod+shift+KeyG": "find-previous",
+    // Search the chats, as Claude's and Codex's ⌘K do.
+    "mod+KeyK": "search-chats",
   } satisfies Record<string, AppCommand>).map(([keys, command]) => [keys.replace("mod", mod), command]),
 );
 

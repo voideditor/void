@@ -965,6 +965,27 @@ One that asks for something has it between (`.alert-body`): a command to read (C
 and 12 apart. A second action (`also`) appears as a plain button before the primary action. The rewind prompt’s
 footer has two buttons, “Chat only” and “Chat and files”. The × takes initial focus and clicking outside cancels.
 
+### Search chats — `ChatSearch`, `.chat-search`
+
+⌘K, anywhere (⌘K again, Escape or a click outside shuts it): a dialog over everything, as an alert is (Settings included), on
+`--bg`, outlined, `--radius-lg`, `--shadow-lg`, 560 wide (less in a narrow window, 24 from its sides), 4 in; its top 72 from
+the window's, never centered. Its search is a list's (Field: "Search", no ×); under it, one height whatever's in it (a
+searched list's most, min(360, 50vh)), so the dialog never grows or shrinks as it's typed: "Search all Tasks" in its middle
+(`--muted`) till 2 letters are typed and rest (150ms), then a searched menu's list (Menu) of each chat with every word typed
+(any case) in what the user typed or what the AI said, never a reply's tool calls, nor the app's own words, an agent's report
+or a command's output; "No results found" in its middle for none. Only the chats on the boards of the team shown (a task's,
+its agents', its side chats'), never an archived one, another team's, or one whose project isn't on a board. There's no
+index: their files are read as it's asked (main/chatSearch.ts), as Claude Code's and Codex's are. A row per chat, two lines:
+its name, its project after it (`.list-detail`) and when its message was sent at its right end (`.list-time`); under them, on
+a line of their own, its message's words round what was found (`--text-sm`, `--muted`), each word searched for in them in
+`--text` and bold. Those with what was typed whole come first, then the newest; 50 at most. What was found stays, lit as it
+was, till the next search has its own (nothing empties as it's typed). Picked (clicked, or ↩ on the row come to by the keys),
+it shuts and its chat opens as its board's row opens it (its project opened out in the sidebar, Back to its board) at that
+message: once it's drawn, the chat no longer kept at its bottom, it's in the chat's middle at once (no smooth scroll; as near
+as the chat scrolls; taller than half the chat, its top 24 under the chat's), kept there as what's round it is drawn (till
+the user scrolls), and a film of `--flash` over it fades, as over a moved row (Moved rows): over a user's bubble, a reply's
+words.
+
 ### Connect GitHub — `ConnectGitHub`
 
 Void offers to connect GitHub when creating a GitHub repository, in Settings › Account, in the PR pane,

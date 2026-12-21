@@ -118,9 +118,13 @@ async function fixture() {
     within("switching between your other computer's chats in the sidebar, last reply shown", switches);
     // Intentional cold misses. The old page stays usable, and picking a different session cancels the first navigation.
     await sidebar(older.title).click();
-    // Its spinner where its status is, at the row's end (the user's call, Dec 17): under the ⋯ while the row's pointed at, as
-    // the ⋯ never goes (the user's call, Dec 19), so it's there, not necessarily seen.
-    await sidebarRow(older.title).locator('.row-end [aria-label="Opening session"]').waitFor({ state: "attached", timeout: 4000 });
+    const opening = sidebarRow(older.title);
+    const spinner = opening.locator('.row-mark [aria-label="Opening session"]');
+    const more = opening.locator(".row-end .row-buttons button");
+    await spinner.waitFor({ state: "visible", timeout: 4000 });
+    const [status, title, menu] = await Promise.all([spinner.boundingBox(), opening.locator(".row-main > .label").boundingBox(), more.boundingBox()]);
+    check(status && title && menu && status.x + status.width < title.x && title.x + title.width <= menu.x && await more.isVisible(),
+      "the hovered row keeps the opening indicator left of the title and the menu on the right", { status, title, menu });
     check(await page.evaluate((title) => window.transcriptShown(title), own.at(-1).title), "a cold read keeps the current transcript visible");
     await sidebar(own[0].title).click();
     await page.waitForFunction((title) => window.transcriptShown(title), own[0].title);

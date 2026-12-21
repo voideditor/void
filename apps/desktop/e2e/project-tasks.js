@@ -1,5 +1,5 @@
 // A project's tasks in the sidebar (docs/design.md, The sidebar): its arrow right after its name opens it out; my sessions
-// In progress under it (a dot, or none, at the right), nothing else (the user's call, Dec 19: "sidebar should only show in
+// In progress under it (a dot, or none, before the title), nothing else (the user's call, Dec 19: "sidebar should only show in
 // progress things too"); ten at a time, See more for ten more; a task's ⋯ while it's pointed at, its board
 // row's menu cut short (View on board first: its board, its row shown there; then Mark as unread, Rename, Archive,
 // Delete…); Mark as unread on the board's menus too, after Priority (no Status there: its board row's own button); clicked,
@@ -161,24 +161,23 @@ const launch = async () => {
     "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
-  // A session's title from its row's start, its status at its right end, the ⋯ in its place while it's pointed at (Mathew's
-  // sidebar, kept over the status left of the title when main was merged in, Dec 21).
+  // A session keeps its title and status in place as the menu appears in a dedicated slot.
   const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
-      const mid = (el) => Math.round((r(el).left + r(el).width / 2) * 4) / 4;
-      const name = r(row.closest(".group").querySelector(":scope > .row .row-main > .label"));
+      const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
-      const mark = end.querySelector(".row-mark");
+      const mark = row.querySelector(".row-mark");
       const more = end.querySelector(".row-buttons");
       return {
-        title: Math.round(r(row.querySelector(".row-main > .label")).left - name.left),
-        before: row.querySelector(".row-main").children.length,
+        aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         end: Math.round(r(row).right - r(end).right),
         status: getComputedStyle(mark).visibility,
         more: getComputedStyle(more).visibility,
-        onePlace: mid(mark) === mid(more),
+        separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
+        titleWidth: title.width,
+        statusLeft: r(mark).left,
       };
     });
   const atRest = await rowLook();
@@ -186,26 +185,26 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    same(atRest, { title: 0, before: 1, end: 4, status: "visible", more: "hidden", onePlace: true }) && same(pointed, { ...atRest, status: "hidden", more: "visible" }) &&
-      !(await listRow.locator(".avatar").count()),
-    "a session's row, as Claude's and ChatGPT's chats: its title where its project's name starts, nothing before it, no avatar; its status at its right end, the ⋯ in its place while it's pointed at",
+    atRest.aligned && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
     { atRest, pointed },
   );
-  // The session shown: its row's ⋯ in its status's place, the pointer away or not (the user's call, Dec 20: "if row is
-  // selected in sidebar it should show ... not the status").
+  // The session shown: its row's ⋯ at its end, the pointer away or not (Mathew's call, Dec 20: "if row is selected in sidebar it
+  // should show ..."), its status still at its start (Andrew's, Dec 21: "I want status on the left side").
   const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-main > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {
     const got = await endLook();
-    return got.selected && got.status === "hidden" && got.more === "visible" ? got : null;
+    return got.selected && got.status === "visible" && got.more === "visible" ? got : null;
   }, 3000);
-  check(!!shownEnd, "the session shown: its row's ⋯ in its status's place, the pointer away", shownEnd ?? (await endLook()));
+  check(!!shownEnd, "the session shown: its row's ⋯ at its end, the pointer away, its status still left of its title", shownEnd ?? (await endLook()));
   // Back to its board, no session shown, as the checks after this have it.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
@@ -463,10 +462,12 @@ const launch = async () => {
 
   // ---- a task double-clicked in the sidebar: its name in place to type over, as its ⋯'s Rename (its page opened by the
   // first click); Enter renames it
+  const titleLeft = await sideRow("Task 1").locator(".label").evaluate((el) => el.getBoundingClientRect().left);
   await sideRow("Task 1").locator(".row-main").dblclick();
   const nameInput = page.locator(".project-tasks .row-input");
   await nameInput.waitFor({ timeout: 3000 });
-  const editing = await nameInput.evaluate((el) => ({ value: el.value, focused: el === document.activeElement }));
+  const editing = await nameInput.evaluate((el) => ({ value: el.value, focused: el === document.activeElement, left: el.getBoundingClientRect().left }));
+  check(editing.left === titleLeft, "renaming keeps the text aligned after the status slot", { editing, titleLeft });
   await nameInput.fill("Task one, renamed");
   await nameInput.press("Enter");
   const renamedTo = await until(() => page.evaluate(() => window.api.getState().then((s) => s.threads.some((t) => t.title === "Task one, renamed") || null)), 5000);

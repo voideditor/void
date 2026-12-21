@@ -37,20 +37,21 @@ function hold(id: string, by: Holder): void {
   holders.set(id, why);
 }
 
-/** The chats held `by` held no more, but those `keep` says: once nothing holds a chat, its messages are let go. */
+/**
+ * The chats held `by` held no more, but those `keep` says: once nothing holds a chat, its messages are let go, with nothing
+ * drawn again (nothing shows it): the page's state drops them with its next change (heldNow). Drawn again, the whole window
+ * was, each time pointing at a row or a tab let go of a chat read ahead before it (AHEAD): 70 ms of the window's CPU on every
+ * project's board.
+ */
 function release(by: Holder, keep: (id: string) => boolean): void {
-  let gone = false;
   for (const [id, why] of holders) {
     if (!why.has(by) || keep(id)) continue;
     why.delete(by);
     if (why.size === 0) {
       holders.delete(id);
-      // One never put in the state (read ahead, never shown) goes without drawing anything again.
-      if (inState(id)) gone = true;
-      else held.delete(id);
+      held.delete(id);
     }
   }
-  if (gone) showHeld();
 }
 
 /** Whether the page has a chat's messages: held, or it's being made (making.ts has them). */

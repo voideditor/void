@@ -1586,7 +1586,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   releases pending tool approvals for that chat and runs subsequent commands without a prompt.
   When **Credit Void on commits** is enabled, Void adds a co-author trailer to direct `git commit` calls in agent
   shell, terminal and preview commands before approval. The approval shows the command that will run. The trailer credits
-  `void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>` and preserves the author
+  `void-editor <noreply@voideditor.com>` (the user's call, Dec 21) and preserves the author
   and other co-authors. Void adds the same credit to the initial commit when it creates a repository.
   Commands the user types, PR descriptions and private checkpoints are unchanged. Git and GitHub enforce
   their own repository rules.
@@ -2021,7 +2021,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   successfully, one background call can create or revise up to five memories.
   Then Interrupt review bots, a switch, on at first (canceling old review bots), under its name “Should we cancel old
   review bots?”
-  **Credit Void on commits** is on by default. Turn it off to stop adding `void-swarm[bot]` as a
+  **Credit Void on commits** is on by default. Turn it off to stop adding `void-editor` as a
   co-author on agent commits and the first commit in new projects.
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background

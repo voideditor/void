@@ -8,8 +8,8 @@ export const commitCreditHandlers = {
   setCommitCredit: async (on) => (await settings.change(() => ({ on }))).on !== false,
 } satisfies Partial<Handlers>;
 
-// GitHub App account ID, separate from the app ID and the user's Git identity.
-const BOT = "void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
+// Void's own name and address, separate from the user's Git identity (and from the void-swarm GitHub App). Lowercase: commitIn matches it so.
+const BOT = "void-editor <noreply@voideditor.com>";
 export const CO_AUTHOR = "Co-Authored-By: " + BOT;
 
 // Respect other authors, including when amending a commit or reading its message from a file.

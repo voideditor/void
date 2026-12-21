@@ -143,7 +143,7 @@ async function check(page) {
   const credit = creditRow.getByRole("switch", { name: "Credit Void on commits", exact: true });
   assert.ok(await credit.isChecked());
   const creditTip = creditRow.locator(".setting-about");
-  assert.match(await creditTip.innerText(), /void-swarm\[bot\].*co-author.*agent commits.*new projects/);
+  assert.match(await creditTip.innerText(), /void-editor.*co-author.*agent commits.*new projects/);
   await screenshots("global-memory-settings");
   await clickAndCheckFrames(credit);
   assert.equal(await credit.isChecked(), false);

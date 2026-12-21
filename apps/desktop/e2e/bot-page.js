@@ -440,8 +440,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const stillPicked = await page.locator(".bot-page .running-row.selected").evaluateAll((all) => all.map((c) => c.dataset.running));
   check(kept && same(stillPicked, ["run:run-totals"]), "it stays as the tabs change: Instructions beside it, and back on Runs its card still picked out", { kept, stillPicked });
 
-  // ---- its Session crumb: the task's page, its column on its Background tasks tab, on its list, not on the run (the user's
-  // call, Dec 18: "it should have Background tasks tab open not to the bot though"); Back, the bot's page, the Transcript as it was
+  // ---- its Session crumb: the task's page, its column on its Background tab, on its list, not on the run (the user's
+  // call, Dec 18: "it should have Background tab open not to the bot though"); Back, the bot's page, the Transcript as it was
   await page.locator(".bot-page .bot-transcript .go-to:not(.go-to-commit)").click();
   const listRow = page.locator('[data-pane="side"] .running-row[data-running="run:run-totals"]');
   await listRow.waitFor({ timeout: 5000 });
@@ -454,8 +454,8 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     listed: document.querySelectorAll('[data-pane="side"] .running-row[data-running="run:run-totals"]').length,
   }));
   check(
-    same(went, { page: "Fix the totals", tab: "Background tasks", run: false, listed: 1 }) && !!flashed,
-    "its Session crumb: the task's page, its column on its Background tasks tab, on its list (the review's row there, scrolled to and flashing), not on the run",
+    same(went, { page: "Fix the totals", tab: "Background", run: false, listed: 1 }) && !!flashed,
+    "its Session crumb: the task's page, its column on its Background tab, on its list (the review's row there, scrolled to and flashing), not on the run",
     { went, flashed },
   );
   // The review's row there clicked: its run's page, its review chat (Bot: its bot).

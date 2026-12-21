@@ -516,7 +516,7 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Its Session crumb: its task's page, its column's Background tasks tab on its list (not on the run). Then that column as
+    // Its Session crumb: its task's page, its column's Background tab on its list (not on the run). Then that column as
     // the task first opens it (Changes alone), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to-session").click();
     await page.locator(".side-body .running-row").first().waitFor();

@@ -610,6 +610,11 @@
   gap: 0;
 }
 
+/* Its filter by type (a segmented control: All, Agents, Commands, Bots), atop its groups, its left where their carets' are, 8 over the first. */
+.running-filter {
+  margin: 0 0 8px var(--inset-row);
+}
+
 /* The arrow over it, as over a board's row (the user's call, Dec 17); its Stop, a button in it, the hand, as a board row's buttons have it. */
 .list-item.running-row {
   height: 36px;

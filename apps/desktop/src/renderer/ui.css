@@ -738,7 +738,7 @@
 }
 
 /*
- * A review's bot atop its page in a task's Background tasks tab: its robot and name one crumb (clicked, its page), the robot
+ * A review's bot atop its page in a task's Background tab: its robot and name one crumb (clicked, its page), the robot
  * where it was (not a pixel up: its words are) and 6 before its name, as Bot icon has it; the name cut short, the body's.
  */
 .bar.sub-bar > .crumb.bot-crumb {

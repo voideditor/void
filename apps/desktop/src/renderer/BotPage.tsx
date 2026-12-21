@@ -259,10 +259,10 @@ function Runs({ runs, bots, picked, onPick }: { runs: BotRun[]; bots: RepoReview
 
 /**
  * A run's Transcript, in the column at the page's right as a task's side column is (its tab, its ×, the split's handle). Atop
- * it, as atop a run's page in a task's Background tasks tab, its breadcrumbs (the user's call, Dec 18: "instead of having go to
+ * it, as atop a run's page in a task's Background tab, its breadcrumbs (the user's call, Dec 18: "instead of having go to
  * session, go to commit, it shows up as breadcrumbs"): Session: its task (`task`, its title; none for a task that's gone), its
- * page with its column's Background tasks tab open on its list, not on this run (the user's call, Dec 18: "it should have
- * Background tasks tab open not to the bot though"); › Commit: its short id, its page with its column's Changes on that
+ * page with its column's Background tab open on its list, not on this run (the user's call, Dec 18: "it should have
+ * Background tab open not to the bot though"); › Commit: its short id, its page with its column's Changes on that
  * commit; each with `ArrowUpRight` after it, a link's (the user's call, Dec 18: "write a link icon to their right").
  * Then what that tab shows of it (A run).
  */

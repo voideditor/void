@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { ChevronRight, Layers, Square } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
+import { RadioGroup } from "radix-ui";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
@@ -32,6 +33,8 @@ type OpenFile = (file: string, line: number | null) => void;
 interface Entry {
   key: string;
   pick: Pick;
+  /** Its type, which the Background tab's filter picks by: a background agent, a background command, or a bot's review. */
+  type: Exclude<Type, "all">;
   listed: boolean;
   going: boolean;
   since: number;
@@ -65,6 +68,7 @@ function workEntry(chat: string, w: WorkItem): Entry {
   return {
     key: `work:${w.id}`,
     pick: { kind: "work", chat, id: w.id },
+    type: command ? "command" : "agent",
     listed: w.background,
     going,
     since: w.startedAt,
@@ -85,6 +89,7 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
   return {
     key: `run:${run.id}`,
     pick: { kind: "run", id: run.id },
+    type: "bot",
     listed: true,
     going,
     since: run.at,
@@ -225,18 +230,42 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
   return [...groups.values()];
 }
 
-type ListProps = { entries: Entry[]; by: GroupBy; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
+/** Which types the Background tab shows (its filter, atop its list): all of them, or one. */
+type Type = "all" | "agent" | "command" | "bot";
+const TYPES: { id: Type; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "agent", label: "Agents" },
+  { id: "command", label: "Commands" },
+  { id: "bot", label: "Bots" },
+];
+const isType = (id: string): id is Type => TYPES.some((t) => t.id === id);
+
+/** The Background tab's filter, by type (a segmented control, atop its groups): All, or Agents, Commands or Bots alone. */
+function TypeFilter({ type, onType }: { type: Type; onType: (type: Type) => void }) {
+  return (
+    <RadioGroup.Root className="segmented running-filter" orientation="horizontal" aria-label="Filter by type" value={type} onValueChange={(next) => isType(next) && onType(next)}>
+      {TYPES.map((t) => (
+        <RadioGroup.Item key={t.id} className="tab" value={t.id}>
+          {t.label}
+        </RadioGroup.Item>
+      ))}
+    </RadioGroup.Root>
+  );
+}
+
+type ListProps = { entries: Entry[]; by: GroupBy; filter?: { type: Type; onType: (type: Type) => void }; folds: Folds; picked?: string | undefined; onFold: (folds: Folds) => void; onPick: (pick: Pick) => void; empty?: string };
 
 /**
  * Its groups, each folding, a row each, opening its page: the Background tab's by time (Running, then Past, there with
  * none in them too); a bot's Runs (BotPage) by task, the one in its Transcript `picked`, none yet `empty`.
  */
-export function RunningList({ entries, by, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
-  const listed = entries.filter((e) => e.listed);
+export function RunningList({ entries, by, filter, folds, picked, onFold, onPick, empty = "No runs yet" }: ListProps) {
+  const listed = entries.filter((e) => e.listed && (!filter || filter.type === "all" || e.type === filter.type));
   if (by === "own" && listed.length === 0) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="messages running-page">
       <div className="messages-inner">
+        {filter && <TypeFilter type={filter.type} onType={filter.onType} />}
         {groupsOf(listed, by, folds).map((group) => (
           <Part key={group.id} group={group} picked={picked} onFold={(open) => onFold({ ...folds, [group.id]: open })} onPick={onPick} />
         ))}
@@ -246,7 +275,7 @@ export function RunningList({ entries, by, folds, picked, onFold, onPick, empty 
 }
 
 /**
- * One's page, as a task's is from its board: Background tasks (its tab's icon, `Layers`, and its name: one button, which goes back
+ * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
  * to the list) › what it is, then what it did (A run). A review's, its bot's robot and name a crumb too: clicked, the bot's page
  * (`onOpenBot`; the user's call, Dec 18: "you should also be able to click on the bot ... bring you to the bot page").
  */
@@ -257,7 +286,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
       <div className="bar sub-bar">
         <button type="button" className="crumb" onClick={onBack}>
           <Layers size={14} className="crumb-icon" aria-hidden />
-          Background tasks
+          Background
         </button>
         <ChevronRight size={14} className="crumb-sep" aria-hidden />
         {botId && onOpenBot ? (
@@ -286,13 +315,14 @@ export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenBot, onOpenFi
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({});
+  const [type, setType] = useState<Type>("all");
   const page = pick && `${pick.kind}:${pick.id}`;
   return (
     <Kept
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="time" entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="time" filter={{ type, onType: setType }} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
       }
     />
   );

@@ -433,7 +433,7 @@ export function useShellActions(s: Shell) {
     },
     newChat: (key: string) => newSideChat(s, key),
     /**
-     * A bot's page, from a review of its in the Background tasks tab (its crumb there), on its Runs (the user's call, Dec 18:
+     * A bot's page, from a review of its in the Background tab (its crumb there), on its Runs (the user's call, Dec 18:
      * "it should link u to Runs not instructions tab"): ⌘← back to where it was.
      */
     openBot: (botId: string) => {

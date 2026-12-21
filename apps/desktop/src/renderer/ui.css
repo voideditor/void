@@ -234,7 +234,7 @@
   color: var(--text);
 }
 
-/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text. */
+/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text; blue opening. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -242,6 +242,10 @@
   height: 100%;
   color: var(--text);
   pointer-events: none;
+}
+
+.dictation-meter[data-opening] {
+  color: var(--dictation-opening);
 }
 
 ::highlight(dictating) {

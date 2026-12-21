@@ -29,11 +29,11 @@ export function dictationShortcut(event: KeyboardEvent) {
 
 type Phase = "starting" | "installing" | "listening" | "finishing";
 const hints: Record<Phase, string> = {
-  starting: "Starting dictation…",
+  // The meter (blue till the microphone is open) and the button's spinner say these, in the words' place.
+  starting: "",
   installing: "Downloading the speech model…",
-  // The meter says it, in the words' place.
   listening: "",
-  finishing: "Finishing dictation…",
+  finishing: "",
 };
 
 /** A replacement is always relative to the initial selection. Interim results can grow, shrink or disappear. */
@@ -76,8 +76,15 @@ function after(input: HTMLTextAreaElement | null, canvas: HTMLCanvasElement) {
   return { x: word.right - box.left + 6, y: word.top + word.height / 2 - box.top };
 }
 
-/** A small meter right after the words, as the caret would be, swaying with the voice: quick to rise, slower to settle. */
-function Meter({ input, level, listening }: { input: RefObject<HTMLTextAreaElement | null>; level: RefObject<number>; listening: boolean }) {
+type MeterMode = "opening" | "listening" | "finishing";
+// Downloading the model, the box says so in its place instead.
+const modes: Record<Phase, MeterMode | null> = { starting: "opening", installing: null, listening: "listening", finishing: "finishing" };
+
+/**
+ * A small meter right after the words, as the caret would be, swaying with the voice: quick to rise, slower to settle.
+ * Opening, blue and swaying on its own till the microphone is open.
+ */
+function Meter({ input, level, mode }: { input: RefObject<HTMLTextAreaElement | null>; level: RefObject<number>; mode: MeterMode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Kept across renders, so finishing eases it down from where it was.
   const state = useRef({ shown: 0, phase: 0 });
@@ -92,7 +99,7 @@ function Meter({ input, level, listening }: { input: RefObject<HTMLTextAreaEleme
     const draw = (now: number) => {
       const steps = Math.min(4, (now - last) / 16.7);
       last = now;
-      const target = listening ? level.current : 0;
+      const target = { opening: 0.35, listening: level.current, finishing: 0 }[mode];
       s.shown += (target - s.shown) * (1 - (1 - (target > s.shown ? 0.4 : 0.12)) ** steps);
       if (!still) s.phase += 0.1 * steps;
       const ratio = devicePixelRatio;
@@ -122,8 +129,8 @@ function Meter({ input, level, listening }: { input: RefObject<HTMLTextAreaEleme
     };
     frame = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(frame);
-  }, [input, level, listening]);
-  return <canvas ref={canvas} className="dictation-meter" aria-hidden="true" />;
+  }, [input, level, mode]);
+  return <canvas ref={canvas} className="dictation-meter" data-opening={mode === "opening" || undefined} aria-hidden="true" />;
 }
 
 interface DictationProps {
@@ -212,7 +219,6 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
     el.focus();
     const session = crypto.randomUUID();
     setPhase("starting");
-    level.current = 0;
     const { selectionStart: start, selectionEnd: end } = el;
     const write = (words: string, final: boolean) => {
       if (current.current?.id !== session) return;
@@ -267,6 +273,7 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
   // Detach before submitting so a late correction can't land in the next draft.
   const stopForSend = () => current.current?.stop("send");
   const button = canDictate && <Dictation phase={phase} busy={draft.busy} toggle={toggle} />;
-  const meter = (phase === "listening" || phase === "finishing") && <Meter input={input} level={level} listening={phase === "listening"} />;
+  const mode = phase && modes[phase];
+  const meter = mode && <Meter input={input} level={level} mode={mode} />;
   return { button, meter, keyDown, focus: prepare, blur, stopForSend, active: !!phase, hint: phase && hints[phase] };
 }

@@ -854,7 +854,9 @@ box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥V) sits left of Send.
 Clicked, it's at once the Stop dictation button: a spinning `LoaderCircle` 16 in `--text` till the microphone is open (or
 while the speech model downloads, or while the last words come in as it finishes), and a `Check` 16 in `--text` while
-listening. The empty box says what's happening (“Starting dictation…”).
+listening. Only a download puts words in the empty box (“Downloading the speech model…”); otherwise the meter below and
+the spinner say it. Till the microphone is open the meter is `--dictation-opening` (`--unread`'s blue), swaying on its own
+at about a third of its height.
 While listening, a small meter (`.dictation-meter`, a canvas in the words' place) sits 6 after the last word, on its
 line's middle, as the caret would; at the box's start in an empty box, which then has no placeholder. Never over the
 words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in

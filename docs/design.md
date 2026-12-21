@@ -552,15 +552,14 @@ started (one an older version saved so) starts as a message is sent to it (stayi
 to In progress. The line counts align to the right of the title, the history straight after them. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
-History is a row button (24) showing the newest event's icon alone, no words, no tooltip (its name,
-"See history", for screen readers; pointed at, the row button's `--selected`) (after a push, lucide's `History`, a clock's, not the green button's `ArrowUp`, which would read as a button that
-pushes; a pull request's in its color, `PullRequestIcon`: open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft
-`--muted`). It opens a menu, lined up with its right edge, of every pull request of its branches and, while they have
-none, every push of theirs from this computer (their remote branch's log: "Pushed", `ArrowUp` before it, opening its Changes beside
-its chat; once it has a pull request, open or merged, those alone: its pushes say no more); its pull requests (its branch's, its earlier branches' once it went on past a merged one, its agents': `#N` and its title, each once,
-when it was merged, else opened; picked, it opens beside the task's chat, its page opened, its PR tab beside, named "PR 12":
-no #, as no other tab's name has one), newest first, how long ago at their right; a teammate's task's pull request opens on
-GitHub. The line counts use each
+History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
+readers; `--selected` on hover). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
+open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
+The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
+and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged
+or otherwise when it was opened. A PR takes precedence over a push with the same timestamp.
+“Pushed” opens Changes beside the chat. A PR (`#N` and its title) opens in a tab beside the chat named “PR 12”
+(no #). A teammate’s PR opens on GitHub. The line counts use each
 worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Its priority (24) once it has one (a button, its icon, Priority

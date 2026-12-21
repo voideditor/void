@@ -51,10 +51,13 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"], [MERGED, "merge
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// Ship the login's branch pushed from here too ("update by push" on its remote branch's log): it has a pull request, so its
-// history is that alone, its push left out (its icon the merged one's, its button opening it).
-// Dated a few seconds on, past when its worktree was made (a push before it isn't its).
-execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/merged", "merged"], { cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) + 5} +0000` } });
+// Both branches were pushed after opening their PRs. Only Ship the login has a later merge.
+const pushedAt = Math.floor(Date.now() / 1000) + 1100;
+for (const branch of ["merged", "in-pr"]) {
+  execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", `refs/remotes/origin/${branch}`, branch], {
+    cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt} +0000` },
+  });
+}
 // Lines not committed yet: three, in a new file, in the one in a pull request (so it's ready for nothing till they are);
 // and two more on its agent's branch.
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
@@ -68,7 +71,7 @@ fs.writeFileSync(
     { number: 7, title: "In a PR", url: "https://github.com/acme/demo/pull/7", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "in-pr", createdAt: later, isCrossRepository: false },
     // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): merged.
     { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), isCrossRepository: false },
-    { number: 3, title: "Ship the login", url: "https://github.com/acme/demo/pull/3", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "merged", createdAt: later, isCrossRepository: false },
+    { number: 3, title: "Ship the login", url: "https://github.com/acme/demo/pull/3", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "merged", createdAt: later, mergedAt: new Date((pushedAt + 60) * 1000).toISOString(), isCrossRepository: false },
   ]),
 );
 fs.writeFileSync(
@@ -161,7 +164,7 @@ const reviewers = () => {
     row(title).evaluate((r) => ({ group: r.closest(".kanban-group").dataset.group, dot: r.querySelector(".task-state .activity-dot:not(.task-status *)")?.dataset.activity ?? null, icons: r.querySelectorAll(".task-title .state-icon, .task-state > .state-icon").length }));
   // Its history's button: its name (no words: its icon alone) and its icon.
   const prsOf = (title) =>
-    row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr .pr-icon")?.getAttribute("class") ?? null }));
+    row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
   check(same(await headings(), ["In progress", "Backlog"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog; no Bots, with none yet", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
@@ -209,15 +212,13 @@ const reviewers = () => {
   check(runs === 0, "no Run (▶) on any row, a backlog one's pointed at", runs);
   await page.mouse.move(0, 0);
 
-  // ---- its history: its newest's icon alone (its branch's open pull request; a merged one's, on one whose newest is that),
-  // "See history" its accessible name. Every row reserves its own history column, even without any history.
-  // Ship the login's push is its status's (seeded above), all the same left out of its history.
-  const loginPushes = await page.evaluate((dir) => window.api.getStatus("p-demo").then((s) => s[dir]?.pushes?.length ?? 0), MERGED);
+  // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && /\bopen\b/.test(prs.totals.icon ?? "") && prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && loginPushes === 1 && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows the latest pull request's icon alone with a pointer cursor and omits pushes when there are pull requests",
-    { prs, loginPushes },
+    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-arrow-up") &&
+      prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
+    "history shows an up arrow for a push after a PR opens, and a merge icon for a subsequent merge",
+    prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
     const box = (selector) => r.querySelector(selector)?.getBoundingClientRect();
@@ -243,7 +244,7 @@ const reviewers = () => {
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["#7 In a PR", "#5 Totals, first go"]), "See history: a menu of its pull requests, newest first (its earlier branch's too)", listed);
+  check(same(listed, ["Pushed", "#7 In a PR", "#5 Totals, first go"]), "history keeps the latest push above both pull requests", listed);
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
@@ -263,7 +264,7 @@ const reviewers = () => {
   if ((await arrow.getAttribute("aria-expanded")) === "false") await arrow.click();
   const session = page.locator('.project-tasks .row[data-title="Fix the totals"]');
   const historyButton = session.getByRole("button", { name: "See history" });
-  await historyButton.locator(".pr-icon.open").waitFor();
+  await historyButton.locator(".push-icon").waitFor();
   await session.locator(".line-counts").waitFor();
   const sideLayout = () => session.evaluate((r) => {
     const box = (selector) => r.querySelector(selector).getBoundingClientRect();
@@ -288,10 +289,12 @@ const reviewers = () => {
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pull requests without navigating away from the board", sideHistory);
+  check(same(sideHistory, listed) && await row("Fix the totals").isVisible(), "sidebar history lists the same pushes and pull requests without navigating away from the board", sideHistory);
 
   // ---- a pull request picked in See history: its page opened, its pull request in a tab beside its chat
   await row("Ship the login").locator(".row-pr").click();
+  const mergedHistory = await page.locator(".menu .menu-item .label").allInnerTexts();
+  check(same(mergedHistory, ["#3 Ship the login", "Pushed"]), "a merged PR stays above its earlier push", mergedHistory);
   await page.locator(".menu .menu-item", { hasText: "#3" }).click();
   const beside = await until(() => page.locator(".side-tab", { hasText: "PR 3" }).count(), 5000);
   const loginPage = await page.locator(".page-title .bar-title").textContent();

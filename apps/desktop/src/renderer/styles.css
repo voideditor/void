@@ -1216,6 +1216,17 @@ svg.interrupted-icon {
   grid-column: 1 / -1;
 }
 
+/* Dictation's meter, in the words' place, under them (it comes before them), drawn after their end. */
+.composer-box > .dictation-meter {
+  grid-row: 3;
+  grid-column: 2;
+}
+
+.composer-box.opened > .dictation-meter,
+.composer.stacked .composer-box > .dictation-meter {
+  grid-column: 1 / -1;
+}
+
 /*
  * A placeholder with keys in it (Composer's Hint draws the task box's ↩), drawn over the empty box where its own would be,
  * as it would be (--faint, the box's size and line), its keys drawn (Keys) on its words' middle; the box's own unseen.

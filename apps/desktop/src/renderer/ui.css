@@ -229,56 +229,19 @@
   color: var(--faint);
 }
 
-.dictation-level {
-  --level: 0;
-  --response: 110ms;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 18px;
-  height: 20px;
-  contain: strict;
-}
-
-.dictation-level[data-falling] {
-  --response: 240ms;
-}
-
-.dictation:not(:disabled) .dictation-level {
+/* The voice button's face while recording: a spinner opening and closing the microphone, a check to finish. */
+.dictation:not(:disabled) .dictation-face {
   color: var(--text);
 }
 
-.dictation-level > span {
-  /* Give quieter speech more movement while keeping silence and full volume fixed. */
-  --volume: calc(var(--level) * (2 - var(--level)));
-  --scale: calc(0.2 + 0.8 * var(--volume));
-  width: 2px;
-  height: 15px;
-  background: currentColor;
-  /* Scale around the center for subpixel movement. Keep the ends round even at the smallest scale. */
-  transform: scaleY(var(--scale));
-  border-radius: 50% / calc(1px / var(--scale));
-  transition-property: transform, border-radius;
-  transition-duration: var(--response);
-  transition-timing-function: cubic-bezier(0.25, 0.3, 0.35, 1);
-}
-
-.dictation-level > span:is(:first-child, :last-child) {
-  --scale: calc(0.25 + 0.75 * var(--volume));
-  height: 8px;
-  transition-duration: calc(var(--response) + 20ms);
-}
-
-.dictation-level > span:nth-child(3) {
-  height: 20px;
-  transition-duration: calc(var(--response) - 20ms);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dictation-level > span {
-    --volume: 0.5;
-    transition: none;
-  }
+/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text. */
+.dictation-meter {
+  /* As big as where it's put, never making it bigger. */
+  contain: strict;
+  width: 100%;
+  height: 100%;
+  color: var(--text);
+  pointer-events: none;
 }
 
 ::highlight(dictating) {

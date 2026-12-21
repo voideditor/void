@@ -17,6 +17,8 @@ type SendOptions = { id?: string | undefined; pastMerge?: boolean };
 export interface Api {
   startDictation: (id: string) => Promise<void>;
   stopDictation: (id: string, cancel: boolean) => Promise<void>;
+  /** Gets the speech model ready ahead, the microphone off, once microphone access is granted. */
+  prepareDictation: () => Promise<void>;
   getState: () => Promise<AppState>;
   suggestProjects: () => Promise<Suggestion[]>;
   /** A folder the user picks (the system's picker); null, none (canceled). */

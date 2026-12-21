@@ -137,6 +137,7 @@ export function Composer(composer: ComposerProps) {
         {head && <label className="composer-head">{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
+        {voice.meter}
         <textarea
           ref={input}
           className={hinted(placeholder)}
@@ -146,6 +147,7 @@ export function Composer(composer: ComposerProps) {
           // Not away from a name being typed in place (typingName): React focuses it only as it's made.
           autoFocus={autoFocus && !typingName()}
           readOnly={readOnly}
+          onFocus={voice.focus}
           onBlur={voice.blur}
           onChange={(e) => {
             onTextChange(e.target.value);

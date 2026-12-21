@@ -851,12 +851,16 @@ box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`AudioLines` 16, tooltip with ⌥V) sits left of Send.
-During dictation five rounded strokes in `--text` grow and shrink with microphone volume inside the same button.
-The waveform is 18 wide. The middle stroke grows from 4 to 16 at half level and 20 at peak, the others less.
-The strokes rise in 90 to 130ms and ease back down in 220 to 260ms, the center first.
-With reduced motion the waveform holds still.
-Clicking the waveform again (“Stop dictation”) or pressing Enter finishes recognition and keeps the draft for editing.
+On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥V) sits left of Send.
+Clicked, it's at once the Stop dictation button: a spinning `LoaderCircle` 16 in `--text` till the microphone is open (or
+while the speech model downloads, or while the last words come in as it finishes), and a `Check` 16 in `--text` while
+listening. The empty box says what's happening (“Starting dictation…”).
+While listening, a small meter (`.dictation-meter`, a canvas in the words' place) sits 6 after the last word, on its
+line's middle, as the caret would; at the box's start in an empty box, which then has no placeholder. Never over the
+words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in
+all), 8, 14, 18, 14 and 8 tall at full volume, each swaying a little on its own; quieter speech moves them more than its
+share, and silence leaves dots. They rise quickly and settle more slowly. With reduced motion the bars hold still.
+Clicking the check (“Stop dictation”) or pressing Enter finishes recognition and keeps the draft for editing.
 Send stays in place and immediately sends the visible draft, including any tentative word.
 The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
 An empty box says what is happening. The pickers below stay unchanged. Escape restores the original draft and selection.

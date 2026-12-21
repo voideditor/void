@@ -729,7 +729,11 @@ async function exercise(cloud) {
   await observer.locator('.messages:visible .message-sender[aria-label="Priya Shah"]').first().waitFor();
   assert.equal(await demoArrow(observer).getAttribute("aria-expanded"), "false", "clicking a teammate's board row leaves the project closed");
   await demoArrow(observer).click();
-  await observer.locator('.project-tasks-none:text-is("No sessions in progress")').waitFor();
+  // Opened out, nothing under it and nothing saying so (Mathew's call, Dec 20: "just dont say these things"), as project-tasks.js has it.
+  await until(async () => (await demoArrow(observer).getAttribute("aria-expanded")) === "true", "Demo opened");
+  const demo = observer.locator(".tree .group", { has: observer.locator('.row-expand[aria-description="Demo"]') });
+  assert.equal(await demo.locator(".project-tasks > .row").count(), 0);
+  assert.equal(await demo.locator(".project-tasks").textContent(), "");
   await until(() => realtime.joined(teammate, "chat_inbox", "task_id=eq." + task), "third teammate subscribed");
   for (const request of [held, another, withdrawn]) {
     assert.equal(await observer.locator(".messages:visible").getByText(request.text, { exact: true }).count(), 0);

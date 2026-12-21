@@ -11,8 +11,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Recurring is Repeats.** Wherever the app names sessions asked again on a schedule (Makes, New ›, the board's group,
   its icon's name, what's said when one can't be made) it says Repeats, or repeating in a sentence (the user's call,
   Dec 17: "rename recurring to repeats everywhere"); the code still says recurring (`kind: "recurring"`, `addRecurring`).
-- **A sidebar session reserves its last 24px for ⋯.** It sits 4px from the end. The status stays
-  visible immediately to its left, after the changes and history controls.
+- **A sidebar session reserves its last 24px for its status and ⋯.** It sits 4px from the end, after the changes and
+  history controls: the status, and over it the ⋯ while the row's pointed at, its menu's open or it's the session shown.
 - **A session's title in the sidebar never ends in an ellipsis.** It starts at the left, fills the space up to the
   controls and fades over the last 16px.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
@@ -1288,8 +1288,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   end in the ⋯'s box, the ⋯ over it while the row's pointed at, its menu's open or it's the session shown (Mathew's call,
   Dec 20: "if row is selected in sidebar it should show ... not the status"). Hovering a clipped title reveals its full name.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
-  absent. The status (`RowState`) or opening spinner stays visible beside the rightmost 24px slot.
-  The slot starts empty and shows ⋯ on hover or while the menu is open. The title, counts and history stay
+  absent. Reserve the rightmost 24px slot for the status (`RowState`) or a spinner while a session opens. On hover,
+  while its menu is open, or while it's the session shown, ⋯ replaces it. The title, counts and history stay
   in place. Running dots across all projects pulse in sync,
   including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,

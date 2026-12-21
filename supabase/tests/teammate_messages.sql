@@ -18,8 +18,8 @@ begin
     set_config('test.task', task::text, true), set_config('test.chat', chat::text, true), set_config('test.fork', fork::text, true),
     set_config('test.device', device::text, true), set_config('test.second', second_device::text, true);
   insert into auth.users(id) values (host), (peer), (other_member);
-  if (select teammate_messages from public.profiles where id = host) is distinct from 'immediate' then
-    raise exception 'New profiles should accept teammate messages';
+  if (select teammate_messages from public.profiles where id = host) is distinct from 'ask' then
+    raise exception 'New profiles should ask before a teammate''s message runs their agent';
   end if;
   if (select outgoing_agent_messages from public.profiles where id = host) is distinct from 'ask' then
     raise exception 'New profiles should ask before an agent messages a teammate';

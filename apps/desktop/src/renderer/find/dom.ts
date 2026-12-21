@@ -22,27 +22,40 @@ interface Words {
 
 /**
  * An element as its words are found: gone (skipped, not drawn, see-through: so is all in it), its own words seen (not
- * hidden), and the block they're in (itself, or the nearest round it that isn't a run of words: a link, bold, code).
+ * hidden), the block they're in (itself, or the nearest round it that isn't a run of words: a link, bold, code); and whether
+ * it's laid out only near the view (`lazy`, content-visibility: a long chat's messages, a long diff's pieces).
  */
 interface Seen {
   gone: boolean;
   seen: boolean;
   block: Element;
+  lazy: boolean;
 }
 
-/** How `el` is seen (`known`: each element's, read once a search, its style once): from its parent's, and its own style. */
+/**
+ * Runs of words, by their tags. In what's laid out only near the view, what's a run of words is told by its tag, not its
+ * style: a style read there lays it out, which, over a chat of 500 messages, took over a second.
+ */
+const INLINE = new Set(["A", "ABBR", "B", "BDI", "BDO", "CITE", "CODE", "DATA", "DEL", "DFN", "EM", "I", "INS", "KBD", "LABEL", "MARK", "Q", "S", "SAMP", "SMALL", "SPAN", "STRONG", "SUB", "SUP", "TIME", "U", "VAR"]);
+
+/** How `el` is seen by its own style (read), under its parent (`up`). */
+function styled(el: Element, up: Seen | null): Seen {
+  const { display, opacity, visibility, contentVisibility } = getComputedStyle(el);
+  const gone = display === "none" || opacity === "0" || contentVisibility === "hidden";
+  const inline = display === "inline" || display === "contents";
+  return { gone, seen: !gone && visibility !== "hidden", block: up && inline ? up.block : el, lazy: contentVisibility === "auto" };
+}
+
+/** How `el` is seen (`known`: each element's, read once a search, its style once at most): from its parent's, and its own. */
 function seenOf(el: Element, root: Element, skip: ReadonlySet<Element>, known: Map<Element, Seen>): Seen {
   const was = known.get(el);
   if (was) return was;
   const parent = el === root ? null : el.parentElement;
   const up = parent && seenOf(parent, root, skip, known);
   let is: Seen;
-  if (up?.gone || skip.has(el)) is = { gone: true, seen: false, block: el };
-  else {
-    const { display, opacity, visibility, contentVisibility } = getComputedStyle(el);
-    const gone = display === "none" || opacity === "0" || contentVisibility === "hidden";
-    is = { gone, seen: !gone && visibility !== "hidden", block: up && (display === "inline" || display === "contents") ? up.block : el };
-  }
+  if (up?.gone || skip.has(el) || (el instanceof HTMLElement && el.hidden)) is = { gone: true, seen: false, block: el, lazy: false };
+  else if (up?.lazy) is = { gone: false, seen: up.seen, block: INLINE.has(el.tagName) ? up.block : el, lazy: true };
+  else is = styled(el, up);
   known.set(el, is);
   return is;
 }
@@ -205,7 +218,8 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
   return {
     search: (next, from, scroll) => {
       query = next;
-      const matches = matchesIn(read(), query);
+      // Nothing typed (its bar just opened): nothing to read yet; it's read ahead while the page is idle.
+      const matches = query.trim() ? matchesIn(read(), query) : [];
       paint(matches, pick(matches, from));
       if (scroll) show();
     },

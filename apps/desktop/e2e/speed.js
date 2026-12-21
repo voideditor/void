@@ -9,7 +9,8 @@
 // the side panel shown or hidden beside the chat) at 250ms and 500ms (the chat lays out 9000
 // elements), and the chat the first time, its text parsed, at 350ms and 600ms; making something at
 // 150ms and 400ms; and what waits on git (a new worktree, a new project) has its click answered (its page
-// there at once) within a switch's limits, then what's made within 3s and 8s. And resizing, the window or a panel's edge dragged a step a
+// there at once) within a switch's limits, then what's made within 3s and 8s. And find (⌘F) in the chat of 500 messages and
+// in the file of 6000 lines, its bar opened, a letter typed (every match found and counted), ↩ and Escape, as a switch. And resizing, the window or a panel's edge dragged a step a
 // frame beside a chat of 500 messages and the 6000-line file or the changes' diffs: each frame at
 // 34ms and 200ms. And pointing right after a switch (a project's row, its board; Projects, every
 // project's; a task's tab; a tab beside its chat; the window back from the background): the pointer
@@ -878,6 +879,56 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("an open file's tab, closed (its ×): the one next to it in front", closedFiles, SWITCH);
     await click(tabOf("app.ts"));
     await page.waitForFunction(fileShown, "app.ts");
+  }
+  // ---- find (⌘F: docs/design.md, Find), in the chat of 500 messages, then beside it in the file of 6000 lines: its bar, a
+  // letter typed (every match found and lit, counted), ↩ (the next, scrolled to), Escape; each shut after, as it was
+  {
+    const MAIN = ".conversation";
+    const SIDE = '[data-pane="side"] .side-body';
+    const barOpen = (where) => !!document.activeElement?.matches(`${where} .find-input`);
+    const counted = ([where, total]) => (document.querySelector(`${where} .find-count`)?.textContent ?? "").endsWith(`/${total}`);
+    const picked = ([where, count]) => document.querySelector(`${where} .find-count`)?.textContent === count;
+    const shut = (where) => !document.querySelector(`${where} .find-bar`);
+    /**
+     * Find in `where`, pressed in `at` first (where ⌘F finds): ⌘F; `word` typed but its last letter (not timed), then that
+     * letter, its `total` matches counted; ↩; Escape. Each timed, `n` times.
+     */
+    const finds = async (n, at, where, word, total) => {
+      const times = [[], [], [], []];
+      for (let r = 0; r < n; r++) {
+        await page.locator(at).first().dispatchEvent("pointerdown");
+        times[0].push(await timed(shortcut("F", "meta"), barOpen, where));
+        await page.keyboard.insertText(word.slice(0, -1));
+        await idle();
+        times[1].push(await timed(key(word.at(-1)), counted, [where, total]));
+        await idle();
+        const [i] = (await page.locator(`${where} .find-count`).textContent()).split("/").map(Number);
+        times[2].push(await timed(key("Enter"), picked, [where, `${(i % total) + 1}/${total}`]));
+        await idle();
+        times[3].push(await timed(key("Escape"), shut, where));
+        await idle();
+      }
+      return times;
+    };
+    // "part 24": part 24 and parts 240 to 249, each in a message and in its reply (Here's part 24:).
+    const [a, b, c, d] = await finds(3, `${MAIN} .messages`, MAIN, "part 24", 22);
+    within("⌘F in a chat of 500 messages: its find bar, ready to type in", a, SWITCH);
+    within("a letter typed in its find: every match in the chat found, lit and counted", b, SWITCH);
+    within("↩ in its find: the next match, scrolled to", c, SWITCH);
+    within("Escape: its find shut, its lights out", d, SWITCH);
+    const bigTab = page.locator(".file-tab", { has: page.locator('.label:text-is("big.ts")') }).locator(".file-tab-main");
+    const front = (name) => document.querySelector(".file-tab.selected .label")?.textContent === name && !!document.querySelector(".file-editor .cm-content .cm-line");
+    await click(bigTab);
+    await page.waitForFunction(front, "big.ts");
+    await idle();
+    // "value59": value59, value590 to value599 and value5900 to value5999, in all of its text, not only what's drawn.
+    const [e, f, g] = await finds(3, `${SIDE} .cm-editor`, SIDE, "value59", 111);
+    within("⌘F beside it, in a file of 6000 lines: its find bar", e, SWITCH);
+    within("a letter typed in the file's find: every match in its 6000 lines found, lit and counted", f, SWITCH);
+    within("↩ in the file's find: the next match, scrolled to", g, SWITCH);
+    await click(page.locator(".file-tab", { has: page.locator('.label:text-is("app.ts")') }).locator(".file-tab-main"));
+    await page.waitForFunction(front, "app.ts");
+    await idle();
   }
   // ---- a tab beside the chat closed (its ×) while it's in front: the one before it in front; then Files in front, as it was
   {

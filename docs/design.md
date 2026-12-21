@@ -882,15 +882,15 @@ background agents and 1 command running", which opens the side column's Backgrou
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
 chat's, laid out as a board is (the user's call, Dec 17: "do it the same way that tasks work with the same collapsible
-styles"): grouped by kind ("group by bot vs bg"): Background (its chat's and its side chats' background agents and
-commands), then, in a task's own chat's column, Bots (its task's reviews), each a group (`.kanban-group`), there with none
-in it too, what goes first in it (newest first), then what's ended (the latest to end first); its heading a row
+styles"): all its kinds together, grouped by time (the user's call, Dec 20): Running (what still goes: background agents and
+commands, and reviews, newest first), then Past (what's ended, the latest to end first), each a group (`.kanban-group`),
+there with none in it too, each row's kind's icon saying what it is; its heading a row
 (`.kanban-heading`, 36 tall, all of it the button: its Caret, its name, how many (`.kanban-count`, `--faint`, no bubble), no
 icon ("just dropdown"); pointed at, `--hover` behind it), clicked, it folds or opens, none in it too (nothing shows either
 way: "even if its 0 items ... let u click/hover it"); both open at first, each as it was left (As it was left: a page
 opened and back again, another tab or task and back). A bot's robot only ever by a bot's name ("user should easily be able
 to tell if its a swarm vs a bot ... ideally ... organization tells you"); a background agent has lucide's plain `Bot` instead, in
-`--muted` as any icon, never a bot's own robot (Bot icon): a Bots row is its bot's robot, its name, and the
+`--muted` as any icon, never a bot's own robot (Bot icon): a review's row is its bot's robot, its name, and the
 commit by its short id alone (its subject, read as a task's name, not there).
 Under each, its rows (`.running-row`), as a board's are: 36 tall, touching, no outline, `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"): its state's icon where its heading's name starts, then its kind's (turning while it goes; then

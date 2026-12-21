@@ -111,27 +111,27 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({ key: c.dataset.running, label: c.querySelector(".label")?.textContent, preview: c.querySelector(".running-preview")?.textContent ?? null, mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null, detail: c.querySelector(".list-detail:not(.running-preview)")?.textContent ?? null, time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'), height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom) })),
     );
   const now = await until(async () => {
-    const got = await cards("Background tasks");
+    const got = await cards("Running");
     return got.length === 2 && got;
   }, 5000);
   check(
     (await runningTab.innerText()).trim() === "Background tasks" &&
       now?.[0]?.key === `work:${agent}` && now[0].label === "Look around" && now[0].preview === null &&
       now[1]?.key === `work:${command}` && now[1].label === "Running command" && now[1].preview?.startsWith("for i in $(seq 1 20)") && /mono|Menlo|monospace/i.test(now[1].mono ?? "") &&
-      now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading .kanban-count').innerText()) === "0",
-    "the Background tab lists agents and commands in adjacent 36px rows, newest first, with a monospace command preview, duration and Stop. The empty Bots group shows 0.",
+      now.every((c) => c.stop && /^\d+s$/.test(c.time ?? "") && c.height === 36) && now[1].top - now[0].bottom === 0 && (await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading .kanban-count').innerText()) === "0",
+    "the Background tab lists agents and commands under Running in adjacent 36px rows, newest first, with a monospace command preview, duration and Stop. The empty Past group shows 0.",
     now,
   );
   // Its heading: its name, how many, its caret turned down (open).
-  const heading = await page.locator('.side-body .running-part[data-part="Background tasks"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
-  check(heading.text === "Background tasks2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
-  // Bots, none in it: its caret all the same, clicked as any heading (folds, opens), nothing under it either way.
-  const bots = page.locator('.side-body .running-part[data-part="Bots"] > .kanban-heading');
+  const heading = await page.locator('.side-body .running-part[data-part="Running"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
+  check(heading.text === "Running2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);
+  // Past, none in it: its caret all the same, clicked as any heading (folds, opens), nothing under it either way.
+  const bots = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
   const botsWas = { open: await bots.getAttribute("aria-expanded"), caret: await bots.locator(".caret").count() };
   await bots.click();
   const botsFolded = await bots.getAttribute("aria-expanded");
   await bots.click();
-  check(JSON.stringify(botsWas) === JSON.stringify({ open: "true", caret: 1 }) && botsFolded === "false" && (await bots.getAttribute("aria-expanded")) === "true" && (await page.locator('.side-body .running-part[data-part="Bots"] .running-row').count()) === 0, "Bots with none: its caret, clicked as any heading (folds, opens), nothing under it", { botsWas, botsFolded });
+  check(JSON.stringify(botsWas) === JSON.stringify({ open: "true", caret: 1 }) && botsFolded === "false" && (await bots.getAttribute("aria-expanded")) === "true" && (await page.locator('.side-body .running-part[data-part="Past"] .running-row').count()) === 0, "Past with none: its caret, clicked as any heading (folds, opens), nothing under it", { botsWas, botsFolded });
   // Each kind's icon, named by its tooltip: a background agent's lucide's plain robot (not a bot's own, colored one), a command's its terminal.
   const kindIcons = await Promise.all([`work:${agent}`, `work:${command}`].map((key) => page.locator(`.side-body .running-row[data-running="${key}"] .running-kind svg`).first().getAttribute("class")));
   const tips = [];
@@ -203,32 +203,33 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const stillTurning = await page.locator(".side-body .running-item .run-view .spin").count();
   check(!!stoppedHead && stillTurning === 0 && left === "1 command running", "Stop on its card: over the input box, the command alone; its page says Stopped, nothing in it turning", { stoppedHead, stillTurning, left });
 
-  // ---- the crumb, back to the list: in Background, what goes first (the command, its Stop), then what's ended (the agent,
+  // ---- the crumb, back to the list: under Running, what goes (the command, its Stop); under Past, what's ended (the agent,
   // Stopped, when, no Stop). Stop on the command's row ends it, and nothing's running
   await page.locator(".side-body .sub-bar .crumb").click();
   const order = await until(async () => {
-    const got = await cards("Background tasks");
-    return got.length === 2 && got[1]?.detail === "Stopped" && got;
+    const going = await cards("Running");
+    const past = await cards("Past");
+    return going.length === 1 && past.length === 1 && past[0]?.detail === "Stopped" && [...going, ...past];
   }, 5000);
   check(
     order?.[0]?.key === `work:${command}` && order[0].stop && order[1]?.key === `work:${agent}` && !order[1].stop && order[1].time === "just now",
-    "the crumb: the list again; in Background, what goes first (the command, its Stop), then what's ended (the agent, Stopped, when, no Stop)",
+    "the crumb: the list again; under Running, what goes (the command, its Stop); under Past, what's ended (the agent, Stopped, when, no Stop)",
     order,
   );
   await page.locator(`.side-body .running-row[data-running="work:${command}"] button[aria-label="Stop"]`).click();
-  const none = await until(async () => (await strip.count()) === 0 && (await cards("Background tasks")).every((c) => !c.stop), 6000);
+  const none = await until(async () => (await strip.count()) === 0 && (await cards("Running")).length === 0, 6000);
   const stopped = await page.evaluate((id) => window.api.getState().then((s) => s.work[id]?.map((w) => ({ id: w.id, ended: w.endedAt !== null, stopped: w.stopped }))), CHAT);
-  const ended = await cards("Background tasks");
+  const ended = await cards("Past");
   check(
     !!none && stopped?.every((w) => w.ended && w.stopped) && ended.length === 2 && ended[0].key === `work:${command}` && ended.every((c) => !c.stop),
-    "Stop on its row: the command ends; nothing's running (no line over the input box), both in Background, the latest to end first, no Stop",
+    "Stop on its row: the command ends; nothing's running (no line over the input box, none under Running), both under Past, the latest to end first, no Stop",
     { stopped, ended },
   );
-  // How it was left (Background open) stays as a page is opened and its crumb takes it back.
+  // How it was left (Running and Past open) stays as a page is opened and its crumb takes it back.
   await page.locator(`.side-body .running-row[data-running="work:${agent}"]`).click();
   await page.locator(".side-body .sub-bar > .crumb").click();
   const kept = await page.evaluate(() => [...document.querySelectorAll(".side-body .running-part > .kanban-heading")].map((h) => h.getAttribute("aria-expanded")));
-  check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Background and Bots open) stays as a page is opened and its crumb takes it back", kept);
+  check(JSON.stringify(kept) === JSON.stringify(["true", "true"]), "how the list was left (Running and Past open) stays as a page is opened and its crumb takes it back", kept);
 
   // ---- the New tab offers Running; one open already, it shows, and the new tab goes
   await page.click('.side-tabs button[aria-label="New tab"]');
@@ -274,10 +275,10 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   }, 8000);
   check(!!waited, "a background agent its reply waited on: its line opens its page, Done, its steps and report", waited && waited.slice(0, 300));
   await page.locator(".side-body .sub-bar > .crumb").click();
-  // The tab was shown afresh (from the New tab) since: Background open at first.
-  const pastFold = page.locator('.side-body .running-part[data-part="Background tasks"] > .kanban-heading');
+  // The tab was shown afresh (from the New tab) since: Past open at first.
+  const pastFold = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
   if ((await pastFold.getAttribute("aria-expanded")) === "false") await pastFold.click();
-  const pastAll = await cards("Background tasks");
+  const pastAll = await cards("Past");
   check(pastAll.length === 3 && !pastAll.some((c) => c.label === "Read the readme"), "but it isn't listed (the two commands and the background agent are): a call its reply waited on is in the chat already", pastAll);
 
   // ---- a reply that runs out of steps (6 here): Resume in Chat view, which goes on with it to its end

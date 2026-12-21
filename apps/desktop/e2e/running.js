@@ -159,7 +159,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     "the Background tab lists agents and commands in adjacent 36px rows, newest first, with a monospace command preview, duration and Stop. The empty Bots group shows 0.",
     now,
   );
-  await ask(tool("stop_agent", { agent: branch.id }));
+  // The task's agent stopped (its turn: interrupt_agent), so its count goes and the Background link is the line left.
+  await ask(tool("interrupt_agent", { agent: branch.id }));
   // Its heading: its name, how many, its caret turned down (open).
   const heading = await page.locator('.side-body .running-part[data-part="Background"] > .kanban-heading').evaluate((h) => ({ text: h.textContent, count: h.querySelector(".kanban-count")?.textContent, open: h.getAttribute("aria-expanded") }));
   check(heading.text === "Background2" && heading.count === "2" && heading.open === "true", "its heading: its name, how many, open", heading);

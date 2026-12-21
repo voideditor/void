@@ -2,6 +2,8 @@ import { api } from "./api";
 import { lightDeleteOf } from "./ui/light";
 import { queryClient, stateKey } from "./queries";
 import { whenSettingsRead } from "./SettingsModal";
+import { readProjectSettings } from "./settings/ProjectSettings";
+import { askToShare } from "./ShareTeamDialog";
 import type { Shell } from "./shell";
 import { report } from "./ui/ErrorPopups";
 
@@ -32,17 +34,36 @@ export function archivedActions(s: Shell) {
 }
 
 /**
+ * Invite people… (the team switcher's): its invite link; a team this computer doesn't share with yet asks first
+ * (ShareTeamDialog.tsx: inviting anyone shares with it, main/sharing.ts), and opens it once it's said yes to.
+ */
+export function inviteActions(s: Shell) {
+  return {
+    openShare: () => {
+      const { cloud } = s.state;
+      const team = cloud.teams.find((t) => t.id === cloud.currentTeam);
+      if (!team || cloud.shared?.includes(team.id)) return s.setInviting(true);
+      void askToShare(s.confirm, team, false).then((yes) => yes && s.setInviting(true)).catch(report);
+    },
+  };
+}
+
+/**
  * Delete project… (a project's menu): its own settings, alone (no Settings under them: opened with it, Settings took the
  * focus and clicks, and its Team showed a frame first), at their end, Delete project lit there (the user's call, Dec 20:
  * delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there, till then).
  */
 export function projectDeleteActions(s: Shell) {
   return {
-    showProjectDelete: (projectId: string) =>
+    showProjectDelete: (projectId: string) => {
+      // Its settings read first, so they open whole (its memory settings too, on this computer for a project of no team's).
+      const project = s.state.projects.find((p) => p.id === projectId);
+      const read = project ? readProjectSettings(queryClient, project, s.state.cloud) : undefined;
       whenSettingsRead(() => {
         s.setInviting(false);
         lightDeleteOf(projectId);
         s.setProjectSettingsFor(projectId);
-      }),
+      }, read);
+    },
   };
 }

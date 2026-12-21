@@ -77,7 +77,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
       states: document.querySelectorAll(".kanban .kanban-empty").length,
     }));
   const boardOf = (title) => page.waitForFunction((t) => document.querySelector(".kanban .board-title")?.textContent === t, title, { timeout: 15000 });
-  const allProjects = { title: "All projects", all: true, empty: "Send a message to start a session", states: 0 };
+  const allProjects = { title: "All projects", all: true, empty: null, states: 0 };
   const projectNames = () => page.locator(".tree .group > .row .label").allTextContents();
   const projectRow = (name) => page.locator(".tree .row", { has: page.locator(`.row-main .label:text-is("${name}")`) });
   const newTask = async () => {
@@ -93,7 +93,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   check(same(await projectNames(), []), "an empty No project stays out of the sidebar", await projectNames());
   await shot("no-projects");
 
-  // ---- a project added (the sidebar's +, Existing GitHub Repo, a suggestion): its board, Send a message to start a session
+  // ---- a project added (the sidebar's +, Existing GitHub Repo, a suggestion): its board, with no line in it (the user's call, Dec 20)
   await page.locator('.sidebar-head button[aria-label="New project"]').click();
   await page.getByRole("menuitem", { name: "Existing GitHub Repo" }).click();
   await page.getByRole("menuitem", { name: "blog" }).click();
@@ -103,7 +103,7 @@ fs.writeFileSync(path.join(HOME, ".claude.json"), JSON.stringify({ projects: Obj
   await confirm.getByRole("button", { name: "Add project", exact: true }).click();
   await boardOf("blog");
   const blog = await board();
-  check(same(blog, { title: "blog", all: false, empty: "Send a message to start a session", states: 0 }), "a project added, its board, Send a message to start a session", blog);
+  check(same(blog, { title: "blog", all: false, empty: null, states: 0 }), "a project added, its board, with no line in it", blog);
 
   await page.reload();
   await boardOf("blog");

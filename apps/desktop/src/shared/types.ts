@@ -498,7 +498,15 @@ export interface RepoReviewer {
   /** That model's effort and fast mode for its reviews; none, the model's own. */
   effort?: Effort;
   fast?: true;
+  /** When it's to run (its page's picker): before each pull request (none: the default), or when sessions finish. */
+  timing?: ReviewerTiming;
 }
+
+/**
+ * When a review bot's to run, as the user would have it (the user's call, Dec 20): a suggestion to the Main agent, which runs
+ * them itself (run_reviewers) and reads it with list_reviewers; what the user says in the chat, or a memory, goes over it.
+ */
+export type ReviewerTiming = "pr" | "finish";
 
 /** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };

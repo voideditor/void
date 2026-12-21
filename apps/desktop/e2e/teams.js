@@ -255,8 +255,8 @@ const mutedNow = (page) => page.evaluate(() => {
   });
   const owned = await controls(ACME);
   check(
-    same(owned, { name: "Acme", inputs: 1, actions: [], linkActions: ["Reset link"], removes: PEOPLE.length, addMember: ["Add a member", "Delete team"] }),
-    "Team owners rename the team where its name is, reset the link beside it, remove others beside them; Add a member and Delete team, its last row",
+    same(owned, { name: "Acme", inputs: 1, actions: [], linkActions: ["Reset link", "Lock link"], removes: PEOPLE.length, addMember: ["Add a member", "Delete team"] }),
+    "Team owners rename the team where its name is, reset and lock the link beside it, remove others beside them; Add a member and Delete team, its last row",
     owned,
   );
   const joined = {
@@ -284,6 +284,28 @@ const mutedNow = (page) => page.evaluate(() => {
     "Add a member sits under the last member, its + where the avatars start; Delete team at its row's right, the name, the invite link and it ending on one edge",
     at,
   );
+
+  // ---- Lock link: right beside its owners' invite link (the user's call, Dec 20: "a lock symbol next to the invite link"),
+  // Reset link at its left; a click locks it on the team at once (lock_invite), the same link still there, and unlocks it.
+  const linkRow = (teamId) => team(teamId).locator(".setting:has(.copy-field)");
+  const lockAt = await linkRow(ACME).evaluate((row) => {
+    const box = (label) => row.querySelector(`[aria-label="${label}"]`).getBoundingClientRect();
+    const [reset, lock, link] = [box("Reset link"), box("Lock link"), row.querySelector(".copy-field").getBoundingClientRect()];
+    return { inOrder: reset.right <= lock.left && lock.right <= link.left, toLink: Math.round(link.left - lock.right) };
+  });
+  check(lockAt.inOrder && lockAt.toLink === 4, "Lock link right beside the invite link (4 from it), Reset link at its left", lockAt);
+  const lockLink = (label) => linkRow(ACME).getByRole("button", { name: label, exact: true });
+  const savedLock = () => cloud.db.orgs.find((o) => o.id === ACME).invite_locked;
+  await lockLink("Lock link").click();
+  await lockLink("Unlock link").waitFor({ timeout: 2000 }).catch(() => {});
+  const lockedLink = { saved: savedLock(), unlock: await lockLink("Unlock link").count(), link: await linkRow(ACME).locator("input").inputValue() };
+  check(same(lockedLink, { saved: true, unlock: 1, link: `https://voideditor.com/join/invite-${ACME.slice(-4)}` }), "Lock link: locked on the team, Unlock link in its place, the same link there", lockedLink);
+  await lockLink("Unlock link").click();
+  await lockLink("Lock link").waitFor({ timeout: 2000 }).catch(() => {});
+  const unlocked = { saved: savedLock(), lock: await lockLink("Lock link").count() };
+  check(same(unlocked, { saved: false, lock: 1 }), "Unlock link: the same link works again, Lock link back", unlocked);
+  // Side project's owner (Lee) locks its link elsewhere: its members see that next time (Settings opened again, below).
+  cloud.db.orgs.find((o) => o.id === SIDE).invite_locked = true;
   const create = await page.locator('.settings-section[data-section="share"] .share-new .button').textContent();
   const lastTeam = await page.evaluate(() => {
     const section = document.querySelector('.settings-section[data-section="share"]');
@@ -409,6 +431,11 @@ const mutedNow = (page) => page.evaluate(() => {
   // team shown. The account's only team (Side project, its owner's by then too) has none.
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();
   await settings.waitFor();
+  // Side project's link, locked by its owner: its members see the lock right beside it, muted, and no button.
+  const sideLock = linkRow(SIDE).locator('.setting-state[aria-label="Locked"]');
+  await sideLock.waitFor({ timeout: 5000 }).catch(() => {});
+  const seenLocked = { lock: await sideLock.count(), buttons: await buttonsOf(linkRow(SIDE)), color: await sideLock.evaluate((el) => getComputedStyle(el).color).catch(() => null), muted: await mutedNow(page) };
+  check(seenLocked.lock === 1 && same(seenLocked.buttons, []) && seenLocked.color === seenLocked.muted, "a link its team's owner locked: its members see the lock beside it, muted, no button", seenLocked);
   cloud.db.org_members.find((m) => m.org_id === SIDE && m.user_id === ME).role = "owner";
   await settingsAction(page, team(ACME).locator(".share-add"), "Delete team");
   const ask = page.locator(".alert");
@@ -489,13 +516,25 @@ const mutedNow = (page) => page.evaluate(() => {
   cloud.db.org_members.push({ org_id: SIDE, user_id: PEOPLE[0].id, role: "member" });
   cloud.db.orgs.push({ id: accepted, name: "Design" });
   cloud.db.org_members.push({ org_id: accepted, user_id: LEE, role: "owner" }, { org_id: accepted, user_id: ME, role: "member" });
+  // Joined elsewhere (main/sharing.ts): asked first, what goes up said, before anything does.
+  const joining = page.getByRole("alertdialog", { name: "Share your work with Design?" });
   await Promise.all([
     team(SIDE).locator(".share-member").getByText(PEOPLE[0].display_name).waitFor({ timeout: 25_000 }),
-    team(accepted).locator(".share-add .share-end").waitFor({ timeout: 25_000 }),
+    joining.waitFor({ timeout: 25_000 }),
   ]);
+  const question = {
+    said: await joining.locator(".alert-description").textContent(), buttons: await joining.locator(".alert-buttons button").allTextContents(),
+    // By its words: the question's open, so the page under it is out of the accessibility tree.
+    listed: await team(accepted).count(), link: await team(accepted).locator("button", { hasText: "Create link…" }).count(),
+  };
+  check(question.said?.includes("securely store your sessions, memories and skills so everyone in Design can see them") && question.said.includes("never used to train AI") &&
+    same(question.buttons, ["Not now", "Share"]) && question.listed === 1 && question.link === 1,
+    "a newly approved team: listed, not shared with yet (no invite link, Create link…), and asked first (how its data's kept; Not now or Share)", question);
+  await joining.getByRole("button", { name: "Share", exact: true }).click();
+  await team(accepted).locator(".copy-field").waitFor({ timeout: 25_000 });
   const refreshed = await team(SIDE).locator(".share-name").allTextContents();
   check(same(refreshed, ["Andrew", PEOPLE[0].display_name]), "the owner sees an updated member list without a change in seat count", refreshed);
-  check(await page.locator(".team-switcher .label").textContent() === "Design", "a newly approved team appears in Settings and becomes the selected team");
+  check(await page.locator(".team-switcher .label").textContent() === "Design", "Share: shared with (its invite link there) and the selected team");
 
   check(errors.length === 0, "no errors in the console", errors);
   await app.close();

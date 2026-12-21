@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { PRIORITIES, type Effort, type Priority, type RepoReviewer } from "../shared/types";
-import { deleteBot, setBotInstructions } from "./cloud";
+import { PRIORITIES, type Effort, type Priority, type RepoReviewer, type ReviewerTiming } from "../shared/types";
+import { deleteBot, setBotInstructions } from "./cloudBots";
 import { dataFile } from "./data";
 
 /**
@@ -82,6 +82,21 @@ export async function setSettings(id: string, { model, effort, fast }: { model: 
 }
 
 /** Its priority, as a task's (its row's ⋯ on the board): one of a task's, or none. */
+/** What the window may say of when a bot's to run (it's checked: the window's word isn't trusted). */
+const TIMINGS: readonly string[] = ["pr", "finish"] satisfies ReviewerTiming[];
+
+/** When it's to run, picked on its page: before each pull request (the default, none kept) or when sessions finish. */
+export async function setTiming(id: string, timing: ReviewerTiming): Promise<void> {
+  if (!TIMINGS.includes(timing)) throw new Error("That's no time to run.");
+  await file.change((all) =>
+    all.map((r) => {
+      if (r.id !== id) return r;
+      const { timing: _, ...rest } = r;
+      return timing === "finish" ? { ...rest, timing } : rest;
+    }),
+  );
+}
+
 export async function setPriority(id: string, priority: Priority | null): Promise<void> {
   if (priority !== null && !PRIORITIES.includes(priority)) throw new Error("That's no priority.");
   await file.change((all) =>

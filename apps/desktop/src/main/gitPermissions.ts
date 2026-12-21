@@ -33,10 +33,11 @@ export const resolveGitPermissions = (saved: Partial<GitPermissions>): GitPermis
 
 /** GitHub permissions follow the task's team. The merge target always belongs to the local project. */
 export async function gitInstructions(project: StoredProject | undefined, teamId?: string): Promise<Instructions> {
-  const { me, currentTeam } = cloudState();
+  const { me, currentTeam, shared } = cloudState();
   const team = teamId ?? currentTeam;
   const local = project?.mergeInto ? { mergeInto: project.mergeInto } : {};
-  if (project && project.id !== NO_PROJECT && team && me) {
+  // A team's instructions (and its memories and skills: the window goes by gitScope) only once this computer shares with it.
+  if (project && project.id !== NO_PROJECT && team && me && shared?.includes(team)) {
     const repo = await projectRepo(project);
     const row = teamProjects().find((r) => r.org_id === team && !r.removed_at && (repo ? r.repo === repo : r.id === project.id));
     if (row) {

@@ -172,7 +172,7 @@ async function fakeCloud(seed, options = {}) {
   db.projectKeys = (seed.projectKeys ?? []).map(({ owner_id, ...key }) => key);
   for (const row of db.projects) row.git_project_settings ??= {};
   for (const row of db.profiles) {
-    row.teammate_messages ??= "immediate";
+    row.teammate_messages ??= "ask";
     row.outgoing_agent_messages ??= "ask";
   }
   const people = new Map(db.profiles.map((p) => [p.id, p]));
@@ -249,7 +249,7 @@ async function fakeCloud(seed, options = {}) {
   }
 
   const DEFAULTS = {
-    profiles: () => ({ teammate_messages: "immediate", outgoing_agent_messages: "ask" }),
+    profiles: () => ({ teammate_messages: "ask", outgoing_agent_messages: "ask" }),
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
@@ -447,6 +447,12 @@ async function fakeCloud(seed, options = {}) {
     invite_link: (who, { org }) => {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
       return `invite-${org.slice(-4)}`;
+    },
+    // As supabase/migrations' lock_invite: its owners lock or unlock the team's link, kept on the team.
+    lock_invite: (who, { org, locked }) => {
+      if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw denied("Only the team’s owners can lock or unlock its invite link.");
+      db.orgs.find((o) => o.id === org).invite_locked = locked;
+      return locked;
     },
     team_sync_limit: (who, { org }) => {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
@@ -653,8 +659,12 @@ async function fakeCloud(seed, options = {}) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${server.address().port}`;
 
-  /** The app's data folder, signed in as `id` (its session, as the app keeps it with the checks' encryptor) and past getting started. */
-  function signIn(dir, id) {
+  /**
+   * The app's data folder, signed in as `id` (its session, as the app keeps it with the checks' encryptor) and past getting
+   * started; and (but `sharing: false`) sharing with the teams it's in by then (sharing.json, main/sharing.ts), as an account
+   * that shared before Dec 20 does: no question asked about them.
+   */
+  function signIn(dir, id, { sharing = true } = {}) {
     const exp = Math.floor(Date.now() / 1000) + 7 * 86400;
     const email = people.get(id)?.email ?? "someone@example.com";
     const access_token = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: id, role: "authenticated", aud: "authenticated", exp, email })}.fake`;
@@ -663,6 +673,11 @@ async function fakeCloud(seed, options = {}) {
     const key = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
     fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify({ [key]: Buffer.from(JSON.stringify(session)).toString("base64") }));
     fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
+    if (!sharing) return;
+    const file = path.join(dir, "sharing.json");
+    const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+    kept[id] = { shared: db.org_members.filter((m) => m.user_id === id).map((m) => m.org_id), later: [] };
+    fs.writeFileSync(file, JSON.stringify(kept));
   }
 
   function close() {

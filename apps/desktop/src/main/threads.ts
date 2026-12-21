@@ -507,4 +507,5 @@ export const threadHandlers = {
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),
   setRepoReviewerSettings: (id, settings) => stated(repoReviewers.setSettings(id, settings)),
+  setRepoReviewerTiming: (id, timing) => stated(repoReviewers.setTiming(id, timing)),
 } satisfies Partial<Handlers>;

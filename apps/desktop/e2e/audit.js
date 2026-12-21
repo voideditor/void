@@ -619,9 +619,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(
     same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Commit", "Push", "Pull requests", "Create PR", "Merge PR", "Merge into", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
-      (await viewMemories.isVisible()) && (await viewMemories.isDisabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
+      (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show General, Environment variables, Memories and GitHub instructions without a team, with centered picker chevrons",
+    "16. Project settings show General, Environment variables, Memories (this computer's) and GitHub instructions without a team, with centered picker chevrons",
     { repo, skills, chevrons },
   );
   await projectSettings.locator(".page-back").click();

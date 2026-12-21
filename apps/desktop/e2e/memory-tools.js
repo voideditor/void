@@ -2,7 +2,8 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
-const session = { current: "team", me: { id: "me" }, teams: [{ id: "team", name: "Atlas" }] };
+// Shared with (main/sharing.ts): its memories the team's.
+const session = { current: "team", me: { id: "me" }, teams: [{ id: "team", name: "Atlas" }], shared: ["team"] };
 const thread = { id: "chat", teamId: "team", projectId: "project", messages: [{ role: "user", text: "Remember how we deploy." }] };
 const base = { name: "Deploy", author: "Ava", mine: true, createdBy: "me", origin: "manual", createdAt: 1, updatedAt: 1, sourceTaskId: null, version: 3 };
 const rows = [
@@ -40,10 +41,11 @@ test("the prompt contains a bounded, escaped index and omits memory bodies", asy
 });
 
 test("memory tools are read-only and scoped to this team and project", async () => {
-  for (const overrides of [{ teamId: undefined }, { teamId: "other" }, { creator: { id: "another" } }, { projectId: null }, { projectId: "no-project" }, { role: "reviewer" }, { reviewRun: "review" }]) {
+  for (const overrides of [{ teamId: "other" }, { creator: { id: "another" } }, { projectId: null }, { projectId: "no-project" }, { role: "reviewer" }, { reviewRun: "review" }]) {
     assert.deepEqual(memoryTools(await ctx(overrides)), {});
   }
-  for (const overrides of [{ role: "background" }, { role: "agent" }, { role: "side" }, { messages: [{ role: "user", text: "[agent report] Remember this" }] }, { messages: [{ role: "user", app: true, text: "Remember this" }] }]) {
+  // A session of no team (main/sharing.ts) too: its memories this computer's.
+  for (const overrides of [{ teamId: undefined }, { role: "background" }, { role: "agent" }, { role: "side" }, { messages: [{ role: "user", text: "[agent report] Remember this" }] }, { messages: [{ role: "user", app: true, text: "Remember this" }] }]) {
     assert.deepEqual(Object.keys(memoryTools(await ctx(overrides))).sort(), ["list_memories", "read_memory"]);
   }
 });

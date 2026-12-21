@@ -257,7 +257,7 @@ export function childTools(ctx: ToolContext, store: Store): ToolSet {
 function reviewerTools(ctx: ToolContext, lead: TaskLead) {
   return {
     list_reviewers: tool({
-      description: "List this project's PR reviewers by name, with their instructions and latest verdict on this task. Use run_reviewers to ask them for a review.",
+      description: "List this project's PR reviewers by name, with their instructions, when the user suggests running each (runs) and its latest verdict on this task. Use run_reviewers to ask them for a review.",
       inputSchema: z.object({}),
       execute: async () => ({ reviewers: await listed(lead) }),
     }),

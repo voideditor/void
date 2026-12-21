@@ -101,10 +101,18 @@ test("invalid, sensitive and repeated suggestions cannot poison the rest of a ba
   assert.deepEqual(t.saved, [{ add: [memory, second] }]);
 });
 
+test("a session of no team is remembered too, made signed in or out (memories.ts keeps its memories on this computer)", async () => {
+  for (const extra of [{ teamId: undefined }, { teamId: undefined, creator: undefined }]) {
+    const t = task(extra);
+    await complete(t);
+    assert.deepEqual(t.saved, [{ add: [memory] }], JSON.stringify(extra));
+  }
+});
+
 test("no provider call for ineligible, private, opted-out, or simulated tasks", async () => {
   for (const extra of [
     { visibility: "private" }, { creator: { id: "other" } }, { role: "side" }, { role: "agent" }, { parentId: "parent" },
-    { taskId: "parent" }, { archivedAt: 1 }, { reviewRun: "review" }, { stopped: {} }, { teamId: undefined },
+    { taskId: "parent" }, { archivedAt: 1 }, { reviewRun: "review" }, { stopped: {} }, { teamId: undefined, creator: { id: "other" } },
     { unassigned: true }, { messages: [user("My request"), answer({ finished: false })] },
     { messages: [user("Original"), answer(), user("Keep going")] },
     { messages: [user("Don't remember this discussion."), answer()] },

@@ -38,6 +38,13 @@ function fixture(t) {
   replace("data", { store: { dir, threads: async () => [] } });
   replace("ipc", { emit: noop });
   replace("memoryCache", { clearMemoryCache: noop });
+  // Every team read shared with (main/sharing.ts sorts them as this computer takes them; not what's checked here).
+  replace("sharing", {
+    sortTeams: async (_client, _me, teams) => ({ teams, shared: teams.map((t) => t.id), ask: null }),
+    shareWith: async () => {}, putOff: async () => {}, forgetTeam: async () => {},
+  });
+  replace("skills", { moveSkillsUp: async () => {} });
+  replace("localMemoryPass", { rememberHere: async () => {} });
   replace("cloudSync", {
     forgetSent: (all) => { if (all) state.resets++; }, gitHubProjects: async () => [],
     sendShared: (s) => { if (s) state.senders.push(s.me.id); }, why: (e) => e,

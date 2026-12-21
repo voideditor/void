@@ -317,7 +317,6 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
   }, [current]);
   return (
     <div ref={list} className="project-tasks">
-      {rows.length === 0 && <p className="project-tasks-none">No sessions in progress</p>}
       {rows.slice(0, pages * PAGE).map((row) => (
         <TaskItem
           key={row.key}

@@ -6,7 +6,7 @@
 // or its page. One its reply waited on isn't listed (it's a call in the chat). The New tab offers Running. A command's line
 // opens to what it printed; check_background's to its output. A reply that runs out of steps has Resume in Chat view too,
 // in the conversation. Its task's bots reviewing are counted in the same line ("1 background agent, 1 command and 1 bot
-// running"), which opens the tab on them, under Bots.
+// running"), which opens the tab on them, under Running.
 // Replies come from the mock model (--mock-ai), with its steps capped at 6 (VOID_MAX_STEPS).
 // Usage: node e2e/running.js
 const { _electron: electron } = require("playwright-core");
@@ -365,7 +365,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   check(!!done && calls === 9 && (await resume.count()) === 0 && (await chatPane.locator(".ran-out").count()) === 0, "Resume: it goes on from where it stopped, to its end (all 9 calls), and Resume and its line go", { calls, ranOut: done?.ranOut });
 
   // ---- its task's bots reviewing, in the same line as its background agents and commands, which opens the Background tab
-  // on them under Bots, in view
+  // on them under Running, with the others, in view
   await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
   // A commit the mock reviews a minute late, so its review's still going while it's looked at.
   fs.writeFileSync(path.join(REPO, "notes.md"), "Notes: review slowly\n");
@@ -385,15 +385,15 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const botShown = await until(async () => {
     const got = await page.evaluate(() => {
       const list = document.querySelector(".side-body .running-page");
-      const part = document.querySelector('.side-body .running-part[data-part="Bots"]');
-      const rows = part ? [...part.querySelectorAll(".running-row")] : [];
+      const part = document.querySelector('.side-body .running-part[data-part="Running"]');
+      const rows = part ? [...part.querySelectorAll('.running-row[data-running^="run:"]')] : [];
       if (!list || rows.length !== 1) return null;
       const [shown, row] = [list.getBoundingClientRect(), rows[0].getBoundingClientRect()];
       return { count: part.querySelector(".kanban-count")?.textContent, label: rows[0].querySelector(".label")?.textContent, verdict: rows[0].querySelector(".reviewer-icon")?.dataset.verdict, inView: row.top >= shown.top && row.bottom <= shown.bottom };
     });
     return got?.verdict === "running" && got;
   }, 5000);
-  check(botShown?.count === "1" && botShown.label === "Bot: Code quality" && botShown.inView, "the line clicked: the Background tab, the bot reviewing under Bots (Bot: Code quality, its magnifier turning), in view", botShown);
+  check(botShown?.count === "3" && botShown.label === "Bot: Code quality" && botShown.inView, "the line clicked: the Background tab, the bot reviewing under Running with the agent and command (Bot: Code quality, its magnifier turning), in view", botShown);
 
   await app.close();
   // Its own commands' (their numbers no one else's), so a failure here leaves none running; no one else's.

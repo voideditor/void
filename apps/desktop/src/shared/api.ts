@@ -196,6 +196,8 @@ export interface Api {
   editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
   /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
+  /** A turn's edits (its reply's, Message.edits) put back, where the lines it touched are as it left them; else it says which file isn't. */
+  undoTurnEdits: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;

@@ -20,7 +20,7 @@ const PREFIX = "refs/void/checkpoints/";
 
 /** Who a checkpoint's commit says made it: git asks for someone, set or not. */
 const MAKER = { GIT_AUTHOR_NAME: "Void", GIT_AUTHOR_EMAIL: "void@localhost", GIT_COMMITTER_NAME: "Void", GIT_COMMITTER_EMAIL: "void@localhost" };
-const git = async (cwd: string, args: string[], env: Record<string, string> = {}) => (await exec("git", args, { cwd, env: { ...process.env, ...MAKER, ...env }, maxBuffer: 256 * 1024 * 1024 })).stdout.trim();
+export const git = async (cwd: string, args: string[], env: Record<string, string> = {}) => (await exec("git", args, { cwd, env: { ...process.env, ...MAKER, ...env }, maxBuffer: 256 * 1024 * 1024 })).stdout.trim();
 
 /** One git command on a worktree's own index at a time (each takes its lock). */
 const turns = new Map<string, ReturnType<typeof oneAtATime>>();
@@ -43,17 +43,30 @@ const treeOf = (worktree: string) =>
     return git(worktree, ["write-tree"], { GIT_INDEX_FILE: index });
   });
 
+/** The files `tree` as a commit on `parent` (none: the first), kept for `chat` by a ref of its own. */
+async function kept(worktree: string, chat: string, tree: string, parent: string): Promise<string> {
+  const commit = await git(worktree, ["commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", "Void checkpoint"]);
+  await git(worktree, ["update-ref", `${PREFIX}${chat}/${commit}`, commit]);
+  return commit;
+}
+
 /** A checkpoint of the worktree's files as they are, kept for `chat`: its commit; null where it's no repository, or git failed. */
 export async function checkpoint(worktree: string, chat: string): Promise<string | null> {
   try {
     const tree = await treeOf(worktree);
-    const head = await git(worktree, ["rev-parse", "--verify", "-q", "HEAD"]).catch(() => "");
-    const commit = await git(worktree, ["commit-tree", tree, ...(head ? ["-p", head] : []), "-m", "Void checkpoint"]);
-    await git(worktree, ["update-ref", `${PREFIX}${chat}/${commit}`, commit]);
-    return commit;
+    return await kept(worktree, chat, tree, await git(worktree, ["rev-parse", "--verify", "-q", "HEAD"]).catch(() => ""));
   } catch {
     return null;
   }
+}
+
+/**
+ * A checkpoint of the worktree's files as they are, on the checkpoint `parent` (a turn's end, on its start: turnEdits.ts), so
+ * that commit's changes are what changed since; null where nothing has. Throws where git fails.
+ */
+export async function checkpointSince(worktree: string, chat: string, parent: string): Promise<string | null> {
+  const [tree, before] = await Promise.all([treeOf(worktree), git(worktree, ["rev-parse", `${parent}^{tree}`])]);
+  return tree === before ? null : kept(worktree, chat, tree, parent);
 }
 
 /** Whether the worktree's files are other than they were at the checkpoint `commit`. */
@@ -87,21 +100,24 @@ export async function restore(worktree: string, commit: string): Promise<void> {
 }
 
 /**
- * As a reply to the message the user typed starts, as Conductor takes one: its worktree's files as they are, kept on it,
- * unless it has them. None for the app's own (an agent's report, a command's output), which aren't edited.
+ * As a reply starts, its worktree's files as they are (where its turn's edits count from: turnEdits.ts): as Conductor takes
+ * one, kept on the message the user typed it replies to, unless that has them; not on the app's own (an agent's report, a
+ * command's output), which aren't edited, nor on a reply it goes on with. Null with no worktree, or git failing.
  */
-export async function checkpointed(thread: Thread): Promise<void> {
+export async function checkpointed(thread: Thread): Promise<string | null> {
   const last = thread.messages.at(-1);
-  const app = ["report", "terminal"].includes(userCall(last?.text ?? "").name);
-  if (last?.role !== "user" || app || last.checkpoint || !thread.worktreePath) return;
+  if (!thread.worktreePath) return null;
+  if (last?.role === "user" && last.checkpoint) return last.checkpoint;
   const kept = await checkpoint(thread.worktreePath, thread.id);
-  if (!kept) return;
+  const app = ["report", "terminal"].includes(userCall(last?.text ?? "").name);
+  if (!kept || last?.role !== "user" || app) return kept;
   await store
     .update(thread.id, (saved) => {
       const message = saved.messages.find((m) => m.id === last.id);
       if (message) message.checkpoint = kept;
     })
     .catch(() => {});
+  return kept;
 }
 
 /** A chat's checkpoints' refs, in the repository `place` is in (an error, if it's in none, or gone). */

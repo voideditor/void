@@ -1662,6 +1662,26 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
   if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
   arrows between versions, no versions kept but that one.
+- **A turn's edits** (`TurnEditsBlock`, `.turn-edits`, `main/turnEdits.ts`): a reply whose turn changed files in its chat's
+  worktree ends, in Chat view, with a block of them, its last part, in the same frame the reply's shown ended (nothing while it
+  goes). What changed is what differs between the turn's start checkpoint and one taken as it ends, on it (Editing a message's
+  checkpoints, tracked and untracked files, not ignored ones), so a command's edits count as its tools' do; a file edited and
+  then put back isn't. A turn that called no tools changed nothing, and ends with no checkpoint taken. The block is a block of content (`--border`, `--radius-md`): a 36 head, its words 12 in, "3 files
+  changed" (`--weight-medium`), its lines (`LineCounts`), its `Caret`, the three one control that folds it (open at first;
+  pointed at, `--hover` behind them, out past them as a tool's line has it); at its right, 6 from its edge, Undo (`Undo2` 14, a
+  small ghost button). Under a line, its files, a row each (`--control-md`, 2 apart, 4 in from the block's edges, the rows'
+  words 8 in): `FileIcon` 14, its name, New or Deleted (a `.count`) where it was added or deleted, its folder (`--muted`,
+  `--text-sm`, cut short), its lines at the right; the first 200 listed, "N files more" (`--muted`, `--text-sm`) for the rest;
+  past a group of tool calls' height (360, or half the window) they scroll. A row pointed at reads the turn's diff; clicked,
+  Changes opens beside the chat on it (the end checkpoint, a commit whose parent is the start's), its bar's scope saying "This
+  turn", gone to that file, in the frame it's shown. Undo asks first (Dialog): "Undo this turn’s edits?", "Puts back the 3 files
+  it changed as they were before it. Changes made since to other lines stay.", Cancel, Undo. It applies the turn's diff the
+  other way to the files as they are, checked whole first: where a line it touched has changed since, nothing's put back and
+  an error popup names the file; changes since to other lines, and other files, stay. Done, the head says Undone (`--muted`,
+  `--text-sm`) where Undo was, its files and lines `--dimmed`, still there to open; and the agent's told with the next message
+  it gets (a reminder naming the files, before the user's words). Undo's off (`aria-disabled`, its tooltip saying why) while a
+  reply goes in the chat, and where another chat replied in the same worktree while the turn went (its edits can't be told
+  from that chat's).
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's expanded or multiline box, the + starts the controls row below the text.

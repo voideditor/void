@@ -545,6 +545,31 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
   }
+  // A turn's edits (A turn's edits): a reply whose command changed two files and added one, the block under it; a file in it
+  // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. The Changes tab
+  // closed after, the column hidden, as the screens after it start.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
+    const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
+    await send(CHAT, `/tool bash ${JSON.stringify({ command })}`);
+    const edits = page.locator(".messages:not([hidden]) .turn-edits").last();
+    await edits.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits");
+    await edits.locator('.turn-edits-file[data-path="src/cart.ts"]').click();
+    await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
+    await sleep(400);
+    await shot("turn-edits-changes");
+    await edits.locator('button[aria-label="Undo edits"]').click();
+    await page.locator(".alert").waitFor();
+    await shot("turn-edits-undo");
+    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
+    await edits.locator(".turn-edits-undone").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits-undone");
+    await page.locator('.side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+    await closeColumn();
+  }
   // What's running, over the input box (Running): a background command and a background agent, one line; clicked, the side
   // column's Background tab (Background and Bots, the task's reviews in Bots); the agent's card, its page, its steps as they
   // come; the command's, its terminal; both stopped.

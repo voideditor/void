@@ -7,6 +7,7 @@ import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
+import { undoNotes } from "../agent/undoNotes";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
 import { worktreeChanged } from "../status";
@@ -300,8 +301,8 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
-const wordsOf = (message: Message, spec: boolean) =>
-  modelParts(message, spec)
+const wordsOf = (message: Message, spec: boolean, note?: string) =>
+  modelParts(message, spec, note)
     .flatMap((part) => {
       if (part.type === "file") return [NO_IMAGE];
       return part.type === "text" ? [part.text] : [];
@@ -312,13 +313,14 @@ const wordsOf = (message: Message, spec: boolean) =>
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
   const spec = thread.mode === "spec";
+  const notes = undoNotes(thread.messages);
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec) : []));
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, spec, notes.get(m.id)) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return promptOf(now);
-  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec, notes.get(m.id))}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
   return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);
 }

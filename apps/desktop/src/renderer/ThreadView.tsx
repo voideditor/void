@@ -7,7 +7,7 @@ import { callText, userCall } from "../shared/spec";
 import { logOf, savedLog, senderLabel, specOf, toldText } from "../shared/specState";
 import type { SettingsChange } from "../shared/chatSettings";
 import { isSpecTask } from "../shared/newChat";
-import type { Thread, UserRequest, WorkItem } from "../shared/types";
+import type { Thread, TurnEdits, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { AgentReport, Compacted, TerminalRan } from "./AppLines";
 import { Asks, AsksDock, requestAsk, specAsks, waitingAsk, type Ask } from "./Asks";
@@ -28,6 +28,7 @@ import { Running, useWorkLinks } from "./Running";
 import { SpecView } from "./SpecView";
 import { useSteers, withSent } from "./Steers";
 import { inputOf, isRecord, isTodo, PendingRequests, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part, type Reply } from "./ToolCall";
+import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
 import { EditingContext, UserBubble } from "./UserBubble";
@@ -49,6 +50,8 @@ interface ThreadViewProps {
   /** A reply's command run in the terminal: what it printed goes to `chat` as it ends. */
   onRun: ((command: string, chat?: string) => void) | undefined;
   onOpenFile: (file: string, line: number | null) => void;
+  /** Changes beside it, on a turn's diff (`to`: its edits' second checkpoint), gone to `file` (A turn's edits). */
+  onOpenEdits?: ((to: string, file: string) => void) | undefined;
   /** Its own settings changed by its pickers (ChatPickers). */
   onSettingsChange: (change: SettingsChange) => void;
   onOpenSettings: () => void;
@@ -77,7 +80,7 @@ function Suggestion({ resume }: { resume: ReactNode }) {
   ) : null;
 }
 
-export function ThreadView({ thread: saved, transcript, requests, pendingMessages, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, going, working, autoFocus = true, restore }: ThreadViewProps) {
+export function ThreadView({ thread: saved, transcript, requests, pendingMessages, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, work, onOpenWork, onOpenRunning, going, working, autoFocus = true, restore }: ThreadViewProps) {
   const specTask = isSpecTask(saved);
   const spec = specTask && !transcript;
   const showChat = !specTask || transcript !== undefined;
@@ -122,7 +125,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
         <div className="thread" data-chat={thread.id}>
           {showChat && (
             <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}>
-              <ChatLog thread={thread} messages={messages} onRun={run} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})} />
+              <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})} />
               {replying && isThinking(messages, active, spec || waiting) && <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>}
               {steers}
               {questions.length > 0 && <Asks asks={questions} />}
@@ -214,7 +217,7 @@ function isThinking(messages: UIMessage[], active: boolean, hidden: boolean): bo
   return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last) && showsToolCall(last));
 }
 
-interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "requests"> {
+interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpenEdits" | "requests"> {
   messages: UIMessage[];
   plan: Part | null;
   /** A reply's going: its last message, which alone may show Compacting. */
@@ -223,13 +226,17 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "reque
   onGitHub: () => void;
 }
 
-function ChatLog({ thread, messages, onRun, requests, plan, going, onGitHub }: ChatLogProps) {
+function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, onGitHub }: ChatLogProps) {
   const shown = useMemo(() => withSent(messages, thread.messages), [messages, thread.messages]);
   // Steering chunks contain the model's copy. Display the original words and authenticated name held by this chat.
   const incoming = useMemo(() => new Map(savedLog(thread.messages.filter((m) => m.inboxId)).map((m) => [m.id, m])), [thread.messages]);
+  const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
+  const edited = useTurnEditsActions(thread.id, thread.worktreePath, going, onOpenEdits);
   return (
     <PendingRequests.Provider value={requests}>
-      <MessageList spec={isSpecTask(thread)} messages={shown} incoming={incoming} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} />
+      <TurnEditsOf.Provider value={edited}>
+        <MessageList spec={isSpecTask(thread)} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} />
+      </TurnEditsOf.Provider>
       {!going && thread.messages.at(-1)?.ranOut && <RanOut />}
       <GitHubWanted messages={messages} onConnected={onGitHub} />
     </PendingRequests.Provider>
@@ -287,6 +294,8 @@ interface ItemProps {
   going?: boolean | undefined;
   /** A reply drawn a moment later (useDrawnFrom): till then, its box alone. */
   later?: boolean | undefined;
+  /** What its turn changed, if it's the reply they're kept on (Message.edits): after all it shows (A turn's edits). */
+  edits?: TurnEdits | undefined;
 }
 
 /**
@@ -309,11 +318,12 @@ function useDrawnFrom(count: number): number {
   return from ?? 0;
 }
 
-export function MessageList({ messages, incoming, planId = null, going = false, ...props }: Omit<Partial<ItemProps>, "message"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage> }) {
+/** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
+export function MessageList({ messages, incoming, edits, planId = null, going = false, ...props }: Omit<Partial<ItemProps>, "message" | "edits"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage>; edits?: ReadonlyMap<string, TurnEdits> }) {
   const shown = messages.flatMap((m) => steered(m, incoming));
   const from = useDrawnFrom(shown.length);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
-  return shown.map((m, i) => <MessageItem key={m.id} message={m} planId={hasTodo(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} {...props} />);
+  return shown.map((m, i) => <MessageItem key={m.id} message={m} planId={hasTodo(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} edits={edits?.get(m.id)} {...props} />);
 }
 
 /** A reply as the turns it was: messages the user added while it ran (spec mode's) where it took them in, between its steps. */
@@ -368,7 +378,7 @@ function partShown(part: UIMessage["parts"][number], i: number, planId: string |
   return isTodo(part) ? <TodoList key={part.toolCallId} part={part} /> : IN_GROUP;
 }
 
-const MessageItem = memo(function MessageItem({ message: m, spec = false, onRun, planId, openCalls, going = false, later = false }: ItemProps) {
+const MessageItem = memo(function MessageItem({ message: m, spec = false, onRun, planId, openCalls, going = false, later = false, edits }: ItemProps) {
   if (m.role === "user") return <UserMessage message={m} spec={spec} />;
   const shown: ReactNode[] = [];
   let calls: Part[] = [];
@@ -383,7 +393,7 @@ const MessageItem = memo(function MessageItem({ message: m, spec = false, onRun,
     if (node === IN_GROUP && isToolUIPart(part)) calls.push(part);
     else if (node !== IN_GROUP && node) show(node);
   }
-  show();
+  show(edits && <TurnEditsBlock key="edits" id={m.id} edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
   return shown.length > 0 ? <div className="reply">{later ? null : shown}</div> : null;

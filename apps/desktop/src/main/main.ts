@@ -43,6 +43,7 @@ import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./te
 import { finished, turnEnded } from "./taskLife";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
+import { turnEditHandlers } from "./turnEdits";
 import { sendLeftOver } from "./steering";
 import { keepUpdated, prepareUpdateOnQuit, updateHandlers } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
@@ -166,6 +167,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...projectHandlers,
     ...threadHandlers,
     ...editHandlers,
+    ...turnEditHandlers,
     ...gitHubHandlers,
     ...reviewHandlers,
     ...reviewRunHandlers,

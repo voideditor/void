@@ -17,6 +17,10 @@
 // pointed at; a switch's longest wait in the second after it's drawn at 50ms and 150ms (a frame or
 // two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
 // set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
+// A turn's edits, in a worktree of 3000 files more: a file under a reply picked, Changes on the turn's diff at that file (a
+// pick's limits); Undo asked first (a switch's), shown undone (making something's), its files put back on disk at 300ms and
+// 800ms; and what a turn's edits add to the end of its reply (its checkpoint, its files read, its block drawn), over a reply
+// that edits none, at 150ms and 400ms.
 // In a second client signed into the loopback test cloud, time showing a teammate's messages while fresh reads are held.
 // Usage: node e2e/speed.js [--teammates]  (with the flag, only the teammate checks, no local repositories)
 const { _electron: electron } = require("playwright-core");
@@ -71,6 +75,10 @@ const PICKED = { median: 150, worst: 300 };
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
 const GIT = { median: 3000, worst: 8000 };
+/** A turn's edits put back (Undo, once asked): from the click to its files on disk as they were, in a worktree of 3000 files. */
+const UNDO = { median: 300, worst: 800 };
+/** What a turn's edits add to the end of its reply (the checkpoint as it ends, its files read, its block drawn), over one with none. */
+const TURN_END = { median: 150, worst: 400 };
 /**
  * The pointer moved right after a switch: the longest a move waits for a frame to show it, what's under it drawn pointed at, in
  * the second after the switch is drawn. A frame or two; a moment where pointing shows nothing fails.
@@ -225,6 +233,38 @@ for (const project of projects) {
     const have = threads.filter((th) => th.worktreePath === tree && !th.archivedAt).length;
     for (let c = have; c < 3; c++) chat(`${project.name} t${t} c${c}`, project.id, tree, 30);
   }
+}
+// proj6's task0: 3000 files more, and its task's chat, whose six turns each rewrote three of its files (A turn's edits): each
+// turn's files as it began and as it ended, checkpoints as the app keeps them (each a commit on the one before), on its reply.
+const EDITS_TREE = projects[6].tasks[0];
+fs.mkdirSync(path.join(EDITS_TREE, "vendor"));
+for (let f = 0; f < 3000; f++) fs.writeFileSync(path.join(EDITS_TREE, "vendor", `lib${f}.js`), `module.exports = ${f};\n`);
+git(EDITS_TREE, "add", ".");
+git(EDITS_TREE, "commit", "-qm", "Vendor");
+const edited = chat("Edited turns", "p6", EDITS_TREE, 6, 1, { createdAt: now - 6e6 });
+{
+  const index = path.join(WORK, "edits-index");
+  const own = (...args) => execFileSync("git", args, { cwd: EDITS_TREE, env: { ...env, GIT_INDEX_FILE: index } }).toString().trim();
+  own("read-tree", "HEAD");
+  const kept = (parent) => {
+    own("add", "-A");
+    const commit = own("commit-tree", own("write-tree"), "-p", parent, "-m", "Void checkpoint");
+    own("update-ref", `refs/void/checkpoints/${edited.id}/${commit}`, commit);
+    return commit;
+  };
+  let from = kept(git(EDITS_TREE, "rev-parse", "HEAD"));
+  for (let k = 0; k < 6; k++) {
+    for (let f = 3 * k; f < 3 * k + 3; f++) fs.writeFileSync(path.join(EDITS_TREE, "src", `file${f}.ts`), `${code(200)}\n`);
+    const to = kept(from);
+    const files = own("diff-tree", "-r", "--numstat", from, to).split("\n").map((line) => {
+      const [added, removed, file] = line.split("\t");
+      return { path: file, status: "modified", added: Number(added), removed: Number(removed) };
+    });
+    edited.messages[2 * k + 1].edits = { from, to, files, count: files.length, added: files.reduce((n, f) => n + f.added, 0), removed: files.reduce((n, f) => n + f.removed, 0) };
+    from = to;
+  }
+  fs.rmSync(index, { force: true });
+  fs.writeFileSync(path.join(DATA, "threads", `${edited.id}.json`), JSON.stringify(edited));
 }
 // Chats to delete, in proj0's task2, after its own.
 const doomed = [0, 1, 2].map((i) => chat(`Doomed ${i}`, "p0", P0.tasks[2], 3));
@@ -1078,6 +1118,88 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     }
     within("the Kanban box's worktree picker, opened", opened, SWITCH);
     within("another worktree, picked in it", chosen, SWITCH);
+  }
+
+  // ---- a turn's edits: a file under a reply picked, Changes beside the chat on that turn's diff, gone to it; Undo, asked
+  // first, shown undone, its files put back; and what a turn's edits add to the end of its reply, over one that edits none
+  {
+    await show(edited);
+    const blocks = ".messages:not([hidden]) .turn-edits";
+    const nameOf = (k) => `file${3 * k + 2}.ts`;
+    const turnFile = (k) => page.locator(blocks).nth(k).locator(`.turn-edits-file[data-path="src/${nameOf(k)}"]`);
+    /** Changes shows a turn's diff (This turn), the file named so at its top, its lines drawn: the one shown, not one kept out of sight. */
+    const turnShown = (name) => {
+      const review = [...document.querySelectorAll(".side-body .review")].find((r) => r.checkVisibility());
+      const bar = review?.querySelector('.review-bar button[aria-label="Changes shown"]')?.textContent ?? "";
+      const changes = review?.querySelector(".changes");
+      const file = changes && [...changes.querySelectorAll(".changed-file")].find((f) => f.querySelector(".changed-file-name")?.textContent === name);
+      return bar.includes("This turn") && !!file?.querySelector(".diff") && Math.abs(file.getBoundingClientRect().top - changes.getBoundingClientRect().top) <= 1;
+    };
+    // The first, not timed: Changes' code loaded, as a chat's column has it once it's been opened.
+    await click(turnFile(0));
+    await page.waitForFunction(turnShown, nameOf(0));
+    await idle();
+    const picked = [];
+    for (const k of [1, 2, 3, 4, 5, 1]) {
+      picked.push(await timed(await clickOn(turnFile(k)), turnShown, nameOf(k)));
+      await idle();
+    }
+    within("a file under a turn's reply, picked: Changes on the turn's diff, at that file", picked, PICKED);
+
+    const asked = [];
+    const undone = [];
+    const putBack = [];
+    for (const k of [5, 4, 3, 2, 1]) {
+      asked.push(await timed(await clickOn(page.locator(blocks).nth(k).locator('button[aria-label="Undo edits"]')), () => !!document.querySelector(".alert")));
+      const file = path.join(EDITS_TREE, "src", nameOf(k));
+      const before = git(EDITS_TREE, "show", `${edited.messages[2 * k + 1].edits.from}:src/${nameOf(k)}`);
+      const confirm = await clickOn(page.locator(".alert").getByRole("button", { name: "Undo", exact: true }));
+      const began = Date.now();
+      // git writes a file it puts back anew: gone, a moment, between.
+      const read = () => {
+        try {
+          return fs.readFileSync(file, "utf8").trim();
+        } catch {
+          return null;
+        }
+      };
+      const back = (async () => {
+        while (read() !== before && Date.now() - began < 20000) await sleep(5);
+        return Date.now() - began;
+      })();
+      undone.push(await timed(confirm, (k) => !!document.querySelectorAll(".messages:not([hidden]) .turn-edits")[k]?.querySelector(".turn-edits-undone"), k));
+      putBack.push(await back);
+      await idle();
+    }
+    within("Undo, under a turn's reply: asked first", asked, SWITCH);
+    within("Undo, asked: the turn's edits shown undone", undone, MAKE);
+    within("Undo, asked: the turn's files put back on disk, in a worktree of 3000 files", putBack, UNDO);
+
+    /** The reply to the message just sent has ended, its output `mark` in it, and the chat has `count` blocks of edits. */
+    const ended = ([mark, count]) =>
+      [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .reply")].at(-1)?.textContent.includes(mark) === true &&
+      !document.querySelector('.thread-composer button[aria-label="Stop"]') &&
+      document.querySelectorAll(".messages:not([hidden]) .turn-edits").length === count;
+    const reply = async (command, mark, count) => {
+      await page.fill(".thread-composer textarea", `/tool bash ${JSON.stringify({ command })}`);
+      await sleep(100);
+      const time = await timed(key("Enter"), ended, [mark, count]);
+      await idle();
+      return time;
+    };
+    // The agent's told of the edits undone with the next message, not timed: the mock answers it in words.
+    await page.fill(".thread-composer textarea", "Noted the undo (quiet)");
+    await page.press(".thread-composer textarea", "Enter");
+    await page.waitForFunction(() => [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .reply")].at(-1)?.textContent.includes("Noted.") && !document.querySelector('.thread-composer button[aria-label="Stop"]'));
+    await idle();
+    const added = [];
+    let count = await page.locator(blocks).count();
+    for (let r = 0; r < 5; r++) {
+      const plain = await reply(`printf 'plain-%s' ${r}`, `plain-${r}`, count);
+      const edits = await reply(`printf 'export const turn${r} = ${r};\\n' >> src/file30.ts && printf 'edit-%s' ${r}`, `edit-${r}`, ++count);
+      added.push(edits - plain);
+    }
+    within("what a turn's edits add to the end of its reply (in a worktree of 3000 files), over one that edits none", added, TURN_END);
   }
 
   // ---- making things: a message, a new chat, a new worktree's chat, a project, a chat's new name

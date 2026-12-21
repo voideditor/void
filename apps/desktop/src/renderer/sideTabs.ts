@@ -16,7 +16,7 @@ export type PrPart = "conversation" | "files";
  * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: "changes"; commit?: string; at?: number }
+  | { kind: "changes"; commit?: string; at?: number; file?: string; label?: string }
   | { kind: "ci" }
   | { kind: "terminal" }
   | { kind: "new" }
@@ -149,12 +149,16 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
+/** What Changes' bar calls a turn's changes, opened from a file under its reply. */
+export const TURN_CHANGES = "This turn";
+
 /**
  * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
- * from a bot's Runs. `at` tells it's asked for again, the same commit too (DiffView).
+ * from a bot's Runs; a turn's (its edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked
+ * under its reply (A turn's edits). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now() };
+export function openCommit(panes: Panes, hash: string, file?: string, label?: string): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...(file && { file }), ...(label && { label }) };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }

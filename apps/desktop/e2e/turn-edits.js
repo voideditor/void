@@ -1,0 +1,235 @@
+// A turn's edits (docs/design.md, A turn's edits): a reply whose turn changed files in its chat's worktree ends with a block of
+// them (how many, their lines; a row each, New or Deleted where so), kept on it as two checkpoints, the second a commit on the
+// first. A turn that changes nothing, or changes a file and puts it back, has none. A file picked opens Changes beside the
+// chat on the turn's diff ("This turn"), at that file. Undo, asked first, puts back what the turn changed and nothing else
+// (a change since to another line stays), and the agent's told with the next message; where a line it touched has changed
+// since, nothing's put back and it says which file. Undo's off while a reply goes in the chat, and where another chat
+// replied in the same worktree as the turn went. Driven through the built app, hidden, --mock-ai, in a real git worktree.
+// Usage: node e2e/turn-edits.js
+const { _electron: electron } = require("playwright-core");
+const { execFileSync } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const APP = path.join(__dirname, "..");
+const ELECTRON = require("electron");
+const { TMP } = require("./lib/scratch");
+const WORK = path.join(TMP, "turn-edits");
+const DATA = path.join(WORK, "data");
+const BIN = path.join(WORK, "bin");
+const MAIN = path.join(WORK, "main");
+const REPO = path.join(WORK, "demo");
+const HOME = path.join(WORK, "home");
+const MODELS = path.join(WORK, "models.json");
+
+let failures = 0;
+function check(ok, what, got) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || got === undefined ? "" : `\n     got: ${JSON.stringify(got).slice(0, 1500)}`}`);
+  if (!ok) failures++;
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function until(fn, ms = 10000) {
+  const end = Date.now() + ms;
+  let got;
+  while (Date.now() < end) {
+    got = await fn();
+    if (got) return got;
+    await sleep(25);
+  }
+  return got;
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+fs.rmSync(WORK, { recursive: true, force: true });
+for (const dir of [path.join(DATA, "threads"), BIN, path.join(MAIN, "src"), HOME]) fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
+const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
+const LINES = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\n";
+fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
+fs.writeFileSync(path.join(MAIN, "src", "a.ts"), LINES);
+fs.writeFileSync(path.join(MAIN, "src", "b.ts"), "export const b = 1;\n");
+fs.writeFileSync(path.join(MAIN, "src", "gone.ts"), "export const gone = true;\n");
+for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
+const git = (...args) => execFileSync("git", args, { cwd: REPO, env, encoding: "utf8" }).trim();
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
+fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
+fs.writeFileSync(
+  MODELS,
+  JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", npm: "@ai-sdk/anthropic", env: ["ANTHROPIC_API_KEY"], models: { "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 1000000, output: 8000 } } } } }),
+);
+// The task's chat in the worktree, and another chat there (the same worktree's), each with an exchange from before.
+const at = Date.now() - 600_000;
+const CHAT = randomUUID();
+const OTHER = randomUUID();
+const said = (text) => ({ type: "text", text, state: "done" });
+for (const [id, title, when] of [[CHAT, "Edits", at], [OTHER, "Other", at + 10]]) {
+  fs.writeFileSync(
+    path.join(DATA, "threads", `${id}.json`),
+    JSON.stringify({
+      id, mode: "chat", projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, model: "claude-opus-5-5", createdAt: when, updatedAt: when, readAt: when,
+      messages: [
+        { id: randomUUID(), role: "user", text: "Hello (quiet)", createdAt: when },
+        { id: randomUUID(), role: "assistant", text: "Noted.", parts: [{ type: "step-start" }, said("Noted.")], createdAt: when + 1 },
+      ],
+    }),
+  );
+}
+const saved = (id = CHAT) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${id}.json`), "utf8"));
+const lastReply = (id = CHAT) => saved(id).messages.filter((m) => m.role === "assistant").at(-1);
+const file = (name) => (fs.existsSync(path.join(REPO, name)) ? fs.readFileSync(path.join(REPO, name), "utf8") : null);
+const write = (name, text) => fs.writeFileSync(path.join(REPO, name), text);
+const bash = (command) => `/tool bash ${JSON.stringify({ command })}`;
+const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${CHAT}`).split("\n").filter(Boolean);
+
+(async () => {
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: MODELS } });
+  const page = await app.firstWindow();
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
+  const logs = [];
+  page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
+  await page.waitForSelector(".sidebar .row");
+  await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
+  await page.locator('.kanban .task-row[data-title="Edits"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Edits");
+  await page.locator(".thread-composer textarea").waitFor();
+
+  const replying = (thread = CHAT) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), thread);
+  const settled = (count, id = CHAT) => until(async () => saved(id).messages.length === count && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
+  /** Sends `text`, waiting for its reply, saved. */
+  const ask = async (text) => {
+    const count = saved().messages.length + 2;
+    await page.fill(".thread-composer textarea", text);
+    await page.press(".thread-composer textarea", "Enter");
+    await settled(count);
+  };
+  const shown = () => page.locator(".messages:not([hidden])");
+  const blocks = () => shown().locator(".turn-edits");
+  const block = (i) => blocks().nth(i);
+  const rows = (i) => block(i).locator(".turn-edits-file").evaluateAll((els) => els.map((el) => ({ path: el.dataset.path, tag: el.querySelector(".count")?.textContent ?? null, lines: el.querySelector(".line-counts")?.textContent ?? "" })));
+  const undo = async (i) => {
+    await block(i).locator('button[aria-label="Undo edits"]').click();
+    await page.locator(".alert").waitFor({ timeout: 3000 });
+    const asked = await page.evaluate(() => ({ title: document.querySelector(".alert .alert-title")?.textContent, buttons: [...document.querySelectorAll(".alert .alert-buttons button")].map((b) => b.textContent) }));
+    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
+    return asked;
+  };
+
+  // ---- a turn that edits, adds and deletes files: its block under its reply, kept on it as two checkpoints
+  await ask(bash("perl -pi -e 's/^two$/TWO/' src/a.ts && printf 'export const fresh = 1;\\n' > src/new.ts && rm src/gone.ts"));
+  const first = lastReply();
+  const start = saved().messages.filter((m) => m.role === "user").at(-1).checkpoint;
+  check(
+    !!first.edits && first.edits.from === start && /^[0-9a-f]{40}$/.test(first.edits.to) && git("rev-parse", `${first.edits.to}^`) === start && refs().includes(`refs/void/checkpoints/${CHAT}/${first.edits.to}`),
+    "a turn that changed files keeps them on its reply: where it began (its message's checkpoint) and a checkpoint on it as it ended, kept by a ref",
+    first.edits,
+  );
+  check(
+    same(first.edits?.files, [
+      { path: "src/a.ts", status: "modified", added: 1, removed: 1 },
+      { path: "src/gone.ts", status: "deleted", added: 0, removed: 1 },
+      { path: "src/new.ts", status: "added", added: 1, removed: 0 },
+    ]) && first.edits.count === 3 && first.edits.added === 2 && first.edits.removed === 2 && !first.edits.shared,
+    "its files: each, how it changed and its lines, and all of them told",
+    first.edits,
+  );
+  await blocks().first().waitFor({ timeout: 5000 });
+  check((await block(0).locator(".turn-edits-title").textContent()) === "3 files changed" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: 3 files changed, +2 −2", await block(0).textContent());
+  check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: "Deleted", lines: "−1" }, { path: "src/new.ts", tag: "New", lines: "+1" }]), "a row each: New and Deleted where so, its lines", await rows(0));
+  check(
+    (await page.evaluate(() => document.querySelector(".messages:not([hidden]) .reply:has(.turn-edits) > :last-child")?.classList.contains("turn-edits"))) === true,
+    "the block is the reply's last part, after its words",
+  );
+
+  // ---- a turn that changes nothing, and one that changes a file and puts it back: none
+  const before = refs().length;
+  await ask("Hello again (quiet)");
+  check(!lastReply().edits && (await blocks().count()) === 1, "a turn that changed nothing has no block", lastReply());
+  await ask(bash("printf 'x' >> src/b.ts && git checkout -- src/b.ts"));
+  check(!lastReply().edits && (await blocks().count()) === 1, "a turn that changed a file and put it back has none either", lastReply().edits);
+  check(refs().length === before + 2, "and no checkpoint is kept as either ended (only as each began)", refs().length - before);
+
+  // ---- a file picked: Changes beside the chat, on the turn's diff, at that file
+  await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();
+  const opened = await until(() =>
+    page.evaluate(() => {
+      const bar = document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent;
+      const names = [...document.querySelectorAll(".side-body .changed-file .changed-file-name")].map((n) => n.textContent);
+      return bar?.includes("This turn") && names.length === 3 ? { bar, names } : null;
+    }),
+  );
+  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "a file picked opens Changes beside the chat, on the turn's diff alone (This turn)", opened);
+  const atTop = await until(() =>
+    page.evaluate(() => {
+      const changes = document.querySelector(".side-body .changes");
+      const a = [...(changes?.querySelectorAll(".changed-file") ?? [])].find((f) => f.querySelector(".changed-file-name")?.textContent === "a.ts");
+      return !!a && a.querySelector(".diff")?.textContent.includes("TWO") && Math.abs(a.getBoundingClientRect().top - changes.getBoundingClientRect().top) <= 1;
+    }),
+  );
+  check(atTop, "gone to that file: at the top of the changes, its lines drawn");
+
+  // ---- Undo: asked first, the turn's edits put back, a change since to another line kept; Undone; the agent told, once
+  write("src/a.ts", file("src/a.ts").replace("eight", "EIGHT (mine)"));
+  const asked = await undo(0);
+  check(asked.title === "Undo this turn’s edits?" && same(asked.buttons.slice(-2), ["Cancel", "Undo"]), "Undo asks first: Undo this turn’s edits?, Cancel, Undo", asked);
+  await block(0).locator(".turn-edits-undone").waitFor({ timeout: 5000 });
+  await until(() => lastReplyWith((m) => m.edits?.to === first.edits.to)?.edits.undoneAt);
+  check(file("src/a.ts") === LINES.replace("eight", "EIGHT (mine)") && file("src/new.ts") === null && file("src/gone.ts") === "export const gone = true;\n", "undone: what the turn changed put back (an edited line, a file added, one deleted), a change since to another line kept", { a: file("src/a.ts"), fresh: file("src/new.ts"), gone: file("src/gone.ts") });
+  check(typeof lastReplyWith((m) => m.edits?.to === first.edits.to)?.edits.undoneAt === "number", "its edits saved undone");
+  check((await block(0).locator('button[aria-label="Undo edits"]').count()) === 0 && (await block(0).getAttribute("data-undone")) === "", "the block says Undone where Undo was");
+  await ask("What changed?");
+  const told = lastReply().text;
+  check(told.includes("The user undid the edits of one of your earlier turns: src/a.ts, src/gone.ts, src/new.ts are back as before it."), "the agent's told, with the next message it gets", told.slice(0, 400));
+  await ask("And now?");
+  check(!lastReply().text.includes("undid"), "once: not with the message after", lastReply().text.slice(0, 200));
+
+  // ---- where a line the turn touched has changed since: nothing's put back, and it says which file
+  await ask(bash("perl -pi -e 's/^three$/THREE/' src/a.ts && printf 'export const c = 1;\\n' > src/c.ts"));
+  write("src/a.ts", file("src/a.ts").replace("THREE", "3 (mine)"));
+  const clash = file("src/a.ts");
+  await undo(1);
+  const popup = await until(() => page.evaluate(() => document.querySelector(".error-popup")?.textContent ?? null));
+  check(!!popup && popup.includes("Couldn’t undo the edits") && popup.includes("src/a.ts has changed since, where this turn edited it."), "a line the turn touched changed since: it says which file", popup);
+  check(file("src/a.ts") === clash && file("src/c.ts") === "export const c = 1;\n" && !lastReply().edits?.undoneAt, "and nothing's put back, the turn's other file too", { a: file("src/a.ts"), c: file("src/c.ts") });
+  await until(async () => (await block(1).locator('button[aria-label="Undo edits"]').count()) === 1);
+  check((await block(1).locator(".turn-edits-undone").count()) === 0, "its block still has Undo");
+
+  // ---- Undo's off while a reply goes in the chat
+  const waited = saved().messages.length + 2;
+  await page.fill(".thread-composer textarea", bash("sleep 3"));
+  await page.press(".thread-composer textarea", "Enter");
+  await until(() => replying());
+  check((await block(1).locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === "true", "Undo's off while a reply goes");
+  await settled(waited);
+  check(await until(async () => (await block(1).locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === null), "and on again once it's ended");
+
+  // ---- another chat replying in the same worktree as the turn went: its edits can't be told apart, so Undo's off
+  const count = saved().messages.length + 2;
+  await page.fill(".thread-composer textarea", bash("sleep 2 && printf 'export const d = 1;\\n' > src/d.ts"));
+  await page.press(".thread-composer textarea", "Enter");
+  await until(() => replying());
+  await page.evaluate(async (id) => {
+    await window.api.sendMessage(id, "Meanwhile (quiet)", [], { id: crypto.randomUUID() });
+    await window.api.reply(id);
+  }, OTHER);
+  await settled(count);
+  await until(async () => !(await replying(OTHER)), 15000);
+  check(lastReply().edits?.shared === true, "a turn another chat replied in the same worktree beside is kept shared", lastReply().edits);
+  const shared = blocks().last();
+  await shared.waitFor();
+  check((await shared.locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === "true", "its Undo's off");
+
+  check(logs.length === 0, "no errors in the page", logs);
+  await app.close();
+  console.log(failures ? `\n${failures} failed` : "\nall passed");
+  process.exit(failures ? 1 : 0);
+
+  function lastReplyWith(test) {
+    return saved().messages.find((m) => m.role === "assistant" && test(m));
+  }
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -6,6 +6,8 @@ import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
 import type { GitPermissions, GitScope, Proposal } from "./shipping";
 export type { GitAsk, GitPermissions, GitScope, GitStep, Proposal } from "./shipping";
+import type { TurnEdits } from "./turnEdits";
+export type { TurnEdits, TurnFile } from "./turnEdits";
 
 /** The calls the page makes, the events it hears, and the bridge between (shared/api.ts). */
 export type { Api, Bridge, Events } from "./api";
@@ -172,6 +174,8 @@ export interface Message {
    * the edit put its files back, the checkpoint of the files as they were before it.
    */
   edit?: { previous: Message[]; files?: string };
+  /** A reply's (its last piece's): the files its turn changed in its chat's worktree, shown under it (main/turnEdits.ts). */
+  edits?: TurnEdits;
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
   steered?: true;
   /** Sent by the app (what a review round found, a recurring task's words again), not typed by the user. */

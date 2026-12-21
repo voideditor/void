@@ -9,6 +9,7 @@ import type { Store } from "../store";
 import type { NativeTools, ToolContext } from "./context";
 import { createTools, systemPrompt } from "./index";
 import { replyChunks, type ReplyCall } from "./stream";
+import { undoNotes } from "./undoNotes";
 import { ASK_TEXT_TOOL } from "./user";
 
 /** A reply from a provider's model: the AI SDK's loop, with the chat's tools. */
@@ -41,8 +42,16 @@ export function fileAsText(part: UIMessage["parts"][number]): UIMessage["parts"]
   return { type: "text", text: `<attachment filename="${part.filename ?? ""}">\n${text}\n</attachment>` };
 }
 
-/** Keep a Spec’s host-assigned item number first. Chat input is literal. Only the agent's copy carries this explanation of who sent it. */
-export function modelParts(message: Message, spec: boolean): UIMessage["parts"] {
+/**
+ * Keep a Spec’s host-assigned item number first. Chat input is literal. Only the agent's copy carries this explanation of who
+ * sent it; and, before it, `note`: what the app tells the agent with it (edits undone since its last turn: undoNotes.ts).
+ */
+export function modelParts(message: Message, spec: boolean, note?: string): UIMessage["parts"] {
+  const parts = ownParts(message, spec);
+  return note ? [{ type: "text", text: note }, ...parts] : parts;
+}
+
+function ownParts(message: Message, spec: boolean): UIMessage["parts"] {
   if (!message.inboxId) return (message.parts ?? [{ type: "text", text: message.text }]).map(fileAsText);
   const call = spec ? userCall(message.text) : null;
   const name = JSON.stringify(message.sender?.name ?? "Teammate");
@@ -52,13 +61,15 @@ export function modelParts(message: Message, spec: boolean): UIMessage["parts"] 
 }
 
 // A task's first message with the name typed for it: the agent gets the name first.
-export const historyOf = (thread: Thread): UIMessage[] =>
-  savedLog(thread.messages).map((m, i) => {
+export const historyOf = (thread: Thread): UIMessage[] => {
+  const notes = undoNotes(thread.messages);
+  return savedLog(thread.messages).map((m, i) => {
     const saved = thread.messages[i];
     if (!saved) return m;
     const { title } = saved;
-    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved, thread.mode === "spec")] };
+    return { ...m, parts: [...(title ? [{ type: "text" as const, text: `${title}\n\n` }] : []), ...modelParts(saved, thread.mode === "spec", notes.get(saved.id))] };
   });
+};
 
 /** A reply cut off partway, up to its last whole step (one whose tool calls have results); none, if it has none. */
 function wholeSteps(reply: UIMessage): UIMessage[] {

@@ -22,6 +22,9 @@
 // pick's limits); Undo asked first (a switch's), shown undone (making something's), its files put back on disk at 300ms and
 // 800ms; and what a turn's edits add to the end of its reply (its checkpoint, its files read, its block drawn), over a reply
 // that edits none, at 150ms and 400ms.
+// ⌘K's search of the chats: opened and shut at a switch's limits; a word typed, the chats with it shown (its 150ms rest, then
+// the chats' files read as it's asked: there's no index), a word one chat has (every file read) and one most have, at 400ms and
+// 800ms; and one found, picked, its chat of 500 messages at that message, at a chat shown the first time's.
 // In separate clients, time Play through the command's visible output, then a teammate's messages while fresh reads are held.
 // Usage: node e2e/speed.js [--teammates | --terminal]  (either flag runs just those checks, no local repositories)
 const { _electron: electron } = require("playwright-core");
@@ -72,6 +75,11 @@ const LONG_FIRST = { median: 350, worst: 600 };
 const MAKE = { median: 150, worst: 400 };
 /** A pick from a menu: it shuts, then what's picked shows (Changes' file, gone to). */
 const PICKED = { median: 150, worst: 300 };
+/**
+ * A word typed in ⌘K's search, to the chats with it shown: its rest (150ms: ChatSearch's), then the chats' files read for it as
+ * it's asked (no index: main/chatSearch.ts), and its rows drawn.
+ */
+const SEARCH = { median: 400, worst: 800 };
 /** A frame while the window or a panel's edge is dragged: smooth at the median (two frames at 60 a second), a hitch at the slowest. */
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
@@ -231,6 +239,10 @@ const closed = chat("Closed one", "p0", P0.tasks[0], 30, 1, { archivedAt: now - 
 const fixAgent = chat("Fix agent", "p0", FIX, 30);
 const heavyC = chat("Heavy C", "p0", P0.tasks[1], 250, 2);
 const heavyD = chat("Heavy D", "p1", projects[1].tasks[0], 250, 2);
+// A word no other chat has, far up Heavy D, for ⌘K's search to find (every chat's file read for it).
+const FOUND = heavyD.messages[20];
+FOUND.text = "Heavy D, part 10: where does the quokka go?";
+fs.writeFileSync(path.join(DATA, "threads", `${heavyD.id}.json`), JSON.stringify(heavyD));
 for (const project of projects) {
   for (const [t, tree] of project.tasks.entries()) {
     const have = threads.filter((th) => th.worktreePath === tree && !th.archivedAt).length;
@@ -1038,6 +1050,67 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a section of Settings", times.flat(), SWITCH);
     await page.keyboard.press("Escape");
     await page.waitForFunction(closedNow);
+  }
+
+  // ---- ⌘K: the chats' search opened and shut; a word typed, the chats with it shown (its rest, then every chat's file read as
+  // it's asked: no index, main/chatSearch.ts), a word one chat has far up it (each file read) and one most have (it stops at
+  // 50 found); and one found, picked: its chat of 500 messages at that message, in its middle.
+  {
+    const box = ".chat-search .command-input";
+    const opened = () => document.activeElement === document.querySelector(".chat-search .command-input");
+    const shut = () => !document.querySelector(".chat-search");
+    const [a, b] = await rounds(4, [[() => shortcut("K", "meta"), opened], [() => key("Escape"), shut]]);
+    within("⌘K: the chats' search, opened", a, SWITCH);
+    within("⌘K's search, shut (Escape)", b, SWITCH);
+    /** It open on a project's Kanban, nothing typed in it, settled. */
+    const ready = async () => {
+      if (await page.evaluate(shut)) {
+        await toKanban("proj0");
+        await shortcut("K", "meta")();
+        await page.waitForFunction(opened);
+      }
+      await page.fill(box, "");
+      await page.waitForFunction(() => !document.querySelector(".chat-search[aria-busy=true], .chat-search-item"));
+      await idle();
+    };
+    /** What it found for `word` shown, its first row `title`'s (any's, with none), the word lit in it. */
+    const found = ([word, title]) => {
+      const first = document.querySelector(".chat-search:not([aria-busy=true]) .chat-search-item");
+      return !!first && (title === null || first.querySelector(".chat-search-title")?.textContent === title) && [...first.querySelectorAll("mark")].some((m) => m.textContent.toLowerCase() === word);
+    };
+    const typing = (word, title) => [
+      async () => {
+        await ready();
+        return () => page.keyboard.type(word).then(() => null);
+      },
+      found,
+      [word, title],
+    ];
+    const [rare, common] = await rounds(4, [typing("quokka", "Heavy D"), typing("water", null)]);
+    const corpus = `${threads.length} chats, ${(total / 1e6).toFixed(0)} MB`;
+    within(`a word typed in ⌘K's search, one chat's far up it: that chat, each chat's file read (${corpus})`, rare, SEARCH);
+    within(`a word typed in it, most chats': the 50 it finds first (${corpus})`, common, SEARCH);
+    /** The message, drawn in the chat shown, in sight. */
+    const atMessage = (id) => {
+      const el = [...document.querySelectorAll(`.messages-inner > [data-message="${id}"]`)].find((m) => m.getClientRects().length > 0);
+      const scroll = el?.closest(".messages");
+      if (!el || !scroll) return false;
+      const [at, view] = [el.getBoundingClientRect(), scroll.getBoundingClientRect()];
+      return at.top >= view.top && at.bottom <= view.bottom;
+    };
+    const picking = [
+      async () => {
+        await ready();
+        await page.keyboard.type("quokka");
+        await page.waitForFunction(found, ["quokka", "Heavy D"]);
+        await idle();
+        return key("Enter");
+      },
+      atMessage,
+      FOUND.id,
+    ];
+    const [picked] = await rounds(3, [picking]);
+    within("a chat ⌘K found, picked: its chat of 500 messages at that message, in its middle", picked, LONG_FIRST);
   }
 
   // ---- pointing right after a switch: a project's row (its board; Projects, every project's), a task's tab, a tab beside its

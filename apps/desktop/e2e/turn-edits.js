@@ -131,7 +131,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const undo = async (i) => {
     await block(i).locator('button[aria-label="Undo edits"]').click();
     await page.locator(".alert").waitFor({ timeout: 3000 });
-    const asked = await page.evaluate(() => ({ title: document.querySelector(".alert .alert-title")?.textContent, buttons: [...document.querySelectorAll(".alert .alert-buttons button")].map((b) => b.textContent) }));
+    const asked = await page.evaluate(() => ({ title: document.querySelector(".alert .alert-title")?.textContent, text: document.querySelector(".alert .alert-description")?.textContent, buttons: [...document.querySelectorAll(".alert .alert-buttons button")].map((b) => b.textContent) }));
     await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
     return asked;
   };
@@ -195,7 +195,8 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- Undo: asked first, the turn's edits put back, a change since to another line kept; Undone; the agent told, once
   write("src/a.ts", file("src/a.ts").replace("eight", "EIGHT (mine)"));
   const asked = await undo(0);
-  check(asked.title === "Undo this turn’s edits?" && same(asked.buttons.slice(-2), ["Cancel", "Undo"]), "Undo asks first: Undo this turn’s edits?, Cancel, Undo", asked);
+  check(asked.title === "Undo 3 files?" && asked.text === "This will revert the files as they were before the change." && same(asked.buttons.slice(-2), ["Cancel", "Undo"]),
+    "Undo asks first: Undo 3 files?, This will revert the files as they were before the change., Cancel, Undo", asked);
   await block(0).locator(".turn-edits-undone").waitFor({ timeout: 5000 });
   await until(() => lastReplyWith((m) => m.edits?.to === first.edits.to)?.edits.undoneAt);
   check(file("src/a.ts") === LINES.replace("eight", "EIGHT (mine)") && file("src/new.ts") === null && file("src/gone.ts") === "export const gone = true;\n", "undone: what the turn changed put back (an edited line, a file added, one deleted), a change since to another line kept", { a: file("src/a.ts"), fresh: file("src/new.ts"), gone: file("src/gone.ts") });

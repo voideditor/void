@@ -65,8 +65,8 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ id, edits }: { id: 
   const read = () => void queryClient.prefetchQuery(diffQuery(cwd, edits.to)).catch(() => {});
   const undo = async () => {
     const asked = await confirm({
-      title: "Undo this turn’s edits?",
-      description: `Puts back the ${filesWord(edits.count)} it changed as they were before it. Changes made since to other lines stay.`,
+      title: `Undo ${filesWord(edits.count)}?`,
+      description: edits.count === 1 ? "This will revert the file as it was before the change." : "This will revert the files as they were before the change.",
       action: "Undo",
     });
     if (asked) await updateState(() => api.undoTurnEdits(chat, id), markUndone(chat, id)).catch((err: unknown) => showError("Couldn’t undo the edits", err));

@@ -2143,8 +2143,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `--text-sm`, cut short), its lines at the right; the first 200 listed, "N files more" (`--muted`, `--text-sm`) for the rest;
   past a group of tool calls' height (360, or half the window) they scroll. A row pointed at reads the turn's diff; clicked,
   Changes opens beside the chat on it (the end checkpoint, a commit whose parent is the start's), its bar's scope saying "This
-  turn", gone to that file, in the frame it's shown. Undo asks first (Dialog): "Undo this turn’s edits?", "Puts back the 3 files
-  it changed as they were before it. Changes made since to other lines stay.", Cancel, Undo. It applies the turn's diff the
+  turn", gone to that file, in the frame it's shown. Undo asks first (Dialog): "Undo 3 files?", "This will revert the files as
+  they were before the change." (the user's words, Dec 21; "the file as it was" for one), Cancel, Undo. It applies the turn's diff the
   other way to the files as they are, checked whole first: where a line it touched has changed since, nothing's put back and
   an error popup names the file; changes since to other lines, and other files, stay. Done, the head says Undone (`--muted`,
   `--text-sm`) where Undo was, its files and lines `--dimmed`, still there to open; and the agent's told with the next message

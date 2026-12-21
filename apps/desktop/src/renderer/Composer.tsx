@@ -7,6 +7,7 @@ import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
 import { platform } from "./api";
 import { FileCards, useFileTarget } from "./FileCards";
+import { typingName } from "./NameInput";
 import { Tip } from "./Tip";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
@@ -142,7 +143,8 @@ export function Composer(composer: ComposerProps) {
           rows={1}
           value={text}
           placeholder={placeholder}
-          autoFocus={autoFocus}
+          // Not away from a name being typed in place (typingName): React focuses it only as it's made.
+          autoFocus={autoFocus && !typingName()}
           readOnly={readOnly}
           onBlur={voice.blur}
           onChange={(e) => {

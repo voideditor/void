@@ -1132,7 +1132,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with the heading and use regular `--text-sm` in `--muted`. Click a name to open the
-  board. Only the arrow toggles the session list. Double-click to rename in place and drag to reorder.
+  board. Only the arrow toggles the session list. Double-click to rename in place and drag to reorder. A name typed in
+  place, anywhere, opens where it showed, from its start, never scrolled on to its end (the user's call, Dec 20); a chat
+  opening meanwhile (its row double-clicked) leaves it the focus.
   A shared repository's name applies to this team alone.
   On hover, ⋯ then + at the row’s right. The + (New session) opens this project’s board and focuses the
   Session description, keeping its draft. On the open board it keeps the chosen worktree and attachments too.

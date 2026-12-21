@@ -244,6 +244,25 @@ const launch = async () => {
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
 
+  // ---- A Repeats row too (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which
+  // showsup in middle as a dot if present overlayed over status symbol"): Mark as unread in its board menu, its blue dot over
+  // its Repeats icon; Mark as read takes it off.
+  const weekly = page.locator('.kanban .task-row[data-title="Weekly report"]');
+  const weeklyMenu = async () => {
+    await weekly.hover();
+    await weekly.locator('.row-buttons button[aria-label="More"]').click();
+    return page.locator(".menu .menu-item > .label").allTextContents();
+  };
+  const overIcon = () => weekly.evaluate((r) => r.querySelector('.task-state .state-icon[data-state="recurring"] > .activity-dot')?.dataset.activity ?? null);
+  const weeklyBefore = { menu: await weeklyMenu(), dot: await overIcon() };
+  await page.locator(".menu .menu-item", { hasText: "Mark as unread" }).click();
+  const weeklyNew = await until(async () => ((await overIcon()) === "new" ? "new" : null), 3000);
+  const weeklyAfter = await weeklyMenu();
+  await page.locator(".menu .menu-item", { hasText: "Mark as read" }).click();
+  const weeklyCleared = await until(async () => ((await overIcon()) === null ? "none" : null), 3000);
+  check(weeklyBefore.dot === null && weeklyBefore.menu.includes("Mark as unread") && weeklyNew === "new" && weeklyAfter.includes("Mark as read") && weeklyCleared === "none",
+    "a Repeats row: Mark as unread in its menu, its blue dot over its Repeats icon; Mark as read takes it off", { before: weeklyBefore, marked: weeklyNew, after: weeklyAfter, cleared: weeklyCleared });
+
   // ---- Edit in project board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");

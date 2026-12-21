@@ -152,16 +152,27 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
 /**
  * Where a task's status goes, on its board row and its sidebar row alike: In progress, its dot alone (what its agents are
  * doing); Todo and Backlog, their icon with that dot over it while there's something to see (the user's call, Dec 19:
- * "todo/backlog should show the dot overlayed on the status symbol keep that"); any other (Repeats, Done, Canceled), its
- * icon alone, never a dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19:
- * "dont show the status indicator dot if its anything but inprogress").
+ * "todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats, its icon with the dot over it only
+ * while it's for you (overOf); Done and Canceled, the icon alone, never a dot (the user's calls, Dec 18: "done and canceled
+ * shouldnt show status dot just the icon").
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
   if (row.kind === "local" && row.interruptedId && !row.attentionId) return <InterruptedIcon />;
   if (row.group === "in_progress") return <ActivityDot activity={activityOf(row)} />;
-  const overlaid = row.group === "todo" || row.group === "backlog";
-  return <StateIcon state={row.group} activity={overlaid ? activityOf(row) : null} />;
+  return <StateIcon state={row.group} activity={overOf(row)} />;
+}
+
+/**
+ * The dot over a row's icon: Todo's and Backlog's whatever it is; Repeats', only one for you, asking you (orange) or new to
+ * you (blue), not its agents at work (the user's call, Dec 20: "repeats should be able to have a status (read/unread,
+ * orange) which showsup in middle as a dot if present overlayed over status symbol"); none on Done's or Canceled's.
+ */
+function overOf(row: Row): Activity | null {
+  if (row.group === "todo" || row.group === "backlog") return activityOf(row);
+  if (row.group !== "recurring") return null;
+  if (row.status === "needs_you") return "asking";
+  return row.unread ? "new" : null;
 }
 
 /** A task's activity, by its dot (In progress's, or over Todo's and Backlog's icon): its agents at work, one asking you, or done since you last looked. */

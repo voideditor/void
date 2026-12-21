@@ -558,9 +558,10 @@ to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, static 
 wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
 alone, no icon); any other has its group's icon there, Todo's and Backlog's with the same dot over it while there's
 something to see (6 across, in the middle of its ring: a task at work in Backlog still says so; the user's call, Dec 19:
-"todo/backlog should show the dot overlayed on the status symbol keep that"), Repeats', Done's and Canceled's alone, never a
-dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; Dec 19: "dont show the status
-indicator dot if its anything but inprogress"; `RowState`, the sidebar's rows' too).
+"todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats' with it over it only while it's for
+you, asking you or new to you, not at work (the user's call, Dec 20: "repeats should be able to have a status (read/unread,
+orange) which showsup in middle as a dot if present overlayed over status symbol"); Done's and Canceled's alone, never a
+dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; `RowState`, the sidebar's rows' too).
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the icon and dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a group's heading. On
@@ -609,8 +610,8 @@ copy is its row alone, with how many go (a Count where its title's in from). Esc
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the icon's; the user's call, Dec 19: "priority should definitely live in the menu
 not be a button"), no Status (its row's own button: the user's call, Dec 19), Repeats (only for a task with a schedule),
 Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot
-back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet, nor on
-a Repeats one, whose row never shows it: the user's call, Dec 20), Merge
+back, every chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet; a
+Repeats one's too, its row showing it since the user's later call, Dec 20), Merge
 branches (while its agents' branches have work it hasn't), Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never the
 system's default app), Copy worktree name, then Rename (its name typed in place), then Archive, Delete…; a chat's with no
 worktree has Priority, Repeats if scheduled, Mark as unread, Rename, Archive (its chat closed) and Delete…. Every row of yours has Delete… (the user's call, Dec 19: "u should always have the ability to delete a

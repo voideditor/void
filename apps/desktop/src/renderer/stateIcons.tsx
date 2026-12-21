@@ -90,7 +90,8 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
   return (
     <span className="state-icon" data-state={state} role="img" aria-label={label}>
       <Icon size={14} />
-      {/* Repeats' arrows alone, no dot in them (the user's call, Dec 20: "the repeats shouldnt have a dot in it"). */}
+      {/* No dot of its own in Repeats' arrows (the user's call, Dec 20: "the repeats shouldnt have a dot in it"): a row's
+          activity dot alone, while it's for you (TaskRow's overOf). */}
       {activity && <ActivityDot activity={activity} />}
     </span>
   );

@@ -3,15 +3,14 @@ name: speed
 # How fast the app answers (apps/desktop/e2e/speed.js: switching, leaving and making things, timed in the page against its
 # limits), on a Mac with nothing else running: its limits are the clock's, so it can't share a computer with the other checks
 # (e2e/run.js leaves it out of a full run). The runner's Mac (an M1, virtual, 3 cores) is slower than the one the limits were
-# set on: speed.js times a calibration first and makes each limit as many times as long. On a push to main or a pull request
-# that changes the app or the check, and by hand; each check's times in the run's summary. A newer push to the same branch
-# stops the run before it.
+# set on: speed.js times a calibration first and makes each limit as many times as long. On a push to main that changes the
+# app or the check, on every pull request (a check a merge waits on: one that ran only for some would never report for the
+# others), and by hand; each check's times in the run's summary. A newer push to the same branch stops the run before it.
 on:
   push:
     branches: [main]
     paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, pnpm-lock.yaml, .github/workflows/speed.yml]
   pull_request:
-    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, pnpm-lock.yaml, .github/workflows/speed.yml]
   workflow_dispatch:
 
 permissions:

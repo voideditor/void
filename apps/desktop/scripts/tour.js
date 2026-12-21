@@ -557,6 +557,14 @@ async function teamScreens() {
     await page.locator('.side-body .running-part[data-part="Running"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
+    // Its filter by type: Agents alone, then Bots alone, then All again.
+    for (const type of ["Agents", "Bots"]) {
+      await page.locator('.side-body .running-filter [role="radio"]', { hasText: type }).click();
+      await page.locator('.side-body .running-filter [role="radio"][aria-checked="true"]', { hasText: type }).waitFor();
+      await sleep(300);
+      await shot(`running-filter-${type.toLowerCase()}`);
+    }
+    await page.locator('.side-body .running-filter [role="radio"]', { hasText: "All" }).click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
     await sleep(800);
@@ -574,6 +582,9 @@ async function teamScreens() {
       await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".thread:not([hidden]) .running").waitFor({ state: "detached", timeout: 10000 });
+    // All ended: Past, every kind together, the latest to end first.
+    await sleep(300);
+    await shot("running-past");
     await closeColumn();
   }
   // The model menu: the models, then what the one picked can be told: its effort (its levels' menu open beside it) and its

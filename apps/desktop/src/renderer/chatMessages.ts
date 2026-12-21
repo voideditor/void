@@ -26,6 +26,11 @@ function showHeld(): void {
   queryClient.setQueryData<AppState>(stateKey, (state) => state && { ...state, messages: heldNow() });
 }
 
+/** A chat's messages as the page's state has them: one read ahead alone isn't put in it (what's drawn reads it) till it's shown. */
+const inState = (id: string): ChatMessages | undefined => queryClient.getQueryData<AppState>(stateKey)?.messages?.[id];
+/** Held only as read ahead: pointed at, its messages are kept, and nothing's drawn again as they come. */
+const aheadOnly = (id: string): boolean => [...(holders.get(id) ?? [])].every((by) => by === "ahead");
+
 function hold(id: string, by: Holder): void {
   const why = holders.get(id) ?? new Set<Holder>();
   why.add(by);
@@ -40,7 +45,9 @@ function release(by: Holder, keep: (id: string) => boolean): void {
     why.delete(by);
     if (why.size === 0) {
       holders.delete(id);
-      gone ||= held.has(id);
+      // One never put in the state (read ahead, never shown) goes without drawing anything again.
+      if (inState(id)) gone = true;
+      else held.delete(id);
     }
   }
   if (gone) showHeld();
@@ -70,7 +77,7 @@ export function readChat(id: string, by: Holder = "ahead"): Promise<boolean> {
         reading.delete(id);
         if (!messages) return false;
         keepHeld(id, messages);
-        showHeld();
+        if (!aheadOnly(id)) showHeld();
         return held.has(id);
       },
       () => {
@@ -90,7 +97,11 @@ export function readChat(id: string, by: Holder = "ahead"): Promise<boolean> {
  */
 export function readNow(id: string, by: Holder): boolean {
   hold(id, by);
-  if (isHeld(id)) return true;
+  if (isHeld(id)) {
+    // Read ahead, so not in the state yet: put in it now, in the frame that shows it.
+    if (held.has(id) && inState(id) !== held.get(id)) showHeld();
+    return true;
+  }
   const messages = readChatNow(id);
   if (!messages) return false;
   keepHeld(id, messages);

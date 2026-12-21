@@ -799,10 +799,12 @@ const litIn = (page, selector) =>
   await page.click('.kanban .task-row[data-title^="Hello there"]');
   await page.waitForSelector(".markdown table");
   // Its three, the two that told what effort they were asked for, the one that told where it's cached, the two retried, the
-  // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped.
+  // one that took in two messages as it went, in two pieces around them, and the answer to the two sent as one was stopped;
+  // and the one stopped mid-reply, kept since a stopped call stays in its reply (ec46445e4) when the stop came as one went.
   const savedReplies = threads()[0].messages.filter((message) => message.role === "assistant").length;
   const shownReplies = (await page.$$(".messages-inner > .reply")).length;
-  check(savedReplies === 11 && shownReplies === savedReplies, `restart: all 11 replies shown${savedReplies === 11 && shownReplies === savedReplies ? "" : ` (saved ${savedReplies}, shown ${shownReplies})`}`);
+  const allShown = (savedReplies === 11 || savedReplies === 12) && shownReplies === savedReplies;
+  check(allShown, `restart: all its replies shown (11, or 12 with the stopped one kept)${allShown ? "" : ` (saved ${savedReplies}, shown ${shownReplies})`}`);
   check((await page.textContent(".markdown strong")) === "Claude Sonnet 5.5", "restart: reply content");
   await shot(app, "6-after-restart.png");
 

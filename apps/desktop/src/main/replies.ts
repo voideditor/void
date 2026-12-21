@@ -1,6 +1,8 @@
-import type { UIMessage } from "ai";
+import type { UIMessage, UIMessageChunk } from "ai";
+import { SAID_NO } from "../shared/saidNo";
 import type { StopBy, Thread } from "../shared/types";
 import type { Steered } from "./agent/loop";
+import { emit } from "./ipc";
 import type { ReplyDraft } from "./replyDrafts";
 import type { Store } from "./store";
 
@@ -22,6 +24,8 @@ export interface Going extends Steered {
   over?: boolean;
   /** Asked for again as it settled (a message sent meanwhile): another follows. */
   more?: boolean;
+  /** Calls it had going were ended as it was stopped (endedAsStopped). */
+  cut?: boolean;
 }
 export const replies = new Map<string, Reply>();
 /** A parent can stop a child's turn. All other Stop actions come from the user. */
@@ -34,6 +38,45 @@ export async function stopGoing(threadId: string, reply: Going | undefined, keep
   reply.keepSteers = keepSteers;
   reply.controller.abort();
   for (let waited = 0; replies.get(threadId) === reply && waited < 30_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+  // Calls it had going ended, Stopped, as saved: a page that stopped reading it (its own Stop) left them going there, so it
+  // shows it as saved. An edit's shows the chat as the edit leaves it.
+  if (reply.cut && !keepSteers) emit("chat:saved", threadId);
+}
+
+/** What a call going as the chat's reply is stopped ends with: who stopped it (its parent, or the user). */
+export const stoppedWords = (threadId: string): string => (stopping.get(threadId) === "parent" ? SAID_NO.stoppedByParent : SAID_NO.stopped);
+
+/** What ends a call in a reply's chunks: its result, its failure or refusal, or its input refused (not a preliminary result). */
+const endsCall = (chunk: UIMessageChunk) =>
+  chunk.type === "tool-output-error" || chunk.type === "tool-output-denied" || chunk.type === "tool-input-error" || (chunk.type === "tool-output-available" && !chunk.preliminary);
+/** What ends a step, or the reply: the calls still going end before it. */
+const ENDS_STEP: ReadonlySet<UIMessageChunk["type"]> = new Set(["finish-step", "finish", "abort", "error"]);
+
+/**
+ * A chat's reply's chunks, each call still going as it's stopped ended there, saying who stopped it (stoppedWords), as its step
+ * or the reply ends: kept in the reply, nothing in it turning on (`cut`, if any was). Not as the app quits: a call cut off then
+ * is left as it was (replyDrafts.ts).
+ */
+export function endedAsStopped(chunks: ReadableStream<UIMessageChunk>, reply: Going, threadId: string): ReadableStream<UIMessageChunk> {
+  const going = new Set<string>();
+  const end = (controller: TransformStreamDefaultController<UIMessageChunk>) => {
+    if (!reply.controller.signal.aborted || closing || going.size === 0) return;
+    const errorText = stoppedWords(threadId);
+    for (const toolCallId of going) controller.enqueue({ type: "tool-output-error", toolCallId, errorText });
+    going.clear();
+    reply.cut = true;
+  };
+  return chunks.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform(chunk, controller) {
+        if (chunk.type === "tool-input-available") going.add(chunk.toolCallId);
+        else if (endsCall(chunk) && "toolCallId" in chunk) going.delete(chunk.toolCallId);
+        else if (ENDS_STEP.has(chunk.type)) end(controller);
+        controller.enqueue(chunk);
+      },
+      flush: end,
+    }),
+  );
 }
 
 /** Save the stop before publishing an idle chat. A later reply can then clear it without racing the old turn's reports. */

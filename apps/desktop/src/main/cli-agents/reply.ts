@@ -181,6 +181,11 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
     compaction = { id: compaction?.id ?? randomUUID(), going: false };
     return write({ type: "data-compaction", id: compaction.id, data: { compacted: true, ...(summary && { summary }) } });
   };
+  /** One of its own calls ended; or, its turn stopped, left to end as every call going then does, saying who stopped it (replies.ts endedAsStopped). */
+  const ended = ({ id, output, error }: Extract<AgentEvent, { type: "tool-end" }>) => {
+    if (!own.delete(id) || turn.signal.aborted) return;
+    write(error ? { type: "tool-output-error", toolCallId: id, errorText: output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
+  };
   const emit = (event: AgentEvent) => {
     switch (event.type) {
       case "session":
@@ -201,8 +206,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
         own.add(event.id);
         return write({ type: "tool-input-available", toolCallId: event.id, toolName: event.server ? `${event.server}: ${event.name}` : event.name, input: event.input ?? {}, dynamic: true });
       case "tool-end":
-        if (!own.delete(event.id)) return;
-        return write(event.error ? { type: "tool-output-error", toolCallId: event.id, errorText: event.output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: event.id, output: event.output, dynamic: true });
+        return ended(event);
       case "compaction":
         return compacted(event.state, event.summary);
     }
@@ -218,7 +222,7 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, spe
     await finish();
     closeText();
     compacted("dropped");
-    for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: turn.signal.aborted ? "Stopped." : "It didn't finish.", dynamic: true });
+    if (!turn.signal.aborted) for (const id of own) write({ type: "tool-output-error", toolCallId: id, errorText: "It didn't finish.", dynamic: true });
     write({ type: "finish-step" });
     served.stop();
   }

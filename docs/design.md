@@ -422,6 +422,11 @@ brings Send back. Resume takes an explicit click or keyboard activation. An empt
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for affected Spec
 items, background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
+Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
+need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
+command, a page, a background agent it waited on, which stops too), whatever else it was doing let go. Each stays in the
+reply, its tool's icon kept, opening to “Stopped” (Asks), and its agent's told who stopped it. What it set going in the
+background goes on: a command run in the background, a background agent it didn't wait on, a preview's server.
 A reply that reached the step limit ends with a quiet line (`CirclePause`,
 "Ran out of steps"). The 500-step guard catches loops. Claude Code and Codex have no such limit.
 ⌘← (wherever the keys aren't a field's: nothing focused, a button, a row, a chat's box with nothing in it; ⌘W too, on a
@@ -1162,8 +1167,8 @@ Sending a regular message skips any choice or text questions waiting in that cha
 Skipping the whole batch completes the call and leaves no question in the conversation. In Spec mode, answers stay under
 their questions among the item's followups. Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
-Its title and expanded error use the usual `--muted` text. Skipped secrets and denied calls
-keep the tool's icon and open to “Skipped” or “Denied” (`shared/saidNo.ts`). The agent gets the full explanation.
+Its title and expanded error use the usual `--muted` text. Skipped secrets, denied calls and calls a Stop ended
+keep the tool's icon and open to “Skipped”, “Denied” or “Stopped” (`shared/saidNo.ts`). The agent gets the full explanation.
 
 For a single decision, `ask_user_options` can set `layout` to `"actions"`. The question gives all the context.
 Two distinct, short labels become buttons, primary first. Either sends the answer immediately. Omit descriptions,

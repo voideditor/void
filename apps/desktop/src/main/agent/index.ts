@@ -1,6 +1,7 @@
-import type { ToolSet } from "ai";
+import type { ToolExecutionOptions, ToolSet } from "ai";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { stoppedWords } from "../replies";
 import { commandShellName, userShell } from "../shellEnv";
 import { marksCommands } from "../shellMarks";
 import type { Store } from "../store";
@@ -45,8 +46,43 @@ function canMessage(ctx: ToolContext): boolean {
  * Everything a reply can use (docs/design.md, Agents): a background agent's all but starting agents and talking to the user
  * (one that only reads, its reading and searching tools alone); a child's (an agent's, a background agent's), its tools to its
  * parent too. A chat without a folder has only attached files, no commands or terminal. The tools go to the model in this order.
+ * Each call ends as its reply's stopped (stoppable).
  */
-export function createTools(ctx: ToolContext, store: Store): ToolSet {
+export const createTools = (ctx: ToolContext, store: Store): ToolSet => stoppable(allTools(ctx, store), ctx);
+
+/**
+ * Each call ended as its reply's stopped (the user's Stop, or its parent's), whatever it's doing, saying who stopped it
+ * (stoppedWords): its tool's own work stops as `ctx.signal` tells it (a command killed, a wait given up). What a call set going
+ * in the background goes on: a command run in the background, a background agent not waited on, a preview's server.
+ */
+function stoppable(tools: ToolSet, ctx: ToolContext): ToolSet {
+  const { signal } = ctx;
+  const untilStopped = async (work: PromiseLike<unknown>): Promise<unknown> => {
+    let stop = () => {};
+    const stopped = new Promise<never>((_, reject) => {
+      stop = () => reject(new Error(stoppedWords(ctx.threadId)));
+      if (signal.aborted) stop();
+      else signal.addEventListener("abort", stop, { once: true });
+    });
+    try {
+      return await Promise.race([work, stopped]);
+    } finally {
+      signal.removeEventListener("abort", stop);
+    }
+  };
+  const result = (output: unknown) => (isPromiseLike(output) ? untilStopped(output) : output);
+  const each = Object.entries(tools).map(([name, tool]) => {
+    if (!tool.execute) return [name, tool] as const;
+    // Called on its tool, as the AI SDK calls it.
+    const execute = (input: unknown, options: ToolExecutionOptions<unknown>) => result(tool.execute?.(input, options));
+    return [name, { ...tool, execute }] as const;
+  });
+  return Object.fromEntries(each);
+}
+
+const isPromiseLike = (value: unknown): value is PromiseLike<unknown> => typeof value === "object" && value !== null && "then" in value && typeof value.then === "function";
+
+function allTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = familyTools(ctx, store);
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };

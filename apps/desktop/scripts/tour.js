@@ -758,6 +758,24 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // A reply stopped as its command ran (the input box's Stop): the command killed, its call kept, its tool's icon, opened to
+  // Stopped.
+  if (!ONLY.length || ONLY.includes("chat-stopped")) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
+    await page.press(".thread-composer textarea", "Enter");
+    await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Running sleep" }).last().waitFor();
+    await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+    await until(async () => !(await replying(CHAT)), 30000);
+    const stopped = page.locator(".messages:not([hidden]) .tool-call").last();
+    await stopped.locator(".tool-call-head").click();
+    await stopped.locator(".tool-call-note", { hasText: "Stopped" }).waitFor();
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-stopped");
+  }
+
   // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
   // input box under it steers, which skips it.
   if (!ONLY.length || ONLY.includes("chat-text-ask")) {

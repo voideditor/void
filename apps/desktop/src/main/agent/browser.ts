@@ -209,7 +209,7 @@ function pointerTools({ threadId }: ToolContext) {
 }
 
 /** The keyboard, and the page's fields. */
-function keyTools({ threadId }: ToolContext) {
+function keyTools({ threadId, signal }: ToolContext) {
   return {
     browser_press: tool({
       description:
@@ -256,8 +256,9 @@ function keyTools({ threadId }: ToolContext) {
       execute: async ({ text, gone, seconds = 1, timeout = 10, tab: id }) => {
         const tab = agentTab(threadId, id);
         const wanted = text ?? gone;
+        // Its reply stopped, the wait's given up: the page isn't read again.
         if (wanted === undefined) {
-          await sleep(Math.min(seconds, MAX_WAIT_S) * 1000);
+          await sleep(Math.min(seconds, MAX_WAIT_S) * 1000, undefined, { signal });
           return page(tab);
         }
         const start = Date.now();
@@ -266,7 +267,7 @@ function keyTools({ threadId }: ToolContext) {
           const has = await run(tab, HAS_TEXT, JSON.stringify(wanted)).catch(() => null);
           if (has === (text !== undefined)) return { ...page(tab), waited: Math.round((Date.now() - start) / 100) / 10 };
           if (Date.now() - start > Math.min(timeout, MAX_WAIT_S) * 1000) throw new Error(text === undefined ? `"${gone}" was still there after ${timeout} s.` : `"${text}" didn't show in ${timeout} s.`);
-          await sleep(POLL_MS);
+          await sleep(POLL_MS, undefined, { signal });
         }
       },
     }),

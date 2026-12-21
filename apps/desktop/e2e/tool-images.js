@@ -76,6 +76,9 @@ async function check(page, app) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
   page.setDefaultTimeout(6000);
+  // Measured at the size it was written at (the one it goes back to below), whatever the screen: a group with a result open
+  // fits in half of it, unscrolled, as it doesn't in a window cut down to a CI Mac's smaller screen.
+  await page.setViewportSize({ width: 1050, height: 728 });
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
   await page.locator('.kanban .task-row[data-title="Image review"]').click();
@@ -326,7 +329,8 @@ if (process.versions.electron) {
   const { saveImage } = require("../dist/main/saveImage");
   app.dock?.hide();
   app.whenReady().then(() => {
-    global.win = new BrowserWindow({ show: false, width: 1050, height: 760 });
+    // As large as it's made, whatever the screen, as the app's window for the checks is (main.ts): a CI Mac's is smaller.
+    global.win = new BrowserWindow({ show: false, width: 1050, height: 760, enableLargerThanScreen: true });
     // Use the built file saver, with the system picker restricted to this test's scratch directory.
     global.testSave = async ({ args, cancel }) => {
       const file = path.join(app.getPath("userData"), cancel ? "cancelled" : "saved");

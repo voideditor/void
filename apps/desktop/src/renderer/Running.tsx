@@ -8,16 +8,19 @@ export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
 
-/** What's running, in words: "2 background agents and 1 command running". */
-function runningWords(work: WorkItem[]): string {
-  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command")].filter((p) => p !== null);
-  return `${parts.join(" and ")} running`;
+/** What's running, in words: "2 background agents, 1 command and 1 bot running". */
+function runningWords(work: WorkItem[], bots: number): string {
+  const parts = [counted(work.filter((w) => w.kind === "agent").length, "background agent"), counted(work.filter((w) => w.kind === "command").length, "command"), counted(bots, "bot")].filter((p) => p !== null);
+  return `${parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0]} running`;
 }
 
-/** Activity in Chat and Spec (docs/design.md, Running). Task agents have their own tabs, so only the background count is a link. */
-export function Running({ agents = 0, work, onOpen }: { agents: number | undefined; work: WorkItem[]; onOpen: () => void }) {
+/**
+ * Activity in Chat and Spec (docs/design.md, Running). Task agents have their own tabs, so only the background count is a
+ * link: the chat's background agents and commands, and its task's bots reviewing, all in the Background tab it opens.
+ */
+export function Running({ agents = 0, bots = 0, work, onOpen }: { agents: number | undefined; bots: number | undefined; work: WorkItem[]; onOpen: () => void }) {
   const going = work.filter((w) => w.background && w.endedAt === null);
-  if (agents === 0 && going.length === 0) return null;
+  if (agents === 0 && going.length === 0 && bots === 0) return null;
   return (
     <div className="running">
       {agents > 0 && (
@@ -26,10 +29,10 @@ export function Running({ agents = 0, work, onOpen }: { agents: number | undefin
           <span className="tool-call-title">{counted(agents, "agent")} running</span>
         </div>
       )}
-      {going.length > 0 && (
+      {(going.length > 0 || bots > 0) && (
         <button type="button" className="tool-call-head tool-call-opens running-line" onClick={onOpen}>
           <Layers size={13} />
-          <span className="tool-call-title">{runningWords(going)}</span>
+          <span className="tool-call-title">{runningWords(going, bots)}</span>
         </button>
       )}
     </div>

@@ -65,6 +65,8 @@ interface ThreadViewProps {
   onOpenSettings: () => void;
   /** On the Main chat only, the number of its task's agents replying in their own tabs. */
   runningAgents?: number;
+  /** On the Main chat only, the number of its task's bots reviewing (its Background tab's Bots going). */
+  runningBots?: number;
   /** What it has running beside its replies (docs/design.md, Running): its background agents and commands. */
   work: WorkItem[];
   /** A background agent's or command's page in the side column's Background tab (A run). */
@@ -81,7 +83,7 @@ interface ThreadViewProps {
   restore?: { label: string; run: () => void } | null;
 }
 
-export function ThreadView({ thread: saved, transcript, requests, pendingMessages, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onSettingsChange, onOpenSettings, runningAgents, work, onOpenWork, onOpenRunning, going, working, autoFocus = true, restore }: ThreadViewProps) {
+export function ThreadView({ thread: saved, transcript, requests, pendingMessages, onSend, onSendSpec, onAnswer, onRun, onOpenFile, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, working, autoFocus = true, restore }: ThreadViewProps) {
   const specTask = isSpecTask(saved);
   const spec = specTask && !transcript;
   const { messages: received, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(saved), throttle: 50 });
@@ -116,7 +118,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer, reply });
   const resume = useResume(thread, { spec: specTask, replying, draft, reply, scroll });
-  const activity = <><Running agents={runningAgents} work={work} onOpen={onOpenRunning} /><Interruption thread={thread} replying={replying} /></>;
+  const activity = <><Running agents={runningAgents} bots={runningBots} work={work} onOpen={onOpenRunning} /><Interruption thread={thread} replying={replying} /></>;
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);

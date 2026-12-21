@@ -987,8 +987,9 @@ views, only the input box and its own controls stay fixed. Status, requests, sug
 ### Running — `Running`, `RunningTab`
 
 In Chat and Spec, running counts follow the plan. The Main chat counts task agents replying in their own tabs on a
-separate line ("2 agents running", not a link). Below it, the chat's background agents and commands share a line
-("2 background agents and 1 command running"). Clicking that line opens the Background tab in the side column.
+separate line ("2 agents running", not a link). Below it, the chat's background agents and commands, and in the Main chat
+its task's bots reviewing, share a line ("2 background agents, 1 command and 1 bot running"). Clicking that line opens the
+Background tab in the side column, those bots going first under its Bots.
 Both counts use the Background tab's static `Layers` icon before the text. Neither line has a trailing icon,
 and each disappears when its count reaches zero.
 

@@ -410,8 +410,16 @@ test("read_attachment reads only the selected external file, with no command or 
   }
 });
 
+test("the model can reply by id to same-named helpers on different branches without changing the visible message", () => {
+  const ids = [randomUUID(), randomUUID()];
+  const messages = ids.map((id) => ({ id: randomUUID(), role: "user", text: "Ready", app: true, fromAgent: { id, name: "Tests", background: true } }));
+  const history = historyOf({ mode: "chat", messages });
+  assert.deepEqual(history.map((m) => m.parts[0].text), ids.map((id) => `[Agent message from "Tests"; id="${id}"]\nReady`));
+  assert.deepEqual(messages.map((m) => m.text), ["Ready", "Ready"]);
+});
+
 test("forks keep inherited context locally without creating another shared send", () => {
-  const parent = { mode: "spec", messages: [
+  const parent = { id: "main", mode: "spec", messages: [
     { id: "request", role: "user", text: "[text 1] Review", sender: { id: "owner", name: "Sam" } },
     { id: "update", role: "user", text: "[text 2] Check totals", inboxId: "inbox" },
     { id: "reply", role: "assistant", text: "", parts: [
@@ -428,7 +436,7 @@ test("forks keep inherited context locally without creating another shared send"
   assert.deepEqual(child[2].parts[1], parent.messages[2].parts[1]);
   assert.equal(parent.messages[2].parts[0].id, "update");
   assert.ok(parent.messages.every((m) => !m.inheritedFromFork));
-  const next = firstMessages({ mode: "chat", messages: child }, "Check taxes", true, { now: 6, name: "Tax helper", parent: who.name, branch: false });
+  const next = firstMessages({ id: "branch", mode: "chat", messages: child }, "Check taxes", true, { now: 6, name: "Tax helper", parent: who.name, branch: false });
   const history = JSON.stringify(historyOf({ messages: next }));
   assert.match(history, /You are Tax helper, started by Agent 1/);
   assert.doesNotMatch(history, /You are Agent 1/);

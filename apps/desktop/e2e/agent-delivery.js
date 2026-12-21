@@ -148,6 +148,26 @@ for (const wait of [false, true]) {
   });
 }
 
+test("stopping the last helper preserves the branch's answer to Main, but never revives an older turn", async (t) => {
+  const { agentTurnEnded, describe } = require("../dist/main/agent/agents");
+  const parentId = randomUUID(), helper = randomUUID();
+  const answer = { id: "reply", role: "assistant", text: "Branch ready for merge" };
+  const { id, saved } = await chat(t, { parentId, role: "agent", title: "Branch", owed: true, messages: [answer] });
+  await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
+  await data.store.saveThread({ id: helper, parentId: id, role: "background", title: "Tests", mode: "chat", owed: true, messages: [], stopped: { by: "you", at: 1 } });
+  await agentTurnEnded(helper, "stopped");
+  const branch = await saved();
+  const status = branch.messages.at(-1);
+  assert.match(status.text, /Tests was stopped by the user/);
+  assert.equal(woken.includes(id), false);
+  const main = await data.store.need(parentId);
+  assert.equal(main.messages.length, 1);
+  assert.ok(main.messages[0].text.endsWith(answer.text));
+  const unanswered = { id: "next", role: "user", text: "Check again" };
+  const next = await describe(data.store, { ...branch, messages: [answer, unanswered, status] });
+  assert.equal(next.finalMessage, "");
+});
+
 test("direct messages steer Main without waiting, reparenting it or creating a Spec item", async (t) => {
   const { id, saved } = await chat(t, { role: undefined, mode: "spec" });
   const fromAgent = { id: randomUUID(), name: "Reader", background: true };

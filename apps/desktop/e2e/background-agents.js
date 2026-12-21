@@ -137,7 +137,8 @@ const firstLine = (m) => m.text.split("\n")[0];
   await send(tool("message_agent", { agent: "Quick one", message: "/messages" }));
   await reported(count + 1, "the quick one's report again");
   const again = reports().at(-1).text;
-  check(again.startsWith("[agent report] Background agent Quick one finished") && again.includes('user: [Agent message from "Main"] You are background agent') && again.includes('user: [Agent message from "Main"] /messages'), "a message to one that's done: it goes on with its conversation, then reports", again);
+  const fromMain = `user: [Agent message from "Main"; id="${M}"]`;
+  check(again.startsWith("[agent report] Background agent Quick one finished") && again.includes(`${fromMain} You are background agent`) && again.includes(`${fromMain} /messages`), "a message to one that's done: it goes on with its conversation, then reports", again);
 
   // ---- message_agent to a busy one: it takes it in at its next tool call, in that turn
   count = reports().length;

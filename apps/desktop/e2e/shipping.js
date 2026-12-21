@@ -237,12 +237,12 @@ const onOrigin = (branch) => execFileSync("git", ["--git-dir", ORIGIN, "for-each
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
   await page.locator(".messages:not([hidden]):visible").waitFor();
-  await turn(ROOT, "/system");
+  await turn(ROOT, "/bash-description");
   const told = chat(ROOT).messages.at(-1).text;
   const removed = /user_git_preferences|propose_(commit|push|create_pr|merge_pr)/;
   check(
-    !removed.test(told) && /Void's bash tool/.test(told) && /Ask first/.test(told) && /list_reviewers/.test(told) && /run_reviewers/.test(told),
-    "the Main agent uses ordinary commands and questions and runs the project's reviewers",
+    !removed.test(told) && /Use bash separately/.test(told) && /Void asks for permission/.test(told) && /list_reviewers and run_reviewers/.test(told) && /--match-head-commit/.test(told),
+    "Main's bash tool explains approval, the project's reviewers and merging the checked commit",
     told.slice(0, 400),
   );
   check(/Target release\./.test(told) && /commit = ask, push = ask, create PR = ask, merge PR = ask/.test(told),

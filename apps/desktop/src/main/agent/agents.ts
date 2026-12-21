@@ -1,7 +1,7 @@
 import { chatLink } from "../../shared/chatLinks";
 import { CUT, ENDED } from "../../shared/reports";
 import { savedLog } from "../../shared/specState";
-import type { StopBy, Thread, WorkItem, WorkLog } from "../../shared/types";
+import type { Message, StopBy, Thread, WorkItem, WorkLog } from "../../shared/types";
 import { interrupt, isBusy, liveReply, replyFailed, type ReplyOutcome } from "../ai";
 import { forgetBackgroundChat, knowBackgroundChats, runningSubagents } from "../backgroundChats";
 import { isBackgroundWorktree } from "../backgroundWorktrees";
@@ -46,9 +46,15 @@ export function stateOf(chat: Thread): AgentState {
   return replyFailed(chat.id) ? "failed" : "done";
 }
 
+/** A stopped child's status line doesn't start a new turn. Don't look past any other input. */
+function statusLine(m: Message): boolean {
+  if (m.role !== "user" || !m.app || m.fromAgent || !m.text.startsWith("[agent report] ")) return false;
+  const [heading] = m.text.split("\n", 1);
+  return Object.values(CUT).some((ending) => heading?.endsWith(` ${ending}`));
+}
+
 /** Saved message text also contains progress before tool calls. Only the final answer goes to the parent. */
-function finalAnswer(chat: Thread, state: AgentState): string {
-  const last = chat.messages.at(-1);
+function finalAnswer(last: Message | undefined, state: AgentState): string {
   if (state !== "done" || last?.role !== "assistant") return "";
   const answer: string[] = [];
   for (const part of last.parts ?? []) {
@@ -168,12 +174,14 @@ export async function describe(store: Store, chat: Thread, more: { relation?: st
 /** How a child stands: its state (who stopped it, if it's stopped), its background agents at work, its final answer (and whether it ran out of steps). */
 function standing(chat: Thread) {
   const state = stateOf(chat);
-  const last = chat.messages.at(-1);
+  let i = chat.messages.length - 1;
+  let last = chat.messages[i];
+  while (last && statusLine(last)) last = chat.messages[--i];
   return {
     state,
     ...(state === "stopped" && chat.stopped && { stoppedBy: chat.stopped.by }),
     backgroundAgentsWorking: runningSubagents()[chat.id] ?? 0,
-    finalMessage: finalAnswer(chat, state),
+    finalMessage: finalAnswer(last, state),
     ...(last?.ranOut && { ranOutOfSteps: true }),
   };
 }

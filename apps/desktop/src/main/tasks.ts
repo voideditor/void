@@ -100,6 +100,8 @@ export async function run(command: string, cwd: string, timeoutMs: number, signa
     proc.stop();
   }, timeoutMs);
   signal.addEventListener("abort", proc.stop, { once: true });
+  // Stopped as it was being started: it's stopped now.
+  if (signal.aborted) proc.stop();
   await proc.done;
   clearTimeout(timer);
   signal.removeEventListener("abort", proc.stop);
@@ -155,10 +157,10 @@ function taskIn(id: string, threadId: string): Task {
   return task;
 }
 
-/** The command's output so far, having waited up to `waitMs` for it to finish. */
-export async function taskOutput(id: string, threadId: string, waitMs: number) {
+/** The command's output so far, having waited up to `waitMs` for it to finish (the wait, not the command, given up as `signal` aborts). */
+export async function taskOutput(id: string, threadId: string, waitMs: number, signal?: AbortSignal) {
   const task = taskIn(id, threadId);
-  if (waitMs > 0) await Promise.race([task.done, delay(waitMs)]);
+  if (waitMs > 0) await Promise.race([task.done, delay(waitMs, undefined, { signal })]);
   return status(id, task);
 }
 

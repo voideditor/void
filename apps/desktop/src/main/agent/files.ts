@@ -186,8 +186,8 @@ export function searchTools(ctx: WorktreeContext) {
         const scope = where || (plain ? "." : "");
         const paths = [...(scope ? [scope] : []), ...(plain ? [":(exclude,glob)**/node_modules/**"] : [])];
         const args = ["grep", "-n", "-I", plain ? "--no-index" : "--untracked", "-E", ...(ignore_case ? ["-i"] : []), "-e", pattern, "--", ...paths];
-        // git grep exits 1 when nothing matches.
-        const { stdout } = await exec("git", args, { cwd: ctx.cwd, maxBuffer: 32 * MB }).catch((err: unknown) => {
+        // git grep exits 1 when nothing matches; its reply stopped, it's stopped.
+        const { stdout } = await exec("git", args, { cwd: ctx.cwd, maxBuffer: 32 * MB, signal: ctx.signal }).catch((err: unknown) => {
           if (err instanceof Error && "code" in err && err.code === 1) return { stdout: "" };
           throw new Error((err instanceof Error && "stderr" in err && typeof err.stderr === "string" && err.stderr.trim()) || String(err));
         });

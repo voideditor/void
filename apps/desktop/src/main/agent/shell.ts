@@ -44,7 +44,7 @@ export function taskTools(ctx: ToolContext) {
       description:
         "Check a background command's output and whether it's still running. wait_seconds waits up to that long for it to finish. Background agents report automatically.",
       inputSchema: z.object({ id: z.string().describe("Its id, e.g. bg-1"), wait_seconds: z.number().int().min(0).max(600).optional() }),
-      execute: async ({ id, wait_seconds = 0 }) => given(await taskOutput(id, ctx.threadId, wait_seconds * 1000)),
+      execute: async ({ id, wait_seconds = 0 }) => given(await taskOutput(id, ctx.threadId, wait_seconds * 1000, ctx.signal)),
     }),
     stop_background: tool({
       description: "Stop a background command of yours and everything it started. A stopped command sends no report. For a background agent use interrupt_agent.",

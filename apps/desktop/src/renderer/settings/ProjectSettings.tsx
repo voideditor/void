@@ -109,6 +109,15 @@ export const projectMemoryScope = (project: TeamProjectLink): MemoryScope | null
   project.repo && project.teamScope ? { ...project.teamScope, projectId: project.id } : null;
 /** A project on no team's list: its memories and skills this computer's (main/sharing.ts). */
 export const localScope = (projectId: string): MemoryScope => ({ projectId, teamId: null, userId: null });
+/** Its skills (ProjectSkills): read again each time they're shown, and as the app's come back to, so a teammate's change shows. */
+export const skillsQuery = (scope: MemoryScope) =>
+  queryOptions({
+    queryKey: ["project-skills", scope.teamId, scope.userId, scope.projectId],
+    queryFn: () => api.projectSkills(scope),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+  });
 
 /** A team project's memories and skills are its team's; one on no team's list (main/sharing.ts), this computer's; No project has none. */
 export function knowledgeScope(project: Project, cloud: CloudState): MemoryScope | null {
@@ -116,10 +125,17 @@ export function knowledgeScope(project: Project, cloud: CloudState): MemoryScope
   return !project.teamScope && !project.remote && project.id !== NO_PROJECT ? localScope(project.id) : null;
 }
 
-/** What a project's settings show first, read before they open (as a link to them reads it as it's reached). */
+/**
+ * What a project's settings show first, read before they open (as a link to them reads it as it's reached); its skills as
+ * last read, if they were (they're read again as they're shown), not waited on again.
+ */
 export function readProjectSettings(client: QueryClient, project: Project, cloud: CloudState): Promise<unknown> {
   const scope = knowledgeScope(project, cloud);
-  return Promise.allSettled([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
+  return Promise.allSettled([
+    client.prefetchQuery(envVarsQuery(project.id)),
+    scope && client.prefetchQuery(memoryQuery(scope)),
+    scope && client.ensureQueryData(skillsQuery(scope)),
+  ]);
 }
 
 /** The whole row opens the project's settings. */

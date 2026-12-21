@@ -25,7 +25,7 @@ import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
-type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "showProjectDelete"> & BoardActions;
+type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete"> & BoardActions;
 
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
@@ -159,7 +159,7 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
   ];
-  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => void readSettings(), run: () => actions.showProjectDelete(project.id) });
+  if (project.id !== NO_PROJECT) menu.push("separator", { label: "Delete project…", read: () => actions.reachProjectDelete(project.id), run: () => actions.showProjectDelete(project.id) });
   const onRenamed = (name: string | null) => {
     setRenaming(null);
     if (name) renameProject(project.id, name);

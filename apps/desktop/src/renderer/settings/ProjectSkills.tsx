@@ -8,7 +8,7 @@ import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import "./Settings.css";
-import { IconAction } from "./ProjectSettings";
+import { IconAction, skillsQuery } from "./ProjectSettings";
 
 /** ↩ in a one-line field: done with it, saved as it's left. */
 const enterLeaves = (e: KeyboardEvent<HTMLInputElement>) => e.key === "Enter" && e.currentTarget.blur();
@@ -45,7 +45,7 @@ function SkillBox({ skill, opened, resets, onSave, onDelete }: { skill: ProjectS
   );
 }
 
-const keyOf = ({ teamId, userId, projectId }: MemoryScope) => ["project-skills", teamId, userId, projectId];
+const keyOf = (scope: MemoryScope) => skillsQuery(scope).queryKey;
 
 /**
  * Their saves one after another, each from the version the one before left. A teammate's change since: none saved, said
@@ -79,8 +79,7 @@ function useSkillSaves(scope: MemoryScope) {
 function SkillList({ scope }: { scope: MemoryScope }) {
   const client = useQueryClient();
   const key = keyOf(scope);
-  // Read again each time they're shown, and as the app's come back to: a teammate's change shows.
-  const skills = useQuery({ queryKey: key, queryFn: () => api.projectSkills(scope), staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: "always" });
+  const skills = useQuery(skillsQuery(scope));
   const { save, opened, resets } = useSkillSaves(scope);
   const remove = useMutation({ mutationFn: (id: string) => api.deleteProjectSkill(scope, id), onSuccess: (all: ProjectSkill[]) => client.setQueryData(key, all) });
   const view = useMutation({ mutationFn: () => api.viewSkills(scope) });

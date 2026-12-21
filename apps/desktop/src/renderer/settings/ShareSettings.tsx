@@ -159,8 +159,8 @@ const inviteLockQuery = (teamId: string) => queryOptions({ queryKey: ["invite-lo
 export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
   const account = cloud.me?.id;
+  // Team's two message choices, signed in to the cloud or not (Settings shows them either way): there as it opens.
   useEffect(() => {
-    if (!account) return;
     void client.prefetchQuery(teammateSettingsQuery(account, "outgoing"));
     void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
   }, [account, client]);

@@ -255,7 +255,8 @@ const mutedNow = (page) => page.evaluate(() => {
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
-      await page.locator(".tool-call .spin").waitFor({ timeout: 15000 }); // the sleep, running
+      // The sleep, running: its line says so, with its own icon (docs/design.md, Tool activity).
+      await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });
       await pickAccess("Ask");
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");

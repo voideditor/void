@@ -646,6 +646,23 @@ stop notices and final reports from task and background agents, background comma
 User messages, prose and answers break the group. A single update shows as one tool call. Open each plan or report
 for its steps or full text. A background agent's launch call still opens its chat in the Background tab.
 
+A group's line says what it's doing (the user's call, Dec 20: "just show tool running... and thinking messages"): while a
+call in it works, the latest working, in its own words (Reading ToolCall.tsx), one whose input is all in before one still
+streaming its input; between calls, while its reply is still going and nothing follows the group, Thinking; each with its
+own icon, never a spinner (the tool's, as its row has it: `FileText` for a read; `Brain` for Thinking: "just show the icon
+of the thing"), and never a call's past ("dont show past tense version of the tool in the tool summary"). Ran tools only once the
+batch is done, the reply going on past it (its next message) or ending ("it shouldnt say Ran tools till the batch of tool
+calls is done"). A single call's line is the same while its batch goes on, then its own (Read ToolCall.tsx); one that
+draws its own (a background agent's or command's, a report, a plan) keeps it. Opened, each call's line says what it did.
+While its batch goes on, the line's words change at most once a second (the user's call, Dec 20: "it should only change
+every 1000ms"); what comes sooner waits, and only what's latest then is said. Once it's done, its last change comes at once. Each change crossfades the new words over the old in place over 400ms
+(a name's crossfade, `NameIn`, slower: at 200ms "the transitions happen too fast"), while the line's width glides from the
+old words' to the new ones', so the caret and thumbnails after them slide, never jump (`WordsIn`, `ui/WordsIn.tsx`); a new
+icon crossfades over the old in place with them (`LineIcon`). The old words are only drawn, never read out or copied. A
+single call's line that becomes its group's (a second call joins) keeps its words, icon and fade. Reduced motion and a
+chat out of sight change the words at once, still
+at most once a second. Checks watch it frame by frame (`e2e/tool-line.js`).
+
 Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
 adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
 and position. The same rule applies to `+N`. Keyboard focus underlines the label.

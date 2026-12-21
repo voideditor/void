@@ -56,6 +56,24 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   min-width: 0;
 }
 
+/* A run's line changing its icon (LineIcon): the old over the new, where it was, fading as their words do (WordsIn). */
+:is(.tool-call-head, .tool-group-head):has(> .icon-out) {
+  position: relative;
+}
+
+.icon-out {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  translate: 0 -50%;
+  pointer-events: none;
+  animation: name-out var(--name-fade) ease-in-out var(--since) both;
+}
+
+.icon-in {
+  animation: name-in var(--name-fade) ease-in-out var(--since) both;
+}
+
 .tool-call-warning {
   color: var(--warning);
 }

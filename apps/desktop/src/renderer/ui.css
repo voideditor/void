@@ -379,6 +379,33 @@
   }
 }
 
+/*
+ * A line's words changing (WordsIn): a name's crossfade, from how far in it is (--since), but the old words are drawn alone,
+ * never read out, lying over the line, out of its flow, so the new set its width, which glides from the old's; cut off at
+ * its end as it does, never an ellipsis moving along it.
+ */
+.words-in {
+  position: relative;
+  overflow: hidden;
+}
+
+.words-in::before {
+  position: absolute;
+  top: 0;
+  left: 0;
+  content: attr(data-was) / "";
+  mix-blend-mode: plus-lighter;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  animation: name-out var(--name-fade) ease-in-out var(--since) both;
+}
+
+.words-in > .name-in {
+  text-overflow: clip;
+  animation-delay: var(--since);
+}
+
 /* A field with its name over it, and what it's for under that: in a dialog asking for keys. */
 .field {
   display: flex;

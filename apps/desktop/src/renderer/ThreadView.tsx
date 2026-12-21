@@ -416,7 +416,8 @@ const MessageItem = memo(function MessageItem({ message: m, previous, spec = fal
     // Key the group before hiding the active plan so it stays open when a leading plan rejoins it.
     const first = calls.at(0);
     const visible = planId === null ? calls : calls.filter((part) => part.toolCallId !== planId);
-    if (first && visible.length) shown.push(<ToolGroup key={first.toolCallId} calls={visible} opened={openCalls} />);
+    // The reply's last run, while it's going, is live: between its calls, its line still names the last (ToolGroup).
+    if (first && visible.length) shown.push(<ToolGroup key={first.toolCallId} calls={visible} opened={openCalls} live={going && !node} />);
     calls = [];
     if (node) shown.push(node);
   };

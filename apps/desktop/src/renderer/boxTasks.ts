@@ -4,7 +4,7 @@ import { listed } from "../shared/threadInfo";
 import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
-import { startMaking, startReply, taskBeingMade } from "./making";
+import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { openProject } from "./openProjects";
@@ -42,7 +42,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   if (from.kind === "new") s.markBox(from.target, false);
   const shown = listed(chat);
   const root = taskRootOf({ ...s.state, threads: [...s.state.threads, shown] }, shown);
-  if (ownsSession(root, s.state.accountId)) openProject(chat.projectId);
+  if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
     // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).

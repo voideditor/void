@@ -78,7 +78,8 @@ function madeOf(chat: Thread) {
 
 /**
  * The state, with the chats being made that it doesn't have yet (their messages too, till the page holds those it's sent:
- * chatMessages.ts), and without the worktrees being deleted (or their chats).
+ * chatMessages.ts), and without the worktrees being deleted (or their chats). Its account, the one they're made by, as it'll
+ * be (accountOf).
  */
 export function withMaking(state: AppState, { making, deleting }: InFlight): AppState {
   const missing = making.filter((chat) => !state.threads.some((t) => t.id === chat.id));
@@ -87,8 +88,17 @@ export function withMaking(state: AppState, { making, deleting }: InFlight): App
   const gone = (path: string | null) => path !== null && deleting.includes(path);
   const projects = deleting.length > 0 ? state.projects.map((p) => ({ ...p, worktrees: p.worktrees.filter((w) => !gone(w.path)) })) : state.projects;
   const messages = unsent.length > 0 ? { ...state.messages, ...Object.fromEntries(unsent.map((chat) => [chat.id, madeOf(chat).messages])) } : state.messages;
-  return { ...state, projects, threads: [...state.threads, ...missing.map((chat) => madeOf(chat).info)].filter((t) => !gone(t.worktreePath)), ...(messages && { messages }) };
+  const accountId = accountOf(state, making);
+  return { ...state, projects, threads: [...state.threads, ...missing.map((chat) => madeOf(chat).info)].filter((t) => !gone(t.worktreePath)), ...(messages && { messages }), ...(accountId && { accountId }) };
 }
+
+/**
+ * The account signed in, as the state will name it once `chats` (being made) are saved: it names it only once a chat with a
+ * maker's saved (main/state.ts), and a chat names its maker, that account, as it's made (chatOrigin). Named now, a chat being
+ * made is its maker's from its first frame (ownsSession), as it'll be: never a teammate's till it's saved, its row in the
+ * sidebar, picked out, coming then.
+ */
+export const accountOf = (state: Pick<AppState, "accountId">, chats: readonly Pick<Thread, "creator">[]): string | undefined => state.accountId ?? chats.find((chat) => chat.creator)?.creator?.id;
 
 /** Who a chat made now is made by, and on which computer, as the main process says (chatOrigin). */
 type Origin = Pick<Thread, "creator" | "deviceId">;

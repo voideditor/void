@@ -656,7 +656,8 @@ the result and at most 168px of height.
 
 The latest successful checklist opens at the end of the scrolling chat, after any questions, until every step is done.
 It stays there across messages, replies and failed updates. Folding it by hand keeps it folded. Chat's thinking cube
-appears below the plan. Spec shows the same steps without a toggle. The checklist scrolls internally above 168px.
+appears below the plan. Spec shows the same steps without a toggle. The checklist scrolls internally above 70% of the
+window's height (the user's call, Dec 20: "a very tall max height").
 Replacing or completing a plan puts it back in its reply without closing an open tool group. Once the plan is complete,
 neither Chat nor Spec shows a plan at the bottom until the agent writes a new one.
 

@@ -289,9 +289,10 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   overflow-wrap: anywhere;
 }
 
-/* The current plan scrolls with the chat. A long checklist still scrolls within its own box. */
+/* The current plan scrolls with the chat, all of a long checklist shown up to most of the window's height (the user's call,
+   Dec 20: "a very tall max height"); past that, it scrolls within its own box. */
 .chat-plan .todo-list {
-  max-height: 168px;
+  max-height: 70vh;
   overflow-y: auto;
   padding-right: calc(12px - var(--scrollbar-size));
 }

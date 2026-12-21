@@ -104,6 +104,12 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
 
   const replying = (thread = CHAT) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), thread);
   const settled = (count, id = CHAT) => until(async () => saved(id).messages.length === count && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
+  /**
+   * Till the message an edit sent (`words`) is replied to ("Noted."), saved, none going: waited for by what it ends as, not a
+   * count, which the chat can have before the edit's in (Chat only), or between the reply it stopped and its rewind (that
+   * reply's stopped call kept, it's saved: none going, the last a reply's).
+   */
+  const repliedTo = (words) => until(async () => same(texts().slice(-2), [words, "> Noted."]) && !(await replying()), 30000);
   /** Sends `text`, waiting for its reply, saved. */
   const ask = async (text) => {
     const count = saved().messages.length + 2;
@@ -275,7 +281,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   await page.keyboard.press("Enter");
   await until(alert, 5000);
   await page.locator(".alert-buttons button", { hasText: "Chat only" }).click();
-  await settled(6);
+  await repliedTo("Second, again (quiet)");
   check(same(texts().slice(-2), ["Second, again (quiet)", "> Noted."]) && same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after the edit\n" }), "Chat only: the chat back to before it, the files as they are", { texts: texts(), files: files() });
   await bubble("Second, again").locator(".undo-edit").click();
   await until(() => texts().at(-2) === "Second, edited (quiet)", 5000);
@@ -290,7 +296,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   await edit("sleep 3");
   await page.keyboard.type("Shorter (quiet)");
   await page.keyboard.press("Enter");
-  await settled(8);
+  await repliedTo("Shorter (quiet)");
   const last = saved().messages.at(-2);
   check(
     going && !(await alert()) && same(texts().slice(-2), ["Shorter (quiet)", "> Noted."]) && last.edit?.previous[0].text.startsWith("/tool bash") && last.edit.previous.length <= 2,

@@ -521,6 +521,7 @@ async function browse(url) {
   const cancelled = new URL(await until(opened, "the browser opened for Tickets"));
   check(seen.register.length === 1 && cancelled.searchParams.get("client_id") === Object.keys(Object.fromEntries(registered))[0], "with no document taken, it registered (DCR) and signs in as that client", seen.register);
   check(seen.register[0]?.client_name === "Void" && same(seen.register[0]?.redirect_uris, CIMD.redirect_uris) && seen.register[0]?.token_endpoint_auth_method === "none", "registered as Void, a public client, with the document's redirects", seen.register[0]);
+  check(CIMD.logo_uri === "https://voideditor.com/oauth/cube.png" && seen.register[0]?.logo_uri === CIMD.logo_uri, "both sign-in paths use the transparent cube", seen.register[0]?.logo_uri);
   await button("tickets", "Cancel").click();
   await until(async () => (await detail("tickets")) === "Sign in needed", "Tickets' sign-in cancelled");
   check((await button("tickets", "Sign in").count()) === 1, "cancelled, it needs signing in, with Sign in");

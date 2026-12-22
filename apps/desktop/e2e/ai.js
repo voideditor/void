@@ -599,7 +599,9 @@ const litIn = (page, selector) =>
   // Sent while a command runs, a message interrupts the reply (docs/design.md, Interrupting a reply): it shows at once, full
   // contrast, with nothing to take back; the command ends Stopped, and the message goes as the next turn, with its file.
   const beforeInterrupt = msgs.length;
-  await runTool("sleep 30");
+  // Sent once the command runs (its marker made): before the reply's first output, a send would extend its prompt instead.
+  await runTool("touch ../interrupt-started; sleep 30");
+  await until(() => fs.existsSync(path.join(WORK, "interrupt-started")), 10000);
   await attach("outline.txt");
   await send(page, "Also add a footer");
   const sentRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });

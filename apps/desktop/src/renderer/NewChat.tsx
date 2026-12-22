@@ -10,7 +10,7 @@ import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { labelsOf, LabelPicker } from "./labels";
+import { ComposerLabel, labelsOf } from "./labels";
 import { BotIcon, RepeatsIcon, SessionIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker, SearchPicker } from "./Picker";
@@ -194,7 +194,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onSubmit={submit(making)}
           onSubmitAlt={submit(making, true)}
         >
-          <LabelPicker labels={labels} value={label} onChange={setLabelId} />
+          <ComposerLabel labels={labels} value={label} onChange={setLabelId} />
           <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(projectTarget(id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>

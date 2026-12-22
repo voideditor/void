@@ -1,14 +1,13 @@
 import { Command } from "cmdk";
 import { Check, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { LABEL_COLORS, type Label, type LabelColor } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { usePopupBounds } from "./popups";
 import { updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
-import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
 const NO_LABELS: Label[] = [];
@@ -53,8 +52,8 @@ const nextColor = (labels: Label[]): LabelColor => {
 };
 
 /** A new label named `name`, saved; its id, to put sessions under it. */
-export function makeLabel(labels: Label[], name: string): Label {
-  const label = { id: crypto.randomUUID(), name: name.trim(), color: nextColor(labels) };
+export function makeLabel(labels: Label[], name: string, color = nextColor(labels)): Label {
+  const label = { id: crypto.randomUUID(), name: name.trim(), color };
   saveLabels([...labels, label]);
   return label;
 }
@@ -116,11 +115,22 @@ function Swatches({ color, onPick }: { color: LabelColor; onPick: (color: LabelC
   );
 }
 
-/** A label's own page in the picker: its name typed over, its color picked, or it deleted (its sessions then under none). */
-function LabelEditor({ label, labels, onBack }: { label: Label; labels: Label[]; onBack: () => void }) {
-  const [name, setName] = useState(label.name);
+/**
+ * A label's own page in the picker: its name typed over, its color picked, or it deleted (its sessions then under none). With
+ * no label (`label` null), a new one's: its name and color, then Make label (or Enter), `onMade` told which.
+ */
+function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; labels: Label[]; onBack: () => void; onMade: (label: Label) => void }) {
+  const [name, setName] = useState(label?.name ?? "");
+  const [color, setColor] = useState<LabelColor>(label?.color ?? nextColor(labels));
+  const make = () => {
+    if (name.trim()) onMade(makeLabel(labels, name, color));
+  };
   const rename = () => {
-    if (name.trim() && name.trim() !== label.name) editLabel(labels, label.id, { name: name.trim() });
+    if (label && name.trim() && name.trim() !== label.name) editLabel(labels, label.id, { name: name.trim() });
+  };
+  const recolor = (next: LabelColor) => {
+    setColor(next);
+    if (label) editLabel(labels, label.id, { color: next });
   };
   return (
     <div className="label-editor">
@@ -128,48 +138,66 @@ function LabelEditor({ label, labels, onBack }: { label: Label; labels: Label[];
         <button type="button" className="icon-button small" aria-label="Back" onClick={() => (rename(), onBack())}>
           <ChevronLeft size={14} />
         </button>
-        <span className="label-editor-title">Edit label</span>
+        <span className="label-editor-title">{label ? "Edit label" : "New label"}</span>
       </div>
       <input
         className="input"
         aria-label="Label name"
+        placeholder="Label name"
         value={name}
         autoFocus
         onChange={(e) => setName(e.target.value)}
         onBlur={rename}
         onKeyDown={(e) => {
           if (e.key !== "Enter") return;
+          if (!label) return make();
           rename();
           onBack();
         }}
       />
-      <Swatches color={label.color} onPick={(color) => editLabel(labels, label.id, { color })} />
-      <div className="menu-separator" />
-      <button
-        type="button"
-        className="menu-item danger label-delete"
-        onClick={() => {
-          deleteLabel(labels, label.id);
-          onBack();
-        }}
-      >
-        <Trash2 size={14} />
-        <span className="label">Delete label</span>
-      </button>
+      <Swatches color={color} onPick={recolor} />
+      {label ? (
+        <>
+          <div className="menu-separator" />
+          <button
+            type="button"
+            className="menu-item danger label-delete"
+            onClick={() => {
+              deleteLabel(labels, label.id);
+              onBack();
+            }}
+          >
+            <Trash2 size={14} />
+            <span className="label">Delete label</span>
+          </button>
+        </>
+      ) : (
+        <button type="button" className="button primary small label-make" disabled={!name.trim()} onClick={make}>
+          Make label
+        </button>
+      )}
     </div>
   );
 }
 
+const NEW = "__new__";
+
 /**
- * The board's box's label (in the expander's place, at its bottom left): a dot, gray till one's picked, its color then.
- * Clicked, its labels to search, pick, make (what's searched, if none's called that) or edit (each one's pencil).
+ * A label picker, opened from `trigger`: its labels to search, pick, make (New label, or what's searched if none's called
+ * that) or edit (each one's pencil). The board's box's (its dot, where the expander was) and a board row's (its label's dot).
  */
-export function LabelPicker({ labels, value, onChange }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void }) {
+export function LabelPicker({ labels, value, onChange, trigger, side = "top", align = "start" }: {
+  labels: Label[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+  trigger: ReactElement;
+  side?: "top" | "bottom";
+  align?: "start" | "end";
+}) {
   const bounds = usePopupBounds();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const picked = labels.find((l) => l.id === value);
   const typed = query.trim();
   const exists = labels.some((l) => l.name.toLowerCase() === typed.toLowerCase());
   const show = (next: boolean) => {
@@ -203,36 +231,55 @@ export function LabelPicker({ labels, value, onChange }: { labels: Label[]; valu
       )}
     </Command.Item>
   );
+  const page = editing === NEW || edited ? (
+    <LabelEditor key={editing} label={edited ?? null} labels={labels} onBack={() => setEditing(null)} onMade={(l) => pick(l.id)} />
+  ) : (
+    <Command className="command" label="Labels" defaultValue={value ?? "none"} filter={(_, search, keywords) => (keywords?.[0]?.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
+      <Command.Input className="command-input" placeholder="Search labels…" value={query} onValueChange={setQuery} />
+      <Command.List className="command-list label-list">
+        {item({ key: "none", name: "No label", dot: <LabelDot hollow />, id: null })}
+        {labels.map((l) => item({ key: l.id, name: l.name, dot: <LabelDot color={l.color} />, id: l.id, edit: () => setEditing(l.id) }))}
+        <Command.Separator className="menu-separator" alwaysRender />
+        {typed && !exists ? (
+          <Command.Item value="make" keywords={[typed]} forceMount className="menu-item" onSelect={() => pick(makeLabel(labels, typed).id)}>
+            <Plus size={14} />
+            <span className="label">New label “{typed}”</span>
+          </Command.Item>
+        ) : (
+          <Command.Item value={NEW} keywords={["New label"]} forceMount className="menu-item" onSelect={() => setEditing(NEW)}>
+            <Plus size={14} />
+            <span className="label">New label…</span>
+          </Command.Item>
+        )}
+      </Command.List>
+    </Command>
+  );
   return (
     <Popover.Root modal open={open} onOpenChange={show}>
-      <Tip label={picked ? `Label: ${picked.name}` : "Label"}>
-        <Popover.Trigger asChild>
-          <button type="button" className="icon-button composer-label" aria-label={picked ? `Label: ${picked.name}` : "Label"}>
-            <LabelDot color={picked?.color} />
-          </button>
-        </Popover.Trigger>
-      </Tip>
+      <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="menu label-menu" align="start" side="top" sideOffset={6} {...bounds}>
-          {edited ? (
-            <LabelEditor key={edited.id} label={edited} labels={labels} onBack={() => setEditing(null)} />
-          ) : (
-            <Command className="command" label="Labels" filter={(_, search, keywords) => (keywords?.[0]?.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
-              <Command.Input className="command-input" placeholder="Search or make a label…" value={query} onValueChange={setQuery} />
-              <Command.List className="command-list label-list">
-                {item({ key: "none", name: "No label", dot: <LabelDot hollow />, id: null })}
-                {labels.map((l) => item({ key: l.id, name: l.name, dot: <LabelDot color={l.color} />, id: l.id, edit: () => setEditing(l.id) }))}
-                {typed && !exists && (
-                  <Command.Item value="make" keywords={[typed]} forceMount className="menu-item" onSelect={() => pick(makeLabel(labels, typed).id)}>
-                    <Plus size={14} />
-                    <span className="label">Make “{typed}”</span>
-                  </Command.Item>
-                )}
-              </Command.List>
-            </Command>
-          )}
+        <Popover.Content className="menu label-menu" align={align} side={side} sideOffset={6} {...bounds}>
+          {page}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
+  );
+}
+
+/** The board's box's label: its dot (gray, none), its picker above it. */
+export function ComposerLabel({ labels, value, onChange }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void }) {
+  const picked = labels.find((l) => l.id === value);
+  const name = picked ? `Label: ${picked.name}` : "Label";
+  return (
+    <LabelPicker
+      labels={labels}
+      value={value}
+      onChange={onChange}
+      trigger={
+        <button type="button" className="icon-button composer-label" aria-label={name}>
+          <LabelDot color={picked?.color} />
+        </button>
+      }
+    />
   );
 }

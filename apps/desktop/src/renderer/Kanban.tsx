@@ -4,7 +4,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { House } from "lucide-react";
-import { isSideChat, type AppState, type Project, type ThreadInfo, type WorktreeStatus } from "../shared/types";
+import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
@@ -14,7 +14,7 @@ import { useOpenAdded } from "./boardStatus";
 import { useSelection } from "./boardSelection";
 import { useOpenIn } from "./fileMenu";
 import { setIncognito, useIncognito } from "./incognito";
-import { labelOf } from "./labels";
+import { labelOf, labelsOf, setLabel } from "./labels";
 import { NameInput } from "./NameInput";
 import { askBox, newEntries } from "./NewChat";
 import { usePopupBounds } from "./popups";
@@ -208,6 +208,8 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
     <BoardBots key="bots" bots={reviewers} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
   );
   const many = picked.length > 1 ? manyMenuOf(picked, context) : null;
+  // A row's label changed: one of several picked, all of them (yours); else its own.
+  const relabelled = (id: string) => (many && selection.selected.has(id) ? picked.flatMap((r) => (r.kind === "local" && ownsSession(r.chat, state.accountId) ? [r.chat.id] : [])) : [id]);
   const list = ({ rows: inGroup, person: creator, own }: SessionGroup) => (
     <div key={creator?.id ?? "local"} className="kanban-rows">
       {inGroup.map((row) => (
@@ -229,6 +231,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
             openRow(row, context);
           }}
           {...rowDetails(row, context)}
+          relabel={row.kind === "local" && ownsSession(row.chat, state.accountId) ? { labels: labelsOf(state), onChange: (id) => setLabel(relabelled(row.chat.id), id) } : undefined}
         />
       ))}
     </div>

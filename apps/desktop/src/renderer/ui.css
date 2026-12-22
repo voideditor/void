@@ -1013,6 +1013,21 @@
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
+/* Yours, a button: its dot; with none, a ring only while its row's pointed at (or its picker's open). */
+.row-button.task-label-button {
+  display: grid;
+  place-items: center;
+}
+
+.task-label-button[data-empty] {
+  opacity: 0;
+}
+
+.task-row:is(:hover, :focus-within) .task-label-button[data-empty],
+.task-label-button[data-empty][data-state="open"] {
+  opacity: 1;
+}
+
 .task-label-dot {
   display: grid;
   place-items: center;
@@ -1034,8 +1049,14 @@
   width: 240px;
 }
 
-.label-list {
+/* Its entries the menu's whole width: no room kept for a scrollbar (styles.css keeps it for every .command-list). */
+.command-list.label-list {
   max-height: 240px;
+  scrollbar-gutter: auto;
+}
+
+.label-make {
+  align-self: flex-end;
 }
 
 .label-item > .label {
@@ -1114,7 +1135,7 @@
 
 .label-swatch:hover,
 .label-swatch[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--input), 0 0 0 3px var(--label-color, var(--label-gray));
+  box-shadow: 0 0 0 2px var(--input), 0 0 0 3px var(--faint);
 }
 
 /* A menu's Label ›'s last entry: a field to make one, as tall as an entry, a + where an entry's icon is. */

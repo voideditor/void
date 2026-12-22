@@ -9,7 +9,7 @@ import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
-import { LabelDot } from "./labels";
+import { LabelDot, LabelPicker } from "./labels";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
@@ -97,6 +97,8 @@ interface TaskRowProps {
   lines: ReactNode;
   /** Its review bots' verdicts (icon, N/M passed), once its Main agent's run them (BotTally). */
   bots?: ReactNode;
+  /** Yours: its label's dot a button, its picker changing it (`labels`, all of them). */
+  relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
 }
 
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat and its changes; a teammate's, theirs. */
@@ -112,7 +114,7 @@ export function reachRow(row: Row): void {
  * reviews or history. Then its pull requests, its label's dot, who made it (or Just me) and when you last wrote to it. The
  * ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, onCheck, onRenamed, onOpen, history, lines, bots }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, onCheck, onRenamed, onOpen, history, lines, bots, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -152,7 +154,7 @@ export function TaskRow({ row, person, menu, renaming, selected, onCheck, onRena
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowLabel label={row.label} />
+      <RowLabel label={row.label} relabel={relabel} />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
@@ -226,13 +228,29 @@ export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url:
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;
 }
 
-/** Its label's dot, by its name, once it has one: where a priority was. */
-function RowLabel({ label }: { label: Label | undefined }) {
+/**
+ * Its label's dot, where a priority was: yours, a button whose picker changes it (with none, a ring while the row's pointed
+ * at, to give it one); a teammate's, the dot alone, its name its tooltip.
+ */
+function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
+  const name = label ? `Label: ${label.name}` : "Label";
+  if (relabel) {
+    const button = (
+      <button type="button" className="row-button task-label-button" aria-label={name} data-empty={label ? undefined : ""}>
+        <LabelDot color={label?.color} hollow={!label} />
+      </button>
+    );
+    return (
+      <span className="task-label">
+        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} side="bottom" align="end" trigger={button} />
+      </span>
+    );
+  }
   return (
     <span className="task-label">
       {label && (
         <Tip label={label.name}>
-          <span className="task-label-dot" role="img" aria-label={`Label: ${label.name}`}>
+          <span className="task-label-dot" role="img" aria-label={name}>
             <LabelDot color={label.color} />
           </span>
         </Tip>

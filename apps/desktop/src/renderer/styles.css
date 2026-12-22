@@ -1002,11 +1002,11 @@ svg {
 }
 
 .activity-dot[data-activity="asking"] {
-  background: var(--busy);
+  background: var(--dot-asking);
 }
 
 .activity-dot[data-activity="new"] {
-  background: var(--unread);
+  background: var(--dot-new);
 }
 
 /* Beacon (scripts/make-running-grain.mjs): one tile across at either dot size. Only the light and grain move. */

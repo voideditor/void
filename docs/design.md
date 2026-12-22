@@ -92,7 +92,8 @@ Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--t
 VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
 `--bot-purple`, `--bot-pink`) have the color their makers pick, one bot to a color in a project: on their badges and the
 tag their comments start with (their robot's `--muted`, as every icon's: Bot icon).
-Labels (`--label-gray` … `--label-pink`, the bots' hues and gray) are the color a session's label has: a dot (`.label-dot`,
+Labels (`--label-gray` … `--label-pink`: each a hue shift, a 134° gradient from its hue to its neighbour's, as are a row's
+`--dot-asking` and `--dot-new`) are the color a session's label has: a dot (`.label-dot`,
 `--dot` across) on its board row and its sidebar row (where its ⋯ is, while that's hidden), in the menus that pick one, and
 in the board's box (its gray dot: no label). A label's name is only in menus and tooltips, never on a row.
 

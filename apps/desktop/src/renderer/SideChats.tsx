@@ -11,6 +11,7 @@ import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateS
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openCommit, openRunning, shownTabs, tabsOf, TURN_CHANGES, unchooseChat } from "./sideTabs";
+import { chatRepo } from "./target";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -149,6 +150,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
+      repo={chatRepo(state.projects, chat)}
 
       autoFocus={false}
     />

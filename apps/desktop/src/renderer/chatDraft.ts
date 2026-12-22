@@ -9,6 +9,8 @@ import { shownIds } from "./Steers";
 
 type Outgoing = { kind: "chat"; message: Message } | { kind: "steer"; message: Steer; appendTo: string | undefined };
 type Write = { id: string; text: string; files: FileUIPart[]; done: Promise<void> };
+/** Saves a message shown by its ID, as `sent`. */
+type Save = (id: string, sent: string) => Promise<void>;
 
 /** A steer can arrive in the live reply before its save has reached the renderer. Hand off each preview by ID. */
 function unseen(outgoing: Outgoing[], thread: Thread, messages: UIMessage[]) {
@@ -88,25 +90,24 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
       setBusy(false);
     }
   };
-  const submit = async (typed: string, kind: Outgoing["kind"], save: (id: string, sent: string) => Promise<void>, appendTo?: string) => {
+  /** `typed` and its files (`sent`) shown at once and saved (`save`) after the writes before; failed, `back` goes back in the box. */
+  const write = async ({ typed, sent, back }: { typed: string; sent: FileUIPart[]; back: string }, kind: Outgoing["kind"], save: Save, appendTo?: string) => {
     const id = crypto.randomUUID();
     const state = queryClient.getQueryData<AppState>(stateKey);
     const sender = state?.cloud.me ?? (state?.accountId === thread.creator?.id ? thread.creator : undefined);
-    const source = { id, files, createdAt: Date.now(), ...(sender && { sender }) };
+    const source = { id, files: sent, createdAt: Date.now(), ...(sender && { sender }) };
     const next: Outgoing = kind === "steer"
       ? { kind, appendTo, message: { ...source, text: typed } }
       : { kind, message: userMessage({ ...source, typed }) };
     setOutgoing((all) => [...all, next]);
     setSaving(true);
     setError(null);
-    setText("");
-    setFiles([]);
 
     // If one write fails, its successors never start. Restore that entire suffix in the original order.
     const waiting = writes.current;
     const previous = waiting.at(-1)?.done ?? Promise.resolve();
     const done = previous.then(() => save(id, typed));
-    waiting.push({ id, text: text || typed, files, done });
+    waiting.push({ id, text: back, files: sent, done });
     try {
       await done;
       waiting.shift();
@@ -124,11 +125,19 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
       if (!waiting.length) setSaving(false);
     }
   };
+  /** What's typed, with the box's files, the box emptied. */
+  const submit = (typed: string, kind: Outgoing["kind"], save: Save, appendTo?: string) => {
+    setText("");
+    setFiles([]);
+    return write({ typed, sent: files, back: text || typed }, kind, save, appendTo);
+  };
+  /** The app's words for the user (a branch picked under the box: ChatBranch), sent alone: what's in the box left as it is. */
+  const say = (typed: string, kind: Outgoing["kind"], save: Save, appendTo?: string) => write({ typed, sent: [], back: typed }, kind, save, appendTo);
 
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
   const composer = { text, onTextChange: setText, focusEnd, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
   const savingSteer: ReadonlySet<string> = useMemo(() => new Set(pending.filter((o) => o.kind === "steer").map((o) => o.message.id)), [pending]);
   const sendingMessage = pending.some((o) => o.kind === "chat" || o.appendTo);
-  return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, shown, savingSteer, sendingMessage };
+  return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, say, shown, savingSteer, sendingMessage };
 }

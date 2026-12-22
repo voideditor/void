@@ -1,4 +1,4 @@
-import { isSideChat, type Project, type ThreadInfo } from "../shared/types";
+import { isSideChat, type Project, type ThreadInfo, type Worktree } from "../shared/types";
 
 /** Where a new chat will live: projectId null, in no project; worktreePath null, a new worktree in a project with a folder, else no folder. */
 export interface Target {
@@ -63,5 +63,15 @@ export const isPlace = (target: Target, projects: Project[]) => target.worktreeP
 
 /** A worktree's open chats, oldest first: its tabs' (a side chat is a tab of its chat's column: docs/design.md, A side chat). */
 export const chatsIn = (threads: ThreadInfo[], path: string) => threads.filter((t) => t.worktreePath === path && !t.archivedAt && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt);
+
+/** A chat in a worktree of a repository's: its project, and that worktree, whose branch its pill names (ChatBranch). */
+export type ChatRepo = { project: Project; worktree: Worktree };
+
+/** Where `chat` works, if it's a repository's worktree; null with no folder, or in a plain one. */
+export function chatRepo(projects: Project[], chat: Pick<ThreadInfo, "projectId" | "worktreePath">): ChatRepo | null {
+  const project = projects.find((p) => p.id === chat.projectId);
+  const worktree = project?.git ? project.worktrees.find((w) => w.path === chat.worktreePath) : undefined;
+  return project && worktree ? { project, worktree } : null;
+}
 
 export const folderName =(path: string) => path.split(/[\\/]/).filter(Boolean).at(-1) ?? path;

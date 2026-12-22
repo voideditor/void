@@ -1,7 +1,8 @@
 // Each chat's settings its own (docs/design.md, A chat's settings; shared/chatSettings.ts): its model, effort, fast mode and
 // Full access, picked for it, change for it alone, and are its kind's latest, which a new chat of its kind starts with: a side
 // chat's (at first a task's, but Low), or a task's chats' (a Main agent's, an agent's, the task box's and Settings' too).
-// A chat from before each had its own goes by the app's settings as they were then. Driven through the built app, hidden,
+// A chat from before each had its own goes by the app's settings as they were then. Under its box too, its branch, which asks
+// its agent to switch (A chat's branch). Driven through the built app, hidden,
 // --mock-ai, on lib/world.js's world (its chats all from before each had its own, Full access on).
 // Usage: node e2e/chat-settings.js
 const fs = require("node:fs");
@@ -113,6 +114,22 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   await box("Model").waitFor();
   const shown = { model: (await box("Model").textContent()).trim(), access: (await box("Permissions").textContent()).trim() };
   check(same(shown, { model: "Claude Opus 5.5 High", access: "Ask" }), "the task box: the latest a task's chats start with", shown);
+
+  // ---- its branch (A chat's branch), at the left under its box: the one its worktree's on; another picked, the chat's sent
+  // "Switch to the … branch" on its own, what's typed in the box left there
+  await open("Add the checkout flow");
+  const branch = pill("Branch");
+  check((await branch.textContent()).trim() === "checkout-flow", "its branch: the one its worktree's on", await branch.textContent());
+  await branch.hover();
+  const tip = await until(() => page.locator(".tooltip").textContent({ timeout: 100 }));
+  check(tip?.trim() === "Asks your agent to switch", "its tooltip: what picking one does", tip);
+  const field = page.locator(".thread-composer textarea:visible");
+  await field.fill("keep this");
+  await branch.click();
+  await page.getByRole("option", { name: "Switch to fix-totals" }).click();
+  const said = (m) => m.role === "user" && m.text === "Switch to the fix-totals branch";
+  const sent = await until(() => file("threads", `${checkout}.json`).messages.filter(said).length);
+  check(sent === 1 && (await field.inputValue()) === "keep this", "another picked: the chat's asked to switch to it, once, what's typed still in the box", { sent, typed: await field.inputValue() });
 
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

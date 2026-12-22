@@ -37,6 +37,7 @@ import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_
 import { KeptPlace } from "./kept";
 import { openCommit, openRunning, shownTabs, TURN_CHANGES } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
+import { chatRepo } from "./target";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { NameInput } from "./NameInput";
@@ -410,6 +411,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
                 restore={restoreOf(state, chat)}
+                repo={chatRepo(state.projects, chat)}
               />
             </Suspense>
           )

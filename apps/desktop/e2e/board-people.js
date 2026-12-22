@@ -1,4 +1,4 @@
-// One flat list per status: your sessions first, then teammates A–Z.
+// One list per status: your sessions first, a line, then teammates A–Z; each part ten at a time, then See more.
 const { _electron: electron } = require("playwright-core");
 const assert = require("node:assert/strict");
 const { randomUUID: uuid } = require("node:crypto");
@@ -23,7 +23,9 @@ const seed = {
   projects: [{ id: project, org_id: team, repo, name: "Shop", removed_at: null }],
   // Neither creation time nor the order on the wire matches the expected groups.
   tasks: [remote(me, "Other computer", "ready", 0), remote(lee, "Review cart", "working", 4), remote(ada, "Returns", "ready", -1),
-    remote(lee, "Add taxes", "ready", 2), remote(ada, "Receipts", "working", 3)],
+    remote(lee, "Add taxes", "ready", 2), remote(ada, "Receipts", "working", 3),
+    // Eleven of the teammates' in Backlog, past their ten: Ada's six, then Lee's five.
+    ...Array.from({ length: 11 }, (_, i) => remote(i % 2 ? lee : ada, `Later ${i + 1}`, "unassigned", -100 - i))],
 };
 
 async function exercise(page) {
@@ -36,12 +38,27 @@ async function exercise(page) {
   const titles = () => sessions.locator(".task-title .label").allTextContents();
   const mine = ["Local", "Other computer"];
   const others = ["Receipts", "Returns", "Review cart", "Add taxes"];
-  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["Bots", "In progress"]);
+  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["Bots", "In progress", "Backlog"]);
   assert.equal(await heading.locator(".kanban-count").textContent(), "6");
   assert.deepEqual(await titles(), [...mine, ...others]);
   assert.deepEqual(await sessions.locator(".task-person").allTextContents(), ["", "", "AW", "AW", "LP", "LP"]);
   assert.equal(await page.locator(".kanban-heading .avatar, .bot-row .avatar").count(), 0);
   console.log("ok   your sessions across devices, then teammates A–Z, with avatars on teammates only");
+
+  // A status's parts as drawn under its heading: each person's rows (how many), See more, the line.
+  const parts = (group) => group.evaluate((section) => [...section.children].slice(1).map((el) => (el.matches("hr.kanban-divider") ? "line" : el.matches(".kanban-more") ? "more" : el.querySelectorAll(".task-row").length)));
+  assert.deepEqual(await parts(sessions), [2, "line", 2, 2]);
+  const backlog = page.locator('.kanban-group[data-group="backlog"]');
+  await backlog.locator(".task-row").nth(19).waitFor();
+  assert.deepEqual(await parts(backlog), [10, "more", "line", 6, 4, "more"]);
+  assert.equal(await backlog.locator(".kanban-count").textContent(), "22");
+  await backlog.locator(".kanban-more").first().click();
+  await backlog.locator(".task-row").nth(20).waitFor();
+  assert.deepEqual(await parts(backlog), [11, "line", 6, 4, "more"]);
+  await backlog.locator(".kanban-more").click();
+  await backlog.locator(".task-row").nth(21).waitFor();
+  assert.deepEqual(await parts(backlog), [11, "line", 6, 5]);
+  console.log("ok   a line between yours and your teammates', each part ten at a time with its own See more");
 
   await row("Local").click({ modifiers: ["Meta"] });
   await row("Review cart").click({ modifiers: ["Shift"] });
@@ -52,7 +69,8 @@ async function exercise(page) {
   assert.deepEqual(await titles(), ["Review cart", "Add taxes"]);
   assert.equal(await heading.locator(".kanban-count").textContent(), "2");
   assert.equal(await bots.locator(".bot-row").count(), 1);
-  console.log("ok   selection stays within a creator and filtering leaves bots alone");
+  assert.deepEqual(await parts(sessions), [2]);
+  console.log("ok   selection stays within a creator and filtering leaves bots alone, no line with one person's");
 
   await heading.click();
   await page.locator(".sidebar .row-expand").first().click();
@@ -95,6 +113,11 @@ async function exercise(page) {
     write("repo-reviewers", [{ id: uuid(), name: "UI quality", instructions: "Check spacing", projectId: "shop", runs: { kind: "local" } }]);
     const id = uuid();
     write(`threads/${id}`, { id, projectId: "shop", teamId: team, title: "Local", worktreePath: null, worktreeLabel: "", createdAt: at + 1, updatedAt: at + 1, messages: [] });
+    // Eleven of yours in Backlog, past your ten.
+    for (let i = 0; i < 11; i++) {
+      const later = uuid();
+      write(`threads/${later}`, { id: later, projectId: "shop", teamId: team, title: `Mine later ${i + 1}`, worktreePath: null, worktreeLabel: "", createdAt: at - 200 - i, updatedAt: at - 200 - i, shelved: true, messages: [] });
+    }
     cloud.signIn(data, me);
     app = await electron.launch({
       executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],

@@ -1,0 +1,48 @@
+name: desktop flashes
+
+# Keep these off speed's Mac: the frame checks drive several hidden windows at once.
+on:
+  push:
+    branches: [main]
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/**, packages/cow-worktree/**, pnpm-lock.yaml, .github/workflows/desktop-flashes.yml]
+  pull_request:
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/**, packages/cow-worktree/**, pnpm-lock.yaml, .github/workflows/desktop-flashes.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-flashes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frames:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --filter @void/desktop rebuild electron node-pty
+          node apps/desktop/scripts/fix-node-pty.mjs
+      - name: Build
+        run: pnpm --filter @void/desktop build
+      - name: Watch clicks, switches and live replies frame by frame
+        run: >-
+          node apps/desktop/e2e/run.js
+          jitter-boards jitter-chat jitter-side jitter-settings
+          flicker flicker-sweep tab-flash kept-tabs reply-ends
+      # The agent test also times the first frame. Don't compete with the sweeps for CPU.
+      - name: Create and delete agents (copy-on-write)
+        run: node apps/desktop/e2e/run.js swarm
+      - name: Create and delete agents (Git)
+        run: WORKTREE_MODE=git node apps/desktop/e2e/run.js swarm

@@ -110,10 +110,10 @@ export const inviteLinkQuery = (teamId: string) => queryOptions({ queryKey: ["in
 /** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
 export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
+  // Keep the choice ready even without a cloud profile. That query is discarded as soon as the shell
+  // unmounts or the account becomes known; a prefetch alone would drop it before Settings opens.
   const account = cloud.me?.id;
-  useEffect(() => {
-    if (account) void client.prefetchQuery(teammateSettingsQuery(account));
-  }, [account, client]);
+  useQuery({ ...teammateSettingsQuery(account), notifyOnChangeProps: [] });
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   const owner = cloud.teams.some((t) => t.role === "owner") ? cloud.me?.id : undefined;
   useEffect(() => {

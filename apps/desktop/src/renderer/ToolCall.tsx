@@ -370,7 +370,7 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
 }
 
 /** A line that opens to what's under it: a checklist's steps, what a compacted chat was, what's running (`spin`: its icon turning). */
-export function Fold({ className, icon: Icon, spin = false, title, open = false, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; body?: string; children: ReactNode }) {
+export function Fold({ className, icon: Icon, spin = false, title, open = false, beside, body, children }: { className: string; icon: LucideIcon; spin?: boolean; title: string; open?: boolean; beside?: ReactNode; body?: string; children: ReactNode }) {
   return (
     <Collapsible.Root className={className} defaultOpen={open}>
       <Collapsible.Trigger className="tool-call-head">
@@ -378,14 +378,15 @@ export function Fold({ className, icon: Icon, spin = false, title, open = false,
         <span className="tool-call-title">{title}</span>
         {chevron}
       </Collapsible.Trigger>
+      {beside}
       <Collapsible.Content className={body}>{children}</Collapsible.Content>
     </Collapsible.Root>
   );
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
-export const TodoList = ({ part, open = false, waiting = false }: { part: Part; open?: boolean; waiting?: boolean }) => (
-  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} waiting={waiting} /></Fold>
+export const TodoList = ({ part, open = false, waiting = false, thinking }: { part: Part; open?: boolean; waiting?: boolean; thinking?: ReactNode }) => (
+  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open} beside={thinking} body="todo-body"><PlanSteps part={part} waiting={waiting} /></Fold>
 );
 
 const STEP_ICONS: Partial<Record<string, [LucideIcon, string?]>> = { completed: [CircleCheck], in_progress: [LoaderCircle, "spin"], cancelled: [CircleX] };

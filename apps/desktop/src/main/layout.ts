@@ -29,5 +29,19 @@ export function oneAtATime() {
   };
 }
 
+/** Concurrent requests for the same deletion share its result. Independent ones can run together;
+ * once settled, even on failure, the next request checks the current state afresh. */
+export function sharePending<Args extends string[], T>(run: (...args: Args) => Promise<T>) {
+  const pending = new Map<string, Promise<T>>();
+  return (...args: Args) => {
+    const key = JSON.stringify(args);
+    const active = pending.get(key);
+    if (active) return active;
+    const result = run(...args).finally(() => pending.delete(key));
+    pending.set(key, result);
+    return result;
+  };
+}
+
 /** Runs read-modify-write updates of the app's files one at a time. */
 export const serialized = oneAtATime();

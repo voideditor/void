@@ -1,3 +1,5 @@
+import type { StickToBottomState } from "use-stick-to-bottom";
+
 /** What of a long chat is laid out only near where it's scrolled (styles.css, SpecView.css: content-visibility). */
 const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message), .spec-view > .spec-item";
 
@@ -46,9 +48,10 @@ export function installScrollbars() {
 /**
  * Scrolls without macOS's overlay scrollbar showing, as it does for a script's scroll: it doesn't while the box can't scroll.
  * A scrollbar that takes room shows anyway: taking it away would lay the chat out again. Sideways too (`left`), the same way.
+ * To follow a chat's bottom, write through useStickToBottom's setter: it recognizes its own scrolls, even upwards.
  */
-export function scrollQuietly(scroll: HTMLElement, top: number, left = scroll.scrollLeft) {
-  const toTop = Math.max(0, top);
+export function scrollQuietly(scroll: HTMLElement, top: number | StickToBottomState, left = scroll.scrollLeft) {
+  const toTop = Math.max(0, typeof top === "number" ? top : top.calculatedTargetScrollTop);
   const toLeft = Math.max(0, left);
   const down = scroll.scrollTop !== toTop;
   const across = scroll.scrollLeft !== toLeft;
@@ -57,7 +60,7 @@ export function scrollQuietly(scroll: HTMLElement, top: number, left = scroll.sc
   const overlayX = across && scroll.offsetHeight === scroll.clientHeight;
   if (overlayY) scroll.style.overflowY = "hidden";
   if (overlayX) scroll.style.overflowX = "hidden";
-  if (down) scroll.scrollTop = toTop;
+  if (down) (typeof top === "number" ? scroll : top).scrollTop = toTop;
   if (across) scroll.scrollLeft = toLeft;
   if (overlayY) scroll.style.overflowY = "";
   if (overlayX) scroll.style.overflowX = "";

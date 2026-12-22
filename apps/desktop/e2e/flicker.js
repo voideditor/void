@@ -9,7 +9,8 @@
 // after. So do a chat's Chat and Tests tabs (another agent's too, and Refresh, which goes to the
 // spec with its item in it), a Spec task and its transcript, deleting the chat shown (an agent's tab's ×), each kind of tab
 // beside the chat (a side chat too) chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
-// messages, and what's made: a new worktree's page, its chat sent and the worktree made, a worktree picked in
+// messages, a running plan as calls finish and output streams, and what's made: a new worktree's page, its chat
+// sent and the worktree made, a worktree picked in
 // the Kanban's box, a project, one from its
 // folder; and archiving or deleting a task from its row's ⋯ on the Kanban. What the user opens opens where it is: the
 // chat doesn't move for it. A chat keeping to its bottom does so in every frame, without macOS's
@@ -50,6 +51,7 @@ const PARTS = [
   "1200, light",
   "1200, light: the column's tabs",
   "1200, light: long chats",
+  "a running tab with a plan",
   "a reply streaming, a spec",
   "900, dark",
   "900, dark: the column's tabs",
@@ -127,6 +129,7 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: ALPHA } }));
+if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 // Spec mode, the app's: these passes are about specs as much as chats (chat mode is the default otherwise).
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "spec" }));
@@ -219,6 +222,7 @@ function installRecorder() {
     // The project whose row is selected: what's shown is in it.
     const selected = document.querySelector(".tree .row.selected");
     const said = inner ? [...inner.querySelectorAll(".message")].at(-1) : null;
+    const plan = inner?.querySelector(".chat-plan .todo-list");
     // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words.
     // A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
     const view = document.querySelector(".side-body > .kept-place > .kept-view > *, .side-body > :not(.kept-place)");
@@ -243,6 +247,9 @@ function installRecorder() {
       heads: [...document.querySelectorAll(".main-header .main-tab .label")].map((l) => l.textContent).join(" "),
       card: !!inner?.querySelector(".spec-note"),
       open: inner?.querySelectorAll('[aria-expanded="true"]').length ?? 0,
+      plan: rect(plan),
+      tool: plan ? [...inner.querySelectorAll(".tool-group-title")].at(-1)?.textContent : null,
+      thinking: !!plan && !!inner.querySelector('[aria-label="Thinking"]'),
       content: rect(inner),
       clicked: rect(document.querySelector("[data-clicked]")),
       top: messages ? Math.round(messages.scrollTop) : null,
@@ -367,17 +374,18 @@ function installRecorder() {
   };
 
   /**
-   * Each frame's state from before `act` until `done` holds (given `arg`, or a [done, arg] pair: the
-   * page's rules evaluate no strings), and a little after; and whether the scrollbar showed just
+   * Each frame's state from before `act` until `done` holds (given `arg`, or the arguments to
+   * waitForFunction as a tuple), and a little after; and whether the scrollbar showed just
    * after `act` or a little later.
    */
   const record = async (act, done, arg = null) => {
-    if (Array.isArray(done)) [done, arg] = done;
+    let options;
+    if (Array.isArray(done)) [done, arg, options] = done;
     await page.evaluate(() => window.flicker.start());
     await sleep(120);
     await act();
     const bars = [await sleep(60).then(scrollbar)];
-    await page.waitForFunction(done, arg, { timeout: 15000 }).catch(async (err) => {
+    await page.waitForFunction(done, arg, { timeout: 15000, ...options }).catch(async (err) => {
       // What the window showed instead.
       const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
       fs.writeFileSync(path.join(TMP, "flicker-timeout.png"), Buffer.from(png, "base64"));
@@ -388,16 +396,17 @@ function installRecorder() {
     await sleep(150);
     return { frames: await page.evaluate(() => window.flicker.stop()), bars };
   };
-  /** Frames that are neither the first nor the last: drawn in between. */
+  /** A switch can wait, but once it starts even one frame of the old view coming back is a flash. */
   const between = (frames) => {
     const first = JSON.stringify(frames[0]);
     const last = JSON.stringify(frames.at(-1));
-    return frames.filter((f) => JSON.stringify(f) !== first && JSON.stringify(f) !== last);
+    const at = frames.findIndex((f) => JSON.stringify(f) !== first);
+    return at < 0 ? [] : frames.slice(at).filter((f) => JSON.stringify(f) !== last);
   };
   const short = (frames) =>
     frames.map(
       (f) =>
-        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
+        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content}${f.plan ? ` plan ${f.plan} ${f.tool}` : ""} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""} rows …${f.rows.slice(-60)}`,
     );
   const noBar = (bars) => bars.every((b) => !b);
 
@@ -753,6 +762,46 @@ function installRecorder() {
     await heavy("1200, light");
   }
 
+  if (part("a running tab with a plan")) {
+    await resize(1200, 650);
+    await open("Beta chat");
+    const todos = ["Read the docs", "Update the app", "Run the tests"].map((content, i) => ({ content, status: ["completed", "in_progress", "pending"][i] }));
+    // Keep a group of calls running until the tab is back, then let it advance without adding any lines.
+    const hold = (name) => `/tool bash {"command":"for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
+    const prompt = [`/tool todo_write ${JSON.stringify({ todos })}`, `/tool bash {"command":"echo one"}`, hold("next"), hold("finish"), `/tool bash {"command":"echo w{1..700}"}`];
+    await page.fill(".composer textarea", prompt.join("\n"));
+    await page.press(".composer textarea", "Enter");
+    await page.locator(".chat-plan .todo-step.in_progress").waitFor();
+    const running = page.locator('.tool-group-title:text-is("Running tools")');
+    await running.waitFor();
+    const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
+    // Replay the switch with one old frame planted after the new tab painted.
+    const reversal = between([away[0], away.at(-1), away[0], away.at(-1)]);
+    check(reversal.length === 1 && reversal[0] === away[0], "the watcher catches a one-frame return to the previous tab");
+    const backToMain = await click(tabButton("Main agent"));
+    const tools = await arrive("back to a running tab with a plan", async () => {
+      await backToMain();
+      await running.waitFor();
+      fs.writeFileSync(path.join(WORK, "next"), "");
+    }, shown("Beta chat"), ["tool", "thinking"]);
+    check(tools.some((f) => f.tool === "Ran tools" && f.thinking) && tools.some((f) => f.tool === "Running tools" && !f.thinking), "Thinking shows between grouped calls, not while a tool runs", [...new Set(tools.map((f) => f.tool))]);
+    fs.writeFileSync(path.join(WORK, "finish"), "");
+    await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
+    await agentTab("Beta short").click();
+    // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
+    await resize(1200);
+    await page.waitForFunction(() => window.innerHeight === 800);
+    const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
+      await shortcut("Tab", "control");
+      await page.waitForFunction(...shown("Beta chat"));
+      const height = await page.locator(".messages:not([hidden])").evaluate((el) => el.scrollHeight);
+      await page.waitForFunction((h) => document.querySelector(".messages:not([hidden])").scrollHeight > h, height);
+    }, shown("Beta chat"), ["content", "top", "gap"]);
+    check([...tools, ...stream].every((f) => f.plan && f.buttons.includes("Stop")), "the open plan and Stop show from the first frame");
+    await page.click('.composer button[aria-label="Stop"]');
+    await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'));
+  }
+
   // ---- while a reply streams: what's opened stays where it is, and the chat keeps to its bottom otherwise
   if (part("a reply streaming, a spec")) {
     if (ONLY) await columns(true);
@@ -855,6 +904,7 @@ function installRecorder() {
     const specReplied = (text) => [
       (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
       text,
+      { timeout: 60000 }, // The reply waits for the worktree; still check every frame from Enter.
     ];
     // What changes as a reply streams in.
     const streaming = ["count", "content", "top", "gap", "open"];
@@ -906,7 +956,7 @@ function installRecorder() {
   const early = !saved().some((t) => t.title === "Make the second page");
   await page.fill(".chat-place .thread-composer textarea", "Add a footer");
   await page.press(".chat-place .thread-composer textarea", "Enter");
-  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-item").length >= 2, null, { timeout: 30000 });
+  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-item").length >= 2, null, { timeout: 60000 });
   await page.waitForFunction(() => !document.querySelector('.chat-place button[aria-label="Stop"]'), null, { timeout: 60000 });
   {
     const told = saved().find((t) => t.title === "Make the second page")?.messages.filter((m) => m.role === "user").map((m) => m.text);
@@ -1003,31 +1053,43 @@ function installRecorder() {
   await page.locator('.alert button:has-text("Delete")').waitFor();
   await show("a task deleted, from its row's ⋯ on the Kanban: its row goes", await click(page.locator('.alert button:has-text("Delete")')), () => !!document.querySelector(".kanban .new-chat") && !document.querySelector('.kanban .task-row[data-title="Delta one"]'));
 
-  // A task sent in a project whose folder's gone: its page at once; then, as it can't be made, its board again as it was,
-  // what was typed back in its box; one error (why), and nothing left of it.
-  fs.rmSync(LOST, { recursive: true, force: true });
+  // Move the project's folder just before sending. The task can't be made: back to its board with Folder disconnected,
+  // one error (why), and the draft back in its box once the folder's reconnected.
+  const moved = path.join(WORK, "moved");
   await (await click(projectRow("lost")))();
   await page.waitForFunction(...kanban("lost"));
   await page.fill(".new-chat .composer textarea", "Make it anyway");
   await sleep(300);
   {
     const { frames } = await record(
-      () => page.press(".new-chat .composer textarea", "Enter"),
-      () => !!document.querySelector(".error-popup") && document.querySelector(".new-chat .composer textarea")?.value === "Make it anyway",
+      () => {
+        fs.renameSync(LOST, moved);
+        return page.press(".new-chat .composer textarea", "Enter");
+      },
+      () => !!document.querySelector(".error-popup") && document.querySelector(".kanban .new-chat.set-up .notice-title")?.textContent === "Folder disconnected",
     );
-    // Its board as it was, but for its Worktree picker: the app finds the folder gone as it can't make the task, and says so
-    // there (No folder, its first pill's words), once it's back.
-    // (The box's arrows are an icon, no words: the Worktree picker's are the first pill's.)
-    const board = (f) => JSON.stringify([f.view, f.title, f.tasks, f.page?.replace(/^[^·]*· /, "")]);
-    const kinds = frames.map((f) => (board(f) === board(frames[0]) ? "board" : f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other"));
+    // The board may return with the original draft before it learns the folder's gone and replaces the box with Set up.
+    const kinds = frames.map((f) => {
+      if (f.view === "kanban" && f.title === "lost" && f.tasks === frames[0].tasks) {
+        if (f.page === frames[0].page) return "board";
+        if (f.page === frames.at(-1).page) return "setup";
+      }
+      return f.title === "Make it anyway" && f.view !== "kanban" ? `chat ${JSON.stringify(f)}` : "other";
+    });
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
     check(
-      order.join(" ") === "board chat board" && frames[0].page.startsWith("main · ") && frames.at(-1).page.startsWith("No folder · "),
-      "a task that can't be made: its page at once, whole and still, then its board as it was, what was typed back in its box; its folder found gone, its Worktree picker says so",
+      ["board chat setup", "board chat board setup"].includes(order.join(" ")) && frames[0].page.startsWith("main · ") && frames.at(-1).placeholder === null,
+      "a task that can't be made: its page at once, whole and still, then its board with Folder disconnected in place of its box",
       short(frames.filter((_, i) => kinds[i] === "other" || kinds[i] !== kinds[i - 1] || i === frames.length - 1)),
     );
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(errors.length === 1 && errors[0].includes("isn’t there any more") && !saved().some((t) => t.title === "Make it anyway"), "a task that can't be made: one error, saying why, and no chat left of it", { errors });
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+    }, moved);
+    await page.locator(".new-chat.set-up").getByRole("button", { name: "Choose folder…" }).click();
+    const draft = await page.locator(".new-chat .composer textarea").inputValue();
+    check(draft === "Make it anyway", "reconnecting the folder restores the unsent draft", draft);
   }
   }
 

@@ -866,8 +866,9 @@ dots). Lucide's `LoaderCircle` spins everywhere else.
 ### Waiting for a reply — `VoidBraille`
 
 Chat shows the small animated cube at the end of the conversation while waiting for the agent. It has the accessible
-name “Thinking” and no visible label or timer. The cube disappears when text, a tool, a question or compaction shows
-what's happening, or when the reply ends.
+name “Thinking” and no visible label or timer. With a current plan it sits beside the plan heading, 8 after the caret,
+so it never adds or removes a row between tool calls. The cube disappears when text, a tool, a question or compaction
+shows what's happening, or when the reply ends.
 
 Spec shows item status and the current reply's plan below its items. Both layouts show background agents and
 commands above the input box (Running).

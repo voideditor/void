@@ -107,7 +107,8 @@ const times = { ...last };
         if (passed && again) alone.push(job.id);
         if (!passed) {
           failed.push(job.id);
-          const shown = lines.filter((l, i) => l.startsWith("FAIL") || (l.startsWith("     got:") && lines[i - 1].startsWith("FAIL")));
+          // Include the first bad frame in CI, where the scratch log isn't available after the run.
+          const shown = lines.filter((l, i) => l.startsWith("FAIL") || (l.startsWith("     ") && lines[i - 1]?.startsWith("FAIL")));
           for (const l of shown.length ? shown : lines.slice(-15)) console.log(`  ${l}`);
         }
         resolve();
@@ -127,6 +128,10 @@ const times = { ...last };
   const secs = (ms) => `${(ms / 1000).toFixed(1)}s`;
   const after = [...retried, ...all.filter((job) => ALONE.has(job.check))].map((job) => job.id);
   const took = `${secs(Date.now() - started)}${after.length ? ` (${secs(Date.now() - together)} of it ${after.join(", ")} alone)` : ""}`;
+  // An intermittent flash can pass on retry. Surface the first failure on the PR even on a green run.
+  if (process.env.GITHUB_ACTIONS === "true") {
+    for (const id of alone) console.log(`::warning title=Passed only on retry::${id} failed in parallel. See the first run above for details.`);
+  }
   const onlyAlone = alone.length ? `; ${alone.length} failed alongside the others, passing only alone: ${alone.join(", ")}` : "";
   console.log(failed.length ? `\n${failed.length} of ${all.length} failed, in ${took}: ${failed.join(", ")}${onlyAlone}` : `\nall ${all.length} passed, in ${took}${onlyAlone}`);
   process.exit(failed.length ? 1 : 0);

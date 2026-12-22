@@ -1788,8 +1788,11 @@ svg {
 
 .reply-pending {
   display: flex;
-  align-self: flex-start;
   color: var(--muted);
+}
+
+.messages-inner > .reply-pending {
+  align-self: flex-start;
 }
 
 .thread-composer {

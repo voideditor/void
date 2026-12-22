@@ -148,6 +148,7 @@ async function crawl(page, screen, check, { typing = true, hover = true, tried =
       await sleep(300);
       controls = await page.evaluate(([r, s]) => window.__crawl.controls(r, s), [roots, skip]);
     }
+    if (!round && !controls.length) throw new Error(`No controls found under ${roots.join(", ")}`);
     if (process.env.CRAWL_DEBUG) console.log(`  [${name}] round ${round}: ${controls.length} controls: ${controls.map((c) => `${c.name}#${c.n}${tried.has(`${c.kind}#${c.n}`) ? "✓" : ""}`).join(" | ").slice(0, 3000)}`);
     // A few of each kind (rows among rows): the first ones.
     const untried = controls.filter((c) => !tried.has(`${c.kind}#${c.n}`) && c.n < most);

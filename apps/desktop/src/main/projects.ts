@@ -17,7 +17,7 @@ import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./gi
 import { gitChange, gitInstructions } from "./gitPermissions";
 import { saveTeamGit } from "./gitSettings";
 import { appWindow, type Handlers } from "./ipc";
-import { arrange, inPlaces, serialized } from "./layout";
+import { arrange, inPlaces, serialized, sharePending } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
@@ -79,11 +79,13 @@ const changeProject = (id: string, change: (project: StoredProject) => void | Pr
 async function deletable(projectId: string, worktreePath: string) {
   const project = (await store.projects()).find((p) => p.id === projectId);
   if (!project) throw new Error("Project not found.");
-  const listed = project.path ? (await worktreesOf(project.path)).worktrees : [];
-  const worktree = listed.find((w) => w.path === worktreePath) ?? listed.find((w) => w.path === archiveFolder(worktreePath));
+  const listed = project.path ? await worktreesOf(project.path) : null;
+  const worktree = listed?.worktrees.find((w) => w.path === worktreePath) ?? listed?.worktrees.find((w) => w.path === archiveFolder(worktreePath));
   if (worktree?.isMain) throw new Error("The main worktree can't be deleted.");
   const chats = (await store.threads()).filter((t) => t.projectId === project.id && t.worktreePath === worktreePath);
   const label = worktree?.label ?? chats[0]?.worktreeLabel;
+  // A late duplicate can arrive after cleanup. Only a successful Git listing and no chats prove it's gone.
+  if (label === undefined && listed?.git) return null;
   if (label === undefined) throw new Error(NOT_FOUND);
   return { project, worktree, chats, label };
 }
@@ -103,9 +105,12 @@ export async function deleteTask(projectId: string, where: string): Promise<bool
   return deleteOne(projectId, where);
 }
 
-/** Deletes one worktree; its chats go with the folder. */
-async function deleteOne(projectId: string, where: string): Promise<boolean> {
-  const { project, worktree, chats } = await deletable(projectId, where);
+/** A tab, a chat being deleted and its parent task can all reach the same branch. Only one of them
+ * should inspect it and remove it from Git; all wait for its chats to go with the folder. */
+const deleteOne = sharePending(async (projectId: string, where: string): Promise<boolean> => {
+  const found = await deletable(projectId, where);
+  if (!found) return true;
+  const { project, worktree, chats } = found;
   closeTerminal(where);
   const failure = worktree && project.path ? await deleteWorktree(project.path, worktree).then(() => null, (err: unknown) => (err instanceof Error ? err : new Error("Couldn’t delete the worktree."))) : null;
   const remaining = project.path ? await listWorktrees(project.path).catch(() => null) : [];
@@ -114,7 +119,7 @@ async function deleteOne(projectId: string, where: string): Promise<boolean> {
   // Thrown once the chats are settled, for the app to show.
   if (failure) throw failure;
   return deleted;
-}
+});
 
 /** A deleted worktree's chats gone with it (its PR reviews too), and its marks in the layout (a branch of its left, deleteTask's deleted first, a task of its own). */
 async function forget(where: string, worktree: Worktree | undefined, chats: Thread[]): Promise<void> {
@@ -396,7 +401,9 @@ export const projectHandlers = {
   setWorktreeMode: (mode) => store.saveWorktreeMode(mode),
 
   worktreeDeletion: async (projectId, worktreePath) => {
-    const { worktree, chats, label } = await deletable(projectId, worktreePath);
+    const found = await deletable(projectId, worktreePath);
+    if (!found) throw new Error(NOT_FOUND);
+    const { worktree, chats, label } = found;
     const agents = (await branchesOf(worktreePath)).length;
     // What goes with it, its branch by name: "Deletes branch fix-totals, its 2 chats and its agent’s branch. Can’t be undone."
     const some = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);

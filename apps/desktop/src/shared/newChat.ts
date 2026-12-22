@@ -14,6 +14,15 @@ export function isAgentTab(threads: Thread[], worktree: string, task: string | u
   return !!task || threads.some((t) => t.worktreePath === worktree && !t.archivedAt && !t.role && !t.reviewRun);
 }
 
+/** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
+ * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
+export function chatFamily(threads: Thread[], threadId: string): string[] {
+  const ids = new Set([threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)]);
+  // Iteration also reaches children added along the way.
+  for (const id of ids) for (const t of threads) if (t.parentId === id) ids.add(t.id);
+  return [...ids, ...threads.filter((t) => t.sideOf !== undefined && ids.has(t.sideOf)).map((t) => t.id)];
+}
+
 /** A file's name without its folder or extension: "notes" for "docs/notes.md". */
 function fileStem(filename: string): string {
   const base = filename.split(/[\\/]/).at(-1) ?? "";

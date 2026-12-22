@@ -62,7 +62,7 @@ export function useChatScroll(ready: boolean, modeHidden = false, fromTop = fals
       if (toggled.current && state.targetScrollTop - scroll.scrollTop > 1) return stopScroll();
       if (toggled.current && !state.isAtBottom) void scrollToBottom("instant");
       // At its bottom, or past where the library keeps it (a pixel short of the end), which it would scroll back to.
-      if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state.calculatedTargetScrollTop);
+      if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state);
     });
     const shown = hiddenNow.current ? null : content.current;
     follow.current.disconnect();
@@ -82,14 +82,18 @@ export function useChatScroll(ready: boolean, modeHidden = false, fromTop = fals
     follows();
     // Shown again (a kept chat put back by ChatPlace) with no place kept for it (InitialChatTop): it follows its bottom, and
     // the library's told so, or it'd leave it short of it as its messages are laid out again (it heard of none of that).
-    if (!hidden && opened.current && savedTop === undefined && !fromTop) void scrollToBottom("instant");
-  }, [hidden, follows, savedTop, fromTop, scrollToBottom]);
+    if (!hidden && opened.current && savedTop === undefined && !fromTop) {
+      // Restore before paint, even when the new bottom is above the old one (a taller window or a shorter reply).
+      if (scrollRef.current) scrollQuietly(scrollRef.current, state);
+      void scrollToBottom("instant");
+    }
+  }, [hidden, follows, savedTop, fromTop, scrollToBottom, scrollRef, state]);
   // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
   useLayoutEffect(() => {
     const scroll = scrollRef.current;
     if (!scroll || hidden) return;
     const resized = new ResizeObserver(() => {
-      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state.calculatedTargetScrollTop);
+      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state);
     });
     resized.observe(scroll);
     return () => resized.disconnect();
@@ -99,7 +103,7 @@ export function useChatScroll(ready: boolean, modeHidden = false, fromTop = fals
     if (!ready || hidden || opened.current || !scroll) return;
     opened.current = true;
     if (initialTop.current !== undefined) stopScroll();
-    scrollQuietly(scroll, initialTop.current ?? state.calculatedTargetScrollTop);
+    scrollQuietly(scroll, initialTop.current ?? state);
   }, [ready, scrollRef, state, hidden, stopScroll]);
   return { scrollRef, contentRef, scrollToBottom };
 }

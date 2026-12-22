@@ -34,7 +34,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     read: () => readChangesOf(chat.projectId, branch?.path ?? chat.worktreePath),
     onPick: () => pickThread(chat.id),
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
-    onClose: () => (branch && task ? actions.removeAgent(task.projectId, branch.path, label) : actions.remove(chat.id, label)),
+    onClose: () => (branch && task ? actions.removeAgent(chat.id, task.projectId, branch.path, label) : actions.remove(chat.id, label)),
   });
   const all = agentChats ?? [];
   // Named as links to them are too (tabNameOf): Agent 1, 2…

@@ -56,7 +56,8 @@ button:is(.tool-call-head, .tool-group-head):hover::before {
   color: var(--warning);
 }
 
-/* The pictures are buttons beside the fold, so opening one never folds or unfolds the call. */
+/* Pictures and the thinking cube sit beside the fold. The cube coming and going between calls never moves the plan. */
+.chat-plan .todo,
 .with-images {
   display: flex;
   align-items: center;
@@ -64,6 +65,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before {
   column-gap: 8px;
 }
 
+.chat-plan .todo-body,
 .with-images > :is(.tool-group-body, .tool-call-body) {
   flex-basis: 100%;
   min-width: 0;

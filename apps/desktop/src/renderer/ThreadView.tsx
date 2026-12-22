@@ -110,6 +110,7 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
     });
   };
   const { questions, actions, waiting } = useChatAsks({ thread, messages, replying, requests, onAnswer, reply });
+  const thinking = replying && replyActivity(messages, active, spec || waiting);
   const keepGoing = () => void draft.sending(() => onSendSpec(callText({ name: "keep going" }), [])).catch(() => {});
   const resume = useResume(thread, { spec: specTask, replying, busy: draft.busy, keepGoing });
   // Run from this chat's replies: what it printed comes back to it.
@@ -123,11 +124,11 @@ export function ThreadView({ thread: saved, transcript, requests, pendingMessage
           {showChat && (
             <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile} hidden={spec}>
               <ChatLog thread={thread} messages={messages} onRun={run} requests={requests} plan={plan} going={replying} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})} />
-              {replying && isThinking(messages, active, spec || waiting) && <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>}
+              {!plan && thinking}
               {steers}
               {questions.length > 0 && <Asks asks={questions} />}
               {!spec && pendingMessages}
-              <ChatPlan part={plan} waiting={waiting} />
+              <ChatPlan part={plan} waiting={waiting} thinking={thinking} />
             </ChatPane>
           )}
           {specTask && (
@@ -206,12 +207,14 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer, reply }: 
 }
 
 /** Replying, it's thinking: not while text streams in, or a tool or its compaction (Compacting) shows its own. */
-function isThinking(messages: UIMessage[], active: boolean, hidden: boolean): boolean {
-  if (hidden) return false;
+function replyActivity(messages: UIMessage[], active: boolean, hidden: boolean) {
+  if (hidden) return null;
   const reply = messages.at(-1);
   const last = active && reply?.role === "assistant" ? reply.parts.at(-1) : undefined;
-  if (last?.type === "data-compaction" && compactionShown(last.data) === "compacting") return false;
-  return !(last?.type === "text" && last.text) && !(last && isToolUIPart(last) && running(last) && showsToolCall(last));
+  if (last?.type === "data-compaction" && compactionShown(last.data) === "compacting") return null;
+  if (last?.type === "text" && last.text) return null;
+  if (last && isToolUIPart(last) && running(last) && showsToolCall(last)) return null;
+  return <div className="reply-pending" role="status" aria-label="Thinking"><VoidBraille small /></div>;
 }
 
 interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "requests"> {
@@ -271,8 +274,8 @@ export function latestPlan(messages: UIMessage[]): Part | null {
   return null;
 }
 
-export function ChatPlan({ part, waiting = false }: { part: Part | null; waiting?: boolean }) {
-  return part && <div className="chat-plan"><TodoList part={part} open waiting={waiting} /></div>;
+export function ChatPlan({ part, waiting = false, thinking }: { part: Part | null; waiting?: boolean; thinking?: ReactNode }) {
+  return part && <div className="chat-plan"><TodoList part={part} open waiting={waiting} thinking={thinking} /></div>;
 }
 
 interface ItemProps {

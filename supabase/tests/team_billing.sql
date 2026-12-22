@@ -38,6 +38,7 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',payer::text,true);
   manual := public.create_team('Manual plan');
+  perform public.set_team_sharing(team, true);
   invitation := public.invite_link(team);
   begin
     perform public.billing_checkout(team,payer);

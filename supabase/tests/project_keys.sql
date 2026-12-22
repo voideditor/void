@@ -18,7 +18,8 @@ declare
   entry record;
 begin
   insert into auth.users(id) values (author), (peer), (outsider);
-  insert into public.orgs(id, name, created_by) values (team, 'Project keys', peer), (other_team, 'Elsewhere', author);
+  insert into public.orgs(id, name, created_by, sharing) values
+    (team, 'Project keys', peer, true), (other_team, 'Elsewhere', author, true);
   insert into public.org_members(org_id, user_id, role) values
     (team, author, 'member'), (team, peer, 'owner'), (other_team, author, 'owner'), (other_team, outsider, 'member');
   insert into public.projects(id, org_id, name, repo, created_by) values

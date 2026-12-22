@@ -14,7 +14,7 @@ begin
   perform set_config('test.peer',users[2]::text,true);
   perform set_config('test.team',team::text,true);
   perform set_config('test.project',project::text,true);
-  insert into public.orgs (id,name,created_by) values (team,'Skill test',users[1]);
+  insert into public.orgs (id,name,created_by,sharing) values (team,'Skill test',users[1],true);
   insert into public.org_members (org_id,user_id,role) values (team,users[1],'owner'),(team,users[2],'member');
   insert into public.projects (id,org_id,name,repo,created_by) values (project,team,'Demo','github.com/test/demo',users[1]);
 end;

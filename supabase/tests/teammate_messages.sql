@@ -24,7 +24,7 @@ begin
   if (select outgoing_agent_messages from public.profiles where id = host) is distinct from 'ask' then
     raise exception 'New profiles should ask before an agent messages a teammate';
   end if;
-  insert into public.orgs(id, name, created_by) values (team, 'Inbox test', host);
+  insert into public.orgs(id, name, created_by, sharing) values (team, 'Inbox test', host, true);
   insert into public.org_members(org_id, user_id, role)
     values (team, host, 'owner'), (team, peer, 'member'), (team, other_member, 'member');
   insert into public.devices(id, user_id, install_id, platform, arch)
@@ -62,7 +62,7 @@ begin
     or has_column_privilege('authenticated', 'public.messages', 'source_chat_id', 'insert,update')
   then raise exception 'Unexpected source privileges'; end if;
   reset role;
-  insert into public.orgs(id, name, created_by) values (different_team, 'Other team', peer);
+  insert into public.orgs(id, name, created_by, sharing) values (different_team, 'Other team', peer, true);
   insert into public.org_members(org_id, user_id, role) values (different_team, peer, 'owner');
   insert into public.projects(id, org_id, repo, name, created_by)
     values (project, team, 'github.com/test/source', 'Source', peer),

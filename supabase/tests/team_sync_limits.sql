@@ -30,6 +30,7 @@ begin
   insert into auth.users (id) values (owner_id), (peer_id), (reader_id);
   select id into strict team from public.orgs where created_by = owner_id;
   select id into strict other from public.orgs where created_by = peer_id;
+  update public.orgs set sharing = true where id in (team, other);
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',peer_id::text,true);
   begin

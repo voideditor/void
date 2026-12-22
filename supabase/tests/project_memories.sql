@@ -13,7 +13,7 @@ begin
   perform set_config('test.team',team::text,true);
   perform set_config('test.project',project::text,true);
   perform set_config('test.task',task::text,true);
-  insert into public.orgs (id,name,created_by) values (team,'Memory test',users[1]);
+  insert into public.orgs (id,name,created_by,sharing) values (team,'Memory test',users[1],true);
   insert into public.org_members (org_id,user_id,role) values (team,users[1],'owner'),(team,users[2],'member');
   insert into public.projects (id,org_id,name,repo,created_by) values (project,team,'Demo','github.com/test/demo',users[1]);
   insert into public.tasks (id,org_id,project_id,creator_id,title,status) values (task,team,project,users[1],'Demo','done');

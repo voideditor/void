@@ -32,6 +32,7 @@ begin
   perform public.device_seen(install, 'darwin', 'arm64', null, 'test');
   perform public.device_seen(install, 'darwin', 'arm64', null, 'test');
   select public.create_team('Test') into team;
+  perform public.set_team_sharing(team, true);
   select public.invite_link(team) into token;
   if not exists(select from public.my_orgs() where id=team and role='owner') then raise exception 'Team missing'; end if;
   insert into public.projects(org_id,repo,name) values(team,'github.com/test/test','Test') returning id into project;

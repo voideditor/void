@@ -23,7 +23,8 @@ begin
   end if;
 
   insert into auth.users (id) values (owner_id), (member_id);
-  insert into public.orgs (id, name, created_by) values (team, 'Team', owner_id), (other_team, 'Other', owner_id);
+  insert into public.orgs (id, name, created_by, sharing) values
+    (team, 'Team', owner_id, true), (other_team, 'Other', owner_id, true);
   insert into public.org_members (org_id, user_id, role)
     values (team, owner_id, 'owner'), (team, member_id, 'member'), (other_team, owner_id, 'owner');
   insert into public.projects (id, org_id, name, repo, created_by) values

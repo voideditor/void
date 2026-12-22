@@ -41,6 +41,7 @@ begin
 
   insert into auth.users(id) values (host), (peer);
   select id into strict team from public.orgs where created_by = host;
+  update public.orgs set sharing = true where id = team;
   insert into public.org_members(org_id, user_id, role) values (team, peer, 'member');
   insert into public.devices(id, user_id, install_id, platform, arch) values (device, host, gen_random_uuid(), 'darwin', 'arm64');
   insert into public.projects(id, org_id, repo, name, created_by) values (project, team, 'github.com/test/transcript', 'Demo', host);

@@ -69,7 +69,6 @@ fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [path.join(DATA, "threads"), BIN, path.join(HOME, ".codex"), ELSEWHERE, OUT]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-notes", name: "notes" }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 
@@ -522,6 +521,7 @@ async function browse(url) {
   const cancelled = new URL(await until(opened, "the browser opened for Tickets"));
   check(seen.register.length === 1 && cancelled.searchParams.get("client_id") === Object.keys(Object.fromEntries(registered))[0], "with no document taken, it registered (DCR) and signs in as that client", seen.register);
   check(seen.register[0]?.client_name === "Void" && same(seen.register[0]?.redirect_uris, CIMD.redirect_uris) && seen.register[0]?.token_endpoint_auth_method === "none", "registered as Void, a public client, with the document's redirects", seen.register[0]);
+  check(CIMD.logo_uri === "https://voideditor.com/oauth/cube.png" && seen.register[0]?.logo_uri === CIMD.logo_uri, "both sign-in paths use the transparent cube", seen.register[0]?.logo_uri);
   await button("tickets", "Cancel").click();
   await until(async () => (await detail("tickets")) === "Sign in needed", "Tickets' sign-in cancelled");
   check((await button("tickets", "Sign in").count()) === 1, "cancelled, it needs signing in, with Sign in");
@@ -616,6 +616,9 @@ async function browse(url) {
   let result = await ask("/tool mcp__notes__list_notes {}");
   check(result.call?.toolName === "mcp__notes__list_notes" && result.call.state === "output-available" && output(result.call) === "3 notes", "the agent calls a plugin's read-only tool, without asking", result.call ?? result.reply);
   check(result.call?.title === "Notes: List notes", "the call's named by its plugin and its title", result.call?.title);
+  const label = page.locator(".messages .tool-call-title").last();
+  await label.waitFor();
+  check((await label.innerText()) === "Used Notes", "the chat line shows just the provider while the saved call keeps the action", await label.innerText());
   result = await ask('/tool mcp__notes__delete_note {"id":3}', "Always allow");
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
   check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny (its main one first)", result.card?.buttons);

@@ -1,11 +1,7 @@
+import type { Project, RepoReviewer } from "./types";
+
 /** A PR reviewer's verdict (Thread.review, ReviewRun.review): canceled too, once a newer commit made it stale. */
 export type Review = { state: "running" | "none" | "canceled" } | { state: "passed"; summary: string } | { state: "failed"; summary: string; critique?: string };
-
-/**
- * When a review bot's to run, as the user would have it (the user's call, Dec 20): a suggestion to the Main agent, which runs
- * them itself (run_reviewers) and reads it with list_reviewers; what the user says in the chat, or a memory, goes over it.
- */
-export type ReviewerTiming = "pr" | "finish";
 
 /** A PR reviewer's review of one commit in a task, one of its chats' (main/prReviews.ts), as its task's Background tab and its bot's Runs list it. */
 export interface ReviewRun {
@@ -31,3 +27,7 @@ export interface ReviewRun {
    */
   app?: { pid: number; since: number };
 }
+
+/** A bot's merge target: its own choice, otherwise the project's resolved default branch. */
+export const reviewerBranch = (bot: Pick<RepoReviewer, "mergeInto">, project: Pick<Project, "mergeInto" | "defaultBranch"> | undefined): string | null =>
+  bot.mergeInto ?? project?.defaultBranch ?? project?.mergeInto ?? null;

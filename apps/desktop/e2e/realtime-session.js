@@ -44,7 +44,6 @@ function fixture(t) {
     shareWith: async () => {}, putOff: async () => {}, forgetTeam: async () => {},
   });
   replace("skills", { moveSkillsUp: async () => {} });
-  replace("localMemoryPass", { rememberHere: async () => {} });
   replace("cloudSync", {
     forgetSent: (all) => { if (all) state.resets++; }, gitHubProjects: async () => [],
     sendShared: (s) => { if (s) state.senders.push(s.me.id); }, why: (e) => e,

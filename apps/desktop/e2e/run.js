@@ -25,7 +25,7 @@ const { TMP } = require("./lib/scratch");
 require("electron");
 
 /** Timed against the clock (how fast the app answers): only when named (CI runs them), and then alone, so other checks' load doesn't make them fail. */
-const ALONE = new Set(["speed"]);
+const ALONE = new Set(["speed", "load", "load-side"]);
 const TIMEOUT = 10 * 60_000;
 // Each one's time as it passed, on this computer. times.json is a full run's: made again from one in CI, its "pass" lines.
 const TIMES = path.join(TMP, "times.json");
@@ -66,7 +66,7 @@ const partsOf = (check) => listedParts.get(check) ?? listedParts.set(check, list
 
 /**
  * The names in the words `said`: a check, or check›part, starts one; any other word goes on the one before (a part's name has
- * spaces: jitter-boards›the boards), as does a check that goes on the name of a part it lists (flicker›a reply streaming, a spec).
+ * spaces: jitter-boards›the boards), as does a check that goes on the name of a part it lists (flicker›a reply streaming).
  */
 async function namesIn(said) {
   const names = [];
@@ -183,7 +183,8 @@ const forgetGone = (every) => {
         if (passed && again) alone.push(job.id);
         if (!passed) {
           failed.push(job.id);
-          const shown = lines.filter((l, i) => l.startsWith("FAIL") || (l.startsWith("     got:") && lines[i - 1].startsWith("FAIL")));
+          // Include the first bad frame in CI, where the scratch log isn't available after the run.
+          const shown = lines.filter((l, i) => l.startsWith("FAIL") || (l.startsWith("     ") && lines[i - 1]?.startsWith("FAIL")));
           for (const l of shown.length ? shown : lines.slice(-15)) console.log(`  ${l}`);
         }
         resolve();
@@ -202,6 +203,10 @@ const forgetGone = (every) => {
   await worker(timed);
   const after = [...retried, ...all.filter((job) => ALONE.has(job.check))].map((job) => job.id);
   const took = `${secs(Date.now() - started)}${after.length ? ` (${secs(Date.now() - together)} of it ${after.join(", ")} alone)` : ""}`;
+  // An intermittent flash can pass on retry. Surface the first failure on the PR even on a green run.
+  if (process.env.GITHUB_ACTIONS === "true") {
+    for (const id of alone) console.log(`::warning title=Passed only on retry::${id} failed in parallel. See the first run above for details.`);
+  }
   const onlyAlone = alone.length ? `; ${alone.length} failed alongside the others, passing only alone: ${alone.join(", ")}` : "";
   console.log(failed.length ? `\n${failed.length} of ${all.length} failed, in ${took}: ${failed.join(", ")}${onlyAlone}` : `\nall ${all.length} passed, in ${took}${onlyAlone}`);
   process.exit(failed.length ? 1 : 0);

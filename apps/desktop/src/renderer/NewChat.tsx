@@ -5,6 +5,7 @@ import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, 
 import { AgentIcon } from "./AgentIcon";
 import { errorMessage } from "./api";
 import { STATUS_OPTIONS } from "./boardStatus";
+import { useBranchPicker } from "./branchPicker";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
@@ -14,7 +15,7 @@ import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
-import { Picker } from "./Picker";
+import { Picker, SearchPicker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
@@ -157,12 +158,12 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
   const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
-  const justMe = useJustMe(justMeFor);
   // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
+  const justMe = useJustMe(making === "reviewer" ? null : justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
     box.move(moved);
@@ -228,7 +229,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onSubmitAlt={submit(making, true)}
         >
           <Expander open={box.open} onToggle={box.toggle} />
-          <WorktreePicker target={target} project={project} onPick={(to) => move(to, "worktree")} />
+          <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(projectTarget(id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
@@ -279,10 +280,12 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
-      <span className="pill static" aria-label="Made by you">
-        <Avatar name={me ?? "You"} />
-        <span className="pill-label">You</span>
-      </span>
+      {fields.kind !== "reviewer" && (
+        <span className="pill static" aria-label="Made by you">
+          <Avatar name={me ?? "You"} />
+          <span className="pill-label">You</span>
+        </span>
+      )}
     </>
   );
 }
@@ -302,13 +305,34 @@ function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => 
   );
 }
 
-function WorktreePicker({ target, project, onPick }: { target: Target; project: Project | undefined; onPick: (target: Target) => void }) {
+/** A detached checkout's folder name can itself be the name of a different, selectable branch. */
+function checkoutLabel(project: Project | undefined) {
+  if (!project?.branch) return "No folder";
+  return project.git && project.checkoutBranch === null ? "Detached HEAD" : project.branch;
+}
+
+function WorktreePicker({ target, project, session, onPick }: { target: Target; project: Project | undefined; session: boolean; onPick: (target: Target) => void }) {
   const worktrees = project?.worktrees ?? [];
+  const repo = session && project?.git && project.branch ? project : undefined;
+  const { branches, onOpenChange } = useBranchPicker(repo);
+  const checkedOut = new Set([project?.checkoutBranch, ...worktrees.map((w) => w.branch)]);
+  const bases = new Set(branches.filter((b) => !checkedOut.has(b)));
+  // Keep the selected option mounted while the menu is shut or its refs are being read.
+  const base = repo && target.baseBranch;
+  if (base) bases.add(base);
+  const pick = (value: string) => {
+    if (!value.startsWith(NEW_WORKTREE)) return onPick({ projectId: target.projectId, worktreePath: value });
+    const baseBranch = value.slice(NEW_WORKTREE.length);
+    onPick({ ...projectTarget(target.projectId), ...(baseBranch && { baseBranch }) });
+  };
   return (
-    <Picker
+    <SearchPicker
       label="Worktree"
+      search="Search branches"
+      empty="No branches found"
       icon={<GitBranch size={14} />}
-      value={target.worktreePath ?? NEW_WORKTREE}
+      value={target.worktreePath ?? NEW_WORKTREE + (base ?? "")}
+      onOpenChange={onOpenChange}
       options={[
         ...worktrees.flatMap((w) =>
           w.task
@@ -317,9 +341,10 @@ function WorktreePicker({ target, project, onPick }: { target: Target; project: 
         ),
         // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
         // folder to make one in, none.
-        { value: NEW_WORKTREE, label: project?.branch ?? "No folder", icon: <Plus size={14} /> },
+        { value: NEW_WORKTREE, label: checkoutLabel(project), icon: <GitBranch size={14} /> },
+        ...[...bases].map((label) => ({ value: NEW_WORKTREE + label, label, icon: <GitBranch size={14} /> })),
       ]}
-      onChange={(value) => onPick({ projectId: target.projectId, worktreePath: value === NEW_WORKTREE ? null : value })}
+      onChange={pick}
     />
   );
 }

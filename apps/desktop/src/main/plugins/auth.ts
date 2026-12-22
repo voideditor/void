@@ -35,6 +35,7 @@ export function pluginOAuth(id: string, store: PluginStore, signIn: SignIn | und
     clientMetadata: {
       client_name: "Void",
       client_uri: APP_WEBSITE,
+      logo_uri: `${APP_WEBSITE}/oauth/cube.png`,
       redirect_uris: PORTS.map(callbackUrl),
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

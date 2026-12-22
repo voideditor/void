@@ -47,7 +47,7 @@ git("commit", "-qm", "init");
 git("worktree", "add", "-qb", "checkout", TASK);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 // Commands run without asking: a side chat's reply runs one, to say where it is.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 3_600_000;
 const MANAGER = {
   id: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -58,7 +58,6 @@ const MANAGER = {
   createdAt: at,
   updatedAt: at,
   model: "claude-sonnet-5-5",
-  mode: "legacy",
   messages: [{ id: "m-1", role: "user", text: "Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }],
 };
 fs.writeFileSync(path.join(DATA, "threads", `${MANAGER.id}.json`), JSON.stringify(MANAGER));
@@ -269,9 +268,9 @@ function installRecorder() {
   const low = ai.models.find((m) => m.id === ai.side.model)?.efforts.includes("low") ? "low" : undefined;
   const latest = (chat) => chat.model === ai.side.model && chat.effort === low && chat.autoApprove === ai.side.autoApprove;
   check(
-    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1" && chat1.mode === "chat",
+    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1",
     "saved as a chat: a side chat beside the Main agent's, in its worktree, with a side chat's latest settings, Side Chat 1",
-    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title, mode: chat1.mode },
+    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title },
   );
   check(same(await tabs(), ["Main agent", "Agent 1"]), "no tab in the task's bar: it's no agent", await tabs());
 
@@ -294,6 +293,17 @@ function installRecorder() {
   await until(async () => (await sideChat()).tab === "Side Chat 2");
   const chat2 = await until(() => sideChatsOf(MANAGER.id).find((t) => t.id !== chat1.id), 10000);
   check(same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1", "Side Chat 2*"]) && chat2?.title === "Side Chat 2", "another, Side Chat 2, after Side Chat 1", { side: await side(), title: chat2?.title });
+
+  // Background lists side chats' work, but it doesn't light up the main task in the sidebar.
+  await sayInSide(chat2.id, '/tool bash {"command":"sleep 60","run_in_background":true}');
+  const work = await until(() => page.evaluate(async (id) => (await window.api.getState()).work[id]?.find((w) => w.background && w.endedAt === null), chat2.id));
+  const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
+  if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
+  const parent = page.locator(".project-tasks .row.selected", { hasText: MANAGER.title });
+  await parent.waitFor();
+  check(!!work && !(await parent.locator('[data-activity="running"]').count()), "a side chat's background command doesn't light up its parent task");
+  if (work) await page.evaluate(([id, run]) => window.api.stopTask(id, run), [chat2.id, work.id]);
+  await arrow.click();
 
   // ---- Agent 1's own: Side Chat 1 in its column, replying in its branch
   const toAgentChat = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());

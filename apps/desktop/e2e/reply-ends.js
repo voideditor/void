@@ -1,13 +1,8 @@
-// A reply's start and end, every frame (lib/frames.js's atoms), as a spec's message, "hi", is sent and answered: in Spec view,
-// the frame its message shows its reply's going (its mark turning), never a frame of it paused, Resume
-// in the input box or Thinking; and from the frame the reply's over, everything's as it stays: its mark done
-// (the agent ended its turn, and with it what it left open), Send, its task's row in the sidebar beside it at
-// work no more, nothing between (a reply ends here before the app has it saved and over: the chat waits for the app's word).
-// In Chat view, Thinking when it starts, then from the frame its last words are drawn, the next is as it stays, its reply where it was
-// drawn. Driven through the built app, hidden, --mock-ai, on lib/world.js's world (the shop's spec, Fix totals).
-// Usage: node e2e/reply-ends.js
+// A reply's start and end, every frame (lib/frames.js's atoms): the animated cube before the first words arrive,
+// then from the frame the last words are drawn, the next is as it stays, its reply where it was drawn.
+// Driven through the built app, hidden, --mock-ai.
 const { seed, launch } = require("./lib/world");
-const { recorder, watch, analyze, framesOf, from, describe } = require("./lib/frames");
+const { recorder, analyze, framesOf, from, describe } = require("./lib/frames");
 
 let failures = 0;
 function check(ok, what, got) {
@@ -15,88 +10,32 @@ function check(ok, what, got) {
   if (!ok) failures++;
 }
 
-// What a frame draws, by its atoms (lib/frames.js): the message sent, its words in the spec; a message's mark turning, paused
-// or done; Thinking; Resume; the input box's Stop.
-const SENT = /^T\|[^|]*\|[^;|]*;hi;/;
-const TURNING = /^I\|[^|]*\|[^|;]*lucide-loader-circle[^|;]*spec-mark/;
-const PAUSED = /^I\|[^|]*\|[^|;]*lucide-circle-pause[^|;]*spec-mark/;
-const DONE = /^I\|[^|]*\|[^|;]*lucide-check spec-mark done/;
-const WORKING = /^T\|[^|]*\|[^|]*;Thinking;/;
-const RESUME = /^I\|[^|]*\|[^|;]*lucide-circle-play/;
 const STOP = /^I\|[^|]*\|lucide lucide-square;/;
-const has = (atoms, re) => [...atoms.keys()].some((a) => re.test(a));
-const many = (atoms, re) => [...atoms].reduce((n, [a, k]) => n + (re.test(a) ? k : 0), 0);
-
 const world = seed("reply-ends");
 
 (async () => {
   const { app, page, errors } = await launch(world);
-  const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
-  await shop.click();
-  await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
-  await page.locator(".messages:not([hidden]) .spec-view .spec-item").first().waitFor();
-  // Its project opened out in the sidebar (its row clicked on the board): the task's row there says it's at work as the chat does.
-  await page.locator('.project-tasks .row[data-title="Fix totals"]').waitFor();
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
+  await page.locator(".messages:not([hidden]) .messages-inner .message").first().waitFor();
+  await page.locator('.project-tasks .row[data-title="Add the checkout flow"]').waitFor();
   const button = (label) => page.locator(`.thread-composer .send[aria-label="${label}"]`);
-  /** Its reply's over: the page's Send again, and the app's state has it over too. */
-  const over = async (chat = world.ids.spec) => {
-    await button("Send").waitFor({ timeout: 30000 });
-    await page.waitForFunction((id) => window.api.getState().then((s) => !s.replying.includes(id)), chat, { timeout: 30000 });
-  };
-  const send = async (text) => {
-    await page.fill(".thread-composer textarea", text);
-    await page.press(".thread-composer textarea", "Enter");
-  };
-
-  // ---- Spec view: "hi" sent, from the frame before till its reply's going and still
   await page.evaluate(recorder);
   await page.evaluate(() => window.__frames.settled(10, null, 3000));
   await page.evaluate(() => window.__frames.start(null));
-  await send("hi");
-  await button("Stop").waitFor();
-  await page.evaluate(() => window.__frames.quietFor(10, 5000));
-  const start = framesOf(await page.evaluate(() => window.__frames.stop()));
-  // Each frame: as before or its message going. No Thinking in Spec.
-  const kinds = start.map(({ atoms }) => {
-    if (has(atoms, WORKING) || has(atoms, PAUSED) || has(atoms, RESUME)) return "odd";
-    if (!has(atoms, SENT)) return has(atoms, TURNING) ? "odd" : "before";
-    return has(atoms, TURNING) ? "going" : "odd";
-  });
-  const order = kinds.filter((k, i) => k !== kinds[i - 1]).join(" ");
-  check(
-    order === "before going" && has(start.at(-1).atoms, STOP),
-    "Spec view, a message sent: the frame it shows, its reply's going (its mark turning, Stop), never a frame of it paused, Resume, or Thinking",
-    { order, odd: start.filter((_, i) => kinds[i] === "odd").slice(0, 3).map((f) => ({ t: f.t, atoms: [...f.atoms.keys()].filter((a) => [SENT, TURNING, PAUSED, WORKING, RESUME].some((re) => re.test(a))) })) },
-  );
-
-  // ---- its end, from the frame before (going, still) to the one it settles in
-  const end = await watch(page, () => over(), { quiet: 30, timeout: 10000 });
-  check(has(end.before, STOP) && has(end.before, TURNING), "Spec view: watched from a frame its reply was going in (else the machine's too slow: it ended first)", describe(end));
-  check(end.ok && end.changed, "Spec view, its reply's end: every frame is the one before or the one after, whole (no Resume, no mark paused, nothing a frame late)", describe(end));
-  const after = { done: many(end.after, DONE), paused: has(end.after, PAUSED), resume: has(end.after, RESUME), working: has(end.after, WORKING), stop: has(end.after, STOP) };
-  check(
-    after.done === many(end.before, DONE) + 1 && !after.paused && !after.resume && !after.working && !after.stop,
-    "Spec view, once it's over: the message done (its agent ended its turn: nothing paused), Send, no Resume or Thinking",
-    after,
-  );
-
-  // ---- Chat view: its end, from the frame its last words are drawn (the frame before Send) to the one it settles in
-  await shop.click();
-  await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
-  await page.locator(".messages:not([hidden]) .messages-inner .message").first().waitFor();
-  await page.evaluate(() => window.__frames.settled(10, null, 3000));
-  await page.evaluate(() => window.__frames.start(null));
-  await send("hi again");
+  await page.fill(".thread-composer textarea", "hi again");
+  await page.press(".thread-composer textarea", "Enter");
   await button("Stop").waitFor();
   check(await page.locator(".reply-pending canvas.void-braille").isVisible(), "Chat shows the animated cube before text arrives");
-  await over(world.ids.checkout);
+  await button("Send").waitFor({ timeout: 30000 });
+  await page.waitForFunction((id) => window.api.getState().then((s) => !s.replying.includes(id)), world.ids.checkout, { timeout: 30000 });
   await page.evaluate(() => window.__frames.quietFor(30, 10000));
   const chat = await page.evaluate(() => window.__frames.stop());
   const frames = framesOf(chat);
-  const going = frames.findLastIndex(({ atoms }) => has(atoms, STOP));
+  const going = frames.findLastIndex(({ atoms }) => [...atoms.keys()].some((a) => STOP.test(a)));
   check((await page.locator(".reply-pending").count()) === 0, "the cube disappears when the reply arrives");
   const ended = { ...analyze(from(chat, going)), settled: true };
-  check(going > 0 && ended.ok && ended.changed, "Chat view, its reply's end: from the frame before Send, every frame is that one or the one it settles in, whole (its reply where it was drawn, nothing a frame late)", describe(ended));
+  check(going > 0 && ended.ok && ended.changed, "from the frame before Send, every frame is that one or the one it settles in, whole (its reply where it was drawn, nothing a frame late)", describe(ended));
 
   check(errors.length === 0, "no errors on the page", errors);
   await app.close();

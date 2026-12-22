@@ -81,10 +81,11 @@ export default function PrivacyPage() {
 
         <h2>What your team can see</h2>
         <p>
-          Eligible sessions in team GitHub projects are shared by default. Void syncs repository and
-          branch names, pull request details, session status, messages, agent replies and filenames
-          through Supabase. These can include code and personal information. Teammates and their agents
-          can read shared conversations and use excerpts with their model providers.
+          Once you turn on team sharing, eligible sessions in team GitHub projects are shared by default.
+          Void syncs repository and branch names, pull request details, session status, messages, agent
+          replies and filenames through Supabase. These can include code and personal information.
+          Teammates and their agents can read shared conversations and use excerpts with their model
+          providers.
         </p>
         <p>
           Choose <strong>Just me</strong> when starting a session to keep that conversation out of team
@@ -97,10 +98,9 @@ export default function PrivacyPage() {
           remain available to the team after you leave.
         </p>
         <p>
-          Automatic memories are on by default. Void can send parts of completed shared conversations
-          to the configured model to create notes for the team. Choose <strong>Don’t save</strong> under
-          Settings → Toggles → Automatic memories and check any project overrides. Changing this setting
-          leaves existing notes in place.
+          Agents can save short project memories as they work. These stay on your computer until you
+          share the session with your team. Shared memories are visible to teammates under your name.
+          Agents in <strong>Just me</strong> sessions can read project memories but cannot change them.
         </p>
 
         <h2>Website and desktop analytics</h2>

@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { orderedSteers, userMessage } from "../shared/newChat";
-import { forAgent, fromApp, userCall } from "../shared/spec";
+import { appOutput } from "../shared/messages";
+import { localInput, orderedSteers, queueSteer, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -44,19 +44,19 @@ export function acceptTeammate(thread: Thread, { text, inboxId, sender, viaChat,
   return acceptIncoming(thread, { text, id: inboxId, inboxId, sender, ...(viaChat && { viaChat }) }, reply);
 }
 
-/** Local and remote messages use the same queue. Spec assigns its item number immediately, including during CLI turns. */
+/** Local and remote messages use the same queue, including during CLI turns. */
 export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "text" | "id" | "inboxId" | "sender" | "viaChat">, reply?: Going): Incoming {
   const source = { ...by, createdAt: Date.now() };
   thread.updatedAt = source.createdAt;
   // Another chat cannot undo Stop. Its message waits in the transcript for the next turn.
   const paused = source.viaChat && (thread.stopped || reply?.stopped);
   // Let settlement drain any older user input. Saving a paused message mustn't suppress that follow-up.
-  if (reply && thread.mode !== "spec" && (paused ? !!thread.steers?.length : !reply.over)) {
+  if (reply && (paused ? !!thread.steers?.length : !reply.over)) {
     thread.steers = [...(thread.steers ?? []), { ...source, text }];
     return "queued";
   }
   appendSteers(thread);
-  const sent = userMessage({ ...source, typed: text, files: [] }, thread.messages, thread.mode);
+  const sent = userMessage({ ...source, typed: text, files: [] });
   thread.messages.push(sent);
   noteTeamSend(thread, sent);
   return paused ? "saved" : sent;
@@ -69,11 +69,11 @@ export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "tex
 export async function addSteer(threadId: string, steer: Steer): Promise<boolean> {
   const queued = await store.update(threadId, (thread) => {
     const reply = going(threadId);
+    thread.steers = queueSteer(thread.steers ?? [], steer);
     if (!reply || reply.over) {
-      appendSteers(thread, [...(thread.steers ?? []), steer]);
+      appendSteers(thread);
       return false;
     }
-    thread.steers = [...(thread.steers ?? []), steer];
     return true;
   });
   if (queued) going(threadId)?.onQueued?.();
@@ -83,7 +83,7 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
 /** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
 export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
   store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId && !s.app && !s.viaChat) ?? null;
+    const steer = thread.steers?.find((s) => s.id === id && localInput(s)) ?? null;
     if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
     return steer;
   });
@@ -96,8 +96,8 @@ export const reorder = (threadId: string, ids: string[]): Promise<void> =>
 
 /** Drain pending entries. During a reply include messages saved directly since its previous read. */
 export async function takeSteers(threadId: string, from?: number): Promise<Message[]> {
-  const saved = await store.thread(threadId);
-  if (!saved?.steers) return from === undefined ? [] : saved?.messages.slice(from) ?? [];
+  const saved = await store.whole(threadId);
+  if (!saved?.steers) return from === undefined || !saved || saved.messages.length <= from ? [] : structuredClone(saved.messages.slice(from));
   const sent = await store.update(threadId, (thread) => {
     const drained = appendSteers(thread);
     return from === undefined ? drained : thread.messages.slice(from);
@@ -107,13 +107,13 @@ export async function takeSteers(threadId: string, from?: number): Promise<Messa
 }
 
 /** Only the final draft save can interleave assistant parts with these new messages. Until then, a cursor
- * from the initial prompt sees each incoming Spec item or Chat message once, including during startup. */
+ * from the initial prompt sees each incoming message once, including during startup. */
 export function inputsAfter(thread: Thread) {
   let from = thread.messages.length;
   return async () => {
     const arrived = await takeSteers(thread.id, from);
     from += arrived.length;
-    return arrived.filter((m) => m.role === "user" && (!m.app || m.steered || userCall(m.text).name === "text"));
+    return arrived.filter((m) => m.role === "user" && (!m.app || m.steered));
   };
 }
 
@@ -122,7 +122,7 @@ export function inputsAfter(thread: Thread) {
 export function unanswered(thread: Thread, from: number): boolean {
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
-  return after.some((m) => m.role === "user" && (m.fromAgent || (thread.mode === "spec" ? forAgent(userCall(m.text)) : !m.app || fromApp(userCall(m.text)))));
+  return after.some((m) => m.role === "user" && (m.fromAgent || !m.app || appOutput(m)));
 }
 
 /** Stop leaves incoming chat messages for the next turn. A user steer or explicit follow-up still goes. */
@@ -140,12 +140,12 @@ function keep(thread: Thread, steers: Steer[]): void {
   else delete thread.steers;
 }
 
-/** Keep older pending messages ahead of a direct send, even when a Spec item arrives during startup. */
+/** Keep older pending messages ahead of a direct send, even during startup. */
 export function appendSteers(thread: Thread, steers = thread.steers): Message[] {
   if (!steers) return [];
   const now = Date.now();
   const sent = steers.map(({ text, files, ...source }) => {
-    const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }, thread.messages, thread.mode), steered: true };
+    const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }), steered: true };
     thread.messages.push(message);
     if (!source.app) noteTeamSend(thread, message);
     return message;

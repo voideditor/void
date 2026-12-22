@@ -46,7 +46,7 @@ fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Opus 5.5 with a window too big to compact at here: what's compacted is compacted for being left idle.
 fs.writeFileSync(
   MODELS,
@@ -58,7 +58,7 @@ const chat = (title, exchanges, extra = {}) => {
   const id = randomUUID();
   const messages = [];
   for (let i = 0; i < exchanges; i++) {
-    messages.push({ id: randomUUID(), role: "user", text: `[question] ${title}, part ${i}`, createdAt: at + i });
+    messages.push({ id: randomUUID(), role: "user", text: `${title}, part ${i}`, createdAt: at + i });
     const text = `Reply ${i}: ${words(800)}`;
     messages.push({ id: randomUUID(), role: "assistant", text, parts: [{ type: "step-start" }, { type: "text", text, state: "done" }], createdAt: at + i });
   }

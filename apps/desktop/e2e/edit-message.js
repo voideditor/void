@@ -1,5 +1,5 @@
-// Editing a message (docs/design.md, Editing a message), in Chat view and Spec view alike: a message the user typed has a
-// pencil under it, shown as it's pointed at; clicked, the message is its edit box in place, as wide as it was (Cancel and Send
+// Editing a message (docs/design.md, Editing a message): a message the user typed has a
+// pencil under it, shown as it's pointed at; clicked, the message is its edit box in place (Cancel and Send
 // inside at the bottom right, Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply asked for. As each reply
 // starts, the worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched);
 // if they've changed since the message edited was sent, sending asks first: click outside (back to the edit box), Chat only, or
@@ -15,6 +15,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "edit-message");
 const DATA = path.join(WORK, "data");
@@ -51,7 +52,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 const git = (...args) => execFileSync("git", args, { cwd: REPO, env, encoding: "utf8" }).trim();
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 fs.writeFileSync(
   MODELS,
   JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", npm: "@ai-sdk/anthropic", env: ["ANTHROPIC_API_KEY"], models: { "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 1000000, output: 8000 } } } } }),
@@ -59,27 +60,27 @@ fs.writeFileSync(
 // A task's chat in the worktree, its first exchange from before (no checkpoint: there's nothing to put back for it).
 const at = Date.now() - 600_000;
 const CHAT = randomUUID();
-const SPEC = randomUUID();
+const OLD = randomUUID();
 const said = (text) => ({ type: "text", text, state: "done" });
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
   JSON.stringify({
-    id: CHAT, mode: "chat", projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Edits", model: "claude-opus-5-5", createdAt: at, updatedAt: at, readAt: at,
+    id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Edits", model: "claude-opus-5-5", createdAt: at, updatedAt: at, readAt: at,
     messages: [
       { id: randomUUID(), role: "user", text: "Hello (quiet)", createdAt: at },
       { id: randomUUID(), role: "assistant", text: "Noted.", parts: [{ type: "step-start" }, said("Noted.")], createdAt: at + 1 },
     ],
   }),
 );
-// The repository’s main worktree has its own Spec task. The Edits worktree stays in Chat.
+// A separate chat on main, from before checkpoints were kept.
 fs.writeFileSync(
-  path.join(DATA, "threads", `${SPEC}.json`),
+  path.join(DATA, "threads", `${OLD}.json`),
   JSON.stringify({
-    id: SPEC, mode: "spec", projectId: "p-demo", worktreePath: MAIN, worktreeLabel: "main", title: "Spec edits", model: "claude-opus-5-5", createdAt: at + 2, updatedAt: at + 5, readAt: at + 5,
+    id: OLD, projectId: "p-demo", worktreePath: MAIN, worktreeLabel: "main", title: "Old edits", model: "claude-opus-5-5", createdAt: at + 2, updatedAt: at + 5, readAt: at + 5,
     messages: [
-      { id: randomUUID(), role: "user", text: "[text 1] Hello (quiet)", createdAt: at + 2 },
+      { id: randomUUID(), role: "user", text: "Hello (quiet)", createdAt: at + 2 },
       { id: randomUUID(), role: "assistant", text: "Noted.", parts: [said("Noted.")], createdAt: at + 3, finished: true },
-      { id: randomUUID(), role: "user", text: "[text 2] Later (quiet)", createdAt: at + 4 },
+      { id: randomUUID(), role: "user", text: "Later (quiet)", createdAt: at + 4 },
       { id: randomUUID(), role: "assistant", text: "Noted.", parts: [said("Noted.")], createdAt: at + 5, finished: true },
     ],
   }),
@@ -91,7 +92,7 @@ const file = (name) => (fs.existsSync(path.join(REPO, name)) ? fs.readFileSync(p
 const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.txt") });
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: MODELS } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_MODELS_PATH: MODELS } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 900));
   const logs = [];
@@ -249,13 +250,23 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     { texts: texts(), edit: edited.edit && { previous: edited.edit.previous.length, files: edited.edit.files } },
   );
   check(same(files(), { readme: "# Demo\n", a: null, b: null }) && git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "", "and the files as they were when it was sent: changed ones back, new ones gone; the branch untouched", { files: files(), status: git("status", "--porcelain") });
-  const undo = await until(() => bubble("First, edited").locator(".undo-edit").evaluate((el) => {
+  await away();
+  const sent = bubble("First, edited");
+  const undoPlacement = () => sent.locator(".undo-edit").evaluate((el) => {
     const link = el.getBoundingClientRect();
-    const [message, row] = [".message", ".message-row"].map((s) => el.closest(".user-message").querySelector(s).getBoundingClientRect());
-    return { text: el.textContent, right: Math.round(message.right - link.right), under: Math.round(link.top - row.bottom), link: el.matches(".link") };
-  }).catch(() => null), 5000);
+    const [message, pencil] = [".message", ".message-edit"].map((s) => el.closest(".user-message").querySelector(s).getBoundingClientRect());
+    return {
+      text: el.textContent, link: el.matches(".link"), visible: getComputedStyle(el).opacity === "1",
+      right: Math.round(link.right - message.right), under: Math.round(link.top - message.bottom),
+      beside: link.top === pencil.top && link.bottom === pencil.bottom && Math.round(link.left - pencil.right) === 8,
+    };
+  });
+  const undo = await undoPlacement();
+  await sent.locator(".message").hover();
+  const pointedUndo = await undoPlacement();
   const shownNow = await shown().locator(".messages-inner > .user-message .message-text").allInnerTexts();
-  check(same(undo, { text: "Undo edit", right: 0, under: 4, link: true }) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]), "shown so, Undo edit under it, at its right, 4 under its row (its pencil's and Copy's)", { undo, shownNow });
+  check(same(undo, { text: "Undo edit", link: true, visible: true, right: 0, under: 4, beside: true }) && same(pointedUndo, undo) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]),
+    "Undo edit stays 4px below the bubble at its right edge, sharing the hover controls' row", { undo, pointedUndo, shownNow });
 
   // ---- Undo edit: the chat as it was, and the files as they were before the edit
   await bubble("First, edited").locator(".undo-edit").click();
@@ -292,7 +303,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   // Its reply kept going a while by a command (a stream of its own as long would keep a page under load busy, not the reply).
   await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 3"}');
   await page.press(".thread-composer textarea", "Enter");
-  const going = await until(async () => (await replying()) && (await bubble("sleep 3").locator(".message-edit").count()) === 1, 10000);
+  const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
   await edit("sleep 3");
   await page.keyboard.type("Shorter (quiet)");
   await page.keyboard.press("Enter");
@@ -304,43 +315,18 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     { going, texts: texts(), previous: last.edit?.previous.map((m) => m.text.slice(0, 30)) },
   );
 
-  // ---- Spec view has the same controls as Chat, and a status to the left of the message.
+  // ---- an older chat without checkpoints: it sends the edit without asking to restore files.
   await page.locator(".page-title .crumb", { hasText: "demo" }).click();
-  await page.locator('.kanban .task-row[data-title="Spec edits"]').click();
-  const item = (words) => shown().locator(".spec-item", { has: page.locator(".spec-message", { hasText: words }) });
-  await item("Hello").locator(".spec-message .message").hover();
-  // Measured once its state's still: a turning one's box is wider as it turns.
-  const specPlaced = await until(() => item("Hello").evaluate((el) => {
-    const pencil = el.querySelector(".message-edit");
-    const still = el.querySelector(".spec-mark:not(.spin)");
-    const [box, copy, mark, bubble] = [pencil.getBoundingClientRect(), el.querySelector(".message-copy").getBoundingClientRect(), still?.getBoundingClientRect(), el.querySelector(".spec-message > .message").getBoundingClientRect()];
-    return getComputedStyle(pencil).opacity === "1" && !!mark && {
-      under: Math.round(box.top - bubble.bottom),
-      right: Math.round(box.right - bubble.right),
-      copy: Math.round(box.left - copy.right),
-      state: Math.round(bubble.left - mark.right),
-      middles: Math.round(bubble.top + bubble.height / 2 - (mark.top + mark.height / 2)),
-    };
-  }), 15000);
-  check(same(specPlaced, { under: 4, right: 0, copy: 4, state: 8, middles: 0 }), "Hovering a Spec message shows Copy and Edit below its right edge, with the status centered to its left", specPlaced);
-  const specHeight = await rowHeight(item("Hello"));
-  await item("Hello").locator(".message-edit").click();
-  await shown().locator(".spec-message .message.editing textarea").waitFor({ timeout: 3000 });
-  const specEditingHeight = await rowHeight(shown().locator(".spec-item", { has: page.locator(".message.editing") }));
-  check(specEditingHeight === specHeight, "in Spec view, editing keeps the message row the same height", { specHeight, specEditingHeight });
-  const specBox = await item("Hello").evaluate((el) => ({ mark: !!el.querySelector(".spec-message > .spec-mark"), text: el.querySelector("textarea")?.value }));
-  await page.keyboard.press("Meta+A");
+  await page.locator('.kanban .task-row[data-title="Old edits"]').click();
+  await edit("Hello");
   await page.keyboard.type("Hello again (quiet)");
   await page.keyboard.press("Enter");
-  await settled(2, SPEC);
-  const items = await until(async () => {
-    const got = await shown().locator(".spec-item .spec-message .message-text").allInnerTexts();
-    return got.length === 1 ? got : null;
-  }, 5000);
+  await settled(2, OLD);
+  const remaining = await shown().locator(".user-message .message-text").allInnerTexts();
   check(
-    specBox.mark && specBox.text === "Hello (quiet)" && same(texts(SPEC), ["[text 1] Hello again (quiet)", "> Noted."]) && same(items, ["Hello again (quiet)"]),
-    "its edit box in place, its state still at its left; sent (from before its files were kept: nothing asked), the spec back to before it, it sent again as edited",
-    { specBox, texts: texts(SPEC), items },
+    !(await alert()) && same(texts(OLD), ["Hello again (quiet)", "> Noted."]) && same(remaining, ["Hello again (quiet)"]),
+    "the older conversation rewinds to the edited message and replies to it again",
+    { texts: texts(OLD), remaining },
   );
 
   // ---- its task deleted (its worktree first, then its chats): its checkpoints' refs gone too, found from the project's folder

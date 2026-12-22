@@ -163,8 +163,8 @@
 
 /*
  * It reads as one link: .link's line (--faint; pointed at, its words' color) drawn under all of it, its icons and chevron too,
- * not the words' own underline, which stops at each icon. Where .link's sits, 3 under the words' baseline, in a reply and in a
- * spec's note alike: the box is a line tall, its baseline about half a line, less 0.36em, over its foot.
+ * not the words' own underline, which stops at each icon. Where .link's sits, 3 under the words' baseline: the box is a line tall,
+ * its baseline about half a line, less 0.36em, over its foot.
  */
 .chat-link.preview-link {
   background: linear-gradient(var(--faint), var(--faint)) left 0 bottom calc(0.5lh - 0.36em - 4px) / 100% 1px no-repeat;

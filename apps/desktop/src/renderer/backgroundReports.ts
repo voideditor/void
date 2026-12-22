@@ -1,11 +1,20 @@
 import type { UIMessage } from "ai";
-import { callText } from "../shared/spec";
+import { fieldsOf } from "../shared/messages";
+import { addressed } from "./agentMessages";
 
-const prefix = callText({ name: "report", text: "" });
+const prefix = "[agent report] ";
+
+/** Use authenticated routing metadata, never the words of an incoming message. */
+function backgroundSender(message: UIMessage) {
+  const { fromAgent, sender, inboxId, viaChat } = fieldsOf(message.metadata);
+  const { id, name, background } = fieldsOf(fromAgent);
+  return !sender && !inboxId && !viaChat && background === true && typeof id === "string" && typeof name === "string" ? { id, name } : null;
+}
 
 /** Live steering chunks and older chats can lack the app flag. Never fold a teammate's words. */
 function isReport(message: UIMessage): boolean {
   if (message.role !== "user" || message.parts.length !== 1) return false;
+  if (message.parts[0]?.type === "text" && backgroundSender(message)) return true;
   const { metadata } = message;
   if (metadata && typeof metadata === "object" && ("inboxId" in metadata || "viaChat" in metadata || "sender" in metadata || "fromAgent" in metadata)) return false;
   const part = message.parts[0];
@@ -16,6 +25,8 @@ function isReport(message: UIMessage): boolean {
 function displayParts(message: UIMessage): UIMessage["parts"] {
   const part = message.parts[0];
   if (message.role !== "user" || part?.type !== "text") return message.parts;
+  const agent = backgroundSender(message);
+  if (agent) return [{ type: "tool-background_message", toolCallId: `message-${message.id}`, state: "output-available", input: { ...agent, text: part.text }, output: {} }];
   const [title = "", ...body] = part.text.slice(prefix.length).split("\n");
   return [{
     type: title.startsWith("Background agent ") ? "tool-background_agent_report" : "tool-agent_report",
@@ -58,7 +69,9 @@ export function groupReports(messages: UIMessage[], edited: ReadonlySet<string> 
     shown.push(message);
     run = [];
   };
-  for (const [i, message] of messages.entries()) {
+  const helpers = new Map<string, string>();
+  for (const [i, original] of messages.entries()) {
+    const message = addressed(original, helpers);
     if (isReport(message)) {
       if (!run.length && shown.at(-1)?.role === "assistant" && !ended(shown.at(-1))) run = shown.splice(-1);
       run.push(message);

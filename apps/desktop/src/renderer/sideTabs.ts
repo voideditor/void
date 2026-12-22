@@ -6,8 +6,8 @@ type SingleKind = "changes" | "ci" | "terminal";
 /** The Files tab: the files open in it (absolute paths), and the one in front, shown at `line` again each time `at` changes. */
 export type FilesTab = { key: string; kind: "files"; open: string[]; active: string | null; line: number | null; at: number };
 
-/** What's open in the Background tab (docs/design.md, Running): a background agent or command (its task, in its chat), or a review's run; null, its list. */
-export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | null;
+/** A background agent or command (in its chat), a review, or the list (null, or a request to reveal a review's row). */
+export type RunningPick = { kind: "work"; chat: string; id: string } | { kind: "run"; id: string } | { kind: "reveal"; id: string } | null;
 
 /** A pull request's tab's part in front: its Conversation, or its Files changed (at first). */
 export type PrPart = "conversation" | "files";

@@ -10,7 +10,7 @@ import { useConfirm } from "../ConfirmDialog";
 import { useErrorPopup } from "../ui/ErrorPopups";
 import { PERMISSIONS } from "../PermissionPicker";
 import { Picker } from "../Picker";
-import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, setChatMode, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
+import { aiSettingsKey, aiSettingsQuery, removeProvider, setAutoApprove, setDefaultModel, showAiSettings, useAiSettings, useDrawnWithChanges } from "../queries";
 import { SearchField } from "../ui/SearchField";
 import { IconAction, Setting } from "./ProjectSettings";
 import { SignInTerminal } from "./SignInTerminal";
@@ -338,7 +338,7 @@ function FieldInput({ label, field, value, onChange }: { label: string; field: C
 }
 
 /**
- * Settings › Toggles controls the default model, permissions and mode for new tasks. Each choice shows at once and is
+ * Settings › Toggles controls the default model and permissions for new tasks. Each choice shows at once and is
  * then saved (queries.ts's aiSetting).
  */
 export function ChatSettings() {
@@ -362,14 +362,6 @@ export function ChatSettings() {
       <Setting label="Permissions" className="setting-choice" disabled={!settings}>
         <Picker label="Permissions" disabled={!settings} value={settings ? permission : ""} options={PERMISSIONS} onChange={(value) => setAutoApprove(value === "full")} align="end" />
       </Setting>
-      <Setting label="New Task Mode" className="setting-choice" disabled={!settings}>
-        <Picker label="New Task Mode" disabled={!settings} value={settings?.mode ?? ""} options={TASK_MODES} onChange={(value) => setChatMode(value === "spec" ? "spec" : "chat")} align="end" />
-      </Setting>
     </>
   );
 }
-
-const TASK_MODES = [
-  { value: "chat", label: "Chat mode (default)" },
-  { value: "spec", label: "Spec mode (experimental)" },
-];

@@ -11,6 +11,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "task-box");
@@ -52,13 +53,12 @@ const chat = (n, title, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "spec",
   visibility: "shared",
-  messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }],
+  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at }],
   ...extra,
 });
 for (const t of [
-  chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "[text 1] Old", createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at }] }),
+  chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "Old", createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at }] }),
   chat(2, "Private chore", { unassigned: true, visibility: "private", creator: { id: "u2", name: "Bo Park" } }),
   chat(3, "Low thing", { unassigned: true, priority: "low", creator: { id: "u1", name: "Ann Lee" } }),
   // Made in another team: kept, but on no board of this one's (these checks are in none).
@@ -70,7 +70,7 @@ const titled = (title) => saved().find((t) => t.title === title);
 const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON.parse(fs.readFileSync(path.join(DATA, "recurring.json"), "utf8")) : []);
 
 (async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1400, 860));
   const logs = [];
@@ -256,6 +256,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   // Settled, as its easing ends.
   await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
+  await page.locator(box).evaluate((input) => input.setSelectionRange(1, 1));
+  const expandedBox = await page.locator(".kanban .composer-box").boundingBox();
+  await page.mouse.click(expandedBox.x + expandedBox.width / 2, expandedBox.y + expandedBox.height - 3);
+  check(await page.locator(box).evaluate((input) => input === document.activeElement && input.selectionStart === input.value.length && input.selectionEnd === input.value.length), "clicking the bottom of the expanded box puts the caret after the draft");
   const opened = {
     placeholder: await title.getAttribute("placeholder"),
     props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
@@ -285,8 +289,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await pickKind("Session");
   const asSession = await choices();
   check(
-    same(asBot, ["No priority", "You"]) && same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
-    "a review bot or a repeating one picked: no Status, its Priority and You along its bottom; Session again, its Status again",
+    same(asBot, ["No priority"]) && same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
+    "a team review bot has only Priority; a repeating session adds You; a regular Session adds Status too",
     { asBot, asRepeats, asSession },
   );
   // A click in it around its fields: the cursor in the nearest by height, its title or its description, never lost (the

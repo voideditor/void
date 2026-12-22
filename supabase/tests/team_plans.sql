@@ -15,6 +15,7 @@ declare
 begin
   insert into auth.users (id) values (owner_id), (peer_id), (third_id);
   select id into strict team from public.orgs where created_by = owner_id;
+  update public.orgs set sharing = true where created_by in (owner_id, peer_id, third_id);
   if has_function_privilege('anon', 'public.reserve_team_message(uuid,text)', 'execute')
     or has_function_privilege('anon', 'void_plan_private.reserve_team_message(uuid,text)', 'execute')
     or has_function_privilege('anon', 'void_access.create_team(text)', 'execute')
@@ -34,6 +35,7 @@ begin
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
   perform public.accept_invite(other_invite);
   second := public.create_team('Second');
+  perform public.set_team_sharing(second, true);
 
   invite := public.invite_link(team);
   other_invite := public.invite_link(second);

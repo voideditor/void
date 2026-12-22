@@ -11,6 +11,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { askDeleteProject } = require("./lib/projectSettings");
@@ -100,8 +101,6 @@ fs.mkdirSync(plain, { recursive: true });
 
 // ---- scratch data dir
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 fs.writeFileSync(
@@ -154,7 +153,7 @@ const savedThreads = () => savedChats(DATA);
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...gitEnv, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA },
     timeout: 30000,
   });
@@ -526,16 +525,31 @@ const savedThreads = () => savedChats(DATA);
   );
   const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
   const header = page.locator(".page-title .session-title");
+  const planSaved = (title) => savedSoon(() => savedThreads().some((t) => t.id === ids["Plan the shop"] && t.title === title));
+  await header.click();
+  check(
+    !(await titleField.count()) && (await header.evaluate((el) => getComputedStyle(el).webkitAppRegion === "no-drag" && getComputedStyle(el.parentElement).webkitAppRegion === "drag")),
+    "one click leaves the title alone; the surrounding bar, not the title, drags the window",
+  );
   await header.dblclick();
-  await titleField.waitFor({ timeout: 5000 });
-  check((await titleField.inputValue()) === "Plan the shop", "double-clicking a session title in an agent tab edits the session");
-  await titleField.fill("Planning");
+  await page.waitForFunction(() => document.activeElement.matches(".page-title input"), null, { timeout: 5000 });
+  check(
+    await titleField.evaluate((el) => el.value === "Plan the shop" && el.selectionStart === 0 && el.selectionEnd === el.value.length && getComputedStyle(el).webkitAppRegion === "no-drag"),
+    "double-clicking the title in an agent tab selects the whole session name for editing",
+  );
+  const longName = "Planning the shop from the landing page through checkout";
+  await titleField.fill(longName);
   await titleField.press("Enter");
-  check((await titleIs("Planning")) && same(await selected(), ["Planning"]), "renaming from the title updates the sidebar");
+  check((await shows(longName, "Agent 1")) && same(await selected(), [longName]) && (await planSaved(longName)), "Enter saves the session name and updates the sidebar without switching tabs");
+  const clipped = page.locator(".project-tasks .row.selected .row-main > .label", { hasText: longName });
+  await clipped.hover();
+  // Watch past the 400ms tooltip delay; a native title on the label or an ancestor would also show on hover.
+  const nameTip = await page.getByRole("tooltip").filter({ hasText: longName }).waitFor({ timeout: 800 }).then(() => true, () => false);
+  check(!nameTip && (await clipped.evaluate((el) => el.scrollWidth > el.clientWidth && !el.closest("[title]"))), "an overflowing sidebar session name has no tooltip");
   await header.dblclick();
   await titleField.fill("Plan the shop");
-  await titleField.press("Enter");
-  await titleIs("Plan the shop");
+  await page.locator(".thread-composer textarea:visible").click();
+  check((await titleIs("Plan the shop")) && same(await selected(), ["Plan the shop"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
   const boxReady = () => page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -590,6 +604,10 @@ const savedThreads = () => savedChats(DATA);
     "a chat in no project, opened there: No project opened out here, its row the selected one (its title says No project, the way back)",
     { looseShown, looseBack, selected: await selected() },
   );
+  await header.dblclick();
+  await titleField.fill("Discard this");
+  await titleField.press("Escape");
+  check((await shows("Sketch an idea")) && same(await selected(), ["Sketch an idea"]), "Escape cancels a header rename on the main tab, including in No project");
   await page.locator(".page-title .crumb").click();
   const backToLoose = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
@@ -681,7 +699,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.waitForTimeout(300);
+  await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').waitFor({ timeout: 5000 });
   check(
     (await shows(DOCS_TASK)) && (await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').count()) === 1,
     "clicking a task's row opens it: its chat, its changes beside it",

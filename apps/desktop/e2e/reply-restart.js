@@ -150,9 +150,8 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.deepEqual(errors, []);
 });
 
-for (const mode of ["chat", "spec"]) test(`resume ${mode} interrupted before its first words`, async (t) => {
+test("resume a chat interrupted before its first words", async (t) => {
   const first = await folderless(t);
-  await first.page.evaluate((mode) => window.api.setChatMode(mode), mode);
   const live = await agent(first.app, "silent");
   const input = first.page.locator(".new-chat textarea");
   await input.fill(question);
@@ -165,21 +164,18 @@ for (const mode of ["chat", "spec"]) test(`resume ${mode} interrupted before its
   await page.locator(".kanban .task-row").click();
   const resume = page.locator(resumeButton);
   await resume.waitFor();
-  if (mode === "spec") await page.locator(".spec-mark.interrupted-icon").waitFor();
   // Its info and its messages (read per chat: the state lists chats without them).
   const chat = () => page.evaluate(async () => {
     const [info] = (await window.api.getState()).threads;
     return { ...info, ...(await window.api.readChat(info.id)) };
   });
   const before = await chat();
-  assert.equal(before.mode, mode);
   assert.deepEqual(before.messages.map((m) => m.role), ["user"]);
   await resume.click();
   await next.evaluate((c) => c.started.promise);
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   const after = await chat();
-  assert.deepEqual(after.messages.filter((m) => m.role === "user").map((m) => m.text),
-    mode === "chat" ? [question] : ["[text 1] " + question, "[keep going]"]);
+  assert.deepEqual(after.messages.filter((m) => m.role === "user").map((m) => m.text), [question]);
   assert.equal(after.messages.at(-1).text, continuation);
   assert.equal(after.stopped, undefined);
   assert.equal(await resume.count(), 0);
@@ -262,7 +258,7 @@ test("Stop withdraws a reply the page hasn't started yet", async (t) => {
     });
     return { received, release };
   });
-  await page.evaluate((id) => window.api.sendSpec(id, "Check tax too", []), id);
+  await page.evaluate((id) => window.api.sendSteer(id, "Check tax too", []), id);
   assert.deepEqual(await pending.evaluate((c) => c.received.promise), [id, true]);
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   await page.waitForFunction(async () => (await window.api.getState()).threads[0].stopped?.by === "you");
@@ -291,7 +287,7 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   const at = Date.now();
   const task = {
     id: randomUUID(), projectId: "no-project", worktreePath: null, worktreeLabel: "", title: "Review changes",
-    createdAt: at, updatedAt: at, model: "codex/test", mode: "chat", autoApprove: false, messages: [],
+    createdAt: at, updatedAt: at, model: "codex/test", autoApprove: false, messages: [],
   };
   const child = {
     ...task, id: randomUUID(), title: "Check refunds", taskId: task.id, role: "agent", createdAt: at + 1,

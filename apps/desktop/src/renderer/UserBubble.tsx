@@ -17,6 +17,8 @@ declare module "react" {
 export interface Editing {
   /** Whether the message `id` is one to edit: one the user typed, as saved. */
   can: (id: string) => boolean;
+  /** The latest unanswered prompt goes back to the composer instead of opening an inline edit. */
+  recall?: (id: string) => Promise<boolean> | null;
   /**
    * Its edit sent, with its files as its edit box left them where they can be changed (`files`): true once it's taken; false if
    * it wasn't (Cancel, in what it asked first).
@@ -41,7 +43,7 @@ interface UserBubbleProps {
   text: string;
   /** Sent with it: atop it, inside its bubble, as cards (Attachments); while it's edited, atop its edit box. */
   files?: FileUIPart[] | undefined;
-  /** Spec mode adds the `spec-message` class and a status mark beside the bubble. */
+  /** Pending teammate messages have their own row and controls beside the bubble. */
   row?: string;
   before?: ReactNode;
   /** An outgoing request uses the whole action row for its status and Revoke. */
@@ -67,8 +69,8 @@ function MessageCopy({ title, text }: { title: string | null; text: string }) {
 }
 
 /**
- * Hover shows Copy and Edit below the bubble at its right.
- * Edit opens the bubble in place with its files and controls inside. Undo edit follows a saved edit.
+ * Hover shows Copy and Edit below the bubble, just before Undo edit when it's there.
+ * Edit opens the bubble in place with its files and controls inside.
  */
 function EditableBubble({ editing, id, title, text, files, row, before }: UserBubbleProps & { editing: Editing; id: string; files: FileUIPart[]; row: string }) {
   const [draft, setDraft] = useState<string | null>(null);
@@ -82,10 +84,18 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
   const shown = sent?.from === text ? sent.to : text;
   const shownFiles = sent?.from === text ? sent.files : files;
   const ready = sendable(draft, editing.files ? draftFiles : [], busy);
-  const edit = () => {
+  const inline = () => {
     setWidth(held.current?.querySelector(":scope > .message")?.getBoundingClientRect().width ?? 0);
     setDraft(shown);
     setDraftFiles(shownFiles);
+  };
+  const edit = () => {
+    if (busy) return;
+    const recall = editing.recall?.(id);
+    if (!recall) return inline();
+    setBusy(true);
+    // The composer reports a failed save. Leave the original message where it is then.
+    recall.then((taken) => { if (!taken) inline(); }).catch(() => {}).finally(() => setBusy(false));
   };
   const send = () => {
     if (!ready) return;
@@ -120,6 +130,11 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
           <>
             <MessageText title={title} text={shown} files={shownFiles} />
             <MessageCopy title={title} text={shown} />
+            {editing.undoable === id && (
+              <button type="button" className="link undo-edit" onClick={undo}>
+                Undo edit
+              </button>
+            )}
           </>
         ) : (
           <EditBox
@@ -129,11 +144,6 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
           />
         )}
       </div>
-      {draft === null && editing.undoable === id && (
-        <button type="button" className="link undo-edit" onClick={undo}>
-          Undo edit
-        </button>
-      )}
     </div>
   );
 }

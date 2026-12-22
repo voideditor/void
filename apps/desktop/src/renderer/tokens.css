@@ -34,7 +34,7 @@
   --on-danger: #ffffff;
   --warning: var(--bot-yellow);
   --busy: #ea7a0c;
-  --running: var(--faint);
+  --running: #746f68;
   --added: #1a7f37;
   --removed: #cf222e;
   --tooltip: #262422;
@@ -128,6 +128,8 @@
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
   --inset-board-row: 12px;
+  /* Keep room for the cube and Thinking beside a plan heading between calls. */
+  --thinking-width: 11ch;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);
@@ -166,7 +168,7 @@
     --danger: #f97066;
     --on-danger: #2b0b08;
     --busy: #f59a3c;
-    --running: #bcb9b3;
+    --running: #96918a;
     --added: #3fb950;
     --removed: #f85149;
     --tooltip: #3a3835;

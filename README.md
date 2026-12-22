@@ -45,7 +45,7 @@ manually, run just this file in the SQL editor or with `psql` to avoid replaying
 The [skills checks](supabase/tests/project_skills.sql) and [memory checks](supabase/tests/project_memories.sql)
 run in transactions that roll back their test rows. The matching desktop tests run in GitHub Actions on every pull
 request; to run just them on a pushed branch, use
-`gh workflow run e2e.yml --ref <branch> -f checks="skills skills-cloud memory-cloud memory-tools memory-extraction memory-dialog"`.
+`gh workflow run e2e.yml --ref <branch> -f checks="skills skills-cloud memory-cloud memory-tools memory-dialog"`.
 
 ## Old Void
 

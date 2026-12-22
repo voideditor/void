@@ -10,17 +10,19 @@ import { useShown } from "./kept";
 import { InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
+import { Tip } from "./Tip";
+import { commandPreview } from "./ToolCall";
 
 type OpenFile = (file: string, line: number | null) => void;
 
 /**
  * A run's page in the side column's Background tab (docs/design.md, A run): a background agent's or a review's, only to read, as a
- * chat with no input box: its line (how it stands, Stop while it goes), then what it did, kept at its bottom as it grows (a
+ * chat with no input box: its line (how it stands, how long), then what it did, kept at its bottom as it grows (a
  * review's, `fromTop`, at its top: read from its start); quiet (Page loading) till it's read. A background command's is its
  * terminal instead (WorkView).
  */
 export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, children }: { head?: ReactNode; cwd: string | null; onOpenFile: OpenFile; loading: boolean; fromTop?: boolean; children: ReactNode }) {
-  const scroll = useChatScroll(!loading, false, fromTop);
+  const scroll = useChatScroll(!loading, fromTop);
   return (
     <div className="thread run-view">
       <ChatPane scroll={scroll} worktree={cwd} onOpenFile={onOpenFile}>
@@ -37,7 +39,7 @@ export function RunView({ head, cwd, onOpenFile, loading, fromTop = false, child
 }
 
 /** How it stands, in words: at it; or, ended, done, stopped, failed, or (a command) the code it exited with. */
-export function standing(item: WorkItem): string {
+function standing(item: WorkItem): string {
   if (item.endedAt === null) return item.kind === "agent" ? "Working" : "Running";
   if (item.interrupted) return "Interrupted";
   if (item.stopped) return "Stopped";
@@ -45,24 +47,27 @@ export function standing(item: WorkItem): string {
   return item.kind === "agent" ? "Failed" : `Exited with ${item.exitCode ?? "?"}`;
 }
 
-/** Its state's icon: the spinner while it's at it; then a check, done, or a cross, stopped or failed. */
+/** A background run's state in its row and on its page. Keep the words (including a command's exit code) in the tooltip. */
 export function StateIcon({ item }: { item: WorkItem }) {
-  if (item.endedAt === null) return <LoaderCircle size={14} className="spin" aria-hidden />;
-  if (item.interrupted) return <InterruptedIcon />;
-  if (item.exitCode === 0 && !item.stopped) return <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
-  return <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;
+  const label = standing(item);
+  let icon: ReactNode;
+  if (item.endedAt === null) icon = <span className="state-icon-progress" />;
+  else if (item.interrupted) icon = <InterruptedIcon />;
+  else if (item.exitCode === 0 && !item.stopped) icon = <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
+  else icon = <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;
+  return (
+    <Tip label={label}>
+      <span className="state-icon" role="img" aria-label={label}>{icon}</span>
+    </Tip>
+  );
 }
 
-/**
- * Its line, under its page's crumb (Background › what it is, which names it; a command's whole is in its terminal): its state's
- * icon, how it stands, and for how long (Stop is on its card, in the Background tab's list).
- */
-export function WorkHead({ item }: { item: WorkItem }) {
+/** Under the crumb: its state and how long (Stop is on its row, in the Background tab's list). */
+function WorkHead({ item }: { item: WorkItem }) {
   const going = item.endedAt === null;
   return (
     <>
       <StateIcon item={item} />
-      <span className="list-detail">{standing(item)}</span>
       {going ? <Stopwatch since={item.startedAt} className="list-time" /> : <span className="list-time">{elapsed((item.endedAt ?? item.startedAt) - item.startedAt)}</span>}
     </>
   );
@@ -99,7 +104,7 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
         <div className="run-head">
           <WorkHead item={data.item} />
         </div>
-        <CommandTerminal command={data.item.title} output={data.output} />
+        <CommandTerminal command={commandPreview(data.item.title)} output={data.output} />
       </div>
     );
   }

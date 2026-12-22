@@ -923,13 +923,47 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Its counts at its right, before the project name (Just me's in who's column). */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
+/* Right-align the details together: verdict, line counts, then project name. */
+.task-title > :nth-child(1 of .bot-tally, .line-counts, .task-place) {
   margin-left: auto;
 }
 
 .task-title > .line-counts {
   justify-content: flex-end;
+}
+
+/* The robot and its tally share the verdict color. Running and no verdict stay muted. */
+.bot-tally {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bot-tally > .bot-icon {
+  color: inherit;
+}
+
+.bot-tally[data-state="passed"] {
+  color: var(--added);
+}
+
+.bot-tally[data-state="failed"] {
+  color: var(--removed);
+}
+
+.bot-tally-tip {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The sidebar's narrower: its count alone (2/3), the word in its tooltip's place. */
+.sidebar .bot-tally-word {
+  display: none;
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */
@@ -1351,8 +1385,8 @@
   animation-name: linked-in;
 }
 
-/* Keep the outline inside the visible part of the board when scrolling to a session. */
-.task-row[data-linked] {
+/* Keep the outline inside the visible part of the board when scrolling to a session or bot. */
+.kanban-scroll [data-linked] {
   scroll-margin-block: 4px;
 }
 
@@ -1735,6 +1769,26 @@
   min-width: var(--radix-select-trigger-width);
   max-width: min(360px, var(--radix-select-content-available-width));
   max-height: min(420px, var(--radix-select-content-available-height));
+}
+
+/* A searched picker opens above the box. Keep its field in place as results change; scroll just the list. */
+.select-menu.command {
+  width: min(360px, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  padding-bottom: 0;
+}
+
+/* cmdk's accessible label is a clipped one-pixel box, not part of the scrollable list. */
+.select-menu [cmdk-label] {
+  clip-path: inset(50%);
+}
+
+.select-menu .command-input {
+  flex: none;
+}
+
+.select-menu .command-list {
+  box-sizing: content-box;
 }
 
 /* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */

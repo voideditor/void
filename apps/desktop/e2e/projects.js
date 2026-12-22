@@ -44,8 +44,6 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, MAIN, OTHER, EMPTY, HOME, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // A stand-in GitHub CLI: nothing to say, but a new project's repository made (a bare one, here) for it to push to.
 fs.writeFileSync(
   path.join(BIN, "gh"),
@@ -426,10 +424,8 @@ const threads = () =>
   const launch = () => readJson("projects.json").find((p) => p.id === saved.id);
   await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
-  const mergeInto = projectPage.locator('[data-section="general"] .setting', { has: page.locator('.setting-name:text-is("Merge into")') });
-  const branch = mergeInto.getByRole("button", { name: "Merge into", exact: true });
-  check((await mergeInto.locator(".saved-merge-target").textContent()) === "Repository default" && !(await branch.count()) &&
-    !!(await mergeInto.locator(".setting-label > .setting-about").textContent())?.length, "without a checkout the merge target and what it's for (under its name) stay visible without a branch picker");
+  const mergeInto = projectPage.getByText("Merge into", { exact: true });
+  check(!(await mergeInto.count()), "disconnecting the checkout doesn't add a merge target row");
   await pickFolder(MAIN);
   await add.click();
   // Said in a popup (docs/design.md, Error popup): what failed, and why.
@@ -440,7 +436,7 @@ const threads = () =>
   // Its × closes it (Escape would too, before the settings under it).
   await taken.locator(".error-popup-close").click();
   await page.locator(".error-popup").waitFor({ state: "detached", timeout: 3000 });
-  check(!("path" in launch()) && !(await branch.count()), "rejecting an existing project's folder leaves the project disconnected");
+  check(!("path" in launch()) && (await add.isVisible()), "rejecting an existing project's folder leaves the project disconnected");
 
   // Real paths through Electron's file bridge, with the picker still set to the wrong folder.
   const cdp = await page.context().newCDPSession(page);
@@ -463,8 +459,7 @@ const threads = () =>
   await drop(OTHER);
   await projectFolder.waitFor({ timeout: 5000 });
   await cdp.detach();
-  check(launch().path === OTHER && (await branch.isVisible()) && (await branch.isEnabled()) && (await branch.textContent()) === "main",
-    "dropping a repository enables Merge into with its default branch");
+  check(launch().path === OTHER && !(await mergeInto.count()), "dropping a repository saves the folder without adding a merge target row");
   await settingsAction(page, projectFolderRow, "Disconnect folder");
   await add.waitFor();
   await closeProjectPage();

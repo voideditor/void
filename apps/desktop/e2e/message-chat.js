@@ -31,7 +31,7 @@ function seed() {
   const user = { id: creator.id, email: "Alex@example.com" };
   fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user, profile: {}, devices: [], github: "void-tester" }));
   const at = Date.now() - 60_000;
-  const base = { projectId: "atlas", worktreePath: null, worktreeLabel: "", creator, mode: "chat", autoApprove: false, createdAt: at, updatedAt: at };
+  const base = { projectId: "atlas", worktreePath: null, worktreeLabel: "", creator, autoApprove: false, createdAt: at, updatedAt: at };
   const exchange = (user, assistant) => [
     { id: randomUUID(), role: "user", text: user, createdAt: at },
     { id: randomUUID(), role: "assistant", text: assistant, createdAt: at + 1, finished: true },

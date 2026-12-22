@@ -422,10 +422,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.click('.new-chat button[aria-label="Worktree"]');
   const branches = await page.getByRole("option").evaluateAll((els) => els.map((e) => [e.textContent, e.querySelector("svg:not(.lucide-check)")?.getAttribute("class")]));
   check(
-    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "main"]) &&
-      branches.slice(0, 3).every((b) => b[1].includes("lucide-git-branch")) &&
-      branches[3][1].includes("lucide-plus"),
-    "each branch has the branch icon; a new worktree, +, named by the branch it comes off (main)",
+    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "main"]) && branches.every((b) => b[1]?.includes("lucide-git-branch")),
+    "each branch has the branch icon, including the starting branch for a new worktree (main)",
     branches,
   );
   await shot("worktree-picker");

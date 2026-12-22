@@ -1,13 +1,13 @@
 import { shell } from "electron";
-import { isHiddenChat, NO_PROJECT, type MemoryScope, type MemorySettings, type ProjectMemory, type Thread } from "../shared/types";
+import { isHiddenChat, NO_PROJECT, type MemoryScope, type ProjectMemory } from "../shared/types";
 import { ok } from "./account";
-import { save as saveSettings, saved, type SavedSettings } from "./chatSettings";
 import { cloudSession, cloudState } from "./cloud";
+import type { Session } from "./cloudSync";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 import { dropLocalMemories, localMemories, localMemoryFolder, saveLocalMemory, shownMemory } from "./localMemories";
 import { cachedMemories, memoryChanged, viewMemoryFolder, type MemoryProject } from "./memoryCache";
-import type { Session } from "./cloudSync";
+import { memorySource } from "./memorySource";
 import { sharesWith } from "./sharesWith";
 import { rowOf } from "./teamProjects";
 
@@ -45,53 +45,44 @@ async function localPlace(projectId: string): Promise<Place> {
 const placeOf = async (scope: MemoryScope): Promise<Place> =>
   scope.teamId === null ? localPlace(scope.projectId) : { team: await resolve(scope.projectId, scope.userId, scope.teamId), here: scope.projectId };
 
-function requireMainChat(thread: Thread, user: string | null, local: boolean): void {
-  if (thread.parentId || thread.taskId || thread.role || thread.readOnly || thread.archivedAt || thread.unassigned) {
-    throw new Error("Publish memories from the session's main chat.");
-  }
-  // Never a Just me session's: kept from the team, and from memories too.
-  if (thread.visibility !== "shared" || (local ? !!thread.creator && thread.creator.id !== user : thread.creator?.id !== user)) throw new Error(SCOPE_CHANGED);
-}
-
-/**
- * Resolve exclusively from the saved chat. A team switch must never move a tool call to a different team's project. A session
- * of the team shown, in a project on its list: the team's; one of no team (this Mac's alone), or in a project not on the
- * list (no GitHub repository): this Mac's; another team's: none.
- */
-async function forThread(threadId: string, access: "read" | "automatic"): Promise<Place> {
-  const { thread, projectId, me } = await sessionOf(threadId);
-  const session = cloudSession();
-  // The team's only once this computer shares with it (sharing.ts); till then, this computer's.
-  const listed = !!session && sharesWith(session, thread.teamId) && !!(await rowOf(thread.teamId ?? "", projectId)).row;
-  if (access === "automatic") requireMainChat(thread, me, !listed);
-  if (!session || !listed) return localPlace(projectId);
-  return { team: await resolve(projectId, session.me.id, session.current ?? ""), here: projectId };
-}
-
-/** A session that has memories: in a project (not No project), not hidden, this account's, of no team or the team shown. */
-async function sessionOf(threadId: string): Promise<{ thread: Thread; projectId: string; me: string | null }> {
+/** Resolve from the saved chat, never the currently selected project. */
+async function sessionOf(threadId: string) {
   const session = cloudSession();
   const thread = await store.thread(threadId);
   const projectId = thread?.projectId;
   if (!thread || !projectId || projectId === NO_PROJECT || isHiddenChat(thread)) throw new Error(SCOPE_CHANGED);
-  const me = session?.me.id ?? cloudState().me?.id ?? null;
-  if (thread.creator && thread.creator.id !== me) throw new Error(SCOPE_CHANGED);
-  // Another team's session (or the team's, out of reach): none.
+  if (thread.creator && thread.creator.id !== account()?.id) throw new Error(SCOPE_CHANGED);
   if (thread.teamId && session?.current !== thread.teamId) throw new Error(SCOPE_CHANGED);
-  return { thread, projectId, me };
+  return { session, thread, projectId };
+}
+
+/** No team, sharing off, or unlisted: local only. */
+async function forThread(threadId: string, expectedTeam?: string | null) {
+  const { session, thread, projectId } = await sessionOf(threadId);
+  const team = sharesWith(session, thread.teamId) ? thread.teamId : null;
+  if (expectedTeam !== undefined && expectedTeam !== team) throw new Error(SCOPE_CHANGED);
+  let place: Place;
+  if (team && session && (await rowOf(team, projectId)).row) {
+    place = { team: await resolve(projectId, session.me.id, team), here: projectId };
+  } else {
+    place = await localPlace(projectId);
+  }
+  if (session !== cloudSession()) throw new Error(SCOPE_CHANGED);
+  return { thread, place };
 }
 
 const normalized = (value: string) => value.trim().toLowerCase().replace(/\s+/g, " ");
+const account = () => cloudSession()?.me ?? cloudState().me;
 
 /** Its memories: the team's and, after them, this Mac's that couldn't go up with their sessions (but those the team has too). */
 async function read(place: Place): Promise<ProjectMemory[]> {
-  const me = cloudSession()?.me ?? cloudState().me;
+  const me = account();
   if ("local" in place) return (await localMemories(place.local)).map((m) => shownMemory(m, me));
   check(place.team);
   const rows = await cachedMemories(place.team);
-  check(place.team);
   const known = new Set(rows.map((row) => `${normalized(row.name)}\n${normalized(row.content)}`));
   const here = (await localMemories(place.here)).filter((m) => !known.has(`${normalized(m.name)}\n${normalized(m.content)}`));
+  check(place.team);
   return [...rows, ...here.map((m) => shownMemory(m, me))];
 }
 
@@ -103,159 +94,99 @@ function fields(name: string, content: string) {
   return { name: name.trim(), content: content.trim() };
 }
 
-type Text = Pick<ProjectMemory, "name" | "content">;
-export type MemoryChange = { add: Text[] } | { previous: ProjectMemory; content: string };
-
-/** Insert new topics together. Each revision must still match its original author, task and version. */
-async function save(project: MemoryProject, source: string, change: MemoryChange): Promise<void> {
-  check(project);
-  const { session, team, id } = project;
-  const table = session.client.from("memories");
-  const author = session.me.id;
-  const write = "add" in change
-    ? table.insert(change.add.map(({ name, content }) => ({
-        ...fields(name, content), origin: "automatic" as const, org_id: team, project_id: id, created_by: author, source_task_id: source,
-      })))
-    : table.update(fields(change.previous.name, change.content)).eq("org_id", team).eq("project_id", id).eq("created_by", author)
-        .eq("id", change.previous.id).eq("version", change.previous.version)
-        .eq("origin", "automatic").eq("source_task_id", source);
-  const result = await write.select("id");
-  check(project);
-  memoryChanged(project);
-  if (ok(result).length !== ("add" in change ? change.add.length : 1)) throw new Error(CONFLICT);
-}
-
-/** One saved here: new ones, or one of this Mac's revised. */
-async function saveHere(projectId: string, source: string, change: MemoryChange): Promise<void> {
-  const local = "add" in change
-    ? { add: change.add.map(({ name, content }) => fields(name, content)) }
-    : { id: change.previous.id, version: change.previous.version, content: fields(change.previous.name, change.content).content };
-  if (!(await saveLocalMemory(projectId, source, local))) throw new Error(CONFLICT);
-}
-
-/** The server requires a write grant for this account and project. Create it only when extraction is enabled here. */
-export async function optIn(project: MemoryProject): Promise<void> {
-  check(project);
-  const { session, team, id } = project;
-  const pref = ok(await session.client.from("memory_preferences").select("project_id")
-    .eq("project_id", id).eq("org_id", team).eq("user_id", session.me.id).maybeSingle());
-  check(project);
-  if (pref) return;
-  const result = await session.client.from("memory_preferences").insert({ org_id: team, project_id: id, user_id: session.me.id });
-  if (result.error?.code !== "23505") ok(result);
-  check(project);
-}
-
-/** Use the shared project id so attaching or detaching a folder keeps this account's overrides; a project of this Mac's, its id here. */
-const keyOf = (place: Place) => ("local" in place ? `local/${place.local}` : [place.team.session.me.id, place.team.team, place.team.id].join("/"));
-const defaults = (settings?: MemorySettings) => ({ enabled: true, model: null, ...settings });
-const overrides = ({ memories }: SavedSettings, place: Place) => memories?.projects?.[keyOf(place)] ?? {};
-const checkPlace = (place: Place) => "team" in place && check(place.team);
-
-async function preferences(place: Place) {
-  const settings = await saved();
-  checkPlace(place);
-  return { ...defaults(settings.memories?.defaults), ...overrides(settings, place) };
-}
-
-async function setMemorySettings(scope: MemoryScope | null, value: MemorySettings): Promise<MemorySettings> {
-  const place = scope && await placeOf(scope);
-  const { enabled, model } = value;
-  if (enabled !== undefined && typeof enabled !== "boolean") throw new Error("Invalid memory setting.");
-  if (model != null) {
-    const current = await saved();
-    const previous = place ? overrides(current, place) : defaults(current.memories?.defaults);
-    if (previous.model !== model) {
-      const { aiSettings } = await import("./ai.js");
-      if (!(await aiSettings()).models.some((m) => m.id === model)) throw new Error("Unknown memory model.");
-    }
-  }
-  const next = { ...(enabled !== undefined && { enabled }), ...(model !== undefined && { model }) };
-  await saveSettings(({ memories }) => {
-    if (!place) return { memories: { ...memories, defaults: next } };
-    checkPlace(place);
-    const projects = { ...memories?.projects };
-    if (enabled === undefined && model === undefined) delete projects[keyOf(place)];
-    else projects[keyOf(place)] = next;
-    return { memories: { ...memories, projects } };
-  });
-  return place ? next : defaults(next);
-}
+/** A new topic, or a revision of one of your own (by id, at the version you read). */
+export type MemoryWrite = { name: string; content: string } | { id: string; name?: string; content: string };
 
 export const memoryHandlers = {
-  getMemorySettings: async (scope) => {
-    const place = scope && await placeOf(scope);
-    const settings = await saved();
-    if (!place) return defaults(settings.memories?.defaults);
-    checkPlace(place);
-    return overrides(settings, place);
-  },
-  setMemorySettings,
   viewMemories: async (scope) => {
     const place = await placeOf(scope);
     const folder = "local" in place ? await localMemoryFolder(place.local, await read(place)) : await viewMemoryFolder(place.team);
-    checkPlace(place);
+    if ("team" in place) check(place.team);
     const error = await shell.openPath(folder);
     if (error) throw new Error(error);
   },
 } satisfies Partial<Handlers>;
 
 export async function memoriesForThread(threadId: string) {
-  return read(await forThread(threadId, "read"));
+  return read((await forThread(threadId)).place);
 }
 
-const samePlace = (a: Place, b: Place) => keyOf(a) === keyOf(b);
-
-/**
- * This Mac's memories from a session, made while its project was on no team's list, up with it now it's on the team's server
- * (cloudSync.ts sendTask: the server takes a memory only from a session it has), each gone from here once it's there; one whose
- * name the account has in the project already stays here.
- */
+/** A task's local memories move with it when shared. Only the local store needs the source id, not the server. */
 export async function moveUp(s: Session, { team, id, here }: { team: string; id: string; here: string }, source: string): Promise<void> {
   const mine = (await localMemories(here)).filter((m) => m.sourceTaskId === source);
   if (!mine.length) return;
   const project = { session: s, team, id };
-  await optIn(project);
-  const up = new Set<string>();
+  const up = new Map<string, number>();
   for (const memory of mine) {
     check(project);
-    const row = { ...fields(memory.name, memory.content), origin: "automatic" as const, org_id: team, project_id: id, created_by: s.me.id, source_task_id: source };
+    const row = { ...fields(memory.name, memory.content), origin: "manual" as const, org_id: team, project_id: id, created_by: s.me.id, source_task_id: null };
     const result = await s.client.from("memories").insert(row).select("id");
     if (result.error?.code === "23505") continue;
-    ok(result);
-    up.add(memory.id);
+    if (ok(result).length) up.set(memory.id, memory.version);
   }
   await dropLocalMemories(here, up);
   if (up.size) memoryChanged(project);
 }
 
-/** Re-check the task and team after the model returns. RLS also checks the source and preference at write time. */
-export async function automaticMemories(threadId: string) {
-  const place = await forThread(threadId, "automatic");
-  const { enabled, model } = await preferences(place);
-  if (!enabled) return null;
-  if ("team" in place) await optIn(place.team);
-  const rows = await read(place);
-  const stillEnabled = async () => {
-    const current = await preferences(place);
-    return current.enabled && current.model === model;
-  };
-  return {
-    rows,
-    model,
-    stillEnabled,
-    save: async (change: MemoryChange) => {
-      const current = await forThread(threadId, "automatic");
-      checkPlace(place);
-      if (!samePlace(current, place) || !(await stillEnabled())) return;
-      if ("previous" in change) {
-        const { previous } = change;
-        if (!previous.mine || previous.origin !== "automatic" || previous.sourceTaskId !== threadId) return;
-      }
-      // One of this Mac's (its project's own, or one that couldn't go up), revised here.
-      if ("local" in place) await saveHere(place.local, threadId, change);
-      else if ("previous" in change && change.previous.id.startsWith("local-")) await saveHere(place.here, threadId, change);
-      else await save(place.team, threadId, change);
-    },
-  };
+/** A private task may read memories, but neither it nor one of its agents can contribute to them. */
+async function writable(threadId: string, expectedTeam?: string | null) {
+  const { thread, place } = await forThread(threadId, expectedTeam);
+  const source = await memorySource(thread, store);
+  if (!source || ("team" in place && thread.creator?.id !== place.team.session.me.id)) throw new Error(SCOPE_CHANGED);
+  return { place, source, rows: await read(place) };
+}
+
+/** One of this account's memories in the chat's project, as last read. */
+function ownMemory(rows: ProjectMemory[], id: string, doing: string): ProjectMemory {
+  const row = rows.find((m) => m.id === id);
+  if (!row) throw new Error("No memory with that id in this project.");
+  if (!row.mine) throw new Error(`You can only ${doing} your own memories.`);
+  return row;
+}
+
+/** RLS also checks the author and that the project is still shared and on the team's list. */
+export async function writeMemory(threadId: string, change: MemoryWrite, expectedTeam?: string | null): Promise<ProjectMemory> {
+  const { place, source, rows } = await writable(threadId, expectedTeam);
+  const previous = "id" in change ? ownMemory(rows, change.id, "revise") : undefined;
+  const next = fields(change.name ?? previous?.name ?? "", change.content);
+  const taken = rows.find((row) => row.mine && row.id !== previous?.id && row.name.toLowerCase() === next.name.toLowerCase());
+  if (taken) throw new Error(`You already have a memory named "${taken.name}" (id ${taken.id}). Revise it with update_memory instead.`);
+  if ("local" in place || previous?.id.startsWith("local-")) {
+    const saved = await saveLocalMemory("local" in place ? place.local : place.here, source, next, previous);
+    if (!saved) throw new Error(CONFLICT);
+    return shownMemory(saved, account());
+  }
+  check(place.team);
+  const { session, team, id } = place.team;
+  const table = session.client.from("memories");
+  const write = previous
+    ? table.update(next).eq("org_id", team).eq("project_id", id).eq("created_by", session.me.id).eq("id", previous.id).eq("version", previous.version)
+    : table.insert({ ...next, origin: "manual", org_id: team, project_id: id, created_by: session.me.id, source_task_id: null });
+  const result = await write.select("id");
+  check(place.team);
+  memoryChanged(place.team);
+  const [saved] = ok(result);
+  if (!saved) throw new Error(CONFLICT);
+  const fresh = (await read(place)).find((row) => row.id === saved.id);
+  if (!fresh) throw new Error(CONFLICT);
+  return fresh;
+}
+
+/** Delete only the version read, so a newer edit from another of your chats or devices isn't lost unseen. */
+export async function deleteMemory(threadId: string, memoryId: string, expectedTeam?: string | null): Promise<ProjectMemory> {
+  const { place, rows } = await writable(threadId, expectedTeam);
+  const row = ownMemory(rows, memoryId, "delete");
+  if ("local" in place || row.id.startsWith("local-")) {
+    const removed = await dropLocalMemories("local" in place ? place.local : place.here, new Map([[row.id, row.version]]));
+    if (!removed) throw new Error(CONFLICT);
+    return row;
+  }
+  check(place.team);
+  const { session, team, id } = place.team;
+  const result = await session.client.from("memories").delete().eq("org_id", team).eq("project_id", id)
+    .eq("created_by", session.me.id).eq("id", row.id).eq("version", row.version).select("id");
+  check(place.team);
+  memoryChanged(place.team);
+  if (!ok(result).length) throw new Error(CONFLICT);
+  return row;
 }

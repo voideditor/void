@@ -27,7 +27,7 @@ function some<K extends string, V>(key: K, value: V | null | undefined): Partial
  */
 function newTask(s: Shell, input: CreateThreadInput) {
   const made = { ...input, id: crypto.randomUUID(), messageId: crypto.randomUUID() };
-  return { chat: taskBeingMade(s.state, { ...made, mode: s.aiSettings?.mode ?? "chat" }, queryClient.getQueryData(chatOriginQuery.queryKey)), made };
+  return { chat: taskBeingMade(s.state, made, queryClient.getQueryData(chatOriginQuery.queryKey)), made };
 }
 
 /**

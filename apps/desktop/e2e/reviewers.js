@@ -67,7 +67,6 @@ save({
   finishedAt: at,
   seenAt: at,
   model: "claude-sonnet-5-5",
-  mode: "chat",
   messages: [
     { id: "m-1", role: "user", text: "Write the notes", createdAt: at },
     { id: "r-1", role: "assistant", text: "Done.", createdAt: at + 1 },
@@ -83,12 +82,11 @@ const OLD_CHAT = {
   createdAt: at + 2,
   updatedAt: at + 3,
   readAt: at + 3,
-  mode: "legacy",
   role: "reviewer",
   repoReviewer: "r-saved",
   review: { state: "failed", summary: "The notes are thin" },
   messages: [
-    { id: "m-2", role: "user", text: "[text 1] Check the notes read well.", createdAt: at + 2 },
+    { id: "m-2", role: "user", text: "Check the notes read well.", createdAt: at + 2 },
     { id: "r-2", role: "assistant", text: "They're thin.", createdAt: at + 3 },
   ],
 };

@@ -33,7 +33,7 @@ const { previewTools } = require("../dist/main/agent/preview");
 const { commitCreditHandlers, withCommitCredit } = require("../dist/main/commitCredit");
 const { createProjectRepo } = require("../dist/main/github");
 const { SAID_NO } = require("../dist/shared/saidNo");
-const trailer = "Co-Authored-By: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>";
+const trailer = "Co-Authored-By: void-editor <noreply@voideditor.com>";
 const credited = `git -c trailer.co-authored-by.ifExists=addIfDifferent commit --trailer '${trailer}'`;
 const call = { toolCallId: "call" };
 const cwd = "/fixture";

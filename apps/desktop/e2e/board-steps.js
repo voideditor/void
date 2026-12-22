@@ -101,8 +101,7 @@ const chat = (n, title, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "legacy",
-  messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${n}`, role: "assistant", text: "Done.", createdAt: at + n }],
+  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at }, { id: `r-${n}`, role: "assistant", text: "Done.", createdAt: at + n }],
   ...extra,
 });
 // Changed a minute ago, the oldest started task (its place stays its own); made first of all but started last, the newest.
@@ -112,7 +111,7 @@ const TASKS = [
   // Its agent finished a minute ago, and it's not been shown since: new to you (blue).
   chat(1, "Add the receipt", { worktreePath: READY, worktreeLabel: "ready", updatedAt: changed, readAt: changed, finishedAt: changed, seenAt: changed - 60_000 }),
   chat(2, "Fix the totals", { worktreePath: IN_PR, worktreeLabel: "in-pr" }),
-  chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "[text 1] Write the docs", createdAt: at }] }),
+  chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "Write the docs", createdAt: at }] }),
   chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started }),
   chat(6, "Ship the login", { worktreePath: MERGED, worktreeLabel: "merged" }),
 ];
@@ -640,13 +639,13 @@ const reviewers = () => {
       columns: r ? [...r.children].map((c) => c.className) : null,
       // Where it runs, where a task's priority is: what it does, "Runs locally" (a verb's -s form, not a command).
       where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
-      timeGap: r && r.querySelector(".task-time").getBoundingClientRect().left - r.querySelector(".task-person").getBoundingClientRect().right,
+      person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-person", "task-time", "row-buttons task-more"], where: null, timeGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

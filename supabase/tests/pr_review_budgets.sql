@@ -20,7 +20,7 @@ begin
     or not has_function_privilege('service_role','public.reserve_pr_review_call(uuid)','execute')
     or has_table_privilege('authenticated','private.pr_review_budget','select,insert,update,delete')
   then raise exception 'Unsafe reviewer privileges'; end if;
-  insert into public.orgs (id,name,created_by) values (team,'Review test',author);
+  insert into public.orgs (id,name,created_by,sharing) values (team,'Review test',author,true);
   insert into public.org_members (org_id,user_id,role) values (team,author,'owner'),(team,editor,'member');
   insert into public.projects (id,org_id,name,repo,created_by) values (project,team,'Demo',repo_name,author);
   insert into public.pr_bots (id,project_id,org_id,name,color,updated_by) values (bot,project,team,'Demo','red',editor);

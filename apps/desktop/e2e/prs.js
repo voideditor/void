@@ -43,8 +43,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString();
 fs.mkdirSync(path.join(REPO, "src"));
@@ -575,11 +573,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(
     JSON.stringify(ci) ===
       JSON.stringify([
-        { text: "Build and test GitHub Actions · .github/workflows/ci.yml", href: "https://github.com/acme/demo/actions/workflows/ci.yml?query=branch%3Afeature" },
-        { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml?query=branch%3Afeature" },
+        { text: "Build and test GitHub Actions · .github/workflows/ci.yml", href: "https://github.com/acme/demo/actions/workflows/ci.yml" },
+        { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml" },
         { text: ".gitlab-ci.yml GitLab CI · .gitlab-ci.yml", href: null },
       ]),
-    "it lists each CI file: a workflow by its name (or its file's), with a link to its runs on this branch; GitLab's has none, the repository being on GitHub",
+    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub",
     ci,
   );
   const ciPlace = await page.evaluate(() => {
@@ -591,7 +589,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // As every web link in the app: clicked, beside the chat (a browser tab); ⌘-clicked, in the system's browser.
   await page.locator(".ci-item").first().click({ modifiers: ["Meta"] });
   const opened = await until(() => app.evaluate(() => globalThis.opened.slice()), 3000);
-  check(JSON.stringify(opened) === JSON.stringify(["https://github.com/acme/demo/actions/workflows/ci.yml?query=branch%3Afeature"]), "⌘-clicking one opens its runs in the system's browser", opened);
+  check(JSON.stringify(opened) === JSON.stringify(["https://github.com/acme/demo/actions/workflows/ci.yml"]), "⌘-clicking one opens its runs in the system's browser", opened);
   await shot("light-ci");
 
   await page.click('.side-tabs button[aria-label="New tab"]');

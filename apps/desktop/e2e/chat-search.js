@@ -28,7 +28,7 @@ function chat(title, messages, fields = {}) {
   const id = randomUUID();
   const at = start + ++made * 10_000;
   const saved = messages.map((m, i) => ({ id: randomUUID(), createdAt: at + i, ...m }));
-  fs.writeFileSync(path.join(world.DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-shop", worktreePath: null, worktreeLabel: "", title, createdAt: at, updatedAt: at + messages.length, model: "claude-opus-5-5", mode: "chat", messages: saved, ...fields }));
+  fs.writeFileSync(path.join(world.DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-shop", worktreePath: null, worktreeLabel: "", title, createdAt: at, updatedAt: at + messages.length, model: "claude-opus-5-5", messages: saved, ...fields }));
   return { id, ids: saved.map((m) => m.id) };
 }
 const user = (text, more = {}) => ({ role: "user", text, ...more });
@@ -47,7 +47,7 @@ const apart = chat("Map notes", [user("The crossing near the zebra enclosure"), 
 const tools = chat("Run the tools", [user("Run it"), ai("Ran it.", [bash("grep -r 'zebra crossing' .", "a pelican in the output")])]);
 const reports = chat("Reports", [user("A narwhal, from the app", { app: true }), user("[agent report] The walrus test passed"), ai("Noted.")]);
 // Not on a board of the team shown: a review's, a removed project's, an archived one, another team's.
-chat("A review", [user("[text 1] Is the zebra crossing right?"), ai("It is.")], { reviewRun: "run-x" });
+chat("A review", [user("Is the zebra crossing right?"), ai("It is.")], { reviewRun: "run-x" });
 chat("Gone", [user("A zebra crossing, gone"), ai("Gone.")], { projectId: "p-gone" });
 chat("Archived crossings", [user("A zebra crossing in the archive"), ai("Kept.")], { archivedAt: start + 1 });
 chat("Another team's crossing", [user("A zebra crossing of another team's"), ai("Theirs.")], { teamId: "t-other" });

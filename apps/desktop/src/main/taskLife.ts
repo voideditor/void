@@ -1,11 +1,10 @@
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
-import { exec } from "./children";
 import { store } from "./data";
-import { git, renameBranch } from "./git";
+import { createWorktree, git, hasCommit, renameBranch, worktreesOf } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
 import { branchName } from "./messages";
 import { liveProject, shownWorktrees } from "./state";
-import { defaultBranchOf, worktreeChanged } from "./status";
+import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
 
 /**
  * A task's life once it's started: its branch named after it once the model's named it; when its agents last finished (its
@@ -16,8 +15,21 @@ import { defaultBranchOf, worktreeChanged } from "./status";
  * request, and a squash-merged branch would bring its old changes into the next one.
  */
 
+/** A task's own new branch, off the chosen branch's commit or the checkout's HEAD. Without either (a plain folder), the folder itself. */
+export async function newWorktree(repo: string, name: string, baseBranch?: string): Promise<Worktree> {
+  const head = await hasCommit(repo);
+  if (head || baseBranch !== undefined) {
+    const start = baseBranch === undefined ? {} : { base: await fetchMergeBranch(repo, baseBranch, "new-task") };
+    // The copy-on-write tool needs a source HEAD even when starting from another branch.
+    return createWorktree(repo, branchName(name), await store.worktreesFolder(), { ...start, mode: head ? await store.worktreeMode() : "git" });
+  }
+  const worktree = (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
+  if (!worktree) throw new Error("Worktree not found.");
+  return worktree;
+}
+
 /**
- * A new task's worktree, made at once on a branch named after its first line (threads.ts newWorktree): that branch named after
+ * A new task's worktree, made at once on a branch named after its first line (newWorktree): that branch named after
  * the model's name for the task, `name`, as soon as the task has it, and its chats there with it (the page told by the caller,
  * with the task's name, once). Left as it was if it's switched or pushed meanwhile (git.ts renameBranch). Its commits and
  * files are as they were: nothing of it to read again.
@@ -88,8 +100,8 @@ async function pastMerged(thread: Thread): Promise<void> {
   const merged = await mergedTask(thread);
   if (!merged) return;
   const { repo, worktrees, task, base } = merged;
-  // The default branch as GitHub has it now (its merge in it): never asking for a password, never long.
-  await exec("git", ["fetch", "--quiet", "origin", base], { cwd: repo, timeout: 20_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }).catch(() => null);
+  // Include the merge on origin, falling back to the locally known base when offline.
+  await fetchMergeBranch(repo, base, "refresh").catch(() => null);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
   const layout = await store.layout();
   const moveOn = async (w: Worktree & { branch: string }, from: string) => {

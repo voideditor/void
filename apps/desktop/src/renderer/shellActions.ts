@@ -13,7 +13,7 @@ import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
-import { startDeleting } from "./making";
+import { startDeleting, whenMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
@@ -73,17 +73,34 @@ function boxActions(s: Shell) {
   };
 }
 
-/** Asked first: a worktree deleted (and with it what its detail says), its name if it's to go. */
-/**
- * Asked first: "Delete Agent 1?" (`name`, its tab's), or a task's "Delete “its title”?"; under it what goes with it, its
- * branch by name (main's worktreeDeletion). Its folder's name (its label) is what it's reported by, if it fails.
- */
-async function deletion(s: Shell, projectId: string, worktreePath: string, name?: string) {
-  const { label, detail } = await api.worktreeDeletion(projectId, worktreePath);
-  // Its task's title (its first chat's, archived or not), as its row says it; its folder's name only with none.
-  const title = s.state.threads.filter((t) => t.worktreePath === worktreePath && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
-  const what = name ?? `“${title ?? label}”`;
-  return (await s.confirm({ title: `Delete ${what}?`, description: detail, action: "Delete", danger: true })) ? label : null;
+/** A repeat while reading the question, confirming or deleting must not open a second prompt.
+ * Key a tab by its chat throughout: the same tab can acquire a worktree in the meantime. */
+const removing = new Set<string>();
+function removeOnce(key: string, run: () => Promise<void>) {
+  if (removing.has(key)) return;
+  removing.add(key);
+  void run().catch(report).finally(() => removing.delete(key));
+}
+
+/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it. */
+async function removeWorktree(s: Shell, projectId: string, path: string, name?: string) {
+  const { label, detail } = await api.worktreeDeletion(projectId, path);
+  const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
+  if (!(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
+  const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
+  if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(projectTarget(projectId)) : current);
+  else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
+  const done = startDeleting({ paths: [path, ...branches] });
+  try {
+    const { state } = await api.deleteWorktree(projectId, path);
+    queryClient.setQueryData(stateKey, state);
+  } catch (err) {
+    void queryClient.invalidateQueries({ queryKey: stateKey });
+    showError(`Couldn’t delete “${label}”`, err);
+  } finally {
+    done();
+    void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
+  }
 }
 
 function projectActions(s: Shell) {
@@ -189,6 +206,33 @@ function closeManager(s: Shell) {
   })().catch(report);
 }
 
+/** When a task's agent disappears, return to its Main tab without waiting for the branch to be deleted. */
+function leaveDeleted(s: Shell, id: string, chat?: ThreadInfo) {
+  if (s.thread?.id === id && s.taskRoot && s.taskRoot.id !== id && (chat?.making || chat?.taskId)) s.openThread(s.taskRoot.id);
+  else s.leaveChat(id);
+}
+
+/** Confirm against the chat we clicked, even if its branch arrives while the question is open. */
+async function removeChat(s: Shell, id: string, name?: string) {
+  const chat = s.state.threads.find((t) => t.id === id);
+  const gone = chat ?? s.state.closedBackgroundAgents.find((t) => t.id === id);
+  if (!gone) return;
+  const description = chat?.making && chat.role === "agent" && chat.worktreePath ? "Deletes its chat and unused branch. Can’t be undone." : "Deletes the chat. Can’t be undone.";
+  if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description, action: "Delete", danger: true }))) return;
+  leaveDeleted(s, id, chat);
+  const done = startDeleting({ chat: id });
+  try {
+    // Creation publishes its own snapshot. Keep the ID hidden through that write, then delete the saved
+    // chat (main checks whether its branch is unused). Failed creation already reported its error.
+    if (await whenMade(id)) queryClient.setQueryData(stateKey, await api.deleteThread(id));
+  } catch (err) {
+    void queryClient.invalidateQueries({ queryKey: stateKey });
+    throw err;
+  } finally {
+    done();
+  }
+}
+
 function taskActions(s: Shell) {
   return {
     archiveWorktree: (projectId: string, worktreePath: string) =>
@@ -204,40 +248,8 @@ function taskActions(s: Shell) {
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),
-    /** A task's Delete…: it and its branches (its agents') gone at once, asked first, as their folders are deleted. */
-    deleteWorktree: (projectId: string, worktreePath: string) =>
-      void (async () => {
-        const label = await deletion(s, projectId, worktreePath);
-        if (label === null) return;
-        const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path) ?? [];
-        s.setView((current) => (showing(s.state, current, projectId, worktreePath) ? boxAt(projectTarget(projectId)) : current));
-        const done = startDeleting([worktreePath, ...branches]);
-        try {
-          const { state: next } = await api.deleteWorktree(projectId, worktreePath);
-          queryClient.setQueryData(stateKey, next);
-        } catch (err) {
-          void queryClient.invalidateQueries({ queryKey: stateKey });
-          showError(`Couldn’t delete “${label}”`, err);
-        } finally {
-          done();
-          void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
-        }
-      })().catch(report),
-    /** An agent on a branch's ×: its branch deleted, asking first, its tab gone at once; if it was shown, its task's own chat shows. */
-    removeAgent: (projectId: string, branch: string, name: string) =>
-      void (async () => {
-        const { thread, taskRoot } = s;
-        if ((await deletion(s, projectId, branch, name)) === null) return;
-        if (thread?.worktreePath === branch && taskRoot) s.openThread(taskRoot.id);
-        const done = startDeleting([branch]);
-        try {
-          const { state: next } = await api.deleteWorktree(projectId, branch);
-          queryClient.setQueryData(stateKey, next);
-        } finally {
-          done();
-          void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
-        }
-      })().catch(report),
+    deleteWorktree: (projectId: string, path: string) => removeOnce(path, () => removeWorktree(s, projectId, path)),
+    removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, name)),
     /** A chat opened: with its changes beside it, whole, from its first frame; `alongside`, what else opening it changes, then too. */
     openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
@@ -247,18 +259,7 @@ function taskActions(s: Shell) {
         alongside?.();
       });
     },
-    /** A chat deleted, asked first: "Delete Agent 1?" (`name`, its tab's), or "Delete “its title”?". */
-    remove: (threadId: string, name?: string) => {
-      // A chat, or a background agent closed on its own (Settings' Closed chats has those too).
-      const gone = s.state.threads.find((t) => t.id === threadId) ?? s.state.closedBackgroundAgents.find((t) => t.id === threadId);
-      if (!gone) return;
-      void (async () => {
-        if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description: "Deletes the chat. Can’t be undone.", action: "Delete", danger: true }))) return;
-        const next = await api.deleteThread(threadId);
-        s.leaveChat(gone.id);
-        queryClient.setQueryData(stateKey, next);
-      })().catch(report);
-    },
+    remove: (id: string, name?: string) => removeOnce(id, () => removeChat(s, id, name)),
   };
 }
 
@@ -285,15 +286,16 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       // made (a double click's second): it shows once it's made.
       const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
       const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
-      s.openBeside((p) => (open && made?.id !== null ? showKey(p, open.key) : p));
-      if (open || made?.id === null) return;
+      if (made?.id === null) return;
+      if (open) return s.openBeside((p) => showKey(p, open.key), owner);
       const tab: { id: string | null } = { id: null };
       linkTabs.set(link, tab);
       void api.browserOpen(s.shownKey).then(
         (id) => {
           tab.id = id;
           void api.browserNavigate(id, url).catch(() => {});
-          s.updatePanes((p) => openBrowser(p, id), owner);
+          // Reveal the column and select the new tab together, never flashing the previous tab first.
+          s.openBeside((p) => openBrowser(p, id), owner);
         },
         (err: unknown) => {
           linkTabs.delete(link);

@@ -88,7 +88,8 @@ git(WORK, "clone", "-q", "--bare", repo("tool-on-github", null), path.join(GITHU
 const gh = `#!/bin/sh\nif [ "$1" = repo ] && [ "$2" = clone ]; then\n  git clone -q "${GITHUB}/$(basename "$3").git" "$4" && git -C "$4" remote set-url origin "git@github.com:$3.git"\n  exit $?\nfi\necho '[]'\n`;
 fs.writeFileSync(path.join(BIN, "gh"), gh, { mode: 0o755 });
 const STORED = [["p-demo", "demo", DEMO], ["p-both", "both", BOTH], ["p-side", "side", SIDE_REPO], ["p-old", "old", OLD], ["p-scratch", "scratch", SCRATCH], ["p-notes", "notes", NOTES]];
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify(STORED.map(([pid, name, dir]) => ({ id: pid, name, path: dir }))));
+// The same checkout across teams has a local merge target saved by an earlier version.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify(STORED.map(([pid, name, dir]) => ({ id: pid, name, path: dir, ...(dir === BOTH && { mergeInto: "release" }) }))));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const chats = [["p-demo", ACME, "Demo in Acme"], ["p-both", ACME, "Both in Acme"], ["p-both", SIDE, "Both in Side project"], ["p-side", SIDE, "Side in Side project"], ["p-old", ACME, "Old in Acme"], ["p-notes", SIDE, "Notes in Side project"]];
@@ -168,7 +169,6 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const projectSettings = page.locator(".page.project-settings");
   const teamScope = "Syncs across the team";
   const localScope = "Only you";
-  const mergeInto = projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true });
   const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shownProject = (id = "p-both") => page.evaluate((pid) => window.api.getState().then((s) => s.projects.find((p) => p.id === pid)), id);
   async function openBoth() {
@@ -176,7 +176,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await projectRow("both").getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
     await followProjectLink(page, "both");
-    await mergeInto.waitFor({ timeout: 8000 });
+    await setting("Folder").waitFor({ timeout: 8000 });
     // Who each is for, an icon just after its name, every row alike (the user's call, Dec 20: "the person icon is on LHS in
     // first 2 rows why would u make it on RHS on last row"): its gap from the name's words.
     // Every setting's row (not Delete project, at the end: something done, no one it's for).
@@ -192,8 +192,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope], ["Merge into", localScope],
-      ["Automatic memories", localScope], ["Memory model", localScope], ["Memories", teamScope],
+      ["Name", teamScope], ["Folder", localScope],
+      ["Memories", teamScope],
     ];
     check(same(scopes.map(({ label, scope }) => [label, scope]), expected), "Each row shows who the setting affects", scopes);
     check(new Set(scopes.map(({ gap }) => gap)).size === 1 && scopes[0].gap !== null && scopes[0].gap > 0 && scopes[0].gap <= 8, "Every scope icon sits just after its row's name, the same gap on each", scopes);
@@ -210,11 +210,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
 
   await openBoth();
-  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope], ["Merge into", localScope]]) {
+  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope], ["Memories", teamScope]]) {
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check(await mergeInto.isEnabled() && (await mergeInto.textContent()) === "main", "An owner sees the local repository's default branch");
+  check((await shownProject()).defaultBranch === "release", "An owner's checkout uses the saved local branch");
   await shot("team-owner");
   await closeSettings();
 
@@ -244,10 +244,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
   check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
-  await mergeInto.click();
-  await page.getByRole("menuitem", { name: "release", exact: true }).click();
-  check(await within(async () => local().mergeInto === "release" && (await mergeInto.textContent()) === "release") &&
-    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "A member's branch is saved only on the local project");
+  check(local().mergeInto === "release" && (await shownProject()).defaultBranch === "release" &&
+    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "The saved branch applies across teams but stays on the local project");
   await page.mouse.move(10, 10);
   await shot("team-member");
   await closeSettings();
@@ -341,11 +339,14 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(right === P_LIB && lib?.path === LIB && same(lib.teams, [SIDE]), "Choose folder…: its checkout here, a project with the list's id, in Side project", { right, lib });
 
   // ---- Disconnect a project whose local id differs from BOTH teams' cloud ids. It keeps its place and team settings.
-  // An existing automatic memory preference belongs to the team project across local folder changes.
-  cloud.db.memory_preferences.push({ id: id(710), project_id: sideBoth, org_id: SIDE, user_id: ME });
+  // An existing memory of this account's belongs to the team project across local folder changes.
+  cloud.db.memories.push({
+    id: id(710), project_id: sideBoth, org_id: SIDE, created_by: ME, name: "Kept", content: "Kept",
+    origin: "manual", source_task_id: null, version: 1, created_at: ago(10), updated_at: ago(10),
+  });
   const keepsMemories = async () => {
     const scope = (await shownProject())?.teamScope;
-    return cloud.db.memory_preferences.some((p) => p.project_id === scope?.projectId && p.org_id === scope.teamId && p.user_id === scope.userId);
+    return cloud.db.memories.some((m) => m.id === id(710) && m.project_id === scope?.projectId && m.org_id === scope.teamId && m.created_by === scope.userId);
   };
   async function checkBothFolder(folder) {
     const rows = await page.evaluate((repo) => window.api.getState().then((s) => s.projects.filter((p) => p.id === "p-both" || p.repo === repo)), bothRepo);
@@ -372,8 +373,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await checkBothFolder(null);
   check(
     await keepsMemories(),
-    "With no folder, the memory preference still belongs to Side project's original row",
-    cloud.db.memory_preferences,
+    "With no folder, the memories still belong to Side project's original row",
+    cloud.db.memories,
   );
 
   // ---- renamed while disconnected in Side project: its name on Side project's list (and here), not on Acme's
@@ -401,7 +402,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(
     cloud.db.projects.find((p) => p.id === sideBoth)?.name === "both, on the side" && (await keepsMemories()) &&
       same(await titles(), ["Both in Side project"]) && !(await setUp.count()),
-    "Reattached to the same team row with the session, new name and memory preference",
+    "Reattached to the same team row with the session, new name and memory",
   );
 
   await page.evaluate(() => window.api.setProjectFolder("p-both", null));

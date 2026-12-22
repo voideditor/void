@@ -1,10 +1,10 @@
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { savedLog } from "../shared/specState";
-import type { OutgoingMessage, RemoteChat, RemoteTask, Thread } from "../shared/types";
+import { savedLog } from "../shared/messages";
+import type { OutgoingMessage, RemoteChat, RemoteTask } from "../shared/types";
 import { api, errorMessage, on } from "./api";
 import { IncomingMessage } from "./ChatMessage";
-import { agentTabValue, MainTabs, useSpecTranscripts } from "./ChatTabs";
+import { agentTabValue, MainTabs } from "./ChatTabs";
 import { useChatScroll } from "./chatScroll";
 import { Composer } from "./Composer";
 import { DeclinedMessage } from "./DeclinedMessage";
@@ -17,25 +17,11 @@ import { EmptyState } from "./ui/EmptyState";
 import { showError, useErrorPopup } from "./ui/ErrorPopups";
 import { NameIn } from "./ui/NameIn";
 import { RightClickMenus } from "./RightClickMenu";
-import { SpecView } from "./SpecView";
 import { MessageList, ReplyPending } from "./ThreadView";
 import { UserBubble } from "./UserBubble";
 import { Remote } from "./Widget";
 
 const noop = () => {};
-const nothing = () => Promise.reject(new Error("Only its creator can change it."));
-
-const asThread = (task: RemoteTask, chat: RemoteChat): Thread => ({
-  id: chat.id,
-  projectId: task.projectId,
-  worktreePath: null,
-  worktreeLabel: "",
-  title: chat.title,
-  createdAt: chat.messages.at(0)?.createdAt ?? task.createdAt,
-  updatedAt: task.updatedAt,
-  mode: chat.mode ?? "chat",
-  messages: chat.messages,
-});
 
 function useRemoteChats(task: RemoteTask, viewer: string) {
   const { data: chats, error } = useQuery({
@@ -107,10 +93,6 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
   const { manager, agents, shown } = remoteTabs(chats ?? [], shownId);
   const empty = chats?.length === 0;
   const kept = useKeptChats(shown?.id, chats ?? []);
-  const transcripts = useSpecTranscripts();
-  const spec = manager?.kind === "manager" && manager.mode === "spec";
-  const tab = spec ? "spec" : "chat";
-  const pickMain = () => setShownId(null);
   return (
     <div className="remote-task" data-title={task.title}>
       <header className="bar page-title">
@@ -120,11 +102,9 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
       <header className="bar main-header">
         <MainTabs
           manager
-          mode={tab}
-          view={shown && shown !== manager ? agentTabValue(shown.id) : tab}
-          onChange={pickMain}
+          view={shown && shown !== manager ? agentTabValue(shown.id) : "chat"}
+          onChange={() => setShownId(null)}
           onClose={null}
-          menu={spec ? transcripts.menu(manager.id, pickMain) : undefined}
           agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
         />
       </header>
@@ -135,12 +115,11 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
           {(id) => {
             const chat = chats?.find((c) => c.id === id);
             if (!chat) return null;
-            const showSpec = spec && chat === manager && !transcripts.shown.get(id);
             // A lone chat can be working before it shares any text. With several, only mark the chat actually streaming.
             const thinking = task.status === "working" && (chats?.length === 1 || chat.streaming);
             return (
               <>
-                <SharedChat key={showSpec ? "spec" : "chat"} task={task} chat={chat} spec={showSpec} viewer={viewer} thinking={thinking} />
+                <SharedChat task={task} chat={chat} viewer={viewer} thinking={thinking} />
                 {task.canMessage && <RemoteComposer viewer={viewer} task={task} chat={chat} />}
               </>
             );
@@ -154,23 +133,17 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
   );
 }
 
-function SharedChat({ task, chat, spec, viewer, thinking }: RemoteProps & { spec: boolean; thinking: boolean }) {
+function SharedChat({ task, chat, viewer, thinking }: RemoteProps & { thinking: boolean }) {
   const messages = useMemo(() => savedLog(chat.messages), [chat.messages]);
   const { scrollRef, contentRef } = useChatScroll(true);
   return (
-    <div className="messages" ref={scrollRef}>
+    <div className="messages" ref={scrollRef} data-replying={thinking || undefined}>
       <RightClickMenus>
         {/* What's in it came from them: its visuals aren't drawn here (Widget.tsx). */}
         <Remote.Provider value>
           <div className="messages-inner" ref={contentRef}>
-            {spec ? (
-              <SpecView thread={asThread(task, chat)} messages={messages} replying={task.status === "working"} requests={[]} onAnswer={noop} onSend={nothing} readOnly />
-            ) : (
-              <>
-                <MessageList messages={messages} spec={chat.kind === "manager" && chat.mode === "spec"} />
-                {thinking && <ReplyPending />}
-              </>
-            )}
+            <MessageList messages={messages} />
+            {thinking && <ReplyPending />}
             <Outbox task={task} chat={chat} viewer={viewer} />
           </div>
         </Remote.Provider>

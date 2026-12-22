@@ -54,12 +54,11 @@ const RECEIPT_SHA = git(REPO, "rev-parse", "HEAD");
 git(REPO, "checkout", "-q", "main");
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const at = Date.now() - 3 * 3600_000;
 const thread = (id, worktreePath, title, extra = {}) =>
   fs.writeFileSync(
     path.join(DATA, "threads", `${id}.json`),
-    JSON.stringify({ id, projectId: "p-demo", worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath) : "", title, createdAt: at, updatedAt: at, readAt: at, mode: "legacy", messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }], ...extra }),
+    JSON.stringify({ id, projectId: "p-demo", worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath) : "", title, createdAt: at, updatedAt: at, readAt: at, messages: [{ id: `m-${id}`, role: "user", text: title, createdAt: at }], ...extra }),
   );
 thread("aaaaaaaa-0000-4000-8000-000000000001", RECEIPT, "Add the receipt");
 thread("aaaaaaaa-0000-4000-8000-000000000002", TOTALS, "Fix the totals");
@@ -94,7 +93,7 @@ fs.writeFileSync(
 thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-f0e1d2c"), "Tests · f0e1d2c", {
   reviewRun: "run-totals",
   messages: [
-    { id: "m-review", role: "user", text: "[text 1] Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
+    { id: "m-review", role: "user", text: "Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
     // Long, so its Transcript scrolls (it opens at its top, not its Verdict).
     { id: "r-review", role: "assistant", text: `It fails: nothing tests the rounding.\n\n${Array.from({ length: 60 }, (_, i) => `- Read line ${i + 1} of src/totals.ts: it rounds with Math.round, untested.`).join("\n")}`, createdAt: at + 1 },
   ],
@@ -104,7 +103,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
 thread(CHATS["run-receipt"], path.join(DATA, "review-worktrees", "demo", `review-${SHA.receipt.slice(0, 7)}`), `Tests · ${SHA.receipt.slice(0, 7)}`, {
   reviewRun: "run-receipt",
   messages: [
-    { id: "m-receipt", role: "user", text: `[text 1] Review commit ${SHA.receipt.slice(0, 7)} (“Add the receipt page”) against your instructions.`, createdAt: at },
+    { id: "m-receipt", role: "user", text: `Review commit ${SHA.receipt.slice(0, 7)} (“Add the receipt page”) against your instructions.`, createdAt: at },
     { id: "r-receipt", role: "assistant", text: "It passes: its page has a test.", createdAt: at + 1 },
   ],
 });
@@ -178,12 +177,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!title && title.bottom <= r.top && Math.abs(title.left - r.left) <= 0.5 && Math.abs(title.width - r.width) <= 0.5 && !!foot && foot.top >= r.bottom;
-      // When it runs: its picker's words (the user's call, Dec 20: a dropdown, before each pull request by default).
+      // When it runs: before merging into the chosen branch, initially the project's default branch.
       const timing = document.querySelector('.bot-page .bot-instructions-foot button[aria-label="When it runs"]');
       const noteWords = timing?.querySelector(".pill-label")?.textContent.trim() ?? "";
       return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!timing?.querySelector("svg"), fills };
     });
-  const NOTE = "Runs on each pull request or major change";
+  const NOTE = "Runs before merging into main";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -271,24 +270,23 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     footLine,
   );
 
-  // ---- when it runs, a dropdown (the user's call, Dec 20): before each pull request (the default) or when sessions finish,
-  // saved on the bot as its other settings are; back to the default, nothing kept
+  // ---- the project's default branch first, plus both checked-out branches and the one without a worktree.
   const timingPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="When it runs"]');
-  const timingOf = () => reviewers().find((r) => r.name === "Tests")?.timing ?? null;
+  const timingOf = () => reviewers().find((r) => r.name === "Tests")?.mergeInto ?? null;
   await timingPill.click();
   const timingMenu = page.locator(".menu.pill-menu");
-  await timingMenu.waitFor();
+  await timingMenu.locator(".menu-item", { hasText: "receipt-page" }).waitFor();
   const offered = await timingMenu.locator(".menu-item .label").allTextContents();
   const pickedTiming = await timingMenu.locator('.menu-item[data-checked="true"], .menu-item[aria-checked="true"]').locator(".label").allTextContents();
-  await timingMenu.locator(".menu-item", { hasText: "Runs when sessions finish" }).click();
-  const timingSaved = await until(() => timingOf() === "finish", 5000);
+  await timingMenu.locator(".menu-item", { hasText: "receipt-page" }).click();
+  const timingSaved = await until(() => timingOf() === "receipt-page", 5000);
   const shownAfter = (await timingPill.locator(".pill-label").textContent())?.trim();
   await timingPill.click();
-  await page.locator(".menu.pill-menu .menu-item", { hasText: "Runs on each pull request or major change" }).click();
+  await page.locator(".menu.pill-menu .menu-item", { hasText: "main" }).click();
   const timingBack = await until(() => timingOf() === null, 5000);
   check(
-    same(offered, ["Runs on each pull request or major change", "Runs when sessions finish"]) && same(pickedTiming, ["Runs on each pull request or major change"]) && timingSaved && shownAfter === "Runs when sessions finish" && timingBack,
-    "when it runs: a dropdown, before each pull request picked to start with; when sessions finish picked, saved and shown; back to the default, nothing kept",
+    same(offered, ["main", "receipt", "receipt-page", "totals"]) && same(pickedTiming, ["main"]) && timingSaved && shownAfter === "Runs before merging into receipt-page" && timingBack,
+    "when it runs: the default branch is checked; a different branch sticks; selecting the default clears the override",
     { offered, pickedTiming, timingSaved, shownAfter, timingBack },
   );
 

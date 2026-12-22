@@ -35,6 +35,7 @@ begin
   select id into strict team from public.orgs where created_by = owner_id;
   select id into strict small_team from public.orgs where created_by = peer_id;
   select id into strict solo from public.orgs where created_by = reader_id;
+  update public.orgs set sharing = true where id in (team, small_team, solo);
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',peer_id::text,true);
   other_invite := public.invite_link(small_team);

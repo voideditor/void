@@ -10,6 +10,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tab-flash");
@@ -29,8 +30,6 @@ function check(ok, what, got) {
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, MAIN, HOME, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
@@ -73,7 +72,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: Object.fromEntries(
       Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),
@@ -187,6 +186,48 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     }, label);
     check(frames.length > 0 && frames.every((f) => f.top === top), `${label} keeps its own scroll position from the first frame`, frames);
   }
+
+  // Main → Agent 1 → Agent 2 with just one paint between clicks. No dwell, and no waiting for a
+  // tab to settle before moving on. A lit tab alone isn't enough: check its words and scroll too.
+  const rapid = await page.evaluate(async () => {
+    window.frames_ = [];
+    const frame = () => new Promise(requestAnimationFrame);
+    for (const label of ["Agent 1", "Agent 2"]) {
+      await frame();
+      const tab = [...document.querySelectorAll(".main-header .main-tab")].find((el) => el.querySelector(".label")?.textContent === label);
+      tab.click();
+    }
+    // Include the resize and scroll events caused by putting the second chat back in the page.
+    for (let i = 0; i < 4; i++) await frame();
+    return window.frames_.map((f) => JSON.parse(f.state));
+  });
+  const order = rapid.map((f) => f.tab).filter((tab, i) => tab !== rapid[i - 1]?.tab);
+  const matches = rapid.every((f) => {
+    const [title] = clicks.find(([, tab]) => tab === f.tab) ?? [];
+    return f.first === `${title}, part 0`.slice(0, 30) && f.count === 24 && f.top === positions.find(([tab]) => tab === f.tab)?.[1];
+  });
+  check(matches && order.join(",") === "Agent 1,Agent 2", "consecutive-frame tab switches keep selection, transcript and scroll together", rapid);
+
+  // A reply growing in the detached chat must not drag its reader to the new bottom when they return.
+  await pickTab("Main agent");
+  const leftAt = await messages.evaluate(async (el) => {
+    el.scrollTop = el.scrollHeight;
+    await new Promise(requestAnimationFrame);
+    window.hiddenChat = el.querySelector(".messages-inner");
+    return el.scrollTop;
+  });
+  await pickTab("Agent 1");
+  await page.evaluate(() => {
+    const extra = document.createElement("div");
+    extra.style.minHeight = "1200px";
+    window.hiddenChat.append(extra);
+  });
+  await pickTab("Main agent");
+  const back = await messages.evaluate(async (el) => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return { top: el.scrollTop, gap: el.scrollHeight - el.scrollTop - el.clientHeight };
+  });
+  check(Math.abs(back.top - leftAt) <= 1 && back.gap > 1000, "a chat left at the bottom keeps the old reading position when it grows off screen", { leftAt, back });
 
   // ---- a task's row's ⋯, on the Kanban: at the row's right edge, room kept while it's hidden, no fade over the title
   await projectRow.locator(".row-main").click();

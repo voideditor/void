@@ -1,5 +1,4 @@
 import { isToolUIPart } from "ai";
-import { toldText } from "../shared/specState";
 import type { AgentKind, AgentThread, Attachment, Message } from "../shared/types";
 import { textDataUrl } from "./attachments";
 import { describeCall, failedCall, showsToolCall } from "./ToolCall";
@@ -30,17 +29,14 @@ export function chatFile(thread: AgentThread, messages: Message[]): Attachment {
       if (calls.length > 0) reply.push(calls.join("\n"));
       calls = [];
     };
-    const say = (text: string | null) => {
-      if (!text?.trim()) return;
-      end();
-      reply.push(text.trim());
-    };
     for (const part of m.parts ?? [{ type: "text", text: m.text }]) {
       if (isToolUIPart(part) && showsToolCall(part)) {
         const line = describeCall(part, "whole")[1].replaceAll(`${thread.worktreePath}/`, "").replace(/\s+/g, " ").trim();
         calls.push(`- ${line.length > 300 ? `${line.slice(0, 300)}…` : line}${ending(part)}`);
-      } else if (part.type === "text") say(part.text);
-      else if (isToolUIPart(part)) say(toldText(part));
+      } else if (part.type === "text" && part.text.trim()) {
+        end();
+        reply.push(part.text.trim());
+      }
     }
     end();
     if (reply.length > 0) blocks.push(`## ${agent}`, ...reply);

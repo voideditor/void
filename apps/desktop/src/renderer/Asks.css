@@ -85,11 +85,6 @@
   margin: 12px;
 }
 
-.asks-body > .markdown {
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
-}
-
 /* A plugin's tool: its input, as it's to be given. */
 .asks-input {
   max-height: 240px;

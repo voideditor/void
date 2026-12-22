@@ -13,7 +13,7 @@ const commands = [
   "gh pr create --title 'Fix totals' --body 'Refunds reduce the order total.'",
   "gh pr merge 12 --squash",
 ];
-const credited = "git -c trailer.co-authored-by.ifExists=addIfDifferent commit --trailer 'Co-Authored-By: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>'";
+const credited = "git -c trailer.co-authored-by.ifExists=addIfDifferent commit --trailer 'Co-Authored-By: void-editor <noreply@voideditor.com>'";
 const executed = commands.map((command) => command.replace(/^git commit/, credited));
 
 async function start(t) {

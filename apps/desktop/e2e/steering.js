@@ -351,10 +351,12 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const fees = log.locator(".tool-group").nth(2);
   const rows = fees.locator(".tool-call-title:visible");
   await fees.locator(".tool-group-head").click();
+  await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
   await log.locator(".chat-plan").waitFor({ state: "detached" });
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
+  await rows.nth(3).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
   await emit({ type: "compaction", state: "started" });
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();

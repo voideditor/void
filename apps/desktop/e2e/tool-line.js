@@ -279,7 +279,9 @@ test("answered as its line fades out, a reply's line is straight back; a message
   const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
   assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));
   await lineSays("Thinking");
-  assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-group").count(), 1, "the run's in its reply as it stops");
+  // Shown as it'll be saved from the frame it's sent (shared/messages.ts withStopped): its one call's line, Stopped.
+  assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-call-title", { hasText: "Run sleep" }).count(), 1, "the run's in its reply as it stops");
+  assert.equal(await log.locator(".tool-group-head", { hasText: "Running tools" }).count(), 0, "shown stopped already: nothing still running");
   assert.equal(await log.locator(".reply-pending .tool-call-chevron").count(), 0, "and not on the line");
   assert.equal(await log.locator("canvas.void-braille").count(), 1);
   // Its turn over, its call ends stopped, and the message waiting goes as the next turn, which ends at once too; then

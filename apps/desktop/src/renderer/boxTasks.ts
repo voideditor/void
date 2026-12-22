@@ -5,6 +5,7 @@ import { listed } from "../shared/threadInfo";
 import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
+import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
@@ -46,12 +47,14 @@ function newTask(s: Shell, input: CreateThreadInput) {
 /**
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
  * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
- * its column stays the board's. If it can't be made, back to its board as the app has it then, what was typed (and, after
- * ⌘↩, the files sent) back in its box (a project whose folder's gone: Folder disconnected in its box's place, what was typed
- * kept for it).
+ * its column stays the board's. If it can't be made, back to its board as the app has it then, what was sent back in its
+ * box, if nothing's been put there since: what was typed, after ⌘↩ the files sent, and Just me if it was sent with it (a
+ * project whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
  */
 function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
   const from = s.view;
+  // Just me's board, if it was sent private: on again with what was sent, if that comes back.
+  const privateTo = input.visibility === "private" ? s.justMeFor : null;
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
@@ -79,11 +82,17 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
     },
     (err: unknown) => {
-      // What was typed back in its box (unless something else has been typed there since), shown as the chat goes; after
-      // ⌘↩, its board kept, the files sent too, its box showing none.
-      if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
-      const sent = input.files ?? [];
-      if (stay && sent.length) changeFiles(s, (now, box) => (now.length === 0 && draftKey(box.target) === draftKey(target) ? sent : now));
+      // What was sent back in its box, shown as the chat goes, only while it's as sending left it (nothing typed there since,
+      // nor attached): what was typed; after ⌘↩, its board kept, the files sent too; and Just me, if it went private. Never
+      // into a new draft: the next one sent (shared, Just me off once this one went) would take this one's files with it.
+      const key = draftKey(target);
+      const boxNow = boxOf(s.state, s.viewNow.current);
+      if (!draftOf(key) && !(boxNow && draftKey(boxNow.target) === key && boxNow.files.length > 0)) {
+        setDraft(key, input.text);
+        const sent = input.files ?? [];
+        if (stay && sent.length) changeFiles(s, (now, box) => (now.length === 0 && draftKey(box.target) === key ? sent : now));
+        if (privateTo) setIncognito(privateTo, true);
+      }
       // The state read again first, and set with the board in one frame (its page reads it as it's drawn: useDrawnWithChanges),
       // so its board's drawn whole as the chat goes, as it now is: what failed may have changed it (a folder found gone asks
       // for its folder in its box's place), never its box a frame before that.

@@ -931,16 +931,22 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await row("Sweep stale branches").waitFor({ timeout: 5000 });
   const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
   check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session", repeats);
-  // One that fails (its worktree can't be made: the worktrees' folder chosen is gone): the board still shown, what was typed
-  // and the file sent back in its box, its row gone.
+  // One that fails (its worktree can't be made: the worktrees' folder chosen is gone), sent with Just me: the board still
+  // shown, what was typed, the file sent and Just me back in its box together (none of it left to go with the next, shared),
+  // its row gone.
   const missing = path.join(WORK, "missing");
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: missing }));
   await page.fill(box, "Retry this session");
   const retryFile = await attach("retry.txt");
+  const privatePill = page.locator(".kanban .composer-actions > .just-me");
+  await page.locator(".board-more").click();
+  await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
+  await privatePill.waitFor({ timeout: 3000 });
   await page.press(box, inPlace);
   await page.locator(".error-popup", { hasText: missing }).waitFor({ timeout: 10000 });
-  const restored = await until(async () => (await page.inputValue(box)) === "Retry this session" && (await retryFile.count()) === 1 && (await row("Retry this session").count()) === 0, 5000);
-  check(!!restored, "⌘↩ that fails: the board still shown, what was typed and its file back in its box, its row gone", { typed: await page.inputValue(box), file: await retryFile.count(), row: await row("Retry this session").count() });
+  const back = async () => ({ typed: await page.inputValue(box), file: await retryFile.count(), justMe: await privatePill.count(), row: await row("Retry this session").count() });
+  const restored = await until(async () => same(await back(), { typed: "Retry this session", file: 1, justMe: 1, row: 0 }), 5000);
+  check(!!restored, "⌘↩ with Just me that fails: the board still shown, what was typed, its file and Just me back in its box, its row gone", await back());
   fs.rmSync(path.join(DATA, "worktrees.json"));
 
   const unexpected = logs.filter((line) => !line.includes(`${missing} isn’t there any more.`));

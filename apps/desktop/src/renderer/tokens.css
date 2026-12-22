@@ -6,6 +6,8 @@
 :root {
   color-scheme: light dark;
   --name-fade: 250ms;
+  /* A line's words crossfading (WordsIn), and the chat's activity line fading out: slower than a name's ("too fast" at 200). */
+  --line-fade: 400ms;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
      page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a

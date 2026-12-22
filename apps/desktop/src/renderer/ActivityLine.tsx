@@ -1,10 +1,11 @@
 import type { UIMessage } from "ai";
 import clsx from "clsx";
 import { Collapsible } from "radix-ui";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type TransitionEvent } from "react";
 import { compactionShown } from "../shared/compacting";
 import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
 import { chevron } from "./AppLines";
+import { useShown } from "./kept";
 import { groupLine, useRows, type GroupItem } from "./ToolCall";
 import { ToolImages } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -14,19 +15,46 @@ import { useHeld, WordsIn } from "./ui/WordsIn";
 const LINE_HOLD = 1000;
 /** How long its words take to crossfade to the next, and its width to glide (slower than a name's: "too fast" at 200). */
 const LINE_FADE = 400;
+/** Gone, how long its row takes to close once it's faded out (tokens.css: --line-fade, then --name-fade). */
+const CLOSE = 250;
+
+/** What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. */
+export type Activity = { id: string | undefined; calls: GroupItem[]; words: string };
+
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
  * A chat's messages (`children`), then those waiting to be taken in (`end`), then, while its reply works, its activity line
- * (`line`): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd).
+ * (`activity`): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd). Once the reply's over or
+ * waits on the user, the line it had fades out where it was (out of sight, or with reduced motion, it's just gone); should
+ * the reply go on meanwhile, it's back at once.
  */
-export function EndsWithActivity({ children, end, line }: { children: ReactNode; end: ReactNode; line: ReactNode }) {
+export function EndsWithActivity({ children, end, activity }: { children: ReactNode; end: ReactNode; activity: Activity | null }) {
   const [runs] = useState(() => new Set<string>());
+  const shown = useShown();
+  // What it last said, and whether it's on: from the render before, as derived state (the words a string, so they settle).
+  const [words, setWords] = useState(activity?.words ?? "");
+  if (activity && activity.words !== words) setWords(activity.words);
+  const [working, setWorking] = useState(activity !== null);
+  const [left, setLeft] = useState<Activity | null>(null);
+  if (working !== (activity !== null)) {
+    setWorking(activity !== null);
+    // Its run, if it had one, is in its reply now: it leaves with its words alone.
+    setLeft(!activity && words && shown && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
+  }
+  // Should its transition's end never come (the chat hidden as it fades), it goes anyway: once it's faded and closed.
+  useEffect(() => {
+    if (!left) return;
+    const timer = setTimeout(() => setLeft(null), LINE_FADE + CLOSE + 200);
+    return () => clearTimeout(timer);
+  }, [left]);
+  const line = activity ?? left;
   return (
     <ActivityAtEnd.Provider value>
       <OpenRuns.Provider value={runs}>
         {children}
         {end}
-        {line}
+        {line && <ActivityLine {...line} leaving={!activity} onLeft={() => setLeft(null)} />}
       </OpenRuns.Provider>
     </ActivityAtEnd.Provider>
   );
@@ -36,16 +64,28 @@ export function EndsWithActivity({ children, end, line }: { children: ReactNode;
  * The going reply's one line, at the chat's end (docs/design.md, Waiting for a reply): the cube, and what it's doing now
  * (Thinking, Running tools, Compacting), its words crossfading in place as they change, at most once a second. The run of
  * calls it's on (`calls`) opens under it; once something follows them, they're in their reply, and the line goes on.
+ * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
-export function ActivityLine({ id, calls, words }: { id: string | undefined; calls: GroupItem[]; words: string }) {
+export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
   const [open, setOpen] = useRunOpen(id, false);
   const { rows, gallery, lines } = useRows(calls);
   const held = useHeld({ words }, LINE_HOLD);
   const was = held.before && held.before.words !== held.now.words ? held.before.words : null;
   const opens = calls.length > 0;
+  // Faded out, then its row closed (.reply-left): gone.
+  const left = (e: TransitionEvent<HTMLDivElement>) => {
+    if (leaving && e.target === e.currentTarget && e.propertyName === "height") onLeft?.();
+  };
   // One head throughout, its fold off while there's nothing to open: the cube on it never starts over, nor do its words.
   return (
-    <Collapsible.Root className={clsx("reply-pending tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open && opens} onOpenChange={setOpen} disabled={!opens} role="status" aria-label={held.now.words}>
+    <Collapsible.Root
+      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", (gallery.length > 0 || lines) && "with-aside")}
+      open={open && opens}
+      onOpenChange={setOpen}
+      disabled={!opens}
+      onTransitionEnd={left}
+      {...(leaving ? { "aria-hidden": true } : { role: "status", "aria-label": held.now.words })}
+    >
       <Collapsible.Trigger className="tool-group-head">
         <VoidBraille small />
         <WordsIn key={held.at} words={held.now.words} before={was} at={held.at} fade={LINE_FADE} className="tool-group-title" onFaded={held.faded} />

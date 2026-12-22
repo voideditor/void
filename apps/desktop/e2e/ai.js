@@ -704,6 +704,8 @@ const litIn = (page, selector) =>
   // While a message is edited, what sending it would take away is dimmed: everything after it; Cancel, none.
   const footerRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
   await footerRow.hover();
+  // The last reply's activity line gone (.reply-left: fading out a moment after it ends).
+  await page.locator(".messages:not([hidden]) .reply-left").waitFor({ state: "detached" });
   await footerRow.locator('button[aria-label="Edit"]').click();
   await shot(app, "5-editing.png");
   const dimmed = await page.evaluate(() => {

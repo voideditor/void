@@ -55,12 +55,16 @@ function problems(frames) {
   return [...new Set(found)].slice(0, 6);
 }
 
-/** Each change of the line's words, and how long after the one before it came. */
+/**
+ * Each change of the line's words, and how long after the one before it came: from the frame before those were first seen
+ * (they were put on the page after it; a page busy a moment shows them frames later) to the first frame with these.
+ */
 function changes(frames) {
   const out = [];
-  for (const f of frames) {
+  for (const [i, f] of frames.entries()) {
     if (f.words === null || out.at(-1)?.words === f.words) continue;
-    out.push({ words: f.words, after: out.length ? f.t - out.at(-1).t : null, t: f.t, faded: false });
+    const since = frames[i - 1]?.t ?? f.t;
+    out.push({ words: f.words, after: out.length ? f.t - out.at(-1).since : null, t: f.t, since, faded: false });
   }
   for (const change of out) change.faded = frames.some((f) => f.words === change.words && f.was !== null && f.t >= change.t && f.t < change.t + 400);
   return out;
@@ -102,10 +106,26 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
     await input.press("Enter");
     await control.evaluate((c) => c.started.promise);
   };
+  // The reply over: the line's gone as one at once (.reply-pending), and what it was fades out where it was as its row closes
+  // (.reply-left), then goes. Each frame of that, its opacity and height.
   const end = async () => {
+    const fading = await page.evaluateHandle(() => {
+      const seen = [];
+      let on = true;
+      const tick = () => {
+        if (!on) return;
+        requestAnimationFrame(tick);
+        const left = document.querySelector(".messages:not([hidden]) .messages-inner > .reply-left");
+        if (left) seen.push({ opacity: Number(getComputedStyle(left).opacity), height: left.getBoundingClientRect().height });
+      };
+      tick();
+      return { seen, stop: () => { on = false; return seen; } };
+    });
     await control.evaluate((c) => c.end.resolve());
     await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
     await line.waitFor({ state: "detached" });
+    await log.locator(".reply-left").waitFor({ state: "detached" });
+    return fading.evaluate((f) => f.stop());
   };
   const todos = (doing) => ["Read the code", "Fix it", "Check it"].map((content, i) => ({ content, status: i < doing ? "completed" : i === doing ? "in_progress" : "pending" }));
   const plan = (id, doing) => emit({ type: "tool-start", id, server: null, name: "todo_write", input: { todos: todos(doing) } }).then(() => done(id));
@@ -161,8 +181,14 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
     await lineSays("Thinking");
     await page.waitForTimeout(300);
     const frames = await watching.evaluate((w) => w.stop());
-    await end();
+    const fade = await end();
     assert.equal(await log.locator("canvas.void-braille").count(), 0, "the cube goes with the reply");
+    if (motion === "reduce") assert.deepEqual(fade, [], "with reduced motion, the line's gone at once");
+    else {
+      assert.ok(fade.some((f) => f.opacity > 0.05 && f.opacity < 0.95), `it fades out, partway in some frame: ${JSON.stringify(fade)}`);
+      assert.ok(fade.every((f, i) => i === 0 || (f.opacity <= fade[i - 1].opacity + 0.01 && f.height <= fade[i - 1].height + 0.5)), `fading, never back: ${JSON.stringify(fade)}`);
+      assert.ok(fade.some((f) => f.height > 0.5 && f.height < 21), `its row closes as it does: ${JSON.stringify(fade)}`);
+    }
 
     const wrong = problems(frames);
     assert.deepEqual(wrong, [], wrong.join("\n"));

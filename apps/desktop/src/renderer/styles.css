@@ -1462,10 +1462,11 @@ svg.interrupted-icon {
 }
 
 .messages-inner {
+  --messages-gap: 12px;
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--messages-gap);
   max-width: 720px;
   margin: 0 auto;
 }
@@ -1996,13 +1997,31 @@ svg.interrupted-icon {
  * The going reply's activity line (ActivityLine): a row of its own at the chat's end, after any messages waiting to be
  * taken in, never beside or over what's above it. Its run of calls, opened, under it as a reply's run's are.
  */
-.reply-pending {
+.reply-pending,
+.reply-left {
   min-width: 0;
+  interpolate-size: allow-keywords;
 }
 
 /* Nothing to open yet (Thinking, Compacting): its fold's off, never pointed at as one. */
 .reply-pending > .tool-group-head:disabled {
   cursor: default;
+}
+
+/*
+ * Its reply over, or waiting on the user, it fades out where it was (the user's call, Dec 22: "when it disappears can we make
+ * it fade out instead of abruptly vanishing"), then its row closes, what's under it gliding up; then it's gone (ActivityLine).
+ */
+.reply-left {
+  height: 0;
+  margin-top: calc(-1 * var(--messages-gap));
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--line-fade) ease-in-out,
+    height var(--name-fade) ease-in-out var(--line-fade),
+    margin-top var(--name-fade) ease-in-out var(--line-fade);
 }
 
 .thread-composer {

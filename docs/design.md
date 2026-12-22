@@ -1149,7 +1149,10 @@ after the plan and any messages waiting to be taken in, never beside or over any
 while the reply ends with a run of calls, which opens under it (Tool activity); Compacting while a summary's awaited. Its
 words change in place at most once a second, the new crossfading over the old in 400ms while the line's width glides
 (`WordsIn`), its caret coming with a run to open; with reduced motion, at once. It stays through streaming text,
-the pauses between calls and after prose, and hides only while the agent waits on the user, and when the reply ends. It's
+the pauses between calls and after prose, and goes only while the agent waits on the user, and when the reply ends: it fades
+out where it was over 400ms (`--line-fade`), then its row closes over 250ms, what's under it gliding up (the user's call,
+Dec 22: “when it disappears can we make it fade out instead of abruptly vanishing”); out of sight or with reduced motion,
+at once; should the reply go on meanwhile, it's back at once. It's
 the only cube in the chat: a call still running in a reply, or a message being sent, keeps its own icon. Small cubes all turn
 by the page's clock, so one drawn again carries on its turn. Background work alone never shows it.
 

@@ -376,6 +376,8 @@ const server = http.createServer((req, res) => {
   check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
   const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan > .todo");
   await currentPlan.locator(".in_progress .lucide-circle-pause").waitFor();
+  // The reply's activity line fades out under it (.reply-left), gone a moment on.
+  await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
   check(!(await currentPlan.locator(".spin").count()) && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "an unfinished plan is paused at the bottom once idle");
   const inline = page.locator(".messages:visible .reply .todo");
   const planAtEnd = async (title) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
@@ -489,6 +491,7 @@ const server = http.createServer((req, res) => {
         await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
         await askingStep.waitFor({ timeout: 5000 });
         await (grouped ? group : head).locator(".tool-waiting").waitFor({ timeout: 5000 });
+        await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
         check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
           "the question comes immediately below the open plan at the end of the scrolling chat");
         check((await askingStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
@@ -518,6 +521,7 @@ const server = http.createServer((req, res) => {
       const deny = card.getByRole("button", { name: "Deny" });
       await deny.waitFor({ timeout: 15000 });
       await askingStep.waitFor({ timeout: 5000 });
+      await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
       check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1, "the approval scrolls with the chat just after the plan");
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
       await line.locator(".tool-waiting").waitFor({ timeout: 5000 });
@@ -538,6 +542,9 @@ const server = http.createServer((req, res) => {
           // The run's on the reply's activity line, right below the plan, with the chat's one cube.
           const active = transcript.locator(":scope > .reply-pending");
           await active.locator(".tool-group-head canvas.void-braille").waitFor({ timeout: 10000 });
+          // Its words change at most once a second; the line before (waiting on the approval) fades out a moment.
+          await active.locator(".tool-group-title", { hasText: /^Running tools$/ }).waitFor({ timeout: 5000 });
+          await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
           const belowPlan = await active.evaluate((line) => !!line.previousElementSibling?.matches(".reply") && !!line.previousElementSibling.lastElementChild?.matches(".chat-plan"));
           check(belowPlan && await active.innerText() === "Running tools" && (await transcript.locator("canvas.void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, Running tools");
           await active.locator(".tool-group-head").click();

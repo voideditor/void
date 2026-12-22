@@ -28,7 +28,7 @@ import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, withActivity, withSent } from "./Steers";
-import { ActivityLine, activityWords, EndsWithActivity, runOf } from "./ActivityLine";
+import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
 import { inputOf, isRecord, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -358,21 +358,21 @@ export function MessageList({ messages, incoming, edits, saved, working, end, ch
   const beforeReply = saved && workingPlan && shown.at(-1)?.role !== "assistant" && <ChatPlan part={workingPlan} state="working" />;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{beforeReply}{children}</Fragment>) : rows;
   if (working === undefined) return listed;
-  return <EndsWithActivity end={end} line={working && activityLine(shown.at(-1), planId, going)}>{listed}</EndsWithActivity>;
+  return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going) : null}>{listed}</EndsWithActivity>;
 }
 
 /**
  * The working reply's activity line: the run of calls it ends with, as MessageItem lays it out (collect), till something
  * follows it (prose, a message sent, an answer, a visual) or its reply ends, then in its reply; and what it's doing.
  */
-function activityLine(last: UIMessage | undefined, planId: string | null, going: boolean) {
+function activityOf(last: UIMessage | undefined, planId: string | null, going: boolean): Activity {
   const reply = last?.role === "assistant" ? last : null;
   const props = reply && { message: reply, planId: planOf(reply) ? planId : null, going, live: true };
   let calls: GroupItem[] = [];
   if (props) for (const [i, part] of props.message.parts.entries()) if (collect(calls, part, i, props)) calls = [];
   const run = props ? runOf(calls, props.planId) : [];
   // Its run's ID is its first call's, a plan's too, as its reply keys it: opened here, it's open there.
-  return <ActivityLine id={run.length ? calls[0]?.toolCallId : undefined} calls={run} words={activityWords(reply, run)} />;
+  return { id: run.length ? calls[0]?.toolCallId : undefined, calls: run, words: activityWords(reply, run) };
 }
 
 /** Split the live reply exactly as it will be saved, even when a steering chunk beats its saved message here. */

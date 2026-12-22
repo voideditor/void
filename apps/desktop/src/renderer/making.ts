@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
-import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { chatFamily, chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
@@ -11,9 +11,10 @@ import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type Cre
  * till it's saved (Store's `makes`). And the worktrees being deleted (a task, its branches; an agent's branch): gone at once,
  * their chats too, while their folders are deleted.
  */
+type Deletion = { paths: string[] } | { chat: string };
 export interface InFlight {
   making: readonly Thread[];
-  deleting: readonly string[];
+  deleting: readonly Deletion[];
 }
 let current: InFlight = { making: [], deleting: [] };
 /** Whether each chat being made, or that couldn't be, was made, once that's settled. */
@@ -37,10 +38,11 @@ export function startMaking(chat: Thread): (made: boolean) => void {
   };
 }
 
-/** The worktrees `paths` (and their chats) left out at once; the function returned, called once they're deleted, or not. */
-export function startDeleting(paths: string[]): () => void {
-  publish({ deleting: [...current.deleting, ...paths] });
-  return () => publish({ deleting: current.deleting.filter((p) => !paths.includes(p)) });
+/** Hide a chat by its stable ID, never by the task's folder it borrows while its own is made.
+ * Keep each operation's mask until it settles, even if a second one overlaps it. */
+export function startDeleting(target: Deletion): () => void {
+  publish({ deleting: [...current.deleting, target] });
+  return () => publish({ deleting: current.deleting.filter((d) => d !== target) });
 }
 
 /** Whether chat `id` was made, once that's settled: at once for one that wasn't being made. */
@@ -85,11 +87,20 @@ export function withMaking(state: AppState, { making, deleting }: InFlight): App
   const missing = making.filter((chat) => !state.threads.some((t) => t.id === chat.id));
   const unsent = making.filter((chat) => !state.messages?.[chat.id]);
   if (missing.length === 0 && unsent.length === 0 && deleting.length === 0) return state;
-  const gone = (path: string | null) => path !== null && deleting.includes(path);
-  const projects = deleting.length > 0 ? state.projects.map((p) => ({ ...p, worktrees: p.worktrees.filter((w) => !gone(w.path)) })) : state.projects;
+  const threads = [...state.threads, ...missing.map((chat) => madeOf(chat).info)];
   const messages = unsent.length > 0 ? { ...state.messages, ...Object.fromEntries(unsent.map((chat) => [chat.id, madeOf(chat).messages])) } : state.messages;
   const accountId = accountOf(state, making);
-  return { ...state, projects, threads: [...state.threads, ...missing.map((chat) => madeOf(chat).info)].filter((t) => !gone(t.worktreePath)), ...(messages && { messages }), ...(accountId && { accountId }) };
+  const next = { ...state, threads, ...(messages && { messages }), ...(accountId && { accountId }) };
+  return deleting.length ? withoutDeleting(next, deleting) : next;
+}
+
+function withoutDeleting(state: AppState, deleting: readonly Deletion[]): AppState {
+  const paths = new Set(deleting.flatMap((d) => "paths" in d ? d.paths : []));
+  const chats = new Set(deleting.flatMap((d) => "chat" in d ? chatFamily(state.threads, d.chat) : []));
+  const projects = paths.size ? state.projects.map((p) => ({ ...p, worktrees: p.worktrees.filter((w) => !paths.has(w.path)), archived: p.archived.filter((w) => !paths.has(w.path)) })) : state.projects;
+  const threads = state.threads.filter((t) => !chats.has(t.id) && !(t.worktreePath && paths.has(t.worktreePath)));
+  const closedBackgroundAgents = state.closedBackgroundAgents.filter((t) => !chats.has(t.id));
+  return { ...state, projects, threads, closedBackgroundAgents };
 }
 
 /**

@@ -81,8 +81,10 @@ function recorder() {
       const transition = a instanceof CSSTransition;
       const props = transition ? [a.transitionProperty] : a.effect.getKeyframes().flatMap((k) => Object.keys(k)).map(css);
       const kinds = on.get(target) ?? new Set();
+      // Wait for the actual endpoint of keyframed highlights as well as transitions. An infinite
+      // spinner has no endpoint; a finite highlight otherwise leaves a wildcard for the next click.
+      if (transition || Number.isFinite(a.effect.getComputedTiming().endTime)) kinds.add("transition");
       if (transition) {
-        kinds.add("transition");
         // An outgoing control can still be visible as its replacement lights up. A delay before it starts still counts.
         if (a.transitionProperty === "opacity" && a.currentTime >= a.effect.getTiming().delay && a.effect.getKeyframes().at(-1)?.opacity === "0") kinds.add("exit");
         // One fading in, up from nothing: there from its first frame, however faint (that frame draws it at 0).
@@ -481,8 +483,10 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
     // things shown on hover (a row's buttons, its background). Not the app's to draw sooner.
     const next = frames[i + 1];
     const was = i > 0 ? frames[i - 1].hover : firstHover;
-    const few = minus(atoms, after).length + minus(after, atoms).length <= 6;
-    if (hoverLag && next && (next.hover !== hover || hover !== was) && same(next.atoms, after) && few) {
+    const absent = minus(after, atoms);
+    const few = minus(atoms, after).length + absent.length <= 6 && absent.every((a) => !before.has(a));
+    // The log holds changes, not every frame. A change two frames later isn't a one-frame hover lag.
+    if (hoverLag && next?.f === f + 1 && (next.hover !== hover || hover !== was) && same(next.atoms, after) && few) {
       states.push("hover");
       continue;
     }
@@ -493,7 +497,9 @@ function analyze({ first, firstHover, log }, { stops = 0, minStop = 50, hoverLag
     for (const [a, n] of before) if (after.has(a)) both.set(a, Math.min(n, after.get(a)));
     let extra = minus(atoms, union);
     let missing = minus(both, atoms);
-    if (layout) {
+    // A layout animation may move what changes position. It can't excuse losing or moving something
+    // that's identical at both ends (e.g. a chat jumping while a panel elsewhere is opening).
+    if (layout && !missing.length) {
       // Something growing: what's drawn may be anywhere between, but nothing else, and nothing gone.
       const unionLooks = new Map(beforeLooks);
       for (const [a, n] of afterLooks) unionLooks.set(a, Math.max(n, unionLooks.get(a) ?? 0));
@@ -653,6 +659,7 @@ async function selfTest(page) {
     ["words gone a frame before the new ones", "next(() => { a.textContent = ''; }); next(() => { a.textContent = 'new'; });", ["blank"]],
     ["after, then before again, then after", "next(() => { a.textContent = 'B'; }); next(() => { a.textContent = 'first'; }); next(() => { a.textContent = 'B'; });", ["flicker"]],
     ["a box growing, animated", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; });", []],
+    ["a one-frame jump elsewhere during an animation", "c.style.transition = 'height 0.5s linear'; next(() => { c.style.height = '80px'; }); next(() => { a.style.paddingLeft = '12px'; requestAnimationFrame(() => { a.style.paddingLeft = ''; }); });", ["jitter"]],
     ["one tab lights up as the previous tab's button fades out", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; c.style.opacity = '0'; });", []],
     ["a button starts fading a frame late", "c.style.transition = 'opacity 120ms linear'; next(() => { a.textContent = 'new'; }); next(() => { c.style.opacity = '0'; });", ["late"]],
     ["a button fading in from nothing as words show at once", `next(() => { a.textContent = 'new'; ${FADE_IN} box.append(x); getComputedStyle(x).opacity; x.style.opacity = '1'; });`, []],
@@ -663,6 +670,7 @@ async function selfTest(page) {
     ["a sliding mask settles before the next hover", "c.style.transition = 'mask-position 180ms linear'; next(() => { c.style.maskPosition = 'right'; });", [], { quiet: 2, unchanged: true }],
     ["a row growing and fading in at once", "next(() => { const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'grown'; x.style.cssText = 'height:16px;overflow:hidden'; box.insertBefore(x, c); x.animate([{ height: '0px', opacity: 0 }, { height: '16px', opacity: 1 }], { duration: 200 }); });", []],
     ["new words fading in while a box grows", "c.style.transition = 'height 0.2s linear'; next(() => { c.style.height = '80px'; const x = document.createElement('div'); x.id = 'ft-x'; x.textContent = 'never'; box.append(x); x.animate([{ opacity: 0.5 }, { opacity: 1 }], { duration: 400 }); }); next(() => {}); next(() => box.querySelector('#ft-x').remove());", ["flash"]],
+    ["a highlight finishes before the next click", "c.animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }], 240);", [], { quiet: 2, unchanged: true }],
     ["a spinner turning", "c.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(360deg)' }], { duration: 300, iterations: Infinity });", []],
     // What's typed shown at once, its answer a while after, whole, the page busy till then (waited on): a stop on the way.
     ["an answer a while after, the page busy till then", `${ASKED} next(() => { b.textContent = 'answer'; box.removeAttribute('aria-busy'); });`, [], { busy: BUSY }],
@@ -676,6 +684,23 @@ async function selfTest(page) {
     results.push({ what, expected, kinds, ok: (!unchanged || !result.changed) && JSON.stringify(kinds) === JSON.stringify(expected) && (result.settled || what === "a spinner turning"), result });
   }
   await page.evaluate(() => document.querySelector("#frames-test")?.remove());
+  // Control the exact frame numbers here: the recorder keeps changes, not the identical frames between.
+  const title = "T|10,10,20,12|Title||black";
+  const button = "B|50,10,20,12|||gray";
+  for (const [what, f, gone, expected] of [
+    ["a button lights on hover one frame after a click", 2, false, []],
+    ["hover doesn't excuse a late button several frames later", 4, false, ["late"]],
+    ["hover doesn't excuse a missing title for one frame", 2, true, ["gap"]],
+  ]) {
+    const first = [title, button];
+    const log = [
+      { f: 1, t: 16, hover: 1, del: gone ? first : [button], add: ["T|40,30,15,12|New||black"] },
+      { f, t: 16 * f, hover: 2, del: [], add: gone ? [title] : ["B|50,10,20,12|||blue"] },
+    ];
+    const result = { ...analyze({ first, firstHover: 1, log }, { hoverLag: true }), settled: true };
+    const kinds = result.problems.map((p) => p.kind);
+    results.push({ what, expected, kinds, ok: JSON.stringify(kinds) === JSON.stringify(expected), result });
+  }
   return results;
 }
 

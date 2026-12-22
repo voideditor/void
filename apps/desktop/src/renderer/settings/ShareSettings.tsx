@@ -159,12 +159,10 @@ const inviteLockQuery = (teamId: string) => queryOptions({ queryKey: ["invite-lo
 /** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
 export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
+  // Keep both choices ready even without a cloud profile. A prefetch alone discards them before Settings opens.
   const account = cloud.me?.id;
-  // Team's two message choices, signed in to the cloud or not (Settings shows them either way): there as it opens.
-  useEffect(() => {
-    void client.prefetchQuery(teammateSettingsQuery(account, "outgoing"));
-    void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
-  }, [account, client]);
+  useQuery({ ...teammateSettingsQuery(account, "outgoing"), notifyOnChangeProps: [] });
+  useQuery({ ...teammateSettingsQuery(account, "incoming"), notifyOnChangeProps: [] });
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   // Invite links only for teams shared with: one that isn't asks first (TeamSettings), and has none made till then.
   const shared = cloud.shared?.join(" ") ?? "";

@@ -4,7 +4,8 @@
 // frame it shows (lib/frames.js); left on Conversation, it's on Conversation again. Changes scrolled and a file folded, the
 // same. Files: a folder open, a file scrolled, another opened, then the first's tab again; an edit undone after another
 // file's tab and back (its editor kept). The Background tab: Past unfolded, a run's page opened and Back, another tab and
-// back. A bot's page: Runs with a run's Transcript open, Instructions and back, the board and back (its row again): on
+// back. Both halves of a split column, with a slow CI read finishing behind another tab. A bot's page:
+// Runs with a run's Transcript open, Instructions and back, the board and back (its row again): on
 // Runs, the Transcript open.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world (a stand-in gh).
 // Usage: node e2e/kept-tabs.js
@@ -26,7 +27,7 @@ const world = seed("kept-tabs");
 const changed = (name) => `diff --git a/${name} b/${name}\n--- a/${name}\n+++ b/${name}\n@@ -1,40 +1,40 @@\n${Array.from({ length: 40 }, (_, i) => `-export const was${i} = ${i};\n+export const now${i} = ${i};`).join("\n")}\n`;
 fs.writeFileSync(path.join(world.WORK, "pr.diff"), ["src/cart.ts", "src/checkout.ts", "src/tax.ts"].map(changed).join(""));
 
-async function run(page) {
+async function run(page, app) {
   const shop = page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') });
   const showBoard = async () => {
     await shop.click();
@@ -176,6 +177,57 @@ async function run(page) {
   await sideTab("Changes").click();
   await back("Background again, after another tab", sideTab("Background"), runningPlace, runningWas);
 
+  // ---- split the column by dragging a tab to its bottom. Both halves must keep their selected tab
+  // and its actual contents, including when the other half switches or the whole column comes back.
+  const below = async (label) => {
+    const tab = await sideTab(label).boundingBox();
+    const panel = await page.locator(".side").boundingBox();
+    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(panel.x + panel.width / 2, panel.y + panel.height * 0.8, { steps: 10 });
+    await page.locator('.side-drop[data-over="true"]').waitFor();
+    await page.mouse.up();
+    await page.locator('.side-tabs[data-place="low"] .side-tab.selected', { hasText: label }).waitFor();
+  };
+  await below("Background");
+  await below("PR 12");
+  const halves = () => page.evaluate(() => {
+    const views = { files: ".file-editor", changes: ".review .changes", running: ".running-page", pr: ".pr-conversation", ci: ".ci-name" };
+    return [...document.querySelectorAll(".side-half")].map((half) => {
+      const kind = half.querySelector(".side-tab.selected")?.dataset.sideTab;
+      return kind && half.querySelector(views[kind])?.checkVisibility() ? kind : null;
+    });
+  });
+  await back("switch above the PR", sideTab("Changes"), halves, ["changes", "pr"]);
+  await back("switch below Changes", sideTab("Background"), halves, ["changes", "running"]);
+  await back("return to Files above Background", sideTab("Files"), halves, ["files", "running"]);
+  await toggle.click();
+  await page.locator(".side").waitFor({ state: "detached" });
+  await back("both halves after hiding the column", toggle, halves, ["files", "running"]);
+
+  // Background → CI → PR. Hold CI until PR is visible, then record through the late answer,
+  // not just until PR first looks right. The answer should only update CI's offscreen box.
+  await app.evaluate(({ BrowserWindow }) => {
+    const read = Promise.withResolvers();
+    globalThis.finishCI = () => read.resolve([{ name: "Delayed pipeline", provider: "GitHub", path: ".github/workflows/test.yml" }]);
+    BrowserWindow.getAllWindows()[0].webContents.ipc.handle("ciConfigs", () => read.promise);
+  });
+  await page.locator('.side-tabs[data-place="low"] button[aria-label="New tab"]').click();
+  await page.locator('.side-body[data-place="low"] .side-new-option', { hasText: "CI" }).click();
+  await page.locator('.side-tabs[data-place="low"] .side-tab.selected[data-side-tab="ci"]').waitFor();
+  const box = await page.locator('.side-body[data-place="low"] .kept-view').elementHandle();
+  const pr = sideTab("PR 12");
+  await pr.hover();
+  const switchAway = await watch(page, async () => {
+    await pr.click();
+    await page.locator('.side-body[data-place="low"] .pr-conversation').waitFor();
+    await app.evaluate(() => globalThis.finishCI());
+    await page.waitForFunction((box) => !box.isConnected && box.querySelector(".ci-name")?.textContent === "Delayed pipeline", box);
+  }, { hoverLag: true });
+  const shown = await halves();
+  check(switchAway.ok && switchAway.changed && switchAway.settled && same(shown, ["files", "pr"]), "a late CI answer never takes over either half", { shown, frames: describe(switchAway) });
+  await back("CI when chosen again", sideTab("CI"), halves, ["files", "ci"]);
+
   // ---- a bot's page: Runs, a run's Transcript open; Instructions and back; the board and back
   await showBoard();
   await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
@@ -203,7 +255,7 @@ async function run(page) {
   // Wide enough for the column's tabs to fit in its bar: none scrolled into sight as it's clicked (a test's, not a person's).
   const { app, page, errors } = await launch(world, { width: 1680 });
   try {
-    await run(page);
+    await run(page, app);
   } finally {
     check(errors.length === 0, "no errors in the console", errors);
     await app.close();

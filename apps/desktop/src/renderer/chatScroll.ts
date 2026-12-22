@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef } from "react";
-import { useStickToBottom } from "use-stick-to-bottom";
+import { useStickToBottom, type StickToBottomInstance } from "use-stick-to-bottom";
 import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
@@ -16,10 +16,20 @@ export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | 
  * The chat's scrolling box's way to stop keeping it at its bottom (the library's), for a message gone to in it (scroll.ts
  * stopFollowing); again once it's `hidden` no more, as a view's box is only there once it's first shown.
  */
-function useStops(scrollRef: { current: HTMLElement | null }, stop: () => void, hidden: boolean) {
+function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBottomInstance, hidden: boolean) {
   useEffect(() => {
-    if (scrollRef.current) stopsWith(scrollRef.current, stop);
-  }, [scrollRef, stop, hidden]);
+    const scroll = scrollRef.current;
+    if (!scroll || hidden) return;
+    stopsWith(scroll, stopScroll);
+    // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up.
+    const toggle = (event: MouseEvent) => {
+      if (!(event.target instanceof Element) || !event.target.closest("[aria-expanded]:not([aria-haspopup])")) return;
+      if (state.targetScrollTop - scroll.scrollTop > 1) stopScroll();
+      else if (!state.isAtBottom) void scrollToBottom("instant");
+    };
+    scroll.addEventListener("click", toggle, true);
+    return () => scroll.removeEventListener("click", toggle, true);
+  }, [scrollRef, hidden, state, stopScroll, scrollToBottom]);
 }
 
 /**
@@ -35,22 +45,11 @@ export function useChatScroll(ready: boolean, fromTop = false) {
   const hidden = !useShown();
   const savedTop = useContext(InitialChatTop);
   const initial = useRef(savedTop);
-  const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = useStickToBottom({ initial: "instant", resize: "instant" });
-  useStops(scrollRef, stopScroll, hidden);
+  const stick = useStickToBottom({ initial: "instant", resize: "instant" });
+  const { scrollRef, contentRef: stickTo, state, stopScroll, scrollToBottom } = stick;
+  useStops(stick, hidden);
   const opened = useRef(false);
   const follow = useRef<ResizeObserver | null>(null);
-  useEffect(() => {
-    const scroll = scrollRef.current;
-    if (!scroll || hidden) return;
-    // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up.
-    const toggle = (event: MouseEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest("[aria-expanded]:not([aria-haspopup])")) return;
-      if (state.targetScrollTop - scroll.scrollTop > 1) stopScroll();
-      else if (!state.isAtBottom) void scrollToBottom("instant");
-    };
-    scroll.addEventListener("click", toggle, true);
-    return () => scroll.removeEventListener("click", toggle, true);
-  }, [scrollRef, hidden, state, stopScroll, scrollToBottom]);
   const content = useRef<HTMLElement | null>(null);
   const hiddenNow = useRef(hidden);
   // Scrolled up from its bottom by the user in a way the library hears of only a moment later (its scrollbar dragged, a key;
@@ -75,7 +74,7 @@ export function useChatScroll(ready: boolean, fromTop = false) {
       const scroll = scrollRef.current;
       if (!scroll || selecting(scroll)) return;
       // At its bottom, or past where the library keeps it (a pixel short of the end), which it would scroll back to.
-      if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state.calculatedTargetScrollTop);
+      if (state.isAtBottom || scroll.scrollTop > state.targetScrollTop) scrollQuietly(scroll, state);
     });
     const shown = hiddenNow.current ? null : content.current;
     follow.current.disconnect();
@@ -96,8 +95,10 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     // ChatPlace has restored the offset. Don't let a reply that grew out of sight pull the reader past it.
     if (!hidden && opened.current && !fromTop && scrollRef.current) {
       const top = readingTop(scrollRef.current, savedTop);
-      if (top !== undefined && top < state.targetScrollTop) stopScroll();
-      else void scrollToBottom("instant");
+      if (top !== undefined && top < state.targetScrollTop) return stopScroll();
+      // Restore before paint, even when the new bottom is above the old one (a taller window or a shorter reply).
+      scrollQuietly(scrollRef.current, state);
+      void scrollToBottom("instant");
     }
   }, [hidden, follows, scrollRef, savedTop, fromTop, state, stopScroll, scrollToBottom]);
   // Its own box, which the library doesn't follow: made shorter or taller (the window, the input box), at its bottom, it stays there.
@@ -105,7 +106,7 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     const scroll = scrollRef.current;
     if (!scroll || hidden) return;
     const resized = new ResizeObserver(() => {
-      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state.calculatedTargetScrollTop);
+      if (state.isAtBottom && !selecting(scroll)) scrollQuietly(scroll, state);
     });
     resized.observe(scroll);
     return () => resized.disconnect();
@@ -115,8 +116,10 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     if (!ready || hidden || opened.current || !scroll) return;
     opened.current = true;
     const top = fromTop ? 0 : readingTop(scroll, initial.current);
-    if (fromTop || (top !== undefined && top < state.targetScrollTop)) stopScroll();
-    scrollQuietly(scroll, top ?? state.calculatedTargetScrollTop);
+    if (top !== undefined && (fromTop || top < state.targetScrollTop)) {
+      stopScroll();
+      scrollQuietly(scroll, top);
+    } else scrollQuietly(scroll, state);
   }, [ready, scrollRef, state, hidden, fromTop, stopScroll]);
   return { scrollRef, contentRef, scrollToBottom };
 }

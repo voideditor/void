@@ -5,7 +5,7 @@
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
-// Usage: node e2e/swarm.js (WORKTREE_MODE=git: the same, its worktrees made by git, as Settings' Git default has them)
+// Usage: node e2e/swarm.js [cow|git]; --parts lists both (e2e/run.js runs each apart).
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
@@ -15,6 +15,13 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { pickStatus } = require("./lib/rowButtons");
+const MODES = ["cow", "git"];
+const mode = process.argv[2] ?? process.env.WORKTREE_MODE ?? "cow";
+if (mode === "--parts") {
+  console.log(JSON.stringify(MODES));
+  process.exit(0);
+}
+if (!MODES.includes(mode)) throw new Error(`No worktree mode ${mode}`);
 const WORK = path.join(TMP, "swarm");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -48,7 +55,7 @@ const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
-if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
+if (mode === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode }));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
   id: `aaaaaaaa-0000-4000-8000-00000000000${n}`,
@@ -87,6 +94,24 @@ const branches = () => {
 const head = (dir) => execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env, encoding: "utf8" }).trim();
 const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: dir, env, encoding: "utf8" });
 
+// Install before launch: main caches the path to Git. Hold only the add/delete under test, not other Git reads.
+const marker = (name) => path.join(BIN, name);
+fs.writeFileSync(marker("git"), `#!/bin/sh
+dir=\${0%/*}
+if [ -f "$dir/hold" ]; then
+  case " $* " in
+    *" worktree add "*) gate=add ;;
+    *" branch -D agent-"*) gate=drop ;;
+  esac
+  if [ -n "$gate" ]; then
+    echo "$*" >> "$dir/$gate"
+    i=0
+    while [ ! -f "$dir/$gate.go" ] && [ $i -lt 1200 ]; do sleep 0.05; i=$((i+1)); done
+  fi
+fi
+exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
+`, { mode: 0o755 });
+
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
   const page = await app.firstWindow();
@@ -95,6 +120,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}`));
   page.on("console", (m) => m.type() === "error" && logs.push(`[error] ${m.text()}`));
   await page.waitForSelector(".sidebar");
+  check((await page.evaluate(() => window.api.getWorktreeMode())) === mode, `new worktree mode: ${mode}`);
   await page.evaluate(() => window.api.saveApiKey("anthropic", "sk-ant-e2e-fake-key-ABCD"));
   const until = async (fn, ms = 8000) => {
     const end = Date.now() + ms;
@@ -184,18 +210,53 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   check(!!swept, "and its chat and its branch deleted meanwhile: its worktree's folder, its branch and its mark", { chat: !!byId(agent.id), folder: fs.existsSync(agent.worktreePath), kept: kept() });
   console.log(`  + took ${took}ms, × ${gone.took}ms (as Playwright sees it, its own few ms in it)`);
 
-  // ---- + and its × at once, before its branch is made (its tab then deletes it as a chat): nothing left behind
+  // ---- + and its × at once. Hold Git at both ends: the tab must go before its branch exists, and stay
+  // gone as the saved agent arrives and its worktree is cleaned up. Just waiting for zero branches can
+  // pass before the work even starts. Both worktree modes call git worktree add (sometimes with -c).
+  fs.writeFileSync(marker("hold"), "");
   const agentBranches = () => execFileSync("git", ["branch", "--list", "agent-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
   await page.locator('.main-header button[aria-label="New agent"]').click();
+  const pendingId = (await page.locator(".main-tab-item.selected .main-tab").getAttribute("data-view")).slice("agent:".length);
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
-  // Asked as a chat ("Agent 1") while its branch is being made, as a branch (its name) once it's made.
-  const question = await page.locator(".alert").innerText();
+  await page.locator(".alert").waitFor();
+  await page.evaluate((manager) => {
+    const seen = window.__closing = { frames: 0, wrong: 0 };
+    const frame = () => {
+      if (!document.querySelector(".alert")) {
+        seen.frames++;
+        if (document.querySelector('.main-tab[data-view^="agent:"]') || document.querySelector(".chat-place .thread")?.dataset.chat !== manager) seen.wrong++;
+      }
+      seen.raf = requestAnimationFrame(frame);
+    };
+    frame();
+  }, MANAGER.id);
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
-  await until(async () => !(await tabs()).includes("Agent 1"), 5000);
-  console.log(`  asked: ${question.split("\n")[0]}`);
+  await page.waitForFunction(() => window.__closing.frames > 0);
+  check(same(await tabs(), ["Main agent"]) && (await shownTab()) === "Main agent", "confirmed before creation: the very next view is Main agent", await tabs());
+  check(await until(() => fs.existsSync(marker("add")), 15000), "creation reached Git while the tab was closed");
+  fs.writeFileSync(marker("add.go"), "");
+  const deleting = await until(() => fs.existsSync(marker("drop")), 30000);
+  check(deleting, "the agent's own branch reached deletion");
+  // Another delete arriving while Git is still busy must join the first, not try to remove the same tree twice.
+  const branch = Object.entries(branches()).find(([, task]) => task === TASK)?.[0];
+  const repeat = () => page.evaluate(([id, where]) => {
+    const repeated = [window.api.deleteThread(id)];
+    if (where) repeated.push(window.api.deleteWorktree("p-demo", where));
+    return Promise.all(repeated).then(() => null, (err) => err.message);
+  }, [pendingId, branch]);
+  const concurrent = repeat();
+  await page.evaluate(() => window.api.getState());
+  fs.writeFileSync(marker("drop.go"), "");
+  const again = await concurrent;
   const left = () => ({ agents: saved().filter((t) => t.role === "agent").length, marked: Object.values(branches()).filter((task) => task === TASK).length, git: agentBranches() });
   const clean = await until(() => same(left(), { agents: 0, marked: 0, git: "" }), 15000);
-  check(!!clean && (await shownTab()) === "Main agent", "+ and its × at once: its chat and its branch both gone, nothing left behind", left());
+  const later = await repeat();
+  check(!later, "a delete arriving after cleanup is harmless too", later);
+  fs.unlinkSync(marker("hold"));
+  const closing = await page.evaluate(() => (cancelAnimationFrame(window.__closing.raf), window.__closing));
+  check(!!clean && (await shownTab()) === "Main agent" && !closing.wrong && branch && !fs.existsSync(branch), "+ and its × at once: the tab never returns and nothing is left behind", { ...left(), closing });
+  check(!again && branch && deleting && fs.readFileSync(marker("drop"), "utf8").trim().split("\n").length === 1 && !(await page.locator(".error-popup").count()), "repeated chat and worktree deletion: one Git removal and no error", again);
+  check(!!byId(MANAGER.id) && status(TASK) === " M README.md\n?? checkout.md\n", "the task and its uncommitted changes are untouched");
 
   // ---- no reviewer agents: start_reviewer is no tool of the Main agent's, so asked for, nothing's made (no chat, no tab)
   await page.fill(".thread-composer textarea", '/tool start_reviewer {"instructions":"Check that nothing logs a secret."}');

@@ -1118,10 +1118,13 @@ dots). Lucide's `LoaderCircle` spins everywhere else.
 ### Waiting for a reply — `VoidBraille`
 
 Show at most one small spinning cube for the current reply. While the agent thinks, it sits at the end of the
-conversation below the plan, with “Thinking” visibly beside it, 7px apart, and no timer. While tools run, put it on
-“Running tools” instead (Tool activity). A message to a regular agent gets the cube on its own “Messaging” line
-while being sent. Never add a separate Thinking line beneath an active call. Hide the cube while text streams in,
-the agent waits on the user or Compacting shows, and when the reply ends. Background work alone never shows it.
+conversation, with “Thinking” visibly beside it, 7px apart, and no timer. Between calls under the current plan, put
+both beside the plan heading, 8 after the caret, so the chat doesn't gain and lose a row. Once tools follow a plan,
+reserve `--thinking-width` (11ch) after its heading even while busy. The heading can wrap in a narrow chat without
+covering Thinking. With just a plan, or after a new user message, keep Thinking below it. While tools run, put the cube on “Running tools” instead (Tool activity).
+A message to a regular agent gets the cube on its own “Messaging” line while being sent. Never add a separate Thinking
+line beneath an active call. Hide the cube while text streams in, the agent waits on the user or Compacting shows,
+and when the reply ends. Background work alone never shows it.
 
 Only the input box and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 

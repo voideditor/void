@@ -1,6 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { placedAt } from "./kanban";
-import type { Attachment, CreateThreadInput, Message, Steer, Thread } from "./types";
+import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
 
@@ -39,6 +39,15 @@ export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
   const moved = steers.filter(shown).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   let next = 0;
   return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
+}
+
+/** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
+ * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
+export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
+  const ids = new Set([threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)]);
+  // Iteration also reaches children added along the way, including agents called from a side chat.
+  for (const id of ids) for (const t of threads) if (t.parentId === id || t.sideOf === id) ids.add(t.id);
+  return [...ids];
 }
 
 /** A file's name without its folder or extension: "notes" for "docs/notes.md". */

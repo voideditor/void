@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { moveTo } from "../shared/kanban";
-import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
+import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
@@ -17,7 +17,7 @@ import { store } from "./data";
 import { revisePrompt } from "./edits";
 import { filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
-import { oneAtATime } from "./layout";
+import { oneAtATime, sharePending } from "./layout";
 import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
@@ -216,17 +216,7 @@ function saveAgent(id: string, task: string): Promise<void> {
 /** The agents of a task with no worktree: those linked to its own chat. */
 const agentsLinkedTo = async (threadId: string) => (await store.threads()).filter((t) => t.taskId === threadId);
 
-/**
- * What goes with a chat archived or deleted: it, its agents (a task with no worktree's, linked to it), the agents and background
- * agents it started and theirs (docs/design.md, Agents), and their side chats.
- */
-async function withItsOwn(threadId: string): Promise<string[]> {
-  const threads = await store.threads();
-  const ids = [threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)];
-  // Each one's own, those found on the way too: an array's for...of reaches what's pushed onto it as it goes.
-  for (const id of ids) for (const t of threads) if (t.parentId === id && !ids.includes(t.id)) ids.push(t.id);
-  return [...ids, ...threads.filter((t) => t.sideOf !== undefined && ids.includes(t.sideOf)).map((t) => t.id)];
-}
+const withItsOwn = async (threadId: string) => chatFamily(await store.threads(), threadId);
 
 /** A chat you archived or deleted, a child its parent waited on: its parent told, by a line (agent/agents.ts). Those that go with it, not. */
 async function toldOf(ids: string[], how: "archived" | "deleted"): Promise<void> {
@@ -403,8 +393,10 @@ export const threadHandlers = {
   },
   // A task's own chat deleted: its agents too (linked to it), as a worktree's task goes with its chats, and their side
   // chats; an agent's, its branch too if it's left with nothing (dropUnusedBranch).
-  deleteThread: async (threadId) => {
-    const thread = await store.need(threadId);
+  deleteThread: sharePending(async (threadId: string) => {
+    if (!isThreadId(threadId)) throw new Error("Chat not found.");
+    const thread = await store.thread(threadId);
+    if (!thread) return loadState(); // A repeat, or already removed with its worktree.
     const ids = await withItsOwn(threadId);
     await toldOf(ids, "deleted");
     for (const id of ids) {
@@ -413,7 +405,7 @@ export const threadHandlers = {
     }
     await dropUnusedBranch(thread);
     return stated(recurring.stopRepeating([thread]));
-  },
+  }),
   // A task's Main agent closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
   // now (its settings too: an agent from before each had its own, its model alone; a coding agent's session only if it worked in the same folder), its own chat deleted, its
   // branch kept if it has work on it; none picked, a new one starts there, the chat emptied. The task stays as it was: its

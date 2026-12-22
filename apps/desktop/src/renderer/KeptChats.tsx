@@ -52,10 +52,12 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
     for (const child of Array.from(el.children)) if (child !== box) child.remove();
     if (!id || !box) return;
     if (box.parentNode !== el) el.appendChild(box);
-    // At the bottom on the first visit, then where it was. Its input box takes the focus, but not from a name being typed.
-    const previous = tops.get(id);
+    // Restore a reader's place. Leave the bottom to useChatScroll: it follows a pixel short of the very end.
     const scroll = scrollerOf(box);
-    if (scroll) scrollQuietly(scroll, readingTop(scroll, previous) ?? scroll.scrollHeight - scroll.clientHeight);
+    if (scroll) {
+      const top = readingTop(scroll, tops.get(id));
+      if (top !== undefined) scrollQuietly(scroll, top);
+    }
     if (focus && !typingName()) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
     // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
     // how tall its messages are, to be laid out as they were when it's back.

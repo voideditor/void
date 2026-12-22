@@ -1446,6 +1446,8 @@ svg.interrupted-icon {
 }
 
 .messages-inner {
+  position: relative;
+  anchor-scope: --plan-heading;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1985,6 +1987,14 @@ svg.interrupted-icon {
   gap: 7px;
   line-height: var(--leading-md);
   color: var(--muted);
+}
+
+/* Between calls below the plan, don't add a row. A steer between them puts the same cube back below it. */
+.reply:has(> .chat-plan:not(:last-child)) + .reply-pending {
+  position: absolute;
+  position-anchor: --plan-heading;
+  left: calc(anchor(right) + var(--inset-row));
+  align-self: anchor-center;
 }
 
 .thread-composer {

@@ -1,0 +1,17 @@
+name: desktop flashes
+
+# Pull requests already run these in e2e.yml. Use its Mac setup, shards and artifacts on main too.
+on:
+  push:
+    branches: [main]
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/**, packages/cow-worktree/**, pnpm-lock.yaml, .github/workflows/desktop-flashes.yml, .github/workflows/e2e.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frames:
+    uses: ./.github/workflows/e2e.yml
+    with:
+      checks: jitter-boards jitter-chat jitter-side jitter-settings flicker flicker-sweep tab-flash kept-tabs reply-ends swarm

@@ -281,6 +281,12 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   overflow-wrap: anywhere;
 }
 
+/* Tools below a plan: leave room beside the fold for Thinking between calls, even when the cube is on Running tools. */
+.reply > .chat-plan:not(:last-child) > .todo > .tool-call-head {
+  anchor-name: --plan-heading;
+  max-width: calc(100% - var(--thinking-width));
+}
+
 /* The current plan scrolls with the chat, all of a long checklist shown up to most of the window's height (the user's call,
    Dec 20: "a very tall max height"); past that, it scrolls within its own box. */
 .chat-plan .todo-list {

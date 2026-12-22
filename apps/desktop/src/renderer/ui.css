@@ -19,9 +19,6 @@
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
 .list-item:is(.task-row, .bot-row, .running-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
-.menu-item[data-state="open"]:not([data-highlighted]),
-.menu-item[data-highlighted],
-.command [cmdk-item][data-selected="true"],
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
 .row:hover::before,
@@ -59,6 +56,10 @@
 .list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
+/* A menu's entry pointed at (or come to by the keys, or its submenu open): as dark as the one picked (the user's call, Dec 21:
+   "when hovering an option it is lighter than it is when it is selected. this is not standard menu behavior"). */
+.menu-item:is([data-highlighted], [data-state="open"]),
+.command [cmdk-item][data-selected="true"],
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
@@ -1078,7 +1079,7 @@
 }
 
 .label-delete:hover {
-  background: var(--hover);
+  background: var(--selected);
 }
 
 .label-swatches {
@@ -1919,8 +1920,8 @@
   overflow-y: auto;
 }
 
-/* Its entries: as the menu and select alike, the one pointed at (or come to by the keys) on --hover; the one picked, or on, by
-   its background, darker (--selected). */
+/* Its entries: as the menu and select alike, the one pointed at (or come to by the keys) and the one picked, or on, both on
+   --selected. */
 .menu-item {
   position: relative;
   display: flex;

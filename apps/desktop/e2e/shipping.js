@@ -146,7 +146,14 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   const pr = { number: 1, title: "Notes", url: "https://github.com/acme/demo/pull/1", state: "MERGED", isDraft: false, author: null, headRefName: "notes", createdAt: now, mergedAt: now, isCrossRepository: false };
   fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\necho '${JSON.stringify([pr])}'\n`);
   await turn("Continue after merge");
-  await page.waitForFunction(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === "notes-2"));
+  // The end-of-turn PR check runs after the reply. Wait for Git to switch this checkout, not just for the fetch.
+  const deadline = Date.now() + 30000;
+  const continued = () => page.evaluate(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === "notes-2"));
+  while (!(await continued())) {
+    if (Date.now() > deadline) throw new Error("The task did not switch to notes-2 after its PR merged");
+    await page.waitForTimeout(100);
+  }
+  assert.equal(git(TASK, "branch", "--show-current").toString().trim(), "notes-2");
   const refs = git(REPO, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes").toString();
   assert.equal(git(REPO, "rev-parse", "refs/remotes/origin/release").toString().trim(), merged, `Did not refresh ${merged}:\n${refs}`);
   assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), merged, `Did not continue from ${merged}:\n${refs}`);

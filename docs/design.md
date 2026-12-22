@@ -1479,10 +1479,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
   turn it off) stays inside the input, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
-  The Worktree picker lists its project's worktrees (each `GitBranch`, its branches' `CornerDownRight` under it), then
-  `Plus` for a new one, named by the branch it comes off (the project's own checkout by default; Detached HEAD if it isn't
-  on a branch; a plain folder's name; No folder if absent): never "New worktree". For sessions, other local and origin
-  branches without a row of their own follow, each with `Plus`. Picking one keeps the draft and starts a new worktree
+  The Worktree picker uses `GitBranch` for every top-level row and `CornerDownRight` for nested agent worktrees.
+  It lists existing worktrees first, then the starting point for a new one (the project's own checkout by default;
+  Detached HEAD if it isn't on a branch; a plain folder's name; No folder if absent): never "New worktree". For sessions,
+  other local and origin branches without a row of their own follow. Picking one keeps the draft and starts a new worktree
   from that branch when sent, without switching an existing checkout. The picker asks origin for names on open and
   fetches a missing or stale branch only when needed to start a session.
   With a choice of branches, the list opens with **Search branches** focused. Match any part of the displayed name,

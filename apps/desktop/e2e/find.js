@@ -118,14 +118,14 @@ async function run(app, page) {
     return { under: Math.round(bar.top - own.bottom), right: Math.round(body.right - bar.right) };
   }, SIDE);
   check(sideGeometry.under === 6 && sideGeometry.right === 16, "at the column's top right, under Changes' bar", sideGeometry);
-  await page.keyboard.type("receipt");
-  const counted = await page.waitForFunction((w) => /^[1-9]\d*\/[1-9]\d*$/.test(document.querySelector(`${w} .find-count`)?.textContent ?? ""), SIDE, { timeout: 5000 }).then(() => true, () => false);
-  check(counted, "the column's matches counted", await count(SIDE));
+  // Paste at once: no partial query to bring receipt.ts past long.ts into view and draw its lines first.
+  await page.keyboard.insertText("receipt");
+  check(await countIs(SIDE, "1/2"), "the split filename found as one word, then its line counted as it comes into view", await count(SIDE));
   await page.keyboard.press("Enter");
-  await sleep(100);
-  const sideWas = await count(SIDE);
+  const sideWas = "2/2";
+  check(await countIs(SIDE, sideWas), "↩: from the filename to its matching line", await count(SIDE));
   const side = await lit(SIDE);
-  check(side.count > 0 && side.current?.toLowerCase() === "receipt", "lit in the column", side);
+  check(side.count === 2 && side.current === "receipt", "both matches lit in the column", side);
   check((await count(MAIN)) === mainWas && (await lit(MAIN)).count === 6, "the chat's find as it was, its own lights still on", { main: await count(MAIN) });
 
   // ---- each tab's own: Files, then Changes again

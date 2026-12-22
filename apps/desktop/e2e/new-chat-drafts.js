@@ -210,8 +210,8 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   await startFrom("Detached HEAD", "Use the checkout", original, "Detached HEAD");
   check(git(REPO, "branch", "--show-current") === "" && git(REPO, "rev-parse", "HEAD") === original, "the checkout stays detached at its original commit");
 
-  const saved = await page.evaluate(() => localStorage.getItem("new-chat-drafts"));
-  check(saved === "{}", "nothing's kept once everything typed is sent", saved);
+  const kept = await page.evaluate(async () => Object.keys(await window.api.composerDrafts()));
+  check(kept.length === 0, "nothing's kept once everything typed is sent", kept);
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

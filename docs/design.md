@@ -52,7 +52,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.
   It's put back, not drawn again: whole from its first frame (`renderer/kept.tsx`: the last few shown kept drawn out of the
   page, reading nothing again till they're shown; chats as `KeptChats` keeps them). Checks leave and come back
-  (`e2e/kept-tabs.js`).
+  (`e2e/kept-tabs.js`). What's typed and attached in an input box, not sent, is kept past that, a restart (an update's) too
+  (Drafts).
 
 ## Tokens
 
@@ -1464,8 +1465,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
   (`--kanban-inset`, `--text-md`). Its placeholder a question for what's picked, nothing of its keys (the user's words,
   Dec 20): Session "What should we work on?", Review bot "Check each pull request for…", Repeats "What should I repeat?"
-  ("↩ to run, ⌘↩ creates a review bot" and "Check each PR for…" till then). Each board keeps its own draft by project and worktree, across
-  restarts. Switching boards restores the draft immediately.
+  ("↩ to run, ⌘↩ creates a review bot" and "Check each PR for…" till then). Each board keeps its own draft, words and
+  attachments, by project and worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box, in `--muted` as
   the rest of that row (Dec 20) (`Maximize2`,
@@ -2264,6 +2265,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In any chat, including one without a folder, `read_attachment` reads the selected file by ID in chunks of UTF-8
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
+- **Drafts** (`composerDrafts.ts`, `main/composerDrafts.ts`): what's typed and attached in an input box and not sent, a
+  chat's (side chats' too) by the chat, the board's by its project and worktree, is kept in the app's data folder
+  (`composer-drafts/`, a file each, its images as data URLs, never in the page's storage), written as typing pauses and as
+  the app quits. After a restart, an update's too, each box has its own from its first frame: read before the window draws.
+  Sent, or emptied, it's gone; so is a deleted chat's, and at start one whose chat or worktree is gone. Moving the board's
+  box to another place takes its words and files along. Earlier versions kept the board's words alone, in the page's
+  storage: taken in once.
 - **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
   Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
   Reply"). Pressing Enter immediately clears the input and shows an ordinary message below questions, requests and

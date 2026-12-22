@@ -29,7 +29,7 @@ const NAMED = "Tidy the footer links";
 const LONG = "Add the checkout flow, with a receipt page after it and the totals rounded to cents";
 /** The shown task's row in the sidebar (its project opened out), and one of its project's by name. */
 const ROW = ".project-tasks .row.selected";
-const sideRow = (page, title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
+const sideRow = (page, title) => page.locator(".project-tasks .row", { has: page.locator(`.row-main > .label:text-is("${title}")`) });
 /** The page's title, and what's around it that mustn't move. */
 const TITLE = { name: ".page-title .bar-title", still: [".page-title", ".page-title > .crumb", ".page-title > .crumb-sep", ".page-title .task-facts"] };
 const PLACES = { title: TITLE };
@@ -38,7 +38,7 @@ async function run(page) {
   // Its name at rest there, nothing swapping.
   const named = (selector, name, timeout = 15000) => page.waitForFunction(([s, n]) => document.querySelector(s)?.textContent === n && !document.querySelector(s)?.classList.contains("name-crossfade"), [selector, name], { timeout });
   // The shown task's row in the sidebar named so.
-  const rowNamed = (name) => page.waitForFunction(([s, n]) => document.querySelector(`${s} .label`)?.textContent === n, [ROW, name], { timeout: 15000 });
+  const rowNamed = (name) => page.waitForFunction(([s, n]) => document.querySelector(`${s} .row-main > .label`)?.textContent === n, [ROW, name], { timeout: 15000 });
   /**
    * Renamed in its row in the sidebar (its menu's Rename, typed, ↩): what `places` showed from as its name's typed, and
    * every frame of the rest of the page from then (lib/frames.js). The title itself is checked by swapProblems,
@@ -144,7 +144,7 @@ async function run(page) {
   // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
   // take the focus from it
   const long = sideRow(page, LONG);
-  const shown = await long.locator(".label").evaluate((label) => {
+  const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();
     words.selectNodeContents(label);
     return words.getClientRects()[0].left;

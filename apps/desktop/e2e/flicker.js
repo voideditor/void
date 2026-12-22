@@ -932,14 +932,16 @@ function installRecorder() {
   const early = !saved().some((t) => t.title === "Make the second page");
   await page.fill(".chat-place .thread-composer textarea", "Add a footer");
   await page.press(".chat-place .thread-composer textarea", "Enter");
-  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .messages-inner > .user-message").length >= 2, null, { timeout: 60000 });
-  await page.waitForFunction(() => !document.querySelector('.chat-place button[aria-label="Stop"]'), null, { timeout: 60000 });
+  // Both sends precede the first reply. They now share one bubble, with exactly one newline between them.
+  const joined = "Make the second page\nAdd a footer";
+  await page.waitForFunction(...answered(joined));
   {
-    const told = saved().find((t) => t.title === "Make the second page")?.messages.filter((m) => m.role === "user").map((m) => m.text);
+    const messages = saved().find((t) => t.title === "Make the second page")?.messages ?? [];
+    const told = messages.filter((m) => m.role === "user").map((m) => m.text);
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(
-      early && told?.join(" | ") === "Make the second page | Add a footer" && errors.length === 0,
-      "a message sent in a chat as it's made: it waits, and goes in once the chat's saved, no error",
+      early && told.length === 1 && told[0] === joined && messages.some((m) => m.role === "assistant") && errors.length === 0,
+      "a message sent while making the chat joins its unanswered prompt and gets a reply, with no error",
       { sentBeforeSaved: early, told, errors },
     );
   }

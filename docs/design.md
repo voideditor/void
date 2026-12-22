@@ -487,7 +487,9 @@ A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit V
 itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
 where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
 words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), one just stopped
-(its Stop not yet saved), nor one waiting on the user (an approval, an answer, a key): those keep Interrupted and Resume.
+(its Stop not yet saved), one waiting on the user (an approval, an answer, a key), nor one whose own model isn't there as
+Void starts (a local one not up yet: its reply would fall back to another, maybe a cloud one, which only the user may
+choose): those keep Interrupted and Resume.
 After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
 Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
 need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
@@ -1542,8 +1544,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
   (`--kanban-inset`, `--text-md`). Its placeholder a question for what's picked, nothing of its keys (the user's words,
   Dec 20): Session "What should we work on?", Repeats "What should I repeat?"
-  ("↩ to run, ⌘↩ creates a review bot" till then). Each board keeps its own draft, words and attachments, by project and
-  worktree, across restarts (Drafts). Switching boards restores the draft immediately.
+  ("↩ to run, ⌘↩ creates a review bot" till then). Each board keeps its own draft, words and attachments, by team, project
+  and worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box, in `--muted` as
   the rest of that row (Dec 20) (`Maximize2`,
@@ -2365,12 +2367,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
 - **Drafts** (`composerDrafts.ts`, `main/composerDrafts.ts`): what's typed and attached in an input box and not sent, a
-  chat's (side chats' too) by the chat, the board's by its project and worktree, is kept in the app's data folder
+  chat's (side chats' too) by the chat, the board's by its team, project and worktree (a project in two teams has a draft in
+  each: what's attached in one team's board isn't in another's), is kept in the app's data folder
   (`composer-drafts/`, a file each, its images as data URLs, never in the page's storage), written as typing pauses and as
   the app quits. After a restart, an update's too, each box has its own from its first frame: read before the window draws.
   Sent, or emptied, it's gone; so is a deleted chat's, and at start one whose chat or worktree is gone. Moving the board's
   box to another place takes its words and files along. Earlier versions kept the board's words alone, in the page's
-  storage: taken in once.
+  storage: taken in once, as the team shown's.
 - **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
   Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
   Reply"). Pressing Enter immediately clears the input and shows an ordinary message below questions, requests and

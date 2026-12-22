@@ -313,6 +313,48 @@ test("a stalled look or preparation gives up rather than spinning for good, and 
   assert.deepEqual(state.removed, []);
 });
 
+test("a withdrawal GitHub reports after a look's given up on still takes back what's ready", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state } = fixture();
+  await updates.check();
+  const answer = Promise.withResolvers();
+  state.look = () => answer.promise;
+  const looking = assert.rejects(updates.check(), /couldn’t reach GitHub/);
+  await turn();
+  t.mock.timers.tick(30_000);
+  await looking;
+  assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
+  state.latest = null;
+  answer.resolve();
+  await turn();
+  assert.equal(updates.found, null);
+  assert.equal(state.armed, null);
+});
+
+test("a withdrawal heard past a look's limit, as Squirrel's still on a preparation given up on, is taken back once it answers", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state, native } = fixture();
+  state.stage = () => {};
+  const preparing = assert.rejects(updates.check(), /too long to prepare/);
+  await turn();
+  t.mock.timers.tick(5 * 60_000);
+  await preparing;
+  const answer = Promise.withResolvers();
+  state.look = () => answer.promise;
+  const looking = assert.rejects(updates.check(), /couldn’t reach GitHub/);
+  await turn();
+  t.mock.timers.tick(30_000);
+  await looking;
+  state.latest = null;
+  answer.resolve();
+  await turn();
+  native.emit("update-downloaded");
+  await turn();
+  assert.equal(updates.found, null);
+  assert.equal(state.armed, null);
+  assert.equal(await updates.disarm(), true);
+});
+
 test("a preparation given up on, finishing after its release was withdrawn, is taken back", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const { state, updates, native } = fixture();

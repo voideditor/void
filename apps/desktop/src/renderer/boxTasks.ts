@@ -43,6 +43,8 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   const from = s.view;
   // Just me's board, if it was sent private: on again with what was sent, if that comes back.
   const privateTo = input.visibility === "private" ? s.justMeFor : null;
+  // Its box's draft as it's sent, the team's then: put back there, whichever team's shown by the time it fails.
+  const key = draftKey(target);
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
@@ -73,7 +75,6 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       // What was typed and attached back in its box, and Just me if it went private, shown as the chat goes: only while it's
       // as sending left it (nothing typed or attached there since). Never into a new draft: the next one sent (shared, Just me
       // off once this one went) would take this one's words and files with it.
-      const key = draftKey(target);
       if (isBlank(draftOf(key))) {
         setDraft(key, { text: input.text, files: input.files ?? [] });
         if (privateTo) setIncognito(privateTo, true);

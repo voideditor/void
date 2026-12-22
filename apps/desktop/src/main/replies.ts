@@ -9,9 +9,11 @@ import type { Store } from "./store";
 // The chats' replies (ai.ts): each asked of its page or being made, and the chats whose last reply failed.
 
 /** A chat's reply: asked of the page (its AI SDK Chat calls `reply`), or being made: set up, then streaming (`since`). */
-export type Reply = { state: "asked" } | Going;
+export type Reply = { state: "asked"; model?: string } | Going;
 export interface Going extends Steered {
   state: "going";
+  /** Going on by itself after a quit (resumeAfterQuit.ts): the only model it may reply with, its own (onItsModel). */
+  model?: string;
   controller: AbortController;
   since: number | null;
   message: UIMessage | null;
@@ -40,6 +42,29 @@ export const replies = new Map<string, Reply>();
  */
 export const resumableOnQuit = (): string[] =>
   [...replies].flatMap(([id, reply]) => (reply.state === "asked" || (!reply.stopped && !reply.withdrawn && !reply.over && !reply.asking) ? [id] : []));
+
+/** Its own model gone as it was to go on by itself: left as the quit left it, Interrupted, for the user's Resume. */
+export class NotItsModel extends Error {}
+
+/**
+ * As a reply picks its model: one going on by itself after a quit never on another than its own (a cloud one, say, for a local
+ * one not up yet), however long it waited to start. The requirement goes with its request: stopped or dropped, it's gone too.
+ */
+export function onItsModel(reply: Pick<Going, "model">, picked: string | undefined): void {
+  if (reply.model && picked !== reply.model) throw new NotItsModel();
+}
+
+/** A reply just asked of the page (askPage) that's going on by itself: the only model it may reply with (onItsModel). */
+export function askedOn(threadId: string, model: string): void {
+  const reply = replies.get(threadId);
+  if (reply?.state === "asked") reply.model = model;
+}
+
+/** The model a reply asked of the page must have, if it's one going on by itself (askedOn). */
+export function modelAsked(threadId: string): string | undefined {
+  const reply = replies.get(threadId);
+  return reply?.state === "asked" ? reply.model : undefined;
+}
 
 /** A reply's call waiting on the user meanwhile (Going.asking). */
 export async function asking<T>(reply: Going, waiting: Promise<T>): Promise<T> {
@@ -162,7 +187,7 @@ export function stopRepliesOnQuit(): void {
 /** A renderer can still be closing the previous stream or reloading. Only retry the original request,
  * and only while the saved conversation still ends with a prompt that the renderer can answer. */
 export function askPage(threadId: string, read: () => Promise<Thread | null>, ask: () => void, changed: () => void): void {
-  const request = { state: "asked" } as const;
+  const request: Reply = { state: "asked" };
   replies.set(threadId, request);
   const retry = async () => {
     if (replies.get(threadId) !== request) return;

@@ -7,8 +7,8 @@ const { once } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
-const { setTimeout: delay } = require("node:timers/promises");
-const { asking, replies, resumableOnQuit } = require("../dist/main/replies");
+const { setTimeout: delay, setImmediate: turn } = require("node:timers/promises");
+const { askedOn, askPage, asking, modelAsked, NotItsModel, onItsModel, replies, resumableOnQuit } = require("../dist/main/replies");
 const { folderless } = require("./lib/folderless");
 const { describe, watch } = require("./lib/frames");
 const { savedChats } = require("./lib/saved");
@@ -423,6 +423,24 @@ test("a quit resumes the chats replying or asked for, not one stopped, withdrawn
   assert.deepEqual(resumableOnQuit(), ["asked", "streaming", "asker"]);
 });
 
+test("a chat going on by itself replies on its own model or not at all, however long its reply waits to start", async (t) => {
+  assert.throws(() => onItsModel({ model: "codex/local" }, "openai/cloud"), NotItsModel);
+  onItsModel({ model: "codex/local" }, "codex/local");
+  onItsModel({}, "openai/cloud");
+  // Its request keeps its model through the page's retries (each 3 s), past a minute, till a reply takes it or it's dropped.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => replies.clear());
+  askPage("chat", async () => ({ messages: [{ role: "user" }] }), () => {}, () => {});
+  askedOn("chat", "codex/local");
+  for (let i = 0; i < 25; i++) {
+    t.mock.timers.tick(3000);
+    await turn();
+  }
+  assert.equal(modelAsked("chat"), "codex/local");
+  replies.delete("chat");
+  assert.equal(modelAsked("chat"), undefined);
+});
+
 test("a background agent cut off as Void quits goes on by itself, its report reaching its parent as ever", async (t) => {
   const first = await folderless(t);
   await mockModel(first.app);
@@ -442,6 +460,37 @@ test("a background agent cut off as Void quits goes on by itself, its report rea
   const done = chats().find((c) => c.id === agent.id);
   assert.deepEqual(done.messages.map((m) => m.role), ["user", "assistant", "user", "assistant"]);
   assert.deepEqual([done.messages[2].text, done.messages[2].app], [resumeWords, true]);
+});
+
+test("a chat whose model isn't there as Void starts again waits for Resume: never sent to another model by itself", async (t) => {
+  const first = await folderless(t);
+  await agent(first.app, true);
+  const input = first.page.locator(".new-chat textarea");
+  await input.fill(question);
+  await input.press("Enter");
+  await first.page.getByText(partial, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await first.app.close();
+  // Its model not there as the app starts again (a local one not up yet, say).
+  const agents = path.join(first.data, "cli-agents.json");
+  const config = JSON.parse(fs.readFileSync(agents, "utf8"));
+  config.codex.models = [{ id: "other", label: "Other" }];
+  fs.writeFileSync(agents, JSON.stringify(config));
+  const { page, app } = await first.relaunch(async (app) => {
+    await agent(app, false);
+    // Told once the chats the quit cut off have been gone on with, or not.
+    await app.evaluate(({ app }) => {
+      const resume = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js")("./resumeAfterQuit");
+      const { resumeCutOff } = resume;
+      globalThis.resumed = Promise.withResolvers();
+      resume.resumeCutOff = (...args) => resumeCutOff(...args).finally(() => globalThis.resumed.resolve());
+    });
+  });
+  await app.evaluate(() => globalThis.resumed.promise);
+  assert.equal((await page.evaluate(() => window.api.getState())).replying.includes(id), false);
+  const chat = savedChats(first.data).find((c) => c.id === id);
+  assert.equal(chat.stopped?.by, "quit");
+  assert.deepEqual(chat.messages.map((m) => m.role), ["user", "assistant"]);
 });
 
 /** A screenshot pasted into a field, as the clipboard has one: a PNG of its own color, so each box's is told apart. */

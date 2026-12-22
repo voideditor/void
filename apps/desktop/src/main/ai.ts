@@ -25,7 +25,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, asking, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askedOn, askPage, asking, checkPrompt, endedAsStopped, failed, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -73,8 +73,11 @@ export async function interrupt(threadId: string, keepSteers = false): Promise<v
   app().onChange();
 }
 
-/** Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the last). */
-export function replyTo(threadId: string): void {
+/**
+ * Asks the page to reply in the chat (its AI SDK Chat calls `reply`), again every 3 s while it hasn't (a window busy closing the
+ * last). `model`: going on by itself after a quit, the only one it may reply with (replies.ts onItsModel).
+ */
+export function replyTo(threadId: string, model?: string): void {
   if (isClosing()) return;
   const was = replies.get(threadId);
   // One that's over, settling: it asks for its next itself.
@@ -82,8 +85,9 @@ export function replyTo(threadId: string): void {
   if (was) return;
   // A background agent's: no window shows it, so the app replies itself, as it does a PR review's; one that can't start (no
   // model) has failed, which its parent's told of as any reply's end (agent/agents.ts).
-  if (isBackgroundChat(threadId)) return void reply(threadId).catch(() => ended(threadId, "error"));
+  if (isBackgroundChat(threadId)) return void reply(threadId, false, model).catch(() => ended(threadId, "error"));
   askPage(threadId, () => app().store.thread(threadId), () => emit("chat:reply", threadId), () => app().onChange());
+  if (model) askedOn(threadId, model);
 }
 
 /** Wait for any write that chose between a message and a steer before the reply changed state. */
@@ -190,10 +194,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
   await keepBefore();
   // Which chats are busy, replying or asked to: how many of a chat's background agents are at work (backgroundChats.ts).
   onBusy(() => [...replies.keys()]);
-  const andSettings = async (change: Promise<unknown>) => {
-    await change;
-    return settings();
-  };
+  const andSettings = (change: Promise<unknown>) => change.then(() => settings());
   const connect = async (id: string, method: ConnectMethod, values: Record<string, string>) => {
     await providers.connect(id, method, values);
     track("provider_connected", { provider: providerOf(id), method });
@@ -253,13 +254,14 @@ async function threadForReply(id: string, cut: string | undefined): Promise<Thre
  * Resolves once the reply's streaming; rejects if it can't start (no model, say). Asked by a window's chat, or by the app
  * itself for one no window shows (a PR review's: prReviews.ts), its chunks sent all the same.
  */
-export async function reply(id: string, requested = false): Promise<void> {
+export async function reply(id: string, requested = false, model?: string): Promise<void> {
   if (isClosing()) return;
   if (going(id)) throw new Error("Already replying.");
   // A delayed answer to chat:reply can arrive after Stop withdrew the request.
   if (requested && !replies.has(id)) return emit("ai:chunk", id, null);
   notIdle(id);
-  const entry: Going = { state: "going", controller: new AbortController(), since: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false };
+  const own = model ?? modelAsked(id);
+  const entry: Going = { state: "going", controller: new AbortController(), since: null, take: () => takeSteers(id), undelivered: false, message: null, stopped: false, keepSteers: false, ...(own && { model: own }) };
   replies.set(id, entry);
   const cut = failed.get(id) ?? undefined;
   failed.delete(id);
@@ -293,15 +295,27 @@ export async function reply(id: string, requested = false): Promise<void> {
       });
     });
   } catch (err) {
-    if (isClosing()) return;
-    await abandon(id, entry, retry);
-    replies.delete(id);
-    if (entry.withdrawn) return emit("ai:chunk", id, null);
-    // A new request received during failed startup still gets its own attempt.
-    void afterPendingWrites().then(() => sendSteers(id));
-    app().onChange();
-    throw err;
+    await startFailed(id, entry, retry, err);
   }
+}
+
+/** A reply that couldn't start. One that was to go on by itself on a model that's gone (NotItsModel): none, no failure shown, the chat Interrupted again. */
+async function startFailed(id: string, entry: Going, retry: string | null, err: unknown): Promise<void> {
+  if (isClosing()) return;
+  if (err instanceof NotItsModel) {
+    await entry.draft?.discard();
+    replies.delete(id);
+    await app().store.update(id, (t) => void (t.stopped = { at: Date.now(), by: "quit" })).catch(() => {});
+    emit("ai:chunk", id, null);
+    return app().onChange();
+  }
+  await abandon(id, entry, retry);
+  replies.delete(id);
+  if (entry.withdrawn) return emit("ai:chunk", id, null);
+  // A new request received during failed startup still gets its own attempt.
+  void afterPendingWrites().then(() => sendSteers(id));
+  app().onChange();
+  throw err;
 }
 
 /** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft. */
@@ -345,6 +359,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
   const { option, effort, fast, ...listed } = await modelFor(thread);
+  onItsModel(entry, option?.id);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
   const { id } = thread;

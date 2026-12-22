@@ -376,8 +376,8 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         {...(onRename && { onDoubleClick: onRename })}
         end={
           <>
-            {lines}
             {bots}
+            {lines}
             {history}
             {end}
           </>

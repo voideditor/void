@@ -144,6 +144,20 @@ async function run(page) {
   // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
   // take the focus from it
   const long = sideRow(page, LONG);
+  // Both rows have a long name, changes and a failed review. The verdict must stay before the counts, not the name.
+  for (const row of [page.locator(`.kanban .task-row[data-title="${LONG}"]`), long]) {
+    await row.locator(".line-counts").waitFor();
+    const verdict = await row.evaluate((r) => {
+      const tally = r.querySelector('.bot-tally[data-state="failed"]');
+      const counts = r.querySelector(".line-counts");
+      const color = (node) => getComputedStyle(node).color;
+      return tally && {
+        before: tally.getBoundingClientRect().right <= counts.getBoundingClientRect().left,
+        icon: color(tally.querySelector(".bot-icon")), text: color(tally.querySelector(".label")), red: color(counts.querySelector(".removed")),
+      };
+    });
+    check(verdict?.before && verdict.icon === verdict.red && verdict.text === verdict.red, `${row === long ? "sidebar" : "board"}: red robot and verdict before +N −M`, verdict);
+  }
   const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();
     words.selectNodeContents(label);

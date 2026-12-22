@@ -580,7 +580,8 @@ beside it, the antenna light above: the user's call, Dec 20, "review bot picker 
 as every icon beside words is (never its own color: nothing tells it from the icons around it), as far before its words as
 an icon in that place is: its row on the board (where a task's status is), its
 page's title (after the crumb's chevron, 6 before its name), a run's row (after its verdict), its card and page in the
-Background tab, its project's Review bots. Only a bot has its own robot, this one (and the board's
+Background tab, its project's Review bots. The robot in a task's verdict tally represents the result, not a
+particular bot: it matches the verdict's color (Task row). Only a bot has its own robot, this one (and the board's
 Bots heading). Use `Sparkles` in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
 with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
@@ -611,14 +612,11 @@ and time each have a 24px column, even when empty, their centers 32px apart. Pri
 then status", then back: "move priority back to where it was before"). The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
-to In progress. The line counts align to the right of the title, the history straight after them. Once its Main agent's
-run its review bots, after its counts, how they stand (`BotTally`, `.bot-tally`; the user's call, Dec 21: "after the ai runs
-the bots, we should on the board and left sidebar, show the bot icon and N/M passed"): the bots' robot (Bot icon, `--muted`),
-then "2/3 passed", `--text-sm` tabular as the counts are: of the bots
-that ran on it (each one's newest verdict, a canceled run skipped), how many passed, in `--added` when all did and
-`--removed` when one failed; while one's still reviewing, "Running" (`--muted`) instead, no spinner (the user's call, Dec 21: "dont show a
-spinner for the bots just do bot icon and Running"); each one's verdict in its tooltip. Its sidebar row has it too, after
-its counts, the number alone ("2/3"). On All projects, the project
+to In progress. On the board and in the sidebar, the right-aligned details start with the review bots' result
+(`BotTally`, `.bot-tally`), before the `+N −M` line counts and history. Show it only when a bot has run: the robot,
+then “2/3 passed” (“2/3” in the sidebar), `--text-sm` tabular. Count each bot's latest non-canceled verdict. The robot
+and text share one color: `--added` when all passed, `--removed` when any failed, `--muted` otherwise. While any bot
+is reviewing, show the robot and “Running” in `--muted`, no spinner. The tooltip lists each verdict. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen

@@ -108,7 +108,7 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
- * its uncommitted lines right after. Line counts end at the same edge with or without history.
+ * then its review verdict and uncommitted lines. Line counts end at the same edge with or without reviews or history.
  * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed, onOpen, history, lines, bots }: TaskRowProps) {
@@ -144,8 +144,8 @@ export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {lines}
         {bots}
+        {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}
       </span>

@@ -923,8 +923,8 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Its counts at its right, before the project name (Just me's in who's column). */
-.task-title > :nth-child(1 of .line-counts, .bot-tally, .task-place) {
+/* Right-align the details together: verdict, line counts, then project name. */
+.task-title > :nth-child(1 of .bot-tally, .line-counts, .task-place) {
   margin-left: auto;
 }
 
@@ -932,11 +932,7 @@
   justify-content: flex-end;
 }
 
-/*
- * A task's review bots, once its Main agent's run them (BotTally, docs/design.md Task row): the bots' robot (--muted, as Bot
- * icon's), then N/M passed, as its line counts are (--text-sm, tabular): --added when all passed, --removed when one failed,
- * else --muted; Running (--muted) while one's reviewing. Its verdicts, a line each, in its tooltip.
- */
+/* The robot and its tally share the verdict color. Running and no verdict stay muted. */
 .bot-tally {
   display: inline-flex;
   flex: none;
@@ -948,15 +944,15 @@
   white-space: nowrap;
 }
 
-.bot-tally > svg {
-  flex: none;
+.bot-tally > .bot-icon {
+  color: inherit;
 }
 
-.bot-tally[data-state="passed"] > .label {
+.bot-tally[data-state="passed"] {
   color: var(--added);
 }
 
-.bot-tally[data-state="failed"] > .label {
+.bot-tally[data-state="failed"] {
   color: var(--removed);
 }
 

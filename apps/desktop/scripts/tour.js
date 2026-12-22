@@ -400,6 +400,16 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
+  // The same verdicts in both places: the robot and tally before the checkout's line counts.
+  if (!ONLY.length || ONLY.includes("kanban-verdicts")) {
+    const expand = page.locator('.tree .row-expand[aria-description="shop"]');
+    const closed = (await expand.getAttribute("aria-expanded")) !== "true";
+    if (closed) await expand.click();
+    await page.locator('.project-tasks .row .bot-tally[data-state="failed"] + .line-counts').waitFor();
+    await page.mouse.move(0, 400);
+    await shot("kanban-verdicts");
+    if (closed) await expand.click();
+  }
   // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to drag together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
     await page.locator(".kanban .task-row").first().hover();

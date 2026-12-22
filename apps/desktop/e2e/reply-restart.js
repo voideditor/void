@@ -1,5 +1,6 @@
 // Quit a hidden desktop during a reply, then open the same profile and continue from the partial reply: by itself after a
-// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash.
+// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash. What's typed and pasted in the input boxes, not
+// sent, is there again too (main/composerDrafts.ts).
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
@@ -7,8 +8,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const { setTimeout: delay } = require("node:timers/promises");
+const { asking, replies, resumableOnQuit } = require("../dist/main/replies");
 const { folderless } = require("./lib/folderless");
 const { describe, watch } = require("./lib/frames");
+const { savedChats } = require("./lib/saved");
 const { TMP, shotPrefix } = require("./lib/scratch");
 
 const question = "Review the checkout totals";
@@ -377,14 +380,111 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   assert.deepEqual(errors, []);
 });
 
+/** The mock model in the stand-in agent's place: its replies quote what they're sent, word by word; /tool calls a tool. */
+const mockModel = (app) => app.evaluate(({ app }) => {
+  const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+  const { Providers } = load("./providers");
+  Providers.prototype.agentFor = async () => null;
+  Providers.prototype.languageModel = load("./providers/mock").mockModel;
+});
+
+/** `read`'s answer once it has one. */
+async function polled(read, what, ms = 15000) {
+  for (const until = Date.now() + ms; Date.now() < until; await delay(50)) {
+    const value = read();
+    if (value) return value;
+  }
+  assert.fail(what);
+}
+
+test("a quit resumes the chats replying or asked for, not one stopped, withdrawn, over or waiting on the user", async (t) => {
+  t.after(() => replies.clear());
+  const going = (more = {}) => ({ state: "going", controller: new AbortController(), since: 1, message: null, stopped: false, keepSteers: false, take: async () => [], undelivered: false, ...more });
+  replies.set("asked", { state: "asked" });
+  replies.set("streaming", going());
+  replies.set("stopped", going({ stopped: true }));
+  replies.set("withdrawn", going({ withdrawn: true }));
+  replies.set("over", going({ over: true }));
+  const asker = going();
+  replies.set("asker", asker);
+  const answer = Promise.withResolvers();
+  const waiting = asking(asker, answer.promise);
+  assert.deepEqual(resumableOnQuit(), ["asked", "streaming"]);
+  answer.resolve("8%");
+  await waiting;
+  assert.deepEqual(resumableOnQuit(), ["asked", "streaming", "asker"]);
+});
+
+test("a background agent cut off as Void quits goes on by itself, its report reaching its parent as ever", async (t) => {
+  const first = await folderless(t);
+  await mockModel(first.app);
+  // Quoted word by word, 40 ms a word: twelve seconds of reply, time to quit partway.
+  const prompt = Array.from({ length: 300 }, (_, i) => `word${i}`).join(" ");
+  const input = first.page.locator(".new-chat textarea");
+  await input.fill(`/tool start_background_agent ${JSON.stringify({ title: "Slow one", prompt })}`);
+  await input.press("Enter");
+  const chats = () => savedChats(first.data);
+  const agent = await polled(() => chats().find((c) => c.role === "background"), "No background agent started");
+  const draft = path.join(first.data, "reply-drafts", agent.id + ".json");
+  await polled(() => fs.existsSync(draft) && fs.readFileSync(draft, "utf8").includes("word5"), "The agent never got partway");
+  await first.app.close();
+  await first.relaunch(mockModel);
+  const report = await polled(() => chats().find((c) => c.id === agent.parentId).messages.find((m) => m.text.startsWith("[agent report] ")), "No report", 30000);
+  assert.match(report.text, /^\[agent report\] Background agent Slow one finished/);
+  const done = chats().find((c) => c.id === agent.id);
+  assert.deepEqual(done.messages.map((m) => m.role), ["user", "assistant", "user", "assistant"]);
+  assert.deepEqual([done.messages[2].text, done.messages[2].app], [resumeWords, true]);
+});
+
+/** A screenshot pasted into a field, as the clipboard has one: a PNG of its own color, so each box's is told apart. */
+const paste = (field, color) => field.evaluate(async (el, color) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: 30, height: 15 });
+  const draw = canvas.getContext("2d");
+  draw.fillStyle = color;
+  draw.fillRect(0, 0, 30, 15);
+  const png = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  const clipboardData = new DataTransfer();
+  clipboardData.items.add(new File([png], "Screenshot.png", { type: "image/png" }));
+  el.dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+}, color);
+const boxNow = (composer) => composer.evaluate((box) => ({ text: box.querySelector("textarea").value, images: [...box.querySelectorAll(".file-card img")].map((img) => img.src) }));
+
+test("what's typed and pasted in a chat's box and the board's, not sent, is there after a restart, till it's sent", async (t) => {
+  const first = await folderless(t);
+  await agent(first.app, false);
+  const { page } = first;
+  const board = page.locator(".new-chat .composer");
+  const chat = page.locator(".thread-composer .composer");
+  await board.locator("textarea").fill(question);
+  await board.locator("textarea").press("Enter");
+  await page.getByText(continuation, { exact: true }).waitFor();
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await chat.locator("textarea").fill("Fix the totals on this screen");
+  await paste(chat.locator("textarea"), "#238baf");
+  await chat.locator(".file-card img").waitFor();
+  const inChat = await boxNow(chat);
+  await page.locator(".page-title .crumb").click();
+  await board.locator("textarea").fill("Plan the refund flow like this");
+  await paste(board.locator("textarea"), "#d9480f");
+  await board.locator(".file-card img").waitFor();
+  const onBoard = await boxNow(board);
+  await first.app.close();
+  const { page: next, errors } = await first.relaunch((app) => agent(app, false));
+  assert.deepEqual(await boxNow(next.locator(".new-chat .composer")), onBoard);
+  await next.locator(".kanban .task-row").click();
+  const nextChat = next.locator(".thread-composer .composer");
+  await nextChat.locator(".file-card img").waitFor();
+  assert.deepEqual(await boxNow(nextChat), inChat);
+  // Sent: gone from its box, and from the disk, so it doesn't come back.
+  await nextChat.locator("textarea").press("Enter");
+  assert.deepEqual(await boxNow(nextChat), { text: "", images: [] });
+  await polled(() => !fs.existsSync(path.join(first.data, "composer-drafts", id + ".json")), "The chat's draft stayed after it was sent");
+  assert.deepEqual(errors, []);
+});
+
 test("a chat waiting on the user's answer as Void quits is theirs to go on with, not resumed by itself", async (t) => {
   const first = await folderless(t);
-  await first.app.evaluate(({ app }) => {
-    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
-    const { Providers } = load("./providers");
-    Providers.prototype.agentFor = async () => null;
-    Providers.prototype.languageModel = load("./providers/mock").mockModel;
-  });
+  await mockModel(first.app);
   const input = first.page.locator(".new-chat textarea");
   await input.fill('/tool ask_user_text {"awaiting":"Tax rate","message":"What tax rate should I use?"}');
   await input.press("Enter");

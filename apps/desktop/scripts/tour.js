@@ -52,6 +52,7 @@ git(MAIN, "commit", "-qm", "init");
 git(MAIN, "remote", "add", "origin", "git@github.com:acme/shop.git");
 git(MAIN, "worktree", "add", "-q", "-b", "checkout-flow", WT);
 git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
+git(MAIN, "branch", "release/next", "main");
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
 // A local push beside Fix totals' PR. Date it after the worktree's creation (the reflog rounds to seconds).
@@ -492,8 +493,8 @@ async function teamScreens() {
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
-  // Its list: the worktrees, then a new one's, named by the branch it comes off.
-  await page.getByRole("option", { name: "checkout-flow", exact: true }).waitFor();
+  // Existing worktrees, the checkout and another branch to start a new worktree from.
+  await page.getByRole("option", { name: "release/next", exact: true }).waitFor();
   await sleep(300);
   await shot("kanban-worktrees");
   await page.getByRole("option", { name: "checkout-flow", exact: true }).click();
@@ -563,8 +564,8 @@ async function teamScreens() {
     await shot("chat-tool-lines");
   }
   // A turn's edits (A turn's edits): a reply whose command changed two files and added one, the block under it; a file in it
-  // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. The Changes tab
-  // closed after, the column hidden, as the screens after it start.
+  // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. Leave Changes
+  // open as it is when this group is skipped: the side-column screens use that tab.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
     await send(CHAT, `/tool bash ${JSON.stringify({ command })}`);
@@ -583,9 +584,8 @@ async function teamScreens() {
     await edits.locator(".turn-edits-undone").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits-undone");
-    await page.locator('.side-tab[data-side-tab="changes"]').hover();
-    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
-    await closeColumn();
+    // Give Undo's reminder a turn of its own. Otherwise the mock echoes it along with Running's first /tool command.
+    await send(CHAT, "Thanks");
   }
   // What's running at the end of the chat (Running): a background command and a background agent, one line; clicked, the side
   // column's Background tab (Running: the agent and command; Past: the task's reviews); the agent's card, its page, its steps as they

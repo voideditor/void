@@ -1,4 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
+import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
 import type { Review, ReviewerTiming, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
@@ -114,12 +115,10 @@ export interface Project {
   mergeInto?: string;
   /** The linked project on the team shown. A local checkout can belong to several teams. */
   teamScope?: TeamProjectScope;
-  /**
-   * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
-   * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
-   * (or with its folder gone).
-   */
+  /** Its checkout's label: branch or folder name; null with no folder or its folder gone. */
   branch: string | null;
+  /** The actual Git branch, never a folder name. Null on detached HEAD or without a repository. */
+  checkoutBranch: string | null;
   /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
@@ -610,7 +609,8 @@ export type SortableKind = "project" | "worktree";
 /** A repo the user has used with another coding agent, offered as a project: its main worktree (`path`), and its name. */
 export interface Suggestion { path: string; label: string }
 
-export interface CreateThreadInput {
+/** Its own settings as the task box shows them; not given, the latest new tasks start with. */
+export interface CreateThreadInput extends OwnSettings {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */
@@ -622,11 +622,8 @@ export interface CreateThreadInput {
   text: string;
   /** What a new worktree's branch is named after; not given, the message, till the model names the task (main/taskLife.ts nameBranch). */
   worktreeName?: string;
-  /** The model for its replies, and how (as the task box shows them); not given, the latest new tasks start with. */
-  model?: string;
-  effort?: Effort;
-  fast?: true;
-  autoApprove?: boolean;
+  /** For a new worktree only: start its own branch at this branch's tip (local, else origin), instead of the checkout's HEAD. */
+  baseBranch?: string;
   /** Files sent with the message, as data URLs; with one, the text can be empty. */
   files?: FileUIPart[];
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */

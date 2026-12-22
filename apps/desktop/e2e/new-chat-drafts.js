@@ -32,6 +32,14 @@ fs.writeFileSync(path.join(REPO, "README.md"), "# Demo\n");
 git(REPO, "init", "-qb", "main");
 git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
+// Two branches without worktrees: one only here and one whose commit exists only on origin.
+const origin = path.join(WORK, "origin.git");
+git(WORK, "clone", "-q", "--bare", REPO, origin);
+git(REPO, "remote", "add", "-t", "main", "origin", origin);
+const preview = git(origin, "commit-tree", "main^{tree}", "-p", "main", "-m", "Preview");
+git(origin, "branch", "team/preview", preview);
+const local = git(REPO, "commit-tree", "main^{tree}", "-p", "main", "-m", "Local");
+git(REPO, "branch", "local-only", local);
 for (const branch of ["alpha", "beta"]) git(REPO, "worktree", "add", "-q", "-b", branch, path.join(WORK, branch));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 
@@ -63,9 +71,9 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   const showing = (label) =>
     page.waitForFunction((label) => document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === label, label, { timeout: 10000 });
   /** The project's Kanban, from its row in the sidebar: its box, for a new worktree. */
-  const openNewWorktree = async () => {
+  const openNewWorktree = async (checkout = "main") => {
     await project.locator(".row-main").click();
-    await showing("main");
+    await showing(checkout);
   };
   /**
    * The Kanban's box for a worktree (it has no chat yet, so no task on the Kanban): picked in its Worktree picker, from a new
@@ -79,7 +87,8 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   };
   /** Sends what's typed; once its chat shows, its task's page, with its reply in. */
   const send = async (text) => {
-    await box.press("Enter");
+    // Wait for the picker to release focus and the draft to be sendable, even just after a reload.
+    await page.locator('.new-chat .composer button[aria-label="Send"]').click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, text, { timeout: 20000 });
     await page.waitForSelector('.composer button[aria-label="Send"]', { timeout: 20000 });
   };
@@ -136,6 +145,39 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   check((await typed()) === "", "sent from there, the box for a new worktree is empty again", await typed());
   await openWorktree("alpha");
   check((await typed()) === "", "and the worktree it was typed in doesn't have it: it went with the box", await typed());
+
+  // ---- a branch without a worktree: keep the draft, start a new task branch from that commit
+  const startFrom = async (base, draft, tip, checkout = "main") => {
+    await openNewWorktree(checkout);
+    const before = git(REPO, "branch", "--format=%(refname:short)").split("\n");
+    await box.fill(draft);
+    await page.click('.kanban .new-chat button[aria-label="Worktree"]');
+    await page.getByRole("option", { name: base, exact: true }).click();
+    await showing(base);
+    check((await typed()) === draft, `picking ${base} keeps what's typed`, await typed());
+    await send(draft);
+    const folder = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === draft)?.worktreePath;
+    const branch = folder && git(folder, "branch", "--show-current");
+    const head = folder && git(folder, "rev-parse", "HEAD");
+    check(branch && !before.includes(branch) && branch !== base && head === tip, `the task is on a new branch at the tip of ${base}`, { folder, branch, head, tip });
+  };
+  await startFrom("team/preview", "Check the preview", preview);
+  // A second task must not start from the cached tip when origin has moved.
+  const next = git(origin, "commit-tree", "main^{tree}", "-p", preview, "-m", "Next");
+  git(origin, "update-ref", "refs/heads/team/preview", next);
+  await startFrom("team/preview", "Check the update", next);
+  await startFrom("local-only", "Check local edits", local);
+  check(git(REPO, "branch", "--show-current") === "main" && git(REPO, "rev-parse", "HEAD") === git(origin, "rev-parse", "main"), "the project's checkout stays on main at its original commit");
+
+  // A detached checkout and a branch named after its folder must offer two different starting commits.
+  const folder = path.basename(REPO);
+  const original = git(REPO, "rev-parse", "HEAD");
+  git(REPO, "branch", folder, local);
+  git(REPO, "switch", "-q", "--detach", original);
+  await page.reload();
+  await startFrom(folder, "Use the named branch", local, "Detached HEAD");
+  await startFrom("Detached HEAD", "Use the checkout", original, "Detached HEAD");
+  check(git(REPO, "branch", "--show-current") === "" && git(REPO, "rev-parse", "HEAD") === original, "the checkout stays detached at its original commit");
 
   const saved = await page.evaluate(() => localStorage.getItem("new-chat-drafts"));
   check(saved === "{}", "nothing's kept once everything typed is sent", saved);

@@ -16,10 +16,10 @@ import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
-import { createWorktree, filesTree, git, hasCommit, worktreesOf } from "./git";
+import { filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
-import { branchName, messageInput } from "./messages";
+import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
@@ -29,19 +29,13 @@ import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
-import { goOnPastMerge, nameBranch } from "./taskLife";
-
-/** A new worktree in `repo`, its branch named after `name`; with no commit to branch from (a plain folder), the folder itself. */
-async function newWorktree(repo: string, name: string): Promise<Worktree> {
-  const worktree = (await hasCommit(repo)) ? await createWorktree(repo, branchName(name), await store.worktreesFolder(), { mode: await store.worktreeMode() }) : (await worktreesOf(repo)).worktrees.find((w) => w.isMain);
-  if (!worktree) throw new Error("Worktree not found.");
-  return worktree;
-}
+import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
 /** Use the selected worktree or create one when the project has a folder. */
-async function worktreeFor(project: StoredProject | null, worktreePath: string | null, name: string) {
+async function worktreeFor(project: StoredProject | null, { worktreePath, baseBranch }: CreateThreadInput, name: string) {
+  if (baseBranch !== undefined && (worktreePath !== null || !project?.path)) throw new Error("Only a new worktree in a Git repository can start from a branch.");
   const mode = await defaultChatMode();
-  if (worktreePath === null) return { worktree: project?.path ? await newWorktree(project.path, name) : null, mode };
+  if (worktreePath === null) return { worktree: project?.path ? await newWorktree(project.path, name, baseBranch) : null, mode };
   const { git, worktrees } = project?.path ? await worktreesOf(project.path) : { git: false, worktrees: [] };
   const worktree = worktrees.find((w) => w.path === worktreePath);
   if (!worktree) throw new Error("Worktree not found.");
@@ -72,7 +66,7 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
   const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
-  const { worktree, mode } = await worktreeFor(project, input.worktreePath, names.branch);
+  const { worktree, mode } = await worktreeFor(project, input, names.branch);
   const now = Date.now();
   const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source }, [], mode);
   const thread: Thread = {

@@ -211,12 +211,19 @@ function checkoutOf(dir: string): Promise<string> {
   return found;
 }
 
-/** Whether the repository has `branch`, here or on origin. */
-const hasBranch = (repo: string, branch: string) =>
-  git(repo, "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).then(
-    () => true,
-    () => git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${branch}`).then(() => true, () => false),
-  );
+/** The full hash at this exact ref, never a tag or revision matched by Git's shorthand rules. */
+const refHash = async (repo: string, ref: string) => (await git(repo, "show-ref", "--verify", "--hash", ref)).trim();
+
+/** A local branch always wins. A new task can use a cached origin tip only if it's current or origin is unreachable. */
+async function branchTip(repo: string, branch: string, checkOrigin = false): Promise<string> {
+  const ref = `refs/heads/${branch}`;
+  const local = await refHash(repo, ref).catch(() => "");
+  if (local) return local;
+  const cached = await refHash(repo, `refs/remotes/origin/${branch}`).catch(() => "");
+  if (!cached || !checkOrigin) return cached;
+  const listed = await gitOrigin(repo, "ls-remote", "--heads", "origin", ref).then(({ stdout }) => stdout, () => null);
+  return listed === null || listed.split("\n").includes(`${cached}\t${ref}`) ? cached : "";
+}
 
 /** All tasks in this checkout use the same local merge target, regardless of team. */
 export async function defaultBranchOf(repo: string): Promise<string | null> {
@@ -225,7 +232,7 @@ export async function defaultBranchOf(repo: string): Promise<string | null> {
 
 /** Use the chosen branch while it exists locally or on origin, otherwise the repository default. */
 export async function branchFor(repo: string, chosen: string | undefined): Promise<string | null> {
-  if (chosen && (await hasBranch(repo, chosen))) return chosen;
+  if (chosen && (await branchTip(repo, chosen))) return chosen;
   return repoDefaultBranch(repo);
 }
 
@@ -248,14 +255,23 @@ export async function originBranches(repo: string): Promise<string[]> {
   return out.split("\n").map((line) => line.split("\trefs/heads/")[1]).filter((name): name is string => !!name && name !== "HEAD");
 }
 
-/** The picker needs a ref; continuing a merged task needs its newest commit. Update the tracking ref even in a single-branch clone. */
-export async function fetchMergeBranch(repo: string, branch: string, when: "if-missing" | "refresh"): Promise<void> {
+/** The branch picked for a merge or a new task, by commit. Continuing a merged task always refreshes origin's tip, even in a single-branch clone. */
+export async function fetchMergeBranch(repo: string, branch: string, when: "if-missing" | "new-task" | "refresh"): Promise<string> {
   const ref = `refs/heads/${branch}`;
-  await git(repo, "check-ref-format", ref);
-  if (when === "if-missing" && await hasBranch(repo, branch)) return;
-  await gitOrigin(repo, "fetch", "--no-tags", "--no-prune", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", `${ref}:refs/remotes/origin/${branch}`).catch(() => {
+  // Check the full ref: check-ref-format --branch would expand a previous checkout like @{-1}.
+  const valid = typeof branch === "string" && branch !== "HEAD" && !branch.startsWith("-") && await git(repo, "check-ref-format", ref).then(() => true, () => false);
+  if (!valid) throw new Error("Choose a valid Git branch.");
+  if (when !== "refresh") {
+    const tip = await branchTip(repo, branch, when === "new-task");
+    if (tip) return tip;
+  }
+  const remote = `refs/remotes/origin/${branch}`;
+  try {
+    await gitOrigin(repo, "fetch", "--no-tags", "--no-prune", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", `${ref}:${remote}`);
+    return await refHash(repo, remote);
+  } catch {
     throw new Error(`Couldn’t fetch ${branch} from origin. Check your connection and that the branch still exists.`);
-  });
+  }
 }
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);

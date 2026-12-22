@@ -63,6 +63,8 @@ function openTab(owner: string | null): Tab {
   view.setVisible(false);
   win.contentView.addChildView(view);
   const wc = view.webContents;
+  // Pinching a trackpad zooms in, as in a browser (Electron allows none by default).
+  void wc.setVisualZoomLevelLimits(1, 3);
   handleShortcuts(wc, true);
   const tab: Tab = { id: `b${++opened}`, view, console: [], owner, cdp: new Cdp(wc), scale: 1 };
   wc.on("console-message", ({ level, message }) => {

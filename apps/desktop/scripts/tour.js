@@ -671,7 +671,7 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: preview four of six files, expand the rest, collapse the whole block and open This turn beside the chat.
+  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat.
   // Undo, asked first, then the block undone. The Changes tab
   // closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
@@ -681,8 +681,6 @@ async function teamScreens() {
     await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator(".turn-edits-more").click();
-    await shot("turn-edits-all");
     await edits.locator(".turn-edits-toggle").click();
     await shot("turn-edits-closed");
     await edits.locator(".turn-edits-toggle").click();

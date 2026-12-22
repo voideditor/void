@@ -105,7 +105,7 @@ export type Database = {
       devices: Columns<{ id: string; install_id: string }>;
       projects: Columns<ProjectRow>;
       tasks: Pointing<TaskRow, "tasks_project", ["project_id", "org_id"], "projects", ["id", "org_id"]>;
-      task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; mode: "chat" | "spec" | null; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
+      task_chats: Pointing<{ id: string; task_id: string; conversation_id: string | null; kind: "manager" | "agent"; ordinal: number; title: string; branch: string | null }, "task_chats_task_id_fkey", ["task_id"], "tasks", ["id"]>;
       messages: Pointing<{ id: string; chat_id: string; seq: number; role: string; parts: unknown; done: boolean; created_at: string; sender_id: string | null; inbox_id: string | null; is_app: boolean; via_chat?: boolean; source_chat_id?: string | null }, "messages_chat_id_fkey", ["chat_id"], "task_chats", ["id"]>;
       pr_bots: Columns<{ id: string; project_id: string; org_id: string; name: string; color: BotColor; system_prompt: string; enabled: boolean; created_at: string }>;
     };

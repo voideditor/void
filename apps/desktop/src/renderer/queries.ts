@@ -2,7 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, ReviewerTiming, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, ReviewerTiming, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
@@ -113,14 +113,6 @@ const aiSetting =
 export const setDefaultModel = aiSetting(api.setModel, (s, model: string) => ({ ...s, model }));
 export const setEffort = aiSetting(api.setEffort, (s, model: string, effort: Effort) => ({ ...s, efforts: { ...s.efforts, [model]: effort } }));
 export const setFast = aiSetting(api.setFast, (s, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } }));
-export const setChatMode = aiSetting(
-  async (mode: ChatMode) => {
-    const next = await api.setChatMode(mode);
-    void queryClient.invalidateQueries({ queryKey: ["own-system-prompt"] });
-    return next;
-  },
-  (s, mode) => ({ ...s, mode }),
-);
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
 /**
  * A provider removed (Settings › Providers): gone at once, and its models, the defaults as the answer will have them

@@ -75,7 +75,6 @@ else {
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
 const thread = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);

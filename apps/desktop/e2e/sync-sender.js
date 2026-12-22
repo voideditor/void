@@ -134,7 +134,7 @@ function fixture(t) {
   const deps = { replying: () => [...live.keys()], liveReply: (id) => live.get(id), status: async () => ({}) };
   function task(id, teamId = "one") {
     const row = { id, teamId, projectId: "local", creator: me, deviceId: "install", title: id, createdAt: ++now,
-      visibility: "shared", mode: "chat", worktreePath: null, messages: [] };
+      visibility: "shared", worktreePath: null, messages: [] };
     threads.push(row);
     return row;
   }

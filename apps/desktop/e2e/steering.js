@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
+const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 
 async function enter(page, text) {
@@ -23,7 +24,7 @@ async function capture(app, page, suffix = "") {
 }
 
 test("steering during startup, thinking and turn completion", async (t) => {
-  const { app, page, errors } = await folderless(t);
+  const { app, page, errors } = await folderless(t, RETINA);
   // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact.
   const control = await app.evaluateHandle(({ app, BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].setSize(1200, 860);
@@ -84,7 +85,8 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await send("Review checkout");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
-  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible(), "the thinking cube sits directly below the active plan");
+  const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille");
+  await thinkingAfterPlan.waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
@@ -166,10 +168,14 @@ test("steering during startup, thinking and turn completion", async (t) => {
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   await emit({ type: "text", delta: "Checking checkout" });
   await log.getByText("Checking checkout").waitFor();
-  assert.ok(await cube.isVisible(), "the same cube stays visible as text streams");
+  assert.equal(await log.locator(".reply-pending").count(), 0, "the cube clears as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
+  const active = log.locator(".chat-plan + .tool-group .tool-group-head", { hasText: "Running tools" });
+  await active.locator("canvas.void-braille").waitFor();
+  assert.equal(await log.locator(".reply-pending").count(), 0, "the tool group owns the cube");
+  await active.click();
   await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).locator(".lucide-file-text").waitFor();
-  assert.ok(await cube.isVisible(), "the same cube stays visible during a tool call");
+  await active.click();
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
   // The old plan and Helper's report stay together before the interruptions. After them, another run
   // mixes calls, a plan update and reports from both task and background agents.
@@ -196,16 +202,18 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
   await emit({ type: "tool-start", id: "read2", server: null, name: "read_file", input: { path: "totals.ts" } });
-  await toggle.getByText("Reading totals.ts").waitFor();
+  await toggle.getByText("Running tools").waitFor();
+  await group.getByText("Reading totals.ts").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
-  // The reply's last run, still going, says Thinking between calls; once the reply goes on, Ran tools.
-  await toggle.getByText("Thinking").waitFor();
-  await emit({ type: "text", delta: "Checking fees" });
   await toggle.getByText("Ran tools").waitFor();
+  await log.locator(".reply-pending", { hasText: "Thinking" }).waitFor();
+  await emit({ type: "text", delta: "Checking fees" });
+  await log.getByText("Checking fees").waitFor();
+  assert.equal(await log.locator(".reply-pending").count(), 0);
   await plan(4);
   await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
-  assert.ok(await log.locator(".chat-plan + .reply-pending canvas.void-braille").isVisible());
+  await thinkingAfterPlan.waitFor();
   const titles = ["Read cart.ts", "Plan · 3 of 5 done", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
   await group.getByText("Plan · 3 of 5 done").click();
@@ -222,7 +230,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   }
   const fees = log.locator(".tool-group").nth(2);
   const rows = fees.locator(".tool-call-title:visible");
-  await fees.getByText("Thinking").click();
+  await fees.getByText("Ran tools").click();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
   await log.locator(".chat-plan").waitFor({ state: "detached" });
@@ -230,7 +238,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
   await emit({ type: "compaction", state: "started" });
   await log.getByText("Compacting", { exact: true }).waitFor();
-  assert.ok(await cube.isVisible(), "the same cube stays visible during compaction");
+  assert.equal(await log.locator(".reply-pending").count(), 0, "Compacting replaces Thinking");
   await emit({ type: "compaction", state: "made" });
   await send("Check shipping too");
   const shipping = sent("Check shipping too");
@@ -246,6 +254,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.ok(before?.height && (await shipping.boundingBox())?.height === before.height);
   await send("Next turn");
   await log.getByText("Follow-up complete").waitFor();
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
@@ -265,7 +274,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
 async function burstDuringSave(app, page, log, id) {
   const block = await app.evaluateHandle(({ BrowserWindow }) => {
     const save = Promise.withResolvers();
-    BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce("sendSpec", (_, args) => {
+    BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce("sendSteer", (_, args) => {
       save.args = args;
       return save.promise;
     });
@@ -288,7 +297,7 @@ async function burstDuringSave(app, page, log, id) {
     assert.deepEqual(await frame.evaluate((f) => f.first), ["", 1, "1", "none", 0, true]);
   }
   const args = await block.evaluate((save) => save.args);
-  const result = await page.evaluate((args) => window.api.sendSpec(...args), args);
+  const result = await page.evaluate((args) => window.api.sendSteer(...args), args);
   await block.evaluate((save, result) => save.resolve(result), result);
   await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.some((s) => s.text === "Second burst")), id);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds", "First burst", "Second burst"]);
@@ -324,7 +333,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   await log.getByText("First answer", { exact: true }).waitFor();
   const save = await app.evaluateHandle(({ BrowserWindow }) => {
     const held = Promise.withResolvers();
-    BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce("sendSpec", () => held.promise);
+    BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce("sendSteer", () => held.promise);
     return held;
   });
   await enter(page, "Held input");
@@ -339,6 +348,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   assert.deepEqual(await agent.evaluate((a) => a.received), []);
   await enter(page, "Check the rate");
   await log.getByText("Late input answered", { exact: true }).waitFor();
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await agent.jsonValue(), { received: ["Check the rate"], prompts: ["Check shipping", "Check the rate"] });
   assert.equal(await log.getByText("Check the rate", { exact: true }).count(), 1);
@@ -374,6 +384,7 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
   await agent.evaluate((a) => a.end.resolve());
   await log.getByText("Answered together", { exact: true }).waitFor();
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request", corrections.join("\n\n")]);
   assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...corrections]);
@@ -458,9 +469,10 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   const expected = [...start, "Checking shipping now.", "And tax", "And refunds", "Done. All totals checked."];
   await log.getByText(expected.at(-1), { exact: true }).waitFor();
   assert.deepEqual(await rows.allTextContents(), expected);
-  assert.ok(await log.locator(".reply-pending").isVisible());
+  assert.equal(await log.locator(".reply-pending").count(), 0, "no thinking indicator under streaming text");
   await capture(app, page, "-order");
   await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   const saved = await page.evaluate(async () => {
     const chats = await Promise.all((await window.api.getState()).threads.map((t) => window.api.readChat(t.id)));
@@ -506,6 +518,7 @@ test("the API loop picks up an interruption after a text-only response with no t
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), [first, next]);
   await api.evaluate((a) => a.hold.resolve());
   await log.getByText("user: /messages", { exact: true }).waitFor();
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(await api.evaluate((a) => a.requests), [[first], [first, next]]);
   const saved = await page.evaluate(async (id) => ({ ...(await window.api.getState()).threads.find((t) => t.id === id), ...(await window.api.readChat(id)) }), id);

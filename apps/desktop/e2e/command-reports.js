@@ -55,7 +55,7 @@ fs.writeFileSync(
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const CHAT = randomUUID();
 const at = Date.now() - 60_000;
 fs.writeFileSync(
@@ -116,7 +116,7 @@ const firstLine = (m) => m.text.split("\n")[0];
   const title = await fold.locator(".tool-call-title").textContent().catch(() => "");
   await fold.locator(".tool-call-head").click();
   const opened = await fold.locator(".agent-report-body").innerText().catch(() => "");
-  check(title === 'Background command "sleep 1; echo first; echo bg-done; exit 3" failed (exit code 3)' && opened.includes("first\nbg-done"), "in the chat, a line that opens to what it printed", { title, opened });
+  check(title === "sleep failed (exit code 3)" && opened.includes("sleep 1; echo first; echo bg-done; exit 3") && opened.includes("first\nbg-done"), "in the chat, the program opens to the command and what it printed", { title, opened });
   await fold.locator(".tool-call-head").click();
 
   // ---- a report that comes while the reply waits on a question waits too: answered on its card's line, the reply goes on with

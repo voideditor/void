@@ -1,16 +1,18 @@
 import clsx from "clsx";
-import { Bot, Layers, Square, SquareTerminal } from "lucide-react";
+import { ChevronDown, Layers, Sparkles, Square, SquareTerminal } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { RadioGroup } from "radix-ui";
+import { Popover, RadioGroup } from "radix-ui";
 import type { AppState, RepoReviewer, ReviewRun, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
 import { Kept } from "./kept";
+import { CopyButton } from "./Markdown";
+import { usePopupBounds } from "./popups";
 import { readRun, ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
 import { workIcon } from "./Running";
-import { StateIcon, standing, WorkView } from "./RunView";
+import { StateIcon, WorkView } from "./RunView";
 import type { RunningPick } from "./sideTabs";
 import { Stopwatch } from "./Stopwatch";
 import { Tip } from "./Tip";
@@ -23,7 +25,7 @@ import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { EmptyState } from "./ui/EmptyState";
 import { report } from "./ui/ErrorPopups";
 
-type Pick = Exclude<RunningPick, null>;
+type Pick = Exclude<RunningPick, null | { kind: "reveal" }>;
 type OpenFile = (file: string, line: number | null) => void;
 
 /**
@@ -41,8 +43,8 @@ interface Entry {
   since: number;
   ended: number | null;
   title: string;
-  preview?: string;
-  detail?: string;
+  /** The full command for its popover. `title` shows only its program. */
+  command?: string;
   state: ReactNode;
   /** Its kind's icon, named by its tooltip; none where the list says what it is (a bot's own Runs). */
   kind?: ReactNode;
@@ -61,7 +63,7 @@ interface Entry {
   read?: () => Promise<unknown>;
 }
 
-/** A background agent or command of `chat`'s: what it's for (a command: Running command, and a short preview of it), and Stop while it goes in the background. */
+/** A background agent or command of `chat`'s: what it's for (a command: its program) and Stop while it runs. */
 function workEntry(chat: string, w: WorkItem): Entry {
   const going = w.endedAt === null;
   const command = w.kind === "command";
@@ -74,9 +76,8 @@ function workEntry(chat: string, w: WorkItem): Entry {
     going,
     since: w.startedAt,
     ended: w.endedAt,
-    title: command ? `${going ? "Running" : "Ran"} command` : w.title.replace(/\s+/g, " "),
-    ...(command && { preview: commandPreview(w.title) }),
-    ...(!going && { detail: standing(w) }),
+    title: command ? commandPreview(w.title) : w.title.replace(/\s+/g, " "),
+    ...(command && { command: w.title }),
     state: <StateIcon item={w} />,
     kind: <Icon size={14} />,
     kindName: command ? "Background command" : "Background agent",
@@ -141,9 +142,7 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
           <span className="running-kind">{entry.kind}</span>
         </Tip>
       )}
-      <NameIn id={entry.key} className="label" text={entry.title} />
-      {entry.preview && <code className="list-detail running-preview">{entry.preview}</code>}
-      {entry.detail && <span className="list-detail">{entry.detail}</span>}
+      <NameIn id={entry.key} className={clsx("label", entry.type === "command" && "running-preview")} text={entry.title} />
       {entry.result && (
         <span className="list-detail running-result" data-verdict={entry.result.verdict}>
           {entry.result.text}
@@ -235,7 +234,7 @@ function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
 type Type = "all" | "agent" | "command" | "bot";
 const TYPES: { id: Type; label: string; icon: ReactNode }[] = [
   { id: "all", label: "All", icon: <Layers size={14} aria-hidden /> },
-  { id: "agent", label: "Background agents", icon: <Bot size={14} aria-hidden /> },
+  { id: "agent", label: "Background agents", icon: <Sparkles size={14} aria-hidden /> },
   { id: "command", label: "Commands", icon: <SquareTerminal size={14} aria-hidden /> },
   { id: "bot", label: "Bots", icon: <BotIcon color={undefined} /> },
 ];
@@ -243,7 +242,7 @@ const isType = (id: string): id is Type => TYPES.some((t) => t.id === id);
 
 /**
  * The Background tab's filter, by type (a segmented control of icons alone, atop its groups, each named by its tooltip; the
- * user's call, Dec 20): All (the tab's own Layers), or Background agents (lucide's plain Bot, as their rows), Commands or Bots alone.
+ * user's call, Dec 20): All (the tab's own Layers), or Background agents (Sparkles, as their rows), Commands or Bots alone.
  */
 function TypeFilter({ type, onType }: { type: Type; onType: (type: Type) => void }) {
   return (
@@ -280,6 +279,25 @@ export function RunningList({ entries, by, filter, folds, picked, onFold, onPick
   );
 }
 
+/** The program alone in the bar. Open it to read or copy the original command, line breaks and all. */
+function CommandCrumb({ title, command }: { title: string; command: string }) {
+  const bounds = usePopupBounds();
+  return (
+    <Popover.Root>
+      <Popover.Trigger className="pill running-command" aria-label={`Show full command: ${title}`}>
+        <span className="pill-label">{title}</span>
+        <ChevronDown size={12} className="pill-chevron" aria-hidden />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="menu running-command-menu" aria-label="Full command" align="start" sideOffset={6} {...bounds}>
+          <pre className="code" tabIndex={0}>{command}</pre>
+          <CopyButton text={command} what="the command" />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
 /**
  * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
  * to the list) › what it is, then what it did (A run). A review's, its bot's robot and name a crumb too: clicked, the bot's page
@@ -287,6 +305,16 @@ export function RunningList({ entries, by, filter, folds, picked, onFold, onPick
  */
 function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenBot?: ((botId: string) => void) | undefined; onOpenFile: OpenFile }) {
   const botId = entry?.botId;
+  let title: ReactNode;
+  if (botId && onOpenBot) {
+    title = (
+      <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
+        {entry.bot}
+        <span className="bar-title">{entry.title}</span>
+      </button>
+    );
+  } else if (entry?.command !== undefined) title = <CommandCrumb title={entry.title} command={entry.command} />;
+  else title = <>{entry?.bot}<span className="bar-title">{entry?.title}</span></>;
   return (
     <div className="running-item">
       <div className="bar sub-bar">
@@ -295,17 +323,7 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
           Background
         </button>
         <CrumbSeparator />
-        {botId && onOpenBot ? (
-          <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
-            {entry.bot}
-            <span className="bar-title">{entry.title}</span>
-          </button>
-        ) : (
-          <>
-            {entry?.bot}
-            <span className={clsx("bar-title", entry?.preview !== undefined && "running-command")}>{entry?.preview ?? entry?.title ?? ""}</span>
-          </>
-        )}
+        {title}
       </div>
       {pick.kind === "work" ? <WorkView key={pick.id} chat={pick.chat} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} /> : <ReviewRunView key={pick.id} id={pick.id} cwd={cwd} onOpenFile={onOpenFile} />}
     </div>
@@ -317,11 +335,23 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
  * together, what goes (Running, with Stop), then what's ended (Past), a row each; one clicked (`pick`), its page in the
  * tab's place, Background to the list as it was left (Kept: folded, scrolled).
  */
-export function RunningTab({ owner, runs, pick, cwd, onPick, onOpenBot, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenBot: (botId: string) => void; onOpenFile: OpenFile }) {
+export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenBot, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenBot: (botId: string) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
-  const [folds, setFolds] = useState<Folds>({});
+  const [folds, setFolds] = useState<Folds>({ past: false });
   const [type, setType] = useState<Type>("all");
+  // A review's Session crumb reveals its row even if its group is folded or filtered out. Do this once per request,
+  // so the user can immediately fold it again. Opening the tab normally leaves both choices alone.
+  const [revealed, setRevealed] = useState<RunningPick>(null);
+  if (requested?.kind === "reveal" && requested !== revealed) {
+    const run = runs?.find((r) => r.id === requested.id);
+    if (run) {
+      setRevealed(requested);
+      setFolds({ ...folds, [run.review.state === "running" ? "running" : "past"]: true });
+      if (type !== "bot") setType("all");
+    }
+  }
+  const pick = requested?.kind === "reveal" ? null : requested;
   const page = pick && `${pick.kind}:${pick.id}`;
   return (
     <Kept

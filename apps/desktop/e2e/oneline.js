@@ -209,9 +209,8 @@ fs.writeFileSync(
     };
   }));
   check(labels.length >= 3 && labels.every((l) => !l.cut) && labels.some((l) => l.text === "Environment variables"), "the row labels and Environment variables heading fit", labels);
-  // Its memories always the team's (Memories' folder, synced across it); every other row this computer's alone.
-  // Its memories too (main/sharing.ts): a project on no team's list keeps them on this computer.
-  check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, merge target, environment variables and memories are all local", labels);
+  // A project on no team's list keeps its memories on this computer (main/sharing.ts).
+  check(labels.every((l) => l.scope === "Only you"), "An unshared project's name, folder, environment variables and memories are all local", labels);
   check(labels.every((l) => l.gap !== null && l.gap === labels[0].gap) && labels[0].gap > 0 && labels[0].gap <= 8, "Long paths and variable names keep each scope icon just after its name, the same gap on each", labels);
   await shot("light-settings");
   await page.evaluate(() => window.api.setTheme("dark"));
@@ -220,11 +219,8 @@ fs.writeFileSync(
 
   await settingsAction(page, active.locator(".project-folder-row"), "Disconnect folder");
   await active.getByRole("button", { name: "Add folder…" }).waitFor();
-  const mergeInto = active.locator('[data-section="general"] .setting', { has: page.locator('.setting-name:text-is("Merge into")') });
-  const target = await line(mergeInto.locator(".label"));
-  const branchPicker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
-  check(target.oneLine && target.ellipsis && target.text === BRANCH && !(await branchPicker.count()), "after unlinking, the saved merge branch stays on one line with an ellipsis and no picker", target);
-  check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible too");
+  check(!(await active.getByText(BRANCH, { exact: true }).count()), "unlinking the folder doesn't reveal the saved merge target");
+  check((await active.locator('[data-setting="Environment variables"] .setting-list-name').textContent()) === VAR, "the project's environment variable stays visible");
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

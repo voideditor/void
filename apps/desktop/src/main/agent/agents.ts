@@ -1,6 +1,6 @@
 import { chatLink } from "../../shared/chatLinks";
 import { CUT, ENDED } from "../../shared/reports";
-import { savedLog } from "../../shared/specState";
+import { savedLog } from "../../shared/messages";
 import type { Message, StopBy, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
 import { interrupt, isBusy, liveReply, replyFailed, type ReplyOutcome } from "../ai";
 import { forgetBackgroundChat, knowBackgroundChats, runningSubagents } from "../backgroundChats";
@@ -27,14 +27,6 @@ const waiting = new Map<string, (report: string) => void>();
 
 /** Each parent's reports so far, held till none of the turns it began goes on. */
 const batches = new Map<string, { of: string; at: number; text: string }[]>();
-/** Children done with a turn their parent began, their reports held for it (batches) till they're in its chat. */
-const unreported = new Set<string>();
-
-/**
- * The chats owing their parent a report (AppState.owing): on a turn it began (`owed`), or done with it, their report not in its
- * chat yet. At work, as their parent sees them: what it handed them (a spec's items) shows in progress till then.
- */
-export const owing = (threads: readonly ThreadHead[]): string[] => threads.filter((t) => !t.archivedAt && (t.owed === true || unreported.has(t.id))).map((t) => t.id);
 
 /** Where a child is (list_agents, its report). */
 export type AgentState = "working" | "waiting" | "stopped" | "failed" | "done";
@@ -231,12 +223,7 @@ async function sendBatch(store: Store, parent: string): Promise<void> {
   if (isBusy(parent) || (await store.threads()).some((t) => t.parentId === parent && t.owed && !t.archivedAt && !waiting.has(t.id))) return;
   const batch = batches.get(parent) ?? [];
   batches.delete(parent);
-  try {
-    if (batch.length > 0) await reportAll(parent, batch);
-  } finally {
-    // In its chat now (or it's been shown what they'd say since: check_background).
-    for (const r of batch) unreported.delete(r.of);
-  }
+  if (batch.length > 0) await reportAll(parent, batch);
 }
 
 const clearOwed = (store: Store, id: string) =>
@@ -265,7 +252,6 @@ async function settleOwed(store: Store, id: string, by: StopBy | null, at: numbe
 
 /** A wait gets exactly one tool result. Other completions arrive together. */
 async function sendResult(store: Store, chat: Thread, parent: string, { at, heard }: { at: number; heard: ((report: string) => void) | undefined }): Promise<void> {
-  if (!heard) unreported.add(chat.id);
   const text = reportOf(chat, await describe(store, chat));
   if (heard) return heard(text);
   const others = (batches.get(parent) ?? []).filter((r) => r.of !== chat.id);

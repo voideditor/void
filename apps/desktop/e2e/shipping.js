@@ -34,7 +34,7 @@ git(TASK, "add", ".");
 git(TASK, "commit", "-qm", "Write the notes");
 
 const projects = path.join(DATA, "projects.json");
-fs.writeFileSync(projects, JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, gitPermissions: { commits: false, push: "allow", prs: false } }]));
+fs.writeFileSync(projects, JSON.stringify([{ id: "p-demo", name: "demo", path: REPO, mergeInto: "release", gitPermissions: { commits: false, push: "allow", prs: false } }]));
 const at = Date.now() - 30 * 60_000;
 const ROOT = "aaaaaaaa-0000-4000-8000-000000000001";
 const file = path.join(DATA, "threads", `${ROOT}.json`);
@@ -50,7 +50,6 @@ fs.writeFileSync(
     updatedAt: at,
     readAt: at,
     model: "claude-sonnet-5-5",
-    mode: "chat",
     messages: [
       { id: "m-1", role: "user", text: "Write the notes", createdAt: at },
       { id: "r-1", role: "assistant", text: "Done.", createdAt: at },
@@ -86,7 +85,7 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
     }
   };
 
-  // A task with its own commit starts in progress. Its project still offers the local branch picker.
+  // A task with its own commit starts in progress. Its project's saved local target still applies without a picker.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban-group[data-group="in_progress"] .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   const status = await page.evaluate(async (folder) => (await window.api.getStatus("p-demo"))[folder], TASK);
@@ -96,16 +95,13 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const projectSettings = await followProjectLink(page, "demo");
-  const target = projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true });
+  assert.equal(await projectSettings.getByText("Merge into", { exact: true }).count(), 0);
   assert.equal(await projectSettings.locator('[data-section="git"]').count(), 0);
   const state = await page.evaluate(() => window.api.getState());
   assert.ok(!state.projects.some((p) => "gitPermissions" in p));
-  await target.click();
-  const main = page.getByRole("menuitem").filter({ has: page.locator('.label:text-is("main")') });
-  assert.equal(await main.getAttribute("data-checked"), "true");
-  assert.equal(await main.locator(".menu-value").innerText(), "Default");
-  await page.getByRole("menuitem", { name: "release", exact: true }).click();
-  await target.getByText("release", { exact: true }).waitFor();
+  assert.equal(state.projects.find((p) => p.id === "p-demo").defaultBranch, "release");
+  // Saving the project drops retired permissions, not its existing merge preference.
+  await page.evaluate(() => window.api.renameProject("p-demo", "demo"));
   const local = JSON.parse(fs.readFileSync(projects, "utf8")).find((p) => p.id === "p-demo");
   assert.equal(local.mergeInto, "release");
   assert.ok(!("gitPermissions" in local));

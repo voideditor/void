@@ -9,6 +9,7 @@ import { api, errorMessage, platform } from "./api";
 import { attachmentText, OpenAttachment, previewImage } from "./attachmentFiles";
 import { attachmentsOf, droppedFiles, FOLDER_TYPE, TURNED_AWAY } from "./attachments";
 import { imageMenu } from "./imageMenu";
+import { useImageZoom, ZoomControls } from "./ImageZoom";
 import { MenuOn, RightClickMenu } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { DialogClose } from "./ui/DialogClose";
@@ -100,7 +101,7 @@ export function FileCards({ files, className, onRemove }: { files: Attachment[];
   );
 }
 
-// ---- An image opened: over the window, as big as it fits (never bigger than it is), grown from its card and back into it.
+// ---- An image opened: grown from its card to fit the window; back into it even when zoomed.
 
 type Viewing = { files: FileUIPart[]; start: number; from: HTMLImageElement | null };
 let viewing: Viewing | null = null;
@@ -128,7 +129,8 @@ const EASE = "cubic-bezier(0.2, 0, 0, 1)";
  */
 function asCard(from: HTMLImageElement, image: HTMLImageElement): Keyframe {
   const card = from.getBoundingClientRect();
-  const at = image.getBoundingClientRect();
+  // Keyframes are relative to the fitted box, not the transformed (zoomed or still opening) image.
+  const at = { left: image.offsetLeft, top: image.offsetTop, width: image.offsetWidth, height: image.offsetHeight };
   if (!card.width || !card.height || !at.width || !at.height) return { opacity: 0 };
   const radius = parseFloat(getComputedStyle(from.parentElement ?? from).borderRadius);
   const scale = Math.max(card.width / at.width, card.height / at.height);
@@ -139,7 +141,15 @@ function asCard(from: HTMLImageElement, image: HTMLImageElement): Keyframe {
   return { transform: `translate(${dx}px, ${dy}px) scale(${scale})`, clipPath: `inset(${inY}px ${inX}px round ${radius / scale}px)` };
 }
 
-const AS_ITSELF: Keyframe = { transform: "none", clipPath: "inset(0px 0px round var(--radius-lg))" };
+const AS_ITSELF = { transform: "none", clipPath: "inset(0px 0px round var(--radius-lg))" };
+
+/** Start from exactly what's on screen, even partway through a zoom. */
+function shrink(image: HTMLImageElement, back: Keyframe | null, ms: number) {
+  const { transform, clipPath } = getComputedStyle(image);
+  const here = { transform, clipPath: clipPath === "none" ? AS_ITSELF.clipPath : clipPath };
+  for (const animation of image.getAnimations()) animation.cancel();
+  return image.animate([here, back ?? { ...here, opacity: 0 }], { duration: ms, easing: EASE, fill: "forwards" });
+}
 
 /** The image opened, if one is; mounted once, by the app. */
 export function ImageViewer() {
@@ -147,11 +157,15 @@ export function ImageViewer() {
   return shown ? createPortal(<Viewer {...shown} />, document.body) : null;
 }
 
-/** Keep the focus on the viewer's controls, including when Close is the only one. */
-function viewerKey(e: ReactKeyEvent, close: () => void, move: (by: number) => void) {
+const ZOOM_KEYS = new Map([["+", 1], ["=", 1], ["-", -1], ["0", 0]]);
+
+/** Keep the focus on the viewer's controls. Leave the window's own zoom shortcuts alone. */
+function viewerKey(e: ReactKeyEvent, close: () => void, move: (by: number) => void, zoom: (by: number) => void) {
   // The image menu is in a portal. Its keys belong to the menu until it's dismissed.
   if (e.target instanceof Node && !e.currentTarget.contains(e.target)) return;
-  if (e.key === "Escape") close();
+  const by = e.metaKey || e.ctrlKey || e.altKey ? undefined : ZOOM_KEYS.get(e.key);
+  if (by !== undefined) zoom(by);
+  else if (e.key === "Escape") close();
   else if (e.key === "ArrowLeft") move(-1);
   else if (e.key === "ArrowRight") move(1);
   else if (e.key === "Tab") {
@@ -174,6 +188,7 @@ function Viewer({ files, start, from }: Viewing) {
   const dim = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
+  const zoom = useImageZoom(image, closing);
   const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : MS;
   useLayoutEffect(() => {
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -188,38 +203,45 @@ function Viewer({ files, start, from }: Viewing) {
     return () => from.classList.remove("viewed");
   }, [from, index, start]);
   const move = (by: number) => {
-    if (!closing.current) setIndex((i) => (i + by + files.length) % files.length);
+    if (closing.current || files.length === 1) return;
+    zoom.step(0);
+    setIndex((i) => (i + by + files.length) % files.length);
   };
   const close = () => {
     const [img, backdrop] = [image.current, dim.current];
     if (closing.current || !img || !backdrop) return;
     closing.current = true;
-    const back = index === start && from?.isConnected && from.checkVisibility() ? asCard(from, img) : { opacity: 0 };
-    const going = [img.animate([AS_ITSELF, back], { duration: ms, easing: EASE, fill: "forwards" }), backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: EASE, fill: "forwards" })];
+    const back = index === start && from?.isConnected && from.checkVisibility() ? asCard(from, img) : null;
+    const going = [shrink(img, back, ms), backdrop.animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: EASE, fill: "forwards" })];
     void Promise.all(going.map((a) => a.finished)).finally(() => setViewing(null));
   };
   if (!file) return null;
   return (
     <div
+      ref={zoom.viewer}
       className="image-viewer"
       role="dialog"
       tabIndex={-1}
       aria-modal="true"
       aria-label={file.filename ?? "Image"}
-      onKeyDown={(e) => viewerKey(e, close, move)}
+      onKeyDown={(e) => viewerKey(e, close, move, zoom.step)}
     >
       <div ref={dim} className="overlay image-viewer-dim" onClick={close} />
       <RightClickMenu entries={imageMenu(file)} returnFocus>
-        <img key={index} ref={image} className="image-viewer-image" src={file.url} alt={file.filename ?? "Image"} draggable={false} />
+        <img key={index} ref={image} {...zoom.imageProps} src={file.url} alt={file.filename ?? "Image"} draggable={false} />
       </RightClickMenu>
       <DialogClose ref={closeButton} onClick={close} />
-      {files.length > 1 && (
-        <div className="image-viewer-nav">
-          <button type="button" className="icon-button" aria-label="Previous image" aria-keyshortcuts="ArrowLeft" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
-          <span aria-live="polite">{index + 1} / {files.length}</span>
-          <button type="button" className="icon-button" aria-label="Next image" aria-keyshortcuts="ArrowRight" onClick={() => move(1)}><ChevronRight size={16} /></button>
-        </div>
-      )}
+      <div className="image-viewer-nav">
+        {files.length > 1 && (
+          <>
+            <button type="button" className="icon-button" aria-label="Previous image" aria-keyshortcuts="ArrowLeft" onClick={() => move(-1)}><ChevronLeft size={16} /></button>
+            <span aria-live="polite">{index + 1} / {files.length}</span>
+            <button type="button" className="icon-button" aria-label="Next image" aria-keyshortcuts="ArrowRight" onClick={() => move(1)}><ChevronRight size={16} /></button>
+            <span className="image-viewer-divider" />
+          </>
+        )}
+        <ZoomControls scale={zoom.scale} step={zoom.step} />
+      </div>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 // itself): VOID_ANALYTICS=1 makes a run from source send, to VOID_ANALYTICS_HOST. The first run sends app_opened
 // (first_open), signed out, from a random ID kept in analytics.json, with no person profile; signed in (the stand-in
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
-// getting started done, a project added, a spec made in a new worktree, its reply, an item sent to it, a pane chosen from a
+// getting started done, a project added, a chat made in a new worktree, its reply, a message sent to it, a pane chosen from a
 // new tab; each with the app's version, the system and the chip. None says what was typed, a name or a
 // path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Toggles › Analytics, Share
 // till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
@@ -29,7 +29,7 @@ const REPO = path.join(WORK, "secret-repo");
 const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const PROMPT = "Rename the hidden-orchid module";
-const ITEM = "Then bring back the velvet-falcon tests";
+const FOLLOWUP = "Then bring back the velvet-falcon tests";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -59,7 +59,7 @@ fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [DATA, BIN, REPO, OUT]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "spec" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(REPO, "README.md"), "# Secret\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
@@ -153,20 +153,21 @@ const openToggles = async (page) => {
     await pastConnections(page);
     await page.waitForSelector(".sidebar");
     const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
-    const { threadId } = await page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text, spec: true }), { projectId, text: PROMPT });
+    const { threadId } = await page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text }), { projectId, text: PROMPT });
     // Its reply, which the window asks for, ends.
-    const replied = await until(() => page.evaluate((id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => !s.replying.includes(id) && chat?.messages.some((m) => m.role === "assistant")), threadId), 30000);
-    check(!!replied, "the spec's first reply came and ended");
-    // An item sent to it, and the reply to that ending: a second answer, and nothing replying.
-    const answers = (id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => (s.replying.includes(id) ? -1 : chat.messages.filter((m) => m.role === "assistant").length));
+    const answers = (id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) =>
+      s.replying.includes(id) || !chat ? -1 : chat.messages.filter((m) => m.role === "assistant").length,
+    );
+    check(!!(await until(async () => (await page.evaluate(answers, threadId)) > 0, 30000)), "the chat's first reply came and ended");
+    // A message sent to it, and the reply to that ending: a second answer, and nothing replying.
     const first = await page.evaluate(answers, threadId);
-    await page.evaluate(({ threadId, text }) => window.api.sendSpec(threadId, text, []), { threadId, text: ITEM });
-    check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the item's reply came and ended");
+    await page.evaluate(({ threadId, text }) => window.api.sendMessage(threadId, text, []), { threadId, text: FOLLOWUP });
+    check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the follow-up's reply came and ended");
     // A pane, from a new tab beside the chat (its task's, opened from the project's Kanban, which its row in the sidebar
     // opens).
     await page.locator(".tree .row-main", { hasText: "secret-repo" }).click().catch(() => {});
     await page.locator(".kanban .task-row", { hasText: PROMPT.split(" ")[0] }).first().click().catch(() => {});
-    await page.locator(".thread-composer textarea, .spec-composer textarea, .composer textarea").first().waitFor({ timeout: 10000 }).catch(() => {});
+    await page.locator(".thread-composer textarea, .composer textarea").first().waitFor({ timeout: 10000 }).catch(() => {});
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
@@ -181,7 +182,7 @@ const openToggles = async (page) => {
     check(typeof id === "string" && /^[0-9a-f-]{36}$/.test(id) && saved().privacy === false && saved().merged === user, "a random ID for the install, kept with sharing on (as it is unless turned off), merged into the account's person (analytics.json)", saved());
     check(
       JSON.stringify(names(events)) === JSON.stringify(["app_opened", "$identify", "welcome_completed", "project_added", "chat_created", "reply_finished", "message_sent", "reply_finished", "pane_opened"]),
-      "each thing done, in order: opened, signed in (the account's person), getting started done, a project, a spec, its reply, an item, its reply, a pane",
+      "each thing done, in order: opened, signed in (the account's person), getting started done, a project, a chat, its reply, a message, its reply, a pane",
       names(events),
     );
     const person = events.find((e) => e.event === "$identify");
@@ -190,10 +191,10 @@ const openToggles = async (page) => {
     check(JSON.stringify(props(by("app_opened"))) === JSON.stringify({ first_open: true }), "app_opened: a first open", props(by("app_opened")));
     check(JSON.stringify(props(by("welcome_completed"))) === "{}", "welcome_completed: nothing more (not the email)", props(by("welcome_completed")));
     check(JSON.stringify(props(by("project_added"))) === JSON.stringify({ how: "existing_folder" }), "project_added: an existing folder", props(by("project_added")));
-    check(JSON.stringify(props(by("chat_created"))) === JSON.stringify({ mode: "spec", new_worktree: true, with_files: false }), "chat_created: a spec, in a new worktree, no files", props(by("chat_created")));
+    check(JSON.stringify(props(by("chat_created"))) === JSON.stringify({ new_worktree: true, with_files: false }), "chat_created: a chat in a new worktree, no files", props(by("chat_created")));
     const reply = props(by("reply_finished"));
     check(reply.provider === "anthropic" && typeof reply.model === "string" && reply.model.startsWith("claude-") && reply.outcome === "done" && reply.steps >= 1 && Number.isInteger(reply.seconds), "reply_finished: the provider and its listed model, done, its steps and seconds", reply);
-    check(JSON.stringify(props(by("message_sent"))) === JSON.stringify({ mode: "spec", kind: "item", with_files: false }), "message_sent: a spec's new item, no files", props(by("message_sent")));
+    check(JSON.stringify(props(by("message_sent"))) === JSON.stringify({ kind: "message", with_files: false }), "message_sent: a follow-up, no files", props(by("message_sent")));
     check(JSON.stringify(events.filter((e) => e.event === "pane_opened").map((e) => e.properties.pane)) === JSON.stringify(["changes"]), "pane_opened: Changes from a new tab", events.filter((e) => e.event === "pane_opened").map(props));
     const tracked = events.filter((e) => e.event !== "$identify");
     const [opened, ...theirs] = tracked;
@@ -209,7 +210,7 @@ const openToggles = async (page) => {
     );
     check(bodies.length > 0 && bodies.every((b) => b.token.startsWith("phc_")), "sent with the project's public token", bodies.map((b) => b.token.slice(0, 4)));
     const all = bodies.map((b) => b.text).join("\n");
-    const leaks = [PROMPT, ITEM, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
+    const leaks = [PROMPT, FOLLOWUP, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
     const emailed = tracked.filter((e) => JSON.stringify(e).includes(EMAIL)).map((e) => e.event);
     check(leaks.length === 0 && emailed.length === 0, "nothing typed, no name or path in anything sent, and the email only on the account's person", { leaks, emailed });
   }
@@ -238,7 +239,7 @@ const openToggles = async (page) => {
     await page.keyboard.press("Escape");
     await page.evaluate(() => window.api.trackPane("files"));
     const [project] = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => p.id)));
-    await page.evaluate((projectId) => window.api.createThread({ projectId, worktreePath: null, text: "Quiet one", spec: false }), project);
+    await page.evaluate((projectId) => window.api.createThread({ projectId, worktreePath: null, text: "Quiet one" }), project);
     check(logs.length === 0, "no errors", logs);
     await app.close();
     check(events.length === at, "after it, nothing: not a pane, a chat, nor the quit's flush", names(events.slice(at)));

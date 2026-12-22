@@ -34,7 +34,7 @@ type OutputPart = Extract<ModelOutput, { type: "content" }>["value"][number];
  */
 type ChatAgent = AgentModelOf & Pick<AgentTurn, "effort" | "fast" | "learned" | "env">;
 /** `steers`: a chat's turn's steering, which takes in what the user sent as it went (steering.ts); none for a subagent's. */
-type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { spec: boolean; tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered };
+type AgentReply = Omit<AgentTurn, "mcp" | "emit" | "model" | "steerable"> & ChatAgent & { tools: ToolSet; write: (chunk: UIMessageChunk) => void; keepPartial: (session: string) => Promise<void>; steers?: Steered };
 
 /** A tool's description: its own, or (one made from the chat's context) what it gives with none. */
 function describe(tool: AppTool): string {
@@ -117,14 +117,14 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
 }
 
 /** Queue saves and concurrent tools may both request delivery. Keep batches in order, including the handoff at turn end. */
-function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSignal, accepted: (message: Message) => void) {
+function delivery(steers: Steered | undefined, signal: AbortSignal, accepted: (message: Message) => void) {
   const serialize = oneAtATime();
   let take: TakeInput | null = null;
   const steer = () => serialize(async () => {
     const send = take;
     if (!send || !steers || signal.aborted || steers.undelivered) return;
     for (const message of await steers.take()) {
-      const prompt = promptOf(modelParts(message, spec, inlineImage));
+      const prompt = promptOf(modelParts(message, inlineImage));
       const result = await send(prompt, { id: message.id, place: () => accepted(message) }).catch(() => false);
       if (!result) {
         // Leave the entire unacknowledged suffix together after the reply (weave), for one follow-up.
@@ -149,14 +149,14 @@ function delivery(steers: Steered | undefined, spec: boolean, signal: AbortSigna
 }
 
 /** One of the agent's turns, written as chunks: its conversation's session, to go on with. */
-async function agentReply({ agent, found, tools, write, keepPartial, steers, spec, ...turn }: AgentReply): Promise<{ session: string | null }> {
+async function agentReply({ agent, found, tools, write, keepPartial, steers, ...turn }: AgentReply): Promise<{ session: string | null }> {
   let session = turn.session;
   let text: string | null = null;
   const closeText = (discard = false) => {
     if (text) write({ type: "text-end", id: text, ...(discard && { providerMetadata: { void: { discarded: true } } }) });
     text = null;
   };
-  const { steer, steerable, finish } = delivery(steers, spec, turn.signal, (message) => {
+  const { steer, steerable, finish } = delivery(steers, turn.signal, (message) => {
     closeText();
     write({ type: "steering-message", id: message.id, parts: (message.parts ?? [{ type: "text", text: message.text }]).filter((part) => part.type === "text" || part.type === "file") });
   });
@@ -275,7 +275,6 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         const done = await agentReply({
           ...chat,
           session,
-          spec: ctx.spec,
           prompt: agentPrompt(thread, session !== null),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
@@ -342,8 +341,8 @@ function replyWords(part: UIMessage["parts"][number]): string[] {
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
-const wordsOf = (message: Message, spec: boolean, note?: string) =>
-  withNote(note, modelParts(message, spec, inlineImage))
+const wordsOf = (message: Message, note?: string) =>
+  withNote(note, modelParts(message, inlineImage))
     .flatMap((part) => {
       if (part.type === "file") return [NO_IMAGE];
       return part.type === "text" ? [part.text] : [];
@@ -353,15 +352,14 @@ const wordsOf = (message: Message, spec: boolean, note?: string) =>
 
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
 function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
-  const spec = thread.mode === "spec";
   const notes = undoNotes(thread.messages);
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
-  // A resumed turn can also start a new CLI session, for example after migrating a numbered Chat.
+  // A resumed turn can also start a new CLI session.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
-    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? withNote(notes.get(m.id), modelParts(m, spec, inlineImage)) : []));
+    : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? withNote(notes.get(m.id), modelParts(m, inlineImage)) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return promptOf(now);
-  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, spec, notes.get(m.id))}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m, notes.get(m.id))}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
   return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);
 }

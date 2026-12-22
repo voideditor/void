@@ -110,7 +110,7 @@ export interface Project {
   git: boolean;
   /** Current base for comparisons. Null if no base is available. */
   defaultBranch: string | null;
-  /** Local Merge into override, retained even while its branch is unavailable. */
+  /** A local merge target saved by earlier versions. */
   mergeInto?: string;
   /** The linked project on the team shown. A local checkout can belong to several teams. */
   teamScope?: TeamProjectScope;
@@ -152,8 +152,7 @@ export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope"
 export type ProjectDestination = { userId: string | null; teamId: string | null };
 
 /**
- * A chat's message. A user's is their call to the agent (a `UserCall`, see shared/spec.ts), the
- * other way round from a tool call, the agent's to the app; an assistant's is the reply to it.
+ * A chat's message: the user's words, app output, or an assistant reply.
  */
 export interface Message {
   id: string;
@@ -215,9 +214,6 @@ export interface Steer {
   app?: true;
   createdAt: number;
 }
-
-/** Chosen at task creation. A Spec task can also display its conversation without changing its mode. */
-export type ChatMode = "chat" | "spec";
 
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
@@ -347,8 +343,6 @@ export interface ThreadHead {
    * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
    */
   autoApprove?: boolean;
-  /** Fixed when the task is created. Older chats without a mode are normalized on read. */
-  mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
   /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
@@ -568,11 +562,6 @@ export interface AppState {
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
   subagents: Record<string, number>;
-  /**
-   * Chats owing their parent a report (main/agent/agents.ts): on a turn it began, or done with it, their report not in its chat
-   * yet. At work, as their parent sees them: what it handed them (a spec's items, start_agent's) shows in progress till then.
-   */
-  owing: string[];
   /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
   work: Record<string, WorkItem[]>;
   /** Tool calls waiting for the user, oldest first. */
@@ -734,8 +723,6 @@ export interface AiSettings extends ChatDefaults {
   side: ChatDefaults;
   /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
   before: ChatDefaults;
-  /** The global default for new tasks only. */
-  mode: ChatMode;
 }
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */

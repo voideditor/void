@@ -1,0 +1,156 @@
+import type { DynamicToolUIPart, ToolUIPart, UIMessage } from "ai";
+import { discardedText } from "./compacting";
+import { saidNo } from "./saidNo";
+import { answersTaken, replyTaken, type Message, type RequestAnswer, type Thread, type UserRequest } from "./types";
+
+type UserCall =
+  | { name: "message"; text: string }
+  | { name: "report"; text: string }
+  | { name: "terminal"; text: string };
+
+/** The app's reports and command output share the user's side of the conversation. */
+export function userCall(text: string): UserCall {
+  const report = /^\[agent report\] ([\s\S]+)$/.exec(text)?.[1];
+  if (report !== undefined) return { name: "report", text: report };
+  const ran = /^\[terminal\] ([\s\S]+)$/.exec(text)?.[1];
+  if (ran !== undefined) return { name: "terminal", text: ran };
+  return { name: "message", text };
+}
+
+export const fromApp = (call: UserCall): call is Extract<UserCall, { name: "report" | "terminal" }> => call.name === "report" || call.name === "terminal";
+export const appOutput = (message: Pick<Message, "text" | "sender" | "inboxId" | "viaChat" | "fromAgent">) =>
+  !message.sender && !message.inboxId && !message.viaChat && !message.fromAgent && fromApp(userCall(message.text));
+
+type ToolPart = ToolUIPart | DynamicToolUIPart;
+export type Fields = Readonly<Record<string, unknown>>;
+
+const isTool = (part: UIMessage["parts"][number]): part is ToolPart => part.type.startsWith("tool-") || part.type === "dynamic-tool";
+
+/** Tools as earlier versions named them. */
+const RENAMED: Partial<Record<string, string>> = { ask_user: "ask_user_options", wait_for_user: "ask_user_text" };
+const toolName = (part: ToolPart): string => {
+  const name = part.type === "dynamic-tool" ? part.toolName : part.type.slice("tool-".length);
+  return RENAMED[name] ?? name;
+};
+
+/** A tool call's input or output, which the model wrote: each field unknown until it's checked. */
+export const fieldsOf = (value: unknown): Fields => (typeof value === "object" && value !== null ? { ...value } : {});
+
+/** Answers by question, including an earlier version's skip recorded as a tool error. */
+export function questionResult(part: ToolPart): "skipped" | Fields | null {
+  const name = toolName(part);
+  const commandReply = name === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
+  if (!commandReply && name !== "ask_user_options" && name !== "ask_user_text") return null;
+  if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
+  if (part.state !== "output-available") return null;
+  const { skipped, answers, answer } = fieldsOf(part.output);
+  if (skipped === true) return "skipped";
+  if (name === "ask_user_text") {
+    const { awaiting } = fieldsOf(part.input);
+    return typeof answer === "string" && typeof awaiting === "string" ? { [awaiting]: answer } : null;
+  }
+  return typeof answers === "object" && answers !== null ? fieldsOf(answers) : null;
+}
+
+/** What the question will return when answered; null for another request (a tool call to allow, a secret). */
+export function answeredAs(request: UserRequest, answer: RequestAnswer): Fields | null {
+  if (request.kind === "questions") {
+    const answers = answersTaken(request.questions, answer);
+    return answers ? { answers } : { skipped: true };
+  }
+  if (request.kind !== "text") return null;
+  const reply = replyTaken(answer);
+  return reply === null ? { skipped: true } : { answer: reply };
+}
+
+/** Show the user's answers from the frame the question goes, even before the call returns. */
+export function withAnswers(messages: UIMessage[], given: ReadonlyMap<string, Fields>): UIMessage[] {
+  if (given.size === 0) return messages;
+  const answered = (part: UIMessage["parts"][number]): UIMessage["parts"][number] => {
+    if (!isTool(part) || part.state !== "input-available") return part;
+    const output = given.get(part.toolCallId);
+    return output ? { ...part, state: "output-available", output } : part;
+  };
+  return messages.map((m) => {
+    const parts = m.parts.map(answered);
+    return parts.some((part, i) => part !== m.parts[i]) ? { ...m, parts } : m;
+  });
+}
+
+export const chatAsk = (call: ToolPart): boolean => toolName(call) === "ask_user_text";
+/** The user wrote before seeing the question, so nothing was put to them. */
+export const unasked = (call: ToolPart): boolean => chatAsk(call) && call.state === "output-available" && fieldsOf(call.output).shown === false;
+
+/** An earlier version's text question ended its reply, answered by the next message. */
+export function textPrompt(call: ToolPart): string | null {
+  if (call.state !== "output-available" || !chatAsk(call) || unasked(call) || questionResult(call)) return null;
+  const { awaiting } = fieldsOf(call.input);
+  return typeof awaiting === "string" && awaiting.trim() ? awaiting : null;
+}
+
+/** What the last reply ended waiting on the user for: its call, and its few words. */
+export function waitingFor(log: UIMessage[] | Message[]): { key: string; what: string } | null {
+  const last = log.at(-1);
+  if (last?.role !== "assistant") return null;
+  const call = last.parts?.filter(isTool).filter(chatAsk).at(-1);
+  const what = call && textPrompt(call);
+  return call && what ? { key: call.toolCallId, what } : null;
+}
+
+type Parts = UIMessage["parts"];
+
+/** A reply in the order it went: the user messages saved while it ran (`arrived`) split it where it took them in (its steering-message parts), the rest after it. */
+export function weave<M extends { id: string }>(arrived: M[], parts: Parts): ({ user: M } | { parts: Parts })[] {
+  const waiting = new Map(arrived.map((m) => [m.id, m]));
+  const out: ({ user: M } | { parts: Parts })[] = [];
+  let run: Parts = [];
+  const flush = () => {
+    // An SDK step can start and end without output. Its marker alone doesn't answer a steer.
+    if (run.some((part) => part.type !== "step-start")) out.push({ parts: run });
+    run = [];
+  };
+  for (const part of parts) {
+    const user = part.type === "steering-message" ? waiting.get(part.id) : undefined;
+    if (!user) {
+      if (part.type !== "steering-message" && !discardedText(part)) run.push(part);
+      continue;
+    }
+    flush();
+    out.push({ user });
+    waiting.delete(user.id);
+  }
+  flush();
+  return [...out, ...[...waiting.values()].map((user) => ({ user }))];
+}
+
+/** The chat as saved, as the AI SDK has a chat, including titles, sender and steering metadata. */
+export function savedLog(messages: Thread["messages"]): UIMessage[] {
+  return messages.map((m) => {
+    const metadata = {
+      ...(m.title && { title: m.title }), ...(m.finished && { finished: true }), ...(m.app && { app: true }), ...(m.steered && { steered: true }),
+      ...(m.fromAgent && { fromAgent: m.fromAgent }), ...(m.sender && { sender: m.sender }), ...(m.inboxId && { inboxId: m.inboxId }), ...(m.viaChat && { viaChat: m.viaChat }),
+    };
+    return { id: m.id, role: m.role, parts: m.parts ?? [{ type: "text", text: m.text }], ...(Object.keys(metadata).length > 0 && { metadata }) };
+  });
+}
+
+/** On a shared task opened remotely, name the host as well as teammates. */
+export function senderLabel(message: UIMessage, remote: boolean): string | undefined {
+  const { sender, inboxId, app, viaChat } = fieldsOf(message.metadata);
+  const { name } = fieldsOf(sender);
+  if (viaChat === true) return typeof name === "string" ? name : undefined;
+  if (app === true) return remote ? "Void" : undefined;
+  if (typeof name === "string" && (remote || inboxId)) return name;
+  return inboxId ? "Teammate" : undefined;
+}
+
+/** The chat as saved, with the reply going (`live`, unless it's saved already) where it took in the messages added as it ran. */
+export function logOf(thread: Thread, live: UIMessage | null): UIMessage[] {
+  const saved = savedLog(thread.messages);
+  const { from, resumes } = fieldsOf(live?.metadata);
+  if (!live || typeof from !== "number") return saved;
+  const start = resumes === true ? from - 1 : from;
+  if (saved.some((m, i) => (m.id === live.id && !(resumes === true && i === start)) || m.id.startsWith(`${live.id}-`))) return saved;
+  const woven = weave(saved.slice(from), live.parts).map((piece, i): UIMessage => ("user" in piece ? piece.user : { id: `${live.id}-${i}`, role: "assistant", parts: piece.parts }));
+  return [...saved.slice(0, start), ...woven];
+}

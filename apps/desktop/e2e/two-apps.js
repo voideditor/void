@@ -55,7 +55,7 @@ const CHAT = randomUUID();
 const at = Date.now() - 60_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
-  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: TASK, worktreeLabel: "feature", title: "Write the notes", mode: "chat", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
+  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: TASK, worktreeLabel: "feature", title: "Write the notes", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
 );
 // A review an app left going from before runs said whose (its chat never made: it hadn't begun).
 const OLD = { id: "run-old", reviewerId: "bot-old", reviewer: "Old bot", projectId: "p-demo", task: TASK, commit: { sha: git(REPO, "rev-parse", "HEAD"), subject: "init" }, review: { state: "running" }, at, chat: randomUUID() };

@@ -2,12 +2,13 @@ import type { UIMessage } from "ai";
 import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
-import { weave } from "../shared/spec";
+import { weave } from "../shared/messages";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Message, Thread } from "../shared/types";
 import { store } from "./data";
 import { anotherInstance } from "./instances";
 import { oneAtATime, serialized } from "./layout";
+import { migrateDraft } from "./migrateMessages";
 import { replies } from "./replies";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
@@ -18,6 +19,8 @@ const fileOf = (target: Store, id: string) => path.join(folder(target), id + ".j
 const report = (error: unknown) => console.error("Couldn't save a reply in progress:", error);
 
 interface Snapshot {
+  /** Older snapshots have no marker distinguishing public replies from local commentary. */
+  format?: number;
   pid: number;
   conversation: string;
   from: number;
@@ -30,7 +33,7 @@ interface Snapshot {
 function snapshot(thread: Thread): Snapshot {
   const last = thread.messages.at(-1);
   return {
-    pid: process.pid, conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
+    format: 1, pid: process.pid, conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
     createdAt: last?.createdAt ?? 0, resumes: false, message: null,
   };
 }
@@ -151,6 +154,7 @@ async function recover(target: Store, id: string): Promise<void> {
   if (draft && anotherInstance(draft.pid)) return;
   const thread = await target.thread(id);
   if (draft && thread && stillCurrent(thread, draft)) {
+    if (!draft.format && draft.message) draft.message.parts = migrateDraft(draft.message.parts);
     applyReply(thread, draft);
     if (!thread.archivedAt) thread.stopped = { at: Date.now(), by: "quit" };
     // The CLI may have persisted a different prefix of the turn. Rebuild from the recovered transcript.

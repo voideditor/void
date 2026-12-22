@@ -1,16 +1,16 @@
-import { Bot, ChevronRight, FoldVertical, LoaderCircle, MessagesSquare, Search, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
+import { ChevronRight, FoldVertical, LoaderCircle, MessagesSquare, Search, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
 import { compactionShown } from "../shared/compacting";
 import { reportBody, reportedAs } from "../shared/reports";
-import { fieldsOf } from "../shared/specState";
+import { fieldsOf } from "../shared/messages";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
 import { useAppState } from "./queries";
 import { tabNameOf } from "./shell";
-import { agentLabel, CallIcon, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
+import { agentLabel, CallIcon, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
 export const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
 
@@ -28,10 +28,9 @@ export function Fold({ className, icon: Icon, title, open = false, body, childre
   );
 }
 
-/** A report's icon, by whose it is: a background command's, a background agent's (lucide's plain `Bot`), the review bots' (Reviewers' before Dec 17), or a branch's agent's. */
+/** Commands and reviews have their own icons. Agent reports use sparkles. */
 function iconOf(line: string): LucideIcon {
   if (line.startsWith("Background command")) return SquareTerminal;
-  if (line.startsWith("Background agent")) return Bot;
   return /^Review(?:ers| bots) finished$/.test(line) ? Search : Sparkles;
 }
 
@@ -40,18 +39,21 @@ const shownName = (name: string) => (name === "Reviewers" ? "Review bots" : name
 
 /**
  * An agent's, a command's or the review bots' report, the app's, not the user's. Only its header carries routing data: a
- * link in the answer is never the sender. Its icon: a background agent's, lucide's plain Bot; a branch's agent's, Sparkles.
+ * link in the answer is never the sender.
  */
 export function AgentReport({ line, body }: { line: string; body: string }) {
   const { name, ended } = reportedAs(line);
   const address = /^- (?:Chat: .*?\]\(([^)\s]+)\)|Id: (\S+))$/m.exec(body);
   const icon = iconOf(line);
-  if (address?.index === 0 && (icon === Sparkles || icon === Bot)) {
+  if (address?.index === 0 && icon === Sparkles) {
     const id = address[2] ?? linkedChat(address[1] ?? "");
     if (id) return <AgentLine id={id} name={name} ended={ended} text={reportBody(body)} icon={icon} />;
   }
+  const command = /^Background command "(.+)" (.+)$/.exec(line);
+  const title = command?.[1] ? `${commandPreview(command[1])} ${command[2]}` : `${shownName(name)} ${ended}`.trim();
   return (
-    <Fold className="agent-report" icon={iconOf(line)} title={`${shownName(name)} ${ended}`.trim()} body="agent-report-body">
+    <Fold className="agent-report" icon={icon} title={title} body="agent-report-body">
+      {command && <pre className="tool-call-output">{command[1]}</pre>}
       <Markdown text={body} />
     </Fold>
   );
@@ -95,7 +97,7 @@ export function AgentLine({ id, name, text, ended = "says", open = false, part, 
   const row = (
     <div className={part ? "tool-call agent-message" : "agent-report"}>
       <div className="tool-call-head chat-message-head">
-        <CallIcon icon={part ? MessagesSquare : icon} failed={failed} busy={busy} />
+        <CallIcon icon={icon} failed={failed} busy={busy && icon !== Sparkles} />
         <span className="tool-call-title chat-message-route" id={label}>{part ? <>{toggle} {link}</> : <>{link} {toggle}</>}</span>
         {text && <Caret open={expanded} />}
       </div>
@@ -109,32 +111,38 @@ export function AgentLine({ id, name, text, ended = "says", open = false, part, 
 export function agentMessage(metadata: unknown, text: string) {
   const from = isRecord(metadata) && metadata.fromAgent;
   if (!isRecord(from) || typeof from.name !== "string" || typeof from.id !== "string") return null;
-  // A background agent's, its robot (lucide's plain Bot), as its card's; a task's agent's, Sparkles.
-  return <AgentLine id={from.id} name={from.name} text={text} open={!!from.assignment} {...(from.background === true && { icon: Bot })} />;
+  return <AgentLine id={from.id} name={from.name} text={text} open={!!from.assignment} />;
 }
 
 /** Older calls have only the recipient's id in their input. New calls also save a display name. */
-export function SentToAgent({ part, parent }: { part: Part; parent: boolean }) {
+export function SentToAgent({ part, parent, background = false }: { part: Part; parent: boolean; background?: boolean }) {
   const state = useAppState();
   const chat = useContext(ChatOf);
   const input = inputOf(part);
-  const out = part.state === "output-available" && isRecord(part.output) ? part.output : {};
+  const out = fieldsOf(part.output);
   const target = parent ? state?.threads.find((t) => t.id === chat)?.parentId : input.agent ?? input.branch;
   const key = out.id ?? target;
   const id = typeof key === "string" ? key : "";
   const fallback = agentLabel(id) === "agent" ? "" : id;
   const name = typeof out.name === "string" ? out.name : fallback;
   const text = input.message ?? [input.blocker, input.needed].filter(Boolean).join("\n\n");
-  return <AgentLine part={part} id={id} name={parent ? "Main" : name} text={typeof text === "string" ? text : ""} />;
+  return <AgentLine part={part} icon={background ? Sparkles : MessagesSquare} id={id} name={parent ? "Main" : name} text={typeof text === "string" ? text : ""} />;
 }
 
 /**
  * What a command the user ran from a reply printed (main/agent/reports.ts terminalRan), the app's, not the user's: a line,
- * "Ran npm test in the terminal" (its exit code too, if not 0), which opens to its output.
+ * "Ran npm in the terminal" (its exit code too, if not 0), which opens to the command and its output.
  */
 export function TerminalRan({ text }: { text: string }) {
   const [line = "", ...rest] = text.split("\n");
-  return <Fold className="terminal-ran" icon={SquareTerminal} title={line.replace(/ \(exit code 0\)$/, "")} body="terminal-ran-body"><Markdown text={rest.join("\n").trim()} /></Fold>;
+  const command = /^Ran (.+) in the terminal/.exec(line)?.[1];
+  const title = line.replace(/ \(exit code 0\)$/, "");
+  return (
+    <Fold className="terminal-ran" icon={SquareTerminal} title={command ? title.replace(command, () => commandPreview(command)) : title} body="terminal-ran-body">
+      {command && <pre className="tool-call-output">{command}</pre>}
+      <Markdown text={rest.join("\n").trim()} />
+    </Fold>
+  );
 }
 
 /**

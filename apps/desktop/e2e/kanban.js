@@ -14,7 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { pickSpecView } = require("./lib/specMenu");
+const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { pickStatus } = require("./lib/rowButtons");
@@ -58,8 +58,7 @@ const T = {
   updatedAt: at,
   readAt: at,
   model: "claude-sonnet-5-5",
-  mode: "spec",
-  messages: [{ id: "m-1", role: "user", text: "[text 1] Plan the work", createdAt: at }, { id: "r-1", role: "assistant", text: "Planned.", createdAt: at }],
+  messages: [{ id: "m-1", role: "user", text: "Plan the work", createdAt: at }, { id: "r-1", role: "assistant", text: "Planned.", createdAt: at }],
 };
 // A task saved by an older version before it was started.
 const docs = {
@@ -73,7 +72,7 @@ const docs = {
   creator: { id: "u-someone", name: "someone" },
   createdAt: at + 1,
   updatedAt: at + 1,
-  messages: [{ id: "m-2", role: "user", text: "[text 1] Write the docs", createdAt: at + 1 }],
+  messages: [{ id: "m-2", role: "user", text: "Write the docs", createdAt: at + 1 }],
 };
 for (const t of [T, docs]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json"));
@@ -94,7 +93,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA },
   });
   const page = await app.firstWindow();
@@ -367,9 +366,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // let go, the click it ends in opening nothing; ⌘-clicked, two are picked and dragged together; Esc lets them go
   const readme = await runAndReturn("Tidy the README");
   check(
-    readme?.visibility === "shared" && readme.creator?.name === "someone" && typeof readme.deviceId === "string" && readme.mode === "chat",
-    "after Just me the next task is shared and records its creator, device and default Chat mode",
-    readme && { visibility: readme.visibility, creator: readme.creator, deviceId: readme.deviceId, mode: readme.mode },
+    readme?.visibility === "shared" && readme.creator?.name === "someone" && typeof readme.deviceId === "string",
+    "after Just me the next task is shared and records its creator and device",
+    readme && { visibility: readme.visibility, creator: readme.creator, deviceId: readme.deviceId },
   );
   const inProgress = () => page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
   const ranked = (...titles) => titles.map((t) => savedTitled(t)?.rank ?? null);
@@ -403,19 +402,43 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await row("Tidy the README").click({ modifiers: [mod] });
   await row("Private chore").click({ modifiers: [mod] });
   await page.mouse.move(2, 400);
-  const picked = await page.locator(".kanban .task-row[data-selected]").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const selection = () => page.locator(".kanban .task-row[data-selected]").evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  const picked = await selection();
   check((await rowFill("Private chore")) === (await rowFill("Tidy the README")), "private and shared tasks use the same selection background");
   check(JSON.stringify(picked) === JSON.stringify(["Tidy the README", "Private chore"]) && (await page.locator(".kanban").count()) === 1, "⌘-clicked, they're picked (nothing opens)", picked);
   await drag("Private chore", T.title);
-  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(["Tidy the README", "Private chore", T.title]), 5000).catch(() => {});
-  const together = { order: await inProgress(), ranks: ranked("Tidy the README", "Private chore", T.title) };
+  const nextOrder = ["Tidy the README", "Private chore", T.title];
+  await until(async () => JSON.stringify(await inProgress()) === JSON.stringify(nextOrder), 5000).catch(() => {});
+  const together = { order: await inProgress(), ranks: ranked(...nextOrder) };
   check(
-    JSON.stringify(together.order) === JSON.stringify(["Tidy the README", "Private chore", T.title]) && together.ranks[0] < together.ranks[1] && together.ranks[1] < together.ranks[2],
+    JSON.stringify(together.order) === JSON.stringify(nextOrder) && together.ranks[0] < together.ranks[1] && together.ranks[1] < together.ranks[2],
     "dragging one of those picked takes both, in their order",
     together,
   );
   await page.keyboard.press("Escape");
-  check((await page.locator(".kanban .task-row[data-selected]").count()) === 0, "Esc lets them go");
+  check((await selection()).length === 0, "Esc lets them go");
+
+  // Shift starts a new range after the selection is cleared. Extending it in either direction keeps the first pick as its anchor.
+  const shiftPick = async (title, expected, what) => {
+    await row(title).click({ modifiers: ["Shift"] });
+    const selected = await selection();
+    check(JSON.stringify(selected) === JSON.stringify(expected), what, selected);
+  };
+  await shiftPick(T.title, [T.title], "after Escape, Shift-click picks only that row");
+  await shiftPick(nextOrder[0], nextOrder, "Shift-click above picks back to the first row clicked");
+  await shiftPick(nextOrder[1], nextOrder.slice(1), "Shift-click in the middle narrows the range from the same anchor");
+  // The blank top margin, clear of the sidebar's resize handle.
+  await page.locator(".kanban-scroll").click({ position: { x: 24, y: 4 } });
+  check((await selection()).length === 0, "clicking empty board space clears the selection");
+  await shiftPick(nextOrder[1], [nextOrder[1]], "empty space also clears the range anchor");
+  await row(nextOrder[1]).click({ modifiers: [mod] });
+  check((await selection()).length === 0, "⌘-click removes the last pick");
+  await shiftPick(nextOrder[0], [nextOrder[0]], "removing the last pick clears the range anchor");
+  await row(nextOrder[1]).click({ modifiers: [mod] });
+  await row(nextOrder[1]).click({ modifiers: [mod] });
+  await shiftPick(T.title, nextOrder, "removing the newest pick anchors Shift-click at the remaining pick");
+  await page.keyboard.press("Escape");
+  check((await selection()).length === 0, "Escape clears the range");
 
   // ---- a priority picked, then its row dragged at once: it moves, and nothing flashes (the user's call, Dec 19: "if i change
   // the priority and drag it it flashes blue; this is not intended obviously"): a priority never moves a row, so nothing
@@ -501,7 +524,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   });
   check(!!running, "started, it leaves the Backlog for In progress", await startedRow());
   await until(async () => savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), 20000);
-  check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to its spec");
+  check(!!savedTitled("Write the docs")?.messages.some((m) => m.role === "assistant"), "its agent replies to the original message");
 
   // ---- Enter: a task started and opened, as a task: its project › its title, Main agent, +
   // Where the board has its icon and its name, to the pixel, and the name's font: its page's crumb has the same (its name
@@ -669,9 +692,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   check((await tabs()).includes("Agent 1") && (await shownTab()) === "Agent 1" && took < 400, "its tab, Agent 1, shows at once", { tabs: await tabs(), shown: await shownTab(), took });
   const agent = await until(() => savedThreads().find((t) => t.title === "Agent 1"), 10000);
   check(
-    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.mode === "chat",
-    "+ makes an agent: a plain chat on a branch of its own, the task's (a worktree of its own)",
-    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, mode: agent.mode },
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent",
+    "+ makes an agent with a branch and worktree of its own under the task",
+    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role },
   );
   await until(async () => (await shownTab()) === "Agent 1");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Main agent", { tabs: await tabs(), shown: await shownTab() });
@@ -709,18 +732,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Main agent");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent", "and the task's Main agent shows", { tabs: await tabs(), shown: await shownTab() });
 
-  // ---- previewing a Spec task as chat keeps its tab and its saved mode
-  const spec = page.locator(".messages:not([hidden]) .spec-view");
-  await pickSpecView(page, "View hidden chat");
-  await page.locator(".messages:not([hidden]) .messages-inner > .user-message").first().waitFor();
-  check(
-    JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && savedTitled(T.title)?.mode === "spec" && !(await spec.isVisible()),
-    "viewing the conversation keeps one Main agent tab and the task in Spec mode",
-    { tabs: await tabs(), mode: savedTitled(T.title)?.mode },
-  );
-  await pickSpecView(page, "Back to spec view");
-  await spec.waitFor();
-  check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && savedTitled(T.title)?.mode === "spec", "back in Spec mode, the same tab and task", await tabs());
+  await page.locator(".messages:not([hidden]) .user-message", { hasText: T.title }).waitFor();
 
   // ---- back on the board: the task from before tasks could be shared says just you (it isn't shared)
   await page.locator(".page-title .crumb").click();

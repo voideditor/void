@@ -285,15 +285,16 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
       // made (a double click's second): it shows once it's made.
       const tabs = tabsOf((s.sides[owner] ?? closedSide).panes).flatMap((t) => (t.kind === "browser" ? [t] : []));
       const open = tabs.find((t) => t.id === made?.id) ?? tabs.find((t) => address(queryClient.getQueryData<BrowserState>(["browser", t.id])?.url ?? "") === address(url));
-      s.openBeside((p) => (open && made?.id !== null ? showKey(p, open.key) : p));
-      if (open || made?.id === null) return;
+      if (made?.id === null) return;
+      if (open) return s.openBeside((p) => showKey(p, open.key), owner);
       const tab: { id: string | null } = { id: null };
       linkTabs.set(link, tab);
       void api.browserOpen(s.shownKey).then(
         (id) => {
           tab.id = id;
           void api.browserNavigate(id, url).catch(() => {});
-          s.updatePanes((p) => openBrowser(p, id), owner);
+          // Reveal the column and select the new tab together, never flashing the previous tab first.
+          s.openBeside((p) => openBrowser(p, id), owner);
         },
         (err: unknown) => {
           linkTabs.delete(link);

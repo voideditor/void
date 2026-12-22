@@ -91,7 +91,6 @@ if (args[0] === "pr" && args[1] === "list") {
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Every commit reviewed, stale or not.
 fs.writeFileSync(path.join(DATA, "pr-reviews.json"), JSON.stringify({ cancelStale: false }));
 // Site's reviewers from an earlier version: two of its three defaults as it made them, and Flash's instructions changed (the

@@ -57,7 +57,6 @@ const thread = (n, title, worktreePath, said, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "legacy",
   messages: [{ id: `u${n}`, role: "user", text: title, createdAt: at + n }, { id: `r${n}`, role: "assistant", text: said, createdAt: at + n }],
   ...extra,
 });

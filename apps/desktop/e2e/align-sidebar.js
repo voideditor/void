@@ -175,8 +175,7 @@ const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
-  // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
-  // in a spec is an item of its own, which leaves another's question open.
+  // Nothing in its task waits on the user (which would put it under Needs you, not Working).
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
   // Its other branch's agent: a tab of the task's too, no row of its own.

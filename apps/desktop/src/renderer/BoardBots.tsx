@@ -68,6 +68,7 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
       role="button"
       aria-description="Shared with team"
       tabIndex={0}
+      data-key={bot.id}
       data-bot={bot.name}
       // React passes its menus' clicks up to it, though they're not in it: only a click on it, not on a button, opens it.
       onClick={(e) => !renaming && e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest("button") && onOpen()}

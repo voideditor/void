@@ -387,7 +387,7 @@ async function popup(page, screen, c, label, how, result, path = []) {
     if (item.menu && deny?.test(item.name) && !/…$/.test(item.name)) continue;
     if (!(await pick(item, "picked"))) return;
   }
-  // What was picked, picked again: Chat view after Spec view, the priority it had.
+  // What was picked, picked again: the priority it had.
   if (was && !was.sub && !(deny?.test(was.name) && !/…$/.test(was.name))) {
     await reopen();
     const now = await page.evaluate(itemsOf, ITEMS);

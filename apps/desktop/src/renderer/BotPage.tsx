@@ -92,7 +92,7 @@ export function BotPage({ shell, view, crumb }: { shell: Shell; view: Extract<Vi
             task={picked.chat ? picked.title : null}
             onGo={() => {
               if (!picked.chat) return;
-              besideTask(picked.chat.id, (p) => openRunning(p, null));
+              besideTask(picked.chat.id, (p) => openRunning(p, { kind: "reveal", id: picked.run.id }));
               // Its row there, the run's, scrolled to and flashing (as a moved row does).
               revealRow(`[data-pane="side"] .running-row[data-running="run:${CSS.escape(picked.run.id)}"]`);
             }}

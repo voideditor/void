@@ -1,6 +1,6 @@
 // A box that's as tall as its text is so however wide it's made: typed in, then the window made
 // narrower and wider, the side and board panels hidden and shown and their edges dragged, the sidebar's edge
-// dragged. The chat's input box, the Kanban's, the field to reply on under what a spec's agent asked, and Settings' internal
+// dragged. The chat's input box, the Kanban's, the field under a question, and Settings' internal
 // prompts' words (to read): each as tall as its text needs (between its least and most), measured against its text
 // laid out at its width; at its most, it scrolls; emptied, it's one line again. And the chat's, in
 // every frame while the window's resized and the panels' edges dragged a step a frame: never a
@@ -14,6 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "resize");
 const DATA = path.join(WORK, "data");
@@ -39,18 +40,11 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 60_000;
-// Each in its file by its id, as the app saves it (its messages are read from it as it's shown).
-const chat = (title, extra) => {
-  const id = randomUUID();
-  fs.writeFileSync(
-    path.join(DATA, "threads", `${id}.json`),
-    JSON.stringify({ id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
-  );
-};
-chat("Talk", {});
-// Its agent asked for a review of item 1: a field to reply on, under it.
-const review = { type: "tool-ask_user_text", toolCallId: "call-review", state: "output-available", input: { id: 1, awaiting: "Review the page", message: "Does it read right?" }, output: { shown: true } };
-chat("Plan", { mode: "spec", worktreePath: MAIN, worktreeLabel: "main", createdAt: at + 1, messages: [{ id: randomUUID(), role: "user", text: "[1] Write the page", createdAt: at + 1 }, { id: randomUUID(), role: "assistant", text: "", parts: [review], createdAt: at + 2, finished: true }] });
+const id = randomUUID();
+fs.writeFileSync(
+  path.join(DATA, "threads", `${id}.json`),
+  JSON.stringify({ id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Talk", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
+);
 
 const LONG = "Make each row in the sidebar say what its chat is waiting on, and how long it has waited, ".repeat(5).trim();
 const TALL = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n");
@@ -85,7 +79,7 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA },
   });
   const page = await app.firstWindow();
@@ -207,13 +201,15 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("the Kanban's input box, the window made narrower and wider", fresh, windows);
   await page.fill(fresh, "");
 
-  // ---- the reply field under a question on the separate Spec task
-  await openTask("Plan");
-  const add = ".messages:not([hidden]) .spec-item .reply-field";
-  await page.locator(add).waitFor();
+  // ---- the reply field under a question
+  await openTask("Talk");
+  await page.fill(box, '/tool ask_user_text {"awaiting":"Review the page"}');
+  await page.press(box, "Enter");
+  const add = ".messages:not([hidden]) .asks .reply-field";
   await page.fill(add, LONG);
-  await through("a spec's field to reply on, the window made narrower and wider", add, windows);
-  await page.fill(add, "");
+  await through("a question's reply field, the window made narrower and wider", add, windows);
+  await page.press(add, "Enter");
+  await page.locator(add).waitFor({ state: "detached" });
 
   // ---- The read-only System prompt in Settings
   await page.locator(".sidebar-bottom .row-main", { hasText: "Settings" }).click();

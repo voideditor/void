@@ -66,7 +66,7 @@ const partsOf = (check) => listedParts.get(check) ?? listedParts.set(check, list
 
 /**
  * The names in the words `said`: a check, or check›part, starts one; any other word goes on the one before (a part's name has
- * spaces: jitter-boards›the boards), as does a check that goes on the name of a part it lists (flicker›a reply streaming, a spec).
+ * spaces: jitter-boards›the boards), as does a check that goes on the name of a part it lists (flicker›a reply streaming).
  */
 async function namesIn(said) {
   const names = [];

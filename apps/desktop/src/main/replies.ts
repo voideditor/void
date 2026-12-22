@@ -16,7 +16,7 @@ export interface Going extends Steered {
   since: number | null;
   message: UIMessage | null;
   draft?: ReplyDraft;
-  /** The user stopped it: a spec's messages sent meanwhile wait for them, rather than getting a reply of its own. */
+  /** Stopped explicitly: don't restart automatically for a message from another chat. */
   stopped: boolean;
   /** An edit stopped it: its steers wait for the reply the edit asks for. */
   keepSteers: boolean;

@@ -5,6 +5,7 @@
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/newtools.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
+const { RETINA } = require("./lib/retina");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -39,8 +40,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString();
@@ -147,7 +146,7 @@ const server = http.createServer((req, res) => {
   const site = `http://127.0.0.1:${port}`;
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_NOTIFICATIONS: "1" },
   });
   await app.firstWindow();
@@ -375,7 +374,9 @@ const server = http.createServer((req, res) => {
   });
   ({ message } = await ask(A, tool("todo_write", plan(["completed", "in_progress", "pending"]))));
   check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
-  const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan:last-child > .todo");
+  const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan > .todo");
+  await currentPlan.locator(".in_progress .lucide-circle-pause").waitFor();
+  check(!(await currentPlan.locator(".spin").count()) && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "an unfinished plan is paused at the bottom once idle");
   const inline = page.locator(".messages:visible .reply .todo");
   const planAtEnd = async (title) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
     (await currentPlan.isVisible()) && (await currentPlan.getAttribute("data-state")) === "open" && (await currentPlan.locator(".tool-call-title").innerText()) === title;
@@ -476,8 +477,8 @@ const server = http.createServer((req, res) => {
   for (const grouped of [false, true]) {
     const question = grouped ? "Which color?" : "Which style?";
     const calls = [
-      ...(grouped ? [view("notes.txt")] : []),
       tool("todo_write", plan(["completed", "in_progress", "pending"])),
+      ...(grouped ? [view("notes.txt")] : []),
       tool("ask_user_options", { questions: [{ question, header: "Widget", options: [{ label: "First" }, { label: "Second" }] }] }),
     ];
     const currentReply = transcript.locator(":scope > .reply").last();
@@ -488,8 +489,8 @@ const server = http.createServer((req, res) => {
         await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
         await askingStep.waitFor({ timeout: 5000 });
         await (grouped ? group : head).locator(".tool-waiting").waitFor({ timeout: 5000 });
-        check((await transcript.locator(":scope > .asks + .chat-plan:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
-          "the open plan comes once, immediately after the question at the end of the scrolling chat");
+        check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
+          "the question comes immediately below the open plan at the end of the scrolling chat");
         check((await askingStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
           "the active step waits with a dot and the chat shows no thinking indicator");
         if (grouped) {
@@ -517,13 +518,34 @@ const server = http.createServer((req, res) => {
       const deny = card.getByRole("button", { name: "Deny" });
       await deny.waitFor({ timeout: 15000 });
       await askingStep.waitFor({ timeout: 5000 });
-      check((await transcript.locator(":scope > .asks + .chat-plan:last-child").count()) === 1, "the approval scrolls with the chat just before the plan");
+      check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1, "the approval scrolls with the chat just after the plan");
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
       await line.locator(".tool-waiting").waitFor({ timeout: 5000 });
       check((await line.innerText()) === "Run echo" && !(await line.locator(".spin").count()), "a command awaiting approval isn't shown as running");
       await deny.click();
     },
   });
+
+  // Hold the tool until we've checked the running state, both on its own and in a longer group.
+  for (const grouped of [false, true]) {
+    const flag = `release-${grouped}`;
+    const calls = [tool("todo_write", plan(["completed", "in_progress", "pending"])), ...(grouped ? [view("notes.txt")] : []),
+      tool("bash", { command: `until test -f ${flag}; do sleep 0.1; done` })];
+    await ask(A, calls.join("\n"), {
+      during: async () => {
+        try {
+          await card.getByRole("button", { name: "Allow", exact: true }).click({ timeout: 15000 });
+          const active = transcript.locator(".reply > .chat-plan + .tool-group");
+          await active.locator(".tool-group-head canvas.void-braille").waitFor({ timeout: 10000 });
+          check(await active.innerText() === "Running tools" && !(await transcript.locator(".reply-pending").count()), "one cube in the running tool group immediately below the plan");
+          await active.locator(".tool-group-head").click();
+          check(await active.locator(".tool-call-head").count() === (grouped ? 2 : 1), "expanding the group shows its tools");
+        } finally {
+          fs.writeFileSync(path.join(FEATURE, flag), "");
+        }
+      },
+    });
+  }
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

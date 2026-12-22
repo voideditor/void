@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { copyFile, rm, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { userCall } from "../shared/spec";
+import { appOutput } from "../shared/messages";
 import type { Thread } from "../shared/types";
 import { exec, spawnChild } from "./children";
 import { store } from "./data";
@@ -109,8 +109,7 @@ export async function checkpointed(thread: Thread): Promise<string | null> {
   if (!thread.worktreePath) return null;
   if (last?.role === "user" && last.checkpoint) return last.checkpoint;
   const kept = await checkpoint(thread.worktreePath, thread.id);
-  const app = ["report", "terminal"].includes(userCall(last?.text ?? "").name);
-  if (!kept || last?.role !== "user" || app) return kept;
+  if (!kept || last?.role !== "user" || appOutput(last)) return kept;
   await store
     .update(thread.id, (saved) => {
       const message = saved.messages.find((m) => m.id === last.id);

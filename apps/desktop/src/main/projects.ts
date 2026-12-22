@@ -19,7 +19,7 @@ import { arrange, inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
-import { branchCommits, defaultBranchOf, intoBranches, isCommit, projectStatus, reviewDiff } from "./status";
+import { branchCommits, defaultBranchOf, isCommit, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
 import { attachFolder, checkoutFor, deleteFromTeam, joinTeam, listedIn, renameInTeam, setUpHere, type ProjectLocation } from "./teamProjects";
@@ -327,15 +327,6 @@ export const projectHandlers = {
     if (listed && !(await projectOf(projectId))) return loadState();
     return changeProject(projectId, (project) => void (project.name = name));
   },
-  intoBranches: async (projectId) => {
-    const repo = await projectPath(projectId);
-    return repo ? intoBranches(repo) : { branches: [], repoDefault: null };
-  },
-  setMergeInto: (projectId, branch) =>
-    changeProject(projectId, (project) => {
-      if (branch) project.mergeInto = oneLine(branch);
-      else delete project.mergeInto;
-    }),
   setUpProject: async (projectId, how, dir, confirmed) => {
     const { currentTeam: team, me } = projectDestination(confirmed);
     const location = await setupLocation(how, dir);

@@ -229,22 +229,9 @@ export async function branchFor(repo: string, chosen: string | undefined): Promi
   return repoDefaultBranch(repo);
 }
 
-/** Merge into lists the repository default first, then local and origin branches outside other worktrees. */
-export async function intoBranches(repo: string): Promise<{ branches: string[]; repoDefault: string | null }> {
-  const [repoDefault, out, worktrees] = await Promise.all([
-    repoDefaultBranch(repo),
-    git(repo, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").catch(() => ""),
-    listWorktrees(repo).catch(() => []),
-  ]);
-  const taken = new Set(worktrees.filter((w) => !w.isMain).map((w) => w.branch));
-  const names = out.split("\n").map((ref) => ref.replace(/^refs\/(heads|remotes\/origin)\//, "")).filter((name) => name && name !== "HEAD" && !taken.has(name));
-  const rest = [...new Set(names)].filter((name) => name !== repoDefault).sort((a, b) => a.localeCompare(b));
-  return { branches: repoDefault ? [repoDefault, ...rest] : rest, repoDefault };
-}
-
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
-/** The project whose repository a worktree's in (its own checkout's, matched as Merge into's is). */
+/** Match the project by the real path of the repository's main checkout. */
 async function projectAt(dir: string): Promise<StoredProject | undefined> {
   const [checkout, projects] = await Promise.all([checkoutOf(dir), store.projects().catch((): StoredProject[] => [])]);
   const paths = await Promise.all(projects.map(async (p) => (p.path && !p.removedAt ? realpath(p.path).catch(() => p.path) : null)));

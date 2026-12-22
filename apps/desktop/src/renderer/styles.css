@@ -1380,11 +1380,6 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* Keep the Spec view switch visible in a narrow chat. The model's label truncates first. */
-.thread-composer .composer-options {
-  min-width: max-content;
-}
-
 /* The box's pills in it (Session, Review bot or Repeats; opened out, its Status, Priority and the rest), as quiet as those
    under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
    pronounced"). */
@@ -1470,14 +1465,6 @@ svg.interrupted-icon {
   display: contents;
 }
 
-.thread .messages[hidden] {
-  display: block;
-  flex: none;
-  height: 0;
-  padding-block: 0;
-  visibility: hidden;
-}
-
 .messages-inner {
   display: flex;
   flex-direction: column;
@@ -1487,7 +1474,7 @@ svg.interrupted-icon {
 }
 
 /*
- * A chat's messages and replies (a spec's items: SpecView.css) styled, laid out and drawn only near where it's scrolled, as a
+ * A chat's messages and replies styled, laid out and drawn only near where it's scrolled, as a
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
  * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
  * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
@@ -1721,15 +1708,6 @@ svg.interrupted-icon {
   align-self: center;
 }
 
-.chat-message-mark {
-  display: flex;
-  flex: none;
-}
-
-.chat-message-mark > .spec-mark {
-  position: static;
-}
-
 /* As in a run of calls, a rule under the icon and the words lined up with their heading. */
 .chat-message-details {
   margin: 4px 0 4px 6px;
@@ -1794,7 +1772,6 @@ svg.interrupted-icon {
 /*
  * The user's message sits at the column's right, at most 85% of the column.
  * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
- * Spec view shows the message's state at its left (SpecView.css).
  */
 .message-row {
   display: grid;
@@ -1987,8 +1964,7 @@ svg.interrupted-icon {
 
 /*
  * Files sent alone, with no words (FileCards.css, their cards; with words, they're atop the message, in its bubble): at the
- * column's right as a message is, 8 apart; in Spec view, at the column's left. Over the text in the composer, room above them
- * for their ×s.
+ * column's right as a message is, 8 apart. Over the text in the composer, room above them for their ×s.
  */
 .message-files {
   display: flex;
@@ -1998,12 +1974,6 @@ svg.interrupted-icon {
   align-self: flex-end;
   gap: 8px;
   max-width: 85%;
-}
-
-.spec-item .message-files {
-  justify-content: flex-start;
-  align-self: stretch;
-  max-width: none;
 }
 
 .composer-files {
@@ -2033,7 +2003,10 @@ svg.interrupted-icon {
 
 .reply-pending {
   display: flex;
+  align-items: center;
   align-self: flex-start;
+  gap: 7px;
+  line-height: var(--leading-md);
   color: var(--muted);
 }
 

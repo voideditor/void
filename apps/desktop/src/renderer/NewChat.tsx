@@ -14,7 +14,7 @@ import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
-import { Picker } from "./Picker";
+import { Picker, SearchPicker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
@@ -305,8 +305,10 @@ function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => 
 function WorktreePicker({ target, project, onPick }: { target: Target; project: Project | undefined; onPick: (target: Target) => void }) {
   const worktrees = project?.worktrees ?? [];
   return (
-    <Picker
+    <SearchPicker
       label="Worktree"
+      search="Search branches"
+      empty="No branches found"
       icon={<GitBranch size={14} />}
       value={target.worktreePath ?? NEW_WORKTREE}
       options={[

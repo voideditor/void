@@ -44,7 +44,6 @@ esac
   write("projects.json", [{ id: PROJECT, name: "Releases", path: checkout, teams: [ACME, SIDE] }]);
   write("worktree-mode.json", { mode: "git" });
   write("team.json", { current: ACME });
-  write("chat-settings.json", { mode: "legacy" });
   write("api-keys.json", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
   cloud.signIn(DATA, ME);
   return { WORK, DATA, HOME, BIN, env: { ...process.env, HOME, VOID_SHARE_EVERY_MS: "100", VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key" } };
@@ -137,7 +136,7 @@ async function limits(app, page, db, data) {
     const target = (await counter()) + n + 1;
     await until("complete sharing rounds", async () => (await counter()) >= target);
   };
-  const newTask = (text) => page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text, spec: false, visibility: "shared" }), { projectId: PROJECT, text });
+  const newTask = (text) => page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text, visibility: "shared" }), { projectId: PROJECT, text });
   const local = (id) => page.evaluate(async (id) => (await window.api.readChat(id)).messages, id);
   const remote = (id) => db.messages.filter((m) => m.chat_id === id).sort((a, b) => a.seq - b.seq);
   const acmeSends = () => db.team_sends.filter((m) => m.org_id === ACME);
@@ -514,7 +513,7 @@ async function existingTeams() {
     const { db } = cloud;
     const { app, page } = await launch(setup(cloud));
     try {
-      const send = (text) => page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, text, worktreePath: null, spec: false, visibility: "shared" }), { projectId: PROJECT, text });
+      const send = (text) => page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, text, worktreePath: null, visibility: "shared" }), { projectId: PROJECT, text });
       const shared = (id) => db.messages.filter((m) => m.chat_id === id).length;
       const acme = await plan(page, ACME);
       assert.ok(Date.parse(acme.trialEndsAt) >= began + WEEK);
@@ -578,16 +577,16 @@ async function offlineRestart() {
       const messages = texts.map((text) => ({ id: randomUUID(), role: "user", text, createdAt: at++ }));
       const thread = {
         id: randomUUID(), projectId: PROJECT, teamId: ACME, creator: { id: ME, name: "Andrew" },
-        worktreePath: null, worktreeLabel: "", title, mode: "legacy", visibility: "shared",
+        worktreePath: null, worktreeLabel: "", title, visibility: "shared",
         createdAt: messages[0].createdAt, updatedAt: at, readAt: at, messages,
         pendingTeamSends: messages.map((m) => ({ id: m.id, at: m.createdAt })),
       };
       fs.writeFileSync(path.join(dir, thread.id + ".json"), JSON.stringify(thread));
       return thread;
     };
-    const shared = save("Offline notes", "[text 1] Tenth message", "[text 2] Eleventh message");
-    const hidden = save("Design notes", "[text 1] Make this private before upgrading");
-    const archived = save("Old checklist", "[text 1] Archive this before upgrading");
+    const shared = save("Offline notes", "Tenth message", "Eleventh message");
+    const hidden = save("Design notes", "Make this private before upgrading");
+    const archived = save("Old checklist", "Archive this before upgrading");
     const [tenth, eleventh] = shared.messages;
     const pending = () => JSON.parse(fs.readFileSync(path.join(dir, shared.id + ".json"), "utf8")).pendingTeamSends ?? [];
     const assertShared = (...expected) => {

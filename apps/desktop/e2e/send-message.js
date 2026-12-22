@@ -1,4 +1,4 @@
-// A chat message, a steer and a spec item on the first frame after Enter, while their save is still held in IPC.
+// A chat message and a steer on the first frame after Enter, while their save is still held in IPC.
 // A failed save puts the draft back. A successful one keeps the bubble through the handoff to the saved message.
 // Usage: node e2e/send-message.js
 const { seed, launch } = require("./lib/world");
@@ -23,8 +23,7 @@ function record(box, text) {
         draft: box.value,
         spinner: !!box.closest(".composer").querySelector(".send .spin"),
         queued: !!sent[0]?.closest(".steer-queue") || (sent[0] && getComputedStyle(sent[0].closest(".message")).outlineStyle === "dashed"),
-        specMark: !!sent[0]?.closest(".spec-item")?.querySelector(".spec-mark.spin"),
-        activity: !!log.querySelector(".reply-pending"),
+        activity: !!log.querySelector(".reply-pending canvas.void-braille"),
       };
       // A resize observer scrolls the pane before paint. Check the result once that frame has been drawn.
       requestAnimationFrame(() => {
@@ -52,7 +51,7 @@ function record(box, text) {
   async function send(kind, text, fail = false) {
     await input.fill(text);
     // The window intercepts just this call. When released, the same arguments go to the app's real handler.
-    const method = kind === "Chat" ? "sendMessage" : "sendSpec";
+    const method = kind === "Chat" ? "sendMessage" : "sendSteer";
     const held = await app.evaluateHandle(({ BrowserWindow }, name) => {
       const gate = Promise.withResolvers();
       BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce(name, (_, args) => {
@@ -65,19 +64,15 @@ function record(box, text) {
     await input.press("Enter");
     const first = await watch.evaluate((w) => w.first);
     check(
-      first.count === 1 && first.visible && first.draft === "" && !first.spinner && !first.queued && first.specMark === (kind === "Spec"),
+      first.count === 1 && first.visible && first.draft === "" && !first.spinner && !first.queued,
       `${kind}: one visible message and an empty input on the first frame, no spinner on Send`, first,
     );
-
-    if (kind === "Spec") check(!first.activity, "Spec shows the item's mark alone while saving", first);
     if (kind === "Chat") check(first.activity, "Chat shows the cube with the message while saving", first);
     const args = await held.evaluate((gate) => gate.args);
     if (!args) throw new Error(`${kind}: the save never reached ${method}`);
-    if (fail || kind === "Spec") {
-      const editable = await input.isEditable();
-      check(editable, "the next draft can be typed while saving", editable);
-      if (editable) await input.fill(draft);
-    }
+    const editable = await input.isEditable();
+    check(editable, "the next draft can be typed while saving", editable);
+    if (editable && (fail || kind === "Steer")) await input.fill(draft);
     if (fail) {
       await watch.evaluate((w) => w.stop());
       await held.evaluate((gate) => gate.reject(new Error("Could not save this message")));
@@ -92,8 +87,8 @@ function record(box, text) {
     return async () => {
       const counts = await watch.evaluate((w) => w.stop());
       const saved = await page.evaluate(({ id, text }) => window.api.readChat(id).then((chat) =>
-        chat.messages.filter((m) => m.role === "user" && m.text.endsWith(text)).length
-      ), { id: kind === "Spec" ? world.ids.spec : world.ids.checkout, text });
+        chat.messages.filter((m) => m.role === "user" && m.text === text).length
+      ), { id: world.ids.checkout, text });
       check(counts.length === 1 && counts[0] === 1 && saved === 1, `${kind}: one message throughout and one saved`, { counts, saved });
     };
   }
@@ -108,14 +103,6 @@ function record(box, text) {
   await page.locator(".messages .steer").waitFor({ state: "detached" });
   await chat();
   await steer();
-
-  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
-  await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
-  await page.locator(".messages:not([hidden]) .spec-view").waitFor();
-  const item = "Check the tax (quiet)";
-  const spec = await send("Spec", item);
-  await page.locator(".spec-item", { hasText: item }).locator(".spec-mark.done").waitFor();
-  await spec();
   const typed = await input.inputValue();
   check(typed === draft, "saving leaves the next draft in place", typed);
   check(errors.length === 0, "no errors on the page", errors);

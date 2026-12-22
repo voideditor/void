@@ -65,7 +65,7 @@ fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: {
 const at = Date.now() - 600_000;
 const ownFile = path.join(DATA, "threads", `${OWN}.json`);
 fs.writeFileSync(ownFile, JSON.stringify({
-  id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+  id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, visibility: "shared",
   messages: [{ id: "own-1", role: "user", text: "Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "Done.", createdAt: at }],
 }));
 const memoriesFile = path.join(DATA, "local", "memories.json");

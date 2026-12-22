@@ -73,14 +73,6 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
   });
 }
 
-/** Only Spec sends item numbers. A bracketed prefix in Chat is part of the user's words. */
-function userWords(call: MockCall, text: string): string {
-  // Test commands belong to the payload, not the app's sender and assignment line.
-  if (text.startsWith("[Agent message from ")) return text.slice(text.indexOf("\n") + 1);
-  if (!call.tools?.some((tool) => tool.name === "item_status")) return text;
-  return text.replace(/^\[(?:text \d+|response(?: \d+| "[^"]*")?|add to \d+|question|\d+)\] ?/, "");
-}
-
 /** What it answers: a command's words, a tool's call, the last call's result, or the message quoted. Throws as a provider fails. */
 function answerTo(option: ModelOption, call: MockCall): Answer {
   const { prompt } = call;
@@ -89,7 +81,8 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
   const turn = prompt.slice(prompt.map((m) => m.role).lastIndexOf("user"));
   const first = turn.at(0);
   const said = first?.role === "user" ? promptText(first) : "";
-  const spoken = userWords(call, said);
+  // Test commands belong to the payload, not the app's sender and assignment line.
+  const spoken = said.startsWith("[Agent message from ") ? said.slice(said.indexOf("\n") + 1) : said;
   if (spoken.trim() === "fail") throw new Error("The mock request failed.");
   if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
   if (spoken.trim() === "fail signed out") throw new Error(`${signInAgain("Claude Code")} (Not logged in · Please run /login)`);

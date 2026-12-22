@@ -203,7 +203,7 @@ const heaviest = (profile, n) => {
   await page.emulateMedia({ colorScheme: null });
   await page.evaluate(installTimer);
   const cdp = await page.context().newCDPSession(page);
-  const { loop, spawned, longTasks, memory, clickOn, timed, idle } = await watch(app, page, cdp);
+  const { loop, spawned, chatLists, longTasks, memory, clickOn, timed, idle } = await watch(app, page, cdp);
   await idle();
   const calibrated = await page.evaluate(calibration, 33);
   slower = Math.max(1, calibrated / REFERENCE);
@@ -227,6 +227,14 @@ const heaviest = (profile, n) => {
     return times;
   });
   within(`the app's state read again (${threads.length} chats)`, reads, STATE);
+  // Asked for 20 times at once, as when many agents' replies start and end together: read once, then once more for all who asked
+  // meanwhile (and maybe the page's own read of it). Each read for itself, a chat's save waits behind them all.
+  await chatLists();
+  await page.evaluate(() => window.api.getState());
+  const lists = await chatLists();
+  await page.evaluate(() => Promise.all(Array.from({ length: 20 }, () => window.api.getState())));
+  const burstLists = await chatLists();
+  check(lists > 0 && burstLists <= lists * 3, `the app's state asked for 20 times at once: every chat listed ${burstLists} times (at most ${lists * 3}, three reads')`, { lists, burstLists });
   // A project's git status, as its board and a task's page read it every 5s: the git commands it runs for each of its worktrees.
   await spawned();
   await page.evaluate(() => window.api.getStatus("p0"));

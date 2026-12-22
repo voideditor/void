@@ -16,6 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
+const { flashed } = require("./lib/flashed");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -287,33 +288,28 @@ const launch = async () => {
   check(weeklyBefore.dot === null && weeklyBefore.menu.includes("Mark as unread") && weeklyNew === "new" && weeklyAfter.includes("Mark as read") && weeklyCleared === "none",
     "a Repeats row: Mark as unread in its menu, its blue dot over its Repeats icon; Mark as read takes it off", { before: weeklyBefore, marked: weeklyNew, after: weeklyAfter, cleared: weeklyCleared });
 
-  // ---- View on board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
+  // ---- View on board, from a task's page: its board, its row (the last In progress) scrolled to and flashing blue, as a
+  // moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang")
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
   await sideMenu("Task 20");
   check(await page.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts") === "V", "View on board advertises V");
   await page.keyboard.press("v");
-  const revealOf = (title) => until(
-    () =>
-      page.evaluate((name) => {
-        const row = document.querySelector(`.kanban .task-row[data-title="${name}"][data-linked]`);
-        if (!row) return null;
-        const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
-        const box = row.getBoundingClientRect();
-        const animations = row.getAnimations();
-        const ring = animations.find((a) => a.animationName === "linked");
-        if (!ring) return null;
-        const { duration, iterations } = ring.effect.getTiming();
-        const overlay = animations.some((a) => a.effect?.pseudoElement === "::before");
-        return { inView: box.top >= scroller.top + 4 && box.bottom <= scroller.bottom - 4, duration, iterations, overlay };
-      }, title),
-    3000,
-  );
-  const flash = { inView: true, duration: 800, iterations: 2, overlay: false };
+  const revealOf = async (title) => {
+    const selector = `.kanban .task-row[data-title="${title}"]`;
+    const lit = await flashed(page, selector, 3000).catch(() => null);
+    const inView = await page.evaluate((s) => {
+      const row = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length > 0);
+      const [box, scroller] = [row?.getBoundingClientRect(), row?.closest(".kanban-scroll").getBoundingClientRect()];
+      return !!box && box.top >= scroller.top && box.bottom <= scroller.bottom;
+    }, selector);
+    return lit && { inView, ...lit };
+  };
+  const flash = { inView: true, duration: 3200, on: "::before", ringed: false };
   const revealed = await revealOf("Task 20");
   check(
     same(revealed, flash) && (await page.locator(".kanban").count()) === 1,
-    "View on board shows the entire outline and flashes it twice without a background fade",
+    "View on board shows the entire row and flashes it blue, as a moved row does, without a ring",
     revealed,
   );
 
@@ -390,7 +386,7 @@ const launch = async () => {
   const back = process.platform === "darwin" ? "Meta+ArrowLeft" : "Control+ArrowLeft";
   await page.keyboard.press(back);
   const returned = await revealOf("Task 17");
-  check(same(returned, flash), "Back scrolls the session into view and flashes the same outline as View on board", returned);
+  check(same(returned, flash), "Back scrolls the session into view and flashes it blue, as View on board does", returned);
 
   // ---- Back puts the board where it was left scrolled (the user's call, Dec 22: "we shouldnt scroll them to the place on
   // the board where the thing is"), from its first frame: its row, in sight there, lit where it is; one out of sight there,

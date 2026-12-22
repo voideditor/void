@@ -6,6 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
+const { flashed } = require("./lib/flashed");
 
 const [me, lee, ada, team, project] = Array.from({ length: 5 }, () => uuid());
 const repo = "github.com/acme/shop";
@@ -88,7 +89,7 @@ async function exercise(page, release) {
   assert.deepEqual(await sidebar.evaluateAll((all) => all.map((el) => el.dataset.title)), mine);
   await page.locator('.project-tasks .row[data-title="Local"]').click({ button: "right" });
   await page.getByRole("menuitem", { name: "View on board" }).click();
-  await sessions.locator('.task-row[data-title="Local"][data-linked]').waitFor();
+  await flashed(page, '.kanban-group[data-group="in_progress"] .task-row[data-title="Local"]');
   assert.deepEqual(await titles(), [...mine, ...others]);
   console.log("ok   the sidebar stays personal and View on board clears the filter and opens In progress");
 

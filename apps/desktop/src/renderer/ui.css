@@ -1344,11 +1344,13 @@
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
-   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing twice, 0.8 s each (in over
-   0.12 s, on 0.36 s, out over 0.12 s, then off); its background, words and own outline as they were. In the keyframes alone,
-   so no rule of its own (a button's outline: none) keeps it off. */
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing once, 0.9 s in all: on from
+   the start, 0.75 s, then out over 0.15 s (the user's call, Dec 22: "instead of flickering twice ... just have it flicker
+   once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"); its
+   background, words and own outline as they were. In the keyframes alone, so no rule of its own (a button's outline: none)
+   keeps it off. */
 [data-linked] {
-  animation: linked 0.8s ease-in-out 2;
+  animation: linked 0.9s ease-in-out;
 }
 
 /* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
@@ -1359,35 +1361,26 @@
   animation-name: linked-in;
 }
 
-/* Keep the outline inside the visible part of the board when scrolling to a session or bot. */
-.kanban-scroll [data-linked] {
-  scroll-margin-block: 4px;
-}
-
 @keyframes linked {
   from,
-  75%,
-  to {
-    outline: 2px solid transparent;
+  83.33% {
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  15%,
-  60% {
-    outline: 2px solid var(--accent);
+  to {
+    outline: 2px solid transparent;
     outline-offset: 2px;
   }
 }
 
 @keyframes linked-in {
   from,
-  75%,
-  to {
-    outline: 2px solid transparent;
+  83.33% {
+    outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
-  15%,
-  60% {
-    outline: 2px solid var(--accent);
+  to {
+    outline: 2px solid transparent;
     outline-offset: -2px;
   }
 }

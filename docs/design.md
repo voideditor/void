@@ -76,7 +76,7 @@ new, and GitHub's for pull requests.
 | `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
-| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved (Moved rows) |
+| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved or gone to on a board, a bot's Onboard me as its onboarding closes (Moved rows) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--border` | Every line and outline |
 | `--text` | Text |
@@ -322,10 +322,13 @@ went (Done's only row to the top of In progress, Done's heading gone and In prog
 Dec 19: "if i change the priority and drag it it flashes blue; this is not intended obviously ... simplify/fix this logic
 dramatically"; till then a row picked from its menu was watched 2 s for any move, a drag too): not a row dragged (only ever
 along its own group), nor a priority picked (a priority never moves a row: dragging, then when it started, order a group),
-nor a board come back to, its row only drawn now (the user's call, Dec 17: "the row acts like it was moved"), nor one not on
-a board in sight as it changed. A review's Session crumb scrolls to its run in the Background tab and uses the same
-blue fade (`revealRow`). View on board waits for the selected row to be visible, scrolls to it and pulses its
-outline twice, as a link into Settings does. A newer selection cancels the previous reveal.
+nor a board come back to, its rows only drawn now (the user's call, Dec 17: "the row acts like it was moved"), but for the
+one row come back from (below), nor one not on a board in sight as it changed. A review's Session crumb scrolls to its run
+in the Background tab and uses the same blue fade (`revealRow`). So do View on board and Back to a board, on the row they
+show, the one come back from (`revealOnBoard`): it waits for the row to be visible, scrolls to it and flashes it, not
+ringed as a link into Settings is (Lit; the user's call, Dec 22: "for board we should do blue pang"). A newer reveal
+cancels the previous one, and puts out its flash. A bot's Onboard me flashes the same as its onboarding's closed into it
+(A bot; "same for review bot onboarding close"), on the button itself: it has no row's film.
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
 
@@ -406,14 +409,15 @@ its online features are separate.
 What a link sends the user to, shown and lit. A link into Settings (`SettingsLink`) opens it once it's read (as its row
 in the sidebar does: read as the link's reached, pointed at or come to by the keyboard) on what it points at, its middle
 in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
-a ring round it (2 of `--accent`, 2 out from its edge; an outline, so nothing moves) flashes twice, 0.8 s each
-(in over 0.12 s, on 0.36 s, out over 0.12 s, then off), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). Linked to again, its
+a ring round it (2 of `--accent`, 2 out from its edge; an outline, so nothing moves) flashes once, 0.9 s in all
+(on from the start, 0.75 s, then out over 0.15 s; the user's call, Dec 22: "instead of flickering twice ... just have it
+flicker once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
 input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
-replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A bot's Onboard me is lit too
-as its onboarding's closed into it (A bot; `lit.ts`). In Settings itself, Team's Add a
+replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
+board, Back) and a bot's Onboard me flash blue instead (Moved rows). In Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
 middle first, at once; in sight, lit where it is (`e2e/teams.js`).
 
@@ -1371,7 +1375,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   20), the status staying at the row's start. The title, counts and history stay
   in place. Beacon's highlights orbit in sync across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
-  expands a folded group, clears a filter hiding the task, scrolls to the row and pulses its outline twice.
+  expands a folded group, clears a filter hiding the task, scrolls to the row and flashes it blue (Moved rows).
   Local sessions also offer Mark as read or unread, Rename, Archive where available and Delete…. Priority, Status
   and Repeats stay on the board. A remote session also offers Open pull request (P) when available.
   All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
@@ -1773,9 +1777,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   background; at once with less motion asked for.
   Pressed, its onboarding (it opens itself, too, as a bot with under 5 words is come to; read once, it opens on its
   last page from then on): closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
-  its dimming fading with it, and Onboard me is lit then (Lit), so where it opens again is seen (the user's call, Dec 19:
-  "if u close out of it it should show the Onboard me thing move back to its location so the user knows they can click
-  it again"; the ring kept for now, "we will probably redesign ring flash later"; at once with less motion asked for);
+  its dimming fading with it, and Onboard me flashes blue then, as a moved row does (Moved rows), so where it opens again
+  is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
+  so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
+  close"; at once with less motion asked for);
   finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
   with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),

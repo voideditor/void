@@ -375,7 +375,7 @@ async function teamScreens() {
   await acme.locator(".share-add .add-row").click();
   await page.locator("[data-linked]").waitFor();
   await page.mouse.move(0, 0);
-  // Hold the ring for both color schemes. The animation finishes after two flashes.
+  // Hold the ring for both color schemes. The animation finishes after one flash.
   await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   await shot("settings-team-invite-lit");
   await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
@@ -461,7 +461,7 @@ async function teamScreens() {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
-  /** What a link lit (Lit), its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer. */
+  /** What a link lit (Lit), its ring held on for the picture: it flashes once, 0.9 s in all, and a shot's two schemes take longer. */
   const holdLit = () => page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {

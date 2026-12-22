@@ -17,8 +17,8 @@
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row, .running-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row, .running-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -938,16 +938,11 @@
   margin-left: 4px;
 }
 
-/* The robot and its tally share the verdict color. Running and no verdict stay muted. */
+/* The robot alone, in the verdict's color. Running and no verdict stay muted. */
 .bot-tally {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  gap: 4px;
   color: var(--muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .bot-tally > .bot-icon {
@@ -960,16 +955,6 @@
 
 .bot-tally[data-state="failed"] {
   color: var(--removed);
-}
-
-.bot-tally-tip {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The sidebar's narrower: its count alone (2/3), the word in its tooltip's place. */
-.sidebar .bot-tally-word {
-  display: none;
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */
@@ -1228,7 +1213,7 @@
 
 /* Suppress hover highlights and row buttons while dragging a task. */
 [data-dragging] .kanban-heading:hover::before,
-[data-dragging] .list-item.task-row:hover::before {
+[data-dragging] .list-item:is(.task-row, .kanban-more):hover::before {
   background: none;
 }
 

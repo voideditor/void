@@ -246,26 +246,22 @@ async function check(page, app) {
   assert.ok(rest.before !== rest.hover && pointed.before === pointed.hover && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
-  // Even with space for the counts alone after the label, keep them with the pictures on the right.
+  // Its counts right after its line, 8 on (the user's call, Dec 22: "put after the ran tools thing instead of right aligning
+  // it"), its pictures at the right; with room for only the counts after the label, the pictures under it, still at the right.
   const mixed = await page.locator(".tool-group").nth(1).evaluate((row) => {
     const box = (selector) => row.querySelector(selector).getBoundingClientRect();
     const measure = () => {
-      const head = box(".tool-group-head"), counts = box(".line-counts"), image = box(".tool-thumbnail");
-      return {
-        wrapped: image.top >= head.bottom,
-        right: row.getBoundingClientRect().right - image.right,
-        gap: image.left - counts.right,
-        middle: counts.top + counts.height / 2 - image.top - image.height / 2,
-      };
+      const head = box(".tool-group-head"), counts = box(".tool-lines"), image = box(".tool-thumbnail");
+      return { wrapped: image.top >= head.bottom, right: row.getBoundingClientRect().right - image.right, after: counts.left - head.right };
     };
     const wide = measure();
-    row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".line-counts").width)}px`;
+    row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".tool-lines").width)}px`;
     const narrow = measure();
     row.style.removeProperty("width");
     return [wide, narrow];
   });
   assert.deepEqual(mixed.map((m) => m.wrapped), [false, true]);
-  assert.ok(mixed.every(({ right, gap, middle }) => Math.abs(right) <= 0.5 && gap === 8 && Math.abs(middle) <= 0.5), JSON.stringify(mixed));
+  assert.ok(mixed.every(({ right, after }) => Math.abs(right) <= 0.5 && Math.abs(after - 8) <= 0.5), JSON.stringify(mixed));
   await openMenu(thumbs.first().locator("img"));
   await copy(0);
   assert.ok(await viewer.isHidden());

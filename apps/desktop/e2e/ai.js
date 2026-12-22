@@ -597,7 +597,7 @@ const litIn = (page, selector) =>
   const steers = page.locator(".messages .steer");
   const steerRow = (text) => steers.filter({ hasText: text });
   const oneSteer = async (text) => {
-    await steerRow(text).locator('button[aria-label="Remove"]:enabled').waitFor({ timeout: 5000 });
+    await steerRow(text).getByRole("button", { name: "Edit", disabled: false }).waitFor({ timeout: 5000 });
     const saved = await until(() => {
       const queue = threads()[0].steers;
       return queue?.length === 1 && queue[0].text === text && queue[0];
@@ -617,13 +617,14 @@ const litIn = (page, selector) =>
     const chat = el.closest(".messages-inner");
     // Only Thinking can follow it; while a tool runs the cube is on that tool's group instead.
     const after = chat ? [...chat.children].slice([...chat.children].findIndex((c) => c.contains(el)) + 1) : [];
-    return { last: !!chat && after.every((c) => c.matches(".reply-pending")), after: after.map((c) => c.className), opacity: look.opacity, outline: look.outlineStyle, remove: !!el.querySelector('button[aria-label="Remove"]') };
+    const pencil = !!el.querySelector('button[aria-label="Edit"] .lucide-pencil');
+    return { last: !!chat && after.every((c) => c.matches(".reply-pending")), after: after.map((c) => c.className), opacity: look.opacity, outline: look.outlineStyle, pencil };
   });
   const boxAfter = await input.inputValue();
   const sentAs = (text) => page.locator(".messages .message", { hasText: text }).evaluateAll((els) => els.filter((el) => !el.closest(".steer")).length);
   check(
-    firstSteer.last && firstSteer.opacity === "1" && firstSteer.outline === "none" && firstSteer.remove && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
-    `sent while the reply goes: a full-contrast message at the chat's end, with Remove available on hover; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
+    firstSteer.last && firstSteer.opacity === "1" && firstSteer.outline === "none" && firstSteer.pencil && boxAfter === "" && (await page.locator(".thread .queued").count()) === 0 && (await sentAs("Also add a footer")) === 0,
+    `sent while the reply goes: a full-contrast message at the chat's end, with the Edit pencil; nothing over the input box; the box emptied (${JSON.stringify(firstSteer)})`,
   );
   await attach("links.txt");
   await send(page, "Drop this one");
@@ -633,6 +634,10 @@ const litIn = (page, selector) =>
   const attachments = "outline.txt,links.txt";
   check(queued?.files?.map((f) => f.filename).join() === attachments && (await steers.locator(".file-card-name").allTextContents()).join() === attachments,
     "the joined steer keeps both files in order");
+  await steerRow(joined).locator(".message").hover();
+  const actions = steerRow(joined).locator(".message-copy, .message-edit");
+  check(await until(() => actions.evaluateAll((buttons) => buttons.length === 2 && buttons.every((b) => getComputedStyle(b).opacity === "1"))),
+    "hover shows Copy and Edit while the message waits");
   if (PREFIX) {
     await shot(app, "5-steers.png");
     await page.emulateMedia({ colorScheme: "dark" });
@@ -642,13 +647,13 @@ const litIn = (page, selector) =>
   }
   await input.fill("draft words");
   await input.evaluate((el) => el.setSelectionRange(0, 0));
-  await steerRow(joined).locator('button[aria-label="Remove"]').click();
+  await steerRow(joined).getByRole("button", { name: "Edit" }).click();
   await steers.first().waitFor({ state: "detached", timeout: 5000 });
   const restored = await until(() => input.evaluate((el, expected) =>
     el.value === expected && document.activeElement === el && el.selectionStart === expected.length && el.selectionEnd === expected.length,
     `${joined}\ndraft words`));
   check(restored && !threads()[0].steers?.length && (await page.locator(".composer-files .file-card-name").allTextContents()).join() === attachments,
-    `×: the whole steer and both files return above the draft, focused at its end (${JSON.stringify(await input.inputValue())})`);
+    `Edit: the whole steer and both files return above the draft, focused at its end (${JSON.stringify(await input.inputValue())})`);
 
   // Send the revised words with the restored files. A different account's send stays independent and can be dragged above it.
   await send(page, "Also add a footer");

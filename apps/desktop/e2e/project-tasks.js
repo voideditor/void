@@ -358,7 +358,20 @@ const launch = async () => {
   // going as far as it, scrolled to it, marked
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
-  await page.locator('.kanban .task-row[data-title="Task 17"]').click();
+  // The board shows ten of my In progress at a time too: its See more pressed till the row's drawn, waiting each time for
+  // the rows it adds.
+  const rowOnBoard = async (title) => {
+    const row = page.locator(`.kanban .task-row[data-title="${title}"]`);
+    const rows = '.kanban-group[data-group="in_progress"] .task-row';
+    const more = page.locator('.kanban-group[data-group="in_progress"] .kanban-more').first();
+    while ((await row.count()) === 0 && (await more.count()) > 0) {
+      const drawn = await page.locator(rows).count();
+      await more.click();
+      await page.waitForFunction(([selector, n]) => document.querySelectorAll(selector).length > n, [rows, drawn]);
+    }
+    return row;
+  };
+  await (await rowOnBoard("Task 17")).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 17");
   const deep = await until(async () => {
     const got = await page.evaluate(() => {
@@ -401,7 +414,9 @@ const launch = async () => {
     await page.waitForFunction(() => window.__tops.length >= 20);
     return { lit, tops: await page.evaluate(() => window.__tops), top: await board.evaluate((el) => el.scrollTop) };
   };
-  // Task 10's row in the middle of the board's view, not at an edge as scrolling to it would leave it.
+  // Task 10's row (See more pressed till it's drawn) in the middle of the board's view, not at an edge as scrolling to it
+  // would leave it.
+  await rowOnBoard("Task 10");
   const left = await board.evaluate((el) => {
     const row = el.querySelector('.task-row[data-title="Task 10"]');
     el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2;
@@ -425,7 +440,7 @@ const launch = async () => {
   check(end > 0 && same(found.lit, flash) && found.top < end, "Back to a board left where the session's row is out of sight: scrolled to it", { end, ...found });
 
   // ---- and with its project open already: the list goes on as far as it, scrolled to it, marked
-  await page.locator('.kanban .task-row[data-title="Task 20"]').click();
+  await (await rowOnBoard("Task 20")).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 20");
   const further = await until(async () => {
     const got = await page.evaluate(() => {
@@ -541,18 +556,23 @@ const launch = async () => {
     await window.api.sendMessage(chat, "working ".repeat(500));
     await window.api.reply(chat);
   }, id);
-  const running = page.locator('.project-tasks .activity-dot[data-activity="running"]');
-  await run(one);
-  const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
-  await run(two);
-  const synced = await until(() => running.evaluateAll((dots) => {
-    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === "beacon"));
-    return dots.length === 2 && a?.startTime != null && a.startTime === b?.startTime;
+  const running = page.locator(':is(.project-tasks, .kanban) .activity-dot[data-activity="running"]');
+  const synced = () => until(() => running.evaluateAll((dots) => {
+    if (dots.length !== 4) return false;
+    const frame = getComputedStyle(dots[0]).backgroundPosition;
+    return dots.every((dot) => dot.getAnimations().some((a) => a.animationName === "beacon" && a.startTime === 0) && getComputedStyle(dot).backgroundPosition === frame);
   }));
-  check(firstRunning && synced, "sidebar Beacon highlights orbit in sync even when their sessions start at different times");
+  await run(one);
+  const firstRunning = await until(() => running.evaluateAll((dots) => dots.some((dot) => dot.getAnimations().some((a) => a.currentTime > 0))));
+  await project().locator(":scope > .row .row-main").click();
+  await page.locator(".kanban").waitFor();
+  await run(two);
+  check(firstRunning && await synced(), "board and sidebar Beacons show the same frame even when sessions start at different times");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const still = await until(() => running.evaluateAll((dots) => dots.length === 2 && dots.every((dot) => !dot.getAnimations().length)));
-  check(still, "reduced motion keeps both running dots still");
+  const still = await until(() => running.evaluateAll((dots) => dots.length === 4 && dots.every((dot) => !dot.getAnimations().length)));
+  check(still, "reduced motion keeps all running dots still");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  check(await synced(), "turning motion back on rejoins the same timeline on both surfaces");
   await page.evaluate((ids) => Promise.all(ids.map((id) => window.api.stopReply(id))), [one, two]);
 
   check(logs.length === 0, "no page errors", logs);

@@ -21,6 +21,7 @@ import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClick
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
+import { syncIconAnimation } from "./stateIcons";
 import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
@@ -30,12 +31,9 @@ type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openSh
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
 
-/** Start each loading animation at the document timeline's origin so later arrivals join the same cycle. */
-function syncLoading({ target, animationName }: AnimationEvent) {
-  if (!(target instanceof Element) || !target.matches(".activity-dot, .spin")) return;
-  for (const animation of target.getAnimations()) {
-    if (animation instanceof CSSAnimation && animation.animationName === animationName) animation.startTime = 0;
-  }
+/** Keep the sidebar's spinners in step. ActivityDot synchronizes its own animation wherever it appears. */
+function syncSpinners({ target, animationName }: AnimationEvent) {
+  if (target instanceof Element && target.matches(".spin")) syncIconAnimation(target, animationName);
 }
 
 /**
@@ -64,7 +62,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
     reorderProjects(next);
   };
   return (
-    <nav className="sidebar" onAnimationStart={syncLoading}>
+    <nav className="sidebar" onAnimationStart={syncSpinners}>
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />

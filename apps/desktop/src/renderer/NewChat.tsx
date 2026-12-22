@@ -10,7 +10,7 @@ import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
-import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
+import { draftKey, moveDraft, setDraft, useDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
@@ -22,7 +22,7 @@ import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
-import { projectTarget, type Target } from "./target";
+import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 
@@ -100,14 +100,14 @@ export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().
 /** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
 function useEditor(target: Target, onMoved: () => void) {
   const key = draftKey(target);
-  const [text, setText] = useState(() => draftOf(key));
+  // What's in it is its board's draft as it is, so one put back with its board still shown (a ⌘↩ that failed) shows.
+  const text = useDraft(key);
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
-    setText(draftOf(key));
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
     setOpen(false);
     setClosing(false);
@@ -126,11 +126,8 @@ function useEditor(target: Target, onMoved: () => void) {
     if (open) setClosing(true);
     setOpen(false);
   };
-  /** What's in it, and its board's draft. */
-  const write = (typed: string) => {
-    setText(typed);
-    setDraft(key, typed);
-  };
+  /** What's in it: its board's draft. */
+  const write = (typed: string) => setDraft(key, typed);
   // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
   useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
@@ -167,6 +164,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const justMe = useJustMe(making === "reviewer" ? null : justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
+    if (via === "worktree" && project) rememberBoardTarget(project, moved);
     box.move(moved);
     actions.moveBox(moved, via);
   };
@@ -190,6 +188,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     try {
       await actions.makeTask(here, { text: typed, task: made, stay });
       if (how !== "run") shut();
+      // The board stays, so the files sent go from its box too (a session that can't be made puts them back: boxTasks.ts).
+      if (stay && files.length) actions.changeFiles((all) => all.filter((file) => !files.includes(file)));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
@@ -231,7 +231,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
-          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(projectTarget(id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
+          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(boardTarget(state.projects, id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
     </div>

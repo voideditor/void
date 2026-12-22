@@ -7,7 +7,7 @@ import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
-import { makeTask } from "./boxTasks";
+import { changeFiles as changeBoxFiles, makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
@@ -18,10 +18,10 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
-import { projectTarget, type Target } from "./target";
+import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
 declare global {
@@ -47,15 +47,7 @@ async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
 
 function boxActions(s: Shell) {
   /** The box's files changed (the box shown as it is). */
-  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) =>
-    s.setView((current) => {
-      const shown = current ?? s.view;
-      const box = boxOf(s.state, shown);
-      if (!box) return shown;
-      const files = change(box.files);
-      if (files === box.files) return shown;
-      return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, files);
-    });
+  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) => changeBoxFiles(s, change);
   return {
     changeFiles,
     attachAgentChat: (agentThread: AgentThread) =>
@@ -88,7 +80,7 @@ async function removeWorktree(s: Shell, projectId: string, path: string, name?: 
   const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
   if (!(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
   const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
-  if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(projectTarget(projectId)) : current);
+  if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(boardTarget(s.state.projects, projectId, path)) : current);
   else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
   const done = startDeleting({ paths: [path, ...branches] });
   try {
@@ -105,7 +97,7 @@ async function removeWorktree(s: Shell, projectId: string, path: string, name?: 
 
 function projectActions(s: Shell) {
   return {
-    openKanban: (projectId: string | null) => s.startNew(projectTarget(projectId)),
+    openKanban: (projectId: string | null) => s.startNew(boardTarget(s.state.projects, projectId)),
     /**
      * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
      * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.
@@ -146,7 +138,7 @@ function projectActions(s: Shell) {
       if (folder === null) return;
       onStart();
       const here = await setUpProject(projectId, how, folder, { teamId, userId: me?.id ?? null });
-      if (here && here !== projectId && s.board?.kind === "project") s.startNew(projectTarget(here));
+      if (here && here !== projectId && s.board?.kind === "project") s.startNew(boardTarget(s.state.projects, here));
     },
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
@@ -244,7 +236,7 @@ function taskActions(s: Shell) {
         const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
         const description = `This will archive the chat, but the +${status?.added} -${status?.removed} changes will stay in the folder.`;
         if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
-        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
+        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(boardTarget(s.state.projects, projectId, worktreePath));
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),

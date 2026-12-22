@@ -1025,10 +1025,6 @@
   margin: 0 3px;
 }
 
-.label-make {
-  align-self: flex-end;
-}
-
 .label-item > .label {
   flex: 1;
   min-width: 0;
@@ -1066,6 +1062,13 @@
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
+}
+
+/* A new one's foot: Cancel, then Create, at its right, as a dialog's buttons. */
+.label-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* Its ⋯ (Delete group) at the head's right. */
@@ -2146,6 +2149,11 @@
 
 .menu-item.danger {
   color: var(--danger);
+}
+
+/* Its icon in its words' red, not --muted (Delete group's trash can). */
+.menu-item.danger > svg {
+  color: inherit;
 }
 
 /* Radix marks a disabled entry with the attribute; cmdk marks every entry, "false" when it's not. */

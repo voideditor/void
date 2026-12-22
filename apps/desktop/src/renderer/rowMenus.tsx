@@ -22,13 +22,12 @@ export function renameMenu(chat: ThreadInfo, context: MenuContext): MenuEntry[] 
   return [{ label: "Rename", key: "r", run: () => context.rename(chat.id) }];
 }
 
-function worktreeMenu(worktree: Worktree, rename: MenuEntry[], { openIn }: MenuContext): MenuEntry[] {
-  return [
-    openIn(worktree.path),
-    { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) },
-    ...(rename.length ? ["separator" as const, ...rename] : []),
-  ];
+function worktreeMenu(worktree: Worktree, { openIn }: MenuContext): MenuEntry[] {
+  return [openIn(worktree.path), { label: "Copy worktree name", key: "w", run: () => void navigator.clipboard.writeText(worktree.label).catch(() => {}) }];
 }
+
+/** A menu's parts, those with something in them, a line between each (never one at its top or its end). */
+const parts = (...groups: MenuEntry[][]): MenuEntry[] => groups.filter((g) => g.length > 0).flatMap((g, i) => (i === 0 ? g : ["separator" as const, ...g]));
 
 const projectOf = (row: Row) => row.kind === "remote" ? row.task.projectId : row.chat.projectId;
 
@@ -132,19 +131,18 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
     return own ? [viewOnBoard(row, context.actions)] : [{ note: "This is someone else's session", icon: <UsersRound size={14} aria-hidden /> }];
   }
   const { chat } = row;
-  const rename = renameMenu(chat, context);
   const where = context.projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === row.worktreePath);
-  // Archive where it can be, and Delete… on every one of yours, in Delete's part (the user's call, Dec 19).
-  const own = worktree ? worktreeMenu(worktree, rename, context) : rename;
   const repeats: MenuEntry[] = row.repeats ? [{ label: "Repeats", submenu: repeatMenu(chat.id, row.repeats) }] : [];
-  const label = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
-  return [...label, ...repeats, ...readOf(row, context), "separator", ...own, ...(own.length ? ["separator" as const] : []), ...awayOf(row, context)];
+  const group = ownsSession(chat, context.state.accountId) ? [labelMenu(labelsOf(context.state), [chat])] : [];
+  // Group › under Rename (the user's call, Dec 22: "put group below rename"). Archive where it can be, and Delete… on every
+  // one of yours, in Delete's part (the user's call, Dec 19).
+  return parts([...repeats, ...readOf(row, context)], worktree ? worktreeMenu(worktree, context) : [], [...renameMenu(chat, context), ...group], awayOf(row, context));
 }
 
 /**
  * Right-clicking one of several sessions picked: what its own menu has (but Open in, Rename and what's a worktree's alone),
- * done to all of them: Label ›, Mark as read or unread, Archive, Delete… (asked about once).
+ * done to all of them: Mark as read or unread, Group ›, Archive, Delete… (asked about once).
  */
 export function manyMenuOf(rows: Row[], context: MenuContext): MenuEntry[] {
   const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.state.accountId));
@@ -155,11 +153,9 @@ export function manyMenuOf(rows: Row[], context: MenuContext): MenuEntry[] {
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => unread.forEach((r) => markRead(r.chat.id)) }] : unmark;
   const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
   const deletions = local.map((r) => removalOf(r, context));
-  return [
-    labelMenu(labelsOf(context.state), local.map((r) => r.chat)),
-    ...read,
-    "separator",
+  // Group › in its own part, where a single session's (under Rename, which several have none of) is.
+  return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
     ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
     { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => context.actions.deleteMany(deletions) },
-  ];
+  ]);
 }

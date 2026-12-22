@@ -1,7 +1,7 @@
 import { Command } from "cmdk";
-import { Check, ChevronLeft, Pencil, Plus } from "lucide-react";
+import { Check, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { LABEL_COLORS, type Label, type LabelColor } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
@@ -133,7 +133,8 @@ function Swatches({ color, onPick }: { color: LabelColor; onPick: (color: LabelC
 
 /**
  * A group's own page in the picker: its name typed over, its color picked; its ⋯, by its title, deletes it (`onDelete`). With
- * no group (`label` null), a new one's: its name and color, then Make group (or Enter), `onMade` told which.
+ * no group (`label` null), a new one's: its name and color, then Cancel (back to the list) and Create at its foot, as a
+ * dialog's (the user's call, Dec 22), or Enter; `onMade` told which. A color picked puts the cursor back in the name.
  */
 function LabelEditor({ label, labels, onBack, onMade, onDelete }: { label: Label | null; labels: Label[]; onBack: () => void; onMade: (label: Label) => void; onDelete: (label: Label) => void }) {
   const [name, setName] = useState(label?.name ?? "");
@@ -144,9 +145,11 @@ function LabelEditor({ label, labels, onBack, onMade, onDelete }: { label: Label
   const rename = () => {
     if (label && name.trim() && name.trim() !== label.name) editLabel(labels, label.id, { name: name.trim() });
   };
+  const field = useRef<HTMLInputElement>(null);
   const recolor = (next: LabelColor) => {
     setColor(next);
     if (label) editLabel(labels, label.id, { color: next });
+    field.current?.focus();
   };
   return (
     <div className="label-editor">
@@ -155,9 +158,10 @@ function LabelEditor({ label, labels, onBack, onMade, onDelete }: { label: Label
           <ChevronLeft size={14} />
         </button>
         <span className="label-editor-title">{label ? "Edit group" : "New group"}</span>
-        {label && <MoreMenu className="icon-button small label-editor-more" entries={[{ label: "Delete group", danger: true, run: () => onDelete(label) }]} />}
+        {label && <MoreMenu className="icon-button small label-editor-more" entries={[{ label: "Delete group", icon: <Trash2 size={14} />, danger: true, run: () => onDelete(label) }]} />}
       </div>
       <input
+        ref={field}
         className="input"
         aria-label="Group name"
         placeholder="Group name"
@@ -174,9 +178,14 @@ function LabelEditor({ label, labels, onBack, onMade, onDelete }: { label: Label
       />
       <Swatches color={color} onPick={recolor} />
       {!label && (
-        <button type="button" className="button primary small label-make" disabled={!name.trim()} onClick={make}>
-          Make group
-        </button>
+        <div className="label-editor-actions">
+          <button type="button" className="button small" onClick={onBack}>
+            Cancel
+          </button>
+          <button type="button" className="button primary small" disabled={!name.trim()} onClick={make}>
+            Create
+          </button>
+        </div>
       )}
     </div>
   );

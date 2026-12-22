@@ -27,7 +27,7 @@ import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, withActivity, withSent } from "./Steers";
-import { inputOf, isRecord, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type OnAnswer, type Part } from "./ToolCall";
+import { inputOf, isRecord, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -391,7 +391,7 @@ function UserMessage({ message: m, previous }: Pick<ItemProps, "message" | "prev
   );
 }
 
-/** A tool call that's a line of its group (see partShown). */
+/** A tool call that's a line of its group (see toolShown). */
 const IN_GROUP = Symbol("in group");
 
 /** A sent message splits the tools around it from its first frame, even while its input streams. */
@@ -415,12 +415,8 @@ function answersShown(part: Part): ReactNode | typeof IN_GROUP {
   );
 }
 
-/** Text, messages, answers and visuals stand on their own. Plans and reports join the calls around them. */
-function partShown(part: UIMessage["parts"][number], i: number, onRun: ItemProps["onRun"], going: boolean): ReactNode | typeof IN_GROUP {
-  if (part.type === "data-compaction") return <Compacted key={`compaction-${i}`} data={part.data} going={going} />;
-  if (!isToolUIPart(part)) {
-    return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
-  }
+/** Messages, answers and visuals stand on their own. Plans and reports join the calls around them. */
+function toolShown(part: Part): ReactNode | typeof IN_GROUP {
   const name = getToolName(part);
   const sent = sentMessage(name, part);
   if (sent) return sent;
@@ -435,13 +431,29 @@ function partShown(part: UIMessage["parts"][number], i: number, onRun: ItemProps
   return IN_GROUP;
 }
 
+/** Add to the open run or return a line that breaks it. An unused compaction placeholder does neither. */
+function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number, { onRun, going }: ItemProps): ReactNode {
+  if (part.type === "data-compaction") {
+    const state = compactionShown(part.data);
+    const toolCallId = `compaction-${part.id ?? i}`;
+    if (state === "compacted") calls.push({ type: "compacted", toolCallId, data: part.data });
+    return going && state === "compacting" && <Compacted key={toolCallId} compacting />;
+  }
+  if (!isToolUIPart(part)) return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
+  const node = toolShown(part);
+  if (node !== IN_GROUP) return node;
+  calls.push(part);
+  return null;
+}
+
 const runningCall = (part: UIMessage["parts"][number]) => isToolUIPart(part) && running(part);
 
-const MessageItem = memo(function MessageItem({ message: m, previous, workingPlan, onRun, planId, openCalls, going = false, later = false, edits, editsOf }: ItemProps) {
+const MessageItem = memo(function MessageItem(props: ItemProps) {
+  const { message: m, previous, workingPlan, planId, openCalls, going, later, edits, editsOf } = props;
   if (m.role === "user") return <UserMessage message={m} previous={previous} />;
   const shown: ReactNode[] = [];
   const afterPlan: ReactNode[] = [];
-  let calls: Part[] = [];
+  let calls: GroupItem[] = [];
   const flush = (last = false) => {
     // Key before hiding the current plan: a leading checklist rejoining the group shouldn't close it.
     const first = calls.at(0);
@@ -451,14 +463,11 @@ const MessageItem = memo(function MessageItem({ message: m, previous, workingPla
     calls = [];
   };
   for (const [i, part] of m.parts.entries()) {
-    const node = partShown(part, i, onRun, going);
-    if (node === IN_GROUP) {
-      if (isToolUIPart(part)) calls.push(part);
-    } else if (node) {
-      flush();
-      const target = going && runningCall(part) ? afterPlan : shown;
-      target.push(node);
-    }
+    const node = collect(calls, part, i, props);
+    if (!node) continue;
+    flush();
+    const target = going && runningCall(part) ? afterPlan : shown;
+    target.push(node);
   }
   flush(true);
   if (workingPlan) shown.push(<ChatPlan key="plan" part={workingPlan} state="working" />);

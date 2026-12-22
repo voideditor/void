@@ -2,7 +2,6 @@ import { ChevronRight, FoldVertical, LoaderCircle, MessagesSquare, Search, Spark
 import { Collapsible } from "radix-ui";
 import { useContext, useId, useState, type ReactNode } from "react";
 import { linkedChat } from "../shared/chatLinks";
-import { compactionShown } from "../shared/compacting";
 import { reportBody, reportedAs } from "../shared/reports";
 import { fieldsOf } from "../shared/messages";
 import { ChatButton, ChatOf, Markdown } from "./Markdown";
@@ -145,27 +144,21 @@ export function TerminalRan({ text }: { text: string }) {
   );
 }
 
-/**
- * Where the chat was compacted (docs/design.md, Compacted): while its summary's written, Compacting, a line as a running
- * tool's is (its reply `going`: stopped, nothing); then Compacted, which opens to the summary (an agent's that said none is
- * the line alone); dropped, or begun ahead and not yet gone on from, nothing.
- */
-export function Compacted({ data, going }: { data: unknown; going: boolean }) {
-  const shown = compactionShown(data);
-  if (shown === null || (shown === "compacting" && !going)) return null;
+/** Only the live indicator stands alone. A completed compaction can open to its summary inside a tool group. */
+export function Compacted({ data, compacting = false }: { data?: unknown; compacting?: boolean }) {
   const { summary } = fieldsOf(data);
-  if (shown === "compacting" || typeof summary !== "string") {
+  if (compacting || typeof summary !== "string") {
     return (
-      <div className="compacted">
+      <div className={compacting ? "compacted" : "tool-call compacted"}>
         <div className="tool-call-head">
-          {shown === "compacting" ? <LoaderCircle size={13} className="spin" /> : <FoldVertical size={13} />}
-          <span className="tool-call-title">{shown === "compacting" ? "Compacting" : "Compacted"}</span>
+          {compacting ? <LoaderCircle size={13} className="spin" /> : <FoldVertical size={13} />}
+          <span className="tool-call-title">{compacting ? "Compacting" : "Compacted"}</span>
         </div>
       </div>
     );
   }
   return (
-    <Fold className="compacted" icon={FoldVertical} title="Compacted" body="compacted-summary">
+    <Fold className="tool-call compacted" icon={FoldVertical} title="Compacted" body="compacted-summary">
       <Markdown text={summary} />
     </Fold>
   );

@@ -95,7 +95,12 @@ thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
     { id: randomUUID(), role: "user", text: "Round refunds the same way", createdAt: at + 2 },
     {
       id: randomUUID(), role: "assistant", text: "", createdAt: at + 3,
-      parts: [{ type: "tool-todo_write", toolCallId: "plan", state: "output-available", input: { todos }, output: { done: 1, of: 3 } }],
+      parts: [
+        { type: "tool-todo_write", toolCallId: "plan", state: "output-available", input: { todos }, output: { done: 1, of: 3 } },
+        { type: "tool-read_file", toolCallId: "cart", state: "output-available", input: { path: "src/cart.ts" }, output: {} },
+        { type: "data-compaction", id: "checkpoint", data: { summary: "Totals now round half up. Reuse the same rounding rule for **refunds**, then test half-cent amounts.", recent: "", kept: 0 } },
+        { type: "tool-read_file", toolCallId: "refunds", state: "output-available", input: { path: "src/refunds.ts" }, output: {} },
+      ],
     },
   ],
 });
@@ -805,6 +810,13 @@ async function teamScreens() {
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
   await shot("chat-plan-paused");
+  if (!ONLY.length || ONLY.includes("chat-compacted")) {
+    const group = page.locator(".messages:not([hidden]) .tool-group");
+    await group.locator(".tool-group-head").click();
+    await group.locator(".compacted .tool-call-head").click();
+    await group.locator(".compacted-summary").waitFor();
+    await shot("chat-compacted");
+  }
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();

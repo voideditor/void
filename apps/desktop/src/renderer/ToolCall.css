@@ -144,7 +144,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 }
 
 /* Leave room for the other calls above and below this result. */
-.tool-group-body :is(.tool-call-body, .agent-report-body, .todo-list) {
+.tool-group-body :is(.tool-call-body, .agent-report-body, .compacted-summary, .todo-list) {
   --result-height: min(160px, 25vh);
 }
 

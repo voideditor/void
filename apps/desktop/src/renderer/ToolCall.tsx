@@ -8,7 +8,7 @@ import { createContext, use, useContext, useState, type ReactElement } from "rea
 import { reportBody, reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
-import { AgentLine, AgentReport, chevron, Fold, SentToAgent } from "./AppLines";
+import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
 import { Markdown } from "./Markdown";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
@@ -18,6 +18,8 @@ import { VoidBraille } from "./ui/VoidBraille";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
+type CompactionRow = { type: "compacted"; toolCallId: string; data: unknown };
+export type GroupItem = Part | CompactionRow;
 type Input = Record<string, unknown>;
 export type OnAnswer = (id: string, answer: RequestAnswer) => void;
 
@@ -25,7 +27,7 @@ export const isRecord = (value: unknown): value is Input => typeof value === "ob
 const isString = (value: unknown): value is string => typeof value === "string";
 const str = (value: unknown) => (isString(value) ? value : "");
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
-export const running = (part: Part) => part.state === "input-streaming" || part.state === "input-available";
+export const running = (part: GroupItem) => part.type !== "compacted" && (part.state === "input-streaming" || part.state === "input-available");
 
 /** The first of `keys` the input has: the app's and other agents' tools name the same thing differently. */
 const pick = (i: Input, keys: string) => str(keys.split(" ").map((key) => i[key]).find((value) => value !== undefined && value !== null));
@@ -249,22 +251,29 @@ const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wai
 const needsInput = (part: Part, requests: readonly UserRequest[]) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));
 
+function groupLine(row: CallRow | CompactionRow) {
+  if ("part" in row) return <ToolCall key={row.part.toolCallId} {...row} />;
+  return <Compacted key={row.toolCallId} data={row.data} />;
+}
+
 /** One cube for the whole run, even a single call. Opening it shows each call's own icon. */
-export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: boolean | undefined }) {
+export function ToolGroup({ calls, opened = false }: { calls: GroupItem[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useState(opened);
   // Only live calls subscribe. Old replies stay untouched as new requests arrive.
-  const requests = calls.some(running) ? use(PendingRequests) : [];
+  const active = calls.some(running);
+  const requests = active ? use(PendingRequests) : [];
   const gallery: FileUIPart[] = [];
   const rows = calls.map((part) => {
+    if (part.type === "compacted") return { ...part, waiting: false, lines: null };
     const start = gallery.length;
     if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
     return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start }, lines: callLines(part) };
   });
   const lines = addedUp(rows.map((row) => row.lines));
   const waiting = rows.some((row) => row.waiting);
-  const busy = !waiting && calls.some(running);
+  const busy = !waiting && active;
   const first = rows.at(0);
-  if (calls.length <= 1 && !busy) return first && <ToolCall {...first} />;
+  if (calls.length <= 1 && !busy) return first && groupLine(first);
   const words = busy ? "Running tools" : "Ran tools";
   return (
     <Collapsible.Root className={clsx("tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open} onOpenChange={setOpen}>
@@ -275,7 +284,7 @@ export function ToolGroup({ calls, opened = false }: { calls: Part[]; opened?: b
       </Collapsible.Trigger>
       <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
       {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
-      {open && <Collapsible.Content className="tool-group-body">{rows.map((row) => <ToolCall key={row.part.toolCallId} {...row} />)}</Collapsible.Content>}
+      {open && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
     </Collapsible.Root>
   );
 }

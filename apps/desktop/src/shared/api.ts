@@ -10,7 +10,7 @@ import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
-type SendOptions = { id?: string | undefined; pastMerge?: boolean };
+type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined };
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -239,6 +239,8 @@ export interface Api {
   editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
   /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
+  /** Stop and return the latest prompt to the composer only if its reply is still untouched. */
+  recallMessage: (threadId: string, messageId: string) => Promise<AppState | null>;
   /** A turn's edits (its reply's, Message.edits) put back, where the lines it touched are as it left them; else it says which file isn't. */
   undoTurnEdits: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */

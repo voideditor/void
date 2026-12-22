@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { appOutput } from "../shared/messages";
-import { orderedSteers, userMessage } from "../shared/newChat";
+import { localInput, orderedSteers, queueSteer, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -69,11 +69,11 @@ export function acceptIncoming(thread: Thread, { text, ...by }: Pick<Steer, "tex
 export async function addSteer(threadId: string, steer: Steer): Promise<boolean> {
   const queued = await store.update(threadId, (thread) => {
     const reply = going(threadId);
+    thread.steers = queueSteer(thread.steers ?? [], steer);
     if (!reply || reply.over) {
-      appendSteers(thread, [...(thread.steers ?? []), steer]);
+      appendSteers(thread);
       return false;
     }
-    thread.steers = [...(thread.steers ?? []), steer];
     return true;
   });
   if (queued) going(threadId)?.onQueued?.();
@@ -83,7 +83,7 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
 /** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
 export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
   store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id && !s.inboxId && !s.app && !s.viaChat) ?? null;
+    const steer = thread.steers?.find((s) => s.id === id && localInput(s)) ?? null;
     if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
     return steer;
   });

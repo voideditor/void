@@ -14,6 +14,7 @@ import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
+import { revisePrompt } from "./edits";
 import { filesTree, git, hasCommit, worktreesOf } from "./git";
 import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
@@ -148,8 +149,11 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
 async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   const { threadId, text, files, id, sender, skipQuestions } = await prepare(args);
   const source = { id, ...(sender && { sender }) };
-  if (steer && await steered(threadId, text, files, source)) skipQuestions();
-  else {
+  if (steer) {
+    const appendTo = args[3]?.appendTo;
+    const combined = appendTo && await revisePrompt(threadId, appendTo, { ...source, text, files, createdAt: Date.now() });
+    if (!combined) await steered(threadId, text, files, source);
+  } else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);
       thread.updatedAt = Date.now();
@@ -157,11 +161,10 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
       thread.messages.push(message);
       noteTeamSend(thread, message);
     });
-    skipQuestions();
     // A reply may have started after the page chose the idle-chat path. Its cursor skips inputs already in the prompt.
     going(threadId)?.onQueued?.();
-    if (steer) replyTo(threadId);
   }
+  skipQuestions();
   track("message_sent", { kind: "message", with_files: files.length > 0 });
   return loadState();
 }

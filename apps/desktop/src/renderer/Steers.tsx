@@ -5,9 +5,9 @@ import { CSS } from "@dnd-kit/utilities";
 import type { FileUIPart, UIMessage } from "ai";
 import clsx from "clsx";
 import { X } from "lucide-react";
-import { useMemo, type Dispatch, type ReactElement, type ReactNode, type SetStateAction } from "react";
+import { useMemo, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
-import { orderedSteers } from "../shared/newChat";
+import { localInput, orderedSteers } from "../shared/newChat";
 import type { AppState, Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
@@ -71,8 +71,7 @@ export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; me
 
 /** The input box's words and files, which a steer taken back goes atop. */
 interface Box {
-  setText: Dispatch<SetStateAction<string>>;
-  setFiles: Dispatch<SetStateAction<FileUIPart[]>>;
+  restoreInput: (text: string, files?: FileUIPart[]) => void;
 }
 
 /** The chat's steers waiting, at its end: each × puts it back atop what's in the input box (`box`); each drags to another place. */
@@ -83,9 +82,7 @@ export function useSteers(thread: Thread, messages: UIMessage[], box: Box, savin
     await updateState(() => Promise.resolve(back.state));
     // Taken in meanwhile, it's sent: nothing to put back.
     const { steer: taken } = back;
-    if (!taken) return;
-    box.setText((typed) => (typed ? `${taken.text}\n${typed}` : taken.text));
-    box.setFiles((files) => [...(taken.files ?? []), ...files]);
+    if (taken) box.restoreInput(taken.text, taken.files);
   };
   // Its steers are with its messages, which the page holds while it's shown (chatMessages.ts).
   const ordered = (ids: string[]) => (s: AppState): AppState => {
@@ -138,7 +135,7 @@ function Steers({ steers, saving, onTakeBack, onMove }: SteersProps) {
 /** Copy and Remove occupy the same space as Copy and Edit on a delivered message. */
 function SteerRow({ steer, saving, onTakeBack }: { steer: Steer; saving: boolean; onTakeBack: () => void }) {
   const { setNodeRef, transform, listeners, isDragging } = useSortable({ id: steer.id, disabled: saving, transition: null });
-  const remove = !steer.inboxId && (
+  const remove = localInput(steer) && (
     <button type="button" className="icon-button small message-edit" aria-label="Remove" disabled={saving} onClick={onTakeBack}>
       <X size={14} />
     </button>

@@ -16,6 +16,8 @@ export interface Going extends Steered {
   since: number | null;
   message: UIMessage | null;
   draft?: ReplyDraft;
+  /** Withdrawn before the first answer: discard any late chunks, including cancellation errors. */
+  withdrawn?: boolean;
   /** Stopped explicitly: don't restart automatically for a message from another chat. */
   stopped: boolean;
   /** An edit stopped it: its steers wait for the reply the edit asks for. */
@@ -28,6 +30,19 @@ export interface Going extends Steered {
   cut?: boolean;
 }
 export const replies = new Map<string, Reply>();
+
+/** A steer already taken in didn't start this turn. Don't abort work on an earlier prompt. */
+export function withdrawPrompt(reply: Reply, id: string): boolean {
+  if (reply.state === "asked") return true;
+  if (reply.over || reply.stopped || reply.controller.signal.aborted || (reply.draft && reply.draft.promptId !== id)) return false;
+  reply.withdrawn = true;
+  return true;
+}
+
+/** Ordinary Stop keeps partial output. Withdrawing a prompt instead abandons the turn, even during startup. */
+export function checkPrompt(reply: Going) {
+  if (reply.withdrawn) reply.controller.signal.throwIfAborted();
+}
 /** A parent can stop a child's turn. All other Stop actions come from the user. */
 export const stopping = new Map<string, StopBy>();
 

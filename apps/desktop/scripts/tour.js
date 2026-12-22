@@ -93,7 +93,10 @@ thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
-    { id: randomUUID(), role: "user", text: "Round refunds the same way", createdAt: at + 2 },
+    {
+      id: randomUUID(), role: "user", text: "Round refunds the same way", createdAt: at + 2,
+      edit: { previous: [{ id: randomUUID(), role: "user", text: "Round refunds", createdAt: at + 2 }] },
+    },
     {
       id: randomUUID(), role: "assistant", text: "", createdAt: at + 3,
       parts: [
@@ -798,8 +801,9 @@ async function teamScreens() {
     await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running tools" }).locator("canvas.void-braille").waitFor();
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
-    const stopped = page.locator(".messages:not([hidden]) .tool-call").last();
-    await stopped.locator(".tool-call-head").click();
+    // The stopped reply replaces its running group after the last saved message reaches the page.
+    const stopped = page.locator(".messages:not([hidden]) .tool-call").filter({ has: page.getByText("Run sleep", { exact: true }) }).last();
+    await stopped.locator("button.tool-call-head").click();
     await stopped.locator(".tool-call-note", { hasText: "Stopped" }).waitFor();
     await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
     await sleep(300);
@@ -825,6 +829,11 @@ async function teamScreens() {
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
   await shot("chat-plan-paused");
+  if (!ONLY.length || ONLY.includes("chat-undo-edit")) {
+    await page.locator(".messages:not([hidden]) .undo-edit").hover();
+    await shot("chat-undo-edit");
+    await page.mouse.move(0, 0);
+  }
   if (!ONLY.length || ONLY.includes("chat-compacted")) {
     const group = page.locator(".messages:not([hidden]) .tool-group");
     await group.locator(".tool-group-head").click();

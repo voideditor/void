@@ -1,8 +1,36 @@
-import type { FileUIPart } from "ai";
+import type { FileUIPart, UIMessage } from "ai";
 import { placedAt } from "./kanban";
 import type { Attachment, CreateThreadInput, Message, Steer, Thread } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
+
+/** Only adjacent inputs typed here can be one message. Never fold an incoming message or report into the user's words. */
+export const localInput = (m: Steer | Message) => !m.app && !m.inboxId && !m.viaChat && !m.fromAgent;
+
+export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
+
+/** Use the newest ID so the save acknowledges the last preview. Keep the files in the order they were sent. */
+export function queueSteer(queue: Steer[], next: Steer): Steer[] {
+  const last = queue.at(-1);
+  if (!last || !localInput(last) || !localInput(next) || last.sender?.id !== next.sender?.id) return [...queue, next];
+  const files = [...(last.files ?? []), ...(next.files ?? [])];
+  return [...queue.slice(0, -1), { ...next, text: joinedText(last.text, next.text), ...(files.length && { files }) }];
+}
+
+/** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */
+export function unansweredPrompt(thread: Thread, live?: UIMessage | null): Message | undefined {
+  const last = thread.messages.at(-1);
+  if (last?.role !== "user" || !localInput(last) || last.inheritedFromFork || last.summary || thread.steers?.length) return;
+  if (live?.role === "assistant" && live.parts.some((p) => p.type !== "step-start" && p.type !== "reasoning" && !(p.type === "text" && !p.text))) return;
+  return last;
+}
+
+/** Preserve the prompt's title, checkpoint and any Undo edit history. */
+export function extendPrompt(first: Message, next: Steer): Message {
+  const { parts, ...original } = first;
+  const files = [...(parts ?? []).filter((p) => p.type === "file"), ...(next.files ?? [])];
+  return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
+}
 
 /** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
 export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {

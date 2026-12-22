@@ -400,7 +400,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onOpenFile={actions.openFile}
                 onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
                 onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
-                onSteer={(text, files, id) => updateState(() => api.sendSteer(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
+                onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo, pastMerge: pastMerge(state, chat) }))}
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
                 restore={restoreOf(state, chat)}

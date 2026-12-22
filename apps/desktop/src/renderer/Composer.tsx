@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
-import { useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
@@ -41,6 +41,8 @@ interface ComposerProps {
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
+  /** Changes once per message put back in this composer, not when typing or switching chats. */
+  focusEnd?: number;
   busy: boolean;
   /** An earlier save is in flight. A local chat can still take follow-ups in order, even before the reply starts. */
   saving?: boolean;
@@ -86,11 +88,23 @@ function focusNearest(e: ReactMouseEvent) {
   const below = field instanceof HTMLTextAreaElement && e.clientY >= field.getBoundingClientRect().bottom - parseFloat(getComputedStyle(field).paddingBottom);
   if (control && !below) return;
   e.preventDefault();
-  field?.focus();
-  if (below) {
-    field.setSelectionRange(field.value.length, field.value.length);
-    field.scrollTop = field.scrollHeight;
-  }
+  if (below) focusEnd(field);
+  else field?.focus();
+}
+
+function focusEnd(field: HTMLTextAreaElement) {
+  field.focus({ preventScroll: true });
+  field.setSelectionRange(field.value.length, field.value.length);
+  field.scrollTop = field.scrollHeight;
+}
+
+function useRestoredInput(input: React.RefObject<HTMLTextAreaElement | null>, request: number | undefined) {
+  const focused = useRef(request);
+  useLayoutEffect(() => {
+    if (focused.current === request) return;
+    focused.current = request;
+    if (input.current?.getClientRects().length) focusEnd(input.current);
+  }, [input, request]);
 }
 
 function nearestField(box: Element, y: number) {
@@ -122,6 +136,7 @@ export function Composer(composer: ComposerProps) {
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
   const form = useStackedForm(text);
+  useRestoredInput(input, composer.focusEnd);
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
   const readOnly = busy || voice.active;
   const filled = text.trim().length > 0 || files.length > 0;

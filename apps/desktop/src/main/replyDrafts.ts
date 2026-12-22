@@ -89,6 +89,11 @@ export class ReplyDraft {
     void this.flush().catch(report);
   }
 
+  /** The original prompt, never a later message taken in during this turn. */
+  get promptId(): string {
+    return this.draft.after;
+  }
+
   update(message: UIMessage, resumes: boolean): void {
     this.draft.message = message;
     this.draft.resumes = resumes;

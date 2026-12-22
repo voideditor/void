@@ -420,7 +420,9 @@ const server = http.createServer((req, res) => {
   check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()) && (await currentPlan.locator("..").evaluate((el) => !!el.nextElementSibling?.matches(".user-message"))),
     "a follow-up without a plan leaves the same plan open once, above the follow-up");
   await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
-  check(await planAtEnd("Plan · 2 of 3 done"), "a new unfinished plan takes its place there, open");
+  // Last, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
+  const last = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).every((next) => next.matches(".reply-left"));
+  check((await planAtEnd("Plan · 2 of 3 done")) && (await currentPlan.locator("..").evaluate(last)), "a new unfinished plan takes its place, at the end again, below the follow-up, open");
   check(
     (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done" &&
       (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0,

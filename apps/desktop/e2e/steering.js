@@ -55,7 +55,11 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
     const prompts = [];
     const stopped = [];
     const control = {
-      deliver, prompts, stopped,
+      deliver, prompts, stopped, held: new Map(),
+      // Turn n, once it's stopped, winds down till the test lets it go.
+      hold(n) {
+        this.held.set(n, Promise.withResolvers());
+      },
       running(threadId) {
         load("./tasks").workOf = () => ({
           [threadId]: [{ id: "helper", kind: "agent", title: "Check totals", toolCallId: "helper", background: true, startedAt: Date.now(), endedAt: null }],
@@ -79,8 +83,8 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
       say(`Working on turn ${n}`);
       await new Promise((resolve) => (turn.signal.aborted ? resolve() : turn.signal.addEventListener("abort", resolve, { once: true })));
       stopped.push(n);
-      // A moment to wind down, as an agent takes to stop.
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      // A moment to wind down, as an agent takes to stop; or as long as the test holds it.
+      await (control.held.get(n)?.promise ?? new Promise((resolve) => setTimeout(resolve, 1000)));
     };
     return control;
   });
@@ -143,6 +147,29 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   assert.equal(saved.messages.at(-1).text, "Check shipping too");
   assert.deepEqual(saved.messages.filter((m) => m.app).map((m) => m.text), [report]);
   assert.equal(saved.steers, undefined);
+  await page.locator('.composer button[aria-label="Resume"]').waitFor();
+  // Stopped as it stops for a message, then sent another before it has: that one's answered all the same, with the first, by
+  // the next turn.
+  const waits = async (text) => {
+    for (const end = Date.now() + 10_000; !(await savedChat(page, id)).steers?.some((s) => s.text === text); await new Promise((r) => setTimeout(r, 50))) {
+      assert.ok(Date.now() < end, `"${text}" waits to be taken in`);
+    }
+  };
+  await control.evaluate((c) => c.hold(3));
+  await send("Check taxes");
+  await log.getByText("Working on turn 3").waitFor();
+  await send("Check duties");
+  await waits("Check duties");
+  await page.locator('.composer button[aria-label="Stop"]').click();
+  await send("And fees");
+  await waits("And fees");
+  assert.deepEqual(await control.evaluate((c) => c.stopped), [1, 2, 3]);
+  assert.ok((await page.evaluate(() => window.api.getState())).replying.includes(id), "sent as the reply still stops");
+  await control.evaluate((c) => c.held.get(3).resolve());
+  await log.getByText("Working on turn 4").waitFor();
+  const fourth = JSON.stringify(await control.evaluate((c) => c.prompts[3]));
+  assert.ok(fourth.includes("Check duties") && fourth.includes("And fees"), fourth);
+  await page.locator('.composer button[aria-label="Stop"]').click();
   await page.locator('.composer button[aria-label="Resume"]').waitFor();
   assert.deepEqual(errors, []);
 });

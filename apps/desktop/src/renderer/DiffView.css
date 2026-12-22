@@ -64,7 +64,7 @@
   font-size: var(--text-md);
 }
 
-.changed-file-header:is(:hover, :has([aria-haspopup][aria-expanded="true"])) {
+.changed-file-header:is(:hover:not([data-fold-hover="off"]), [data-fold-hover="on"], :has([aria-haspopup][aria-expanded="true"])) {
   background: linear-gradient(var(--hover) 0 0) var(--sidebar);
 }
 
@@ -73,7 +73,7 @@
   opacity: 0;
 }
 
-.changed-file-header:is(:hover, :has(:focus-visible)) .row-button,
+.changed-file-header:is(:hover:not([data-fold-hover="off"]), [data-fold-hover="on"], :has(:focus-visible)) .row-button,
 .changed-file-header .row-button[aria-expanded="true"] {
   opacity: 1;
 }

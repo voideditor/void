@@ -21,6 +21,14 @@ export const fromApp = (call: UserCall): call is Extract<UserCall, { name: "repo
 export const appOutput = (message: Pick<Message, "text" | "sender" | "inboxId" | "viaChat" | "fromAgent">) =>
   !message.sender && !message.inboxId && !message.viaChat && !message.fromAgent && fromApp(userCall(message.text));
 
+/**
+ * A report that went on with the reply before it, no one's words (renderer/backgroundReports.ts joins them so): an agent's or
+ * a command's ([agent report]), or a background agent's message.
+ */
+export const reportOnly = (message: Pick<Message, "role" | "text" | "sender" | "inboxId" | "viaChat" | "fromAgent">) =>
+  message.role === "user" && !message.sender && !message.inboxId && !message.viaChat &&
+  (message.fromAgent ? message.fromAgent.background === true : userCall(message.text).name === "report");
+
 type ToolPart = ToolUIPart | DynamicToolUIPart;
 export type Fields = Readonly<Record<string, unknown>>;
 

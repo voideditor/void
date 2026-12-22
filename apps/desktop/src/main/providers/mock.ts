@@ -9,7 +9,7 @@ import type { ProviderModel } from "./connections";
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn; "/tool@<ms>", that long after the step begins, as a
- * model writing a while first does); "fail", "fail long", "/fail once" (last) and
+ * model writing a while first does; a report's too, those its command printed); "fail", "fail long", "/fail once" (last) and
  * "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its commands answer in words. A
  * PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
  * written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a long one would take minutes, word
@@ -73,6 +73,13 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
   });
 }
 
+/** Test commands belong to the payload, not the app's sender and assignment line; a report's, its "/tool" lines (a command's output). */
+function payloadOf(said: string): string {
+  if (said.startsWith("[Agent message from ")) return said.slice(said.indexOf("\n") + 1);
+  const calls = said.startsWith("[agent report] ") ? said.split("\n").filter((line) => line.startsWith("/tool")) : [];
+  return calls.length ? calls.join("\n") : said;
+}
+
 /** What it answers: a command's words, a tool's call, the last call's result, or the message quoted. Throws as a provider fails. */
 function answerTo(option: ModelOption, call: MockCall): Answer {
   const { prompt } = call;
@@ -81,8 +88,7 @@ function answerTo(option: ModelOption, call: MockCall): Answer {
   const turn = prompt.slice(prompt.map((m) => m.role).lastIndexOf("user"));
   const first = turn.at(0);
   const said = first?.role === "user" ? promptText(first) : "";
-  // Test commands belong to the payload, not the app's sender and assignment line.
-  const spoken = said.startsWith("[Agent message from ") ? said.slice(said.indexOf("\n") + 1) : said;
+  const spoken = payloadOf(said);
   if (spoken.trim() === "fail") throw new Error("The mock request failed.");
   if (spoken.trim() === "fail long") throw new Error(`Failed after 3 attempts. Last error: Cannot connect to API: getaddrinfo ENOTFOUND ${"bedrock-runtime.us-east-1.amazonaws.com/".repeat(6)}`);
   if (spoken.trim() === "fail signed out") throw new Error(`${signInAgain("Claude Code")} (Not logged in · Please run /login)`);

@@ -465,7 +465,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     checkPrompt(entry);
     const erred = seen.has("error");
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
-    const kept = await draft.finish({ finished, ranOut, usage: usage?.(), edits: await endTurn(start, seen) });
+    const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
     if (!kept || erred) failed.set(thread.id, kept ?? retry);
     // Its chat's summary begun for the next reply, near its window, before the page hears it's ended (and may send another);
     // and, if it's left idle, its compaction.

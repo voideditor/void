@@ -1,12 +1,13 @@
+import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
 import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
+import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
-import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import { botPage, taskRootOf, type Box, type Shell } from "./shell";
@@ -65,8 +66,8 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
     },
     (err: unknown) => {
-      // What was typed back in its box (unless something else has been typed there since), shown as the chat goes.
-      if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
+      // What was typed and attached back in its box (unless something else has been since), shown as the chat goes.
+      if (isBlank(draftOf(draftKey(target)))) setDraft(draftKey(target), { text: input.text, files: input.files ?? [] });
       // The state read again first, and set with the board in one frame (its page reads it as it's drawn: useDrawnWithChanges),
       // so its board's drawn whole as the chat goes, as it now is: what failed may have changed it (a folder found gone asks
       // for its folder in its box's place), never its box a frame before that.
@@ -85,9 +86,9 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   );
 }
 
-/** What a box makes: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, { target, files }: Box, sent: { text: string; task: NewTask; stay?: boolean }): Promise<void> {
-  const { text, task, stay = false } = sent;
+/** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
+export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
+  const { text, files, task, stay = false } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };

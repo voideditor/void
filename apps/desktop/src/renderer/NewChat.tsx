@@ -1,3 +1,4 @@
+import type { FileUIPart } from "ai";
 import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Plus, User, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { WorkState } from "../shared/kanban";
@@ -8,9 +9,9 @@ import { STATUS_OPTIONS } from "./boardStatus";
 import { useBranchPicker } from "./branchPicker";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
+import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
-import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
@@ -97,17 +98,19 @@ const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
+/**
+ * The board keeps its draft, its words and files, by project and worktree (composerDrafts.ts). Showing the optional fields is
+ * independent of the draft.
+ */
 function useEditor(target: Target, onMoved: () => void) {
   const key = draftKey(target);
-  const [text, setText] = useState(() => draftOf(key));
+  const { text, files } = useDraftOf(key);
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
-    setText(draftOf(key));
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
     setOpen(false);
     setClosing(false);
@@ -126,21 +129,18 @@ function useEditor(target: Target, onMoved: () => void) {
     if (open) setClosing(true);
     setOpen(false);
   };
-  /** What's in it, and its board's draft. */
-  const write = (typed: string) => {
-    setText(typed);
-    setDraft(key, typed);
-  };
+  /** What's in it, its board's draft: its words, and its files (as they were, if not given). */
+  const write = (typed: string, attached?: FileUIPart[]) => setDraft(key, { text: typed, ...(attached && { files: attached }) });
   // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
   useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {
-    area, text, fields, open, shown: open || closing, fold, write,
+    area, text, files, fields, open, shown: open || closing, fold, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
-    /** Another place picked for it: what's typed goes with it. */
+    /** Another place picked for it: what's typed and attached goes with it. */
     move: (to: Target) => moveDraft(key, draftKey(to)),
     toggle: () => {
       if (open) fold();
@@ -148,13 +148,13 @@ function useEditor(target: Target, onMoved: () => void) {
       focus();
     },
     /** Typed in: a line more (⇧↩, or pasted) is a line more, nothing else; it opens out by its arrows alone (the user's call, Dec 17: Andrew's way). */
-    type: write,
+    type: (typed: string) => write(typed),
   };
 }
 
 /** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
 export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
-  const { target, files } = here;
+  const { target } = here;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
@@ -176,24 +176,25 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const submit = (how: Kind, stay = false) => async (typed: string) => {
     setBusy(true);
     setError(null);
-    // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
-    // review bot's or a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
-    // with its box emptied).
+    const { files } = box;
+    // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed and attached put back if
+    // it fails); a review bot's or a recurring one's shows once it's made, so till then it keeps what's typed (no frame between
+    // of the board with its box emptied).
     const shut = () => {
       box.fold();
-      box.write("");
+      box.write("", []);
     };
     if (how === "run") shut();
     const { title, priority, status } = box.fields;
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(how === "run" && status !== "in_progress" && { status }) } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
-      await actions.makeTask(here, { text: typed, task: made, stay });
+      await actions.makeTask(here, { text: typed, files, task: made, stay });
       if (how !== "run") shut();
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {
-      box.write(typed);
+      box.write(typed, files);
       setError(errorMessage(err));
       throw err;
     } finally {
@@ -211,7 +212,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onClearError={() => setError(null)}
           text={box.text}
           onTextChange={box.type}
-          files={files}
+          files={box.files}
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
           onError={setError}

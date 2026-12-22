@@ -17,6 +17,7 @@ import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { commitCreditHandlers } from "./commitCredit";
+import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
@@ -184,6 +185,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     pickAttachments,
     saveImage,
     takeScreenshot,
+    // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
+    ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
     taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {

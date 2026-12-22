@@ -360,6 +360,12 @@ export const useUpdateState = () => updateState;
 /** A change shown at once (`optimistic`), then saved; failed, it says so. */
 export const save = (request: () => Promise<AppState>, optimistic?: (state: AppState) => AppState) => void updateState(request, optimistic).catch(report);
 
+/**
+ * Stop, just asked of the main process for the chat `id`: shown stopping at once (AppState.stopping), then as a read after
+ * it has it (calls are answered in turn), not one begun before.
+ */
+export const showStopping = (id: string) => save(() => api.getState(), (s) => (s.stopping.includes(id) ? s : { ...s, stopping: [...s.stopping, id] }));
+
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
 

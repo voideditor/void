@@ -51,7 +51,7 @@ function app() {
 export function onReplyEnded(listener: (threadId: string, outcome: ReplyOutcome) => void): void {
   ended = listener;
 }
-export { isBusy, isGoing, liveReply, replyFailed, replyingThreads, replyStarts, type ReplyOutcome } from "./replies";
+export { isBusy, isGoing, liveReply, replyFailed, replyingThreads, replyStarts, stoppingThreads, type ReplyOutcome } from "./replies";
 
 /** A model ID a chat can keep; whether it's offered is up to its provider, so a reply checks, and falls back to the default. */
 export const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
@@ -59,11 +59,15 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
 /**
  * The user's Stop: the reply ends now, and what it hadn't taken in of what was sent as it went is sent at once (settle),
  * unless `keepSteers` (an edit's): the reply the edit asks for takes it in. Resolves once it's ended (its last save made), as
- * an edit waits for it to before the chat's rewound (edits.ts).
+ * an edit waits for it to before the chat's rewound (edits.ts). Meanwhile it's shown stopping (AppState.stopping).
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
-  if (reply?.state !== "asked") return stopGoing(threadId, reply, keepSteers);
+  if (reply?.state !== "asked") {
+    const ended = stopGoing(threadId, reply, keepSteers);
+    if (reply) app().onChange();
+    return ended;
+  }
   replies.delete(threadId);
   if (!keepSteers) await saveStop(app().store, threadId);
   app().onChange();

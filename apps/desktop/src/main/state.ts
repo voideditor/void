@@ -4,7 +4,7 @@ import type { FileUIPart } from "ai";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { currentAccount } from "./account";
-import { interrupt, replyingThreads, replyStarts, replyTo } from "./ai";
+import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, remoteTasks } from "./cloud";
@@ -180,6 +180,7 @@ export function loadState(): Promise<AppState> {
       closedBackgroundAgents: closedAlone(allThreads, (t) => inView(t) && (t.teamId ?? null) === team),
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
+      stopping: stoppingThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
       work: withBackground(workOf(), background),

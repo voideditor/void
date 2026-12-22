@@ -31,6 +31,8 @@ function agent(app, hold) {
       control.say = say;
       if (hold !== "silent") say(partial);
       await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
+      // Slow to end its turn once stopped, as a real agent can be: till the test lets it.
+      await control.ending?.promise;
     };
     return control;
   }, { hold, partial, continuation });
@@ -193,10 +195,16 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   const resume = page.locator(resumeButton);
   const send = page.locator('.thread-composer .send[aria-label="Send"]');
   await stop.waitFor();
+  await live.evaluate((c) => {
+    c.ending = Promise.withResolvers();
+  });
   if (how === "Stop") {
     await page.getByText(partial, { exact: true }).waitFor();
     await stop.click();
   } else await input.press("Escape");
+  // Stop's a spinner till the agent's turn has ended.
+  await page.locator('.thread-composer .send[aria-label="Stopping"]:disabled').waitFor();
+  await live.evaluate((c) => c.ending.resolve());
   await resume.waitFor();
   assert.equal(await page.locator(".interrupted-icon").count(), 0);
   // Its info and its messages (read per chat: the state lists chats without them).

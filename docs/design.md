@@ -465,6 +465,10 @@ the project's name is. At the title bar's right, a task's facts, as its row on t
 priority (a pill, its icon and name; with none, "No priority" and its icon, as every priority's: its menu changes it, as its row's does) and who made it (a pill
 only to read: their Avatar and name), each pointed at as any pill is. Status is available on the board.
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
+A stopped reply can take a while to end (a coding agent ends its own turn): from the click till it has, Stop's place in
+the empty input box shows a spinning `LoaderCircle` (16), disabled as Send is while it sends, named “Stopping” (the user's
+call, Dec 22: "pressing stop doesnt always immediately sotp the chat ... show something indicating that the chat is
+stopping, like a spinner where the stop button is").
 When you stop a chat, a reply runs out of steps, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.

@@ -12,7 +12,7 @@ import { api } from "./api";
 import { agentMessage, Compacted, SentToAgent, TerminalRan } from "./AppLines";
 import { Asks, requestAsk, waitingAsk, type Ask } from "./Asks";
 import { groupReports } from "./backgroundReports";
-import { chatFor, drawChat, isReplying, retryReply } from "./chat";
+import { chatFor, drawChat, isReplying, retryReply, stopReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { openChatProject, useChatEditing } from "./chatEditing";
@@ -76,6 +76,8 @@ interface ThreadViewProps {
   onOpenRunning: () => void;
   /** A reply's going in it, as the app has it (AppState.replying): asked for, or begun and not saved and over yet. */
   going: boolean;
+  /** That reply's stopped and not ended yet (AppState.stopping). */
+  stopping: boolean;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
   /** Archived (restoreOf): only to read, a bar in its input box's place, Archived and this (Restore, Reopen). */
@@ -84,8 +86,8 @@ interface ThreadViewProps {
   repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, autoFocus = true, restore, repo }: ThreadViewProps) {
-  const { messages: received, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(saved), throttle: 50 });
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, stopping, autoFocus = true, restore, repo }: ThreadViewProps) {
+  const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
   const draft = useDraft(saved, received);
@@ -151,8 +153,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
                 draftId={thread.id}
                 {...draft.composer}
                 placeholder={replying ? "Steer" : "Reply"}
-                // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
-                onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
+                onStop={active ? () => stopReply(thread.id) : undefined}
+                stopping={stopping}
                 onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}
@@ -396,11 +398,7 @@ function UserMessage({ message: m, previous }: Pick<ItemProps, "message" | "prev
   const call = isRecord(m.metadata) && (m.metadata.inboxId || m.metadata.sender) ? null : userCall(text);
   if (call?.name === "terminal") return <TerminalRan text={call.text} />;
   const title = messageTitle(m, previous);
-  return (
-    <>
-      {title || text || sender ? <UserBubble id={m.id} sender={sender} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />}
-    </>
-  );
+  return title || text || sender ? <UserBubble id={m.id} sender={sender} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />;
 }
 
 /** A tool call that's a line of its group (see toolShown). */

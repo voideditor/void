@@ -5,7 +5,7 @@ import type { AppState, Thread } from "../shared/types";
 import { api, errorMessage, held, on } from "./api";
 import { chatIn, letGo, readChat } from "./chatMessages";
 import { whenMade } from "./making";
-import { queryClient, stateKey } from "./queries";
+import { queryClient, showStopping, stateKey } from "./queries";
 
 /**
  * The main process replies to the thread as saved (the user's message is saved before it asks), streaming chunks back over
@@ -80,6 +80,16 @@ export function drawChat(id: string): () => void {
 export function replyGoing(threadId: string): boolean {
   const status = chats.get(threadId)?.status;
   return status === "submitted" || status === "streaming";
+}
+
+/**
+ * The user's Stop: its stream here stopped stops it there too (the transport's abort); with none here (closing, or going there
+ * alone), there. Shown stopping at once (AppState.stopping): an agent can take a while to end its turn.
+ */
+export function stopReply(threadId: string): void {
+  const chat = chats.get(threadId);
+  void (chat && replyGoing(threadId) ? chat.stop() : api.stopReply(threadId));
+  showStopping(threadId);
 }
 
 /** The chat as saved, to reply in, unless a reply's going. */

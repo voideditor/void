@@ -560,6 +560,8 @@ export interface AppState {
   agentTabs: Record<string, boolean>;
   /** Chats with a reply in progress. */
   replying: string[];
+  /** Those of them whose reply's been stopped and hasn't ended yet: Stop's a spinner meanwhile. */
+  stopping: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */

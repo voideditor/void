@@ -108,6 +108,26 @@ async function run(page, app) {
 
   await openTask("Add the checkout flow");
   check((await lines(page)).length === 0, "back to a chat left read to its end: no New line");
+
+  // Left while a reply's words still stream (the mock quotes the message, a word each 40 ms): that paragraph's new, all of it,
+  // not read as far as it had come.
+  const long = Array.from({ length: 150 }, (_, i) => `word${i}`).join(" ");
+  await page.locator(".chat-place .thread-composer textarea").fill(long);
+  await page.locator(".chat-place .thread-composer textarea").press("Enter");
+  await page.waitForFunction(() => [...document.querySelectorAll(".chat-place .reply")].at(-1)?.textContent.includes("word20"));
+  await openTask("Fix totals");
+  const reply = await savedUpTo("checkout", (u) => u && u.message !== last.id);
+  const ended = async () => read("checkout").messages.at(-1)?.finished;
+  for (let i = 0; i < 200 && !(await ended()); i++) await new Promise((r) => setTimeout(r, 50));
+  await openTask("Add the checkout flow");
+  await page.locator(".chat-place .divider.new").waitFor();
+  const midway = await lines(page);
+  const answer = read("checkout").messages.at(-1);
+  check(
+    midway.length === 1 && reply?.message === answer.id && (midway[0].reply === answer.id ? !midway[0].before.includes("word") && midway[0].after.includes("word149") : midway[0].under.includes("word149")),
+    "left mid-paragraph: the New line over the whole paragraph",
+    { midway, reply, answer: answer.id },
+  );
 }
 
 (async () => {

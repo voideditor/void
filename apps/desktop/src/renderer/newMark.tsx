@@ -1,4 +1,4 @@
-import type { UIMessage } from "ai";
+import { isToolUIPart, type UIMessage } from "ai";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { savedPart } from "../shared/compacting";
 import type { SeenUpTo, ThreadHead } from "../shared/types";
@@ -23,13 +23,25 @@ function subscribe(listener: () => void): () => void {
 }
 const useWindowFocused = () => useSyncExternalStore(subscribe, () => windowFocused);
 
+type Part = UIMessage["parts"][number];
+
 // A place counts a message's parts as they're saved (savedPart): a reply streaming has some it won't keep (a call still
 // going, words still to come), so it's counted alike as it goes and once it's saved.
 
-/** As far as a chat's messages (MessageList's) go: its last, all its parts. */
-export function endOf(shown: readonly UIMessage[]): SeenUpTo | null {
+/**
+ * A part still coming, its reply going: a call not over, words still streaming. Left so, it's new, when in doubt, not read. A
+ * reply over (stopped partway, say) has none: what it drew is all read.
+ */
+const going = (part: Part) => (isToolUIPart(part) && !savedPart(part)) || (part.type === "text" && part.state === "streaming");
+/** A part the New line can go over: something drawn, or coming; not a step's start, which draws nothing. */
+const drawn = (part: Part) => part.type !== "step-start" && (savedPart(part) || going(part));
+
+/** As far as a chat's messages (MessageList's) are read, shown: its last, up to its first part still coming (`replying`). */
+export function endOf(shown: readonly UIMessage[], replying: boolean): SeenUpTo | null {
   const last = shown.at(-1);
-  return last ? { message: last.id, parts: last.parts.filter(savedPart).length } : null;
+  if (!last) return null;
+  const coming = replying ? last.parts.findIndex(going) : -1;
+  return { message: last.id, parts: (coming < 0 ? last.parts : last.parts.slice(0, coming)).filter(savedPart).length };
 }
 
 /**
@@ -41,9 +53,12 @@ export function newLineIn(shown: readonly UIMessage[], from: SeenUpTo | null): {
   const at = shown.findIndex((m) => m.id === from.message);
   const message = shown[at];
   if (!message) return null;
+  // Its first part drawn past those read (a step's start between them, passed).
   let kept = 0;
-  const part = message.parts.findIndex((p) => savedPart(p) && kept++ === from.parts);
-  if (part >= 0) return { at, part: from.parts === 0 ? 0 : part };
+  for (const [part, p] of message.parts.entries()) {
+    if (kept >= from.parts && drawn(p)) return { at, part: from.parts === 0 ? 0 : part };
+    if (savedPart(p)) kept++;
+  }
   return at + 1 < shown.length ? { at: at + 1, part: 0 } : null;
 }
 
@@ -53,13 +68,10 @@ export function newLineIn(shown: readonly UIMessage[], from: SeenUpTo | null): {
  */
 const lefts = new Map<string, SeenUpTo>();
 
-const newSince = (from: SeenUpTo | undefined, end: SeenUpTo | null): from is SeenUpTo =>
-  !!from && !!end && (from.message !== end.message || from.parts < end.parts);
-
-/** Where a chat's New line is from (none: null); `drawn`, told how far its messages go as they're drawn (MessageList). */
+/** Where a chat's New line is from (none: null); `drawn`, told its messages as they're drawn (MessageList). */
 export interface NewMark {
   from: SeenUpTo | null;
-  drawn: (end: SeenUpTo | null) => void;
+  drawn: (shown: readonly UIMessage[], replying: boolean) => void;
 }
 
 /**
@@ -71,7 +83,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   const focused = useWindowFocused();
   const present = shown && focused;
   const { id, finishedAt, seenUpTo } = thread;
-  const end = useRef<SeenUpTo | null>(null);
+  const shownNow = useRef<{ shown: readonly UIMessage[]; replying: boolean }>({ shown: [], replying: false });
   // Where it was left, as saved as the app opened (lefts: as it's been left since).
   const saved = useRef(seenUpTo);
   const watched = useRef(present);
@@ -81,7 +93,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
     watched.current = present;
   });
   const save = useCallback(() => {
-    const upTo = end.current;
+    const upTo = endOf(shownNow.current.shown, shownNow.current.replying);
     if (!upTo) return;
     lefts.set(id, upTo);
     void api.setSeen(id, upTo).catch(() => {});
@@ -89,7 +101,7 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   useLayoutEffect(() => {
     if (!present) return;
     const was = lefts.get(id) ?? saved.current;
-    const upTo = newSince(was, end.current) ? was : null;
+    const upTo = was && newLineIn(shownNow.current.shown, was) ? was : null;
     setFrom({ id, upTo });
     // Come back to with something new: shown from its New line, not its bottom.
     if (upTo) revealNewLine(id);
@@ -101,16 +113,16 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   }, [finishedAt, save]);
   const clear = useCallback(() => setFrom({ id, upTo: null }), [id]);
   const upTo = from.id === id ? from.upTo : null;
-  const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (at) => void (end.current = at) }), [upTo]);
+  const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (messages, replying) => void (shownNow.current = { shown: messages, replying }) }), [upTo]);
   return { mark, clear };
 }
 
 /** Where the New line goes among a chat's messages (newLineIn), and how far they go told to its mark as they're drawn. */
-export function useNewLine(shown: readonly UIMessage[], mark: NewMark | undefined) {
+export function useNewLine(shown: readonly UIMessage[], mark: NewMark | undefined, replying: boolean) {
   const from = mark?.from ?? null;
   const line = useMemo(() => newLineIn(shown, from), [shown, from]);
   // Before its chat's own effects (useNewMark's), which read it.
-  useLayoutEffect(() => mark?.drawn(endOf(shown)), [mark, shown]);
+  useLayoutEffect(() => mark?.drawn(shown, replying), [mark, shown, replying]);
   return line;
 }
 

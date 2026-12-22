@@ -349,7 +349,7 @@ export function MessageList({ messages, incoming, edits, saved, mark, children, 
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
-  const line = useNewLine(shown, mark);
+  const line = useNewLine(shown, mark, going);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === shown.length - 1 ? workingPlan : null}

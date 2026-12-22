@@ -2,8 +2,8 @@
 // words and first command): opened, the line splits that reply's run of calls, its first command over it, the rest and what
 // follows under it, and nowhere else. Fix totals, read through its first reply: the line over the next message, whole. The
 // checkout, left, saved read to its end; back to it, no line. The window left and come back to with nothing new: the line
-// gone, the chat saved read to its end. Each come back to scrolled to its line, far up as it is, not left at its bottom.
-// Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
+// gone, the chat saved read to its end. Left at its bottom with its reply going, and come back to once it's over: at its
+// bottom still, never past its line. Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/new-line.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -118,6 +118,17 @@ async function run(page, app) {
     midway.length === 1 && reply?.message === answer.id && (midway[0].reply === answer.id ? !midway[0].before.includes("word") && midway[0].after.includes("word149") : midway[0].under.includes("word149")),
     "left mid-paragraph: the New line over the whole paragraph",
     { midway, reply, answer: answer.id },
+  );
+  // It was left at its bottom (the reply followed as it came): back at its bottom, as far down as it goes with its line in sight.
+  const placed = await page.evaluate(() => {
+    const scroll = document.querySelector(".chat-place .messages");
+    const [view, line] = [scroll, scroll.querySelector(".divider.new")].map((el) => el.getBoundingClientRect());
+    return { lineTop: Math.round(line.top - view.top), height: Math.round(view.height), fromEnd: Math.round(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop) };
+  });
+  check(
+    placed.lineTop >= -1 && placed.lineTop < placed.height && (placed.fromEnd <= 2 || placed.lineTop <= 1),
+    "left at its bottom: back at its bottom, never scrolled past the New line, which shows",
+    placed,
   );
 
   // Sending something keeps it: it goes only as the chat's left and come back to.

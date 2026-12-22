@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, type QueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronRight, Folder, FolderMinus, FolderPlus, Settings, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
@@ -111,6 +111,8 @@ export const skillsQuery = (scope: MemoryScope) =>
   queryOptions({
     queryKey: ["project-skills", scope.teamId, scope.userId, scope.projectId],
     queryFn: () => api.projectSkills(scope),
+    // Opening the project waits on this IPC read, even offline (a local project's skills are on disk).
+    networkMode: "always",
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
@@ -134,16 +136,9 @@ export function readProjectSettings(client: QueryClient, project: Project, cloud
   ]);
 }
 
-/** The whole row opens the project's settings. */
-export function ProjectLinks({ teamId, projects, actions, current }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; current: boolean }) {
-  const client = useQueryClient();
+/** The whole row opens the project's settings. A quick click joins the read started on hover or focus. */
+export function ProjectLinks({ teamId, projects, actions, read }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; read: (id: string) => Promise<unknown> }) {
   const choice = useReadChoice();
-  // Only the active team's links have their local IDs. A quick click joins the hover read so the project's keys
-  // are there on its first frame.
-  const read = async (project: TeamProjectLink) => {
-    if (!current) return;
-    await client.prefetchQuery(envVarsQuery(project.id));
-  };
   return projects.map((project) => (
     <div key={project.id} className="team-project-row">
       <button
@@ -152,10 +147,10 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
         data-project-id={project.id}
         aria-label={`Open ${project.name} settings`}
         aria-busy={choice.loading === project.id || undefined}
-        onPointerEnter={() => void read(project)}
-        onFocus={() => void read(project)}
+        onPointerEnter={() => void read(project.id)}
+        onFocus={() => void read(project.id)}
         onBlur={choice.cancel}
-        onClick={() => choice.pick(project.id, read(project), () => actions.openProjectSettings(teamId, project))}
+        onClick={() => choice.pick(project.id, read(project.id), () => actions.openProjectSettings(teamId, project))}
       >
         <Settings size={14} />
         <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>

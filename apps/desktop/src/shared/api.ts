@@ -5,6 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
+import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
@@ -61,6 +62,10 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
+  /** The labels, all of them, as they now are: made, renamed, recolored or deleted (its sessions then under none). */
+  setLabels: (labels: Label[]) => Promise<AppState>;
+  /** Puts these sessions under a label (null: none). */
+  setThreadLabel: (threadIds: string[], labelId: string | null) => Promise<AppState>;
   /** Sets the task's status. Moving an unstarted task to In progress also starts it. */
   setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
   /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */

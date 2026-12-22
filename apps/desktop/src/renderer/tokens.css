@@ -60,6 +60,16 @@
   --bot-blue: #2f6fed;
   --bot-purple: #8250df;
   --bot-pink: #bf3989;
+  /* Labels' dots (labels.tsx): the bots' hues, and gray (no label, or one left gray). */
+  --label-gray: var(--faint);
+  --label-red: var(--bot-red);
+  --label-orange: var(--bot-orange);
+  --label-yellow: var(--bot-yellow);
+  --label-green: var(--bot-green);
+  --label-teal: var(--bot-teal);
+  --label-blue: var(--bot-blue);
+  --label-purple: var(--bot-purple);
+  --label-pink: var(--bot-pink);
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;

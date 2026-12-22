@@ -90,13 +90,14 @@ const isModel = (id: unknown): id is string => typeof id === "string" && id.leng
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "labelId" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
   ...(typeof input.autoApprove === "boolean" && { autoApprove: input.autoApprove }),
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
+  ...(input.labelId && { labelId: input.labelId }),
   ...(input.status && placedAt(input.status, Date.now(), false)),
   ...(input.recurringId ? { recurringId: input.recurringId } : {}),
 });

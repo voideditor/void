@@ -88,7 +88,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
 /** What a box makes: on every project's board, in the project picked in it (or none). */
 export async function makeTask(s: Shell, { target, files }: Box, sent: { text: string; task: NewTask; stay?: boolean }): Promise<void> {
   const { text, task, stay = false } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
+  const made = { title: task.title, visibility: task.visibility, ...some("labelId", task.labelId) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   // A PR reviewer or a recurring task: a project's.
@@ -102,7 +102,7 @@ export async function makeTask(s: Shell, { target, files }: Box, sent: { text: s
       return;
     case "reviewer":
       // Its Name, else none: its first line's till the model names it, as a session's is (main's addRepoReviewer).
-      await makeReviewer(s, inProject(), { name: task.title, instructions: text, priority: task.priority, model: input.model, effort: input.effort, fast: input.fast }, stay);
+      await makeReviewer(s, inProject(), { name: task.title, instructions: text, model: input.model, effort: input.effort, fast: input.fast }, stay);
       return;
     // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
     case "recurring": {

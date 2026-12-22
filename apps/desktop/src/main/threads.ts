@@ -341,6 +341,9 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
+  setLabels: (labels) => stated(store.saveLabels(labels)),
+  setThreadLabel: (threadIds, labelId) =>
+    stated(Promise.all(threadIds.map((id) => store.update(id, (thread) => (labelId ? void (thread.labelId = labelId) : delete thread.labelId))))),
   // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
     const thread = await store.need(threadId);

@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import type { AppState, ThreadInfo } from "../shared/types";
-import { GROUPS } from "./boardStatus";
 import { ownsRow } from "./openProjects";
 import type { Row } from "./TaskRow";
 import { Caret } from "./ui/Caret";
@@ -28,11 +27,19 @@ export function byCreator(state: AppState, rows: Row[]): SessionGroup[] {
   return groups;
 }
 
-/** One heading per status. Each person's rows form a separate drag area without a visual break. */
+/**
+ * The board's sections under its Bots: Repeats (those asked again on a schedule), then Sessions, all the rest, whatever
+ * they're doing: no statuses to sort them into (the user's call, Dec 21: "all sessions should just go in Sessions").
+ */
+export const SECTIONS = [["recurring", "Repeats"], ["sessions", "Sessions"]] as const;
+export type SectionId = (typeof SECTIONS)[number][0];
+export const sectionOf = (row: Row): SectionId => (row.group === "recurring" ? "recurring" : "sessions");
+
+/** One heading per section. Each person's rows are a list of their own, without a visual break. */
 export function sectionsOf(creators: SessionGroup[], person: Person | null) {
   const visible = person ? creators.filter((c) => c.person?.id === person.id) : creators;
-  return GROUPS.flatMap(([id, label]) => {
-    const lists = visible.map((c) => ({ ...c, rows: c.rows.filter((row) => row.group === id) })).filter((c) => c.rows.length);
+  return SECTIONS.flatMap(([id, label]) => {
+    const lists = visible.map((c) => ({ ...c, rows: c.rows.filter((row) => sectionOf(row) === id) })).filter((c) => c.rows.length);
     const count = lists.reduce((sum, list) => sum + list.rows.length, 0);
     return count ? [{ id, label, lists, count }] : [];
   });

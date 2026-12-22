@@ -7,6 +7,7 @@ import type { FileUIPart } from "ai";
 import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
+import { LABEL_COLORS, type Label } from "../shared/labels";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
 import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
@@ -144,6 +145,17 @@ export class Store {
 
   saveProjects(projects: StoredProject[]): Promise<void> {
     return writeJson(this.file("projects.json"), projects);
+  }
+
+  /** The labels sessions can be put under (Label), in the order made. */
+  async labels(): Promise<Label[]> {
+    const saved = await readJson<Partial<Label>[]>(this.file("labels.json"));
+    const known = (l: Partial<Label>): l is Label => typeof l.id === "string" && typeof l.name === "string" && LABEL_COLORS.some((c) => c === l.color);
+    return Array.isArray(saved) ? saved.filter(known) : [];
+  }
+
+  saveLabels(labels: Label[]): Promise<void> {
+    return writeJson(this.file("labels.json"), labels);
   }
 
   /** Every thread, as listed (without its messages: `thread` or `whole` reads them), as kept: not to be changed in place. */

@@ -82,11 +82,14 @@ function removeOnce(key: string, run: () => Promise<void>) {
   void run().catch(report).finally(() => removing.delete(key));
 }
 
-/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it. */
-async function removeWorktree(s: Shell, projectId: string, path: string, name?: string) {
+/** What deleting a task deletes: its worktree (and its branches), or its own chat. */
+export type Removal = { kind: "worktree"; projectId: string; path: string } | { kind: "chat"; id: string };
+
+/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it (unless `asked` already). */
+async function removeWorktree(s: Shell, projectId: string, path: string, { name, asked = false }: { name?: string; asked?: boolean } = {}) {
   const { label, detail } = await api.worktreeDeletion(projectId, path);
   const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
-  if (!(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
+  if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
   const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
   if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(projectTarget(projectId)) : current);
   else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
@@ -213,12 +216,12 @@ function leaveDeleted(s: Shell, id: string, chat?: ThreadInfo) {
 }
 
 /** Confirm against the chat we clicked, even if its branch arrives while the question is open. */
-async function removeChat(s: Shell, id: string, name?: string) {
+async function removeChat(s: Shell, id: string, name?: string, asked = false) {
   const chat = s.state.threads.find((t) => t.id === id);
   const gone = chat ?? s.state.closedBackgroundAgents.find((t) => t.id === id);
   if (!gone) return;
   const description = chat?.making && chat.role === "agent" && chat.worktreePath ? "Deletes its chat and unused branch. Can’t be undone." : "Deletes the chat. Can’t be undone.";
-  if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description, action: "Delete", danger: true }))) return;
+  if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description, action: "Delete", danger: true }))) return;
   leaveDeleted(s, id, chat);
   const done = startDeleting({ chat: id });
   try {
@@ -249,7 +252,7 @@ function taskActions(s: Shell) {
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),
     deleteWorktree: (projectId: string, path: string) => removeOnce(path, () => removeWorktree(s, projectId, path)),
-    removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, name)),
+    removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, { name })),
     /** A chat opened: with its changes beside it, whole, from its first frame; `alongside`, what else opening it changes, then too. */
     openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
@@ -260,6 +263,13 @@ function taskActions(s: Shell) {
       });
     },
     remove: (id: string, name?: string) => removeOnce(id, () => removeChat(s, id, name)),
+    /** Several sessions deleted, asked about once (the board's sessions picked, right-clicked). */
+    deleteMany: (removals: Removal[]) =>
+      void (async () => {
+        if (removals.length === 0) return;
+        if (!(await s.confirm({ title: `Delete ${removals.length} sessions?`, description: "Deletes their chats and worktrees. Can’t be undone.", action: "Delete", danger: true }))) return;
+        for (const r of removals) removeOnce(r.kind === "chat" ? r.id : r.path, () => (r.kind === "chat" ? removeChat(s, r.id, undefined, true) : removeWorktree(s, r.projectId, r.path, { asked: true })));
+      })().catch(report),
   };
 }
 

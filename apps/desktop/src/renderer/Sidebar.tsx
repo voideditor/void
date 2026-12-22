@@ -10,7 +10,9 @@ import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, 
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { useOpenIn } from "./fileMenu";
-import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
+import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
+import { LabelDot } from "./labels";
 import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -41,7 +43,7 @@ function syncLoading({ target, animationName }: AnimationEvent) {
 /**
  * The projects (dragged into order), No project, the projects being made (`pending`) and the one being named (`naming`), and
  * the app's own rows; `shown`, where the page is: a board, or the project of the task it shows (its row picked out then too,
- * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions In progress
+ * but while it's opened out: then the task's own row is). Each project opened out by its arrow lists its sessions
  * under it (ProjectTasks), the task shown (`current`, of the chat shown: `thread`) marked there.
  */
 export const Sidebar = memo(function Sidebar(props: { state: AppState; projects: Project[]; shown: Scope | null; thread: ThreadInfo | null; current: string | null; pending: { key: string; name: string }[]; pendingShown: string | null; naming: boolean; actions: SidebarActions }) {
@@ -265,22 +267,22 @@ const PAGE = 10;
 const NO_STATUSES: Statuses = {};
 const NO_ROWS: TaskRowData[] = [];
 
-/** My sessions In progress, in board order. Filter after grouping, so a task's agents stay with their session. */
-function useInProgress(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
+/** My sessions, in board order (newest written to first). Filter after grouping, so a task's agents stay with their session. */
+function useSessions(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress" && ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses]);
   return { rows, statuses };
 }
 
 /**
- * A project's row and, while it's opened out, its sessions In progress under it. The task shown (`current`) is marked in
- * that list, the project's row then not; one not listed (not In progress, or archived), the project's row.
+ * A project's row and, while it's opened out, its sessions under it. The task shown (`current`) is marked in
+ * that list, the project's row then not; one not listed (archived), the project's row.
  */
 function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
-  const { rows, statuses } = useInProgress(board, project, thread, open);
+  const { rows, statuses } = useSessions(board, project, thread, open);
   const listed = current !== null && rows.some((row) => row.key === current);
   return (
     <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
@@ -290,7 +292,7 @@ function ProjectEntry(props: { board: AppState; project: Project; here: boolean;
 }
 
 /**
- * A project's sessions In progress (useInProgress), under its row while it's opened out.
+ * A project's sessions (useSessions), under its row while it's opened out.
  * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
  * far as it, and is scrolled to it as it's shown.
  */
@@ -325,13 +327,10 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
   );
 }
 
-/**
- * View on board reveals the session for both local and remote rows. The remaining actions depend on ownership.
- */
+/** View on board, then everything its board row's menu has (Label, Open in, its worktree's name…). */
 function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
   if (row.kind === "remote") return menuOf(row, context, "sidebar");
-  const edits = [...readOf(row, context), ...renameMenu(row.chat, context)];
-  return [viewOnBoard(row, context.actions), "separator", ...edits, ...(edits.length ? ["separator" as const] : []), ...awayOf(row, context)];
+  return [viewOnBoard(row, context.actions), "separator", ...menuOf(row, context, "sidebar")];
 }
 
 /**
@@ -356,8 +355,14 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   }
   const menu = menuIn(row, context);
   const { lines, bots, history } = rowDetails(row, context);
+  // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
+      {row.label && (
+        <span className="row-mark">
+          <LabelDot color={row.label.color} />
+        </span>
+      )}
       <span className="row-buttons">
         <MoreMenu entries={menu} />
       </span>

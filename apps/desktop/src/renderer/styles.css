@@ -599,7 +599,7 @@ svg {
 }
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
-.project-tasks .row > :is(.line-counts, .bot-tally) {
+.project-tasks .row > .line-counts {
   margin-right: 4px;
 }
 

@@ -924,37 +924,13 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Right-align the details together: verdict, line counts, then project name. */
-.task-title > :nth-child(1 of .bot-tally, .line-counts, .task-place) {
+/* Right-align the details together: line counts, then project name. */
+.task-title > :nth-child(1 of .line-counts, .task-place) {
   margin-left: auto;
 }
 
 .task-title > .line-counts {
   justify-content: flex-end;
-}
-
-/* Separate the verdict from the pair of counts: 12px on the board, 8px in the sidebar. */
-.bot-tally + .line-counts {
-  margin-left: 4px;
-}
-
-/* The robot alone, in the verdict's color. Running and no verdict stay muted. */
-.bot-tally {
-  display: inline-flex;
-  flex: none;
-  color: var(--muted);
-}
-
-.bot-tally > .bot-icon {
-  color: inherit;
-}
-
-.bot-tally[data-state="passed"] {
-  color: var(--added);
-}
-
-.bot-tally[data-state="failed"] {
-  color: var(--removed);
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */

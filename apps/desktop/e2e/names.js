@@ -144,24 +144,12 @@ async function run(page) {
   // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
   // take the focus from it
   const long = sideRow(page, LONG);
-  // Both rows have a long name, changes and a failed review. The verdict must stay before the counts, not the name.
+  // Both rows have a long name, changes and a failed review: their counts, and no review bots' robot (the user's call,
+  // Dec 22: "remove the bot icons from these places. it just adds noise").
   for (const row of [page.locator(`.kanban .task-row[data-title="${LONG}"]`), long]) {
     await row.locator(".line-counts").waitFor();
-    const verdict = await row.evaluate((r) => {
-      const tally = r.querySelector('.bot-tally[data-state="failed"]');
-      const counts = r.querySelector(".line-counts");
-      const color = (node) => getComputedStyle(node).color;
-      const added = counts.querySelector(".added").getBoundingClientRect();
-      const removed = counts.querySelector(".removed");
-      return tally && {
-        gap: added.left - tally.getBoundingClientRect().right,
-        between: removed.getBoundingClientRect().left - added.right,
-        icon: color(tally.querySelector(".bot-icon")), red: color(removed), words: tally.textContent,
-      };
-    });
-    const where = row === long ? "sidebar" : "board";
-    check(verdict?.gap >= (row === long ? 8 : 12) && verdict.gap > 2 * verdict.between, `${where}: verdict separated from the +N −M pair`, verdict);
-    check(verdict && verdict.icon === verdict.red && verdict.words === "", `${where}: the red robot alone, no words beside it`, verdict);
+    const robots = await row.locator(".bot-icon").count();
+    check(robots === 0, `${row === long ? "sidebar" : "board"}: its changes, and no review bots' robot though one failed`, robots);
   }
   const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();

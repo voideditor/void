@@ -95,8 +95,6 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Its review bots' verdict (the robot alone, in its color), once its Main agent's run them (BotTally). */
-  bots?: ReactNode;
 }
 
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat and its changes; a teammate's, theirs. */
@@ -111,7 +109,7 @@ export function reachRow(row: Row): void {
  * then its review verdict and uncommitted lines. Line counts end at the same edge with or without reviews or history.
  * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed, onOpen, history, lines, bots }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -144,7 +142,6 @@ export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {bots}
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}

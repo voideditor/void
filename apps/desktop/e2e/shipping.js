@@ -137,6 +137,11 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   const local = JSON.parse(fs.readFileSync(projects, "utf8")).find((p) => p.id === "p-demo");
   assert.equal(local.mergeInto, "release");
   assert.ok(!("gitPermissions" in local));
+  // The fetched choice still works offline. Keep it as the base for all the turns below: a turn's PR check can outlive its reply.
+  await target.click();
+  await choice("team/preview").click();
+  await target.getByText("team/preview", { exact: true }).waitFor();
+  git(REPO, "remote", "set-url", "origin", origin);
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 
@@ -147,6 +152,7 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   assert.ok(prompt.includes(TASK), prompt.slice(0, 600));
   const retired = /user_git_(permissions|preferences)|propose_(commit|push|create_pr|merge_pr)/;
   assert.doesNotMatch(prompt, retired);
+  assert.ok(!prompt.includes("team/preview"));
   assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base|list_reviewers|run_reviewers/i);
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
@@ -168,8 +174,6 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   assert.equal(chat().doneAt, doneAt);
 
   // The PR merges on origin after we picked its base. Continuing must refresh that ref even though this clone fetches only main.
-  git(REPO, "remote", "set-url", "origin", origin);
-  await page.evaluate(() => window.api.setMergeInto("p-demo", "team/preview"));
   const merged = git(origin, "commit-tree", "notes^{tree}", "-p", "team/preview", "-m", "Merge notes").toString().trim();
   git(origin, "update-ref", "refs/heads/team/preview", merged);
   const now = new Date().toISOString();
@@ -177,7 +181,9 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\necho '${JSON.stringify([pr])}'\n`);
   await turn("Continue after merge");
   await page.waitForFunction(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === "notes-2"));
-  assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), merged);
+  const refs = git(REPO, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes").toString();
+  assert.equal(git(REPO, "rev-parse", "refs/remotes/origin/team/preview").toString().trim(), merged, `Did not refresh ${merged}:\n${refs}`);
+  assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), merged, `Did not continue from ${merged}:\n${refs}`);
   assert.deepEqual(logs, []);
   await app.close();
   console.log("all ok");

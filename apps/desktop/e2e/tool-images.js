@@ -87,7 +87,14 @@ async function checkZoom(page, slide, button) {
   const fit = await box();
   assert.equal(await level(), "100%");
   assert.ok(await button("Zoom out").isDisabled());
+  // A click zooms nothing: the user zooms it (a pinch, a scroll, the bar or keys).
   await slide.click();
+  assert.equal(await level(), "100%");
+  assert.deepEqual(await box(), fit);
+  for (const step of ["125%", "150%", "200%"]) {
+    await page.keyboard.press("=");
+    assert.equal(await level(), step);
+  }
   assert.equal((await box()).width, 2 * fit.width);
   const cx = fit.x + fit.width / 2;
   const cy = fit.y + fit.height / 2;
@@ -95,9 +102,11 @@ async function checkZoom(page, slide, button) {
   await page.mouse.down();
   await page.mouse.move(cx + 400, cy + 250, { steps: 4 });
   await page.mouse.up();
-  // Dragging past the edges stops at the original box and releasing doesn't click-to-fit.
+  // Dragging past the edges stops at the original box.
   assert.deepEqual(await box(), { ...fit, width: 2 * fit.width, height: 2 * fit.height });
-  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image.
+  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image: it stays open, as zoomed.
+  assert.equal(await level(), "200%");
+  await page.keyboard.press("0");
   assert.deepEqual(await box(), fit);
 
   // Both a trackpad pinch and a mouse wheel keep the same part of the photo under the pointer.
@@ -123,7 +132,7 @@ async function checkZoom(page, slide, button) {
   await page.keyboard.press("=");
   await page.keyboard.press("0");
   assert.deepEqual(await box(), fit);
-  console.log("ok click to zoom and fit, bounded dragging, cursor-centered wheel and pinch, buttons and keys");
+  console.log("ok a click zooms nothing, bounded dragging, cursor-centered wheel and pinch, buttons and keys");
 }
 
 async function check(page, app) {
@@ -278,7 +287,7 @@ async function check(page, app) {
   const slide = viewer.locator(".image-viewer-image");
   assert.ok(await slide.evaluate((img) => {
     const style = getComputedStyle(img);
-    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "zoom-in";
+    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "default";
   }));
   await page.keyboard.press("Tab");
   assert.ok(await button("Previous image").evaluate((el) => document.activeElement === el));
@@ -294,7 +303,7 @@ async function check(page, app) {
   await openMenu(slide);
   await copy(1);
   await page.waitForFunction(() => document.activeElement.closest(".image-viewer"));
-  await slide.click();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("=");
   assert.equal(await button("Reset zoom").innerText(), "200%");
   await capture("zoomed");
   await page.keyboard.press("ArrowLeft");

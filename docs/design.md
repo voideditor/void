@@ -2245,10 +2245,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   at (Hover buttons); pointed at itself, `--hover` over that color, still a solid circle. Clicked, an image opens over the window (`ImageViewer`): the window dimmed as under a dialog
   (`.overlay`), the image as big as fits 48 in from its edges (never bigger than it is), on whole pixels, `--radius-lg`,
   `--shadow-lg`. Transparent pixels show the dimmed window beneath the image. The image grows out of its card (240ms, eased) from the card's
-  place and crop to the whole image. The card's own image stays hidden while it's open. This fit is 100%. Click the image
-  to double it at the pointer or, if zoomed, to fit again. Pinch or scroll to zoom at the pointer (up to 800%). Drag a
-  zoomed image to pan, stopping at its edges. The bar's + and − (or those keys) zoom at the center; the percentage or
-  0 fits the image. Clicks and key presses ease over 160ms; pinching, scrolling and dragging follow the hand. Clicking
+  place and crop to the whole image. The card's own image stays hidden while it's open. This fit is 100%. It zooms only
+  as the user zooms it: a click on the image does nothing, under the plain arrow (no zoom-in cursor). Pinch or scroll to
+  zoom at the pointer (up to 800%). Drag a zoomed image to pan, stopping at its edges. The bar's + and − (or those keys)
+  zoom at the center; the percentage or 0 fits the image. Button and key presses ease over 160ms; pinching, scrolling
+  and dragging follow the hand. Clicking
   the backdrop, Close or Escape shrinks the image back into its card from wherever it is (it fades if the card is gone)
   and returns focus. With less motion, all changes are immediate. Right-click an attachment, a tool thumbnail or the open image for
   Copy image and Save image. This menu opens above the viewer. Copy image puts the full-size image on the clipboard,

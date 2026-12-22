@@ -1,4 +1,4 @@
-import { answersTaken, replyTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type QuestionRequest, type RequestAnswer, type TextRequest, type UserRequest } from "../shared/types";
+import { answersTaken, replyTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type TextRequest, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -16,7 +16,7 @@ const ALLOW: Record<string, string> = {
 };
 
 /** A request in a few words, as its notification says it: a text question, what it waits for. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | QuestionRequest | TextRequest | { kind: "env"; name: string }): string {
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | TextRequest | { kind: "env"; name: string }): string {
   switch (request.kind) {
     case "text":
       return request.what;
@@ -26,6 +26,8 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
       return `Enter ${request.name}`;
     case "message":
       return `Send a message to ${request.by}’s agent`;
+    case "plugin":
+      return `Connect ${request.server.title}?`;
     case "questions":
       return request.questions.length === 1 ? "Answer a question" : "Answer questions";
   }
@@ -69,6 +71,7 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
       return answer === true || (answer === "always" && request.always === true) ? answer : false;
     case "env":
       return envAnswer(request, answer);
+    case "plugin":
     case "message":
       return answer === true;
     case "text":
@@ -83,9 +86,9 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
   waiting?.resolve(taken(waiting.request, answer));
 }
 
-/** Capture only questions (with options, or to answer in words) and message drafts waiting when the user sent a chat message. Release them once that message is saved. */
+/** Capture questions, message drafts and plugin proposals waiting when the user sent a chat message. Release them once that message is saved. */
 export function questionsAtSend(threadId: string): () => void {
-  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "text" || request.kind === "message"));
+  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "text" || request.kind === "message" || request.kind === "plugin"));
   return () => {
     for (const question of questions) question.resolve(null);
   };

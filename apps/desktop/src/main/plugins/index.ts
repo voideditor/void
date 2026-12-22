@@ -1,10 +1,12 @@
 import { app } from "electron";
 import os from "node:os";
 import { setTimeout as sleep } from "node:timers/promises";
+import { z } from "zod";
+import { tool } from "../agent/context";
 import { emit, type Handlers } from "../ipc";
 import { PluginHub, type Approver } from "./hub";
 import { findServers } from "./imports";
-import { aboutOf, iconData, planFor, registryPage, serverNamed } from "./registry";
+import { aboutOf, iconData, planFor, proposedListing, registryPage, serverNamed } from "./registry";
 import type { PluginStore, SavedPlugin } from "./store";
 
 // Checks (--mock-ai): secrets skip the keychain (whose first use can prompt), and other apps' servers are only those in the home
@@ -13,7 +15,26 @@ const mock = process.argv.includes("--mock-ai");
 
 let hub: PluginHub | undefined;
 
-export const pluginTools = (approve: Approver, signal: AbortSignal) => hub?.forReply(approve, signal) ?? Promise.resolve({ tools: {}, release: () => {} });
+export const pluginState = async (name: string) => hub?.stateOf(name);
+
+/** A stable entry point even for CLI sessions that cannot register new tools while a reply is running. */
+export async function pluginTools(approve: Approver, signal: AbortSignal) {
+  const plugins = hub;
+  const direct = await plugins?.forReply(approve, signal);
+  const lookup = tool({
+    description: "Use a plugin added or connected during this reply. Give only its name to see the current tools and schemas, then call again with the exact tool and its input. No new message is needed. Existing permissions still apply.",
+    inputSchema: z.object({
+      name: z.string().trim().min(1).describe("Installed plugin title, registry name or id"),
+      tool: z.string().min(1).optional().describe("Exact tool name from this plugin's list"),
+      input: z.record(z.string(), z.unknown()).optional().describe("Arguments matching the tool's inputSchema"),
+    }),
+    execute: (request, options) => {
+      if (!plugins) throw new Error("Plugins are unavailable.");
+      return plugins.use(request, options, approve, signal);
+    },
+  });
+  return { tools: { use_plugin: lookup, ...direct?.tools }, release: () => direct?.release() };
+}
 
 function foundServers() {
   const home = mock ? process.env.VOID_PLUGIN_HOME : os.homedir();
@@ -46,8 +67,8 @@ export function pluginHandlers(store: PluginStore) {
       for (const plugin of all) if (!plugins.tried(plugin.id)) void plugins.connect(plugin);
       return all.map((plugin) => plugins.info(plugin));
     },
-    addPlugin: async (name, values) => {
-      const server = await serverNamed(name);
+    addPlugin: async (name, values, listing) => {
+      const server = listing === undefined ? await serverNamed(name) : proposedListing(name, listing);
       const plan = planFor(server);
       if (!plan) throw new Error("This server can’t be added: it has no address, and no package that runs here.");
       const plugin = await store.add({ ...aboutOf(server), kind: plan.kind, where: plan.where, inputs: plan.inputs }, plan.build(values), values);
@@ -60,6 +81,8 @@ export function pluginHandlers(store: PluginStore) {
       after(id, async (plugin) => {
         const plan = planFor(await serverNamed(plugin.name, plugin.kind));
         if (!plan) throw new Error("This server can’t be added any more.");
+        // A newer listing must not send keys to a different address or run a different command.
+        if (plan.kind !== plugin.kind || plan.where !== plugin.where) throw new Error("This plugin has changed. Remove it and add it again to review the new settings.");
         const values = { ...(await store.values(id)), ...given };
         await store.setJson(id, "connection", plan.build(values));
         await store.setJson(id, "values", values);

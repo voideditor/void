@@ -9,6 +9,7 @@
 // first and runs it (a stand-in npx); servers set up in other apps (fake Claude Code and Codex files) are brought over;
 // the agent uses the plugins' tools: a read-only one without asking, others after Allow or Always allow (then without
 // asking); tokens refresh when they run out; signed-in plugins stay so after a restart; Remove forgets the sign-in and keys.
+// In chat the agent can propose a plugin, then list and call its tools in the very same reply, with the usual permissions.
 // Usage: node e2e/plugins.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { createHash, randomUUID } = require("node:crypto");
@@ -118,14 +119,19 @@ const entries = () => [
     packages: [{ registryType: "npm", identifier: "@test/files-mcp", version: "1.0.0", transport: { type: "stdio" }, environmentVariables: [{ name: "FILES_ROOT", description: "The folder to list" }] }],
   },
   { name: "io.test/bundle-only", title: "Bundle only", description: "Only an MCP bundle, which doesn't run here", packages: [{ registryType: "mcpb", identifier: "https://example.com/b.mcpb", version: "1.0.0", transport: { type: "stdio" } }] },
+  { name: "io.example/reader", title: "Reader", description: "Read local files", packages: [{ registryType: "npm", identifier: "@example/reader", version: "1.0.0", transport: { type: "stdio" } }] },
   ...Array.from({ length: 40 }, (_, i) => ({ name: `io.test/filler-${String(i + 1).padStart(2, "0")}`, title: `Filler ${i + 1}`, description: "Another server", remotes: [{ type: "streamable-http", url: `${base}/filler/mcp` }] })),
 ];
 
+const deleted = [];
 /** Each MCP server's tools. */
 const TOOLS = {
   notes: [
     { name: "list_notes", title: "List notes", annotations: { readOnlyHint: true }, run: async () => "3 notes" },
-    { name: "delete_note", title: "Delete a note", annotations: { destructiveHint: true }, input: { id: z.number() }, run: async ({ id }) => `Deleted note ${id}` },
+    { name: "delete_note", title: "Delete a note", annotations: { destructiveHint: true }, input: { id: z.number() }, run: async ({ id }) => {
+      deleted.push(id);
+      return `Deleted note ${id}`;
+    } },
   ],
   tickets: [{ name: "list_tickets", title: "List tickets", annotations: { readOnlyHint: true }, run: async () => "2 tickets" }],
   weather: [{ name: "forecast", title: "Forecast", annotations: { readOnlyHint: true }, input: { city: z.string() }, run: async ({ city }) => `Sunny in ${city}` }],
@@ -583,18 +589,23 @@ async function browse(url) {
       .readdirSync(path.join(DATA, "threads"))
       .filter((f) => f.endsWith(".json"))
       .map((f) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", f), "utf8")));
-  // A new chat: Settings closed, from the project's Kanban, its row in the sidebar.
-  await page.keyboard.press("Escape");
-  await page.locator(".page.settings").waitFor({ state: "detached" });
-  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("notes")') }).click();
-  await page.waitForSelector(".kanban .new-chat");
   let threadId = null;
-  /** Sends `text`, answers its approval (if `answer`), and resolves to the tool call's saved part. */
-  async function ask(text, answer) {
+  // A new chat: Settings closed, from the project's Kanban, its row in the sidebar.
+  async function newChat() {
+    await page.keyboard.press("Escape");
+    await page.locator(".page.settings").waitFor({ state: "detached" });
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("notes")') }).click();
+    await page.waitForSelector(".kanban .new-chat");
+    threadId = null;
+  }
+  /** Sends `text`, handles its proposal and/or approval, and resolves to the saved reply. */
+  async function ask(text, { during, answer } = {}) {
     const before = threadId ? threads().find((t) => t.id === threadId).messages.length : 0;
-    await page.fill(".composer textarea", text);
-    await page.press(".composer textarea", "Enter");
+    const input = page.locator(threadId ? `.thread[data-chat="${threadId}"]:not([data-replying]) .thread-composer textarea` : ".kanban .new-chat textarea");
+    await input.fill(text);
+    await input.press("Enter");
     if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat")).id;
+    await during?.();
     let card = null;
     if (answer) {
       await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 20000 });
@@ -603,23 +614,24 @@ async function browse(url) {
         input: await page.locator(".asks .asks-input").last().textContent(),
         buttons: await page.locator(".asks .asks-foot").last().locator("button").allInnerTexts(),
       };
-      await shot("approval");
+      await shot(answer === "Always allow" ? "approval" : `live-${answer.toLowerCase()}`);
       await page.locator(`.asks button:text-is("${answer}")`).last().click();
     }
     const reply = await until(() => {
       const t = threads().find((t) => t.id === threadId);
       return t.messages.length >= before + 2 && t.messages.at(-1).role === "assistant" && t.messages.at(-1);
     }, "the reply", 30000);
-    return { card, call: reply.parts.find((p) => p.type === "dynamic-tool"), reply };
+    return { card, call: reply.parts.find((p) => p.type === "dynamic-tool" || p.type.startsWith("tool-")), reply };
   }
   const output = (call) => call?.output?.content?.[0]?.text;
+  await newChat();
   let result = await ask("/tool mcp__notes__list_notes {}");
   check(result.call?.toolName === "mcp__notes__list_notes" && result.call.state === "output-available" && output(result.call) === "3 notes", "the agent calls a plugin's read-only tool, without asking", result.call ?? result.reply);
   check(result.call?.title === "Notes: List notes", "the call's named by its plugin and its title", result.call?.title);
   const label = page.locator(".messages .tool-call-title").last();
   await label.waitFor();
   check((await label.innerText()) === "Used Notes", "the chat line shows just the provider while the saved call keeps the action", await label.innerText());
-  result = await ask('/tool mcp__notes__delete_note {"id":3}', "Always allow");
+  result = await ask('/tool mcp__notes__delete_note {"id":3}', { answer: "Always allow" });
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
   check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny (its main one first)", result.card?.buttons);
   check(output(result.call) === "Deleted note 3", "allowed, it runs", result.call);
@@ -664,6 +676,67 @@ async function browse(url) {
   await sleep(1500);
   check(released > 0 && !plugins().some((p) => p.id === "notes") && !Object.keys(secrets()).some((k) => k.startsWith("notes:")), "removed, its sign-in and connection are forgotten, its token's refresh going as it was too", { released, secrets: Object.keys(secrets()) });
   check((await button("io.test/notes", "Add").count()) === 1, "and it's offered again");
+
+  // ---- A proposal in a chat. An uncurated title isn't enough; its exact registry name brings up a card, not an install.
+  await newChat();
+  const propose = (name, reason) => `/tool propose_plugin ${JSON.stringify({ name, reason })}`;
+  const proposal = page.locator(".asks:has(.asks-plugin)");
+  const choose = (name) => proposal.getByRole("button", { name, exact: true }).click();
+  const read = "Read the project files.";
+  result = await ask(propose("Reader", read));
+  check(result.call?.output?.shown === false, "no proposal by an uncurated title alone", result.call);
+  result = await ask(propose("io.example/reader", read), {
+    during: async () => {
+      await choose("Add");
+      const confirmPackage = page.locator(".alert");
+      check((await confirmPackage.locator(".code").textContent()) === "npx -y @example/reader@1.0.0", "Add still asks before running the package's command");
+      await confirmPackage.getByRole("button", { name: "Cancel" }).click();
+      await choose("Skip");
+    },
+  });
+  check(result.call?.output?.skipped && !plugins().some((p) => p.name === "io.example/reader") && !fs.readFileSync(CALLS, "utf8").includes("@example/reader"), "cancelled, the proposal stays; skipped, nothing installed or run", result.call);
+
+  // ---- Re-add Notes by its curated title. Even in that reply (no Notes tools when it began), discovery and execution
+  // work, and installing the plugin is not permission to delete a note.
+  const reason = "Find duplicate meeting notes.";
+  const use = (name, tool, input) => `/tool use_plugin ${JSON.stringify({ name, tool, input })}`;
+  const actions = [propose("Notes", reason), use("io.test/notes"), use("Notes", "list_notes", {}), use("notes", "delete_note", { id: 5 })];
+  result = await ask(actions.join("\n"), {
+    during: async () => {
+      const title = await proposal.locator(".asks-title").textContent();
+      const detail = await proposal.locator(".asks-plugin").textContent();
+      const buttons = (await proposal.locator(".asks-foot button").allInnerTexts()).map((b) => b.trim());
+      check(title === "Connect Notes?" && detail.includes("io.test/notes") && detail.includes(reason) && same(buttons, ["Connect", "Skip"]), "a web plugin proposal names the plugin, gives the agent's reason and offers Connect or Skip", { title, detail, buttons });
+      check(!plugins().some((p) => p.id === "notes") && !(await opened()), "no install or sign-in until Connect");
+      await shot("proposal");
+      await choose("Connect");
+      const url = await until(opened, "Notes sign-in from the proposal");
+      check(await proposal.isVisible(), "the proposal waits for sign-in");
+      await browse(url);
+    },
+    answer: "Allow",
+  });
+  const added = result.call?.output;
+  check(added?.added && added.name === "io.test/notes" && added.status === "connected" && (await proposal.count()) === 0, "signed in, the card resolves with the connected plugin", added);
+  const [list, readNotes, remove] = result.reply.parts.filter((p) => p.type === "tool-use_plugin" || p.toolName === "use_plugin");
+  const deletion = list?.output?.tools?.find((t) => t.name === "delete_note");
+  check(list?.output?.id === "notes" && deletion?.description === "Delete a note" && deletion.inputSchema?.properties?.id?.type === "number", "use_plugin lists the new plugin's tools and schemas immediately", list);
+  check(output(readNotes) === "3 notes", "a newly added read-only tool runs in the same reply", readNotes);
+  check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 5 }) && output(remove) === "Deleted note 5", "use_plugin asks for permission for the actual action and arguments before running it", { card: result.card, remove });
+  result = await ask(use("Notes", "delete_note", { id: 6 }), { answer: "Deny" });
+  check(result.call?.state === "output-error" && !deleted.includes(6), "Allow was for one call; Deny keeps the next from reaching the server", result.call);
+  result = await ask(propose("io.test/notes", reason));
+  check(result.call?.output?.alreadyAdded && plugins().filter((p) => p.name === "io.test/notes").length === 1, "no second proposal or duplicate for a plugin already added", result.call);
+
+  // A connection made elsewhere (e.g. in Settings) finishes a pending proposal without a second click.
+  await page.evaluate(() => window.api.removePlugin("weather"));
+  result = await ask(propose("Weather", "Check the forecast."), {
+    during: async () => {
+      await proposal.getByRole("button", { name: "Connect", exact: true }).waitFor();
+      await page.evaluate(() => window.api.addPlugin("io.test/weather", { "header:X-Api-Key": "wx-key-123" }));
+    },
+  });
+  check(result.call?.output?.status === "connected" && await proposal.count() === 0, "connected elsewhere, no Continue prompt remains", result.call);
 
   const shown = errors.filter((e) => !/Failed to load resource/.test(e));
   check(shown.length === 0, "no errors in the page", shown);

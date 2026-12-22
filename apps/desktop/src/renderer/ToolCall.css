@@ -56,6 +56,23 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   min-width: 0;
 }
 
+/* Keep the pointer on a disclosure, but let its words be dragged to copy just part of a line. */
+.tool-call-title,
+.tool-group-title,
+.chat-message-route,
+.chat-message-route button {
+  user-select: text;
+}
+
+.tool-call-head:not(button, .chat-message-head),
+.tool-aside .line-counts,
+.tool-call-body,
+.tool-call-error,
+.todo-list {
+  cursor: auto;
+  user-select: text;
+}
+
 .tool-call-warning {
   color: var(--warning);
 }
@@ -180,6 +197,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   font-family: var(--font-mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  cursor: auto;
   user-select: text;
 }
 

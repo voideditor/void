@@ -202,7 +202,7 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsk
     const actions: Ask[] = [];
     for (const request of requests) {
       const ask = requestAsk(request, calls.get(request.id), answer);
-      // Choice and text questions together (docs/design.md, Asks); approvals, secrets and messages to send after them.
+      // Choice and text questions together (docs/design.md, Asks); approvals, plugin proposals, secrets and messages after them.
       if (ask.kind === "questions" || ask.kind === "text") questions.push(ask);
       else actions.push(ask);
     }

@@ -47,8 +47,6 @@
   --pr-closed: #cf222e;
   /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
   --unread: #0969da;
-  /* Dictation's meter while the microphone opens (Dictation.tsx): the same blue, a moment before it listens. */
-  --dictation-opening: var(--unread);
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;

@@ -65,7 +65,7 @@ test("project key suggestions, consent, movement and access", async (t) => {
   signIn("me");
   const reply = async (suggested, answer, replace = false) => {
     const call = userTools({
-      cwd: dir, env: await access(),
+      cwd: dir, env: await access(), requestTarget: { threadId: thread.id },
       ask: (id, request) => {
         assert.equal(request.scope, suggested);
         assert.equal(request.team, "Studio");

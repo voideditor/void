@@ -23,7 +23,7 @@ function useStops({ scrollRef, state, stopScroll, scrollToBottom }: StickToBotto
     stopsWith(scroll, stopScroll);
     // Check before the disclosure grows. Afterwards the new gap looks just like a user scrolling up.
     const toggle = (event: MouseEvent) => {
-      if (!(event.target instanceof Element) || !event.target.closest("[aria-expanded]:not([aria-haspopup])")) return;
+      if (!clickedDisclosure(event)) return;
       if (state.targetScrollTop - scroll.scrollTop > 1) stopScroll();
       else if (!state.isAtBottom) void scrollToBottom("instant");
     };
@@ -122,6 +122,18 @@ export function useChatScroll(ready: boolean, fromTop = false) {
     } else scrollQuietly(scroll, state);
   }, [ready, scrollRef, state, hidden, fromTop, stopScroll]);
   return { scrollRef, contentRef, scrollToBottom };
+}
+
+/** Chromium also clicks after dragging across a button's text. Keep the selection, not a toggle or an answer. */
+function clickedDisclosure(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return false;
+  const selection = event.detail ? getSelection() : null;
+  if (selection && !selection.isCollapsed && event.target.closest("button, label, a")?.contains(selection.anchorNode)) {
+    event.preventDefault();
+    event.stopPropagation();
+    return false;
+  }
+  return !!event.target.closest("[aria-expanded]:not([aria-haspopup])");
 }
 
 /** A mouse button is down over a selection the chat moving would change (as the library sees it). */

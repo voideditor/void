@@ -1,0 +1,72 @@
+import { LoaderCircle, Plus } from "lucide-react";
+import { useEffectEvent, useLayoutEffect } from "react";
+import type { PluginInfo, RegistryServer } from "../../shared/types";
+import { api } from "../api";
+import { Shell, type AskOf } from "../Asks";
+import { Logo, useAdding, usePlugins } from "./PluginsPage";
+
+type Adding = ReturnType<typeof useAdding>;
+
+const verb = (server: RegistryServer, plugin?: PluginInfo) => !plugin && server.add === "package" ? "Add" : "Connect";
+
+/** No default submit: only a click on this proposal opens setup. */
+function action(server: RegistryServer, plugin: PluginInfo | undefined, adding: Adding) {
+  const button = (label: string, run?: () => void) => (
+    <button type="button" className="button primary" onClick={run} disabled={!run}>
+      {!run && <LoaderCircle size={14} className="spin" />}
+      {label === "Add" && <Plus size={14} />}
+      {label}
+    </button>
+  );
+  if (adding.busy.length) return button(verb(server, plugin) === "Add" ? "Adding…" : "Connecting…");
+  if (!plugin) return button(verb(server), () => adding.add(server));
+  switch (plugin.status.state) {
+    case "connecting": return button("Connecting…");
+    case "signing-in": return button("Signing in…");
+    case "sign-in": return button("Connect", () => adding.signIn(plugin));
+    case "keys": return button("Enter key", () => adding.keys(plugin));
+    case "failed": return button("Retry", () => adding.retry(plugin));
+    case "connected": return null;
+  }
+}
+
+/** A live connection finishes the request, whether setup finished here, in Settings or after a slow download. */
+export function PluginStep({ ask, count, onDone }: { ask: AskOf<"plugin">; count: string | null; onDone: () => void }) {
+  const { server } = ask;
+  const plugin = usePlugins({ fresh: true })?.find((p) => p.name === server.name);
+  const adding = useAdding();
+  const answer = (connected: boolean) => {
+    ask.answer(connected);
+    onDone();
+  };
+  const connected = plugin?.status.state === "connected";
+  const finish = useEffectEvent(() => answer(true));
+  useLayoutEffect(() => {
+    if (connected) finish();
+  }, [connected]);
+  if (connected) return null;
+  const buttons = (
+    <>
+      {action(server, plugin, adding)}
+      {plugin?.status.state === "signing-in" ? (
+        <button type="button" className="button" onClick={() => void api.cancelPluginSignIn(plugin.id)}>Cancel</button>
+      ) : (
+        <button type="button" className="button" disabled={adding.busy.length > 0} onClick={() => answer(false)}>Skip</button>
+      )}
+    </>
+  );
+  const question = `${verb(server, plugin)} ${server.title}?`;
+  const title = <span className="asks-plugin-title"><Logo url={server.icon} dark={server.iconDark} /><span>{question}</span></span>;
+  return (
+    <>
+      <Shell about={ask.about} title={title} count={count} buttons={buttons}>
+        <div className="asks-plugin">
+          <span className="asks-plugin-source">{server.add === "package" ? "Local plugin" : "Web plugin"} · <bdi>{server.name}</bdi></span>
+          <span>{ask.reason}</span>
+          {plugin?.status.state === "failed" && <span className="plugin-failed" role="alert">Couldn’t connect. Try again or check Plugins in Settings.</span>}
+        </div>
+      </Shell>
+      {adding.dialog}
+    </>
+  );
+}

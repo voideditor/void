@@ -175,7 +175,7 @@
   min-width: 0;
 }
 
-/* All tab close buttons overlay the tab only on hover (ui.css). */
+/* Tab close buttons overlay the tab on hover or keyboard focus (ui.css). */
 .side-tab-close,
 .main-tab-close {
   display: grid;

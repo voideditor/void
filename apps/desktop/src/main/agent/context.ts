@@ -2,7 +2,7 @@ import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -63,8 +63,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** A message, questions, a reply in their own words or a secret, waited for. Skipping or stopping the reply returns null. */
-  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
+  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;

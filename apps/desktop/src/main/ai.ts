@@ -328,11 +328,11 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
 const approval =
   (ctx: ToolContext, always: boolean) =>
-  async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
+  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string }): Promise<boolean | "always"> => {
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
+    return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange);
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */

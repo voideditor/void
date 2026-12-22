@@ -2,6 +2,7 @@ import type { WebContents } from "electron";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { parseKeys, type Combo, type Key } from "./browserKeys";
+import { timeLimited } from "./timeLimit";
 
 /**
  * A browser tab's page through Chrome's DevTools protocol (Electron's debugger): input as the page gets a person's, its
@@ -50,6 +51,10 @@ const Evaluated = z.object({
 const Body = z.object({ body: z.string(), base64Encoded: z.boolean() });
 const Any = z.unknown();
 
+/** What the page answers, or an error once it's had COMMAND_MS to: held up, it may never. */
+export const answered = <T>(answer: Promise<T>): Promise<T> =>
+  timeLimited(COMMAND_MS, `The page timed out after ${COMMAND_MS / 1000} s: a dialog may be open in it, or it may be busy, or still loading.`, () => answer);
+
 export class Cdp {
   /** The page's requests since it last loaded, oldest first. */
   readonly requests = new Map<string, Request>();
@@ -73,17 +78,8 @@ export class Cdp {
   }
 
   async send<T>(method: string, params: object, schema: z.ZodType<T>): Promise<T> {
-    await this.ready();
-    let timer: NodeJS.Timeout | undefined;
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`The page didn't answer in ${COMMAND_MS / 1000} s; a dialog may be open in it.`)), COMMAND_MS);
-    });
-    try {
-      const answer: unknown = await Promise.race([this.wc.debugger.sendCommand(method, params), late]);
-      return schema.parse(answer);
-    } finally {
-      clearTimeout(timer);
-    }
+    const answer: unknown = await answered(this.ready().then(() => this.wc.debugger.sendCommand(method, params)));
+    return schema.parse(answer);
   }
 
   /** An event about a request that's been sent: `change` gives what it says of it. */

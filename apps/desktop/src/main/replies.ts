@@ -94,6 +94,29 @@ export function endedAsStopped(chunks: ReadableStream<UIMessageChunk>, reply: Go
   );
 }
 
+/** A call that has its result. */
+const returned = (part: UIMessage["parts"][number]) => "toolCallId" in part && part.state === "output-available";
+
+/**
+ * A reply as its chunks come in, on from the one `resumed`: its message so far, at each chunk. The AI SDK copies the whole
+ * message each time, and a long reply's is megabytes, nearly all of it what its tools returned. That never changes, so it's
+ * left out of what's copied (its number there instead: a call's ID can come again in a later step) and put back in what's given.
+ */
+export async function* readReply(chunks: ReadableStream<UIMessageChunk>, resumed?: UIMessage): AsyncGenerator<UIMessage> {
+  const { readUIMessageStream } = await import("ai");
+  const results: unknown[] = [];
+  const leaveOut = <T extends { output: unknown }>(call: T): T => ({ ...call, output: results.push(call.output) - 1 });
+  const message = resumed && { ...resumed, parts: resumed.parts.map((part) => (returned(part) ? leaveOut(part) : part)) };
+  const stream = chunks.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform: (chunk, controller) => controller.enqueue(chunk.type === "tool-output-available" ? leaveOut(chunk) : chunk),
+    }),
+  );
+  for await (const read of readUIMessageStream({ ...(message && { message }), stream })) {
+    yield { ...read, parts: read.parts.map((part) => (returned(part) ? { ...part, output: results[Number(part.output)] } : part)) };
+  }
+}
+
 /** Save the stop before publishing an idle chat. A later reply can then clear it without racing the old turn's reports. */
 export function saveStop(store: Store, id: string) {
   const stopped = { at: Date.now(), by: stopping.get(id) ?? "you" };

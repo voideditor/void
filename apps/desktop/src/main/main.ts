@@ -156,7 +156,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onCommandRan(terminalRan);
   return {
     ...ai,
-    ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
+    // A task's shared with its pull request and whether it's merged: as last read will do, not every worktree read afresh.
+    ...registerCloud({ replying: replyingThreads, liveReply, status: (projectId) => projectWorktreeStatus(projectId, []) }),
     ...billingHandlers,
     ...memoryHandlers,
     ...skillHandlers,

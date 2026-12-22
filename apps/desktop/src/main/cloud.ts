@@ -39,7 +39,7 @@ let watched: ReturnType<typeof watchTranscript> | null = null;
 let wanted: { taskId: string; chatIds: string[] } | null = null;
 /** Others' shared tasks in the team picked, by id; their makers' names, by id; the team's projects, by repository (teamProjects.ts listedRepos). */
 let board = { others: new Map<string, Shared>(), names: new Map<string, string>() };
-let projectByRepo = new Map<string, string>();
+export let projectByRepo = new Map<string, string>();
 /** Two at once would follow a team's tasks twice, and Supabase keeps one channel per name (it refuses the second's callbacks). */
 let accountVersion = 0;
 const serial = oneAtATime();

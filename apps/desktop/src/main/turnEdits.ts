@@ -6,7 +6,7 @@ import { reportOnly } from "../shared/messages";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import type { Thread } from "../shared/types";
 import { checkpointSince, git } from "./checkpoints";
-import { exec, ExecError } from "./children";
+import { exec, ExecError, NO_LIMIT } from "./children";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 import { isGoing } from "./replies";
@@ -173,7 +173,7 @@ async function putBack(worktree: string, edits: TurnEdits): Promise<void> {
     const { stdout } = await exec("git", ["diff", "--binary", "--full-index", "--no-renames", "--no-color", edits.from, edits.to], { cwd: worktree, maxBuffer: 256 * 1024 * 1024 });
     await writeFile(patch, stdout);
     // All of it or none: git applies nothing where any of it doesn't apply.
-    await git(worktree, ["apply", "-R", "--whitespace=nowarn", patch]);
+    await git(worktree, ["apply", "-R", "--whitespace=nowarn", patch], {}, NO_LIMIT);
   } catch (err) {
     const file = err instanceof ExecError ? blocking(err.stderr) : null;
     throw new Error(file ? `${file} has changed since, where this turn edited it.` : "The files have changed since, where this turn edited them.");

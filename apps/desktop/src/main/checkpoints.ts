@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { appOutput } from "../shared/messages";
 import type { Thread } from "../shared/types";
-import { exec, spawnChild } from "./children";
+import { exec, GIT_MS, NO_LIMIT, spawnChild } from "./children";
 import { store } from "./data";
 import { oneAtATime } from "./layout";
 
@@ -20,7 +20,11 @@ const PREFIX = "refs/void/checkpoints/";
 
 /** Who a checkpoint's commit says made it: git asks for someone, set or not. */
 const MAKER = { GIT_AUTHOR_NAME: "Void", GIT_AUTHOR_EMAIL: "void@localhost", GIT_COMMITTER_NAME: "Void", GIT_COMMITTER_EMAIL: "void@localhost" };
-export const git = async (cwd: string, args: string[], env: Record<string, string> = {}) => (await exec("git", args, { cwd, env: { ...process.env, ...MAKER, ...env }, maxBuffer: 256 * 1024 * 1024 })).stdout.trim();
+export const git = async (cwd: string, args: string[], env: Record<string, string> = {}, timeout = GIT_MS) =>
+  (await exec("git", args, { cwd, timeout, env: { ...process.env, ...MAKER, ...env }, maxBuffer: 256 * 1024 * 1024 })).stdout.trim();
+
+/** How long a worktree's files have to be read: at first, all those git doesn't track, a large one of which takes minutes. */
+const ADD_MS = 600_000;
 
 /** One git command on a worktree's own index at a time (each takes its lock). */
 const turns = new Map<string, ReturnType<typeof oneAtATime>>();
@@ -39,7 +43,7 @@ const treeOf = (worktree: string) =>
     const index = path.resolve(worktree, await git(worktree, ["rev-parse", "--git-path", "void-index"]));
     const own = await stat(index).then(() => true, () => false);
     if (!own) await copyFile(path.resolve(worktree, await git(worktree, ["rev-parse", "--git-path", "index"])), index).catch(() => {});
-    await git(worktree, ["add", "-A"], { GIT_INDEX_FILE: index });
+    await git(worktree, ["add", "-A"], { GIT_INDEX_FILE: index }, ADD_MS);
     return git(worktree, ["write-tree"], { GIT_INDEX_FILE: index });
   });
 
@@ -93,7 +97,8 @@ export async function restore(worktree: string, commit: string): Promise<void> {
   const env = { GIT_INDEX_FILE: path.join(os.tmpdir(), `void-index-${randomUUID()}`) };
   try {
     await git(worktree, ["read-tree", commit], env);
-    for (let i = 0; i < back.length; i += BATCH) await git(worktree, ["checkout-index", "-f", "--", ...back.slice(i, i + BATCH)], env);
+    // However long it takes: stopped partway, only some would be back.
+    for (let i = 0; i < back.length; i += BATCH) await git(worktree, ["checkout-index", "-f", "--", ...back.slice(i, i + BATCH)], env, NO_LIMIT);
   } finally {
     await rm(env.GIT_INDEX_FILE, { force: true });
   }
@@ -127,7 +132,7 @@ const commitOf = (ref: string) => ref.slice(ref.lastIndexOf("/") + 1);
 function updateRefs(place: string, lines: string[]): Promise<void> {
   if (lines.length === 0) return Promise.resolve();
   return new Promise((resolve, reject) => {
-    const child = spawnChild("git", ["update-ref", "--stdin"], { cwd: place, stdio: ["pipe", "ignore", "ignore"] });
+    const child = spawnChild("git", ["update-ref", "--stdin"], { cwd: place, timeout: GIT_MS, stdio: ["pipe", "ignore", "ignore"] });
     child.once("error", reject);
     child.once("exit", (code) => (code === 0 ? resolve() : reject(new Error(`git update-ref failed (${code})`))));
     child.stdin?.end(`${lines.join("\n")}\n`);

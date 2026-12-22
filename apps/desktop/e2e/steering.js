@@ -149,9 +149,9 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   assert.equal(saved.steers, undefined);
   await page.locator('.composer button[aria-label="Resume"]').waitFor();
   // Stopped as it stops for a message, then sent another before it has: that one's answered all the same, with the first, by
-  // the next turn.
+  // the next turn. (The user's messages waiting are one, a line each.)
   const waits = async (text) => {
-    for (const end = Date.now() + 10_000; !(await savedChat(page, id)).steers?.some((s) => s.text === text); await new Promise((r) => setTimeout(r, 50))) {
+    for (const end = Date.now() + 10_000; !(await savedChat(page, id)).steers?.some((s) => s.text.split("\n").includes(text)); await new Promise((r) => setTimeout(r, 50))) {
       assert.ok(Date.now() < end, `"${text}" waits to be taken in`);
     }
   };

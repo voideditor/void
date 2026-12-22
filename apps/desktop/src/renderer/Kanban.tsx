@@ -18,7 +18,7 @@ import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { revealOnBoard } from "./moved";
+import { revealOnBoard, useBoardScroll } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -311,7 +311,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set(FOLDED));
   // A team that connects after an offline start brings a different board, not new additions to the local one.
   const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
-  const { person, onFilter } = useCreatorFilter(scopeKey);
+  const { person, onFilter, scroll } = useBoardKept(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   // Every worktree's read afresh, each row's: not only those a task's page shows (statusFocus).
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), queryFn: () => api.getStatus(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
@@ -374,7 +374,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
       <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
       <Find id={`board:${scopeKey}`} region="main" />
       <BoardMenu menu={menu} project={project}>
-        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
+        <div ref={scroll.ref} className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <div className="kanban-tasks">
             {bots}
             {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
@@ -391,6 +391,9 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
 }
 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
+
+/** What's kept of each team's board as it was left: its creator filter, and where it's scrolled (Back puts it back there). */
+const useBoardKept = (key: string) => ({ ...useCreatorFilter(key), scroll: useBoardScroll(key) });
 
 /** Keep each team and board's creator filter as it was left. No one picked means everyone. */
 function useCreatorFilter(key: string) {

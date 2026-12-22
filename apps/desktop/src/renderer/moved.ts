@@ -115,30 +115,6 @@ export function revealMessage(id: string): void {
   requestAnimationFrame(look);
 }
 
-/**
- * A chat's New line, set as it's come back to (newMark.tsx; as it's drawn, before it's shown), out of sight (above, the chat kept at its bottom): its chat no
- * longer kept at its bottom, the line a quarter of the way down it, what's come since under it. In sight, it's left be.
- */
-export function revealNewLine(chat: string): void {
-  const until = performance.now() + WATCH;
-  const look = () => {
-    const line = document.querySelector<HTMLElement>(`.thread[data-chat="${CSS.escape(chat)}"] .messages .divider.new`);
-    const scroll = line?.closest<HTMLElement>(".messages");
-    if (!line || !scroll) {
-      if (performance.now() < until) requestAnimationFrame(look);
-      return;
-    }
-    const [view, at] = [scroll.getBoundingClientRect(), line.getBoundingClientRect()];
-    if (at.top >= view.top && at.bottom <= view.bottom) return;
-    stopFollowing(scroll);
-    const place = () => scrollQuietly(scroll, scroll.scrollTop + line.getBoundingClientRect().top - scroll.getBoundingClientRect().top - scroll.clientHeight / 4);
-    place();
-    holdIn(scroll, scroll.querySelector<HTMLElement>(".messages-inner"), place);
-  };
-  // Drawn already (as it is but far up a long chat), before the frame that shows the chat.
-  look();
-}
-
 /** How long a message gone to is kept where it was put, as what's round it's drawn. */
 const HOLD = 1000;
 

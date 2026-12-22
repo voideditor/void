@@ -25,7 +25,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askPage, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -449,11 +449,10 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     ctx.plugins = plugins.tools;
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
     tokens = count;
-    const { readUIMessageStream } = await import("ai");
     // Stopped, the calls it had going end with it, saying so (each tool's own work stopped by `ctx.signal`: agent/index.ts).
     const [toPage, toMessage] = endedAsStopped(chunks, entry, thread.id).tee();
     const reading = (async () => {
-      for await (const message of readUIMessageStream({ ...(resumed && { message: resumed }), stream: toMessage })) {
+      for await (const message of readReply(toMessage, resumed)) {
         entry.message = message;
         draft.update(message, resumed !== undefined);
       }

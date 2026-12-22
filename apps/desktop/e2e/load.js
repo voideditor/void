@@ -203,7 +203,7 @@ const heaviest = (profile, n) => {
   await page.emulateMedia({ colorScheme: null });
   await page.evaluate(installTimer);
   const cdp = await page.context().newCDPSession(page);
-  const { loop, spawned, longTasks, memory, clickOn, timed, idle } = await watch(app, page, cdp);
+  const { loop, spawned, chatLists, longTasks, memory, clickOn, timed, idle } = await watch(app, page, cdp);
   await idle();
   const calibrated = await page.evaluate(calibration, 33);
   slower = Math.max(1, calibrated / REFERENCE);
@@ -227,6 +227,14 @@ const heaviest = (profile, n) => {
     return times;
   });
   within(`the app's state read again (${threads.length} chats)`, reads, STATE);
+  // Asked for 20 times at once, as when many agents' replies start and end together: read once, then once more for all who asked
+  // meanwhile (and maybe the page's own read of it). Each read for itself, a chat's save waits behind them all.
+  await chatLists();
+  await page.evaluate(() => window.api.getState());
+  const lists = await chatLists();
+  await page.evaluate(() => Promise.all(Array.from({ length: 20 }, () => window.api.getState())));
+  const burstLists = await chatLists();
+  check(lists > 0 && burstLists <= lists * 3, `the app's state asked for 20 times at once: every chat listed ${burstLists} times (at most ${lists * 3}, three reads')`, { lists, burstLists });
   // A project's git status, as its board and a task's page read it every 5s: the git commands it runs for each of its worktrees.
   await spawned();
   await page.evaluate(() => window.api.getStatus("p0"));
@@ -248,6 +256,14 @@ const heaviest = (profile, n) => {
   }
   noted("processes started for big's status again, a task of it shown", JSON.stringify(focused));
   check(focused.count <= 8, `a task's page's status read: ${focused.count} git commands, its own worktree's (at most 8, ${status.count} for all ${big.trees.length})`, focused);
+  // Asked for 20 times at once, as when many agents' tools finish together: read once, then once more for all who asked
+  // meanwhile (and maybe the page's own read of it). Each read for itself, they pile up faster than they're done: with 36
+  // worktrees and agents at work in them, a chat's list_chats waited 9 minutes for its turn.
+  await spawned();
+  await page.evaluate(() => Promise.all(Array.from({ length: 20 }, () => window.api.getStatus("p0"))));
+  const burst = await spawned();
+  noted("processes started for big's status asked for 20 times at once", JSON.stringify(burst));
+  check(burst.count <= status.count * 3, `a project's status asked for 20 times at once: ${burst.count} git commands (at most ${status.count * 3}, three reads')`, burst);
   noted("main loop while reading the state", JSON.stringify(await loop()));
   noted("processes started while reading the state 9 times", JSON.stringify(await spawned()));
 

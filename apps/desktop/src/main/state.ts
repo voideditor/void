@@ -1,6 +1,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { FileUIPart } from "ai";
+import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { currentAccount } from "./account";
@@ -135,8 +136,8 @@ async function shownProject({ project, name, remote, teamScope }: Listed, thread
 }
 
 /** Projects and worktrees in the order the user dragged them into, anything new placed and that order saved; chats oldest first. */
-export function loadState(): Promise<AppState> {
-  return serialized(async () => {
+const readState = shareNext((): Promise<AppState> =>
+  serialized(async () => {
     const [allProjects, allThreads, layout] = await Promise.all([store.projects(), store.threads(), store.layout()]);
     // Keep local files, but never show old sessions on a team project created after deletion.
     const stored = allProjects.filter((p) => !p.removedAt);
@@ -194,7 +195,16 @@ export function loadState(): Promise<AppState> {
       repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
       reviewRuns: inShown(runs),
     });
-  });
+  }),
+);
+
+/**
+ * The app's state, asked for at every change in it. Asked for while it's being read, it's read once more after, for everyone who
+ * asked: chats are saved in the same queue, so each save waited for every read before it. (A function, as the modules this one
+ * loads with take it before `readState` is made.)
+ */
+export function loadState(): Promise<AppState> {
+  return readState();
 }
 
 /** What's done, then the state. */

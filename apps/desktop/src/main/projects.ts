@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { shareNext } from "../shared/shareNext";
 import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type ThreadHead, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
@@ -227,11 +228,16 @@ export async function noProject(): Promise<string> {
   return NO_PROJECT;
 }
 
-/** Git's state of each of a project's worktrees, by path. */
-export async function projectWorktreeStatus(projectId: string, focus?: string[]) {
+/**
+ * Git's state of each of a project's worktrees, by path. The page asks at every agent's tool result, and so do the board, the
+ * chat tools and sharing: each reading it for itself, they piled up faster than git answered, and a chat's list_chats waited
+ * minutes. Asked for while it's being read, it's read once more after, for all of them.
+ */
+const readStatus = shareNext(async (projectId: string, focus: string[] | null) => {
   const project = await projectOf(projectId);
-  return project?.path ? projectStatus(project, await statusWorktrees(project), Array.isArray(focus) ? focus.filter((w) => typeof w === "string") : undefined) : {};
-}
+  return project?.path ? projectStatus(project, await statusWorktrees(project), focus ?? undefined) : {};
+});
+export const projectWorktreeStatus = (projectId: string, focus?: string[]) => readStatus(projectId, Array.isArray(focus) ? focus.filter((w) => typeof w === "string") : null);
 
 const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;
 const shownTeam = () => cloudState().currentTeam;

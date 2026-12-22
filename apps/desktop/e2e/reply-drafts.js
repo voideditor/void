@@ -6,7 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { TMP } = require("./lib/scratch");
 const { Store } = require("../dist/main/store");
-const { replies } = require("../dist/main/replies");
+const { readReply, replies } = require("../dist/main/replies");
 const { ReplyDraft, flushReplies, recoverReplies } = require("../dist/main/replyDrafts");
 
 const user = (text) => ({ id: randomUUID(), role: "user", text, createdAt: Date.now() });
@@ -122,4 +122,22 @@ test("archiving a chat still saves the partial answer when Stop settles", async 
   const saved = await restart();
   assert.equal(saved.messages.at(-1).text, "Partial");
   assert.equal(saved.stopped, undefined);
+});
+
+// The AI SDK copies the whole message at every chunk: with megabytes of results in one, each word of a long reply held the app.
+test("a reply's tool results are never copied as its words come in", async () => {
+  const output = { text: "A long file" };
+  const call = { toolCallId: "1", dynamic: true };
+  const say = (delta) => [{ type: "text-start", id: delta }, { type: "text-delta", id: delta, delta }, { type: "text-end", id: delta }];
+  const read = async (chunks, resumed) => {
+    let last;
+    for await (last of readReply(ReadableStream.from([{ type: "start", messageId: "a" }, ...chunks]), resumed)) {
+      for (const part of last.parts) if (part.state === "output-available") assert.equal(part.output, output);
+    }
+    return last;
+  };
+  const partial = await read([{ type: "tool-input-available", ...call, toolName: "read_file", input: {} }, { type: "tool-output-available", ...call, output }, ...say("First")]);
+  // Going on from one cut off, those it had too.
+  const whole = await read(say("Next"), partial);
+  assert.deepEqual(whole.parts.map((part) => part.text ?? part.output), [output, "First", "Next"]);
 });

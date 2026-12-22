@@ -194,5 +194,8 @@ begin
 end;
 $$;
 
-alter table public.task_chats drop constraint task_chats_mode, drop column mode;
+-- 0.2.51 still selects and upserts mode on every shared chat. Leave the nullable
+-- column and its constraint in place until those clients have upgraded. New clients
+-- neither read nor write it. Old readers should see converted transcripts as chats.
+update public.task_chats set mode = 'chat' where mode is distinct from 'chat';
 notify pgrst, 'reload schema';

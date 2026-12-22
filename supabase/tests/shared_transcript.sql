@@ -36,8 +36,6 @@ begin
     or not has_function_privilege('authenticated', 'public.replace_shared_turn(uuid,jsonb,text[])', 'execute')
     or has_function_privilege('authenticated', 'void_chat_private.check_message_sender()', 'execute')
   then raise exception 'Unexpected transcript privileges'; end if;
-  if exists (select from information_schema.columns where table_schema = 'public' and table_name = 'task_chats' and column_name = 'mode')
-  then raise exception 'Obsolete chat mode column'; end if;
 
   insert into auth.users(id) values (host), (peer);
   select id into strict team from public.orgs where created_by = host;
@@ -49,7 +47,12 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', host::text, true);
+  -- A 0.2.52 host omits mode. A 0.2.51 host must still be able to read and upsert it during rollout.
   insert into public.task_chats(id, task_id, kind) values (chat, task, 'manager'), (fork, task, 'agent');
+  insert into public.task_chats(id, task_id, kind, mode) values (chat, task, 'manager', 'chat')
+    on conflict (id) do update set mode = excluded.mode;
+  if not exists (select from public.task_chats where id = chat and mode = 'chat')
+  then raise exception 'Older host cannot sync the shared chat'; end if;
   perform set_config('request.jwt.claim.sub', peer::text, true);
   update public.task_chats set title = 'Changed' where id = chat;
   if found then raise exception 'Teammate changed the chat'; end if;

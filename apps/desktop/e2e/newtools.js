@@ -418,7 +418,9 @@ const server = http.createServer((req, res) => {
   check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()) && (await currentPlan.locator("..").evaluate((el) => !!el.nextElementSibling?.matches(".user-message"))),
     "a follow-up without a plan leaves the same plan open once, above the follow-up");
   await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
-  check(await planAtEnd("Plan · 2 of 3 done"), "a new unfinished plan takes its place there, open");
+  // Written again: the chat's end again, under the follow-up (its reply's activity line gone from under it).
+  await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
+  check((await planAtEnd("Plan · 2 of 3 done")) && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "a new unfinished plan takes its place there, open, the last item again");
   check(
     (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done" &&
       (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0,

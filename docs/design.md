@@ -1215,12 +1215,12 @@ The key prompt uses a password field. For eligible credentials, a segmented cont
 The agent suggests a choice and defaults to Local when unsure. The user can change it before saving.
 Sharing requires activating **Share**. **Skip** saves nothing. Without sharing, omit the control and save locally.
 
-A plugin proposal shows the registry's logo and title (“Add Linear?”), the kind of plugin and its full registry name
-(`--text-sm`, `--muted`), then the agent's reason (`--text-md`). **+ Add** and **Skip** apply only to that proposal.
-Add uses the Plugins setup flow, including confirmation of a package's command before it runs. Keys stay in the setup
-dialog, never in the chat. The card waits through sign-in and connection. Cancel or failure leaves it open to retry or
-skip. If the plugin was connected elsewhere, offer Continue instead of adding it again. The agent can use the plugin in
-that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
+A plugin proposal shows the registry's logo and title (“Connect Linear?”), the kind of plugin and its full registry name
+(`--text-sm`, `--muted`), then the agent's reason (`--text-md`). Web plugins offer **Connect** and **Skip**. A new local
+package offers **+ Add** and **Skip**, with confirmation of its command before it runs. Both use the Plugins setup flow.
+Keys stay in the setup dialog, never in the chat. The card waits through sign-in. Cancel or failure leaves it open to
+retry or skip. Once connected, even from elsewhere, the card closes without a second prompt. The agent can use the plugin
+in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
 
 ### Empty — `EmptyState`, `.empty`
 

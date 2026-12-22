@@ -706,10 +706,10 @@ async function browse(url) {
       const title = await proposal.locator(".asks-title").textContent();
       const detail = await proposal.locator(".asks-plugin").textContent();
       const buttons = (await proposal.locator(".asks-foot button").allInnerTexts()).map((b) => b.trim());
-      check(title === "Add Notes?" && detail.includes("io.test/notes") && detail.includes(reason) && same(buttons, ["Add", "Skip"]), "proposal names the plugin, gives the agent's reason and offers Add or Skip", { title, detail, buttons });
-      check(!plugins().some((p) => p.id === "notes") && !(await opened()), "no install or sign-in until Add");
+      check(title === "Connect Notes?" && detail.includes("io.test/notes") && detail.includes(reason) && same(buttons, ["Connect", "Skip"]), "a web plugin proposal names the plugin, gives the agent's reason and offers Connect or Skip", { title, detail, buttons });
+      check(!plugins().some((p) => p.id === "notes") && !(await opened()), "no install or sign-in until Connect");
       await shot("proposal");
-      await choose("Add");
+      await choose("Connect");
       const url = await until(opened, "Notes sign-in from the proposal");
       check(await proposal.isVisible(), "the proposal waits for sign-in");
       await browse(url);
@@ -727,6 +727,16 @@ async function browse(url) {
   check(result.call?.state === "output-error" && !deleted.includes(6), "Allow was for one call; Deny keeps the next from reaching the server", result.call);
   result = await ask(propose("io.test/notes", reason));
   check(result.call?.output?.alreadyAdded && plugins().filter((p) => p.name === "io.test/notes").length === 1, "no second proposal or duplicate for a plugin already added", result.call);
+
+  // A connection made elsewhere (e.g. in Settings) finishes a pending proposal without a second click.
+  await page.evaluate(() => window.api.removePlugin("weather"));
+  result = await ask(propose("Weather", "Check the forecast."), {
+    during: async () => {
+      await proposal.getByRole("button", { name: "Connect", exact: true }).waitFor();
+      await page.evaluate(() => window.api.addPlugin("io.test/weather", { "header:X-Api-Key": "wx-key-123" }));
+    },
+  });
+  check(result.call?.output?.status === "connected" && await proposal.count() === 0, "connected elsewhere, no Continue prompt remains", result.call);
 
   const shown = errors.filter((e) => !/Failed to load resource/.test(e));
   check(shown.length === 0, "no errors in the page", shown);

@@ -19,8 +19,10 @@ import "./Plugins.css";
 const pluginsKey = ["plugins"];
 
 /** Read again as they change (main.tsx's plugins:changed). */
-export function usePlugins() {
-  return useQuery({ queryKey: pluginsKey, queryFn: api.plugins }).data;
+export function usePlugins({ fresh = false } = {}) {
+  const query = useQuery({ queryKey: pluginsKey, queryFn: api.plugins, refetchOnMount: fresh ? "always" : true });
+  // A proposal can finish on connection. Don't answer from a previous visit's cached status.
+  return fresh && !query.isFetchedAfterMount ? undefined : query.data;
 }
 
 export const useImportable = () => useQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }).data;
@@ -44,10 +46,10 @@ const RUNS_HERE = "The plugin will run on your computer using this command:";
 type Asking = { key: string; title: string; about: string; inputs: PluginInput[]; go: (values: Record<string, string>) => void } & ({ kind: "keys" | "connect" } | { kind: "install"; command: string });
 
 /** What's needed asked for first (and a package's command shown), then added; then signed in to, if its server asks, or keys asked for. */
-export function useAdding(onResult?: (plugin: PluginInfo) => void) {
+export function useAdding() {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [busy, setBusy] = useState<string[]>([]);
-  const signIn = (plugin: PluginInfo) => void api.signInPlugin(plugin.id).then(onResult, () => {});
+  const signIn = (plugin: PluginInfo) => void api.signInPlugin(plugin.id).catch(() => {});
   const run = (key: string, title: string, task: () => Promise<PluginInfo | PluginInfo[]>) => {
     setBusy((all) => [...all, key]);
     void task()
@@ -59,11 +61,7 @@ export function useAdding(onResult?: (plugin: PluginInfo) => void) {
     const go = (values: Record<string, string>) => run(id, `Couldn’t connect ${title}`, () => api.setPluginKeys(id, values));
     setAsking({ kind: "keys", key: id, title, about: status.error ?? `${title} asks for a key to connect.`, inputs: status.inputs, go });
   };
-  const follow = (plugin: PluginInfo) => {
-    if (plugin.status.state === "sign-in") return signIn(plugin);
-    if (plugin.status.state === "keys") return keys(plugin);
-    onResult?.(plugin);
-  };
+  const follow = (plugin: PluginInfo) => (plugin.status.state === "sign-in" ? signIn(plugin) : keys(plugin));
   const retry = ({ id, title }: PluginInfo) => run(id, `Couldn’t connect ${title}`, () => api.reconnectPlugin(id));
   const add = (server: RegistryServer) => {
     const go = (values: Record<string, string>) => run(server.name, `Couldn’t add ${server.title}`, () => api.addPlugin(server.name, values, server.listing));

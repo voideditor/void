@@ -77,6 +77,13 @@
   background: var(--selected);
 }
 
+/* A row's history (its pushes and pull requests, the newest one's icon: the board's history column, and beside a session in
+   the sidebar): no background on hover, its icon alone (the user's call, Dec 21: "the bg on hover for PR/merge history
+   column is bad remove"); its menu open, it has one as every button's does. */
+.row-button.row-pr:hover:not([aria-expanded="true"]) {
+  background: none;
+}
+
 /* Words with no room for all of them: on one line, cut short with an ellipsis. */
 .label,
 .task-place,

@@ -603,7 +603,8 @@ to In progress. The line counts align to the right of the title, the history str
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
-readers; `--selected` on hover). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
+readers; no background on hover, the user's call, Dec 21: "the bg on hover for PR/merge history column is bad remove";
+`--selected` while its menu is open). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
 open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged

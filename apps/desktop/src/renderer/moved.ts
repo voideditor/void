@@ -116,7 +116,7 @@ export function revealMessage(id: string): void {
 }
 
 /**
- * A chat's New line, set as it's come back to (newMark.tsx), out of sight (above, the chat kept at its bottom): its chat no
+ * A chat's New line, set as it's come back to (newMark.tsx; as it's drawn, before it's shown), out of sight (above, the chat kept at its bottom): its chat no
  * longer kept at its bottom, the line a quarter of the way down it, what's come since under it. In sight, it's left be.
  */
 export function revealNewLine(chat: string): void {
@@ -135,7 +135,8 @@ export function revealNewLine(chat: string): void {
     place();
     holdIn(scroll, scroll.querySelector<HTMLElement>(".messages-inner"), place);
   };
-  requestAnimationFrame(look);
+  // Drawn already (as it is but far up a long chat), before the frame that shows the chat.
+  look();
 }
 
 /** How long a message gone to is kept where it was put, as what's round it's drawn. */

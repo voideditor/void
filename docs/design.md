@@ -845,8 +845,9 @@ The heading starts at the left edge in `--text-md`, regular, in `--text`. A cent
 starts 12px after the heading and runs to the right edge. `.divider.middle` centers a word such as “or” on
 the Welcome screen in `--muted` with a line on either side, 12px from the text.
 
-`.divider.middle.new` is a chat's New line (New since you left): New centered in `--text-sm`, `--muted`, a `--border` line
-on either side, a `--leading-sm` row (the user's call, Dec 22: gray and centered, not a blue line). A chat is read as far as it showed when it was left (another chat put in front,
+`.divider.middle.new` is a chat's New line (New since you left): New centered in `--text-sm` and `--new` (Claude's orange),
+a 1px line on either side fading from `--new` at the word to nothing at the edge, a `--leading-sm` row (the user's call, Dec
+22, of a dozen drawn: not a blue rule, not gray). A chat is read as far as it showed when it was left (another chat put in front,
 or the window left for another app's), saved with it (`Thread.seenUpTo`: its message, and how many of that message's parts).
 Back to it, the line goes over the first thing come since: a message, or partway through a reply, a paragraph or a run of
 tool calls (split there). Out of sight, the chat is scrolled to it, a quarter of the way down, not left at its bottom. Left with a reply going, what was still coming (words streaming, a call not over) counts as new, all of it, never read partway: when in doubt, new (the user's call, Dec 22). Nothing new, none. It stays where it is while the chat's watched, more coming under it, and goes

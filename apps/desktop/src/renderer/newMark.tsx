@@ -101,16 +101,17 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   useLayoutEffect(() => {
     if (!present) return;
     const was = lefts.get(id) ?? saved.current;
-    const upTo = was && newLineIn(shownNow.current.shown, was) ? was : null;
-    setFrom({ id, upTo });
-    // Come back to with something new: shown from its New line, not its bottom.
-    if (upTo) revealNewLine(id);
+    setFrom({ id, upTo: was && newLineIn(shownNow.current.shown, was) ? was : null });
     return save;
   }, [present, id, save]);
   // A reply ended while it's watched: read so far, should the app quit before it's left.
   useLayoutEffect(() => {
     if (watched.current && finishedAt) save();
   }, [finishedAt, save]);
+  // Come back to with something new: shown from its New line, not its bottom, from the frame it's drawn in.
+  useLayoutEffect(() => {
+    if (from.upTo && from.id === id) revealNewLine(id);
+  }, [from, id]);
   const clear = useCallback(() => setFrom({ id, upTo: null }), [id]);
   const upTo = from.id === id ? from.upTo : null;
   const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (messages, replying) => void (shownNow.current = { shown: messages, replying }) }), [upTo]);

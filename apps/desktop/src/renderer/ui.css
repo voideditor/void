@@ -1349,11 +1349,20 @@
   color: var(--muted);
 }
 
-/* A chat's New line (newMark.ts), a .divider.middle: New centered, gray, a --leading-sm row. */
+/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines fading out to both edges. */
 .divider.new {
   height: var(--leading-sm);
+  color: var(--new);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
+}
+
+.divider.new::before {
+  background: linear-gradient(to right, transparent, var(--new));
+}
+
+.divider.new::after {
+  background: linear-gradient(to left, transparent, var(--new));
 }
 
 /* A number (or a word) after a tab's or a row's words. */

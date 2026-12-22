@@ -471,6 +471,11 @@ brings Send back. Resume takes an explicit click or keyboard activation. An empt
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for interrupted
 background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
+A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
+itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
+where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
+words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), nor one that was
+asking the user something. After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
 Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
 need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
 command, a page, a background agent it waited on, which stops too), whatever else it was doing let go. Each stays in the
@@ -2087,13 +2092,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
-  Update and the row shows the download status, then the version that's ready to install.
+  Update and the row shows the download status (“Downloading 0.2.53… 42%”; on a Mac then “Preparing 0.2.53…” while
+  it's unpacked and its signature checked), then the version that's ready to install. The sidebar's update button (a
+  round one over Settings) appears only once it's ready, so a click restarts at once.
   If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
-  Void checks for and downloads updates in the background at launch, when reopened, and hourly. If the launch
-  check or download fails, Void retries once after a minute. Choosing Update checks again. If that click downloads a newer version,
-  Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
-  download without waiting for the network. If sessions are running, Void asks before interrupting them to install
-  the update. Cancel is the default and leaves them running. Interrupt and Update saves progress before restarting.
+  Void checks for, downloads and (on a Mac) prepares updates in the background at launch, when reopened, and hourly. A check
+  GitHub doesn't answer within 30 seconds, or preparing that takes over 5 minutes, fails and is tried again later. If the launch
+  check or download fails, Void retries once after a minute. Choosing Update checks again. If a newer version shipped since,
+  Void downloads and prepares it first, the button's spinner on and its tooltip saying how far it's got, and checks once more
+  before handing it to the installer. A prepared update that a newer one replaces, or that's withdrawn, is taken back, so
+  it can't go in as Void quits. On a normal quit, Void installs a prepared update without waiting for the network. If sessions are running, Void asks before interrupting them to install
+  the update. Cancel is the default and leaves them running. Interrupt and Update saves their progress before restarting,
+  and they resume by themselves once Void has.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
   (Settings › Team, New team). The same limit applies to every plan. Joining by invitation uses no slot.

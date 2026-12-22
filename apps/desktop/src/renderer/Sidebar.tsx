@@ -15,7 +15,7 @@ import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
-import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, useAppUpdate } from "./queries";
+import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, updateStatus, useAppUpdate } from "./queries";
 import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { readSettings } from "./SettingsModal";
@@ -389,12 +389,15 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
 }
 
-/** A newer version, found: it's put in once it's downloaded. */
+/**
+ * A newer version, ready to put in at once: offered only once it's downloaded (and on a Mac prepared), so a click restarts
+ * straight away. One that shipped since is fetched first, its progress in the button's label.
+ */
 function UpdateButton() {
   const update = useAppUpdate();
   const [updating, setUpdating] = useState(false);
-  if (!update) return null;
-  const label = `Update to ${update.version}`;
+  if (!update || !(update.downloaded || updating)) return null;
+  const label = update.downloaded ? `Update to ${update.version}` : updateStatus(update);
   const install = () => {
     if (updating) return;
     setUpdating(true);

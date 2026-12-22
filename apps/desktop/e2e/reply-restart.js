@@ -1,4 +1,5 @@
-// Quit a hidden desktop during a reply, then open the same profile and continue from the partial reply.
+// Quit a hidden desktop during a reply, then open the same profile and continue from the partial reply: by itself after a
+// quit or an update (main/resumeAfterQuit.ts), with Resume after a crash.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { once } = require("node:events");
@@ -15,11 +16,13 @@ const partial = "I found a rounding error.";
 const latest = " It affects refunds.";
 const continuation = "The refund tests now pass.";
 const resumeButton = '.thread-composer .send[aria-label="Resume"]';
+const resumeWords = "Continue from where you stopped.";
 
-// Hold the stream open in the first process. Only the next process can finish the work.
+// Hold the stream open in the first process. Only the next process can finish the work. Given to a relaunch (folderless's
+// `setup`), it's there before the window is, and so before the chats the last quit cut off go on.
 function agent(app, hold) {
   return app.evaluateHandle(({ app, BrowserWindow }, { hold, partial, continuation }) => {
-    BrowserWindow.getAllWindows()[0].setSize(1040, 610);
+    BrowserWindow.getAllWindows()[0]?.setSize(1040, 610);
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
     const control = { prompts: [], started: Promise.withResolvers() };
     load("./cli-agents/codex").codex.run = async (_, turn) => {
@@ -34,6 +37,17 @@ function agent(app, hold) {
     };
     return control;
   }, { hold, partial, continuation });
+}
+
+// The chat as saved once its last reply's finished: the store writes a moment after the page hears it.
+async function finishedOnDisk(saved) {
+  const until = Date.now() + 10000;
+  while (Date.now() < until) {
+    const chat = saved();
+    if (chat.messages.at(-1)?.finished) return chat;
+    await delay(25);
+  }
+  assert.fail("The resumed reply never finished on disk");
 }
 
 async function waitForDraft(file) {
@@ -90,6 +104,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
     if (scenario === "an update") {
       const { options, closing } = await cancelUpdate(first.app);
       assert.deepEqual(options.buttons, ["Cancel", "Interrupt and Update"]);
+      assert.match(options.detail, /resume them after restarting/);
       assert.equal(closing, false);
       assert.ok(await first.page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), id));
     }
@@ -100,9 +115,32 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   }
   assert.deepEqual(first.errors, []);
 
-  const { app, page, errors } = await first.relaunch();
-  const next = await agent(app, false);
+  const { app, page, errors, prepared: next } = await first.relaunch((app) => agent(app, false));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1040, 610));
   const text = crash ? partial : partial + latest;
+  const log = page.locator(".messages:not([hidden])");
+  if (!crash) {
+    // Quit cleanly, it goes on by itself once the window's drawn, as Resume would have it: told to continue, its partial reply
+    // kept, its prompt not sent again.
+    const done = await finishedOnDisk(saved);
+    assert.deepEqual(done.messages.map((m) => [m.role, m.text]), [["user", question], ["assistant", text], ["user", resumeWords], ["assistant", continuation]]);
+    assert.equal(done.messages[1].id, replyId);
+    assert.ok(!done.messages[1].finished);
+    assert.equal(done.messages[2].app, true);
+    assert.equal(done.stopped, undefined);
+    assert.equal(fs.existsSync(draft), false);
+    assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false);
+    const prompts = await next.evaluate((c) => c.prompts);
+    assert.equal(prompts.length, 1);
+    assert.ok(prompts[0].includes(text));
+    await page.locator(".kanban .task-row").click();
+    await log.getByText(continuation, { exact: true }).waitFor();
+    assert.equal(await log.getByText("Interrupted", { exact: true }).count(), 0);
+    assert.equal(await page.locator(resumeButton).count(), 0);
+    assert.equal(await page.locator(".interrupted-icon").count(), 0);
+    assert.deepEqual(errors, []);
+    return;
+  }
   const recovered = saved();
   assert.equal(recovered.stopped?.by, "quit");
   assert.deepEqual(recovered.messages.map((m) => [m.role, m.text]), [["user", question], ["assistant", text]]);
@@ -114,7 +152,6 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   // The hover button has its own status icon. Only the interruption should show in the row itself.
   assert.equal(await row.locator(".task-state > :is(.activity-dot, .state-icon)").count(), 0);
   await row.click();
-  const log = page.locator(".messages:not([hidden])");
   const resume = page.locator(resumeButton);
   const marker = log.getByText("Interrupted", { exact: true });
   await log.getByText(text, { exact: true }).waitFor();
@@ -126,7 +163,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.equal(await resume.count(), 1);
   assert.deepEqual(await next.evaluate((c) => c.prompts), []);
   const prefix = shotPrefix();
-  if (prefix && scenario === "an update") for (const mode of ["light", "dark"]) {
+  if (prefix) for (const mode of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: mode });
     await app.evaluate(({ nativeTheme }, mode) => (nativeTheme.themeSource = mode), mode);
     await page.screenshot({ path: path.join(TMP, "shots", prefix + "-" + mode + ".png"), scale: "css" });
@@ -150,7 +187,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.deepEqual(errors, []);
 });
 
-test("resume a chat interrupted before its first words", async (t) => {
+for (const how of ["quit", "crash"]) test(`a chat interrupted before its first words goes on ${how === "quit" ? "by itself after a quit" : "with Resume after a crash"}`, async (t) => {
   const first = await folderless(t);
   const live = await agent(first.app, "silent");
   const input = first.page.locator(".new-chat textarea");
@@ -158,20 +195,27 @@ test("resume a chat interrupted before its first words", async (t) => {
   await first.page.locator('.new-chat button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");
   await live.evaluate((c) => c.started.promise);
-  await first.app.close();
-  const { app, page } = await first.relaunch();
-  const next = await agent(app, false);
-  await page.locator(".kanban .task-row").click();
-  const resume = page.locator(resumeButton);
-  await resume.waitFor();
+  if (how === "quit") await first.app.close();
+  else {
+    const child = first.app.process();
+    const exited = once(child, "exit");
+    child.kill("SIGKILL");
+    await exited;
+  }
+  const { page, prepared: next } = await first.relaunch((app) => agent(app, false));
   // Its info and its messages (read per chat: the state lists chats without them).
   const chat = () => page.evaluate(async () => {
     const [info] = (await window.api.getState()).threads;
     return { ...info, ...(await window.api.readChat(info.id)) };
   });
-  const before = await chat();
-  assert.deepEqual(before.messages.map((m) => m.role), ["user"]);
-  await resume.click();
+  const resume = page.locator(resumeButton);
+  if (how === "crash") {
+    await page.locator(".kanban .task-row").click();
+    await resume.waitFor();
+    const before = await chat();
+    assert.deepEqual(before.messages.map((m) => m.role), ["user"]);
+    await resume.click();
+  }
   await next.evaluate((c) => c.started.promise);
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   const after = await chat();

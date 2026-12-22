@@ -31,6 +31,7 @@ import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./pr
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
 import { stopRepliesOnQuit } from "./replies";
+import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
@@ -124,6 +125,11 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
+  const cutOff = await takeCutOff(store).catch((err: unknown) => {
+    console.error("Couldn't read the chats the last quit cut off:", err);
+    return new Set<string>();
+  });
   recurring.start(makeRecurring);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
@@ -133,7 +139,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   };
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
-  await afterRestart(store).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
+  await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
@@ -196,12 +202,13 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       settingsReady = ready;
       if (ready && pendingBilling) openBillingSettings();
     },
-    // The page has drawn what it first shows (main.tsx): the window shows.
+    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
+      void resumeCutOff(store);
     },
   };
 }
@@ -380,10 +387,13 @@ async function prepareQuit(): Promise<void> {
     quitting = false;
     return;
   }
+  // The chats this quit cuts off: they go on by themselves as the app next starts (resumeAfterQuit.ts).
+  const cutOff = replyingThreads();
   stopRepliesOnQuit();
   stopAllTasks();
   await Promise.allSettled([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()]);
   await flushReplies().catch((err: unknown) => console.error("Couldn’t save replies on quit:", err));
+  await rememberCutOff(store, cutOff).catch((err: unknown) => console.error("Couldn’t note the chats to resume:", err));
   quitNow = true;
   // On a later turn: within the quit being put off, quitting again would be undone with it.
   setImmediate(() => app.quit());

@@ -217,8 +217,12 @@ export interface Steer {
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
   version: string;
-  /** It's downloaded: it goes in as the app quits, or now, from Update. */
+  /** Ready: downloaded and, on a Mac, unpacked with its signature checked. It goes in as the app quits, or at once from Update. */
   downloaded: boolean;
+  /** Till then: how much of it has downloaded, 0–99. */
+  progress?: number;
+  /** Downloaded, being unpacked and checked (a Mac). */
+  preparing?: true;
 }
 
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */

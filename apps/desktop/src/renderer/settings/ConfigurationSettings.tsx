@@ -5,7 +5,7 @@ import type { SearchEngine, TeammateMessages, Theme } from "../../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../../shared/worktreeMode";
 import { api, platform } from "../api";
 import { Picker } from "../Picker";
-import { useAppUpdate, useDrawnWithChanges } from "../queries";
+import { updateStatus, useAppUpdate, useDrawnWithChanges } from "../queries";
 import { showError } from "../ui/ErrorPopups";
 import { Switch } from "../ui/Switch";
 import { Setting } from "./ProjectSettings";
@@ -184,9 +184,8 @@ export function UpdateSettings() {
     onError: (err) => showError("Couldn’t check for updates", err),
   });
   const install = useMutation({ mutationFn: () => api.installUpdate(), onError: (err) => showError("Couldn’t update", err) });
-  // Found: downloading, then ready; else being looked for, or none newer.
-  const found = update && (update.downloaded ? `${update.version} is ready` : `Downloading ${update.version}…`);
-  const status = found || (check.isPending && "Checking…") || (latest && "Up to date");
+  // Found: downloading (how much of it), prepared on a Mac, then ready; else being looked for, or none newer.
+  const status = (update && updateStatus(update)) || (check.isPending && "Checking…") || (latest && "Up to date");
   // Its row from the first frame, the version once it's read: nothing under it moves as it comes.
   return (
     <Setting label="Void version" value={<span role="status">{[version, status].filter(Boolean).join(" · ")}</span>}>

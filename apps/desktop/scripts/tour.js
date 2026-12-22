@@ -737,6 +737,12 @@ async function teamScreens() {
       await sleep(900);
       await shot(`running-filter-${name}`);
     }
+    // A review's page: ← Background › its bot's robot and name, words alone, not a link (the user's call, Dec 22).
+    await page.locator('.side-body .running-row[data-running^="run:"]').first().click();
+    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
+    await page.mouse.move(0, 0);
+    await shot("running-review");
+    await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
@@ -760,8 +766,9 @@ async function teamScreens() {
       await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".messages:not([hidden]) .messages-inner > .running").waitFor({ state: "detached", timeout: 10000 });
-    // All ended: Past, every kind together, the latest to end first.
+    // All ended: Past, every kind together, the latest to end first; the row come back to done flashing (Moved rows).
     await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="work:"]').nth(1).waitFor();
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement === "::before" && a.effect.target?.closest?.(".side-body")));
     await shot("running-past");
     await closeColumn();
   }

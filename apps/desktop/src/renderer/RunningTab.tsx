@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ChevronDown, Layers, Sparkles, Square, SquareTerminal } from "lucide-react";
+import { ArrowLeft, ChevronDown, Layers, Sparkles, Square, SquareTerminal } from "lucide-react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Popover, RadioGroup } from "radix-ui";
@@ -8,6 +8,7 @@ import { api } from "./api";
 import { reviewerIcon } from "./ChatTabs";
 import { Kept } from "./kept";
 import { CopyButton } from "./Markdown";
+import { revealRow } from "./moved";
 import { usePopupBounds } from "./popups";
 import { readRun, ReviewRunView } from "./ReviewRunView";
 import { useAppState } from "./queries";
@@ -49,9 +50,8 @@ interface Entry {
   /** Its kind's icon, named by its tooltip. */
   kind: ReactNode;
   kindName: string;
-  /** A review's bot's robot, before its name atop its page; and the bot, whose page its name there opens. */
+  /** A review's bot's robot, before its name atop its page. */
   bot?: ReactNode;
-  botId?: string;
   /** The group it's listed under where a list groups by its own (a bot's Runs: its task's). */
   group?: { id: string; label: string };
   /** What its review found, after its verdict's word (a bot's Runs: a fail's what it found), as any detail is. */
@@ -109,7 +109,6 @@ export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
     // Its robot's tooltip, "Bot" (the user's call, Dec 17: "it should say Bot not Reviewer").
     kindName: "Bot",
     bot: <BotIcon color={botColor(run.reviewerId, bots)} />,
-    botId: run.reviewerId,
     read: () => readRun(run),
   };
 }
@@ -300,27 +299,18 @@ function CommandCrumb({ title, command }: { title: string; command: string }) {
 }
 
 /**
- * One's page, as a task's is from its board: Background (its tab's icon, `Layers`, and its name: one button, which goes back
- * to the list) › what it is, then what it did (A run). A review's, its bot's robot and name a crumb too: clicked, the bot's page
- * (`onOpenBot`; the user's call, Dec 18: "you should also be able to click on the bot ... bring you to the bot page").
+ * One's page, as a task's is from its board: ← Background (Back's arrow and its name: one button, which goes back to the
+ * list, as a page's title bar has its first crumb; the user's call, Dec 22: "remoev the background icon ... and replace it
+ * with a back button") › what it is, then what it did (A run). A review's, its bot's robot and name, words alone, not a link
+ * to the bot's page (the user's call, Dec 22: "too confusing").
  */
-function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenBot?: ((botId: string) => void) | undefined; onOpenFile: OpenFile }) {
-  const botId = entry?.botId;
-  let title: ReactNode;
-  if (botId && onOpenBot) {
-    title = (
-      <button type="button" className="crumb bot-crumb" onClick={() => onOpenBot(botId)}>
-        {entry.bot}
-        <span className="bar-title">{entry.title}</span>
-      </button>
-    );
-  } else if (entry?.command !== undefined) title = <CommandCrumb title={entry.title} command={entry.command} />;
-  else title = <>{entry?.bot}<span className="bar-title">{entry?.title}</span></>;
+function RunningItem({ pick, entry, cwd, onBack, onOpenFile }: { pick: Pick; entry: Entry | undefined; cwd: string | null; onBack: () => void; onOpenFile: OpenFile }) {
+  const title = entry?.command !== undefined ? <CommandCrumb title={entry.title} command={entry.command} /> : <>{entry?.bot}<span className="bar-title">{entry?.title}</span></>;
   return (
     <div className="running-item">
       <div className="bar sub-bar">
         <button type="button" className="crumb" onClick={onBack}>
-          <Layers size={14} className="crumb-icon" aria-hidden />
+          <ArrowLeft size={16} className="crumb-arrow" aria-hidden />
           Background
         </button>
         <CrumbSeparator />
@@ -334,9 +324,10 @@ function RunningItem({ pick, entry, cwd, onBack, onOpenBot, onOpenFile }: { pick
 /**
  * The column's Background tab (docs/design.md, Running): its chat's background agents and commands and its task's reviews,
  * together, what goes (Running, with Stop), then what's ended (Past), a row each; one clicked (`pick`), its page in the
- * tab's place, Background to the list as it was left (Kept: folded, scrolled).
+ * tab's place, Background to the list as it was left (Kept: folded, scrolled), the row come back from flashing there as a
+ * moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang").
  */
-export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenBot, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenBot: (botId: string) => void; onOpenFile: OpenFile }) {
+export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenFile }: { owner: string | null; runs: readonly ReviewRun[] | null; pick: RunningPick; cwd: string | null; onPick: (pick: RunningPick) => void; onOpenFile: OpenFile }) {
   const state = useAppState();
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ past: false });
@@ -354,12 +345,16 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenBo
   }
   const pick = requested?.kind === "reveal" ? null : requested;
   const page = pick && `${pick.kind}:${pick.id}`;
+  const back = (key: string) => {
+    onPick(null);
+    revealRow(`[data-pane="side"] .running-row[data-running="${CSS.escape(key)}"]`);
+  };
   return (
     <Kept
       ids={page ? ["list", page] : ["list"]}
       shown={page ?? "list"}
       view={(id) =>
-        id === "list" ? <RunningList by="time" filter={{ type, onType: setType }} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => onPick(null)} onOpenBot={onOpenBot} onOpenFile={onOpenFile} />
+        id === "list" ? <RunningList by="time" filter={{ type, onType: setType }} entries={entries} folds={folds} onFold={setFolds} onPick={onPick} /> : pick && <RunningItem pick={pick} entry={entries.find((e) => e.key === id)} cwd={cwd} onBack={() => back(id)} onOpenFile={onOpenFile} />
       }
     />
   );

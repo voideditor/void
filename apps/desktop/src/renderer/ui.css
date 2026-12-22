@@ -89,7 +89,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -597,16 +597,12 @@
   padding: 1px 6px 0;
 }
 
-/* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
-.bar-back {
-  margin-left: -6px;
-}
-
 /*
  * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
  * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
  * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
- * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
+ * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are. A
+ * run's page in the Background tab has it too, in its bar's Background crumb (RunningTab).
  */
 .bar.page-title > .title-mark {
   position: relative;
@@ -618,8 +614,7 @@
   visibility: hidden;
 }
 
-.crumb-arrow,
-.crumb-icon {
+.crumb-arrow {
   flex: none;
   margin-right: 6px;
   color: var(--muted);
@@ -739,26 +734,10 @@
 }
 
 /*
- * A review's bot atop its page in a task's Background tab: its robot and name one crumb (clicked, its page), the robot
- * where it was (not a pixel up: its words are) and 6 before its name, as Bot icon has it; the name cut short, the body's.
+ * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot
+ * icon): a review's atop its page in a task's Background tab, words alone, not a link to the bot's page (the user's call, Dec
+ * 22: "too confusing").
  */
-.bar.sub-bar > .crumb.bot-crumb {
-  top: 0;
-  gap: 6px;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-
-.crumb.bot-crumb > .bar-title {
-  min-width: 0;
-  overflow: hidden;
-  padding-left: 0;
-  font-weight: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */
 .bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
   min-width: 0;
   flex: 0 1 auto;

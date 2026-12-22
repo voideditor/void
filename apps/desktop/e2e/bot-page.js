@@ -620,21 +620,14 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     said: document.querySelector('[data-pane="side"] .running-item .run-view .void-message .void-message-ask')?.textContent === "Review Commit: f0e1d2c, “Round totals to cents”, against your instructions." && document.querySelector('[data-pane="side"] .running-item .run-view .void-message-from')?.textContent === "Sent by Void",
   }));
   check(same(runOpened, { run: "Bot: Tests", said: true }), "the review's row there clicked: its run's page, its review chat (Bot: its bot), its first message Void's, as on the bot's page", runOpened);
-  // There, its bot (its robot and name) a crumb too (the user's call, Dec 18): clicked, the bot's page on its Runs (the user's
-  // call, Dec 18: "it should link u to Runs not instructions tab"); ⌘←, the task's page again.
-  const botCrumb = page.locator('[data-pane="side"] .running-item .sub-bar > button.crumb.bot-crumb');
+  // There, its bot's robot and name, words alone: not a link to the bot's page (the user's call, Dec 22: "too confusing"); the
+  // bar's one button ← Background.
   await checkCrumbSpacing(page.locator('[data-pane="side"] .running-item .sub-bar > .crumb-sep'), "The background task", check);
-  const botCrumbLook = await botCrumb.evaluate((b) => ({ words: b.textContent, robot: !!b.querySelector(".bot-icon") })).catch(() => null);
-  await botCrumb.click();
-  const atBot = await until(() => page.evaluate(() => (document.querySelector(".bot-page:not([hidden]) .page-title .bar-title")?.checkVisibility() ? document.querySelector(".bot-page .page-title .bar-title").textContent : null)), 5000);
-  const botTab = await page.locator(".bot-page .main-header .main-tab-item.selected .label").textContent().catch(() => null);
-  await goBack();
-  const backAtTask = await until(() => page.evaluate(() => (document.querySelector('[data-pane="side"] .running-item .run-view .message') ? document.querySelector(".page-title .bar-title")?.textContent ?? null : null)), 5000);
-  check(
-    same(botCrumbLook, { words: "Bot: Tests", robot: true }) && atBot === "Bot: Tests" && botTab === "Runs" && backAtTask === "Fix the totals",
-    "on the run's page there, its bot (its robot and name) a crumb: clicked, the bot's page on its Runs; ⌘←, the task's page again, the run open",
-    { botCrumbLook, atBot, botTab, backAtTask },
-  );
+  const runBar = await page.evaluate(() => {
+    const bar = document.querySelector('[data-pane="side"] .running-item .sub-bar');
+    return { words: bar?.querySelector(":scope > .crumb-sep + .bot-icon + .bar-title")?.textContent ?? null, buttons: [...(bar?.querySelectorAll("button, a") ?? [])].map((b) => b.textContent) };
+  });
+  check(same(runBar, { words: "Bot: Tests", buttons: ["Background"] }), "on the run's page there, its bot's robot and name, words alone: no link to the bot's page", runBar);
   // No Back button (the crumbs and ⌘←): ⌘← with nothing focused goes back.
   await goBack();
   await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor({ timeout: 5000 });

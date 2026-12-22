@@ -298,10 +298,10 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
 }
 
 /**
- * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
+ * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
+ * or the box, its own menu (BoardMenu). Its ⋯ at its title bar's right; its filter under the bar, over its tasks.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
 export function Kanban({ state, scope, justMeFor, suggestions, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; suggestions: ReactNode; composer: ReactNode; actions: BoardActions }) {
@@ -410,17 +410,21 @@ function useRevealed(creators: SessionGroup[], board: { folded: ReadonlySet<Grou
   }
 }
 
-type ToolsProps = { project: Project | null; menu: MenuEntry[]; person: Person | null; people: Person[]; onFilter: (person: Person | null) => void };
+type BoardHeadProps = { project: Project | null; menu: MenuEntry[]; person: Person | null; people: Person[]; onFilter: (person: Person | null) => void };
 
-/**
- * Over its tasks: its page's title bar, its filter and ⋯ at its right (BoardTools). No bar under it, no line: its tasks
- * right under.
- */
-function BoardHead(tools: ToolsProps) {
+/** The project actions stay in the title bar. The creator filter sits just below, above the scrolling tasks. */
+function BoardHead({ project, menu, person, people, onFilter }: BoardHeadProps) {
   return (
-    <BoardTitle project={tools.project}>
-      <BoardTools {...tools} />
-    </BoardTitle>
+    <>
+      <BoardTitle project={project}>
+        <div className="board-tools">
+          <MoreMenu className="icon-button board-more" entries={menu} />
+        </div>
+      </BoardTitle>
+      <div className="board-filter-bar">
+        <Filters person={person} people={people} onChange={onFilter} />
+      </div>
+    </>
   );
 }
 
@@ -451,16 +455,6 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
       )}
       {children}
     </header>
-  );
-}
-
-/** The board's creator filter and the same project actions as its context menu. */
-function BoardTools({ menu, person, people, onFilter }: ToolsProps) {
-  return (
-    <div className="board-tools">
-      <Filters person={person} people={people} onChange={onFilter} />
-      <MoreMenu className="icon-button board-more" entries={menu} />
-    </div>
   );
 }
 

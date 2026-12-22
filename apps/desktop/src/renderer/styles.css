@@ -790,6 +790,7 @@ svg {
 .kanban {
   --kanban-width: var(--bar-width);
   --kanban-inset: 32px;
+  --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
 }
 
 .kanban-scroll {
@@ -799,8 +800,7 @@ svg {
   min-height: 0;
   overflow-y: auto;
   /* Count the gutter as part of the inset so the rows line up with the task box. */
-  --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
-  padding: 12px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
+  padding: 4px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
 }
 
 .kanban-scroll > * {
@@ -808,11 +808,14 @@ svg {
 }
 
 /*
- * Its title bar, a task's (.page-title): its name where a task's has its project's, as big; double-clicked (so it doesn't
- * move the window), typed in place. Where nothing else is, it moves the window.
+ * Under a board's title bar (its line under it, as every page's), over its tasks: its filter, at the column's right, where
+ * its rows end; it stays as they scroll under it.
  */
-.bar.board-bar {
-  border-bottom-color: transparent;
+.board-filter-bar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  padding: 8px var(--kanban-edge) 0;
 }
 
 /* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */
@@ -852,7 +855,7 @@ svg {
   user-select: text;
 }
 
-/* Every board's filters, then its ⋯, at its title bar's right (which moves the window: not they). */
+/* Every board's ⋯, at its title bar's right (which moves the window: not it). */
 .board-tools {
   display: flex;
   flex: none;

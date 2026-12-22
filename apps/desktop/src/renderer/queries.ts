@@ -276,6 +276,13 @@ export function useAppUpdate(): AppUpdate | null {
   return useQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() }).data ?? null;
 }
 
+/** Where a newer version is, in words: downloading (how much of it), being prepared (a Mac), or ready. */
+export function updateStatus({ version, downloaded, progress, preparing }: AppUpdate): string {
+  if (downloaded) return `${version} is ready`;
+  if (preparing) return `Preparing ${version}…`;
+  return `Downloading ${version}…${progress === undefined ? "" : ` ${progress}%`}`;
+}
+
 const none: never[] = [];
 
 export const agentThreadsQuery = (projectId: string) => queryOptions({ queryKey: ["agent-threads", projectId], queryFn: () => api.getAgentThreads(projectId) });

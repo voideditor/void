@@ -3,6 +3,7 @@ import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
+import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
@@ -314,6 +315,10 @@ export interface Api {
   pickAttachments: (kind?: "file" | "folder") => Promise<PickedAttachment[]>;
   /** Save the image in a chat's data URL to a location chosen in the system dialog. */
   saveImage: (filename: string, url: string) => Promise<void>;
+  /** What's in each input box and not sent, by its box (renderer/composerDrafts.ts): as it was left, a restart before too. */
+  composerDrafts: () => Promise<Record<string, ComposerDraft>>;
+  /** A box's draft changed: what's given of it (the rest as it was); emptied, it's gone. Written soon after, and as the app quits. */
+  saveComposerDraft: (key: string, change: Partial<ComposerDraft>) => Promise<void>;
   /** A part of the screen picked as the Mac's screenshot picks it, as a PNG to attach (main/screenshot.ts); null if called off. */
   takeScreenshot: () => Promise<{ filename: string; mediaType: string; url: string } | null>;
   /** Opens a web page in the system's browser. */

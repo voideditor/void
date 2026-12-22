@@ -5,13 +5,13 @@ import { listed } from "../shared/threadInfo";
 import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
+import { draftKey, draftOf, isBlank, setDraft } from "./composerDrafts";
 import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
-import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
-import { botPage, boxAt, boxOf, taskRootOf, type Box, type Shell } from "./shell";
+import { botPage, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -21,18 +21,6 @@ function some<K extends string, V>(key: K, value: V | null | undefined): Partial
   const prop: Partial<Record<K, V>> = {};
   if (value !== null && value !== undefined) prop[key] = value;
   return prop;
-}
-
-/** The box's files changed (the box shown as it is). */
-export function changeFiles(s: Shell, change: (files: FileUIPart[], box: Box) => FileUIPart[]) {
-  s.setView((current) => {
-    const shown = current ?? s.view;
-    const box = boxOf(s.state, shown);
-    if (!box) return shown;
-    const files = change(box.files, box);
-    if (files === box.files) return shown;
-    return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, files);
-  });
 }
 
 /**
@@ -48,8 +36,8 @@ function newTask(s: Shell, input: CreateThreadInput) {
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
  * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
  * its column stays the board's. If it can't be made, back to its board as the app has it then, what was sent back in its
- * box, if nothing's been put there since: what was typed, after ⌘↩ the files sent, and Just me if it was sent with it (a
- * project whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
+ * box's draft, if nothing's been put there since: what was typed and attached, and Just me if it was sent with it (a project
+ * whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
  */
 function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
   const from = s.view;
@@ -82,15 +70,12 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
     },
     (err: unknown) => {
-      // What was sent back in its box, shown as the chat goes, only while it's as sending left it (nothing typed there since,
-      // nor attached): what was typed; after ⌘↩, its board kept, the files sent too; and Just me, if it went private. Never
-      // into a new draft: the next one sent (shared, Just me off once this one went) would take this one's files with it.
+      // What was typed and attached back in its box, and Just me if it went private, shown as the chat goes: only while it's
+      // as sending left it (nothing typed or attached there since). Never into a new draft: the next one sent (shared, Just me
+      // off once this one went) would take this one's words and files with it.
       const key = draftKey(target);
-      const boxNow = boxOf(s.state, s.viewNow.current);
-      if (!draftOf(key) && !(boxNow && draftKey(boxNow.target) === key && boxNow.files.length > 0)) {
-        setDraft(key, input.text);
-        const sent = input.files ?? [];
-        if (stay && sent.length) changeFiles(s, (now, box) => (now.length === 0 && draftKey(box.target) === key ? sent : now));
+      if (isBlank(draftOf(key))) {
+        setDraft(key, { text: input.text, files: input.files ?? [] });
         if (privateTo) setIncognito(privateTo, true);
       }
       // The state read again first, and set with the board in one frame (its page reads it as it's drawn: useDrawnWithChanges),
@@ -111,9 +96,9 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   );
 }
 
-/** What a box makes: on every project's board, in the project picked in it (or none). */
-export async function makeTask(s: Shell, { target, files }: Box, sent: { text: string; task: NewTask; stay?: boolean }): Promise<void> {
-  const { text, task, stay = false } = sent;
+/** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
+export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
+  const { text, files, task, stay = false } = sent;
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };

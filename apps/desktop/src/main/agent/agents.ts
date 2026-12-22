@@ -362,18 +362,34 @@ export async function cutOff(chat: ThreadHead, how: "archived" | "deleted"): Pro
   await sendBatch(data.store, chat.parentId);
 }
 
-/** The app started (main.ts): its background agents' chats known; a turn a parent began that a quit cut off, stopped so, and a line for its parent. */
-export async function afterRestart(store: Store): Promise<void> {
+/**
+ * The app started (main.ts): its background agents' chats known; a turn a parent began that a quit cut off, stopped so, and
+ * a line for its parent. One that goes on by itself (`resuming`, resumeAfterQuit.ts) still owes its parent its turn's report.
+ */
+export async function afterRestart(store: Store, resuming: ReadonlySet<string> = new Set()): Promise<void> {
   const threads = await store.threads();
   knowBackgroundChats(threads);
   const at = Date.now();
   for (const chat of threads.filter((t) => t.owed && !t.archivedAt)) {
-    await store.update(chat.id, (t) => {
-      delete t.owed;
-      t.stopped = { at, by: "quit" };
-    });
-    if (chat.parentId) await line(chat.parentId, chat.id, at, lineOf(chat, CUT.quit));
+    if (!resuming.has(chat.id)) await cutOffByQuit(store, chat, at);
+    else await store.update(chat.id, (t) => void (t.stopped = { at, by: "quit" }));
   }
+}
+
+async function cutOffByQuit(store: Store, chat: ThreadHead, at: number): Promise<void> {
+  await store.update(chat.id, (t) => {
+    delete t.owed;
+    t.stopped = { at, by: "quit" };
+  });
+  if (chat.parentId) await line(chat.parentId, chat.id, at, lineOf(chat, CUT.quit));
+}
+
+/** One that was to go on by itself and doesn't (resumeAfterQuit.ts): cut off after all, its parent's other reports sent. */
+export async function notResumed(store: Store, id: string): Promise<void> {
+  const chat = await store.info(id);
+  if (!chat?.owed || chat.archivedAt) return;
+  await cutOffByQuit(store, chat, Date.now());
+  if (chat.parentId) await sendBatch(store, chat.parentId);
 }
 
 /** A background agent's card in its parent's Background tab: at work while it's busy; then done, stopped or failed. */

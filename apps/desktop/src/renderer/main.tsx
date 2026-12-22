@@ -11,6 +11,7 @@ import type { SetupState } from "../shared/types";
 import { api, on, platform } from "./api";
 import { App } from "./App";
 import { AppBoundary } from "./AppBoundary";
+import { readDrafts } from "./composerDrafts";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
@@ -58,9 +59,11 @@ const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (aw
 /**
  * What the window first shows, read before it's drawn: on the first run, the Welcome screen; the GitHub account, the app's
  * state, its projects' git status and other agents' chats, and the models (the task box's pickers), each until it's read or
- * fails, for 4s at most. So the window shows with them, nothing popping in after.
+ * fails, for 4s at most; and what's in the input boxes, not sent (composerDrafts.ts), till it's read, never left out. So the
+ * window shows with them, nothing popping in after.
  */
 async function readFirst(): Promise<Welcome | null> {
+  const drafts = readDrafts().catch((err: unknown) => console.error("Couldn't read the drafts:", err));
   const setup = await api.setup();
   // Kept for Settings › Account, whose email and Sign out show with it from its first frame.
   queryClient.setQueryData(["setup"], setup);
@@ -92,6 +95,7 @@ async function readFirst(): Promise<Welcome | null> {
   void queryClient.prefetchQuery({ queryKey: ["own-system-prompt", state?.cloud.currentTeam ?? null], queryFn: api.ownSystemPrompt });
   const projects = (state?.projects ?? []).flatMap((project) => [queryClient.prefetchQuery(statusQuery(project.id)), queryClient.prefetchQuery(agentThreadsQuery(project.id))]);
   await Promise.race([Promise.all([...projects, account, update, queryClient.prefetchQuery(aiSettingsQuery)]), new Promise((wait) => setTimeout(wait, 4000))]);
+  await drafts;
   return welcome;
 }
 // Bring rejected startup reads into render so the same boundary handles them.

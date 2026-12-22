@@ -25,7 +25,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askPage, asking, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -325,14 +325,14 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
   return { ...ctx.requestTarget, id: ctx.requestTarget.reviewer ? `${ctx.threadId}:${toolCallId}` : toolCallId };
 }
 
-/** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
+/** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
 const approval =
-  (ctx: ToolContext, always: boolean) =>
+  (ctx: ToolContext, entry: Going, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string }): Promise<boolean | "always"> => {
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange);
+    return asking(entry, requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -351,10 +351,10 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    approve: async (toolCallId, tool, summary) => (await approval(ctx, false)(toolCallId, tool, summary)) !== false,
+    approve: async (toolCallId, tool, summary) => (await approval(ctx, entry, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
-      return ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange);
+      return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange));
     },
     native: via ? NO_NATIVE : await nativeTools(option, mockAi),
     plugins: {},
@@ -444,7 +444,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
   try {
     checkPrompt(entry);
     // One slow to connect is left out of this reply.
-    plugins = await pluginTools(approval(ctx, true), ctx.signal);
+    plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
     ctx.plugins = plugins.tools;
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();

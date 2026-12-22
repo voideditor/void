@@ -7,7 +7,8 @@ import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
-import { changeFiles as changeBoxFiles, makeTask } from "./boxTasks";
+import { makeTask } from "./boxTasks";
+import { draftKey, draftOf, setDraft } from "./composerDrafts";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
@@ -18,7 +19,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
@@ -45,23 +46,35 @@ async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
   return chatFile(agentThread, messages);
 }
 
+/** A file attached to a box's draft (composerDrafts.ts), unless one of its name is already. */
+const withFile = (file: FileUIPart) => (files: FileUIPart[]) => (files.some((f) => f.filename === file.filename) ? files : [...files, file]);
+
 function boxActions(s: Shell) {
-  /** The box's files changed (the box shown as it is). */
-  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) => changeBoxFiles(s, change);
+  /**
+   * The files of the box shown (as it is by then) changed, in its draft. On All projects, that fixes its project: it's the
+   * one they're for, whatever's written to next.
+   */
+  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) => {
+    const shown = s.viewNow.current;
+    const box = boxOf(s.state, shown);
+    if (!box) return;
+    const key = draftKey(box.target);
+    setDraft(key, { files: change(draftOf(key).files) });
+    if (shown.kind === "all" && !shown.pick) s.setView({ ...shown, pick: box.target });
+  };
   return {
     changeFiles,
-    attachAgentChat: (agentThread: AgentThread) =>
-      void agentChatFile(agentThread).then((file) => changeFiles((files) => (files.some((f) => f.filename === file.filename) ? files : [...files, file])), report),
+    attachAgentChat: (agentThread: AgentThread) => void agentChatFile(agentThread).then((file) => changeFiles(withFile(file)), report),
     /** Only a worktree choice leaves All projects open, even if the selected project was already the default. */
     moveBox: (target: Target, via: "project" | "worktree") => {
       const { view, box } = s;
       if (!box) return;
-      if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target, files: box.files });
+      if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target });
       if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      s.setView(boxAt(target, box.files));
+      s.setView(boxAt(target));
     },
-    makeTask: (box: Box, sent: { text: string; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
+    makeTask: (box: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
   };
 }
 
@@ -298,7 +311,13 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
     /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
     openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
-    continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, [file]),
+    /** Another agent's chat, continued: its board's box shown, the chat attached to its draft. */
+    continueChat: (file: FileUIPart) => {
+      if (s.view.kind !== "agent" || !s.at) return;
+      const key = draftKey(s.at);
+      setDraft(key, { files: withFile(file)(draftOf(key).files) });
+      s.startNew(s.at);
+    },
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
 }

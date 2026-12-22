@@ -386,11 +386,14 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
 }
 
-/** A newer version, found: it's put in once it's downloaded. */
+/**
+ * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
+ * straight away, never waiting on a download (the user's call, Dec 22).
+ */
 function UpdateButton() {
   const update = useAppUpdate();
   const [updating, setUpdating] = useState(false);
-  if (!update) return null;
+  if (!update?.downloaded) return null;
   const label = `Update to ${update.version}`;
   const install = () => {
     if (updating) return;

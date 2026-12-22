@@ -1,7 +1,8 @@
 // A task's background agent cut off partway through its reply as the app quits goes on by itself once the app has started
 // again (main/resumeAfterQuit.ts): told to continue, the app's words, its report then reaching its parent as ever, with no
 // line saying it was cut off (agent/agents.ts afterRestart). Killed instead, nothing goes on by itself: its parent gets that
-// line, and the agent's left Interrupted, for Resume. Through the mock model (--mock-ai), in the built app, hidden.
+// line, and the agent's left Interrupted, for Resume. A chat waiting on the user's approval as Void quits is theirs to allow,
+// not kept to go on by itself. Through the mock model (--mock-ai), in the built app, hidden.
 // Usage: node e2e/resume-agents.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -34,13 +35,13 @@ async function until(fn, what, timeout = 30000) {
   }
 }
 
-/** A scratch repository as the demo project, commands run without asking, and a stand-in for GitHub's CLI. */
-function scratch(name) {
+/** A scratch repository as the demo project, commands run without asking (unless `asks`), and a stand-in for GitHub's CLI. */
+function scratch(name, asks = false) {
   const work = path.join(WORK, name);
   const dirs = { data: path.join(work, "data"), home: path.join(work, "home"), bin: path.join(work, "bin"), repo: path.join(work, "demo") };
   fs.rmSync(work, { recursive: true, force: true });
   for (const dir of [path.join(dirs.data, "threads"), dirs.repo, dirs.bin, dirs.home]) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dirs.data, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
+  fs.writeFileSync(path.join(dirs.data, "chat-settings.json"), JSON.stringify({ autoApprove: !asks }));
   fs.writeFileSync(path.join(dirs.bin, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
   const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
   fs.writeFileSync(path.join(dirs.repo, "README.md"), "# Demo\n");
@@ -110,9 +111,27 @@ async function scenario(how) {
   await app.close();
 }
 
+/** A chat whose command waits on the user's approval as Void quits: theirs to allow, so nothing's kept for going on by itself. */
+async function waitingOnApproval() {
+  const dirs = scratch("approval", true);
+  const errors = [];
+  const { app, page } = await launch(dirs, errors);
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
+  await page.locator(".kanban .new-chat").waitFor();
+  await page.fill(".composer textarea", `/tool bash ${JSON.stringify({ command: "echo approved" })}`);
+  await page.press(".composer textarea", "Enter");
+  const state = () => page.evaluate(() => window.api.getState());
+  await until(async () => (await state()).requests.some((r) => r.kind === "approval"), "the command waiting on the user's approval");
+  check((await state()).replying.length === 1, "approval: its reply waits on the user");
+  await app.close();
+  check(!fs.existsSync(path.join(dirs.data, "resume-after-quit.json")), "approval: quit as it waits, it isn't kept to go on by itself");
+  check(errors.length === 0, "approval: no errors in the page", errors);
+}
+
 (async () => {
   await scenario("quit");
   await scenario("crash");
+  await waitingOnApproval();
   console.log(failures ? `\n${failures} failed` : "\nall passed");
   process.exitCode = failures ? 1 : 0;
 })().catch((err) => {

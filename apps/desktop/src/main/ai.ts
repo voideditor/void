@@ -325,14 +325,14 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
   return { ...ctx.requestTarget, id: ctx.requestTarget.reviewer ? `${ctx.threadId}:${toolCallId}` : toolCallId };
 }
 
-/** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off. */
+/** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
 const approval =
-  (ctx: ToolContext, always: boolean) =>
+  (ctx: ToolContext, entry: Going, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string }): Promise<boolean | "always"> => {
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
-    return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange);
+    return asking(entry, requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...plugin, ...(always && { always }) }, ctx.signal, app().onChange));
   };
 
 /** A reply being made: its chat as it began, its model, its tools' context, how it's going, and what makes its chunks. */
@@ -351,7 +351,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    approve: async (toolCallId, tool, summary) => (await asking(entry, approval(ctx, false)(toolCallId, tool, summary))) !== false,
+    approve: async (toolCallId, tool, summary) => (await approval(ctx, entry, false)(toolCallId, tool, summary)) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange));
@@ -444,7 +444,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
   try {
     checkPrompt(entry);
     // One slow to connect is left out of this reply.
-    plugins = await pluginTools(approval(ctx, true), ctx.signal);
+    plugins = await pluginTools(approval(ctx, entry, true), ctx.signal);
     checkPrompt(entry);
     ctx.plugins = plugins.tools;
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();

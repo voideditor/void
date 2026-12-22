@@ -1,6 +1,7 @@
 import { app, autoUpdater as nativeUpdater, dialog } from "electron";
 import type { AppUpdater, ProgressInfo } from "electron-updater";
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { AppUpdate } from "../shared/types";
 import { exec, ExecError } from "./children";
@@ -68,27 +69,40 @@ export interface Installer {
   armed: () => Promise<boolean>;
   /** Taken away: nothing goes in. */
   remove: () => Promise<void>;
+  /** The same, at once, as the app goes (will-quit): nothing's waited on then. */
+  removeNow: () => void;
 }
+
+/** launchctl's exit for a job it doesn't have: nothing to take away. */
+const NO_SUCH_JOB = 3;
 
 /**
  * Squirrel's installer, ShipIt: a launchd job (`<bundle id>.ShipIt`) Squirrel sets going once it has prepared an update, which
  * waits for the app to quit and then puts the update in. With the job gone, nothing goes in.
  */
 function shipIt(): Installer {
-  let label: Promise<string> | undefined;
+  let label: string | undefined;
   // The app's Info.plist, beside the folder its executable is in (Contents/MacOS).
-  const labelOf = () => (label ??= readFile(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8").then((plist) => {
+  const labelOf = () => {
+    if (label) return label;
+    const plist = readFileSync(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8");
     const id = /<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1];
     if (!id) throw new Error("The app's Info.plist has no bundle identifier.");
-    return `${id}.ShipIt`;
-  }));
-  const launchctl = async (command: string) => exec("/bin/launchctl", [command, await labelOf()]);
+    return (label = `${id}.ShipIt`);
+  };
+  const launchctl = async (command: string) => exec("/bin/launchctl", [command, labelOf()]);
   return {
     armed: () => launchctl("list").then(() => true, () => false),
-    // Exit 3: no such job, nothing to take away.
     remove: () => launchctl("remove").then(() => {}, (err: unknown) => {
-      if (!(err instanceof ExecError && err.code === 3)) throw err;
+      if (!(err instanceof ExecError && err.code === NO_SUCH_JOB)) throw err;
     }),
+    removeNow: () => {
+      try {
+        execFileSync("/bin/launchctl", ["remove", labelOf()], { timeout: 2000, stdio: "ignore" });
+      } catch (err) {
+        if (!(err instanceof Error && "status" in err && err.status === NO_SUCH_JOB)) console.error("Couldn’t take back an update that’s no longer wanted:", err);
+      }
+    },
   };
 }
 
@@ -272,6 +286,57 @@ export class AppUpdates {
     return this.removing !== null || (this.prepared !== null && this.prepared !== this.wanted);
   }
 
+  /** A preparation given up on (too slow) whose release isn't wanted any more: Squirrel's late answer could still arm its installer. */
+  private lateUnwanted(): boolean {
+    return this.staging !== null && this.staging !== this.wanted && !this.preparing;
+  }
+
+  /** Till Squirrel answers what it's preparing, however late; `ms` at most. */
+  private squirrelAnswered(native: Electron.AutoUpdater, ms: number): Promise<void> {
+    return new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        native.removeListener("update-downloaded", done);
+        native.removeListener("update-not-available", done);
+        native.removeListener("error", done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      native.once("update-downloaded", done);
+      native.once("update-not-available", done);
+      native.once("error", done);
+    });
+  }
+
+  /**
+   * As a quit's confirmed, before its replies stop: nothing that mustn't go in is left with Squirrel's installer. A preparation
+   * given up on whose release went is waited for (its answer could arm the installer), then what's unwanted taken back, again if
+   * that fails. Still there, the user's told and the quit's called off (false): another tries again, nothing stopped meanwhile.
+   */
+  async disarm(): Promise<boolean> {
+    if (!this.native || this.quitting) return true;
+    if (this.lateUnwanted()) await this.squirrelAnswered(this.native, QUIT_PREPARE_LIMIT);
+    if (!this.unwanted()) return true;
+    try {
+      await this.takeBack().catch(() => this.takeBack());
+      return true;
+    } catch (err) {
+      console.error("Couldn’t take back an update that’s no longer wanted:", err);
+      await this.actions.ask({
+        type: "error",
+        message: "Void couldn’t cancel an update that was withdrawn",
+        detail: "Quitting now could install it. Try quitting again in a moment.",
+        buttons: ["OK"],
+      }).catch(() => 0);
+      return false;
+    }
+  }
+
+  /** As the app goes (will-quit): one prepared, or being prepared, that mustn't go in, taken back at once. */
+  disarmNow(): void {
+    if (this.native && (this.unwanted() || this.lateUnwanted())) this.actions.installer.removeNow();
+  }
+
   check(): Promise<AppUpdate | null> {
     if (this.installing || this.prompt || this.quitting) return Promise.resolve(this.found);
     this.checking ??= this.refresh().then(() => this.found).finally(() => { this.checking = null; });
@@ -381,6 +446,7 @@ export class AppUpdates {
 }
 
 export const confirmUpdateOnQuit = () => updates?.confirmUpdate() ?? Promise.resolve(true);
+export const disarmUpdatesOnQuit = () => updates?.disarm() ?? Promise.resolve(true);
 export const updateReady = () => updates?.found?.downloaded === true;
 export const prepareUpdateOnQuit = () => updates?.onQuit();
 
@@ -390,4 +456,6 @@ export async function keepUpdated(): Promise<void> {
   const { autoUpdater } = (await import("electron-updater")).default;
   updates = new AppUpdates(autoUpdater, process.platform === "darwin" ? nativeUpdater : null, (update) => emit("update:changed", update));
   updates.start(app);
+  // The last moment before the app goes: Squirrel could still have armed one that mustn't go in.
+  app.on("will-quit", () => updates?.disarmNow());
 }

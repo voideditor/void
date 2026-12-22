@@ -52,7 +52,7 @@ import { editHandlers } from "./edits";
 import { turnEditHandlers } from "./turnEdits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
-import { confirmUpdateOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -386,7 +386,8 @@ void app.whenReady().then(async () => {
 let quitting = false;
 let quitNow = false;
 async function prepareQuit(): Promise<void> {
-  if (!(await confirmUpdateOnQuit())) {
+  // An update withdrawn that can't be taken back calls the quit off, the user told: it would go in as the app quits (updates.ts).
+  if (!(await confirmUpdateOnQuit()) || !(await disarmUpdatesOnQuit())) {
     quitting = false;
     return;
   }

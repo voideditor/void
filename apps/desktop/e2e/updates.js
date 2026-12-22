@@ -54,6 +54,12 @@ function fixture(mac = true) {
     state.installs.push(mac ? state.armed : downloaded);
   };
   const installer = {
+    removeNow: () => {
+      state.removedNow = (state.removedNow ?? 0) + 1;
+      if (state.removeError) return;
+      state.removed.push(state.armed);
+      state.armed = null;
+    },
     armed: async () => state.armed !== null,
     remove: async () => {
       if (state.removeError) throw new Error("launchctl failed");
@@ -321,6 +327,60 @@ test("a preparation given up on, finishing after its release was withdrawn, is t
   assert.equal(updates.found, null);
   assert.deepEqual(state.removed, ["0.2.44"]);
   assert.equal(state.armed, null);
+});
+
+test("a quit after a withdrawn release's preparation was given up on waits for Squirrel's answer, then takes it back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { state, updates, native } = fixture();
+  state.stage = () => {};
+  const preparing = assert.rejects(updates.check(), /too long to prepare/);
+  await turn();
+  t.mock.timers.tick(5 * 60_000);
+  await preparing;
+  state.latest = null;
+  await updates.check();
+  // Armed as the app's about to quit: taken back before it goes.
+  const disarming = updates.disarm();
+  await turn();
+  native.emit("update-downloaded");
+  assert.equal(await disarming, true);
+  assert.equal(state.armed, null);
+  ownListenersOnly(native);
+  // No answer at all: nothing's known to be armed, and as the app goes, the installer's taken away at once all the same.
+  const again = fixture();
+  again.state.stage = () => {};
+  const slow = assert.rejects(again.updates.check(), /too long to prepare/);
+  await turn();
+  t.mock.timers.tick(5 * 60_000);
+  await slow;
+  again.state.latest = null;
+  await again.updates.check();
+  const waiting = again.updates.disarm();
+  await turn();
+  t.mock.timers.tick(15_000);
+  assert.equal(await waiting, true);
+  ownListenersOnly(again.native);
+  again.updates.disarmNow();
+  assert.equal(again.state.removedNow, 1);
+});
+
+test("a withdrawn update that can't be taken back calls the quit off, the user told, and a later quit tries again", async () => {
+  const { state, updates } = fixture();
+  await updates.check();
+  state.latest = null;
+  state.removeError = true;
+  await assert.rejects(updates.check(), /launchctl failed/);
+  assert.equal(await updates.disarm(), false);
+  assert.equal(state.dialogs.length, 1);
+  assert.match(state.dialogs[0].message, /couldn’t cancel an update/);
+  assert.equal(state.armed, "0.2.44");
+  // Nothing stopped meanwhile: the updater looks again, and the next quit tries again.
+  state.removeError = false;
+  assert.equal(await updates.disarm(), true);
+  assert.equal(state.armed, null);
+  state.latest = "0.2.45";
+  await updates.check();
+  assert.deepEqual(updates.found, { version: "0.2.45", downloaded: true });
 });
 
 test("a quit while a withdrawn update's taken back waits for it, and prepares nothing again", async () => {

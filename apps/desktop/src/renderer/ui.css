@@ -17,8 +17,8 @@
 .bar:is(.page-title, .sub-bar) > .crumb:hover,
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
-.list-item:not(.task-row, .bot-row, .running-row):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row, .running-row):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
@@ -30,6 +30,7 @@
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
+.kanban-group:has(> .new-bot:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -88,7 +89,7 @@
 .label,
 .task-place,
 .pill-label,
-.bar:is(.page-title, .sub-bar) > .crumb-sep + .bar-title,
+.bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title,
 .list-detail,
 .archived .where,
 .bar.board-bar > .board-title,
@@ -596,16 +597,12 @@
   padding: 1px 6px 0;
 }
 
-/* Back, at the very left of a pane's page's own bar (one of Background's, .sub-bar): 2 in from it. A page's title bar has its Back's arrow in its first crumb. */
-.bar-back {
-  margin-left: -6px;
-}
-
 /*
  * A title bar's leading mark, one slot on every page so its name never moves between them (the user's call, Dec 17): a
  * board's room for it (.title-mark, Kanban's BoardTitle: its home icon there, unseen, the user's call, Dec 17, "dont put
  * the home icon ... but keep ... the space there as if it were there"), or on a page under it Back's arrow, in its first
- * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are.
+ * crumb (.crumb-arrow), 16 wide where its words would start, its words 6 after it; --muted, a pixel up as the words are. A
+ * run's page in the Background tab has it too, in its bar's Background crumb (RunningTab).
  */
 .bar.page-title > .title-mark {
   position: relative;
@@ -617,8 +614,7 @@
   visibility: hidden;
 }
 
-.crumb-arrow,
-.crumb-icon {
+.crumb-arrow {
   flex: none;
   margin-right: 6px;
   color: var(--muted);
@@ -711,9 +707,8 @@
 }
 
 /*
- * A crumb that goes to another page (atop a bot's run's Transcript, its breadcrumbs: Session: its task › Commit: its short id):
- * its words, cut short (a commit's never), a pixel up as a crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a
- * link's (the user's call, Dec 18).
+ * A crumb that goes to another page (atop a bot's run's Transcript: Jump to session): its words, cut short, a pixel up as a
+ * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a link's (the user's call, Dec 18).
  */
 .bar.sub-bar > .crumb.go-to {
   display: flex;
@@ -738,31 +733,11 @@
   color: var(--muted);
 }
 
-.bar.sub-bar > .crumb.go-to-commit {
-  flex: none;
-}
-
 /*
- * A review's bot atop its page in a task's Background tab: its robot and name one crumb (clicked, its page), the robot
- * where it was (not a pixel up: its words are) and 6 before its name, as Bot icon has it; the name cut short, the body's.
+ * The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot
+ * icon): a review's atop its page in a task's Background tab, words alone, not a link to the bot's page (the user's call, Dec
+ * 22: "too confusing").
  */
-.bar.sub-bar > .crumb.bot-crumb {
-  top: 0;
-  gap: 6px;
-  min-width: 0;
-  flex: 0 1 auto;
-}
-
-.crumb.bot-crumb > .bar-title {
-  min-width: 0;
-  overflow: hidden;
-  padding-left: 0;
-  font-weight: normal;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* The title after it: cut short with an ellipsis, the project's name kept whole. A bot's, its robot before it, 6 apart (Bot icon). */
 .bar:is(.page-title, .sub-bar) > :is(.crumb-sep, .bot-icon) + .bar-title {
   min-width: 0;
   flex: 0 1 auto;
@@ -924,52 +899,13 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Right-align the details together: verdict, line counts, then project name. */
-.task-title > :nth-child(1 of .bot-tally, .line-counts, .task-place) {
+/* Right-align the details together: line counts, then project name. */
+.task-title > :nth-child(1 of .line-counts, .task-place) {
   margin-left: auto;
 }
 
 .task-title > .line-counts {
   justify-content: flex-end;
-}
-
-/* Separate the verdict from the pair of counts: 12px on the board, 8px in the sidebar. */
-.bot-tally + .line-counts {
-  margin-left: 4px;
-}
-
-/* The robot and its tally share the verdict color. Running and no verdict stay muted. */
-.bot-tally {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.bot-tally > .bot-icon {
-  color: inherit;
-}
-
-.bot-tally[data-state="passed"] {
-  color: var(--added);
-}
-
-.bot-tally[data-state="failed"] {
-  color: var(--removed);
-}
-
-.bot-tally-tip {
-  display: flex;
-  flex-direction: column;
-}
-
-/* The sidebar's narrower: its count alone (2/3), the word in its tooltip's place. */
-.sidebar .bot-tally-word {
-  display: none;
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */
@@ -986,23 +922,6 @@
   .task-place {
     display: none;
   }
-}
-
-/* An archived chat's bar, in its input box's place (ThreadView): its icon, Archived, and Restore (or Reopen) at its right;
-   as tall and as round as the box, on the page, its words --muted. */
-.archived-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 5px 5px 5px 15px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  color: var(--muted);
-}
-
-.archived-bar > .button {
-  margin-left: auto;
 }
 
 .task-history,
@@ -1228,12 +1147,16 @@
 
 /* Suppress hover highlights and row buttons while dragging a task. */
 [data-dragging] .kanban-heading:hover::before,
-[data-dragging] .list-item.task-row:hover::before {
+[data-dragging] .list-item:is(.task-row, .kanban-more):hover::before {
   background: none;
 }
 
 [data-dragging] .task-row:hover .row-buttons {
   visibility: hidden;
+}
+
+[data-dragging] .new-bot {
+  pointer-events: none;
 }
 
 [data-dragging] .task-row:hover > :is(.task-time, .task-person) {
@@ -1349,6 +1272,22 @@
   color: var(--muted);
 }
 
+/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines fading out to both edges. */
+.divider.new {
+  height: var(--leading-sm);
+  color: var(--new);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.divider.new::before {
+  background: linear-gradient(to right, transparent, var(--new));
+}
+
+.divider.new::after {
+  background: linear-gradient(to left, transparent, var(--new));
+}
+
 /* A number (or a word) after a tab's or a row's words. */
 .count {
   /* Plain --faint words, never a bubble, which reads as a button (the redesign's, Dec 20). */
@@ -1376,11 +1315,13 @@
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a
-   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing twice, 0.8 s each (in over
-   0.12 s, on 0.36 s, out over 0.12 s, then off); its background, words and own outline as they were. In the keyframes alone,
-   so no rule of its own (a button's outline: none) keeps it off. */
+   ring round it (2 of --accent, 2 out from its edge: an outline, so nothing moves) flashing once, 0.9 s in all: on from
+   the start, 0.75 s, then out over 0.15 s (the user's call, Dec 22: "instead of flickering twice ... just have it flicker
+   once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"); its
+   background, words and own outline as they were. In the keyframes alone, so no rule of its own (a button's outline: none)
+   keeps it off. */
 [data-linked] {
-  animation: linked 0.8s ease-in-out 2;
+  animation: linked 0.9s ease-in-out;
 }
 
 /* A card's row lit (a team's project, its plan, its owner), the card's whole width: the ring inside it (the card's edges
@@ -1391,35 +1332,26 @@
   animation-name: linked-in;
 }
 
-/* Keep the outline inside the visible part of the board when scrolling to a session or bot. */
-.kanban-scroll [data-linked] {
-  scroll-margin-block: 4px;
-}
-
 @keyframes linked {
   from,
-  75%,
-  to {
-    outline: 2px solid transparent;
+  83.33% {
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  15%,
-  60% {
-    outline: 2px solid var(--accent);
+  to {
+    outline: 2px solid transparent;
     outline-offset: 2px;
   }
 }
 
 @keyframes linked-in {
   from,
-  75%,
-  to {
-    outline: 2px solid transparent;
+  83.33% {
+    outline: 2px solid var(--accent);
     outline-offset: -2px;
   }
-  15%,
-  60% {
-    outline: 2px solid var(--accent);
+  to {
+    outline: 2px solid transparent;
     outline-offset: -2px;
   }
 }
@@ -2454,24 +2386,26 @@ body[style*="pointer-events: none"]::before {
   color: var(--muted);
 }
 
-/* In a chat, something only the user can do (GitHub isn't connected): an outlined block, its icon, its title and a detail
-   under it, and its one button at its right. */
+/* No box around a notice. In a narrow chat let the action wrap before it crowds the words. */
 .notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
 }
 
-.notice > svg {
+.notice > :first-child {
   flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 .notice-words {
   flex: 1;
-  min-width: 0;
+}
+
+.notice > :last-child {
+  margin-left: auto;
 }
 
 .notice-title,
@@ -2481,6 +2415,7 @@ body[style*="pointer-events: none"]::before {
 
 .notice-title {
   font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
 
 .notice-detail {

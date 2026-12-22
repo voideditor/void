@@ -32,15 +32,6 @@ export function extendPrompt(first: Message, next: Steer): Message {
   return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
 }
 
-/** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
-export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
-  const order = new Map(ids.map((id, i) => [id, i]));
-  const shown = (s: Steer) => !s.app && order.has(s.id);
-  const moved = steers.filter(shown).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  let next = 0;
-  return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
-}
-
 /** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
  * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
 export function chatFamily(threads: ThreadHead[], threadId: string): string[] {

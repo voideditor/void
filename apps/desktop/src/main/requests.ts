@@ -86,11 +86,14 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
   waiting?.resolve(taken(waiting.request, answer));
 }
 
-/** Capture questions, message drafts and plugin proposals waiting when the user sent a chat message. Release them once that message is saved. */
+/**
+ * Capture questions, message drafts and plugin proposals waiting when the user sent a chat message. Release them once that
+ * message is saved: skipped, but with false (Skip's is null), so an agent that asked is told they wrote instead.
+ */
 export function questionsAtSend(threadId: string): () => void {
   const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "text" || request.kind === "message" || request.kind === "plugin"));
   return () => {
-    for (const question of questions) question.resolve(null);
+    for (const question of questions) question.resolve(false);
   };
 }
 

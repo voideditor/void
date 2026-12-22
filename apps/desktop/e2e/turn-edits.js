@@ -326,12 +326,11 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
   await until(async () => (await blocks().count()) === 2, 5000);
   const more = block(1).getByRole("button", { name: "2 more files" });
-  check((await rows(1)).length === 4 && await more.isVisible(), "only four rows at first, with the remaining count");
+  // Its checkpoints made up, Changes can't read them: just that it's open (no Changes beside this chat before).
+  const changes = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
+  check((await rows(1)).length === 4 && await more.isVisible() && !(await changes()), "only four rows, with the remaining count");
   await more.click();
-  check((await rows(1)).length === 6 && !(await more.count()), "the remaining two files expand inline");
-  await block(1).locator(".turn-edits-toggle").click();
-  await block(1).locator(".turn-edits-toggle").click();
-  check((await rows(1)).length === 4, "reopening returns to the four-file preview");
+  check(await until(changes) && (await rows(1)).length === 4 && await more.isVisible(), "the remaining count opens Changes beside the chat, the card keeping its four");
   const placed = await shown().evaluate((list, ids) => [...list.querySelectorAll(".turn-edits")].map((block) => {
     const reply = block.closest(".reply");
     return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null, undo: !!block.querySelector('button[aria-label="Undo edits"]') };

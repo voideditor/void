@@ -15,6 +15,8 @@ interface Option {
   keys?: string | undefined;
   /** What it does, where its name doesn't say: its tooltip, at its right, while it's pointed at (docs/design.md, Menu). */
   tip?: string;
+  /** A searched list's row: its name read out, where picking it does more than its label says (a chat's branch: Switch to …). */
+  name?: string;
 }
 
 /**
@@ -124,16 +126,22 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   );
 }
 
-/** A pill with a searchable list. Match the displayed names only, never the underlying values (worktree paths). */
-export function SearchPicker({ label, icon, value, options, onChange, onOpenChange, search, empty }: {
+/**
+ * A pill with a searchable list. Match the displayed names only, never the underlying values (worktree paths). `tip`: what
+ * picking does, where its name doesn't say (a chat's branch's), its tooltip. `onWarm`: it's about to open (pointed at, or
+ * focused), for choices read as it opens to be read by then (useBranchPicker).
+ */
+export function SearchPicker({ label, icon, value, options, onChange, onOpenChange, onWarm, search, empty, tip }: {
   label: string;
   icon: ReactNode;
   value: string;
   options: Option[];
   onChange: (value: string) => void;
   onOpenChange: ((open: boolean) => void) | undefined;
+  onWarm?: (() => void) | undefined;
   search: string;
   empty: string;
+  tip?: string;
 }) {
   const bounds = usePopupBounds();
   const [open, show] = useState(false);
@@ -148,23 +156,28 @@ export function SearchPicker({ label, icon, value, options, onChange, onOpenChan
     setOpen(false);
     if (next !== value) onChange(next);
   };
+  const trigger = (
+    // Popover opens on click, after the trigger takes focus, so remember the field on press. Its state its menu's, never its
+    // tooltip's, which a Tip round it would put in its place: its background while its menu's open goes by it.
+    <Popover.Trigger className="pill" aria-label={label} data-state={open ? "open" : "closed"} onPointerEnter={onWarm} onFocus={onWarm} onPointerDown={back.remember}>
+      {icon}
+      <span className="pill-label">{options.find((o) => o.value === value)?.label}</span>
+      <ChevronDown size={12} className="pill-chevron" />
+    </Popover.Trigger>
+  );
   return (
     <Popover.Root modal open={open} onOpenChange={setOpen}>
-      {/* Popover opens on click, after the trigger takes focus, so remember the field on press. */}
-      <Popover.Trigger className="pill" aria-label={label} onPointerDown={back.remember}>
-        {icon}
-        <span className="pill-label">{options.find((o) => o.value === value)?.label}</span>
-        <ChevronDown size={12} className="pill-chevron" />
-      </Popover.Trigger>
+      {tip ? <Tip label={tip}>{trigger}</Tip> : trigger}
       <Popover.Portal>
         <Popover.Content asChild aria-label={label} align="start" sideOffset={6} {...bounds} onCloseAutoFocus={back.restore}>
           <Command className="menu select-menu command" label={search} defaultValue={value}
             filter={(_, query, keywords) => keywords?.[0]?.toLowerCase().includes(query.trim().toLowerCase()) ? 1 : 0}>
             <Command.Input className="command-input" placeholder={search} />
-            <Command.List className="command-list" style={{ height: `calc(${options.length} * var(--control-md))` }}>
+            {/* As tall as its rows unfiltered (each a menu item's, 24), so the search stays put as they're filtered. */}
+            <Command.List className="command-list" style={{ height: `calc(${options.length} * var(--control-sm))` }}>
               <Command.Empty className="command-empty">{empty}</Command.Empty>
               {options.map((o) => (
-                <Command.Item key={o.value} value={o.value} keywords={[o.label]} className="menu-item" data-checked={o.value === value || undefined} onSelect={() => pick(o.value)}>
+                <Command.Item key={o.value} value={o.value} keywords={[o.label]} aria-label={o.name} className="menu-item" data-checked={o.value === value || undefined} onSelect={() => pick(o.value)}>
                   {o.icon}
                   <span className="label">{o.label}</span>
                 </Command.Item>

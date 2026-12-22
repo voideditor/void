@@ -3,6 +3,7 @@ import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { restoreOf } from "./boardStatus";
 import { useKept } from "./kept";
 import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
@@ -11,6 +12,7 @@ import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateS
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openCommit, openRunning, shownTabs, tabsOf, TURN_CHANGES, unchooseChat } from "./sideTabs";
+import { chatRepo } from "./target";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -140,7 +142,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       work={state.work[chat.id] ?? noWork}
       onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
-      going={state.replying.includes(chat.id)}
+      going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)}
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}
@@ -149,7 +151,8 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
-
+      restore={restoreOf(state, chat)}
+      repo={chatRepo(state.projects, chat)}
       autoFocus={false}
     />
   );

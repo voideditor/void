@@ -189,9 +189,13 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await dialog.locator(".alert-title").textContent()) === "Invite people to Acme" &&
     !(await dialog.locator(".share-new, .share-add, .setting-rename").count()) &&
     !(await dialog.locator(".setting-name", { hasText: /^Name$/ }).count()), "The invite dialog names the team in its title and omits team management rows");
+  const ring = (el) => el.matches(":focus") && getComputedStyle(el).outlineStyle === "solid";
+  const done = dialog.getByRole("button", { name: "Done" });
+  check(await done.evaluate(ring), "Invite people opened by mouse shows the keyboard ring on Done before Tab");
   const picked = () => field.evaluate((el) => ({ start: el.selectionStart, end: el.selectionEnd, length: el.value.length }));
   await field.click();
   const onClick = await picked();
+  check(await done.evaluate((el) => getComputedStyle(el).outlineStyle === "none"), "clicking the link clears the ring");
   await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field .icon-button")?.getAttribute("aria-label") === "Copied", null, { timeout: 3000 }).catch(() => {});
   const said = await dialog.locator(".copy-field .icon-button").getAttribute("aria-label");
   check(onClick.start === onClick.end && onClick.length > 0 && said === "Copied", "its invite link, clicked: copied (Copy says so), nothing picked out", { ...onClick, said });
@@ -204,7 +208,9 @@ const mutedNow = (page) => page.evaluate(() => {
     await alert.waitFor();
     const prompt = [await alert.locator(".alert-title").textContent(), await alert.locator(".alert-description").textContent()];
     check(same(prompt, [title, description]), `${action} explains whose access will end`, prompt);
-    await alert.getByRole("button", { name: "Cancel" }).click();
+    const cancel = alert.getByRole("button", { name: "Cancel" });
+    check(await cancel.evaluate(ring), `${action} opens over the invite dialog with its own ring on Cancel`);
+    await cancel.click();
     await alert.waitFor({ state: "detached" });
   };
   const originalLink = await field.inputValue();

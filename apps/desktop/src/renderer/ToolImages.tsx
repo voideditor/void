@@ -40,14 +40,20 @@ export function imagesOf(output: Record<string, unknown>): FileUIPart[] {
 /** Each call shows its own images but opens the whole run, in call order. */
 export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
 
-/** At the right of a call or run: the lines it changed (toolLines.ts), then its pictures. */
+/**
+ * Beside a call's or run's line: the lines it changed (toolLines.ts) right after it (the user's call, Dec 22: "put after
+ * the ran tools thing instead of right aligning it"), then its pictures, at the right.
+ */
 export function ToolImages({ lines, ...pictures }: Pictures & { lines: Lines | null }) {
-  if (!lines && !pictures.count) return null;
   return (
-    <div className="tool-aside">
-      {lines && <LineCounts lines={lines} />}
-      <Thumbnails {...pictures} />
-    </div>
+    <>
+      {lines && <LineCounts className="tool-lines" lines={lines} />}
+      {pictures.count > 0 && (
+        <div className="tool-aside">
+          <Thumbnails {...pictures} />
+        </div>
+      )}
+    </>
   );
 }
 

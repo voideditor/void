@@ -2,6 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
+import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
@@ -127,9 +128,15 @@ export const removeProvider = aiSetting(api.disconnectProvider, (s, id: string) 
   return { ...s, providers: s.providers.filter((p) => p.id !== id), models, model, side: { ...s.side, model: offered(s.side.model) ?? model }, before: { ...s.before, model: offered(s.before.model) ?? first } };
 });
 
+/**
+ * A project's status read again, an agent's tools having changed a worktree of it: once more after the read under way, not in
+ * its place. Agents at work change one every couple of seconds, and each dropping the read before it, few were ever shown.
+ */
+const statusAgain = shareNext((projectId: unknown) => queryClient.invalidateQueries({ queryKey: ["status", projectId] }));
+
 export function refreshWorktree(client: QueryClient, worktree: string): void {
   const has = (data: unknown) => typeof data === "object" && data !== null && worktree in data;
-  void client.invalidateQueries({ queryKey: ["status"], predicate: (query) => has(query.state.data) });
+  for (const query of client.getQueryCache().findAll({ queryKey: ["status"], predicate: (query) => has(query.state.data) })) void statusAgain(query.queryKey[1]);
   for (const kind of ["diff", "commits", "files", "tests"]) void client.invalidateQueries({ queryKey: [kind, worktree] });
   void client.invalidateQueries({ queryKey: ["file"], predicate: (query) => String(query.queryKey[1]).startsWith(`${worktree}/`) });
 }
@@ -276,6 +283,13 @@ export function useAppUpdate(): AppUpdate | null {
   return useQuery({ queryKey: ["update"], queryFn: () => api.appUpdate() }).data ?? null;
 }
 
+/** Where a newer version is, in words: downloading (how much of it), being prepared (a Mac), or ready. */
+export function updateStatus({ version, downloaded, progress, preparing }: AppUpdate): string {
+  if (downloaded) return `${version} is ready`;
+  if (preparing) return `Preparing ${version}…`;
+  return `Downloading ${version}…${progress === undefined ? "" : ` ${progress}%`}`;
+}
+
 const none: never[] = [];
 
 export const agentThreadsQuery = (projectId: string) => queryOptions({ queryKey: ["agent-threads", projectId], queryFn: () => api.getAgentThreads(projectId) });
@@ -359,6 +373,12 @@ export const useUpdateState = () => updateState;
 
 /** A change shown at once (`optimistic`), then saved; failed, it says so. */
 export const save = (request: () => Promise<AppState>, optimistic?: (state: AppState) => AppState) => void updateState(request, optimistic).catch(report);
+
+/**
+ * Stop, just asked of the main process for the chat `id`: shown stopping at once (AppState.stopping), then as a read after
+ * it has it (calls are answered in turn), not one begun before.
+ */
+export const showStopping = (id: string) => save(() => api.getState(), (s) => (s.stopping.includes(id) ? s : { ...s, stopping: [...s.stopping, id] }));
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));

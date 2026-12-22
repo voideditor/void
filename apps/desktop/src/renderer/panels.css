@@ -631,12 +631,18 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A bot's Runs, no longer than they need be (the user's calls, Dec 18: "when u get to runs its a bit too long"; Dec 19: "the
- * runs box ought to have a smaller maxwidth ... the rows are still way too big"): a column 440 wide at most, about what a
- * row's words take (its verdict, what it found, its commit and when, cut short past that), in the page's middle (the user's
- * call, Dec 18: "runs page seems to not be centering the stuff").
+ * runs box ought to have a smaller maxwidth ... the rows are still way too big"): a column 462 wide at most, about what a
+ * row's words take (its verdict, what it found, its commit and when, cut short past that: 440) and its robot (14, and its
+ * gap, 8: the user's call, Dec 22), in the page's middle (the user's call, Dec 18: "runs page seems to not be centering the
+ * stuff").
  */
 .bot-page .running-page > .messages-inner {
-  max-width: 440px;
+  max-width: 462px;
+}
+
+/* How it came out, a word, always whole: what it found is cut short, where the row runs out of room. */
+.bot-page .running-row > .label {
+  flex-shrink: 0;
 }
 
 /* Which commit (a review's), at its right before when, lined up row to row, as a commit list's ids are. */

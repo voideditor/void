@@ -1,6 +1,6 @@
 // Links into Settings (docs/design.md, Lit), driven in the built app, hidden, with --mock-ai: each opens Settings with what it
 // points at in the middle of its page (as near as the page scrolls) and lights it, the button it asks to press: a ring round
-// it flashing twice, its background its own; a link while another's lit moves the light. Every link there is: the
+// it flashing once, on from the start, its background its own; a link while another's lit moves the light. Every link there is: the
 // model menu's + › Add provider, Providers' Add a provider; Invite people…'s New team, Team's New team; an error popup's
 // words that say where in Settings: a signed-out coding agent's "Settings › Providers", its Sign in (its form opened). With
 // no provider: the input box's Add provider, and a reply's popup's "in Settings", Providers' list's search. No frame on the
@@ -62,9 +62,9 @@ function litNow() {
 const centered = (at) => Math.abs(at.off) <= 2 || (at.off < 0 && at.scrolled <= 1) || (at.off > 0 && at.scrolled >= at.max - 1);
 
 /**
- * In the page: the light on what's lit, followed each frame from its start (put back to it: by now it may be past its first
- * flash) till it's out (8 s at most): how many times its ring came on (its outline's color from clear to not), ms to its going
- * out (no data-linked), and every background it had.
+ * In the page: the light on what's lit, followed each frame from its start (put back to it: by now it may be partway through)
+ * till it's out (8 s at most): how many times its ring came on (its outline's color from clear to not), ms to its first coming
+ * on, ms to its going out (no data-linked), and every background it had.
  */
 function lightTimes() {
   return new Promise((resolve) => {
@@ -76,37 +76,43 @@ function lightTimes() {
     const solid = (color) => !/^rgba\(.*, 0\)$|transparent/.test(color);
     let on = false;
     let flashes = 0;
+    let first = null;
     const backgrounds = new Set();
     const tick = () => {
       const now = Math.round(performance.now() - litAt);
       const style = getComputedStyle(el);
       backgrounds.add(style.backgroundColor);
-      if (!el.hasAttribute("data-linked")) return resolve({ flashes, out: now, backgrounds: [...backgrounds] });
+      if (!el.hasAttribute("data-linked")) return resolve({ flashes, first, out: now, backgrounds: [...backgrounds] });
       const ring = style.outlineStyle === "solid" && solid(style.outlineColor);
       if (ring && !on) flashes++;
+      if (ring && first === null) first = now;
       on = ring;
-      if (now > 8000) return resolve({ flashes, out: null, backgrounds: [...backgrounds] });
+      if (now > 8000) return resolve({ flashes, first, out: null, backgrounds: [...backgrounds] });
       requestAnimationFrame(tick);
     };
     tick();
   });
 }
 
-/** What's lit, `text`, in `section`, chosen as `chosen`: one thing alone, its ring flashing twice, in the page's middle. */
+/** What's lit, `text`, in `section`, chosen as `chosen`: one thing alone, its ring flashing once, in the page's middle. */
 async function litAt(page, what, { text, section, chosen }) {
   await page.waitForFunction((t) => [...document.querySelectorAll("[data-linked]")].some((el) => (el.textContent || el.getAttribute("placeholder") || "").trim() === t), text, { timeout: 5000 }).catch(() => {});
   const at = await page.evaluate(litNow);
   check(at.count === 1 && at.text === text && at.section === section && at.chosen === chosen, `${what}: Settings on ${chosen}, its ${text} lit, nothing else`, at);
-  check(at.times === 2 && at.each === 800 && at.changes.length > 0 && at.changes.every((k) => k.startsWith("outline")), `${what}: a ring, 0.8 s a flash, twice; nothing else of it changed (not its background)`, at);
+  check(at.times === 1 && at.each === 900 && at.changes.length > 0 && at.changes.every((k) => k.startsWith("outline")), `${what}: a ring, flashing once, 0.9 s in all; nothing else of it changed (not its background)`, at);
   check(centered(at), `${what}: in the middle of the page, as near as it scrolls`, at);
   return at;
 }
 
-/** Its ring on twice, then out (1.6 s), its background its own throughout. */
+/** Its ring on from the start, once, then out (0.9 s), its background its own throughout. */
 async function litFor(page, what) {
   // Leave the pointer where it clicked: a hover change during the watch would paint a third frame.
   const times = await page.evaluate(lightTimes);
-  check(!!times && times.flashes === 2 && times.out >= 1500 && times.out <= 2600 && times.backgrounds.length === 1, `${what}: its ring flashes twice, then it's out (1.6 s), its background its own throughout`, times);
+  check(
+    !!times && times.flashes === 1 && times.first <= 50 && times.out >= 800 && times.out <= 1900 && times.backgrounds.length === 1,
+    `${what}: its ring on from the start, once, then it's out (0.9 s), its background its own throughout`,
+    times,
+  );
 }
 
 const settingsShut = (page) => page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
@@ -218,10 +224,11 @@ async function connected(world, options) {
   // ---- a link while another's lit: New team lit, the popup's Settings › Providers clicked (over Settings); the light moves
   // to Claude Code's Sign in, its form opened, New team out at once
   await (await invite()).click();
-  await litAt(page, "New team again", { text: "New team", section: "share", chosen: "Team" });
   const newTeam = page.locator('.settings-section[data-section="share"] .share-new .button');
-  // Held lit (its light's 1.6 s, maybe less than following the next link takes), so it's lit as that's followed.
-  await newTeam.evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
+  // Held lit as soon as it's lit (its light's 0.9 s, maybe less than following the next link takes), so it's lit as that's
+  // followed.
+  await newTeam.and(page.locator("[data-linked]")).evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
+  await litAt(page, "New team again", { text: "New team", section: "share", chosen: "Team" });
   let wasLit = null;
   await follow(page, "the popup's Settings › Providers, over Settings", popup.locator(".error-popup-message button.link"), {
     text: "Sign in", section: "providers", chosen: "Providers",

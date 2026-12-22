@@ -315,10 +315,26 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await versionRow.locator(".setting-value", { hasText: "Up to date" }).waitFor({ timeout: 5000 }).catch(() => {});
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · Up to date` && same(shownVersion.buttons, ["Check for updates"]), "Check for updates: none newer (run from source, there's none to find), so Up to date", shownVersion);
+  // On its way: how much has downloaded, then (a Mac) preparing it. Update's offered, here and in the sidebar, only once it's
+  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting.
+  const updateButton = page.locator(".sidebar-bottom .update-button");
+  const checkButton = versionRow.getByRole("button", { name: "Check for updates" });
+  for (const [update, words] of [[{ progress: 42 }, "Downloading 9.9.9… 42%"], [{ preparing: true }, "Preparing 9.9.9…"]]) {
+    await app.evaluate(({ BrowserWindow }, update) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: false, ...update }), update);
+    await versionRow.locator(".setting-value", { hasText: words }).waitFor({ timeout: 5000 }).catch(() => {});
+    shownVersion = await version();
+    check(
+      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && (await checkButton.isDisabled()) && (await updateButton.count()) === 0,
+      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting`,
+      shownVersion,
+    );
+  }
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: true }));
   await versionRow.getByRole("button", { name: "Update", exact: true }).waitFor({ timeout: 5000 }).catch(() => {});
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · 9.9.9 is ready` && same(shownVersion.buttons, ["Update"]), "a newer version known, downloaded: it's ready, Update in Check for updates' place", shownVersion);
+  await updateButton.waitFor({ timeout: 5000 }).catch(() => {});
+  check((await updateButton.getAttribute("aria-label").catch(() => null)) === "Update to 9.9.9", "ready, the sidebar offers it: Update to 9.9.9");
   await shot("version");
 
   // ---- scrolled by hand: the one across the line a divider's height down the page (SettingsModal's LINE) is chosen
@@ -497,7 +513,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   await page.locator(".messages:not([hidden]) .message-text", { hasText: "Hi" }).waitFor();
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop an agent's chat: none either");
-  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button').count()) === 0, "a Chat task has no mode control");
+  // (Its branch's pill, under the box at its left, switches no mode: ChatBranch.)
+  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button:not([aria-label="Branch"])').count()) === 0, "a Chat task has no mode control");
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
   const talk = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${TALK}.json`), "utf8"));

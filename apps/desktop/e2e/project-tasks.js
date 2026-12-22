@@ -16,6 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -287,33 +288,28 @@ const launch = async () => {
   check(weeklyBefore.dot === null && weeklyBefore.menu.includes("Mark as unread") && weeklyNew === "new" && weeklyAfter.includes("Mark as read") && weeklyCleared === "none",
     "a Repeats row: Mark as unread in its menu, its blue dot over its Repeats icon; Mark as read takes it off", { before: weeklyBefore, marked: weeklyNew, after: weeklyAfter, cleared: weeklyCleared });
 
-  // ---- View on board, from a task's page: its board, its row (the last In progress) scrolled to and flashing
+  // ---- View on board, from a task's page: its board, its row (the last In progress) scrolled to and flashing blue, as a
+  // moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang")
   await sideRow("Started three").locator(".row-main").click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started three");
   await sideMenu("Task 20");
   check(await page.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts") === "V", "View on board advertises V");
   await page.keyboard.press("v");
-  const revealOf = (title) => until(
-    () =>
-      page.evaluate((name) => {
-        const row = document.querySelector(`.kanban .task-row[data-title="${name}"][data-linked]`);
-        if (!row) return null;
-        const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
-        const box = row.getBoundingClientRect();
-        const animations = row.getAnimations();
-        const ring = animations.find((a) => a.animationName === "linked");
-        if (!ring) return null;
-        const { duration, iterations } = ring.effect.getTiming();
-        const overlay = animations.some((a) => a.effect?.pseudoElement === "::before");
-        return { inView: box.top >= scroller.top + 4 && box.bottom <= scroller.bottom - 4, duration, iterations, overlay };
-      }, title),
-    3000,
-  );
-  const flash = { inView: true, duration: 800, iterations: 2, overlay: false };
+  const revealOf = async (title) => {
+    const selector = `.kanban .task-row[data-title="${title}"]`;
+    const lit = await flashOf(page, selector, 3000).catch(() => null);
+    const inView = await page.evaluate((s) => {
+      const row = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length > 0);
+      const [box, scroller] = [row?.getBoundingClientRect(), row?.closest(".kanban-scroll").getBoundingClientRect()];
+      return !!box && box.top >= scroller.top && box.bottom <= scroller.bottom;
+    }, selector);
+    return lit && { inView, ...lit };
+  };
+  const flash = { inView: true, duration: 3200, on: "::before", ringed: false };
   const revealed = await revealOf("Task 20");
   check(
     same(revealed, flash) && (await page.locator(".kanban").count()) === 1,
-    "View on board shows the entire outline and flashes it twice without a background fade",
+    "View on board shows the entire row and flashes it blue, as a moved row does, without a ring",
     revealed,
   );
 
@@ -358,7 +354,20 @@ const launch = async () => {
   // going as far as it, scrolled to it, marked
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
-  await page.locator('.kanban .task-row[data-title="Task 17"]').click();
+  // The board shows ten of my In progress at a time too: its See more pressed till the row's drawn, waiting each time for
+  // the rows it adds.
+  const rowOnBoard = async (title) => {
+    const row = page.locator(`.kanban .task-row[data-title="${title}"]`);
+    const rows = '.kanban-group[data-group="in_progress"] .task-row';
+    const more = page.locator('.kanban-group[data-group="in_progress"] .kanban-more').first();
+    while ((await row.count()) === 0 && (await more.count()) > 0) {
+      const drawn = await page.locator(rows).count();
+      await more.click();
+      await page.waitForFunction(([selector, n]) => document.querySelectorAll(selector).length > n, [rows, drawn]);
+    }
+    return row;
+  };
+  await (await rowOnBoard("Task 17")).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 17");
   const deep = await until(async () => {
     const got = await page.evaluate(() => {
@@ -374,12 +383,60 @@ const launch = async () => {
     "a task past the ten, opened from its board, its project closed: its project opened out, the list as far as it (twenty), it marked and scrolled into view",
     deep,
   );
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Control+ArrowLeft");
+  const back = process.platform === "darwin" ? "Meta+ArrowLeft" : "Control+ArrowLeft";
+  await page.keyboard.press(back);
   const returned = await revealOf("Task 17");
-  check(same(returned, flash), "Back scrolls the session into view and flashes the same outline as View on board", returned);
+  check(same(returned, flash), "Back scrolls the session into view and flashes it blue, as View on board does", returned);
+
+  // ---- Back puts the board where it was left scrolled (the user's call, Dec 22: "we shouldnt scroll them to the place on
+  // the board where the thing is"), from its first frame: its row, in sight there, lit where it is; one out of sight there,
+  // scrolled to
+  const board = page.locator(".kanban .kanban-scroll");
+  /** Two frames: a scroll set before them is seen (its scroll event) before anything's clicked. */
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  /** Back, and the board's scroll each frame from then till its row's lit, and as it's lit. */
+  const backFrames = async (title) => {
+    await page.evaluate(() => {
+      window.__tops = [];
+      const tick = () => {
+        const el = document.querySelector(".kanban .kanban-scroll");
+        if (el) window.__tops.push(el.scrollTop);
+        if (window.__tops.length < 20) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.keyboard.press(back);
+    const lit = await revealOf(title);
+    await page.waitForFunction(() => window.__tops.length >= 20);
+    return { lit, tops: await page.evaluate(() => window.__tops), top: await board.evaluate((el) => el.scrollTop) };
+  };
+  // Task 10's row (See more pressed till it's drawn) in the middle of the board's view, not at an edge as scrolling to it
+  // would leave it.
+  await rowOnBoard("Task 10");
+  const left = await board.evaluate((el) => {
+    const row = el.querySelector('.task-row[data-title="Task 10"]');
+    el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2;
+    return el.scrollTop;
+  });
+  await settle();
+  await page.locator('.kanban .task-row[data-title="Task 10"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 10");
+  const kept = await backFrames("Task 10");
+  check(left > 0 && same(kept.lit, flash) && kept.tops.every((top) => Math.abs(top - left) < 1),
+    "Back puts the board where it was left scrolled, from its first frame, its row in sight there lit where it is", { left, ...kept });
+  // The board left at its end, the session opened from the sidebar: its row (In progress's first) out of sight there.
+  const end = await board.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop;
+  });
+  await settle();
+  await sideRow("Started one").locator(".row-main").click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
+  const found = await backFrames("Started one");
+  check(end > 0 && same(found.lit, flash) && found.top < end, "Back to a board left where the session's row is out of sight: scrolled to it", { end, ...found });
 
   // ---- and with its project open already: the list goes on as far as it, scrolled to it, marked
-  await page.locator('.kanban .task-row[data-title="Task 20"]').click();
+  await (await rowOnBoard("Task 20")).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 20");
   const further = await until(async () => {
     const got = await page.evaluate(() => {
@@ -410,43 +467,31 @@ const launch = async () => {
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
-  // ---- a project's New review bot (under New session): its board's box making a Review bot, its description focused, what
-  // was typed kept, never opened out (the user's call, Dec 17: "just focus the chat and choose the correct setting"); from a
-  // task's page, its board, the same
-  const box = page.locator(".kanban .new-chat textarea");
-  await box.fill("Check the API");
-  const askBot = async () => {
+  // ---- a project's New review bot (under New session): its onboarding, over whatever page is shown (a task's here), as its
+  // board's Bots' + opens it (bot-page.js has the rest); closed, that page still, no bot made. The board's box, left
+  // making Repeats first, for what New session does with it after.
+  const pickFromMenu = async (label) => {
     await project().locator(":scope > .row").hover();
     await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-    await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New review bot")') }).click();
-    return until(
-      () =>
-        page.evaluate(() => {
-          const kanban = document.querySelector(".kanban");
-          const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
-          const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
-          const folded = !!kanban && !kanban.querySelector(".composer-props");
-          return makes === "Review bot" && focused && folded ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
-        }),
-      3000,
-    );
+    await page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).click();
   };
-  const onBoard = await askBot();
-  check(!!onBoard && onBoard.text === "Check the API" && onBoard.board === "demo", "New review bot, its board shown: its box making a Review bot, folded (never opened out), its description focused, what was typed kept", onBoard);
-  await box.fill("");
+  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Repeats" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator('.kanban .task-row[data-title="Started one"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
-  const fromPage = await askBot();
-  check(!!fromPage && fromPage.board === "demo", "New review bot from a task's page: its board, its box making a Review bot, folded, focused", fromPage);
-  // From All projects (its box on this project, or on none): this project's board, its box the same.
+  await pickFromMenu("New review bot");
+  await page.locator(".onboard").waitFor();
+  const under = await page.locator(".page-title .bar-title").textContent();
+  await page.keyboard.press("Escape");
+  await page.locator(".onboard").waitFor({ state: "detached" });
+  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).repoReviewers.length };
+  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New review bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
+  // New session from All projects, this project's box left making Repeats: its board, its box making a Session again, folded,
+  // its description focused.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
-  const fromAll = await askBot();
-  check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box making a Review bot, folded, focused", fromAll);
-  // New session then, the box still making a Review bot: a Session again, folded, its description focused.
-  await project().locator(":scope > .row").hover();
-  await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New session")') }).click();
+  await pickFromMenu("New session");
   const sessionAgain = await until(
     () =>
       page.evaluate(() => {
@@ -458,7 +503,7 @@ const launch = async () => {
       }),
     3000,
   );
-  check(!!sessionAgain && sessionAgain.board === "demo", "New session after New review bot: its board's box making a Session again, folded, focused", sessionAgain);
+  check(!!sessionAgain && sessionAgain.board === "demo", "New session from All projects, its box left on Repeats: its board's box making a Session again, folded, focused", sessionAgain);
   // + New: the current project's board, its box focused (Andrew's).
   await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
   const fromNew = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
@@ -495,18 +540,23 @@ const launch = async () => {
     await window.api.sendMessage(chat, "working ".repeat(500));
     await window.api.reply(chat);
   }, id);
-  const running = page.locator('.project-tasks .activity-dot[data-activity="running"]');
-  await run(one);
-  const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
-  await run(two);
-  const synced = await until(() => running.evaluateAll((dots) => {
-    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === "beacon"));
-    return dots.length === 2 && a?.startTime != null && a.startTime === b?.startTime;
+  const running = page.locator(':is(.project-tasks, .kanban) .activity-dot[data-activity="running"]');
+  const synced = () => until(() => running.evaluateAll((dots) => {
+    if (dots.length !== 4) return false;
+    const frame = getComputedStyle(dots[0]).backgroundPosition;
+    return dots.every((dot) => dot.getAnimations().some((a) => a.animationName === "beacon" && a.startTime === 0) && getComputedStyle(dot).backgroundPosition === frame);
   }));
-  check(firstRunning && synced, "sidebar Beacon highlights orbit in sync even when their sessions start at different times");
+  await run(one);
+  const firstRunning = await until(() => running.evaluateAll((dots) => dots.some((dot) => dot.getAnimations().some((a) => a.currentTime > 0))));
+  await project().locator(":scope > .row .row-main").click();
+  await page.locator(".kanban").waitFor();
+  await run(two);
+  check(firstRunning && await synced(), "board and sidebar Beacons show the same frame even when sessions start at different times");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const still = await until(() => running.evaluateAll((dots) => dots.length === 2 && dots.every((dot) => !dot.getAnimations().length)));
-  check(still, "reduced motion keeps both running dots still");
+  const still = await until(() => running.evaluateAll((dots) => dots.length === 4 && dots.every((dot) => !dot.getAnimations().length)));
+  check(still, "reduced motion keeps all running dots still");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  check(await synced(), "turning motion back on rejoins the same timeline on both surfaces");
   await page.evaluate((ids) => Promise.all(ids.map((id) => window.api.stopReply(id))), [one, two]);
 
   check(logs.length === 0, "no page errors", logs);

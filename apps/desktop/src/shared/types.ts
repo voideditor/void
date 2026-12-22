@@ -138,11 +138,7 @@ export interface Project {
 }
 
 /** The account, team and cloud project shown at the time of an edit. */
-export interface TeamProjectScope {
-  projectId: string;
-  teamId: string;
-  userId: string;
-}
+export type TeamProjectScope = { projectId: string; teamId: string; userId: string };
 
 /** A link in Settings for any of the signed-in account's teams, even one whose board isn't open. */
 export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope">;
@@ -217,8 +213,12 @@ export interface Steer {
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
   version: string;
-  /** It's downloaded: it goes in as the app quits, or now, from Update. */
+  /** Ready: downloaded and, on a Mac, unpacked with its signature checked. It goes in as the app quits, or at once from Update. */
   downloaded: boolean;
+  /** Till then: how much of it has downloaded, 0–99. */
+  progress?: number;
+  /** Downloaded, being unpacked and checked (a Mac). */
+  preparing?: true;
 }
 
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
@@ -237,6 +237,7 @@ export type Approval = Extract<UserRequest, { kind: "approval" }>;
 /**
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
  * answer to each question (by question), their reply in their own words (a string), or the secret. null: skipped.
+ * false, to a question: they wrote in the chat instead (main/requests.ts questionsAtSend).
  */
 export type RequestAnswer = boolean | string | Record<string, string> | { value: string; scope?: KeyScope } | null;
 
@@ -362,6 +363,8 @@ export interface ThreadHead {
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
+  /** How far it was read as it was last left (the chat put away, or the window): shown again, what's come since has a New line over it. */
+  seenUpTo?: SeenUpTo;
   /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
@@ -418,6 +421,9 @@ export interface ThreadHead {
 
 /** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
 export interface Thread extends ThreadHead { messages: Message[]; steers?: Steer[] }
+
+/** A place in a chat as it's shown (MessageList's messages): its message, and how many of that message's parts are before it. */
+export type SeenUpTo = { message: string; parts: number };
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
 export type Priority = "urgent" | "high" | "medium" | "low";
@@ -560,6 +566,8 @@ export interface AppState {
   agentTabs: Record<string, boolean>;
   /** Chats with a reply in progress. */
   replying: string[];
+  /** Those of them whose reply's been stopped and hasn't ended yet: Stop's a spinner meanwhile. */
+  stopping: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */

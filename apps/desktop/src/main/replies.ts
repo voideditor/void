@@ -9,9 +9,11 @@ import type { Store } from "./store";
 // The chats' replies (ai.ts): each asked of its page or being made, and the chats whose last reply failed.
 
 /** A chat's reply: asked of the page (its AI SDK Chat calls `reply`), or being made: set up, then streaming (`since`). */
-export type Reply = { state: "asked" } | Going;
+export type Reply = { state: "asked"; model?: string } | Going;
 export interface Going extends Steered {
   state: "going";
+  /** Going on by itself after a quit (resumeAfterQuit.ts): the only model it may reply with, its own (onItsModel). */
+  model?: string;
   controller: AbortController;
   since: number | null;
   message: UIMessage | null;
@@ -26,10 +28,57 @@ export interface Going extends Steered {
   over?: boolean;
   /** Asked for again as it settled (a message sent meanwhile): another follows. */
   more?: boolean;
+  /** Stopped for a message the user sent (threads.ts interruptFor): its end sends the message, and the next reply answers it. */
+  interrupted?: boolean;
+  /** Stopped again by the user's Stop as it ended for their message: the message is kept, and no reply follows (ai.ts settle). */
+  halted?: boolean;
   /** Calls it had going were ended as it was stopped (endedAsStopped). */
   cut?: boolean;
+  /** Its calls waiting on the user: an approval, an answer, a key (requests.ts), wherever they're shown. */
+  asking?: number;
 }
 export const replies = new Map<string, Reply>();
+
+/**
+ * The chats a quit cuts off that go on by themselves as the app next starts (resumeAfterQuit.ts): asked for, or replying.
+ * Not one stopped or withdrawn (its Stop not yet saved: settling's cut off too), one whose turn's over, nor one waiting on
+ * the user: theirs to go on with.
+ */
+export const resumableOnQuit = (): string[] =>
+  [...replies].flatMap(([id, reply]) => (reply.state === "asked" || (!reply.stopped && !reply.withdrawn && !reply.over && !reply.asking) ? [id] : []));
+
+/** Its own model gone as it was to go on by itself: left as the quit left it, Interrupted, for the user's Resume. */
+export class NotItsModel extends Error {}
+
+/**
+ * As a reply picks its model: one going on by itself after a quit never on another than its own (a cloud one, say, for a local
+ * one not up yet), however long it waited to start. The requirement goes with its request: stopped or dropped, it's gone too.
+ */
+export function onItsModel(reply: Pick<Going, "model">, picked: string | undefined): void {
+  if (reply.model && picked !== reply.model) throw new NotItsModel();
+}
+
+/** A reply just asked of the page (askPage) that's going on by itself: the only model it may reply with (onItsModel). */
+export function askedOn(threadId: string, model: string): void {
+  const reply = replies.get(threadId);
+  if (reply?.state === "asked") reply.model = model;
+}
+
+/** The model a reply asked of the page must have, if it's one going on by itself (askedOn). */
+export function modelAsked(threadId: string): string | undefined {
+  const reply = replies.get(threadId);
+  return reply?.state === "asked" ? reply.model : undefined;
+}
+
+/** A reply's call waiting on the user meanwhile (Going.asking). */
+export async function asking<T>(reply: Going, waiting: Promise<T>): Promise<T> {
+  reply.asking = (reply.asking ?? 0) + 1;
+  try {
+    return await waiting;
+  } finally {
+    reply.asking = (reply.asking ?? 1) - 1;
+  }
+}
 
 /** A steer already taken in didn't start this turn. Don't abort work on an earlier prompt. */
 export function withdrawPrompt(reply: Reply, id: string): boolean {
@@ -94,6 +143,29 @@ export function endedAsStopped(chunks: ReadableStream<UIMessageChunk>, reply: Go
   );
 }
 
+/** A call that has its result. */
+const returned = (part: UIMessage["parts"][number]) => "toolCallId" in part && part.state === "output-available";
+
+/**
+ * A reply as its chunks come in, on from the one `resumed`: its message so far, at each chunk. The AI SDK copies the whole
+ * message each time, and a long reply's is megabytes, nearly all of it what its tools returned. That never changes, so it's
+ * left out of what's copied (its number there instead: a call's ID can come again in a later step) and put back in what's given.
+ */
+export async function* readReply(chunks: ReadableStream<UIMessageChunk>, resumed?: UIMessage): AsyncGenerator<UIMessage> {
+  const { readUIMessageStream } = await import("ai");
+  const results: unknown[] = [];
+  const leaveOut = <T extends { output: unknown }>(call: T): T => ({ ...call, output: results.push(call.output) - 1 });
+  const message = resumed && { ...resumed, parts: resumed.parts.map((part) => (returned(part) ? leaveOut(part) : part)) };
+  const stream = chunks.pipeThrough(
+    new TransformStream<UIMessageChunk, UIMessageChunk>({
+      transform: (chunk, controller) => controller.enqueue(chunk.type === "tool-output-available" ? leaveOut(chunk) : chunk),
+    }),
+  );
+  for await (const read of readUIMessageStream({ ...(message && { message }), stream })) {
+    yield { ...read, parts: read.parts.map((part) => (returned(part) ? { ...part, output: results[Number(part.output)] } : part)) };
+  }
+}
+
 /** Save the stop before publishing an idle chat. A later reply can then clear it without racing the old turn's reports. */
 export function saveStop(store: Store, id: string) {
   const stopped = { at: Date.now(), by: stopping.get(id) ?? "you" };
@@ -119,7 +191,7 @@ export function stopRepliesOnQuit(): void {
 /** A renderer can still be closing the previous stream or reloading. Only retry the original request,
  * and only while the saved conversation still ends with a prompt that the renderer can answer. */
 export function askPage(threadId: string, read: () => Promise<Thread | null>, ask: () => void, changed: () => void): void {
-  const request = { state: "asked" } as const;
+  const request: Reply = { state: "asked" };
   replies.set(threadId, request);
   const retry = async () => {
     if (replies.get(threadId) !== request) return;
@@ -150,6 +222,12 @@ export const liveReply = (threadId: string): UIMessage | null => going(threadId)
 const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
 /** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
 export const replyingThreads = (): string[] => [...replies.keys()];
+/**
+ * Those of them stopped (stopGoing) and not ended yet: an agent can take a while to end its turn. Not one stopping for the
+ * user's message (interrupted), whose Stop is still there to keep that message unanswered, till it's pressed (halted).
+ */
+export const stoppingThreads = (): string[] =>
+  [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : []));
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
 export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 

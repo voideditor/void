@@ -1,10 +1,13 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { View } from "./shell";
-import { light } from "./ui/light";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
-/** A task's agent tabs lead back to the same row as its Main tab. */
+/**
+ * Back to a board: the board where it was left scrolled (useBoardScroll), the page's row revealed there, scrolled to only if
+ * it's out of sight (the user's call, Dec 22). A task's agent tabs lead back to the same row as its Main tab.
+ */
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
+  returnedAt = performance.now();
   if (view.kind === "remote") return revealOnBoard(view.taskId, open);
   if (view.kind === "bot") return revealOnBoard(view.botId, open);
   return task ? revealOnBoard(task, open) : open();
@@ -31,20 +34,24 @@ function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
 /** When each row last flashed: one seen to move twice at once (two changes' watches) flashes once. */
 const flashedAt = new WeakMap<HTMLElement, number>();
 
-/** It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away. */
-function flash(el: HTMLElement) {
+/**
+ * It there now: the view scrolled to it at once if it's out of it, and a film of --flash over it that fades away: a row's or
+ * a message's on its ::before, behind its words, where its --hover is; a button with no fill of its own (a bot's Onboard me)
+ * on `itself`. Null if it flashed just now.
+ */
+export function flash(el: HTMLElement, on: "::before" | "itself" = "::before"): Animation | null {
   const now = performance.now();
-  if (now - (flashedAt.get(el) ?? -Infinity) < 300) return;
+  if (now - (flashedAt.get(el) ?? -Infinity) < 300) return null;
   flashedAt.set(el, now);
   el.scrollIntoView({ block: "nearest", behavior: "instant" });
   const color = getComputedStyle(el).getPropertyValue("--flash").trim();
-  el.animate(
+  return el.animate(
     [
       { backgroundColor: color, offset: 0 },
       { backgroundColor: color, offset: 0.2 },
       { backgroundColor: "transparent", offset: 1 },
     ],
-    { duration: FLASH, easing: "ease-out", pseudoElement: "::before" },
+    { duration: FLASH, easing: "ease-out", pseudoElement: on === "itself" ? null : on },
   );
 }
 
@@ -64,21 +71,21 @@ export function watchMove(key: string): void {
   const until = performance.now() + WATCH;
   const look = () => {
     const now = rowOf(key);
-    if (now && now.group !== from.group) return flash(now.el);
+    if (now && now.group !== from.group) return void flash(now.el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
 
 /**
- * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, its
- * Session crumb clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
+ * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
+ * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
  */
 export function revealRow(selector: string): void {
   const until = performance.now() + WATCH;
   const look = () => {
     const el = [...document.querySelectorAll<HTMLElement>(selector)].find((row) => row.getClientRects().length > 0);
-    if (el) return flash(el);
+    if (el) return void flash(el);
     if (performance.now() < until) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
@@ -137,6 +144,8 @@ function holdIn(scroll: HTMLElement, content: HTMLElement | null, place: () => v
 
 /** The row to reveal after Back or View on board, until it's shown. */
 let revealing: string | null = null;
+/** The last row revealed's flash, put out as the next is shown, so only one is ever lit. */
+let revealed: Animation | null = null;
 const listeners = new Set<() => void>();
 const told = () => {
   for (const changed of listeners) changed();
@@ -144,7 +153,8 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing). Highlight the visible row with the same two outline flashes as a link into Settings.
+ * filter (useRevealing). The visible row flashes as a moved row does (Moved rows), not ringed as a link into Settings is
+ * (the user's call, Dec 22: "for board we should do blue pang"), scrolled to only if it's out of sight (flash).
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -155,9 +165,10 @@ export function revealOnBoard(key: string, open: () => void): void {
     if (revealing !== key) return;
     const row = rowOf(key);
     if (!row && performance.now() < until) return void requestAnimationFrame(look);
-    if (row) {
-      light(row.el);
-      row.el.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const lit = row && flash(row.el);
+    if (lit) {
+      revealed?.cancel();
+      revealed = lit;
     }
     revealing = null;
     told();
@@ -174,3 +185,27 @@ export const useRevealing = (): string | null =>
     },
     () => revealing,
   );
+
+/** Where each board was left scrolled, by its key (useBoardScroll). */
+const leftAt = new Map<string, number>();
+/** When Back last went to a board (returnToBoard): the board drawn for it is put back where it was left. */
+let returnedAt = -Infinity;
+
+/**
+ * A board's scroll (`key`: its team's and scope's), kept as it's scrolled. Drawn for Back, it's put back where it was left
+ * before it shows. A board shown in another's place starts where that one was scrolled, so that's where it's kept.
+ */
+export function useBoardScroll(key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (performance.now() - returnedAt < WATCH) scrollQuietly(el, leftAt.get(key) ?? 0);
+    returnedAt = -Infinity;
+    leftAt.set(key, el.scrollTop);
+  }, [key]);
+  const onScroll = () => {
+    if (ref.current) leftAt.set(key, ref.current.scrollTop);
+  };
+  return { ref, onScroll };
+}

@@ -63,6 +63,14 @@ export function UserBubble({ id, title, text, files = [], row = "message-row", b
   );
 }
 
+function MessageEditButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+  return (
+    <button type="button" className="icon-button small message-edit" aria-label="Edit" disabled={disabled} onClick={onClick}>
+      <Pencil size={14} />
+    </button>
+  );
+}
+
 /** A message's Copy (docs/design.md, Editing a message): its words as typed, its name their first line if it has one. */
 function MessageCopy({ title, text }: { title: string | null; text: string }) {
   return <CopyButton className="message-copy" text={[title, text].filter(Boolean).join("\n")} what="the message" tip={false} />;
@@ -120,11 +128,7 @@ function EditableBubble({ editing, id, title, text, files, row, before }: UserBu
     // `editing` while it's its edit box: what's after it is dimmed (styles.css).
     <div className={clsx("user-message", draft !== null && "editing")} data-message={id}>
       <div ref={held} className={row} style={draft === null ? undefined : { "--bubble-width": `${width}px` }}>
-        {draft === null && (
-          <button type="button" className="icon-button small message-edit" aria-label="Edit" onClick={edit}>
-            <Pencil size={14} />
-          </button>
-        )}
+        {draft === null && <MessageEditButton onClick={edit} />}
         {before}
         {draft === null ? (
           <>

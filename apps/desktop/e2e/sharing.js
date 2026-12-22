@@ -191,7 +191,7 @@ const here = () => JSON.parse(fs.readFileSync(ownFile, "utf8")).messages;
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
   check(await within(() => !up() && kept() === 0), "archived: the task taken down from the team, its chats and messages with it", { up: up(), kept: kept() });
   await page.evaluate((chat) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat })), OWN);
-  await page.locator(".archived-bar").getByRole("button", { name: "Restore" }).click();
+  await page.getByRole("group", { name: "Archived" }).getByRole("button", { name: "Restore" }).click();
   check(await within(() => up() && sent()), "restored: sent again, its chat in the cloud as it is here", { up: up(), cloud: inCloud(OWN), here: shown() });
   check(shareErrors().length === 1, "and nothing more said", shareErrors());
 

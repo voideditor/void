@@ -309,6 +309,15 @@ const server = http.createServer((req, res) => {
   }
   check(zoomed.every((z) => z.ok && Math.abs(z.view.zoom - 1.2 ** z.level) < 1e-6), "the app zoomed out a step (⌘-), in (⌘+), and back: the page sits in its box each time", zoomed);
 
+  // ---- a pinch in the page (a trackpad's), undone by ⌘0 (View, Actual Size), as Chrome's undoes it
+  const pinched = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.executeJavaScript("visualViewport.scale"));
+  await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].contentView.children[0].webContents.debugger.sendCommand("Input.synthesizePinchGesture", { x: 100, y: 100, scaleFactor: 2, gestureSourceType: "mouse" }),
+  );
+  check(await until(async () => (await pinched()) > 1.5), "a pinch zooms the page", await pinched());
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById("actual-size").click());
+  check(await until(async () => (await pinched()) === 1), "⌘0 undoes it", await pinched());
+
   // ---- the address bar searches what isn't an address, with the engine Settings picks; an address it goes to
   await app.evaluate(({ session }) => {
     globalThis.searches = [];
@@ -395,11 +404,11 @@ const server = http.createServer((req, res) => {
   fit = await pageFits();
   check(fit.ok, "and the page moves with it", fit);
 
-  // ---- closing the column again: the page hides
+  // ---- closing the column again: the page hides (once the frame without its box is painted: BrowserView.tsx)
   await toggle("Side panel");
   l = await settle([]);
-  const view = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0]?.getVisible());
-  check(Object.keys(l.panes).length === 0 && view === false, "with the column closed, the page is hidden", { panes: l.panes, view });
+  const hidden = await until(pageHidden);
+  check(Object.keys(l.panes).length === 0 && hidden, "with the column closed, the page is hidden", { panes: l.panes, hidden });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

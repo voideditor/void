@@ -322,14 +322,12 @@ const litIn = (page, selector) =>
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const activity = page.locator(".messages:not([hidden]) .reply-pending");
   check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
-  const lengths = [];
-  for (let i = 0; i < 6; i++) {
-    lengths.push(await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent.length ?? 0));
-    await page.waitForTimeout(150);
-  }
-  console.log("  reply length while streaming:", lengths.join(" → "));
-  check(lengths.some((n, i) => i > 0 && n > lengths[i - 1]), "reply grows while streaming");
-  check(await activity.isVisible(), "the cube stays visible as text streams");
+  const reply = page.locator(".messages:not([hidden]) .messages-inner > .reply").last();
+  await reply.locator(".markdown").first().waitFor();
+  const length = (await reply.textContent()).length;
+  await page.waitForFunction((before) => [...document.querySelectorAll(".messages:not([hidden]) .messages-inner > .reply")].at(-1)?.textContent.length > before, length);
+  check(await page.isVisible('button[aria-label="Stop"]'), "reply grows while streaming");
+  check(!(await activity.isVisible()), "the Thinking cube is hidden while text streams");
   await settled(page);
   check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");

@@ -154,7 +154,8 @@ const openToggles = async (page) => {
     await page.waitForSelector(".sidebar");
     const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
     const { threadId } = await page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text }), { projectId, text: PROMPT });
-    // Its reply, which the window asks for, ends.
+    // These calls bypass the composer, so request each reply as the window would.
+    await page.evaluate((id) => window.api.reply(id), threadId);
     const answers = (id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) =>
       s.replying.includes(id) || !chat ? -1 : chat.messages.filter((m) => m.role === "assistant").length,
     );
@@ -162,12 +163,13 @@ const openToggles = async (page) => {
     // A message sent to it, and the reply to that ending: a second answer, and nothing replying.
     const first = await page.evaluate(answers, threadId);
     await page.evaluate(({ threadId, text }) => window.api.sendMessage(threadId, text, []), { threadId, text: FOLLOWUP });
+    await page.evaluate((id) => window.api.reply(id), threadId);
     check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the follow-up's reply came and ended");
     // A pane, from a new tab beside the chat (its task's, opened from the project's Kanban, which its row in the sidebar
     // opens).
-    await page.locator(".tree .row-main", { hasText: "secret-repo" }).click().catch(() => {});
-    await page.locator(".kanban .task-row", { hasText: PROMPT.split(" ")[0] }).first().click().catch(() => {});
-    await page.locator(".thread-composer textarea, .composer textarea").first().waitFor({ timeout: 10000 }).catch(() => {});
+    await page.locator(".tree .row-main", { hasText: "secret-repo" }).click();
+    await page.locator(".kanban .task-row").click();
+    await page.locator(".thread-composer textarea").waitFor();
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();

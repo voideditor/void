@@ -846,7 +846,12 @@ function installRecorder() {
         "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
         () => page.press(".new-chat .composer textarea", "Enter"),
         answered("Make the first page"),
-        [...streaming, "said", "buttons"],
+        [...streaming, "said", "buttons", "placeholder"],
+      );
+      check(
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
+        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;
       check(

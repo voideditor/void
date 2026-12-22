@@ -49,7 +49,7 @@ const thread = (title, extra = {}) => {
   fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, ...started, ...extra }));
   return id;
 };
-// Each made a minute before the last. Sam's is first In progress on the board, but must not take one of the ten places
+// Each made a minute before the last. Sam's is newest but follows my sessions on the board and doesn't take a place
 // in the sidebar. Of my 22 in progress, the second has an unseen reply. Task 8, saved before its first run, is in Backlog.
 const creator = { id: "another-account", name: "Sam" };
 thread("Sam's session", { creator });
@@ -134,8 +134,8 @@ const launch = async () => {
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows my first ten tasks and See more
-  const top = await page.locator('.kanban-group[data-group="in_progress"] .task-row').first().getAttribute("data-title");
-  check(top === "Sam's session", "another account's local session still leads In progress on the board", top);
+  const inProgress = await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  check(inProgress[0] === "Started one" && inProgress.at(-1) === "Sam's session", "another account's newest session follows mine in In progress on the board", inProgress);
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   const first = await listed();

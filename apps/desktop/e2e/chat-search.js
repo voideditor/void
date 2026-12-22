@@ -89,8 +89,9 @@ chat("Another team's crossing", [user("A zebra crossing of another team's"), ai(
   const tall = await height();
   check(empty === "Search all Tasks" && (await page.locator(".chat-search-item").count()) === 0 && tall > 300, "till something's typed: “Search all Tasks”, the dialog as tall as with what it finds", { empty, tall });
   await page.fill(box, "zebra crossing");
-  const asked = await page.evaluate(() => ({ spinner: !!document.querySelector(".chat-search .command-search .chat-search-spinner"), empty: document.querySelector(".chat-search-empty")?.textContent }));
-  check(asked.spinner && asked.empty === "Searching…", "typed: a spinner in its search and “Searching…” at once, before it's searched", asked);
+  const asked = await page.evaluate(() => ({ spinner: !!document.querySelector(".chat-search .command-search .chat-search-spinner"), skeleton: document.querySelectorAll(".chat-search-skeleton .chat-search-skeleton-row").length, empty: !!document.querySelector(".chat-search-empty") }));
+  check(asked.spinner && asked.skeleton > 0 && !asked.empty, "typed: a spinner in its search and the skeleton's rows at once, before it's searched", asked);
+  check((await height()) === tall, "as tall with the skeleton as without", await height());
   await page.locator(".chat-search-item").nth(1).waitFor();
   await page.waitForFunction(() => !document.querySelector(".chat-search[aria-busy=true]"));
   check((await page.locator(".chat-search-spinner").count()) === 0, "found: the spinner gone");
@@ -99,8 +100,8 @@ chat("Another team's crossing", [user("A zebra crossing of another team's"), ai(
   check(rows.every((r) => r.lit.includes("zebra") && r.lit.includes("crossing")), "each word found lit in its words", rows);
   check((await height()) === tall, "as tall with what it finds as without", await height());
   await page.fill(box, "zebra crossing qqqq");
-  const again = await page.evaluate(() => ({ rows: document.querySelectorAll(".chat-search-item").length, spinner: !!document.querySelector(".chat-search-spinner"), empty: document.querySelector(".chat-search-empty")?.textContent }));
-  check(again.rows === 0 && again.spinner && again.empty === "Searching…", "typed in again: what was found goes at once, a spinner and “Searching…” in its place", again);
+  const again = await page.evaluate(() => ({ rows: document.querySelectorAll(".chat-search-item").length, spinner: !!document.querySelector(".chat-search-spinner"), skeleton: !!document.querySelector(".chat-search-skeleton") }));
+  check(again.rows === 0 && again.spinner && again.skeleton, "typed in again: what was found goes at once, the skeleton in its place", again);
   await page.locator(".chat-search-empty", { hasText: "No results found" }).waitFor();
   check((await page.locator(".chat-search-item").count()) === 0 && (await height()) === tall, "none found: “No results found”, as tall", await height());
   await page.keyboard.press("Escape");

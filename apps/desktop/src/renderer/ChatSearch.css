@@ -54,6 +54,32 @@
   color: var(--muted);
 }
 
+/*
+ * Searching: rows of bars (docs/design.md, Skeleton) as tall and as far in as its rows, their lines as theirs: a name, a
+ * project and a time on one, at its right; its words on the next. Nothing to scroll.
+ */
+.chat-search-skeleton {
+  overflow: hidden;
+}
+
+.chat-search-skeleton-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 6px var(--inset-row);
+}
+
+.chat-search-skeleton-time {
+  width: 3em;
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.chat-search-skeleton-words {
+  --skeleton-line: var(--leading-sm);
+}
+
 .chat-search-item {
   display: grid;
   grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;

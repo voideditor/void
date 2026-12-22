@@ -301,7 +301,8 @@ const FileChanges = memo(function FileChanges({ fileKey, file, cwd, path, fileMe
     <RightClickMenu entries={menu(clicked)}>
       <div
         ref={node}
-        className="changed-file-box" style={boxStyle(file, open)}
+        // A drawn file's sticky header must be hit-testable immediately when folding a file brings it back in view.
+        className={shown.lines ? undefined : "changed-file-box"} style={shown.lines ? undefined : boxStyle(file, open)}
         onContextMenu={(e) => {
           // The new side's number, in the row's second gutter; a removed line has none.
           const row = e.target instanceof Element ? e.target.closest("tr") : null;

@@ -231,8 +231,8 @@
   color: var(--muted);
 }
 
-/* A file: laid out and drawn only near the view (2000 files were all laid out again each time the tab was shown); until it's
-   been laid out once, as tall as its row and its lines (boxStyle). */
+/* Skip layout for a PR file or a Changes file not yet drawn. Once Changes draws a file, keep the sticky header
+   available to hit testing even before the browser updates :hover. Long bodies still defer the chunks below. */
 .changed-file-box {
   content-visibility: auto;
 }

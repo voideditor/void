@@ -845,7 +845,7 @@ const savedThreads = () => savedChats(DATA);
     "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Main agent's is open; switching between them shows each one's as it was left there",
     { otherChat, backToFirst, backToSecond },
   );
-  check(JSON.stringify(otherTask) === '{"panes":["changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its own changes (its branch has some: they open beside it)", otherTask);
+  check(JSON.stringify(otherTask) === '{"panes":[],"pressed":"false"}', "another task's column is its own: not this one's terminal, and hidden (its branch's changes are committed, none since its latest commit)", otherTask);
   await openKanban("shop");
   await pickWorktree("storefront");
   await page.waitForTimeout(200);
@@ -861,12 +861,12 @@ const savedThreads = () => savedChats(DATA);
   const whileElsewhere = await openPanes();
   await showTab("Add login", "Agent 1");
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 }).catch(() => {});
-  // Its column, opened there with the terminal's tab, then its changes (its branch has some: shown, they open beside it).
-  const opened = '["terminal","changes"]';
+  // Its column, opened there with the terminal's tab alone (its branch's changes are committed: none open beside it).
+  const opened = '["terminal"]';
   for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(await columnTabs()) !== opened; ) await page.waitForTimeout(100);
   check(
     JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await columnTabs()) === opened,
-    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column: the terminal's, then its changes as it's shown), not the one shown",
+    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column: the terminal's), not the one shown",
     { whileElsewhere, then: await columnTabs() },
   );
   // Hidden, for what follows: the columns shown here (⌥⌘B).
@@ -1003,29 +1003,28 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .empty-state").waitFor({ timeout: 10000 }).catch(() => {});
   check(
-    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No changes" && (await page.locator(".side .changed-file").count()) === 0,
-    "with nothing changed since it left main, the Changes tab says so, with no empty file in it",
+    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No uncommitted changes" && (await page.locator(".side .changed-file").count()) === 0,
+    "with nothing changed since its latest commit, the Changes tab says so, with no empty file in it",
   );
   await shortcut("B", "meta", "alt");
   await page.locator(".side").waitFor({ state: "detached" });
 
   // ---- a task's row clicked: its page, nothing over its input box (its branch has work of its own and no pull request: what
-  // ships it is its Main agent's); its branch's changes beside it (a branch with changes opens with them)
+  // ships it is its Main agent's); no column beside it (its branch's changes are committed: none since its latest commit)
   const loginBefore = JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length));
   await openKanban("shop");
   await loginRow.click();
   const openedByAction = await titleIs("Add login");
   const drawn = await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-  await page.locator(".side .side-tab.selected", { hasText: "Changes" }).waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
   check(
     openedByAction &&
       drawn &&
       floating === 0 &&
-      (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1 &&
+      (await page.locator(".side").count()) === 0 &&
       JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length)) === loginBefore,
-    "clicking its row opens that worktree: nothing over its input box, its Changes beside it; it sends nothing",
+    "clicking its row opens that worktree: nothing over its input box, nothing beside it; it sends nothing",
     { openedByAction, drawn, floating, side: await page.locator(".side-tab.selected .label").textContent().catch(() => null) },
   );
 

@@ -318,8 +318,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
-  // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it.
-  await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
+  // Its column stays hidden: its branch's changes are committed, none since its latest commit (pastPrs opens Changes).
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
   const prRows = await pastRows.evaluateAll((els) =>
@@ -599,11 +598,13 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await shownSideTab()) === "Changes");
   check(
-    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
-    "clicking a tab shows it: Changes again, all the worktree's changes shown",
+    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "Uncommitted",
+    "clicking a tab shows it: Changes again, what's changed since the latest commit shown",
     await sideTabs(),
   );
-  // Changes' lines take no comment: pointed at, no + (Add a comment).
+  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted).
+  await page.locator('.side .review-bar button[aria-label="Changes shown"]').click();
+  await page.locator(".menu .menu-item", { hasText: "All changes" }).click();
   const changedLine = page.locator(".side .review .changes tr.diff-line").first();
   await changedLine.locator("td.diff-code").hover();
   check(

@@ -301,7 +301,7 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
  * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * or the box, its own menu (BoardMenu). Its ⋯ at its title bar's right; its filter under the bar, over its tasks.
+ * or the box, its own menu (BoardMenu). Its ⋯ at its title bar's right; its filter over its tasks, scrolled with them.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
 export function Kanban({ state, scope, justMeFor, suggestions, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; suggestions: ReactNode; composer: ReactNode; actions: BoardActions }) {
@@ -369,10 +369,11 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
+      <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
+          <Filters person={person} people={people} onChange={onFilter} />
           <div className="kanban-tasks">
             {bots}
             {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
@@ -410,21 +411,14 @@ function useRevealed(creators: SessionGroup[], board: { folded: ReadonlySet<Grou
   }
 }
 
-type BoardHeadProps = { project: Project | null; menu: MenuEntry[]; person: Person | null; people: Person[]; onFilter: (person: Person | null) => void };
-
-/** The project actions stay in the title bar. The creator filter sits just below, above the scrolling tasks. */
-function BoardHead({ project, menu, person, people, onFilter }: BoardHeadProps) {
+/** The project actions stay in the title bar. The creator filter (Filters) is the first thing in the tasks' scroll. */
+function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry[] }) {
   return (
-    <>
-      <BoardTitle project={project}>
-        <div className="board-tools">
-          <MoreMenu className="icon-button board-more" entries={menu} />
-        </div>
-      </BoardTitle>
-      <div className="board-filter-bar">
-        <Filters person={person} people={people} onChange={onFilter} />
+    <BoardTitle project={project}>
+      <div className="board-tools">
+        <MoreMenu className="icon-button board-more" entries={menu} />
       </div>
-    </>
+    </BoardTitle>
   );
 }
 
@@ -458,44 +452,47 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
   );
 }
 
+/** Over the tasks, in their scroll: it scrolls with them, so none are cut off under it. */
 function Filters({ person, people, onChange }: { person: Person | null; people: Person[]; onChange: (person: Person | null) => void }) {
   const bounds = usePopupBounds();
   // While one's picked: their face first, the others faded under it. While none is: Everyone's E alone.
   const faces = person ? [person, ...people.filter((p) => p.id !== person.id)] : [];
   return (
-    <div className="board-filters">
-      <DropdownMenu.Root>
-        <Tip label="Filter by creator">
-          <DropdownMenu.Trigger asChild>
-            <button type="button" className="facepile" aria-label="Filter by creator" data-filtered={person ? "" : undefined}>
-              {faces.length === 0 && (
-                <span className="facepile-face">
-                  <EveryoneAvatar />
-                </span>
-              )}
-              {faces.slice(0, 3).map(({ id, name }, i) => (
-                // The first on top, the others tucked under it.
-                <span key={id} className={clsx("facepile-face", id !== person?.id && "faded")} style={{ zIndex: 3 - i }}>
-                  <Avatar name={name} />
-                </span>
-              ))}
-              {faces.length > 3 && <span className="facepile-more">+{faces.length - 3}</span>}
-            </button>
-          </DropdownMenu.Trigger>
-        </Tip>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="menu" align="end" sideOffset={4} {...bounds}>
-            <div className="menu-scroll">
-              {[null, ...people].map((who) => (
-                <DropdownMenu.Item key={who?.id ?? ""} className="menu-item" data-checked={person?.id === who?.id || undefined} onSelect={() => onChange(who)}>
-                  {who ? <Avatar name={who.name} /> : <EveryoneAvatar />}
-                  <span className="label">{who?.name ?? "Everyone"}</span>
-                </DropdownMenu.Item>
-              ))}
-            </div>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+    <div className="board-filter-bar">
+      <div className="board-filters">
+        <DropdownMenu.Root>
+          <Tip label="Filter by creator">
+            <DropdownMenu.Trigger asChild>
+              <button type="button" className="facepile" aria-label="Filter by creator" data-filtered={person ? "" : undefined}>
+                {faces.length === 0 && (
+                  <span className="facepile-face">
+                    <EveryoneAvatar />
+                  </span>
+                )}
+                {faces.slice(0, 3).map(({ id, name }, i) => (
+                  // The first on top, the others tucked under it.
+                  <span key={id} className={clsx("facepile-face", id !== person?.id && "faded")} style={{ zIndex: 3 - i }}>
+                    <Avatar name={name} />
+                  </span>
+                ))}
+                {faces.length > 3 && <span className="facepile-more">+{faces.length - 3}</span>}
+              </button>
+            </DropdownMenu.Trigger>
+          </Tip>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className="menu" align="end" sideOffset={4} {...bounds}>
+              <div className="menu-scroll">
+                {[null, ...people].map((who) => (
+                  <DropdownMenu.Item key={who?.id ?? ""} className="menu-item" data-checked={person?.id === who?.id || undefined} onSelect={() => onChange(who)}>
+                    {who ? <Avatar name={who.name} /> : <EveryoneAvatar />}
+                    <span className="label">{who?.name ?? "Everyone"}</span>
+                  </DropdownMenu.Item>
+                ))}
+              </div>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
     </div>
   );
 }

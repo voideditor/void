@@ -1049,15 +1049,11 @@ svg {
   font-weight: normal;
 }
 
-/* Folder disconnected replaces a one-line composer, its 4px gap and its picker row. */
+/* A notice replacing the composer takes its full height: input line, gap and picker row. */
 .new-chat .composer,
-.set-up .notice {
+.new-chat .notice,
+.thread-composer .notice {
   min-height: calc(var(--control-lg) + 12px + 4px + var(--control-md));
-}
-
-.set-up .notice {
-  border: none;
-  padding: 0;
 }
 
 /* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
@@ -2020,11 +2016,4 @@ svg.interrupted-icon {
   max-width: var(--bar-width);
   margin-right: auto;
   margin-left: auto;
-}
-
-/* Under another agent's chat, where a chat here has its composer. */
-.agent-continue-box {
-  position: relative;
-  display: flex;
-  justify-content: center;
 }

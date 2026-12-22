@@ -63,8 +63,13 @@ function openTab(owner: string | null): Tab {
   view.setVisible(false);
   win.contentView.addChildView(view);
   const wc = view.webContents;
-  // Pinching a trackpad zooms in, as in a browser (Electron allows none by default).
-  void wc.setVisualZoomLevelLimits(1, 3);
+  // Zoom limits belong to the loaded frame, not the temporary blank one replaced by the first navigation.
+  wc.on("dom-ready", () => {
+    const frame = wc.mainFrame;
+    void wc.setVisualZoomLevelLimits(1, 3).catch((error: unknown) => {
+      if (!wc.isDestroyed() && wc.mainFrame === frame) console.error("Couldn't enable pinch zoom:", error);
+    });
+  });
   handleShortcuts(wc, true);
   const tab: Tab = { id: `b${++opened}`, view, console: [], owner, cdp: new Cdp(wc), scale: 1 };
   wc.on("console-message", ({ level, message }) => {

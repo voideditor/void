@@ -1047,11 +1047,13 @@
   visibility: visible;
 }
 
-/* A label's own page in it: Back and its title, its name, its colors, Delete. */
+/* A group's own page in it: Back, its title and its ⋯ (Delete group), its name, its colors; room under them for the picked
+   one's ring. */
 .label-editor {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding-bottom: 4px;
 }
 
 .label-editor-head {
@@ -1066,28 +1068,15 @@
   font-weight: var(--weight-medium);
 }
 
-.label-editor > .menu-separator {
-  margin: 0 -4px;
+/* Its ⋯ (Delete group) at the head's right. */
+.label-editor-more {
+  margin-left: auto;
 }
 
-.label-delete {
-  width: 100%;
-  border: 0;
-  background: none;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.label-delete:hover {
-  background: var(--hover);
-}
-
+/* Its colors in one row as wide as its name's field, the room between them even. */
 .label-swatches {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 0 2px;
+  justify-content: space-between;
 }
 
 .label-swatch {

@@ -1,13 +1,14 @@
 import { Command } from "cmdk";
-import { Check, ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, Pencil, Plus } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useState, type KeyboardEvent, type ReactElement, type ReactNode } from "react";
 import { LABEL_COLORS, type Label, type LabelColor } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { useConfirm } from "./ConfirmDialog";
 import { usePopupBounds } from "./popups";
-import { updateState } from "./queries";
-import type { MenuEntry } from "./RightClickMenu";
+import { queryClient, stateKey, updateState } from "./queries";
+import { MoreMenu, type MenuEntry } from "./RightClickMenu";
 import { showError } from "./ui/ErrorPopups";
 
 const NO_LABELS: Label[] = [];
@@ -59,7 +60,22 @@ export function makeLabel(labels: Label[], name: string, color = nextColor(label
 }
 
 const editLabel = (labels: Label[], id: string, change: Partial<Omit<Label, "id">>) => saveLabels(labels.map((l) => (l.id === id ? { ...l, ...change } : l)));
-const deleteLabel = (labels: Label[], id: string) => saveLabels(labels.filter((l) => l.id !== id));
+/** A group deleted, its sessions left in none: at once, then saved (main takes it off them too). */
+function deleteLabel(labels: Label[], id: string) {
+  const rest = labels.filter((l) => l.id !== id);
+  const out = (t: ThreadInfo): ThreadInfo => {
+    if (t.labelId !== id) return t;
+    const { labelId: _, ...without } = t;
+    return without;
+  };
+  void updateState(
+    () => api.setLabels(rest),
+    (s) => ({ ...s, labels: rest, threads: s.threads.map(out) }),
+  ).catch((err: unknown) => showError("Couldn’t delete the group", err));
+}
+
+/** How many sessions a group's on (archived ones too: they lose it as well). */
+const usesOf = (id: string) => (queryClient.getQueryData<AppState>(stateKey)?.threads ?? []).filter((t) => t.labelId === id).length;
 
 /** In a menu, a field that makes a label as Enter's pressed in it (`onMade` told which), the menu then shut. */
 function NewLabelField({ labels, onMade }: { labels: Label[]; onMade: (label: Label) => void }) {
@@ -116,10 +132,10 @@ function Swatches({ color, onPick }: { color: LabelColor; onPick: (color: LabelC
 }
 
 /**
- * A label's own page in the picker: its name typed over, its color picked, or it deleted (its sessions then under none). With
- * no label (`label` null), a new one's: its name and color, then Make label (or Enter), `onMade` told which.
+ * A group's own page in the picker: its name typed over, its color picked; its ⋯, by its title, deletes it (`onDelete`). With
+ * no group (`label` null), a new one's: its name and color, then Make group (or Enter), `onMade` told which.
  */
-function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; labels: Label[]; onBack: () => void; onMade: (label: Label) => void }) {
+function LabelEditor({ label, labels, onBack, onMade, onDelete }: { label: Label | null; labels: Label[]; onBack: () => void; onMade: (label: Label) => void; onDelete: (label: Label) => void }) {
   const [name, setName] = useState(label?.name ?? "");
   const [color, setColor] = useState<LabelColor>(label?.color ?? nextColor(labels));
   const make = () => {
@@ -139,6 +155,7 @@ function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; l
           <ChevronLeft size={14} />
         </button>
         <span className="label-editor-title">{label ? "Edit group" : "New group"}</span>
+        {label && <MoreMenu className="icon-button small label-editor-more" entries={[{ label: "Delete group", danger: true, run: () => onDelete(label) }]} />}
       </div>
       <input
         className="input"
@@ -156,22 +173,7 @@ function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; l
         }}
       />
       <Swatches color={color} onPick={recolor} />
-      {label ? (
-        <>
-          <div className="menu-separator" />
-          <button
-            type="button"
-            className="menu-item danger label-delete"
-            onClick={() => {
-              deleteLabel(labels, label.id);
-              onBack();
-            }}
-          >
-            <Trash2 size={14} />
-            <span className="label">Delete group</span>
-          </button>
-        </>
-      ) : (
+      {!label && (
         <button type="button" className="button primary small label-make" disabled={!name.trim()} onClick={make}>
           Make group
         </button>
@@ -182,37 +184,10 @@ function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; l
 
 const NEW = "__new__";
 
-/**
- * A label picker, opened from `trigger`: its labels to search, pick, make (New label, or what's searched if none's called
- * that) or edit (each one's pencil). The board's box's (its dot, where the expander was) and a board row's (its label's dot).
- */
-export function LabelPicker({ labels, value, onChange, trigger, side = "top", align = "start" }: {
-  labels: Label[];
-  value: string | null;
-  onChange: (id: string | null) => void;
-  trigger: ReactElement;
-  side?: "top" | "bottom";
-  align?: "start" | "end";
-}) {
-  const bounds = usePopupBounds();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
-  const typed = query.trim();
-  const exists = labels.some((l) => l.name.toLowerCase() === typed.toLowerCase());
-  const show = (next: boolean) => {
-    setOpen(next);
-    if (next) return;
-    setQuery("");
-    setEditing(null);
-  };
-  const pick = (id: string | null) => {
-    onChange(id);
-    show(false);
-  };
-  const edited = labels.find((l) => l.id === editing);
-  const item = ({ key, name, dot, id, edit }: { key: string; name: string; dot: ReactNode; id: string | null; edit?: () => void }) => (
-    <Command.Item key={key} value={key} keywords={[name]} className="menu-item label-item" data-checked={value === id || undefined} onSelect={() => pick(id)}>
+/** One of the picker's entries: its dot and name, the one picked by its background, its pencil (`edit`) at its right. */
+function LabelItem({ id, name, dot, picked, onPick, edit }: { id: string; name: string; dot: ReactNode; picked: boolean; onPick: () => void; edit?: (() => void) | undefined }) {
+  return (
+    <Command.Item value={id} keywords={[name]} className="menu-item label-item" data-checked={picked || undefined} onSelect={onPick}>
       {dot}
       <span className="label">{name}</span>
       {edit && (
@@ -231,22 +206,39 @@ export function LabelPicker({ labels, value, onChange, trigger, side = "top", al
       )}
     </Command.Item>
   );
-  const page = editing === NEW || edited ? (
-    <LabelEditor key={editing} label={edited ?? null} labels={labels} onBack={() => setEditing(null)} onMade={(l) => pick(l.id)} />
-  ) : (
+}
+
+/**
+ * The picker's list: its search, No group and each group, then New group… (its own page, `onNew`), or with a name searched
+ * that none has, New group “that”, made at once.
+ */
+function LabelList({ labels, value, query, onQuery, onPick, onEdit, onNew }: {
+  labels: Label[];
+  value: string | null;
+  query: string;
+  onQuery: (query: string) => void;
+  onPick: (id: string | null) => void;
+  onEdit: (id: string) => void;
+  onNew: () => void;
+}) {
+  const typed = query.trim();
+  const exists = labels.some((l) => l.name.toLowerCase() === typed.toLowerCase());
+  return (
     <Command className="command" label="Groups" defaultValue={value ?? "none"} filter={(_, search, keywords) => (keywords?.[0]?.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
-      <Command.Input className="command-input" placeholder="Search groups…" value={query} onValueChange={setQuery} />
+      <Command.Input className="command-input" placeholder="Search groups…" value={query} onValueChange={onQuery} />
       <Command.List className="command-list label-list">
-        {item({ key: "none", name: "No group", dot: <LabelDot hollow />, id: null })}
-        {labels.map((l) => item({ key: l.id, name: l.name, dot: <LabelDot color={l.color} />, id: l.id, edit: () => setEditing(l.id) }))}
+        <LabelItem id="none" name="No group" dot={<LabelDot hollow />} picked={value === null} onPick={() => onPick(null)} />
+        {labels.map((l) => (
+          <LabelItem key={l.id} id={l.id} name={l.name} dot={<LabelDot color={l.color} />} picked={value === l.id} onPick={() => onPick(l.id)} edit={() => onEdit(l.id)} />
+        ))}
         <Command.Separator className="menu-separator" alwaysRender />
         {typed && !exists ? (
-          <Command.Item value="make" keywords={[typed]} forceMount className="menu-item" onSelect={() => pick(makeLabel(labels, typed).id)}>
+          <Command.Item value="make" keywords={[typed]} forceMount className="menu-item" onSelect={() => onPick(makeLabel(labels, typed).id)}>
             <Plus size={14} />
             <span className="label">New group “{typed}”</span>
           </Command.Item>
         ) : (
-          <Command.Item value={NEW} keywords={["New group"]} forceMount className="menu-item" onSelect={() => setEditing(NEW)}>
+          <Command.Item value={NEW} keywords={["New group"]} forceMount className="menu-item" onSelect={onNew}>
             <Plus size={14} />
             <span className="label">New group…</span>
           </Command.Item>
@@ -254,19 +246,62 @@ export function LabelPicker({ labels, value, onChange, trigger, side = "top", al
       </Command.List>
     </Command>
   );
+}
+
+/**
+ * A group picker, opened from `trigger`: its groups to search, pick, make (New group…, or what's searched if none's called
+ * that) or edit (each one's pencil: its name, its color, and its ⋯'s Delete group). The board's box's (its dot, where the
+ * expander was) and a board row's (its group's dot).
+ */
+export function LabelPicker({ labels, value, onChange, trigger, side = "top", align = "start" }: {
+  labels: Label[];
+  value: string | null;
+  onChange: (id: string | null) => void;
+  trigger: ReactElement;
+  side?: "top" | "bottom";
+  align?: "start" | "end";
+}) {
+  const bounds = usePopupBounds();
+  const confirm = useConfirm();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [editing, setEditing] = useState<string | null>(null);
+  const show = (next: boolean) => {
+    setOpen(next);
+    if (next) return;
+    setQuery("");
+    setEditing(null);
+  };
+  const pick = (id: string | null) => {
+    onChange(id);
+    show(false);
+  };
+  /** Deleted at once if it's on nothing; else once the user says so, the picker shut first (the question's on its own). */
+  const remove = async (label: Label) => {
+    show(false);
+    const used = usesOf(label.id);
+    const description = `${used === 1 ? "1 session is" : `${used} sessions are`} in it. They’ll stay, in no group. Can’t be undone.`;
+    if (used > 0 && !(await confirm({ title: `Delete “${label.name}”?`, description, action: "Delete", danger: true }))) return;
+    deleteLabel(labels, label.id);
+  };
+  const edited = labels.find((l) => l.id === editing);
   return (
     <Popover.Root modal open={open} onOpenChange={show}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content className="menu label-menu" align={align} side={side} sideOffset={6} {...bounds}>
-          {page}
+          {editing === NEW || edited ? (
+            <LabelEditor key={editing} label={edited ?? null} labels={labels} onBack={() => setEditing(null)} onMade={(l) => pick(l.id)} onDelete={(l) => void remove(l)} />
+          ) : (
+            <LabelList labels={labels} value={value} query={query} onQuery={setQuery} onPick={pick} onEdit={setEditing} onNew={() => setEditing(NEW)} />
+          )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
   );
 }
 
-/** The board's box's label: its dot (with none, No label's ring), its picker above it. */
+/** The board's box's group: its dot (with none, No group's ring), its picker above it. */
 export function ComposerLabel({ labels, value, onChange }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void }) {
   const picked = labels.find((l) => l.id === value);
   const name = picked ? `Group: ${picked.name}` : "Group";

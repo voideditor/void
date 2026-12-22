@@ -341,7 +341,20 @@ export const threadHandlers = {
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
-  setLabels: (labels) => stated(store.saveLabels(labels)),
+  // A group deleted is taken off its sessions too, archived ones as well.
+  setLabels: async (labels) => {
+    await store.saveLabels(labels);
+    const kept = new Set(labels.map((l) => l.id));
+    const left = (await store.threads()).filter((t) => t.labelId !== undefined && !kept.has(t.labelId));
+    await Promise.all(
+      left.map((t) =>
+        store.update(t.id, (thread) => {
+          delete thread.labelId;
+        }),
+      ),
+    );
+    return loadState();
+  },
   setThreadLabel: (threadIds, labelId) =>
     stated(Promise.all(threadIds.map((id) => store.update(id, (thread) => (labelId ? void (thread.labelId = labelId) : delete thread.labelId))))),
   // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.

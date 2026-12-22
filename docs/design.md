@@ -748,7 +748,10 @@ Inside a group the result stops at 160px or 25% so neighboring calls stay in vie
 the result and at most 168px of height.
 
 The latest successful checklist opens near the end of the scrolling chat, above active tools and questions.
-It stays there across messages, replies and failed updates. Folding it by hand keeps it folded. The checklist
+It stays there across replies and failed updates. Once a message follows the reply that wrote it (the user's, a steer
+taken in, another chat's), it stays above that message as the conversation goes on below, till the agent writes a new
+one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
+anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 While the agent waits for the user, a steady orange `ActivityDot` replaces the active step's spinner. Once the
 reply stops, an unfinished plan stays at the bottom with `CirclePause` in place of that spinner. Replacing or

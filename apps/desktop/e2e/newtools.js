@@ -415,7 +415,8 @@ const server = http.createServer((req, res) => {
   });
   await shot("todo");
   await ask(A, "How is the widget coming along?");
-  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "a follow-up without a plan keeps the same plan open once at the end");
+  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()) && (await currentPlan.locator("..").evaluate((el) => !!el.nextElementSibling?.matches(".user-message"))),
+    "a follow-up without a plan leaves the same plan open once, above the follow-up");
   await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
   check(await planAtEnd("Plan · 2 of 3 done"), "a new unfinished plan takes its place there, open");
   check(

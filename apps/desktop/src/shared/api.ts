@@ -364,6 +364,8 @@ export interface Api {
   getPrivacyMode: () => Promise<boolean>;
   setPrivacyMode: (on: boolean) => Promise<boolean>;
   trackPane: (pane: Pane) => Promise<void>;
+  trackComposerExpanded: () => Promise<void>;
+  trackComposerStatus: (from: WorkState, to: WorkState) => Promise<void>;
   getWorktreesFolder: () => Promise<WorktreesFolder>;
   /** Asks for a folder with no path; null goes back to the default. */
   setWorktreesFolder: (path?: string | null) => Promise<WorktreesFolder>;

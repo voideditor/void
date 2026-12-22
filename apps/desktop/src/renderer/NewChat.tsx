@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
 import type { WorkState } from "../shared/kanban";
 import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
-import { errorMessage } from "./api";
+import { api, errorMessage } from "./api";
 import { STATUS_OPTIONS } from "./boardStatus";
 import { useBranchPicker } from "./branchPicker";
 import { agentKey } from "./ChatTabs";
@@ -119,6 +119,7 @@ function useEditor(target: Target, onMoved: () => void) {
   const openOut = () => {
     setClosing(false);
     setOpen(true);
+    void api.trackComposerExpanded();
   };
   /** Folded by the user: eased shut, as opening it eases it out. */
   const fold = () => {
@@ -270,7 +271,12 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
           icon={<StateIcon state={status} />}
           value={status}
           options={STATUS_OPTIONS}
-          onChange={(value) => onChange({ status: STATUS_OPTIONS.find((o) => o.value === value)?.value ?? "in_progress" })}
+          onChange={(value) => {
+            const to = STATUS_OPTIONS.find((o) => o.value === value)?.value;
+            if (!to || to === status) return;
+            onChange({ status: to });
+            void api.trackComposerStatus(status, to);
+          }}
         />
       )}
       <Picker

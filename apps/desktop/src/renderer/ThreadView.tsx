@@ -3,9 +3,9 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
 import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown, discardedText } from "../shared/compacting";
-import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, type Fields } from "../shared/messages";
+import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
-import { unansweredPrompt } from "../shared/newChat";
+import { localInput, unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
@@ -26,7 +26,7 @@ import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
-import { useSteers, withActivity, withSent } from "./Steers";
+import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
 import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
@@ -102,7 +102,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const prompt = replying && !requests.length ? unansweredPrompt(thread, messages.at(-1)) : undefined;
   const { reply } = useInlineReply(thread, onSteer);
   const plan = useMemo(() => latestPlan(messages), [messages]);
-  const steers = useSteers(thread, messages, draft, draft.savingSteer);
+  const steers = useSteers(thread, messages);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /** What's typed, with the box's files; or `given`, the app's words for the user (ChatBranch's), what's typed left in the box. */
   const send = async (typed: string, given = false) => {
@@ -152,7 +152,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={replying ? "Steer" : "Reply"}
+                placeholder={replying ? "Interrupt" : "Reply"}
                 onStop={active ? () => stopReply(thread.id) : undefined}
                 stopping={stopping}
                 onResume={resume}
@@ -238,7 +238,17 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
 }
 
 function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, end, onGitHub, mark, children }: ChatLogProps) {
-  const shown = useMemo(() => withAnswers(withSent(messages, thread.messages, going), given), [messages, thread.messages, going, given]);
+  // The user's own message waiting, sent since the reply's prompt, is one the reply stops for (main/threads.ts interruptFor): it's
+  // shown stopped already. One sent before (kept by an edit for the reply it asks for: edits.ts) that reply takes in as it goes.
+  const interrupting = useMemo(() => {
+    const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
+    return waiting(thread.steers, messages).some((s) => localInput(s) && s.createdAt >= since);
+  }, [thread.messages, thread.steers, messages]);
+  const live = useMemo(() => {
+    const last = messages.at(-1);
+    return interrupting && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last)] : messages;
+  }, [messages, interrupting]);
+  const shown = useMemo(() => withAnswers(withSent(live, thread.messages, going), given), [live, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
   const incoming = useMemo(() => {
@@ -251,7 +261,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages} mark={mark}>
+        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} end={end} saved={thread.messages} mark={mark}>
           {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
           <GitHubWanted messages={messages} onConnected={onGitHub} />
           {children}
@@ -330,13 +340,15 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
    * run's page, an agent's), it has none, and a run going in it has the cube itself.
    */
   working?: boolean | undefined;
+  /** Its reply stopping for the user's message (ChatLog): no longer live, and its line says Thinking, into the next. */
+  interrupting?: boolean;
   /** After all its messages, before the activity line: the messages waiting to be taken in (useSteers). */
   end?: ReactNode;
   children?: ReactNode;
 }
 
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
-export function MessageList({ messages, incoming, edits, saved, working, end, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
+export function MessageList({ messages, incoming, edits, saved, working, interrupting = false, end, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
@@ -346,13 +358,24 @@ export function MessageList({ messages, incoming, edits, saved, working, end, ma
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? inReply : null}
-      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
   ));
   const ending = <Fragment key="activity">{!after && card}{children}</Fragment>;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
   if (card && after) listed.splice(listed.findIndex((row) => row.key === after) + 1, 0, card);
   if (working === undefined) return listed;
-  return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going, line?.at === lastAt ? line.part : undefined) : null}>{listed}</EndsWithActivity>;
+  const newFrom = line?.at === lastAt ? line.part : undefined;
+  return <EndsWithActivity end={end} activity={lineOf({ working, interrupting, newFrom }, shown.at(-1), planId, going)}>{listed}</EndsWithActivity>;
+}
+
+/**
+ * The activity line: none once its reply's over or waits on the user; while the reply stops for their message, Thinking. Its
+ * run starts at the New line, should that split it (`newFrom`: activityOf).
+ */
+function lineOf(reply: { working: boolean; interrupting: boolean; newFrom: number | undefined }, last: UIMessage | undefined, planId: string | null, going: boolean): Activity | null {
+  if (!reply.working) return null;
+  if (reply.interrupting) return { id: undefined, calls: [], words: "Thinking" };
+  return activityOf(last, planId, going, reply.newFrom);
 }
 
 /**

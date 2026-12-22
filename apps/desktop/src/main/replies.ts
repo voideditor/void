@@ -28,6 +28,10 @@ export interface Going extends Steered {
   over?: boolean;
   /** Asked for again as it settled (a message sent meanwhile): another follows. */
   more?: boolean;
+  /** Stopped for a message the user sent (threads.ts interruptFor): its end sends the message, and the next reply answers it. */
+  interrupted?: boolean;
+  /** Stopped again by the user's Stop as it ended for their message: the message is kept, and no reply follows (ai.ts settle). */
+  halted?: boolean;
   /** Calls it had going were ended as it was stopped (endedAsStopped). */
   cut?: boolean;
   /** Its calls waiting on the user: an approval, an answer, a key (requests.ts), wherever they're shown. */

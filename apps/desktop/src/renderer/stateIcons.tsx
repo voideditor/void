@@ -54,6 +54,15 @@ export const DiscardIcon = createLucideIcon("Discard", [
   ["path", { d: "M4.4 11.26 10.41 5.25a5.3 5.3 0 0 1 7.5 7.5L10.46 20.2", key: "line" }],
 ]);
 
+/**
+ * A plan's current step while its reply waits on the user or has stopped: lucide's CircleDot, its dot filled and twice as wide,
+ * 8 of its 24 across (the user's call, Dec 22: "the dot needs to be bigger"; lucide's is 4).
+ */
+export const StepDotIcon = createLucideIcon("StepDot", [
+  ["circle", { cx: "12", cy: "12", r: "10", key: "ring" }],
+  ["circle", { cx: "12", cy: "12", r: "4", fill: "currentColor", stroke: "none", key: "dot" }],
+]);
+
 export const SessionIcon = createLucideIcon("Session", [
   ["path", { d: "M6 8.5h6a3.5 3.5 0 0 1 3.5 3.5v2a3.5 3.5 0 0 1-3.5 3.5H8.5l-3 2.5v-2.6A3.5 3.5 0 0 1 2.5 14v-2A3.5 3.5 0 0 1 6 8.5Z", key: "front" }],
   ["path", { d: "M9 8.5V7a3.5 3.5 0 0 1 3.5-3.5h5.5A3.5 3.5 0 0 1 21.5 7v2A3.5 3.5 0 0 1 18 12.5h-2.5", key: "back" }],

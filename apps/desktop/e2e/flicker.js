@@ -1009,8 +1009,8 @@ function installRecorder() {
         [...streaming, "said", "buttons", "placeholder"],
       );
       check(
-        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
-        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Interrupt" : "Reply")),
+        "the new chat offers Interrupt while replying, then Reply, in step with the send button",
         [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;
@@ -1051,6 +1051,8 @@ function installRecorder() {
 
   // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
   const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
+  // Its reply's activity line gone (.reply-left: fading out, then its row closing, a moment after the reply ends).
+  await page.locator(".reply-left").waitFor({ state: "detached" });
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 

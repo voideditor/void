@@ -783,8 +783,11 @@ taken in, another chat's), it stays above that message as the conversation goes 
 one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
 anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
-While the agent waits for the user, a steady orange `ActivityDot` replaces the active step's spinner. Once the
-reply stops, an unfinished plan stays at the bottom with `CirclePause` in place of that spinner. Replacing or
+Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `Circle` to do. The active step's
+`LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply stops with the plan
+unfinished, `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
+paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
+twice lucide's (Dec 22: "the dot needs to be bigger"). Replacing or
 completing a plan puts it back in its reply, folded, without closing an open tool group. Once every step is done,
 there's no plan at the bottom until the agent writes a new one.
 
@@ -2371,30 +2374,28 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each: what's attached in one team's board isn't in another's), is kept in the app's data folder
   (`composer-drafts/`, a file each, its images as data URLs, never in the page's storage), written as typing pauses and as
   the app quits. After a restart, an update's too, each box has its own from its first frame: read before the window draws.
-  Sent, or emptied, it's gone; so is a deleted chat's, and at start one whose chat or worktree is gone. Moving the board's
-  box to another place takes its words and files along. Earlier versions kept the board's words alone, in the page's
-  storage: taken in once, as the team shown's.
-- **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
-  Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
-  Reply"). Pressing Enter immediately clears the input and shows an ordinary message below questions, requests and
-  the plan. Running counts and the activity line follow the latest message immediately, even while
-  it waits for delivery. Interruptions scroll with the
-  conversation and use the usual spacing, with no queue animation.
+  Sent, or emptied, it's gone; so is a deleted chat's, and at start one whose chat is gone (a board's is kept: its
+  worktree's folder isn't looked at then, as one on a stuck drive would hold up the start). Moving the board's box to
+  another place takes its words and files along, and what's attached goes to the box it was attached in, whatever's
+  shown once it's read. Earlier versions kept the board's words alone, in the page's storage: taken in once, as the team
+  shown's, with one team at most (with more, dropped: whose board each was typed in isn't known).
+- **Interrupting a reply** (`Steers`, `main/threads.ts` `interruptFor`, `main/steering.ts`). What the user sends while a
+  reply goes interrupts it, for every agent alike (the user's call, Dec 22: "lets just do interrupt mode only for now"):
+  the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
+  agent takes to stop), and the message goes as the next turn.
+  While a reply goes, the input box's placeholder is Interrupt, not Reply. Pressing Enter immediately clears the input and
+  shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
+  Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line
+  follow the latest message immediately, and the line stays through the stop into the next reply. Messages scroll with
+  the conversation and use the usual spacing, with no queue animation.
   You can send again while earlier sends are saving. Before the agent writes or calls a tool, a follow-up extends
-  your prompt and starts the reply again with the combined message. Once work has begun, adjacent messages from
-  you still waiting for delivery join in the queue instead. Both show one bubble, one newline between sends, files
-  in order. Never join across reports, other senders or messages the agent has already taken in during its turn.
-  If a save fails, the unsent text and files return ahead of your draft.
-  Until delivery starts, hover for the same Copy and Edit buttons as on a sent message. The pencil returns your
-  message and files to the focused input box, ahead of any draft. Drag to reorder messages. Agent reports share
-  the delivery order and appear as agent activity only.
-  Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
-  reports the user message, keeping completed output before it and dropping any draft Codex abandoned.
-  Claude Code takes it with its next tool
-  result (`priority: "next"`), API models at the end of a step, and ACP agents on the next turn. Each accepted message
-  appears where it joined the conversation. When a reply finishes, stops or fails, the remaining messages go in order
-  into one follow-up. A turn that accepts a message just before finishing without answering it also gets a follow-up.
-  An edit leaves pending messages for the replacement reply. Archived chats save them without replying.
+  your prompt and starts the reply again with the combined message. Both show one bubble, one newline between sends,
+  files in order. If a save fails, the unsent text and files return ahead of your draft.
+  Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
+  them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
+  step, and ACP agents on the next turn. Each accepted message appears where it joined the conversation. When a reply
+  finishes, stops or fails, the remaining messages go in order into one follow-up. An edit leaves pending messages for
+  the replacement reply. Archived chats save them without replying.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

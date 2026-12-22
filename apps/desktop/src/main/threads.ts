@@ -23,7 +23,7 @@ import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
-import { going } from "./replies";
+import { going, stopGoing } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
@@ -140,6 +140,20 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
   return { threadId, text, files, id, sender, skipQuestions };
 }
 
+/**
+ * Sent as a reply goes, a message interrupts it (the user's call, Dec 22: "lets just do interrupt mode only for now"): the
+ * reply stops before the message is saved, so it can't take it in, and its end sends it and asks for the next (ai.ts settle).
+ */
+function interruptFor(threadId: string): void {
+  const reply = going(threadId);
+  if (!reply) return;
+  // A message after a Stop (ai.ts interrupt) is answered all the same.
+  reply.halted = false;
+  if (reply.over) return;
+  reply.interrupted = true;
+  void stopGoing(threadId, reply, false);
+}
+
 /** The page starts an idle chat's reply. If a steer misses the end of a reply, start the next one here. */
 async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   const { threadId, text, files, id, sender, skipQuestions } = await prepare(args);
@@ -147,7 +161,10 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   if (steer) {
     const appendTo = args[3]?.appendTo;
     const combined = appendTo && await revisePrompt(threadId, appendTo, { ...source, text, files, createdAt: Date.now() });
-    if (!combined) await steered(threadId, text, files, source);
+    if (!combined) {
+      interruptFor(threadId);
+      await steered(threadId, text, files, source);
+    }
   } else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);

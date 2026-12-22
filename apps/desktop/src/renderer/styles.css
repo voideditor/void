@@ -1935,17 +1935,6 @@ svg.interrupted-icon {
   grid-area: message;
 }
 
-/* Lifted while it's dragged, over the others it passes. */
-.steer.moving {
-  position: relative;
-  z-index: 1;
-  cursor: grabbing;
-}
-
-.steer.moving :is(.message, .chat-message) {
-  box-shadow: var(--shadow-sm);
-}
-
 .steer > .chat-message {
   padding: 2px var(--inset-row);
   border-radius: var(--radius-sm);

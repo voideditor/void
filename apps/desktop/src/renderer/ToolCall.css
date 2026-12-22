@@ -243,7 +243,8 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   user-select: text;
 }
 
-/* A checklist an agent keeps. Waiting for the user takes precedence over the spinner. */
+/* A checklist an agent keeps. Its icons are all gray, the current step's too (the user's call, Dec 22: "plan icons are gray
+   instead of colored"). */
 .todo-list {
   display: flex;
   flex-direction: column;
@@ -270,17 +271,10 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   color: var(--faint);
 }
 
-/* Center the dot in the same 14px slot as the spinner so the text stays put. */
-.todo-step > .activity-dot {
-  flex: none;
-  margin: 7px 3px 0;
-}
-
 .todo-step.in_progress {
   font-weight: var(--weight-medium);
 }
 
-.todo-step.in_progress > svg,
 .tool-waiting {
   color: var(--busy);
 }
@@ -288,10 +282,6 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
 .todo-step.completed,
 .todo-step.cancelled {
   color: var(--muted);
-}
-
-.todo-step.completed > svg {
-  color: var(--added);
 }
 
 .todo-step.cancelled > span {

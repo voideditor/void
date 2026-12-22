@@ -3,8 +3,9 @@
 // beside it, never gone while the agent writes, thinks or runs tools. Thinking, then Running tools for the whole run of
 // calls it's on (never Thinking between them), the run opening under it; once prose follows, the run is its reply's, as Ran
 // tools, opened if it was, and the line says Thinking again. Its words change at most once a second, crossfading in place;
-// with reduced motion, at once. Come back to while a call of its run still goes (its New line over that call): each call
-// drawn once, never in its reply and on the line both.
+// with reduced motion, at once. Waiting on the user, it fades out, and it's straight back if the reply goes on as it does;
+// as the reply stops for a message the user sent, it says Thinking, the run it was on in its reply. Come back to while a call
+// of its run still goes (its New line over that call): each call drawn once, never in its reply and on the line both.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
@@ -146,7 +147,8 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
 
     // A plan, then a run of calls with pauses between them: one line, Running tools, never Thinking between calls.
     await plan(`plan-${motion}`, 0);
-    await log.locator(".chat-plan .todo-step.in_progress").waitFor();
+    // Its current step turns while the reply works (a circled dot as it waits or once it's over: newtools.js).
+    await log.locator(".chat-plan .todo-step.in_progress > svg.spin").waitFor();
     for (const [i, id] of ["a", "b", "c"].map((n) => `${n}-${motion}`).entries()) {
       await read(id);
       if (i === 0) await lineSays("Running tools");
@@ -203,15 +205,17 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
   assert.deepEqual(errors, []);
 });
 
-test("a message waiting to be taken in sits above the activity line, which stays the chat's last", async (t) => {
+test("answered as its line fades out, a reply's line is straight back; a message sent as it runs tools waits above it, which says Thinking as the reply stops", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   const control = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
-    const control = { started: Promise.withResolvers(), end: Promise.withResolvers() };
+    const control = { started: Promise.withResolvers(), end: Promise.withResolvers(), prompts: [] };
     load("./cli-agents/codex").codex.run = async (_, turn) => {
       if (turn.ephemeral) return turn.emit({ type: "text", delta: "Example task" });
+      control.prompts.push(turn.prompt);
       turn.emit({ type: "session", id: "session" });
       control.emit = turn.emit;
+      control.approve = turn.approve;
       control.started.resolve();
       await control.end.promise;
     };
@@ -224,19 +228,71 @@ test("a message waiting to be taken in sits above the activity line, which stays
   await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");
   await control.evaluate((c) => c.started.promise);
+  const lineSays = (words) => log.locator(".messages-inner > .reply-pending .tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
+  await lineSays("Thinking");
+
+  // Waiting on the user, the line fades out where it was; answered as it does (Allow, clicked once it's a quarter faded), the
+  // reply goes on, and its line's straight back: never two, and opaque from the first frame it's back.
+  const watching = await page.evaluateHandle(() => {
+    const frames = [];
+    const back = Promise.withResolvers();
+    // The frame Allow was clicked in.
+    let clicked = null;
+    const tick = () => {
+      const inner = document.querySelector(".messages:not([hidden]) .messages-inner");
+      const line = inner?.querySelector(":scope > .reply-pending");
+      const left = inner?.querySelector(":scope > .reply-left");
+      const opacity = Number(getComputedStyle(line ?? left ?? document.body).opacity);
+      frames.push({ lines: inner?.querySelectorAll(":scope > :is(.reply-pending, .reply-left)").length, line: !!line, left: !!left, opacity });
+      const allow = left && opacity <= 0.75 && [...inner.querySelectorAll(".asks button")].find((button) => button.textContent === "Allow");
+      if (clicked === null && allow) {
+        clicked = frames.length - 1;
+        allow.click();
+      }
+      // Back a few frames: done.
+      if (clicked !== null && frames.slice(clicked).filter((f) => f.line).length >= 10) back.resolve({ frames, clicked });
+      else requestAnimationFrame(tick);
+    };
+    tick();
+    setTimeout(() => back.resolve({ frames, clicked }), 10000);
+    return { back: back.promise };
+  });
+  await control.evaluate((c) => void c.approve({ id: "deploy", tool: "bash", summary: "Deploy the site" }));
+  const { frames, clicked } = await watching.evaluate((w) => w.back);
+  assert.ok(clicked !== null, "the line faded out as the reply waited on the user, Allow on its card");
+  const after = frames.slice(clicked);
+  const at = after.findIndex((f) => f.line);
+  const seen = JSON.stringify(after.slice(0, at + 2));
+  assert.ok(after.every((f) => f.lines <= 1), `never two lines: ${seen}`);
+  // The one fading out comes back: the frame before, it was still there (gone 650ms on).
+  assert.ok(at > 0 && after[at - 1].left, `back as it faded, not anew: ${seen}`);
+  assert.ok(after.slice(at).every((f) => f.line && !f.left && f.opacity === 1), `opaque, alone, from the first frame it's back: ${seen}`);
+  await log.locator(".asks").waitFor({ state: "detached" });
+
+  // A run of calls, then a message sent as it works: the reply stops for it, its run in it, no longer live, and its line says
+  // Thinking; the message waits between them, and the line stays the chat's last.
   await emit({ type: "tool-start", id: "slow", server: null, name: "bash", input: { command: "sleep 30" } });
-  await log.locator(".reply-pending .tool-group-title", { hasText: /^Running tools$/ }).waitFor();
-  // Sent while it works: a message waiting, then the line, last.
+  await lineSays("Running tools");
   await input.fill("Also check the footer");
   await input.press("Enter");
   await log.locator(".steers").waitFor();
   const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
   assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));
+  await lineSays("Thinking");
+  assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-group").count(), 1, "the run's in its reply as it stops");
+  assert.equal(await log.locator(".reply-pending .tool-call-chevron").count(), 0, "and not on the line");
   assert.equal(await log.locator("canvas.void-braille").count(), 1);
-  // Its turn over, the message waiting starts the next, which ends at once too; then there's no line.
+  // Its turn over, its call ends stopped, and the message waiting goes as the next turn, which ends at once too; then
+  // there's no line.
   await control.evaluate((c) => c.end.resolve());
   await log.locator(".steers").waitFor({ state: "detached" });
   await log.locator(".reply-pending").waitFor({ state: "detached" });
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const saved = await page.evaluate((id) => window.api.readChat(id), id);
+  const slow = saved.messages.flatMap((m) => m.parts ?? []).find((part) => part.toolCallId === "slow");
+  assert.deepEqual([slow?.state, slow?.errorText], ["output-error", "The user stopped this."]);
+  const prompts = await control.evaluate((c) => c.prompts);
+  assert.ok(prompts.length === 2 && JSON.stringify(prompts[1]).includes("Also check the footer"), JSON.stringify(prompts));
   assert.deepEqual(errors, []);
 });
 

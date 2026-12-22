@@ -1478,8 +1478,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
   turn it off) stays inside the input, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches' `CornerDownRight` under it), then
-  `Plus` for a new one, named by the branch it comes off (the project's own checkout by default; a plain folder's, its
-  name; with no folder, or its folder gone, No folder): never "New worktree". For sessions, other local and origin
+  `Plus` for a new one, named by the branch it comes off (the project's own checkout by default; Detached HEAD if it isn't
+  on a branch; a plain folder's name; No folder if absent): never "New worktree". For sessions, other local and origin
   branches without a row of their own follow, each with `Plus`. Picking one keeps the draft and starts a new worktree
   from that branch when sent, without switching an existing checkout. With a worktree picked that other agents
   have chats in (Claude Code's, Codex's, Cursor's, OpenCode's), Continue in Void scrolls with the board below Sessions

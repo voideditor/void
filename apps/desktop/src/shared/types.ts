@@ -115,11 +115,10 @@ export interface Project {
   mergeInto?: string;
   /** The linked project on the team shown. A local checkout can belong to several teams. */
   teamScope?: TeamProjectScope;
-  /**
-   * The branch its own checkout's on, which a new worktree's comes off unless another is picked (CreateThreadInput.baseBranch).
-   * Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder (or with its folder gone).
-   */
+  /** Its checkout's label: branch or folder name; null with no folder or its folder gone. */
   branch: string | null;
+  /** The actual Git branch, never a folder name. Null on detached HEAD or without a repository. */
+  checkoutBranch: string | null;
   /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.

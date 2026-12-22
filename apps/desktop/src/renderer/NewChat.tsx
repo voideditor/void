@@ -303,11 +303,17 @@ function KindPicker({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => 
   );
 }
 
+/** A detached checkout's folder name can itself be the name of a different, selectable branch. */
+function checkoutLabel(project: Project | undefined) {
+  if (!project?.branch) return "No folder";
+  return project.git && project.checkoutBranch === null ? "Detached HEAD" : project.branch;
+}
+
 function WorktreePicker({ target, project, session, onPick }: { target: Target; project: Project | undefined; session: boolean; onPick: (target: Target) => void }) {
   const worktrees = project?.worktrees ?? [];
   const repo = session && project?.git && project.branch ? project : undefined;
   const { branches, onOpenChange } = useBranchPicker(repo);
-  const checkedOut = new Set([project?.branch, ...worktrees.map((w) => w.branch)]);
+  const checkedOut = new Set([project?.checkoutBranch, ...worktrees.map((w) => w.branch)]);
   const bases = new Set(branches.filter((b) => !checkedOut.has(b)));
   // Keep the selected option mounted while the menu is shut or its refs are being read.
   const base = repo && target.baseBranch;
@@ -331,7 +337,7 @@ function WorktreePicker({ target, project, session, onPick }: { target: Target; 
         ),
         // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
         // folder to make one in, none.
-        { value: NEW_WORKTREE, label: project?.branch ?? "No folder", icon: <Plus size={14} /> },
+        { value: NEW_WORKTREE, label: checkoutLabel(project), icon: <Plus size={14} /> },
         ...[...bases].map((label) => ({ value: NEW_WORKTREE + label, label, icon: <Plus size={14} /> })),
       ]}
       onChange={pick}

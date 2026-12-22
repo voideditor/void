@@ -1463,7 +1463,6 @@ svg.interrupted-icon {
 
 .messages-inner {
   position: relative;
-  anchor-scope: --plan-heading;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1993,21 +1992,17 @@ svg.interrupted-icon {
   cursor: pointer;
 }
 
+/*
+ * The going reply's activity line (ActivityLine): a row of its own at the chat's end, after any messages waiting to be
+ * taken in, never beside or over what's above it. Its run of calls, opened, under it as a reply's run's are.
+ */
 .reply-pending {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 7px;
-  line-height: var(--leading-md);
-  color: var(--muted);
+  min-width: 0;
 }
 
-/* Between calls below the plan, don't add a row. A steer between them puts the same cube back below it. */
-.reply:has(> .chat-plan:not(:last-child)) + .reply-pending {
-  position: absolute;
-  position-anchor: --plan-heading;
-  left: calc(anchor(right) + var(--inset-row));
-  align-self: anchor-center;
+/* Nothing to open yet (Thinking, Compacting): its fold's off, never pointed at as one. */
+.reply-pending > .tool-group-head:disabled {
+  cursor: default;
 }
 
 .thread-composer {

@@ -194,11 +194,12 @@ test("steering during startup, thinking and turn completion", async (t) => {
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
   await emit({ type: "text", delta: "Checking checkout" });
   await log.getByText("Checking checkout").waitFor();
-  assert.equal(await log.locator(".reply-pending").count(), 0, "the cube clears as text streams");
+  assert.ok(await cube.isVisible(), "the same cube stays, Thinking, as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
-  const active = log.locator(".chat-plan + .tool-group .tool-group-head", { hasText: "Running tools" });
+  // The run's on the reply's one activity line, after the plan, with the same cube: nothing else turns one.
+  const active = log.locator(".reply:has(> .chat-plan:last-child) + .reply-pending .tool-group-head", { hasText: "Running tools" });
   await active.locator("canvas.void-braille").waitFor();
-  assert.equal(await log.locator(".reply-pending").count(), 0, "the tool group owns the cube");
+  assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
   await active.click();
   await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).locator(".lucide-file-text").waitFor();
   await active.click();
@@ -232,11 +233,16 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await group.getByText("Reading totals.ts").waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
-  await toggle.getByText("Ran tools").waitFor();
-  await log.locator(".reply-pending", { hasText: "Thinking" }).waitFor();
+  // Between calls the run's line still says Running tools: Thinking never splits off it.
+  await page.waitForTimeout(1200);
+  await toggle.getByText("Running tools").waitFor();
+  assert.equal(await log.locator(".reply-pending").count(), 1);
+  // Prose after it: the run's its reply's, as Ran tools, still open, and the line below says Thinking.
   await emit({ type: "text", delta: "Checking fees" });
   await log.getByText("Checking fees").waitFor();
-  assert.equal(await log.locator(".reply-pending").count(), 0);
+  await toggle.getByText("Ran tools").waitFor();
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+  await log.locator(".reply-pending", { hasText: "Thinking" }).waitFor();
   await plan(4);
   await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
   await thinkingAfterPlan.waitFor();
@@ -247,7 +253,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await group.getByText("Background agent Refunds says").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
-  assert.deepEqual(await log.locator(".user-message .message-text, .tool-group-title").allTextContents(),
+  assert.deepEqual(await log.locator(".user-message .message-text, .reply .tool-group-title").allTextContents(),
     ["Review checkout", "Ran tools", burst, "Ran tools"]);
   // The active plan leads the next group. When it rejoins the two reads, the group must not remount.
   for (const path of ["fees.ts", "rates.ts"]) {
@@ -256,15 +262,15 @@ test("steering during startup, thinking and turn completion", async (t) => {
   }
   const fees = log.locator(".tool-group").nth(2);
   const rows = fees.locator(".tool-call-title:visible");
-  await fees.getByText("Ran tools").click();
+  await fees.locator(".tool-group-head").click();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
   await log.locator(".chat-plan").waitFor({ state: "detached" });
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
   assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
   await emit({ type: "compaction", state: "started" });
-  await log.getByText("Compacting", { exact: true }).waitFor();
-  assert.equal(await log.locator(".reply-pending").count(), 0, "Compacting replaces Thinking");
+  await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
+  assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");
   await emit({ type: "compaction", state: "made" });
   await send("Check shipping too");
   const shipping = sent("Check shipping too");
@@ -590,7 +596,7 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   const expected = [...start, "Checking shipping now.", "And tax", "And refunds", "Done. All totals checked."];
   await log.getByText(expected.at(-1), { exact: true }).waitFor();
   assert.deepEqual(await rows.allTextContents(), expected);
-  assert.equal(await log.locator(".reply-pending").count(), 0, "no thinking indicator under streaming text");
+  assert.equal(await log.locator(".messages-inner > .reply-pending").count(), 1, "the activity line stays, under the text, till the turn's done");
   await capture(app, page, "-order");
   await server.evaluate((s) => s.notify("turn/completed", { turn: { id: "turn", status: "completed" } }));
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);

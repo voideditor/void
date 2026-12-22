@@ -728,10 +728,14 @@ each marked with `Sparkles`. Open a plan for its steps or a report for its full 
 call opens its chat in the Background tab. User messages, prose, answers and messages between regular agents or
 sessions break the group.
 
-While tools run, the whole active group sits below the current plan. Even a single running tool folds under
-“Running tools” with the spinning cube as its icon. Opening it shows each call's own icon and label. Keep just one
-cube, on the group header, never another underneath. Once done, a single call shows its own line and a group
-says “Ran tools”.
+While a reply works, the run of calls it ends with is on its activity line (Waiting for a reply), below the current plan:
+“Running tools” with the spinning cube as its icon, even for a single call, and through the pauses between its calls (the
+user's call, Dec 22: Thinking “separates from the currently running tool group and then rejoins it frequently which is not
+what i want at all”). Opening the line shows each call's own icon and label. Once prose, a message, an answer or a visual
+follows the run, or the reply ends or waits on the user, the run is in its reply: a single call shows its own line, a group
+says “Ran tools”, still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
+reply. A run still going in a reply (two in parallel, a stopped reply's) says “Running tools” with `Wrench`, never a second
+cube.
 
 Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
 line up with both, open or closed. The disclosure ends at the caret. Hover adds a `--hover` background extending
@@ -822,7 +826,8 @@ chevron after its words, turning down as it opens (a background agent's or backg
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
 On the board the caret comes before the heading and the heading keeps its `--hover` fill. While the reply waits for a
-summary, Compacting stands alone with a spinning `LoaderCircle` and no caret. Once ready, Compacted joins adjacent tools
+summary, its activity line says Compacting (Waiting for a reply); with no line (a run's page), Compacting stands alone with a
+spinning `LoaderCircle` and no caret. Once ready, Compacted joins adjacent tools
 in the reply, in order, or stays on its own if there are none. It opens to the summary when the agent provides one.
 Claude Code's and Codex's own compactions show the same, as they say them. A reply
 at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
@@ -1137,14 +1142,16 @@ dots). Lucide's `LoaderCircle` spins everywhere else.
 
 ### Waiting for a reply — `VoidBraille`
 
-Show at most one small spinning cube for the current reply. While the agent thinks, it sits at the end of the
-conversation, with “Thinking” visibly beside it, 7px apart, and no timer. Between calls under the current plan, put
-both beside the plan heading, 8 after the caret, so the chat doesn't gain and lose a row. Once tools follow a plan,
-reserve `--thinking-width` (11ch) after its heading even while busy. The heading can wrap in a narrow chat without
-covering Thinking. With just a plan, or after a new user message, keep Thinking below it. While tools run, put the cube on “Running tools” instead (Tool activity).
-A message to a regular agent gets the cube on its own “Messaging” line while being sent. Never add a separate Thinking
-line beneath an active call. Hide the cube while text streams in, the agent waits on the user or Compacting shows,
-and when the reply ends. Background work alone never shows it.
+From the moment a message is sent until its reply ends, a chat ends with one activity line (`ActivityLine`): the small
+spinning cube, 7px from what the reply is doing now, no timer (the user's call, Dec 22: “a simple way of shwoing the action
+the ai is currently taking if anything on the bottom of the chat”). It's a row of its own at the end of the conversation,
+after the plan and any messages waiting to be taken in, never beside or over anything. It says Thinking; Running tools
+while the reply ends with a run of calls, which opens under it (Tool activity); Compacting while a summary's awaited. Its
+words change in place at most once a second, the new crossfading over the old in 400ms while the line's width glides
+(`WordsIn`), its caret coming with a run to open; with reduced motion, at once. It stays through streaming text,
+the pauses between calls and after prose, and hides only while the agent waits on the user, and when the reply ends. It's
+the only cube in the chat: a call still running in a reply, or a message being sent, keeps its own icon. Small cubes all turn
+by the page's clock, so one drawn again carries on its turn. Background work alone never shows it.
 
 Only the input box and its own controls stay fixed. Status, requests, suggestions and messages scroll with the conversation.
 
@@ -2257,7 +2264,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
   Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
   Reply"). Pressing Enter immediately clears the input and shows an ordinary message below questions, requests and
-  the plan. Running counts and the Thinking line, when shown, follow the latest message immediately, even while
+  the plan. Running counts and the activity line follow the latest message immediately, even while
   it waits for delivery. Interruptions scroll with the
   conversation and use the usual spacing, with no queue animation.
   You can send again while earlier sends are saving. Before the agent writes or calls a tool, a follow-up extends
@@ -2313,7 +2320,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   until the transcript is ready. After 400 ms, mark the requested row while it loads. A new choice cancels
   that navigation. The session opens with the project and title above Main agent and the
   numbered agent tabs. The Main agent tab shows a disabled × on hover. There’s no + or side column.
-  The open chat uses the same Thinking line as a local chat while the session is working. In a session with
+  The open chat uses the same activity line as a local chat while the session is working. In a session with
   several chats, only a chat with a streaming reply gets that line.
   The chat history is read-only. If the session
   has a computer on record, the input box sends text to the selected chat (up to 16,000 characters, no attachments

@@ -327,7 +327,7 @@ const litIn = (page, selector) =>
   const length = (await reply.textContent()).length;
   await page.waitForFunction((before) => [...document.querySelectorAll(".messages:not([hidden]) .messages-inner > .reply")].at(-1)?.textContent.length > before, length);
   check(await page.isVisible('button[aria-label="Stop"]'), "reply grows while streaming");
-  check(!(await activity.isVisible()), "the Thinking cube is hidden while text streams");
+  check(await activity.isVisible() && (await activity.innerText()) === "Thinking", "the activity line stays, Thinking, while text streams");
   await settled(page);
   check(!(await activity.isVisible()), "the cube disappears at the end of the reply");
   check(await page.isVisible(".markdown table"), "markdown: table");
@@ -561,6 +561,8 @@ const litIn = (page, selector) =>
   await replyFailed(page);
   const cutOff = await savedOnce((m) => m.at(-1).role === "assistant" && JSON.stringify(m.at(-1).parts).includes('"tool-glob"'));
   check(cutOff.at(-1).role === "assistant" && JSON.stringify(cutOff.at(-1).parts).includes('"tool-glob"'), "cut off partway: saved as far as it got");
+  // Counted once the reply's over: till then its last run is on its activity line, not yet in it.
+  await page.locator(".messages:not([hidden]) .reply-pending").waitFor({ state: "detached" });
   const repliesBefore = await page.locator(".messages-inner > .reply").count();
   await retry.click();
   await settled(page);

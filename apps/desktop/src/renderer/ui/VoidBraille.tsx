@@ -34,7 +34,11 @@ function cube(text: string, pitch: number) {
 const LARGE = cube(largeText, 3);
 const SMALL = cube(smallText, 1.5);
 
-/** A loader: the cube tumbling in round dots, in the color of what's around it; still, as the icon, for reduced motion. */
+/**
+ * A loader: the cube tumbling in round dots, in the color of what's around it; still, as the icon, for reduced motion. The
+ * large one starts its turn as it's drawn. Small ones all turn together, by the page's clock, so one drawn in another's
+ * place (the reply's activity line, its words changing) carries on the same turn, never starting over.
+ */
 export function VoidBraille({ small = false }: { small?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const { frames, fps, pitch, left, top, width, height } = small ? SMALL : LARGE;
@@ -57,11 +61,21 @@ export function VoidBraille({ small = false }: { small?: boolean }) {
         ctx.fill();
       }
     };
-    draw(0);
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let at = 0;
-    const timer = setInterval(() => draw((at = (at + 1) % frames.length)), 1000 / fps);
-    return () => clearInterval(timer);
-  }, [frames, fps, pitch, left, top, width, height]);
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      draw(0);
+      return;
+    }
+    const frame = 1000 / fps;
+    const origin = small ? 0 : performance.now();
+    let timer = 0;
+    // Each frame on its beat, from the clock: a late tick never slows the turn or puts it out of step.
+    const tick = () => {
+      const since = performance.now() - origin;
+      draw(Math.floor(since / frame) % frames.length);
+      timer = window.setTimeout(tick, frame - (since % frame));
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, [small, frames, fps, pitch, left, top, width, height]);
   return <canvas ref={ref} className="void-braille" style={{ width, height }} aria-hidden />;
 }

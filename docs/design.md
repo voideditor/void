@@ -1111,15 +1111,22 @@ line tall before it comes, so nothing moves as it does.
 Waiting on something done elsewhere (GitHub's page, Google's, in the browser): `LoaderCircle` (14, spinning), 6 before
 what's waited on, in `--muted`.
 
-### Notice — `.notice`
+### Notice — `Notice`, `.notice`
 
-In a chat, under the reply it's about, something only the user can do (GitHub isn't connected, its push failed for want
-of it): an outlined block (`--border`, `--radius-md`), 12 by 16 in, its icon (GitHub's mark, 16), then its title (500)
-and under it a detail in `--muted`, and its one button at its right (primary). Done, it's gone, and the agent's told
-("GitHub’s connected now. Try that again."). A missing or disconnected folder and a team project without a
-checkout all show the same borderless notice in place of the board composer. It fills the empty composer’s entire
-area, including the picker row (76px tall, 12px from the bottom). The icon and action align with the input’s
-outer edges. Allow the notice to grow if its text wraps. Its title is “Folder disconnected” and
+When an action replaces a chat input, show it directly on the page, without a border, fill or shadow. Use the
+empty composer's space, including its picker row (76px tall), and align the icon (16) and primary action with
+its outer edges. Leave 12px on either side of the text: a short, single-line title (500) over a detail in
+`--muted`. Let the detail wrap and the row grow. If the title wouldn't fit, put the action below, still on the right.
+
+- **Archived**: the archive icon, “Restore this chat to continue.” or “Restore this worktree to continue.” and Restore.
+  Every chat in an archived worktree, including agent tabs and side chats, shows the worktree notice.
+- **Claude Code chat**: in the read-only transcript viewer, the agent's mark, what gets attached and Continue in Void.
+- **GitHub isn’t connected**: the same borderless notice under the reply whose push failed, with GitHub’s mark and
+  Connect GitHub. It doesn't replace a working input. Once connected, it disappears and the agent's told
+  “GitHub’s connected now. Try that again.”
+
+A missing or disconnected folder and a team project without a checkout all show the same notice in place of
+the board composer (12px from the bottom) or a shared session’s missing input. Its title is “Folder disconnected” and
 its detail is “Pick a location for this project.” For a known GitHub repository, the split primary button
 has **Default location** on the left and a down chevron on the right. The main button clones into the default project location
 or connects a matching checkout there. The menu offers **Folder already exists** (E) to pick the checkout
@@ -1439,7 +1446,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
   sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats: each Restore with the one restore
   icon, `ArchiveRestore`, in both lists; the user's call, Dec 19, "just use the typical restore icon"); one shown (from a link) opens only to
-  read, a bar in its input box's place (its icon, Archived, and Restore, its task's worktree back, or its own chat). A task never moves on its own: only its Status
+  read, with the borderless Archived notice in place of its input box (see Notice). A task never moves on its own: only its Status
   moves it (yours, or a teammate's on theirs). Its state as it's worked out and shared with the team (`TaskStatus`:
   working, needs you, ready, in PR, backlog, done) stays the same; Todo, Done and shelved are this computer's. A recurring task is a task as any other (its row a task's: its
   priority, dragged into order, opened, its whole menu), asked its words again in its chat on its schedule, in

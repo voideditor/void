@@ -973,23 +973,6 @@
   }
 }
 
-/* An archived chat's bar, in its input box's place (ThreadView): its icon, Archived, and Restore (or Reopen) at its right;
-   as tall and as round as the box, on the page, its words --muted. */
-.archived-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 5px 5px 5px 15px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  color: var(--muted);
-}
-
-.archived-bar > .button {
-  margin-left: auto;
-}
-
 .task-history,
 .task-priority,
 .task-person {
@@ -2439,24 +2422,26 @@ body[style*="pointer-events: none"]::before {
   color: var(--muted);
 }
 
-/* In a chat, something only the user can do (GitHub isn't connected): an outlined block, its icon, its title and a detail
-   under it, and its one button at its right. */
+/* No box around a notice. In a narrow chat let the action wrap before it crowds the words. */
 .notice {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
 }
 
-.notice > svg {
+.notice > :first-child {
   flex: none;
+  width: 16px;
+  height: 16px;
 }
 
 .notice-words {
   flex: 1;
-  min-width: 0;
+}
+
+.notice > :last-child {
+  margin-left: auto;
 }
 
 .notice-title,
@@ -2466,6 +2451,7 @@ body[style*="pointer-events: none"]::before {
 
 .notice-title {
   font-weight: var(--weight-medium);
+  white-space: nowrap;
 }
 
 .notice-detail {

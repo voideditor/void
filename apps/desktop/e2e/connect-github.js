@@ -179,12 +179,13 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
     detail: await card.locator(".notice-detail").textContent(),
     buttons: await card.locator("button").allTextContents(),
     icon: await card.locator(":scope > svg").count(),
+    border: await card.evaluate((el) => getComputedStyle(el).borderStyle),
     // Under the reply: below every message.
     under: await card.evaluate((el) => Math.round(el.getBoundingClientRect().top - Math.max(...[...document.querySelectorAll(".messages:not([hidden]) .message")].map((m) => m.getBoundingClientRect().bottom)))),
   };
   check(
-    said.title === "GitHub isn’t connected" && said.detail === "We need to connect so we can push your changes." && same(said.buttons, ["Connect GitHub"]) && said.icon === 1 && said.under >= 0,
-    "a reply whose push failed for want of GitHub: a card under it, GitHub's mark, GitHub isn't connected and why, with Connect GitHub",
+    said.title === "GitHub isn’t connected" && said.detail === "We need to connect so we can push your changes." && same(said.buttons, ["Connect GitHub"]) && said.icon === 1 && said.border === "none" && said.under >= 0,
+    "a reply whose push failed for want of GitHub: a borderless notice under it with GitHub's mark, why, and Connect GitHub",
     said,
   );
 

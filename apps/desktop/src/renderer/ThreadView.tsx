@@ -31,6 +31,7 @@ import { useSteers, withActivity, withSent } from "./Steers";
 import { inputOf, isRecord, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { Notice } from "./ui/Notice";
 import { VoidBraille } from "./ui/VoidBraille";
 import { EditingContext, UserBubble } from "./UserBubble";
 import { Remote, Widget } from "./Widget";
@@ -77,8 +78,8 @@ interface ThreadViewProps {
   going: boolean;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
-  /** Archived (restoreOf): only to read, a bar in its input box's place, Archived and this (Restore, Reopen). */
-  restore?: { label: string; run: () => void } | null;
+  /** Archived (restoreOf): only to read, with Restore in place of the input. */
+  restore?: { detail: string; run: () => void } | null;
 }
 
 export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, autoFocus = true, restore }: ThreadViewProps) {
@@ -158,17 +159,12 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   );
 }
 
-/** Its input box; archived (restoreOf), a bar in its place: its icon, Archived, and Restore (or Reopen). */
 function InputOrArchived({ restore, children }: { restore: ThreadViewProps["restore"]; children: ReactNode }) {
   if (!restore) return children;
   return (
-    <div className="archived-bar">
-      <Archive size={14} className="archived-bar-icon" />
-      <span className="label">Archived</span>
-      <button type="button" className="button" onClick={restore.run}>
-        {restore.label}
-      </button>
-    </div>
+    <Notice icon={<Archive />} title="Archived" detail={restore.detail}>
+      <button type="button" className="button primary" onClick={restore.run}>Restore</button>
+    </Notice>
   );
 }
 

@@ -2,7 +2,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { FileUIPart, UIMessage } from "ai";
 import { useEffect, useMemo } from "react";
 import type { AgentThread, Message } from "../shared/types";
+import { AgentIcon } from "./AgentIcon";
 import { useErrorPopup } from "./ui/ErrorPopups";
+import { Notice } from "./ui/Notice";
 import { chatFile } from "./chatFile";
 import { useChatScroll } from "./chatScroll";
 import { agentThreadQuery } from "./queries";
@@ -45,10 +47,10 @@ export function AgentThreadView({ thread, onRun, onOpenFile, onContinue }: Agent
         <ChatPlan part={plan} />
       </ChatPane>
       {continues && (
-        <div className="thread-composer agent-continue">
-          <div className="agent-continue-box">
-            <button type="button" className="button large" disabled={!data} onClick={() => data && onContinue(chatFile(thread, data.messages))}>Continue in Void</button>
-          </div>
+        <div className="thread-composer">
+          <Notice icon={<AgentIcon agent={thread.agent} />} title="Claude Code chat" detail="Start a new chat with this conversation attached.">
+            <button type="button" className="button primary" disabled={!data} onClick={() => data && onContinue(chatFile(thread, data.messages))}>Continue in Void</button>
+          </Notice>
         </div>
       )}
     </div>

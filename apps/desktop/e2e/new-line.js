@@ -128,6 +128,12 @@ async function run(page, app) {
     "left mid-paragraph: the New line over the whole paragraph",
     { midway, reply, answer: answer.id },
   );
+
+  // Sending something keeps it: it goes only as the chat's left and come back to.
+  await page.locator(".chat-place .thread-composer textarea").fill("One more thing");
+  await page.locator(".chat-place .thread-composer textarea").press("Enter");
+  await page.waitForFunction(() => document.querySelector(".chat-place .messages")?.textContent.includes("One more thing"));
+  check((await lines(page)).length === 1, "a message sent: the New line stays");
 }
 
 (async () => {

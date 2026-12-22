@@ -89,7 +89,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const draft = useDraft(saved, received);
   const { thread, messages } = draft.shown;
   const chatScroll = useChatScroll(true);
-  const news = useNewMark(saved);
+  const newMark = useNewMark(saved);
   const scroll = () => void chatScroll.scrollToBottom("instant");
   const active = isReplying(status, going);
   const replying = active || draft.sendingMessage;
@@ -108,7 +108,6 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       return void chatScroll.scrollToBottom();
     }
     const kind = replying || draft.composer.saving ? "steer" : "chat";
-    news.clear();
     openChatProject(thread);
     scroll();
     await draft.submit(typed, kind, async (id, sent) => {
@@ -129,7 +128,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} mark={news.mark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
+            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
               {!working && <ChatPlan part={plan} state={replying ? "waiting" : "paused"} />}
               {asks.questions.length > 0 && <Asks asks={asks.questions} />}
               {asks.actions.length > 0 && <Asks asks={asks.actions} />}

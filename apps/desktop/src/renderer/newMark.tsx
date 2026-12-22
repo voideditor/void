@@ -8,7 +8,7 @@ import { revealNewLine } from "./moved";
 
 // A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, or the window left for another app's) is
 // read as far as it showed then (Thread.seenUpTo); back to it, what's come since has a line over it, New, till it's left
-// again or the user sends something.
+// and come back to again (sending something keeps it).
 
 /** The window has the focus, as the main process says: its browser pane's page having it, it has it still. */
 let windowFocused = true;
@@ -76,9 +76,9 @@ export interface NewMark {
 
 /**
  * A chat's New line: set as it's come back to (shown, in a window with the focus) from where it was left, if anything's come
- * since; where it's read up to, saved as it's left and as a reply ends while it's watched. `clear`: the user's sent something.
+ * since; where it's read up to, saved as it's left and as a reply ends while it's watched.
  */
-export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenUpTo">): { mark: NewMark; clear: () => void } {
+export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenUpTo">): NewMark {
   const shown = useShown();
   const focused = useWindowFocused();
   const present = shown && focused;
@@ -112,10 +112,9 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   useLayoutEffect(() => {
     if (from.upTo && from.id === id) revealNewLine(id);
   }, [from, id]);
-  const clear = useCallback(() => setFrom({ id, upTo: null }), [id]);
   const upTo = from.id === id ? from.upTo : null;
   const mark = useMemo<NewMark>(() => ({ from: upTo, drawn: (messages, replying) => void (shownNow.current = { shown: messages, replying }) }), [upTo]);
-  return { mark, clear };
+  return mark;
 }
 
 /** Where the New line goes among a chat's messages (newLineIn), and how far they go told to its mark as they're drawn. */

@@ -851,7 +851,7 @@ a 1px line on either side fading from `--new` at the word to nothing at the edge
 or the window left for another app's), saved with it (`Thread.seenUpTo`: its message, and how many of that message's parts).
 Back to it, the line goes over the first thing come since: a message, or partway through a reply, a paragraph or a run of
 tool calls (split there). Out of sight, the chat is scrolled to it, a quarter of the way down, not left at its bottom. Left with a reply going, what was still coming (words streaming, a call not over) counts as new, all of it, never read partway: when in doubt, new (the user's call, Dec 22). Nothing new, none. It stays where it is while the chat's watched, more coming under it, and goes
-as the chat's left again (moving on, if more came meanwhile) or the user sends something.
+as the chat's left and come back to (moving on, if more came meanwhile); sending a message keeps it (the user's call, Dec 22).
 
 ### Count — `.count`
 

@@ -144,7 +144,8 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(N
   await page.keyboard.press("Escape");
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
   const main = page.getByRole("tab", { name: "Main agent", exact: true });
-  const switchView = page.locator(".thread-composer .composer-options > .pill:visible");
+  // Not its branch's pill (ChatBranch), under the box at its left: it switches no view.
+  const switchView = page.locator(".thread-composer .composer-options > .pill:visible:not([aria-label='Branch'])");
   const transcript = page.locator(".messages:not([hidden]) .messages-inner > .user-message");
   check((await switchView.count()) === 0 && (await transcript.count()) === 1, "a task starts with its first message and no composer switch");
   // Typing while the tab is focused sends the character to the input box.

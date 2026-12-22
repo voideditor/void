@@ -94,7 +94,8 @@ const threads = () => savedChats(DATA);
   await until(() => threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "assistant").length >= 2, 15000);
   const bubbles = await page.locator(".messages:not([hidden]) .message").allInnerTexts();
   check(bubbles.at(-1) === followup && threads().find((t) => t.id === chat.id)?.messages.at(-2)?.text === followup, "a later message shows as a bubble, as typed", bubbles);
-  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button').count()) === 0, "tasks have no view switch");
+  // (Its branch's pill, under the box at its left, switches no view: ChatBranch.)
+  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button:not([aria-label="Branch"])').count()) === 0, "tasks have no view switch");
 
   // ---- a new agent begins with the prompt its parent sent
   await page.fill(".thread-composer textarea", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');

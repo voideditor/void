@@ -573,11 +573,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(
     JSON.stringify(ci) ===
       JSON.stringify([
-        { text: "Build and test GitHub Actions · .github/workflows/ci.yml", href: "https://github.com/acme/demo/actions/workflows/ci.yml?query=branch%3Afeature" },
-        { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml?query=branch%3Afeature" },
+        { text: "Build and test GitHub Actions · .github/workflows/ci.yml", href: "https://github.com/acme/demo/actions/workflows/ci.yml" },
+        { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml" },
         { text: ".gitlab-ci.yml GitLab CI · .gitlab-ci.yml", href: null },
       ]),
-    "it lists each CI file: a workflow by its name (or its file's), with a link to its runs on this branch; GitLab's has none, the repository being on GitHub",
+    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub",
     ci,
   );
   const ciPlace = await page.evaluate(() => {
@@ -589,7 +589,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // As every web link in the app: clicked, beside the chat (a browser tab); ⌘-clicked, in the system's browser.
   await page.locator(".ci-item").first().click({ modifiers: ["Meta"] });
   const opened = await until(() => app.evaluate(() => globalThis.opened.slice()), 3000);
-  check(JSON.stringify(opened) === JSON.stringify(["https://github.com/acme/demo/actions/workflows/ci.yml?query=branch%3Afeature"]), "⌘-clicking one opens its runs in the system's browser", opened);
+  check(JSON.stringify(opened) === JSON.stringify(["https://github.com/acme/demo/actions/workflows/ci.yml"]), "⌘-clicking one opens its runs in the system's browser", opened);
   await shot("light-ci");
 
   await page.click('.side-tabs button[aria-label="New tab"]');

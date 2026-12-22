@@ -733,7 +733,7 @@ While tools run, the whole active group sits below the current plan. Even a sing
 cube, on the group header, never another underneath. Once done, a single call shows its own line and a group
 says “Ran tools”.
 
-Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1px so their lowercase letters
+Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
 line up with both, open or closed. The disclosure ends at the caret. Hover adds a `--hover` background extending
 6px on each side and 1px above and below the disclosure, not the row. The text and icons keep their color
 and position. The same rule applies to `+N`. Tool labels, results, errors, counts, plan steps and request text can

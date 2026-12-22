@@ -36,8 +36,6 @@ begin
     or not has_function_privilege('authenticated', 'public.replace_shared_turn(uuid,jsonb,text[])', 'execute')
     or has_function_privilege('authenticated', 'void_chat_private.check_message_sender()', 'execute')
   then raise exception 'Unexpected transcript privileges'; end if;
-  if exists (select from information_schema.columns where table_schema = 'public' and table_name = 'task_chats' and column_name = 'mode')
-  then raise exception 'Obsolete chat mode column'; end if;
 
   insert into auth.users(id) values (host), (peer);
   select id into strict team from public.orgs where created_by = host;
@@ -49,7 +47,20 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', host::text, true);
-  insert into public.task_chats(id, task_id, kind) values (chat, task, 'manager'), (fork, task, 'agent');
+  -- Old readers hide ordinary text in Spec mode. Neither an older host's insert,
+  -- update nor upsert can restore it; new hosts omit the compatibility column.
+  insert into public.task_chats(id, task_id, kind, mode) values (chat, task, 'manager', 'spec');
+  if not exists (select from public.task_chats where id = chat and mode = 'chat')
+  then raise exception 'Legacy insert hid the shared transcript'; end if;
+  update public.task_chats set mode = 'spec' where id = chat;
+  if not exists (select from public.task_chats where id = chat and mode = 'chat')
+  then raise exception 'Legacy update hid the shared transcript'; end if;
+  insert into public.task_chats(id, task_id, kind, mode) values (chat, task, 'manager', 'spec')
+    on conflict (id) do update set mode = excluded.mode;
+  insert into public.task_chats(id, task_id, kind) values (chat, task, 'manager'), (fork, task, 'agent')
+    on conflict (id) do update set kind = excluded.kind;
+  if (select count(*) from public.task_chats where id in (chat, fork) and mode = 'chat') <> 2
+  then raise exception 'Mode-less insert or upsert left a legacy reader guessing the mode'; end if;
   perform set_config('request.jwt.claim.sub', peer::text, true);
   update public.task_chats set title = 'Changed' where id = chat;
   if found then raise exception 'Teammate changed the chat'; end if;
@@ -106,12 +117,17 @@ begin
       {"type":"file","url":"private"},
       {"type":"text","text":"Second","voidItem":"12","voidDisplay":"hidden","voidFinished":"true","voidMode":{}},
       {"type":"text","text":"Third","voidItem":1.25,"voidDisplay":{"text":"secret"},"voidFinished":false},
-      {"type":"text","text":"Fourth","voidItem":9007199254740992},
+      {"type":"text","text":"Fourth","voidItem":9007199254740992,"voidDisplay":"note"},
       {"type":"text","text":{"content":"private"}},
       {"type":"dynamic-tool","text":"private"},
       {"type":"tool-result","output":"private"}
     ]', false) returning parts into actual;
   if actual is distinct from expected then raise exception 'Unexpected visible reply: %', actual; end if;
+  perform set_config('request.jwt.claim.sub', peer::text, true);
+  if not exists (select from public.task_chats c join public.messages m on m.chat_id = c.id
+    where c.id = chat and c.mode = 'chat' and m.id = reply and m.parts = expected)
+  then raise exception 'Legacy reader lost the plain-text reply after mixed-version upserts'; end if;
+  perform set_config('request.jwt.claim.sub', host::text, true);
   update public.messages set parts = expected || '[{"type":"reasoning","text":"private"}]'::jsonb, done = true where id = reply;
   if not exists (select from public.messages where id = reply and parts = expected and done)
   then raise exception 'Final reply lost state, ordering or privacy'; end if;

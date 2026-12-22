@@ -194,5 +194,19 @@ begin
 end;
 $$;
 
-alter table public.task_chats drop constraint task_chats_mode, drop column mode;
+-- 0.2.51 still selects and upserts mode on every shared chat. Its Spec reader
+-- hides plain text, which is now the entire transcript. Keep the column until
+-- those clients have upgraded, but never let a retry switch that reader back.
+update public.task_chats set mode = 'chat' where mode is distinct from 'chat';
+create function void_chat_private.chat_mode_for_legacy_readers() returns trigger
+language plpgsql security invoker set search_path = '' as $$
+begin
+  new.mode := 'chat';
+  return new;
+end;
+$$;
+revoke all on function void_chat_private.chat_mode_for_legacy_readers() from public, anon, authenticated, service_role;
+create trigger chat_mode_for_legacy_readers before insert or update of mode on public.task_chats
+  for each row when (new.mode is null or new.mode = 'spec')
+  execute function void_chat_private.chat_mode_for_legacy_readers();
 notify pgrst, 'reload schema';

@@ -56,7 +56,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 .tool-group-title,
 .chat-message-route {
   min-width: 0;
-  margin-block: -1px 1px;
+  margin-block: -1.5px 1.5px;
 }
 
 /* Keep the pointer on a disclosure, but let its words be dragged to copy just part of a line. */

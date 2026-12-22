@@ -190,8 +190,8 @@ async function check(page, app) {
         return box.top + box.height / 2;
       };
       return heads.flatMap((head) => [...head.children].map((part) => {
-        // As in other rows, the words sit a pixel higher. align-chat checks the actual lowercase letters.
-        const lift = part.matches(".tool-call-title, .tool-group-title") ? 1 : 0;
+        // align-chat measures the lowercase letters themselves, not the center of their line box.
+        const lift = part.matches(".tool-call-title, .tool-group-title") ? 1.5 : 0;
         return middle(part) + lift - middle(head);
       }));
     });

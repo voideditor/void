@@ -231,6 +231,12 @@
   color: var(--muted);
 }
 
+/* A file: laid out and drawn only near the view (2000 files were all laid out again each time the tab was shown); until it's
+   been laid out once, as tall as its row and its lines (boxStyle). */
+.changed-file-box {
+  content-visibility: auto;
+}
+
 /* A piece of a long file's lines: laid out and drawn only near the view; until then, as tall as it'd be unwrapped. */
 .diff-chunk {
   content-visibility: auto;

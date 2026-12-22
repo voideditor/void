@@ -312,7 +312,8 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const scopeKey = project?.id ?? scope.kind;
   const { person, onFilter } = useCreatorFilter(`${state.cloud.currentTeam}:${scopeKey}`);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
-  const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
+  // Every worktree's read afresh, each row's: not only those a task's page shows (statusFocus).
+  const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), queryFn: () => api.getStatus(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
   const context = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
   const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);

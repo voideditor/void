@@ -1,4 +1,6 @@
-import { realpath, stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { realpath, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
@@ -13,8 +15,27 @@ import type { StoredProject } from "./store";
 
 /** An agent just ran tools in the worktree: the page looks at its changes now rather than at its next look. */
 export function worktreeChanged(worktree: string): void {
+  lastStatus.delete(worktree);
   emit("worktree:changed", worktree);
 }
+
+/**
+ * Each worktree's status as last read: when, and the commits it was read at (its branch's, the default branch's, origin's).
+ * A project's worktrees the page isn't showing (not its task's, `focus`) are read again only once it's older than STALE_MS,
+ * a commit's moved, an agent's run tools there (worktreeChanged), or the window's back (edits made elsewhere meanwhile):
+ * a project of 16 worktrees ran 50 git commands every 5 s a task of it was shown.
+ */
+const lastStatus = new Map<string, { at: number; refs: string; status: WorktreeStatus }>();
+const STALE_MS = 30_000;
+
+/** A worktree's status as last read, if the page isn't showing it (not in `focus`) and it's fresh, read at the same commits (`at`). */
+function kept(worktree: string, at: string, focus: readonly string[] | undefined): WorktreeStatus | null {
+  const last = lastStatus.get(worktree);
+  return focus && !focus.includes(worktree) && last?.refs === at && Date.now() - last.at < STALE_MS ? last.status : null;
+}
+
+/** Returning to Void, the user may have edited any worktree elsewhere. */
+export const clearStatusCache = () => lastStatus.clear();
 
 // A focus refresh can ask about every worktree in every project at once. Bound only these background
 // commands together, leaving interactive Git operations free to run while the queue drains.
@@ -45,7 +66,7 @@ function commitTimes() {
 }
 
 /** Each worktree's uncommitted lines and merge state, and the pull requests its branch has had since it was made. */
-export async function projectStatus(project: StoredProject, shown: Worktree[]): Promise<Record<string, WorktreeStatus>> {
+export async function projectStatus(project: StoredProject, shown: Worktree[], focus?: readonly string[]): Promise<Record<string, WorktreeStatus>> {
   const repo = project.path;
   if (!repo || !shown.length) return {};
   // Read the refs after the network request. A branch can advance while GitHub is answering.
@@ -78,8 +99,13 @@ export async function projectStatus(project: StoredProject, shown: Worktree[]): 
       const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
       // Its branch's base: its task's branch, for an agent's; else the default one.
       const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
-      // Both comparisons count the same untracked lines. When the base is HEAD, the entire diff is the same.
       const head = w.branch ? refs.get(`refs/heads/${w.branch}`) : undefined;
+      const at = JSON.stringify([head, refs.get(`refs/heads/${defaultBranch}`), refs.get(`refs/remotes/origin/${branch}`), own[0]?.state]);
+      const ownPrs = prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since);
+      const last = kept(w.path, at, focus);
+      if (last) return [[w.path, { ...last, prs: ownPrs }]];
+      const read = Date.now();
+      // Both comparisons count the same untracked lines. When the base is HEAD, the entire diff is the same.
       const loose = untrackedLines(w.path);
       const uncommitted = linesSince(w.path, "HEAD", loose);
       const [lines, total, merge, committedAt, pushes] = await Promise.all([
@@ -90,7 +116,9 @@ export async function projectStatus(project: StoredProject, shown: Worktree[]): 
         pushesOf(w.path, [...mine].filter((b): b is string => !!b && refs.has(`refs/remotes/origin/${b}`)), since),
       ]);
       const pushed = !!branch && head !== undefined && refs.get(`refs/remotes/origin/${branch}`) === head;
-      return [[w.path, { ...lines, total, ...merge, pushed, pushes, prs: prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since), activeAt: Math.max(committedAt, since) }]];
+      const status = { ...lines, total, ...merge, pushed, pushes, prs: ownPrs, activeAt: Math.max(committedAt, since) };
+      lastStatus.set(w.path, { at: read, refs: at, status });
+      return [[w.path, status]];
     }),
   );
   return Object.fromEntries(statuses.flat());
@@ -146,13 +174,40 @@ const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>
 export async function diffSince(dir: string, since: string): Promise<string> {
   const tracked = await patch(dir, "diff", since).catch(() => "");
   const files = await untracked(dir);
+  return tracked + (await untrackedDiff(dir, files).catch(() => eachUntracked(dir, files)));
+}
+
+/** How many paths a git command's given at once: Windows' command line holds 32767 characters. */
+const PATHS_AT_ONCE = 100;
+
+/**
+ * Untracked files' changes, as new files, in two git commands however many there are: each put in an index of their own
+ * (intent to add; the worktree's own index untouched), then diffed against it, as `git diff --no-index` gives each. A git
+ * command a file (eachUntracked), every 5 s the Changes tab's shown, was 500 at most each time.
+ */
+async function untrackedDiff(dir: string, files: string[]): Promise<string> {
+  if (files.length === 0) return "";
+  const index = path.join(tmpdir(), `void-untracked-${randomUUID()}`);
+  const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_INDEX_FILE: index };
+  try {
+    // Literal: a file named like pathspec magic (":(glob)…") is that file.
+    for (let i = 0; i < files.length; i += PATHS_AT_ONCE) await exec("git", ["--literal-pathspecs", "add", "--intent-to-add", "--", ...files.slice(i, i + PATHS_AT_ONCE)], { cwd: dir, env });
+    const args = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"];
+    return (await exec("git", args, { cwd: dir, env, maxBuffer: 256 * 1024 * 1024 })).stdout;
+  } finally {
+    await rm(index, { force: true });
+  }
+}
+
+/** The same, a `git diff --no-index` a file, 8 at once: where git can't make an index of their own. */
+async function eachUntracked(dir: string, files: string[]): Promise<string> {
   const added: string[] = [];
   for (let i = 0; i < files.length; i += 8) {
     // `git diff --no-index` exits with 1 when the two differ.
     const diffs = files.slice(i, i + 8).map((file) => patch(dir, "diff", "--no-index", "--", "/dev/null", file).catch((err: unknown) => (err instanceof ExecError && err.code === 1 ? err.stdout : "")));
     added.push(...(await Promise.all(diffs)));
   }
-  return tracked + added.join("");
+  return added.join("");
 }
 
 /** The repository's branches and origin's, each's commit, by its full ref: one call tells which branches origin has as they are here. */

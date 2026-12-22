@@ -228,9 +228,9 @@ export async function noProject(): Promise<string> {
 }
 
 /** Git's state of each of a project's worktrees, by path. */
-export async function projectWorktreeStatus(projectId: string) {
+export async function projectWorktreeStatus(projectId: string, focus?: string[]) {
   const project = await projectOf(projectId);
-  return project?.path ? projectStatus(project, await statusWorktrees(project)) : {};
+  return project?.path ? projectStatus(project, await statusWorktrees(project), Array.isArray(focus) ? focus.filter((w) => typeof w === "string") : undefined) : {};
 }
 
 const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;

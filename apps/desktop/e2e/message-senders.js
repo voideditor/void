@@ -14,7 +14,7 @@ let chat;
 fake("account", { currentAccount: async () => account, ok: ({ data }) => data });
 fake("analytics", { installId: () => "machine" });
 fake("cloud", { cloudState: () => ({ me: owner, currentTeam: "project" }) });
-fake("data", { store: { thread: async () => chat, update: async (_, apply) => apply(chat) } });
+fake("data", { store: { thread: async () => chat, whole: async () => chat, update: async (_, apply) => apply(chat) } });
 fake("ipc", { emit() {} });
 for (const name of ["compaction", "compactor", "status", "agent/index", "agent/stream", "agent/user"]) fake(name, {});
 

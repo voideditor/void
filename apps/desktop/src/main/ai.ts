@@ -329,7 +329,7 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 const approval =
   (ctx: ToolContext, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
-    const chat = await app().store.thread(ctx.requestTarget.threadId);
+    const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
     return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
@@ -360,7 +360,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     plugins: {},
     notify,
     // The user's own, not the app's, a teammate's or another chat's.
-    unread: async () => !!(await store.thread(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
+    unread: async () => !!(await store.whole(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
     ...(await promptContext(store, thread, { model: option.id })),
     env: await projectKeys(thread, envVars, keysChanged),
     chatModels: modelChoices(listed.models),

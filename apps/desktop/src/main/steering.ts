@@ -96,8 +96,8 @@ export const reorder = (threadId: string, ids: string[]): Promise<void> =>
 
 /** Drain pending entries. During a reply include messages saved directly since its previous read. */
 export async function takeSteers(threadId: string, from?: number): Promise<Message[]> {
-  const saved = await store.thread(threadId);
-  if (!saved?.steers) return from === undefined ? [] : saved?.messages.slice(from) ?? [];
+  const saved = await store.whole(threadId);
+  if (!saved?.steers) return from === undefined || !saved || saved.messages.length <= from ? [] : structuredClone(saved.messages.slice(from));
   const sent = await store.update(threadId, (thread) => {
     const drained = appendSteers(thread);
     return from === undefined ? drained : thread.messages.slice(from);

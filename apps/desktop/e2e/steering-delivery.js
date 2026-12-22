@@ -12,6 +12,7 @@ let chat, beforeWrite;
 const store = {
   need: async () => structuredClone(chat),
   thread: async () => structuredClone(chat),
+  whole: async () => chat,
   update: async (_, change) => {
     beforeWrite?.();
     const next = structuredClone(chat);

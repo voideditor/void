@@ -8,7 +8,7 @@ import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
-import { cloudSession, cloudState, projectsChanged } from "./cloud";
+import { cloudSession, cloudState, firstBoard, projectsChanged } from "./cloud";
 import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
@@ -272,7 +272,8 @@ async function shownFolders(): Promise<string[]> {
 }
 
 export const projectHandlers = {
-  getState: loadState,
+  // Wait outside loadState's layout queue: opening the team can itself update projects.
+  getState: () => firstBoard().then(loadState),
   teamProjects: async (team) => {
     const { me, teams, shared } = cloudState();
     if (!me || !teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");

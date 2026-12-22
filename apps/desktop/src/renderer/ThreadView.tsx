@@ -19,7 +19,7 @@ import { openChatProject, useChatEditing } from "./chatEditing";
 import { FileCards } from "./FileCards";
 import { IncomingMessage, messageAuthor, OutgoingMessage } from "./ChatMessage";
 import { ChatBranch, ChatPickers } from "./ChatPickers";
-import { Composer } from "./Composer";
+import { Composer, type ComposerProps } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
@@ -47,7 +47,8 @@ function useInlineReply(thread: Thread, send: Send) {
   });
 }
 
-interface ThreadViewProps {
+/** `stopping`: its reply's stopped and not ended yet (AppState.stopping). */
+interface ThreadViewProps extends Pick<ComposerProps, "stopping"> {
   thread: Thread;
   requests: UserRequest[];
   pendingMessages?: ReactNode;
@@ -76,8 +77,6 @@ interface ThreadViewProps {
   onOpenRunning: () => void;
   /** A reply's going in it, as the app has it (AppState.replying): asked for, or begun and not saved and over yet. */
   going: boolean;
-  /** That reply's stopped and not ended yet (AppState.stopping). */
-  stopping: boolean;
   /** Its input box takes the focus as it's drawn: not a side chat's, which takes it once it's picked (SideChats.tsx). */
   autoFocus?: boolean;
   /** Archived (restoreOf): only to read, a bar in its input box's place, Archived and this (Restore, Reopen). */
@@ -398,7 +397,11 @@ function UserMessage({ message: m, previous }: Pick<ItemProps, "message" | "prev
   const call = isRecord(m.metadata) && (m.metadata.inboxId || m.metadata.sender) ? null : userCall(text);
   if (call?.name === "terminal") return <TerminalRan text={call.text} />;
   const title = messageTitle(m, previous);
-  return title || text || sender ? <UserBubble id={m.id} sender={sender} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />;
+  return (
+    <>
+      {title || text || sender ? <UserBubble id={m.id} sender={sender} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />}
+    </>
+  );
 }
 
 /** A tool call that's a line of its group (see toolShown). */

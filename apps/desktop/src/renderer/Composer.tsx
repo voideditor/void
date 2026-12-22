@@ -30,7 +30,7 @@ function Hint({ text, empty }: { text: string; empty: boolean }) {
   );
 }
 
-interface ComposerProps {
+export interface ComposerProps {
   draftId: string;
   placeholder: string;
   text: string;

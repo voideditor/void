@@ -480,7 +480,7 @@ test("a chat whose model isn't there as Void starts again waits for Resume: neve
   });
   await app.evaluate(() => globalThis.resumed.promise);
   assert.equal((await page.evaluate(() => window.api.getState())).replying.includes(id), false);
-  const chat = await page.evaluate((id) => window.api.readChat(id), id);
+  const chat = savedChats(first.data).find((c) => c.id === id);
   assert.equal(chat.stopped?.by, "quit");
   assert.deepEqual(chat.messages.map((m) => m.role), ["user", "assistant"]);
 });

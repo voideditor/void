@@ -2,7 +2,7 @@ import { Chat } from "@ai-sdk/react";
 import type { ChatStatus, ChatTransport, UIMessage, UIMessageChunk } from "ai";
 import { savedLog } from "../shared/messages";
 import type { AppState, Thread } from "../shared/types";
-import { api, errorMessage, on } from "./api";
+import { api, errorMessage, held, on } from "./api";
 import { chatIn, letGo, readChat } from "./chatMessages";
 import { whenMade } from "./making";
 import { queryClient, stateKey } from "./queries";
@@ -116,6 +116,9 @@ export async function replyToSaved(threadId: string): Promise<void> {
   // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
   // never its Working first: this read can be ahead of the page's.
   await inState(threadId, to.id);
+  // Another send may have replaced this prompt (or Edit withdrawn it) while the previous stream closed.
+  const latest = held.get(threadId);
+  if (latest && !latest.messages.some((m) => m.id === to.id)) return sweep(threadId);
   const chat = asSaved(saved);
   if (chat) void chat.regenerate({ metadata: "chat:reply" });
   else sweep(threadId);

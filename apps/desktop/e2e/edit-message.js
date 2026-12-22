@@ -250,13 +250,23 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     { texts: texts(), edit: edited.edit && { previous: edited.edit.previous.length, files: edited.edit.files } },
   );
   check(same(files(), { readme: "# Demo\n", a: null, b: null }) && git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "", "and the files as they were when it was sent: changed ones back, new ones gone; the branch untouched", { files: files(), status: git("status", "--porcelain") });
-  const undo = await until(() => bubble("First, edited").locator(".undo-edit").evaluate((el) => {
+  await away();
+  const sent = bubble("First, edited");
+  const undoPlacement = () => sent.locator(".undo-edit").evaluate((el) => {
     const link = el.getBoundingClientRect();
-    const [message, row] = [".message", ".message-row"].map((s) => el.closest(".user-message").querySelector(s).getBoundingClientRect());
-    return { text: el.textContent, right: Math.round(message.right - link.right), under: Math.round(link.top - row.bottom), link: el.matches(".link") };
-  }).catch(() => null), 5000);
+    const [message, pencil] = [".message", ".message-edit"].map((s) => el.closest(".user-message").querySelector(s).getBoundingClientRect());
+    return {
+      text: el.textContent, link: el.matches(".link"), visible: getComputedStyle(el).opacity === "1",
+      right: Math.round(link.right - message.right), under: Math.round(link.top - message.bottom),
+      beside: link.top === pencil.top && link.bottom === pencil.bottom && Math.round(link.left - pencil.right) === 8,
+    };
+  });
+  const undo = await undoPlacement();
+  await sent.locator(".message").hover();
+  const pointedUndo = await undoPlacement();
   const shownNow = await shown().locator(".messages-inner > .user-message .message-text").allInnerTexts();
-  check(same(undo, { text: "Undo edit", right: 0, under: 4, link: true }) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]), "shown so, Undo edit under it, at its right, 4 under its row (its pencil's and Copy's)", { undo, shownNow });
+  check(same(undo, { text: "Undo edit", link: true, visible: true, right: 0, under: 4, beside: true }) && same(pointedUndo, undo) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]),
+    "Undo edit stays 4px below the bubble at its right edge, sharing the hover controls' row", { undo, pointedUndo, shownNow });
 
   // ---- Undo edit: the chat as it was, and the files as they were before the edit
   await bubble("First, edited").locator(".undo-edit").click();
@@ -293,7 +303,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   // Its reply kept going a while by a command (a stream of its own as long would keep a page under load busy, not the reply).
   await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 3"}');
   await page.press(".thread-composer textarea", "Enter");
-  const going = await until(async () => (await replying()) && (await bubble("sleep 3").locator(".message-edit").count()) === 1, 10000);
+  const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
   await edit("sleep 3");
   await page.keyboard.type("Shorter (quiet)");
   await page.keyboard.press("Enter");

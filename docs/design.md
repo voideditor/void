@@ -2105,7 +2105,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   too. Their row is as tall as they are whether they're there or not, so nothing under the message moves.
   The message and its row sit at the column's right and size to fit the words, however few, at most 85% (the user's call,
   Dec 19: "it should always fit to the message if its small"; it was at least 160px).
-  Clicking the pencil opens the editor in place at the original bubble's width (growing only with a longer draft, or to fit
+  On the latest prompt, while the agent is still Thinking and hasn't written or called a tool, the pencil stops the
+  reply and puts the prompt and its files back in the composer, ahead of any draft. Focus the field at the end and
+  wait for Send. A message with its own Undo edit stays editable in place so that history isn't lost.
+  Otherwise the pencil opens the editor in place at the original bubble's width (growing only with a longer draft, or to fit
   Cancel and Send in a short one), its files atop it just where they were, each with its × (Attachments: files dropped while it's the box they're for are added; a bot's
   instructions have none), its words where they were, nothing atop them moved, in a field focused at their end.
   The original bubble width is the minimum while editing. The box grows with the draft up to 85% of the
@@ -2122,9 +2125,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ignored ones; its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
   "Rewind the files too?", "Should we rewind just the chat, or also the files? You can always undo this."
   Clicking outside, pressing Escape or clicking × returns to the focused edit box with the draft intact. Chat only leaves the files as they are.
-  Chat and files puts them back as they were (its branch, commits and what's staged as they are). Under the message sent as
-  edited, at its right, 4 under its row (its pencil's and Copy's), Undo edit (`.link`, `--text-sm`), while it's the last message the user typed: it
-  brings back the chat as it was before the edit (a reply going stopped first), and the files as they were just before it,
+  Chat and files puts them back as they were (its branch, commits and what's staged as they are). While the edited message
+  is the last one the user typed, keep Undo edit (`.link`, `--text-sm`) visible 4px below the bubble at its right edge,
+  with Copy and Edit on the same row, 8px to its left. It brings back the chat as it was before the edit (a reply going
+  stopped first), and the files as they were just before it,
   if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
   arrows between versions, no versions kept but that one.
 - **A turn's edits** (`TurnEditsBlock`, `.turn-edits`, `main/turnEdits.ts`): if a turn changed files in its chat's
@@ -2198,8 +2202,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the plan. Running counts and the Thinking line, when shown, follow the latest message immediately, even while
   it waits for delivery. Interruptions scroll with the
   conversation and use the usual spacing, with no queue animation.
-  You can send again while earlier sends are saving. If a save fails, the unsent text and files return ahead of your draft.
-  Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the draft,
+  You can send again while earlier sends are saving. Before the agent writes or calls a tool, a follow-up extends
+  your prompt and starts the reply again with the combined message. Once work has begun, adjacent messages from
+  you still waiting for delivery join in the queue instead. Both show one bubble, one newline between sends, files
+  in order. Never join across reports, other senders or messages the agent has already taken in during its turn.
+  If a save fails, the unsent text and files return ahead of your draft.
+  Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the focused draft,
   or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
   Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
   reports the user message, keeping completed output before it and dropping any draft Codex abandoned.

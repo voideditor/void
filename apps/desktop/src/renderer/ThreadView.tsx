@@ -5,6 +5,7 @@ import { Fragment, memo, startTransition, useCallback, useContext, useEffect, us
 import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, userCall, waitingFor, weave, withAnswers, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
+import { unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
@@ -34,7 +35,7 @@ import { VoidBraille } from "./ui/VoidBraille";
 import { EditingContext, UserBubble } from "./UserBubble";
 import { Remote, Widget } from "./Widget";
 
-type Send = (text: string, files: FileUIPart[], messageId?: string) => Promise<void>;
+type Send = (text: string, files: FileUIPart[], messageId?: string, appendTo?: string) => Promise<void>;
 
 function useInlineReply(thread: Thread, send: Send) {
   return useStableCallbacks({
@@ -90,6 +91,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const scroll = () => void chatScroll.scrollToBottom("instant");
   const active = isReplying(status, going);
   const replying = active || draft.sendingMessage;
+  const prompt = replying && !requests.length ? unansweredPrompt(thread, messages.at(-1)) : undefined;
   const { reply } = useInlineReply(thread, onSteer);
   const plan = useMemo(() => latestPlan(messages), [messages]);
   const steers = useSteers(thread, messages, draft, draft.savingSteer);
@@ -107,10 +109,10 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
     openChatProject(thread);
     scroll();
     await draft.submit(typed, kind, async (id, sent) => {
-      if (kind === "steer") return onSteer(sent, draft.files, id);
+      if (kind === "steer") return onSteer(sent, draft.files, id, prompt?.id);
       await onSend(sent, draft.files, id);
       void sendMessage({ id, role: "user", parts: [...draft.files, { type: "text", text: sent }] });
-    });
+    }, prompt?.id);
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer });
   const resume = useResume(thread, { replying, draft, reply, scroll });
@@ -118,7 +120,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
-  const editing = useChatEditing(saved, !!restore);
+  const editing = useChatEditing(thread, !!restore, draft, prompt);
   return (
     <WorkLinks.Provider value={links}>
       <EditingContext.Provider value={editing}>

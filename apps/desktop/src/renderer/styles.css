@@ -1775,7 +1775,7 @@ svg.interrupted-icon {
  */
 .message-row {
   display: grid;
-  grid-template: "message message message message" auto "actions . copy edit" var(--control-sm) / auto 1fr auto auto;
+  grid-template: "message message message message message" auto "actions . copy edit undo" var(--control-sm) / auto 1fr auto auto auto;
   align-items: center;
   row-gap: 4px;
   width: fit-content;
@@ -1807,10 +1807,13 @@ svg.interrupted-icon {
   min-width: 0;
 }
 
-/* An editable message can have Undo edit below its row. */
-.user-message {
-  display: flex;
-  flex-direction: column;
+/* Undo stays visible in the same row as the hover buttons, without widening the bubble. */
+.undo-edit {
+  grid-area: undo;
+  align-self: stretch;
+  margin-left: 8px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 /* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --muted for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
@@ -1883,12 +1886,6 @@ svg.interrupted-icon {
 .message.editing > .message-edit-buttons {
   justify-content: flex-end;
   margin-top: 4px;
-}
-
-.undo-edit {
-  align-self: flex-end;
-  margin-top: 4px;
-  font-size: var(--text-sm);
 }
 
 /* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. By a class

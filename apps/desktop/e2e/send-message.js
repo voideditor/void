@@ -94,8 +94,9 @@ function record(box, text) {
   }
 
   await send("Chat", "Recover this draft", true);
-  const chat = await send("Chat", "Check the receipt");
-  await page.locator('.thread-composer .send[aria-label="Stop"]').waitFor();
+  // Hold the turn in a tool: before its first output the next send would extend the initial prompt.
+  const chat = await send("Chat", '/tool ask_user_text {"awaiting":"Check the receipt"}');
+  await page.locator(".messages:not([hidden]) .asks-title", { hasText: "Check the receipt" }).waitFor();
   const steer = await send("Steer", "Add a footer too (quiet)");
   await page.waitForFunction((id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([state, { messages }]) => {
     return !state.replying.includes(id) && messages.at(-2)?.steered && messages.at(-1)?.role === "assistant";

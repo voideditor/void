@@ -25,7 +25,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askPage, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -262,6 +262,7 @@ export async function reply(id: string, requested = false): Promise<void> {
   let retry: string | null = null;
   try {
     const thread = await threadForReply(id, cut);
+    checkPrompt(entry);
     if (!thread) {
       replies.delete(id);
       emit("ai:chunk", id, null);
@@ -289,15 +290,20 @@ export async function reply(id: string, requested = false): Promise<void> {
     });
   } catch (err) {
     if (isClosing()) return;
-    await entry.draft?.discard();
+    await abandon(id, entry, retry);
     replies.delete(id);
-    failed.set(id, retry);
+    if (entry.withdrawn) return emit("ai:chunk", id, null);
     // A new request received during failed startup still gets its own attempt.
     void afterPendingWrites().then(() => sendSteers(id));
-    // Shown replying while it was asked or set up: not any more.
     app().onChange();
     throw err;
   }
+}
+
+/** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft. */
+async function abandon(id: string, entry: Going, retry: string | null) {
+  if (!entry.message || entry.withdrawn) await entry.draft?.discard();
+  if (!entry.withdrawn) failed.set(id, retry);
 }
 
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
@@ -428,14 +434,18 @@ async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk)
  * worktree (turnEdits.ts).
  */
 async function run({ thread, option, ctx, entry, produce, start }: Turn & { start: TurnStart | null }, draft: ReplyDraft, retry: string | null): Promise<void> {
-  const send = (chunk: UIMessageChunk | null) => emit("ai:chunk", thread.id, chunk);
+  const send = (chunk: UIMessageChunk | null) => {
+    if (!entry.withdrawn || !chunk) emit("ai:chunk", thread.id, chunk);
+  };
   const began = Date.now();
   let steps = 0;
   let plugins: Awaited<ReturnType<typeof pluginTools>> | undefined;
   let tokens: Produced["tokens"];
   try {
+    checkPrompt(entry);
     // One slow to connect is left out of this reply.
     plugins = await pluginTools(approval(ctx, true), ctx.signal);
+    checkPrompt(entry);
     ctx.plugins = plugins.tools;
     const { chunks, resumed, usage, carry, idle, tokens: count } = await produce();
     tokens = count;
@@ -452,6 +462,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     steps = taken;
     await reading;
     if (isClosing()) return;
+    checkPrompt(entry);
     const erred = seen.has("error");
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.(), edits: await endTurn(start, seen) });
@@ -465,8 +476,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     if (!kept && finishReason === "content-filter") send({ type: "error", errorText: "The model declined to answer." });
   } catch (err) {
     if (isClosing()) return;
-    if (!entry.message) await draft.discard();
-    failed.set(thread.id, retry);
+    await abandon(thread.id, entry, retry);
     send({ type: "error", errorText: messageOf(err) });
   } finally {
     plugins?.release();

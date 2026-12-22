@@ -1,14 +1,16 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { savedFiles } from "../shared/newChat";
-import type { Message, Thread } from "../shared/types";
+import { extendPrompt, savedFiles, unansweredPrompt } from "../shared/newChat";
+import type { Message, Steer, Thread } from "../shared/types";
 import { interrupt, replyTo, sendSteers } from "./ai";
 import { changedSince, checkpoint, restore } from "./checkpoints";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { currentSender } from "./origin";
-import { loadState } from "./state";
+import { failed, isBusy, replies, withdrawPrompt } from "./replies";
+import { pendingRequests } from "./requests";
+import { loadState, stateChanged } from "./state";
 
 /**
  * Editing a message (docs/design.md, Editing a message) rewinds the chat to before it was sent, then sends it again,
@@ -38,7 +40,49 @@ function edited(old: Message, text: string, attached: FileUIPart[] | undefined):
   return { text, ...(files.length > 0 && { parts: [...files, { type: "text", text }] }) };
 }
 
-export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoEdit"> = {
+/** Check the current turn, not just its last paint. A steer already taken in didn't start this turn. */
+function withdraw(thread: Thread, id: string, sender: Message["sender"], replacing: boolean) {
+  const reply = replies.get(thread.id);
+  if (!reply || thread.archivedAt || pendingRequests().some((r) => r.threadId === thread.id)) return false;
+  const live = reply.state === "going" ? reply : null;
+  const prompt = unansweredPrompt(thread, live?.message);
+  if (prompt?.id !== id || prompt.sender?.id !== sender?.id) return false;
+  // An inline edit owns an undo history. Withdrawing it outright would lose that history.
+  if (!replacing && prompt.edit) return false;
+  return withdrawPrompt(reply, id);
+}
+
+/** Replace the unanswered prompt, or withdraw it for the composer. Wait outside the store's write lock:
+ * stopping the stream may need that lock itself. Check the tail again before changing anything. */
+export async function revisePrompt(threadId: string, id: string, next?: Steer): Promise<boolean> {
+  const sender = next ? next.sender : await currentSender();
+  if (!withdraw(await store.need(threadId), id, sender, !!next)) return false;
+  await interrupt(threadId, true);
+  const changed = await store.update(threadId, (saved) => {
+    const last = unansweredPrompt(saved);
+    if (isBusy(threadId) || saved.archivedAt || last?.id !== id) return false;
+    // The CLI may have remembered the withdrawn prompt even though no answer arrived.
+    delete saved.agentSession;
+    saved.messages.pop();
+    if (next) {
+      const combined = extendPrompt(last, next);
+      saved.messages.push(combined);
+      noteTeamSend(saved, combined);
+    }
+    saved.updatedAt = Date.now();
+    return true;
+  });
+  if (changed) {
+    failed.delete(threadId);
+    if (next) replyTo(threadId);
+    else emit("chat:saved", threadId);
+  } else await sendSteers(threadId);
+  stateChanged();
+  return changed;
+}
+
+export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoEdit" | "recallMessage"> = {
+  recallMessage: async (threadId, id) => (await revisePrompt(threadId, id)) ? loadState() : null,
   editChanged: async (threadId, messageId) => {
     const thread = await store.need(threadId);
     const sent = messageAt(thread, messageId).checkpoint;

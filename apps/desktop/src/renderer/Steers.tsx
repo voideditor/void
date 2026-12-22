@@ -4,7 +4,6 @@ import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } 
 import { CSS } from "@dnd-kit/utilities";
 import type { FileUIPart, UIMessage } from "ai";
 import clsx from "clsx";
-import { X } from "lucide-react";
 import { useMemo, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
 import { localInput, orderedSteers } from "../shared/newChat";
@@ -12,7 +11,7 @@ import type { AppState, Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
-import { UserBubble } from "./UserBubble";
+import { MessageEditButton, UserBubble } from "./UserBubble";
 import { updateState } from "./queries";
 import { DRAG, dropClick } from "./sortableTabs";
 import { showError } from "./ui/ErrorPopups";
@@ -74,7 +73,7 @@ interface Box {
   restoreInput: (text: string, files?: FileUIPart[]) => void;
 }
 
-/** The chat's steers waiting, at its end: each × puts it back atop what's in the input box (`box`); each drags to another place. */
+/** Edit returns a waiting message to the composer above the current draft. Dragging reorders it. */
 export function useSteers(thread: Thread, messages: UIMessage[], box: Box, saving: ReadonlySet<string>): ReactNode {
   const steers = useMemo(() => waiting(thread.steers, messages), [thread.steers, messages]);
   const takeBack = async (steer: Steer) => {
@@ -97,7 +96,6 @@ interface SteersProps {
   steers: Steer[];
   /** A steer shown before it is saved cannot be moved or taken back yet. */
   saving: ReadonlySet<string>;
-  /** Its ×: taken back, to the input box. */
   onTakeBack: (steer: Steer) => void;
   /** Dragged to another place: the steers' IDs in their new order. */
   onMove: (ids: string[]) => void;
@@ -132,18 +130,13 @@ function Steers({ steers, saving, onTakeBack, onMove }: SteersProps) {
   );
 }
 
-/** Copy and Remove occupy the same space as Copy and Edit on a delivered message. */
 function SteerRow({ steer, saving, onTakeBack }: { steer: Steer; saving: boolean; onTakeBack: () => void }) {
   const { setNodeRef, transform, listeners, isDragging } = useSortable({ id: steer.id, disabled: saving, transition: null });
-  const remove = localInput(steer) && (
-    <button type="button" className="icon-button small message-edit" aria-label="Remove" disabled={saving} onClick={onTakeBack}>
-      <X size={14} />
-    </button>
-  );
+  const edit = localInput(steer) && <MessageEditButton disabled={saving} onClick={onTakeBack} />;
   const message = steer.text ? (
-    <UserBubble title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} before={remove} />
+    <UserBubble title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} before={edit} />
   ) : (
-    <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} />{remove}</div>
+    <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} />{edit}</div>
   );
   return (
     <div ref={setNodeRef} className={clsx("user-message steer", isDragging && "moving")} style={{ transform: CSS.Translate.toString(transform) }} {...listeners}>

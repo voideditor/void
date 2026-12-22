@@ -4,26 +4,18 @@ import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
 /** Only an idle chat left at its end tracks that end through layout changes. A live reply can grow within one row. */
-export interface ChatPosition { top: number; rows?: number | undefined; line?: NewLinePlace | undefined }
+/** `end`: left at its bottom. */
+export interface ChatPosition { top: number; rows?: number | undefined; end?: boolean }
 export const InitialChatTop = createContext<ChatPosition | undefined>(undefined);
-
-interface NewLinePlace { top: number; height: number }
-/** Where a chat's New line is in its messages, if it has one (newMark.tsx). */
-export function newLinePlace(scroll: HTMLElement): NewLinePlace | undefined {
-  const line = scroll.querySelector<HTMLElement>(".divider.new");
-  if (!line) return undefined;
-  const at = line.getBoundingClientRect();
-  return { top: at.top - scroll.getBoundingClientRect().top + scroll.scrollTop, height: at.height };
-}
 
 export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | undefined {
   if (!saved || (saved.rows !== undefined && saved.rows === scroll.querySelector(".messages-inner")?.childElementCount)) return undefined;
-  // The New line set or gone while it was away (as it's put away, newMark.tsx), over what was in sight or above it: what was
-  // in sight kept there, the line's height on.
-  const view = saved.top + scroll.clientHeight;
-  const now = newLinePlace(scroll);
-  const shift = (line: NewLinePlace | undefined) => (line && line.top < view ? line.height : 0);
-  return saved.top + shift(now) - shift(saved.line);
+  // Left at its bottom, with a New line now (set as it was put away, newMark.tsx): back at its bottom still, but not past the
+  // line, which stays in sight. Else where it was left.
+  const line = saved.end ? scroll.querySelector<HTMLElement>(".divider.new") : null;
+  if (!line) return saved.top;
+  const lineTop = line.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+  return Math.max(saved.top, Math.min(scroll.scrollHeight - scroll.clientHeight, lineTop));
 }
 
 /**

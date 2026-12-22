@@ -61,7 +61,7 @@ The first quota reached applies. These are conservative launch settings. A chat 
 
 The [multiple memories migration](../supabase/migrations/20261218102647_multiple_project_memories.sql)
 allows several memories per task. Names remain unique per author and project, ignoring case.
-Since the [agent-written memories migration](../supabase/migrations/20261222051625_agent_written_memories.sql),
+Since the [agent-written memories migration](../supabase/migrations/20261222055328_agent_written_memories.sql),
 agents write memories as they work, as the signed-in member: the database accepts a new memory only as its author's own,
 with no source task, on a project still on the team's list, and an edit only to the author's own memories. Revisions
 match the version the agent read. The background extractor, its opt-in and `memory_preferences` are gone; rows it

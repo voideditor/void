@@ -228,7 +228,7 @@ export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url:
  * at, to give it one); a teammate's, the dot alone, its name its tooltip.
  */
 function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
-  const name = label ? `Label: ${label.name}` : "Label";
+  const name = label ? `Group: ${label.name}` : "Group";
   if (relabel) {
     const button = (
       <button type="button" className="row-button task-label-button" aria-label={name} data-empty={label ? undefined : ""}>

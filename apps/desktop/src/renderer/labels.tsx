@@ -28,7 +28,7 @@ function saveLabels(labels: Label[]) {
   void updateState(
     () => api.setLabels(labels),
     (s) => ({ ...s, labels }),
-  ).catch((err: unknown) => showError("Couldn’t save the labels", err));
+  ).catch((err: unknown) => showError("Couldn’t save the groups", err));
 }
 
 /** These sessions put under `labelId` (null: none): shown at once, then saved. */
@@ -42,7 +42,7 @@ export function setLabel(threadIds: string[], labelId: string | null) {
   void updateState(
     () => api.setThreadLabel(threadIds, labelId),
     (s) => ({ ...s, threads: s.threads.map(set) }),
-  ).catch((err: unknown) => showError("Couldn’t change the label", err));
+  ).catch((err: unknown) => showError("Couldn’t change the group", err));
 }
 
 /** The next color a new label takes: the first not taken yet (gray's the default's, never), else round again. */
@@ -77,7 +77,7 @@ function NewLabelField({ labels, onMade }: { labels: Label[]; onMade: (label: La
   return (
     <div className="label-new">
       <Plus size={14} className="label-new-icon" aria-hidden />
-      <input className="label-new-input" aria-label="New label" placeholder="New label…" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={onKeyDown} />
+      <input className="label-new-input" aria-label="New group" placeholder="New group…" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={onKeyDown} />
     </div>
   );
 }
@@ -92,9 +92,9 @@ export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
   const known = (id: string | undefined) => !id || labels.some((l) => l.id === id);
   const none = chats.every((c) => !known(c.labelId) || !c.labelId);
   return {
-    label: "Label",
+    label: "Group",
     submenu: [
-      { label: "No label", icon: <LabelDot hollow />, checked: none, run: () => setLabel(ids, null) },
+      { label: "No group", icon: <LabelDot hollow />, checked: none, run: () => setLabel(ids, null) },
       ...labels.map((l): MenuEntry => ({ id: l.id, label: l.name, icon: <LabelDot color={l.color} />, checked: all(l.id), run: () => setLabel(ids, l.id) })),
       "separator",
       { id: "new-label", panel: <NewLabelField labels={labels} onMade={(l) => setLabel(ids, l.id)} /> },
@@ -138,12 +138,12 @@ function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; l
         <button type="button" className="icon-button small" aria-label="Back" onClick={() => (rename(), onBack())}>
           <ChevronLeft size={14} />
         </button>
-        <span className="label-editor-title">{label ? "Edit label" : "New label"}</span>
+        <span className="label-editor-title">{label ? "Edit group" : "New group"}</span>
       </div>
       <input
         className="input"
-        aria-label="Label name"
-        placeholder="Label name"
+        aria-label="Group name"
+        placeholder="Group name"
         value={name}
         autoFocus
         onChange={(e) => setName(e.target.value)}
@@ -168,12 +168,12 @@ function LabelEditor({ label, labels, onBack, onMade }: { label: Label | null; l
             }}
           >
             <Trash2 size={14} />
-            <span className="label">Delete label</span>
+            <span className="label">Delete group</span>
           </button>
         </>
       ) : (
         <button type="button" className="button primary small label-make" disabled={!name.trim()} onClick={make}>
-          Make label
+          Make group
         </button>
       )}
     </div>
@@ -234,21 +234,21 @@ export function LabelPicker({ labels, value, onChange, trigger, side = "top", al
   const page = editing === NEW || edited ? (
     <LabelEditor key={editing} label={edited ?? null} labels={labels} onBack={() => setEditing(null)} onMade={(l) => pick(l.id)} />
   ) : (
-    <Command className="command" label="Labels" defaultValue={value ?? "none"} filter={(_, search, keywords) => (keywords?.[0]?.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
-      <Command.Input className="command-input" placeholder="Search labels…" value={query} onValueChange={setQuery} />
+    <Command className="command" label="Groups" defaultValue={value ?? "none"} filter={(_, search, keywords) => (keywords?.[0]?.toLowerCase().includes(search.trim().toLowerCase()) ? 1 : 0)}>
+      <Command.Input className="command-input" placeholder="Search groups…" value={query} onValueChange={setQuery} />
       <Command.List className="command-list label-list">
-        {item({ key: "none", name: "No label", dot: <LabelDot hollow />, id: null })}
+        {item({ key: "none", name: "No group", dot: <LabelDot hollow />, id: null })}
         {labels.map((l) => item({ key: l.id, name: l.name, dot: <LabelDot color={l.color} />, id: l.id, edit: () => setEditing(l.id) }))}
         <Command.Separator className="menu-separator" alwaysRender />
         {typed && !exists ? (
           <Command.Item value="make" keywords={[typed]} forceMount className="menu-item" onSelect={() => pick(makeLabel(labels, typed).id)}>
             <Plus size={14} />
-            <span className="label">New label “{typed}”</span>
+            <span className="label">New group “{typed}”</span>
           </Command.Item>
         ) : (
-          <Command.Item value={NEW} keywords={["New label"]} forceMount className="menu-item" onSelect={() => setEditing(NEW)}>
+          <Command.Item value={NEW} keywords={["New group"]} forceMount className="menu-item" onSelect={() => setEditing(NEW)}>
             <Plus size={14} />
-            <span className="label">New label…</span>
+            <span className="label">New group…</span>
           </Command.Item>
         )}
       </Command.List>
@@ -266,10 +266,10 @@ export function LabelPicker({ labels, value, onChange, trigger, side = "top", al
   );
 }
 
-/** The board's box's label: its dot (gray, none), its picker above it. */
+/** The board's box's label: its dot (with none, No label's ring), its picker above it. */
 export function ComposerLabel({ labels, value, onChange }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void }) {
   const picked = labels.find((l) => l.id === value);
-  const name = picked ? `Label: ${picked.name}` : "Label";
+  const name = picked ? `Group: ${picked.name}` : "Group";
   return (
     <LabelPicker
       labels={labels}
@@ -277,7 +277,7 @@ export function ComposerLabel({ labels, value, onChange }: { labels: Label[]; va
       onChange={onChange}
       trigger={
         <button type="button" className="icon-button composer-label" aria-label={name}>
-          <LabelDot color={picked?.color} />
+          <LabelDot color={picked?.color} hollow={!picked} />
         </button>
       }
     />

@@ -975,7 +975,7 @@
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
-/* Yours, a button: its dot; with none, a ring only while its row's pointed at (or its picker's open). */
+/* Yours, a button: its dot; with none, a ring only while its row's pointed at. */
 .row-button.task-label-button {
   display: grid;
   place-items: center;
@@ -985,8 +985,8 @@
   opacity: 0;
 }
 
-.task-row:is(:hover, :focus-within) .task-label-button[data-empty],
-.task-label-button[data-empty][data-state="open"] {
+/* Only while pointed at: focus or its picker (it kept the focus once shut) left it there after No label was picked. */
+.task-row:hover .task-label-button[data-empty] {
   opacity: 1;
 }
 
@@ -1014,7 +1014,13 @@
 /* Its entries the menu's whole width: no room kept for a scrollbar (styles.css keeps it for every .command-list). */
 .command-list.label-list {
   max-height: 240px;
+  padding-bottom: 0;
   scrollbar-gutter: auto;
+}
+
+/* In a menu, a group's dot as wide as an icon (14), so its name lines up with New group's beside its +. */
+.menu-item > .label-dot {
+  margin: 0 3px;
 }
 
 .label-make {

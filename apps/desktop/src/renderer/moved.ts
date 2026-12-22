@@ -1,6 +1,14 @@
 import { useSyncExternalStore } from "react";
+import type { View } from "./shell";
 import { light } from "./ui/light";
 import { scrollQuietly, stopFollowing } from "./scroll";
+
+/** A task's agent tabs lead back to the same row as its Main tab. */
+export function returnToBoard(view: View, task: string | undefined, open: () => void) {
+  if (view.kind === "remote") return revealOnBoard(view.taskId, open);
+  if (view.kind === "bot") return revealOnBoard(view.botId, open);
+  return task ? revealOnBoard(task, open) : open();
+}
 
 /**
  * How long a moved row's watched for its new place (the change made at once, then as it's saved), and how long it flashes:
@@ -14,7 +22,7 @@ const FLASH = 3200;
  * another page shows).
  */
 function rowOf(key: string): { el: HTMLElement; group: string | null } | null {
-  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll .task-row[data-key="${CSS.escape(key)}"]`);
+  const matches = document.querySelectorAll<HTMLElement>(`.kanban-scroll :is(.task-row, .bot-row)[data-key="${CSS.escape(key)}"]`);
   const el = [...matches].find((row) => row.getClientRects().length > 0);
   if (!el) return null;
   return { el, group: el.closest<HTMLElement>("[data-group]")?.dataset.group ?? null };
@@ -127,7 +135,7 @@ function holdIn(scroll: HTMLElement, content: HTMLElement | null, place: () => v
   setTimeout(done, HOLD);
 }
 
-/** The task selected with View on board, until its row is visible. */
+/** The row to reveal after Back or View on board, until it's shown. */
 let revealing: string | null = null;
 const listeners = new Set<() => void>();
 const told = () => {

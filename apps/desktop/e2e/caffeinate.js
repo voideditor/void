@@ -67,7 +67,7 @@ const CHAT = randomUUID();
 const at = Date.now() - 60_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
-  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", mode: "legacy", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
+  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", createdAt: at, updatedAt: at, readAt: at, messages: [] }),
 );
 const saved = () => (fs.existsSync(SAVED) ? JSON.parse(fs.readFileSync(SAVED, "utf8")) : null);
 const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;

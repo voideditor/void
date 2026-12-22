@@ -32,7 +32,7 @@ function seed(me, sam, team) {
     org_members: [{ org_id: team, user_id: me, role: "member" }, { org_id: team, user_id: sam, role: "owner" }],
     projects: [{ id: project, org_id: team, repo: "github.com/acme/demo", name: "Demo", removed_at: null }],
     tasks,
-    task_chats: tasks.map(({ id, title }) => ({ id, task_id: id, title, kind: "manager", mode: "chat", ordinal: 0 })),
+    task_chats: tasks.map(({ id, title }) => ({ id, task_id: id, title, kind: "manager", ordinal: 0 })),
     messages,
   };
 }

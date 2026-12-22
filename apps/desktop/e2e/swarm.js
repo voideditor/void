@@ -1,5 +1,5 @@
 // A task's swarm (docs/design.md, A task): its Main agent's tab, and + for an agent, a plain chat on a branch of its own
-// off the task's (a worktree of its own; no spec), its tab there at once, no page swapped in meanwhile and nothing frozen,
+// off the task's (a worktree of its own), its tab there at once, no page swapped in meanwhile and nothing frozen,
 // nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
 // agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat. Deleting the task deletes
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
@@ -59,12 +59,11 @@ const chat = (n, title, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "legacy",
   visibility: "shared",
-  messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }],
+  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at }],
   ...extra,
 });
-const MANAGER = chat(3, "Build the checkout page", { worktreePath: TASK, worktreeLabel: "checkout", messages: [{ id: "m-3", role: "user", text: "[text 1] Build the checkout page", createdAt: at }, { id: "r-3", role: "assistant", text: "Built.", createdAt: at }] });
+const MANAGER = chat(3, "Build the checkout page", { worktreePath: TASK, worktreeLabel: "checkout", messages: [{ id: "m-3", role: "user", text: "Build the checkout page", createdAt: at }, { id: "r-3", role: "assistant", text: "Built.", createdAt: at }] });
 const RECEIPT = chat(1, "Show a receipt on the checkout page", { unassigned: true });
 const POLICY = chat(2, "Write the privacy policy", { unassigned: true });
 const SITE = chat(4, "Redo the landing", { projectId: "p-site", unassigned: true });
@@ -133,7 +132,7 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   await seen();
 
   // ---- +: an agent, a plain chat on a branch of its own, its tab there and shown at once (in the task's worktree till its own
-  // is made); no spec, nothing swapped in. Nothing floats over its input box (no button of the app's: what ships a task's work
+  // is made); nothing swapped in. Nothing floats over its input box (no button of the app's: what ships a task's work
   // is its Main agent's), watched from + till its branch's status is read (its tab's lines).
   await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 });
   await page.evaluate(() => {
@@ -167,9 +166,8 @@ const status = (dir) => execFileSync("git", ["status", "--porcelain"], { cwd: di
   const linesRead = await until(async () => (await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).locator(".main-tab-lines").count()) === 1, 15000);
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
   check(linesRead && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read (its tab's lines)", { linesRead, ...floatSeen });
-  check(!!agent && agent.mode === "chat" && !fs.existsSync(path.join(DATA, "specs", agent.id)), "a plain chat, with no spec of its own", agent && { mode: agent.mode });
   await page.locator(".messages:not([hidden])").waitFor();
-  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "its chat has no spec at its top (the Main agent's has)");
+  check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");
 
   // ---- its ×, asked first: gone at once, nothing held up
   await page.locator('.main-header button[aria-label="Close Agent 1"]').click();

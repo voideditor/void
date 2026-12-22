@@ -81,7 +81,6 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 const at = Date.now() - 600_000;
 const said = (messageId, role, words) => ({ id: messageId, role, text: words, createdAt: at });
@@ -89,7 +88,7 @@ const ownFile = path.join(DATA, "threads", `${OWN}.json`);
 fs.writeFileSync(
   ownFile,
   JSON.stringify({
-    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, visibility: "shared",
     messages: [said("own-1", "user", "Make a dark mode toggle"), said("own-2", "assistant", "On it."), said("own-3", "user", "Make it follow the system's theme"), said("own-4", "assistant", "Done.")],
   }),
 );

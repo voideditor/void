@@ -18,7 +18,7 @@ const answer = (extra = {}) => ({ id: randomUUID(), role: "assistant", text: mem
 function task(extra = {}) {
   const root = {
     id: randomUUID(), visibility: "shared", teamId: "team", projectId: "project", creator: { id: "me" }, model: "picked",
-    mode: "chat", messages: [user("Why is rendering local?"), answer()], ...extra,
+    messages: [user("Why is rendering local?"), answer()], ...extra,
   };
   const state = { root, rows: [], saved: [], calls: [], result: () => notes(memory) };
   tasks.set(root.id, state);
@@ -117,7 +117,7 @@ test("no provider call for ineligible, private, opted-out, or simulated tasks", 
     { unassigned: true }, { messages: [user("My request"), answer({ finished: false })] },
     { messages: [user("Original"), answer(), user("Keep going")] },
     { messages: [user("Don't remember this discussion."), answer()] },
-    { mode: "spec", messages: [user("[text 1] Original"), user("[revoke 1]"), answer()] },
+    { messages: [user("Question"), answer({ text: "", parts: [{ type: "text", text: "dropped", localOnly: true }] })] },
     { messages: [user("Save"), answer({ parts: [{ type: "tool-add_memory", state: "output-error" }] }), answer()] },
     { messages: [user("Update"), answer({ parts: [{ type: "dynamic-tool", toolName: "update_memory" }] }), answer()] },
   ]) {
@@ -141,7 +141,7 @@ test("only shared user text and the answer reach extraction", async () => {
       user("[terminal] dropped"), user("[agent report] dropped"), user("dropped", { app: true }),
       user("dropped", { summary: true }),
       user("Why local?\nPassword: dropped\nlocal-only-value\n~~~\ndropped\n~~~\n$ dropped"),
-      answer({ parts: [{ type: "text", text: "dropped" }, { type: "tool-shell", toolCallId: "shell", output: "dropped" }, { type: "reasoning", text: "dropped" }, { type: "text", text: memory.content }] }),
+      answer({ parts: [{ type: "text", text: "dropped" }, { type: "tool-shell", toolCallId: "shell", output: "dropped" }, { type: "reasoning", text: "dropped" }, { type: "text", text: memory.content }, { type: "text", text: "dropped", localOnly: true }] }),
       { role: "assistant", parts: [{ type: "data-compaction", data: "dropped" }] },
     ],
   });
@@ -150,10 +150,9 @@ test("only shared user text and the answer reach extraction", async () => {
   assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?"], outcome: memory.content, prior: [] });
 });
 
-test("Chat treats bracketed text literally even when an old Spec tool appears in its history", async () => {
+test("chat treats bracketed text literally", async () => {
   const requests = ["[text 1] Example", "[revoke 1]", "[keep going]"];
-  const historical = { type: "tool-tell_user", toolCallId: randomUUID(), state: "output-available", input: { id: 1, text: "dropped" } };
-  const t = task({ messages: [...requests.map((text) => user(text)), answer({ parts: [historical, { type: "text", text: memory.content }] })] });
+  const t = task({ messages: [...requests.map((text) => user(text)), answer()] });
   await complete(t);
   assert.deepEqual(t.calls[0].prompt, { requests, outcome: memory.content, prior: [] });
   const pending = task({ messages: [user("Question"), answer(), user("[done 1]")] });
@@ -174,38 +173,6 @@ test("only a successful trailing Done mark preserves the preceding answer", asyn
     await complete(t);
     assert.equal(t.calls.length, 0);
   }
-});
-
-test("Spec mode extracts confirmed notes for explicit and inferred Done items", async () => {
-  const call = (name, input, state = "output-available") => ({ type: "tool-" + name, toolCallId: randomUUID(), state, input, output: "dropped" });
-  const told = (id, text, state) => call("tell_user", { id, text }, state);
-  const done = (id, state) => call("item_status", { id, status: "done" }, state);
-  const t = task({
-    mode: "spec",
-    messages: [
-      user("[text 1] Why local?"), user("[text 2] Revoked"),
-      answer({ parts: [told(2, "dropped"), done(2)] }), user("[revoke 2]"),
-      user("[text 3] Waiting"), user("[text 4] Failed"), user("[text 5] Pending"),
-      user("[text 6] Delegated"), user("[text 7] Unconfirmed"), user("[text 8] No network?"), user("[text 9] Still pending"),
-      answer({ text: "", parts: [
-        told(3, "dropped"), done(3), call("ask_user_text", { id: 3, awaiting: "dropped" }),
-        told(4, "dropped", "output-error"), done(4), told(5, "dropped", "input-available"), done(5),
-        told(6, "dropped"), { ...call("start_agent", { items: [6] }), output: { id: "agent" } },
-        told(7, "dropped"), done(7, "output-error"), told(8, "Rendering works offline."), told(9, "dropped"), done(9, "input-available"),
-        call("shell", { id: 1, command: "dropped" }), call("show_widget", { id: 1, html: "dropped" }),
-        { ...told(1, memory.content + "\nlocal-only-value\nPassword: dropped"), type: "dynamic-tool", toolName: "tell_user" },
-        done(1),
-      ] }),
-    ],
-  });
-  await share(t, "ready");
-  assert.equal(t.calls.length, 0);
-  await complete(t);
-  assert.deepEqual(t.calls[0].prompt, { requests: ["Why local?", "No network?"], outcome: memory.content + "\n\nRendering works offline.", prior: [] });
-  assert.equal(t.saved.length, 1);
-  const hidden = task({ mode: "spec", messages: [user("[text 1] Question"), answer({ parts: [done(1), { type: "text", text: "dropped" }] })] });
-  await complete(hidden);
-  assert.equal(hidden.calls.length, 0);
 });
 
 test("an update can only consolidate its original automatic memory for its author", async () => {

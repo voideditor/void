@@ -50,15 +50,6 @@
   align-items: center;
 }
 
-/* Merge into with no checkout: its branch where its picker is, rightmost, in --muted as what's read only is. */
-.saved-merge-target {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--muted);
-}
-
 .folder-name {
   min-width: 0;
 }

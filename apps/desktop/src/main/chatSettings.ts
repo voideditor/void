@@ -1,18 +1,17 @@
 import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
-import type { ChatDefaults, ChatMode, Effort, MemorySettings, ModelOption } from "../shared/types";
+import type { ChatDefaults, Effort, MemorySettings, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
 
 // The chats' settings file (chat-settings.json, in the app's folder): the latest picked for each kind of chat, which a new
 // one starts with (shared/chatSettings.ts): a task's chats' at its top, a side chat's in `side`; the app's from before each
-// chat had its own (`before`); and the new task mode (`mode`).
+// chat had its own (`before`).
 
 /** A kind's latest, as saved: `fast`, the models whose fast mode is on. */
 type Saved = { model?: string; autoApprove?: boolean; efforts?: Record<string, Effort>; fast?: Record<string, boolean> };
 export type SavedSettings = Saved & {
   side?: Saved;
   before?: Saved;
-  mode?: ChatMode;
   memories?: { defaults?: MemorySettings; projects?: Record<string, MemorySettings> };
 };
 
@@ -22,7 +21,11 @@ export const keepSettingsIn = (path: string): void => {
   file = path;
 };
 
-export const saved = async (): Promise<SavedSettings> => (await readJson<SavedSettings>(file)) ?? {};
+/** Drop the old task mode. keepBefore writes the remaining settings back on startup. */
+export async function saved(): Promise<SavedSettings> {
+  const { mode: _, ...settings } = (await readJson<SavedSettings & { mode?: unknown }>(file)) ?? {};
+  return settings;
+}
 
 export const save = (change: (current: SavedSettings) => SavedSettings) =>
   serialized(async () => {

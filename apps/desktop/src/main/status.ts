@@ -236,7 +236,7 @@ export async function branchFor(repo: string, chosen: string | undefined): Promi
   return repoDefaultBranch(repo);
 }
 
-/** A comparison base doesn't have to be free to check out. Include branches in other worktrees too. */
+/** Local and fetched branches. The board already has a row for each checked-out branch. */
 export async function intoBranches(repo: string): Promise<{ branches: string[]; repoDefault: string | null }> {
   const [repoDefault, refs] = await Promise.all([repoDefaultBranch(repo), branchRefs(repo)]);
   const names = [...refs.keys()].map((ref) => ref.replace(/^refs\/(heads|remotes\/origin)\//, ""));
@@ -256,13 +256,13 @@ export async function originBranches(repo: string): Promise<string[]> {
 }
 
 /** The branch picked for a merge or a new task, by commit. Continuing a merged task always refreshes origin's tip, even in a single-branch clone. */
-export async function fetchMergeBranch(repo: string, branch: string, when: "if-missing" | "new-task" | "refresh"): Promise<string> {
+export async function fetchMergeBranch(repo: string, branch: string, when: "new-task" | "refresh"): Promise<string> {
   const ref = `refs/heads/${branch}`;
   // Check the full ref: check-ref-format --branch would expand a previous checkout like @{-1}.
   const valid = typeof branch === "string" && branch !== "HEAD" && !branch.startsWith("-") && await git(repo, "check-ref-format", ref).then(() => true, () => false);
   if (!valid) throw new Error("Choose a valid Git branch.");
-  if (when !== "refresh") {
-    const tip = await branchTip(repo, branch, when === "new-task");
+  if (when === "new-task") {
+    const tip = await branchTip(repo, branch, true);
     if (tip) return tip;
   }
   const remote = `refs/remotes/origin/${branch}`;
@@ -276,7 +276,7 @@ export async function fetchMergeBranch(repo: string, branch: string, when: "if-m
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);
 
-/** The project whose repository a worktree's in (its own checkout's, matched as Merge into's is). */
+/** Match the project by the real path of the repository's main checkout. */
 async function projectAt(dir: string): Promise<StoredProject | undefined> {
   const [checkout, projects] = await Promise.all([checkoutOf(dir), store.projects().catch((): StoredProject[] => [])]);
   const paths = await Promise.all(projects.map(async (p) => (p.path && !p.removedAt ? realpath(p.path).catch(() => p.path) : null)));

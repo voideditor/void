@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { TMP } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
 const { watch, describe } = require("./lib/frames");
 
 function bridge() {
@@ -49,7 +50,7 @@ function bridge() {
   const messages = [user, { id: "a", role: "assistant", createdAt: now, text: "", parts, finished: true }];
   const projects = [{ id: "studio", name: "Studio", repo: null, path: null, git: false, archived: [], worktrees: [] }];
   // The chat as listed (its info), its messages read as it's opened (readChat, readChatNow), as the main process sends them.
-  const threads = [{ id: "chat", projectId: "studio", title: "Image review", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, specWaits: false, sentAt: now, lastAt: now, asked: text, steering: false }];
+  const threads = [{ id: "chat", projectId: "studio", title: "Image review", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, sentAt: now, lastAt: now, asked: text, steering: false }];
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
@@ -67,11 +68,59 @@ function bridge() {
       if (name === "getState" || name === "setSeen") return { ...state, messages: {}, delta: true };
       if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
-      if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
+      if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [] };
       if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];
       return null;
     },
   };
+}
+
+async function checkZoom(page, slide, button) {
+  const box = async () => {
+    await slide.evaluate(async (img) => { await Promise.all(img.getAnimations().map((a) => a.finished)); });
+    return slide.boundingBox();
+  };
+  const level = () => button("Reset zoom").innerText();
+  const fit = await box();
+  assert.equal(await level(), "100%");
+  assert.ok(await button("Zoom out").isDisabled());
+  await slide.click();
+  assert.equal((await box()).width, 2 * fit.width);
+  const cx = fit.x + fit.width / 2;
+  const cy = fit.y + fit.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 400, cy + 250, { steps: 4 });
+  await page.mouse.up();
+  // Dragging past the edges stops at the original box and releasing doesn't click-to-fit.
+  assert.deepEqual(await box(), { ...fit, width: 2 * fit.width, height: 2 * fit.height });
+  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image.
+  assert.deepEqual(await box(), fit);
+
+  // Both a trackpad pinch and a mouse wheel keep the same part of the photo under the pointer.
+  const clientX = fit.x + fit.width / 4;
+  const clientY = fit.y + 3 * fit.height / 4;
+  let width = fit.width;
+  for (const ctrlKey of [true, false]) {
+    assert.ok(await slide.evaluate((img, init) => !img.dispatchEvent(new WheelEvent("wheel", init)), { clientX, clientY, ctrlKey, deltaY: -50, bubbles: true, cancelable: true }));
+    await page.waitForFunction((w) => document.querySelector(".image-viewer-image").getBoundingClientRect().width > w, width);
+    const at = await box();
+    assert.ok(Math.abs(at.x + at.width / 4 - clientX) <= 1 && Math.abs(at.y + 3 * at.height / 4 - clientY) <= 1);
+    width = at.width;
+  }
+  await button("Reset zoom").click();
+  assert.deepEqual(await box(), fit);
+  await button("Zoom in").click();
+  await page.keyboard.press("Shift+Equal");
+  assert.equal(await level(), "150%");
+  await page.keyboard.press("Minus");
+  assert.equal(await level(), "125%");
+  await button("Zoom out").click();
+  assert.equal(await level(), "100%");
+  await page.keyboard.press("=");
+  await page.keyboard.press("0");
+  assert.deepEqual(await box(), fit);
+  console.log("ok click to zoom and fit, bounded dragging, cursor-centered wheel and pinch, buttons and keys");
 }
 
 async function check(page, app) {
@@ -191,19 +240,18 @@ async function check(page, app) {
   await second.focus();
   await page.keyboard.press("Enter");
   await selected(1);
-  assert.equal(await viewer.locator("[aria-live]").innerText(), "2 / 5");
+  assert.equal(await viewer.locator(".image-viewer-nav > [aria-live]").innerText(), "2 / 5");
   await capture("gallery");
   const slide = viewer.locator(".image-viewer-image");
   assert.ok(await slide.evaluate((img) => {
     const style = getComputedStyle(img);
-    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "default";
+    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "zoom-in";
   }));
   await page.keyboard.press("Tab");
   assert.ok(await button("Previous image").evaluate((el) => document.activeElement === el));
   await page.keyboard.press("Shift+Tab");
   assert.ok(await button("Close").evaluate((el) => document.activeElement === el));
-  await slide.click();
-  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image.
+  await checkZoom(page, slide, button);
   await selected(1);
   await openMenu(slide);
   await capture("image-menu");
@@ -213,8 +261,12 @@ async function check(page, app) {
   await openMenu(slide);
   await copy(1);
   await page.waitForFunction(() => document.activeElement.closest(".image-viewer"));
+  await slide.click();
+  assert.equal(await button("Reset zoom").innerText(), "200%");
+  await capture("zoomed");
   await page.keyboard.press("ArrowLeft");
   await selected(0);
+  assert.equal(await button("Reset zoom").innerText(), "100%");
   await page.keyboard.press("ArrowRight");
   await selected(1);
   await button("Next image").click();
@@ -352,7 +404,7 @@ if (process.versions.electron) {
   const { _electron } = require("playwright-core");
   const dir = fs.mkdtempSync(path.join(TMP, "tool-images-"));
   (async () => {
-    const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
+    const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", RETINA, `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
     try {
       await check(await app.firstWindow({ timeout: 10000 }), app);
     } finally {

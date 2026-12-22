@@ -1344,8 +1344,8 @@
   animation-name: linked-in;
 }
 
-/* Keep the outline inside the visible part of the board when scrolling to a session. */
-.task-row[data-linked] {
+/* Keep the outline inside the visible part of the board when scrolling to a session or bot. */
+.kanban-scroll [data-linked] {
   scroll-margin-block: 4px;
 }
 
@@ -1728,6 +1728,26 @@
   min-width: var(--radix-select-trigger-width);
   max-width: min(360px, var(--radix-select-content-available-width));
   max-height: min(420px, var(--radix-select-content-available-height));
+}
+
+/* A searched picker opens above the box. Keep its field in place as results change; scroll just the list. */
+.select-menu.command {
+  width: min(360px, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  padding-bottom: 0;
+}
+
+/* cmdk's accessible label is a clipped one-pixel box, not part of the scrollable list. */
+.select-menu [cmdk-label] {
+  clip-path: inset(50%);
+}
+
+.select-menu .command-input {
+  flex: none;
+}
+
+.select-menu .command-list {
+  box-sizing: content-box;
 }
 
 /* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */

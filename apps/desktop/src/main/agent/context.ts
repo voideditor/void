@@ -2,7 +2,6 @@ import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
-import type { Item } from "../../shared/specState";
 import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
@@ -12,8 +11,6 @@ export interface PromptContext {
   cwd: string | null;
   worktreeLabel: string;
   instructions: string | null;
-  /** Spec mode: the user reads only what the tools show under each item. */
-  spec: boolean;
   review: ReviewAccess | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
@@ -69,7 +66,6 @@ export interface ToolContext extends PromptContext, Capabilities {
   notify: (what: string) => void;
   /** Whether the user's sent the chat messages its reply hasn't taken in yet (steers waiting): written without seeing what it's said since. */
   unread?: () => Promise<boolean>;
-  specItems: () => Promise<Item[]>;
   /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
   chatModels: ModelChoice[];
 }

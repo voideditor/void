@@ -53,19 +53,19 @@ function setup(cloud, who) {
   const creator = { id: account, name: seed.profiles.find((p) => p.id === account).display_name };
   const common = { projectId: "demo", teamId: team, deviceId: install, creator, worktreePath: null, worktreeLabel: "", updatedAt: at + 5, readAt: at + 6 };
   const messages = (title) => [
-    { id: uuid(), role: "user", text: "[text 1] " + title, sender: creator, createdAt: at + 3 },
+    { id: uuid(), role: "user", text: title, sender: creator, createdAt: at + 3 },
     { id: uuid(), role: "assistant", text: "Ready", finished: true, createdAt: at + 4 },
   ];
   if (who !== owner) {
     const id = uuid();
     const title = "Coordinate receipts";
-    write("threads/" + id, { ...common, id, mode: "chat", title, autoApprove: who === sender, createdAt: at, messages: messages(title) });
+    write("threads/" + id, { ...common, id, title, autoApprove: who === sender, createdAt: at, messages: messages(title) });
     return;
   }
-  write("threads/" + task, { ...common, id: task, mode: "spec", visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
-  write("threads/" + agent, { ...common, id: agent, taskId: task, mode: "legacy", title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
+  write("threads/" + task, { ...common, id: task, visibility: "shared", title: "Review checkout", createdAt: at, messages: messages("Review checkout") });
+  write("threads/" + agent, { ...common, id: agent, taskId: task, title: "Review totals", createdAt: at + 1, messages: messages("Review totals") });
   const restored = uuid();
-  write("threads/" + restored, { ...common, id: restored, deviceId: uuid(), mode: "legacy", visibility: "shared", title: "Receipt layout", createdAt: at, messages: [] });
+  write("threads/" + restored, { ...common, id: restored, deviceId: uuid(), visibility: "shared", title: "Receipt layout", createdAt: at, messages: [] });
 }
 
 async function launch(cloud, who) {
@@ -528,7 +528,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
   const id = uuid();
   const title = "Review shipping";
   const shared = { ...db.tasks.find((t) => t.id === task), id, title, status: "working" };
-  const main = { id, task_id: id, kind: "manager", mode: "chat", ordinal: 0, title };
+  const main = { id, task_id: id, kind: "manager", ordinal: 0, title };
   const reply = { id: uuid(), chat_id: id, seq: 0, role: "assistant", parts: [{ type: "text", text: "Checking shipping." }], done: true, created_at: new Date().toISOString() };
   realtime.writing(() => {
     db.tasks.push(shared);
@@ -564,8 +564,9 @@ async function exercise(cloud) {
   await until(() => db.messages.length === 4 && realtime.joined(owner, "chat_inbox", "device_id=eq." + binding.id), "host subscription and upload");
   assert.equal(db.tasks[0].device_id, binding.id);
   assert.equal(db.messages.find((r) => r.role === "user").sender_id, owner);
-  assert.deepEqual(db.messages.find((m) => m.chat_id === task && m.role === "assistant").parts, [{ type: "text", text: "", voidFinished: true }]);
-  assert.deepEqual(db.messages.find((m) => m.chat_id === agent && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
+  for (const chat of [task, agent]) {
+    assert.deepEqual(db.messages.find((m) => m.chat_id === chat && m.role === "assistant").parts, [{ type: "text", text: "Ready" }]);
+  }
   // A task without a destination device and one whose first chat hasn't synced yet.
   const readOnly = uuid();
   const empty = uuid();
@@ -573,7 +574,7 @@ async function exercise(cloud) {
     { ...db.tasks[0], id: readOnly, title: "Review receipts", device_id: null, pr_number: 12, pr_url: "https://github.com/demo/shop/pull/12" },
     { ...db.tasks[0], id: empty, title: "Check refunds" },
   );
-  db.task_chats.push({ ...db.task_chats.find((c) => c.id === task), id: readOnly, task_id: readOnly, conversation_id: readOnly, mode: "chat" });
+  db.task_chats.push({ ...db.task_chats.find((c) => c.id === task), id: readOnly, task_id: readOnly, conversation_id: readOnly });
   db.messages.push({ ...db.messages.find((m) => m.chat_id === task && m.role === "user"), id: uuid(), chat_id: readOnly, parts: [{ type: "text", text: "Review the receipt layout." }] });
   const viewer = await launch(cloud, sender);
   await row(viewer, "Demo").click();
@@ -632,6 +633,8 @@ async function exercise(cloud) {
     assert.equal(published[0].sender_id, from);
     assert.equal(published[0].via_chat, request.via_chat);
     assert.equal(published[0].source_chat_id, request.source_chat_id);
+    assert.equal(local[0].text, request.text);
+    assert.deepEqual(published[0].parts, [{ type: "text", text: request.text }]);
     await until(() => db.messages.some((m) => m.chat_id === target && m.seq > published[0].seq && m.role === "assistant" && m.done), "reply from the targeted agent");
     if (request.via_chat) {
       // The mock quotes what the receiving model saw, including the source and its limits.
@@ -683,7 +686,7 @@ async function exercise(cloud) {
   await viewer.getByRole("tooltip", { name: "Priya Shah" }).waitFor();
   await box.hover();
   await host.locator(".main-tab " + dot).waitFor({ state: "hidden" });
-  await host.locator('.spec-view:visible .message-sender[aria-label="Priya Shah"]').first().waitFor();
+  await host.locator('.messages:visible .message-sender[aria-label="Priya Shah"]').first().waitFor();
   await capture(host, "received");
   console.log("ok   Ask, Realtime, acceptance, sender attribution and reply");
 

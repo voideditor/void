@@ -51,7 +51,7 @@ fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // The catalog: Opus 5.5's window is 40k tokens, so it's compacted at 24k (40k less 16k kept free). Sonnet 5.5's isn't known.
 // Haiku 5.5's is 200k: compacted at 170k, a summary begun ahead (once a reply's at work) from 144.5k.
 fs.writeFileSync(
@@ -76,7 +76,7 @@ const chat = (title, exchanges, extra = {}) => {
   const id = randomUUID();
   const messages = [];
   for (let i = 0; i < exchanges; i++) {
-    messages.push({ id: randomUUID(), role: "user", text: `[question] ${title}, part ${i}`, createdAt: at + i });
+    messages.push({ id: randomUUID(), role: "user", text: `${title}, part ${i}`, createdAt: at + i });
     const text = `Reply ${i}: ${words(800)}`;
     messages.push({ id: randomUUID(), role: "assistant", text, parts: [{ type: "step-start" }, { type: "text", text, state: "done" }], createdAt: at + i });
   }
@@ -156,12 +156,12 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     made[0]?.summary,
   );
   check(
-    made[0]?.recent.includes("[User]: [question] Long, part 29") && !made[0].recent.includes("Long, part 0\n") && made[0].recent.length < 15000 * 4 && made[0].kept === 1,
+    made[0]?.recent.includes("[User]: Long, part 29") && !made[0].recent.includes("Long, part 0\n") && made[0].recent.length < 15000 * 4 && made[0].kept === 1,
     "beside it, the newest messages as text (some 15k tokens), and the message the reply answers after it",
     { recent: made[0]?.recent.slice(0, 200), length: made[0]?.recent.length, kept: made[0]?.kept },
   );
   check(
-    sent.length === 2 && sent[0].startsWith("user: <conversation-checkpoint>") && /^user: (?:\[text \d+\] )?\/messages$/.test(sent[1]),
+    sent.length === 2 && sent[0].startsWith("user: <conversation-checkpoint>") && sent[1] === "user: /messages",
     "the reply's call is sent the summary, as the user's message, then the message it answers",
     sent.map((s) => s.slice(0, 80)),
   );
@@ -219,7 +219,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   );
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "no error shows: no popup");
 
-  // ---- while its summary's written: Compacting, a line as a running tool's is, above the reply's thinking cube; then,
+  // ---- while its summary's written: Compacting replaces the reply's thinking cube; then,
   // in its place, Compacted; and only the compaction made is kept
   await open("Slow (slow compaction)");
   const slowBefore = saved(SLOW).messages.length;
@@ -229,7 +229,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   const going = await until(async () => (await titles()).includes("Compacting"), 5000);
   const spinner = await page.locator(".messages:not([hidden]) .reply-pending").count();
   const spun = await page.locator(".messages:not([hidden]) .reply .compacted .tool-call-head .spin").count();
-  check(!!going && spinner === 1 && spun === 1, "Compacting shows its spinner with the reply's cube still visible", { titles: await titles(), spinner, spun });
+  check(!!going && spinner === 0 && spun === 1, "Compacting shows its spinner instead of the reply's cube", { titles: await titles(), spinner, spun });
   await until(async () => saved(SLOW).messages.length >= slowBefore + 2 && !(await replying(SLOW)), 30000);
   const after = await titles();
   check(after.at(-1) === "Compacted" && !after.includes("Compacting"), "then, in its place, Compacted", after);
@@ -279,7 +279,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await page.press(".thread-composer textarea", "Enter");
   const awaited = await until(async () => (await titles()).includes("Compacting"), 15000);
   const cubes = await page.locator(".messages:not([hidden]) .reply-pending").count();
-  check(!!awaited && cubes === 1, "the cube stays visible while waiting for compaction to finish", { titles: await titles(), cubes });
+  check(!!awaited && cubes === 0, "no extra cube while waiting for compaction to finish", { titles: await titles(), cubes });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
   const doneTitles = await titles();
   const slowSteps = saved(AHEAD_SLOW).messages.at(-1).parts.map((p) => p.type).filter((t) => t !== "text");

@@ -3,13 +3,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
-import { agentKey, NEW_TAB, useSpecTranscripts } from "./ChatTabs";
+import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import { agentBeingMade, startMaking } from "./making";
+import { returnToBoard } from "./moved";
 import { askBox, type Kind } from "./NewChat";
 import { draftKey } from "./newChatDrafts";
 import { sidebarProjects } from "./openProjects";
@@ -449,15 +450,15 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   const newTask = () => newTaskIn(s.at?.projectId ?? s.listedProjects.at(0)?.id);
   /**
    * Where a page's Back goes (as ⌘W does, and ⌘← with its box empty): the page a link on it opened this one from, if one
-   * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→.
+   * did; else All projects if it was opened from there, else its board; the page it leaves kept for ⌘→. A breadcrumb
+   * goes straight to the named board. Either way, reveal the row for the page, even from one of its agent tabs.
    */
-  const goBack = () => {
-    if (s.behind) return s.backTo(s.behind.at);
+  const goBack = (crumb?: Scope["kind"]) => {
+    if (!crumb && s.behind) return s.backTo(s.behind.at);
     if (!s.back) return;
-    const left = s.view;
-    if (s.allBoard) s.setView(s.allBoard);
-    else showBoard(s.back.target);
-    s.setAhead(left);
+    const { target } = s.back;
+    returnToBoard(s.view, s.taskRoot?.id, () => crumb !== "project" && s.allBoard ? s.setView(s.allBoard) : showBoard(target));
+    if (!crumb) s.setAhead(s.view);
   };
   /** ⌘→ with the board's box empty: the page Back left, again. */
   const goForward = () => {
@@ -473,7 +474,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, pickThread, showBoard, goBack, goForward,
+    markBox, startNew, openThread, pickThread, goBack, goForward,
     newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
@@ -550,7 +551,7 @@ export function useShell(state: AppState) {
   const toSettings = settingsAt(s);
   // An error popup's words that send the user to Settings (settingsWordsIn) go there as the page's links do.
   useEffect(() => followLinksWith(toSettings, () => void readSettings()));
-  return { ...s, ...side, ...pages(s, side), transcripts: useSpecTranscripts(), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings() };
+  return { ...s, ...side, ...pages(s, side), settingsAt: toSettings, confirm: useConfirm(), choose: useChoose(), connectGitHub: useConnectGitHub(), aiSettings: useAiSettings() };
 }
 
 export type Shell = ReturnType<typeof useShell>;

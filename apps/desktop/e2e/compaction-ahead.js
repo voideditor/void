@@ -17,7 +17,7 @@ const { carriedDone, carry, Compactor, measuredSize, stepSize } = dist("main/com
 const { estimate, fromLatest } = dist("main/compaction.js");
 const { replyChunks } = dist("main/agent/stream.js");
 const { savedPart } = dist("shared/compacting.js");
-const { weave } = dist("shared/spec.js");
+const { weave } = dist("shared/messages.js");
 
 const COUNT = Number(process.argv[2] ?? 500);
 const SEED = Number(process.argv[3] ?? 20261213);

@@ -28,7 +28,7 @@ save("analytics", { id: device, privacy: true, asked: true });
 save("api-keys", { anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } });
 save("curated", []);
 save("threads/" + chat, {
-  id: chat, title, projectId: "shop", teamId: team, deviceId: device, creator, mode: "legacy", visibility: "shared",
+  id: chat, title, projectId: "shop", teamId: team, deviceId: device, creator, visibility: "shared",
   worktreePath: folder, worktreeLabel: "shop", createdAt: at, updatedAt: at, readAt: at,
   messages: [{ id: id(), role: "user", text: title, sender: creator, createdAt: at }],
 });

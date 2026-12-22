@@ -127,8 +127,6 @@ const litIn = (page, selector) =>
   fs.rmSync(WORK, { recursive: true, force: true });
   fs.mkdirSync(HOME, { recursive: true });
   for (const dir of [DATA, BIN, REPO, OUT]) fs.mkdirSync(dir, { recursive: true });
-  // Its chats show as conversations (Chat), not specs.
-  fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
   fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
   const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
   const git = (...args) => execFileSync("git", args, { cwd: REPO, env });
@@ -323,7 +321,7 @@ const litIn = (page, selector) =>
   await send(page, "Show me some *Markdown*");
   await page.waitForSelector('button[aria-label="Stop"]', { timeout: 5000 });
   const activity = page.locator(".messages:not([hidden]) .reply-pending");
-  check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "", "Chat shows only the animated cube before the first words arrive");
+  check(await activity.locator("canvas.void-braille").isVisible() && (await activity.innerText()) === "Thinking", "Chat labels the animated cube before the first words arrive");
   const lengths = [];
   for (let i = 0; i < 6; i++) {
     lengths.push(await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent.length ?? 0));

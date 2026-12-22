@@ -210,8 +210,6 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 type RowProps = {
   icon?: ReactNode;
   label: string;
-  /** Show the full title when it doesn't fit. */
-  tipWhenCut?: boolean;
   selected?: boolean;
   onClick?: () => void;
   onDoubleClick?: () => void;
@@ -232,16 +230,7 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
-// Only the title triggers its tip, but leave room for everything after it, including the ⋯ button.
-const rowTipOffset = (button: HTMLElement) => 6 + (button.parentElement ?? button).getBoundingClientRect().right - button.getBoundingClientRect().right;
-
-function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
-  const main = (
-    <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
-      {icon}
-      <span className="label">{label}</span>
-    </button>
-  );
+function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
   return (
     <div
       {...trigger}
@@ -249,7 +238,10 @@ function Row({ icon, label, tipWhenCut, selected = false, onClick, onDoubleClick
       onClick={(e) => onRow(e, "button") && onClick?.()}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      {tipWhenCut ? <Tip label={label} side="right" offset={rowTipOffset} cut>{main}</Tip> : main}
+      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
+        {icon}
+        <span className="label">{label}</span>
+      </button>
       {after}
       {after !== undefined && <span className="row-fill" {...fill} />}
       {end}
@@ -376,7 +368,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
       <Row
         icon={mark}
         label={row.title}
-        tipWhenCut
         selected={selected}
         onClick={() => openRow(row, context)}
         // What it opens read as it's reached: its chat and its changes (a teammate's, theirs), there at once.

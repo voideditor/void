@@ -25,14 +25,14 @@ export interface TurnEditsActions {
   cwd: string;
   going: boolean;
   /** Changes beside the chat, on the turn's diff (`to`, a checkpoint on where it began), gone to `file`. */
-  open: (to: string, file: string) => void;
+  open: (to: string, file?: string) => void;
 }
 
 export const TurnEditsOf = createContext<TurnEditsActions | null>(null);
 
 /** A chat's (`chat`, in `cwd`), for its turns' edits: none with no worktree, or nowhere to open them. The same while they are. */
-export function useTurnEditsActions(chat: string, cwd: string | null, going: boolean, open: ((to: string, file: string) => void) | undefined): TurnEditsActions | null {
-  const stable = useStableCallbacks({ open: (to: string, file: string) => open?.(to, file) });
+export function useTurnEditsActions(chat: string, cwd: string | null, going: boolean, open: ((to: string, file?: string) => void) | undefined): TurnEditsActions | null {
+  const stable = useStableCallbacks({ open: (to: string, file?: string) => open?.(to, file) });
   const opens = !!open;
   return useMemo(() => (cwd && opens ? { chat, cwd, going, open: stable.open } : null), [chat, cwd, going, opens, stable]);
 }
@@ -71,7 +71,7 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ id, edits }: { id: 
     });
     if (asked) await updateState(() => api.undoTurnEdits(chat, id), markUndone(chat, id)).catch((err: unknown) => showError("Couldn’t undo the edits", err));
   };
-  const more = edits.count - edits.files.length;
+  const view = () => actions.open(edits.to);
   return (
     <Collapsible.Root className="turn-edits" open={open} onOpenChange={setOpen} data-undone={edits.undoneAt ? "" : undefined}>
       <div className="turn-edits-head">
@@ -80,17 +80,31 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ id, edits }: { id: 
           <LineCounts lines={edits} />
           <Caret open={open} />
         </Collapsible.Trigger>
+        <button type="button" className="button small ghost turn-edits-view" onPointerEnter={read} onFocus={read} onClick={view}>View changes</button>
         {edits.undoneAt ? <span className="turn-edits-undone">Undone</span> : <Undo off={going ? WAIT : (edits.shared && SHARED) || null} onUndo={() => void undo()} />}
       </div>
-      <Collapsible.Content className="turn-edits-files">
-        {edits.files.map((file) => (
-          <EditedFile key={file.path} file={file} onRead={read} onOpen={() => actions.open(edits.to, file.path)} />
-        ))}
-        {more > 0 && <div className="turn-edits-more">{`${filesWord(more)} more`}</div>}
-      </Collapsible.Content>
+      {open && <EditedFiles edits={edits} read={read} open={(file) => actions.open(edits.to, file)} />}
     </Collapsible.Root>
   );
 });
+
+/** Reopening starts with the short list again. For a turn larger than the stored summary, the rest are in Changes. */
+function EditedFiles({ edits, read, open }: { edits: TurnEdits; read: () => void; open: (file?: string) => void }) {
+  const [all, setAll] = useState(false);
+  const files = all ? edits.files : edits.files.slice(0, 4);
+  const more = edits.count - files.length;
+  const available = edits.files.length > files.length;
+  return (
+    <Collapsible.Content className="turn-edits-files">
+      {files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
+      {more > 0 && (
+        <button type="button" className="button small ghost turn-edits-more" onClick={() => available ? setAll(true) : open()}>
+          {`${more} more ${more === 1 ? "file" : "files"}${available ? "" : " in Changes"}`}
+        </button>
+      )}
+    </Collapsible.Content>
+  );
+}
 
 /** Undo, at the head's right; `off`, why it can't be now (its tooltip), still there to point at. */
 function Undo({ off, onUndo }: { off: string | null; onUndo: () => void }) {

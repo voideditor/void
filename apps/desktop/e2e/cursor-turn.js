@@ -20,7 +20,7 @@ fs.writeFileSync(catalog, "{}");
 fs.writeFileSync(path.join(data, "projects.json"), JSON.stringify([{ id: "demo", name: "Demo" }, { id: "no-project", name: "No project" }]));
 const id = randomUUID();
 const now = Date.now();
-const thread = { id, projectId: "demo", worktreePath: null, worktreeLabel: "", title: "Images", mode: "chat", createdAt: now, updatedAt: now, messages: [] };
+const thread = { id, projectId: "demo", worktreePath: null, worktreeLabel: "", title: "Images", createdAt: now, updatedAt: now, messages: [] };
 fs.writeFileSync(path.join(data, "threads", `${id}.json`), JSON.stringify(thread));
 
 // A fresh ID for each new session. Record prompts across processes, not just within one, to catch unwanted replays.

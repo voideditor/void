@@ -3,32 +3,27 @@ import { useState } from "react";
 import type { Project } from "../shared/types";
 import { api } from "./api";
 
-/** The board and Merge into share the lists. Only ask origin on open; only Settings reads local refs ahead of time. */
-export function useBranchPicker(project: Project | undefined, prefetch = false) {
+/** Read refs only when the board picker opens. Show cached names while the two lists refresh independently. */
+export function useBranchPicker(project: Project | undefined) {
   const [open, setOpen] = useState(false);
   const key = [project?.id, project?.path];
-  const { data, refetch } = useQuery({
+  const { data } = useQuery({
     queryKey: ["into-branches", ...key],
     queryFn: project ? () => api.intoBranches(project.id) : skipToken,
-    enabled: !!project && prefetch,
+    enabled: open && !!project,
     staleTime: 0,
     networkMode: "always",
   });
-  const { data: origin = [], refetch: readOrigin } = useQuery({
+  const { data: origin = [] } = useQuery({
     queryKey: ["origin-branches", ...key],
     queryFn: project ? () => api.originBranches(project.id) : skipToken,
-    enabled: false,
+    enabled: open && !!project,
+    staleTime: 0,
     networkMode: "always",
   });
-  const onOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (!next || !project) return;
-    void refetch({ cancelRefetch: false });
-    void readOrigin({ cancelRefetch: false });
-  };
   // Don't render a repository's worth of hidden options as the user types.
-  const branches = open ? branchNames(data?.branches ?? [], origin) : [];
-  return { branches, repoDefault: data?.repoDefault ?? null, onOpenChange };
+  const branches = open && project ? branchNames(data?.branches ?? [], origin) : [];
+  return { branches, onOpenChange: project ? setOpen : undefined };
 }
 
 /** Add new names after the local ones, so the entries under the pointer stay in place when origin answers. */

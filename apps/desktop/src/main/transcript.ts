@@ -1,5 +1,5 @@
 import { compactionShown } from "../shared/compacting";
-import { fromApp, userCall } from "../shared/spec";
+import { appOutput } from "../shared/messages";
 import type { Message } from "../shared/types";
 
 /**
@@ -45,7 +45,7 @@ function userLine(message: Message, user: string): string {
   }
   // An agent's report (a branch's agent's to its Main agent, a subagent's to its chat), a command's output: the app's, as
   // it says, not the user's.
-  if (fromApp(userCall(message.text))) return message.text;
+  if (appOutput(message)) return message.text;
   const person = message.inboxId ? oneLine(message.sender?.name ?? "Teammate", 120) : user;
   return `${message.app ? "Void" : person}: ${message.text}`;
 }

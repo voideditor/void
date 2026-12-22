@@ -559,12 +559,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   color: var(--muted);
 }
 
-/*
- * A run's tab in the side column (docs/design.md, A run): a background agent's, a background command's or a review's, a chat
- * with no input box. Its line, as a list item's (28 tall, its words 8 in): its state's icon (turning while it goes; then a
- * check in --added, or a cross in --removed), its title, how it stands, how long, and Stop while it goes; then what it did. A
- * review's line, its row's: its verdict, its bot (Bot icon), the commit, and when.
- */
+/* A background agent or command's page (docs/design.md, A run): a status icon and elapsed time, as in the list. */
 .run-head {
   display: flex;
   flex: none;
@@ -572,19 +567,6 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   gap: 8px;
   height: var(--control-md);
   padding: 0 var(--inset-row);
-}
-
-.run-head > svg {
-  flex: none;
-  color: var(--muted);
-}
-
-.run-head > .label,
-.run-head > .list-detail {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /*
@@ -732,11 +714,27 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   min-height: 0;
 }
 
-/* A command's preview after Running command, and atop its page: in --font-mono. */
+/* Just the program in the list and the crumb. Its full command wraps in a popover, scrolling independently of Copy. */
 .running-preview,
-.sub-bar > .bar-title.running-command {
+.running-command > .pill-label {
   font-family: var(--font-mono);
   font-size: var(--text-sm);
+}
+
+.running-command > .pill-label {
+  color: var(--text);
+}
+
+.running-command-menu {
+  display: flex;
+  gap: 4px;
+  max-height: min(420px, var(--radix-popover-content-available-height));
+}
+
+.running-command-menu > .code {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
 }
 
 /*

@@ -16,14 +16,11 @@ import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
 import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
-import { plainChatHistory } from "./plainChatHistory";
 import { deliver } from "./reports";
 
 const AGENT = z.string().trim().min(1).describe("Main, a tab name (Agent 1), a unique title or an id from list_agents");
 const FORK = z.boolean().optional().describe("It starts as a copy of this chat, then the prompt, so it knows all you do (else only its prompt)");
 const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the settings page": its name');
-/** The spec's items handed to it, read back from the call by the page (shared/specState.ts): in progress while it works. */
-const ITEMS = z.array(z.number().int().positive()).optional().describe("The spec's items this hands it, by their numbers. They show in progress while it works.");
 
 /** Message ids are unique across shared chats. A fork copies the conversation, never its parent's undo history or checkpoints. */
 function forkMessages(messages: Message[]): Message[] {
@@ -49,9 +46,8 @@ function address(chat: ThreadHead, tab?: string) {
 
 /** Keep the assignment with the message, not in the system prompt or a fork's inherited instructions. */
 export function firstMessages(parent: Thread, prompt: string, fork: boolean | undefined, who: { now: number; name: string; parent: string }): Message[] {
-  const copied = fork ? forkMessages(parent.messages) : [];
-  const history = parent.mode === "spec" ? plainChatHistory(copied) : copied;
-  const message = appMessage(prompt, [], who.now, { mode: "chat", messages: history });
+  const history = fork ? forkMessages(parent.messages) : [];
+  const message = appMessage(prompt, [], who.now);
   const assignment = `You are ${who.name}, started by ${who.parent}. Your final response goes to ${who.parent} automatically.`;
   message.fromAgent = { ...address(parent, who.parent), assignment };
   return [...history, message];
@@ -98,7 +94,6 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),
         fork: FORK,
         model: z.string().optional().describe(`Its model, if not this chat's (${lead.model}): one of ${ctx.chatModels.map((m) => m.id).join(", ")}`),
-        ...(ctx.spec && { items: ITEMS }),
       }),
       execute: async ({ title, prompt, fork, model }) => {
         const me = await store.need(ctx.threadId);
@@ -110,7 +105,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
           const tab = `Agent ${tabNamesOf(await childrenOf(store, me)).size + 1}`;
           const now = Date.now();
           const messages = firstMessages(me, prompt, fork, { now, name: tab, parent: "Main" });
-          const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), mode: "chat", role: "agent", parentId: me.id, owed: true, ...source, messages };
+          const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, owed: true, ...source, messages };
           await store.saveThread(thread);
           return { thread, tab };
         });
@@ -138,7 +133,6 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         worktree: z.enum(["here", "new"]).optional().describe("Use here (the default) to share your worktree or new for a separate worktree."),
         read_only: z.boolean().optional().describe("It only reads and searches (files, the web, the user's chats), changing nothing: for research and reviews"),
         wait: z.boolean().optional().describe("Your turn waits for its report, this call's result: only for a quick answer you can't go on without"),
-        ...(ctx.spec && { items: ITEMS }),
       }),
       execute: async (input, { toolCallId, abortSignal }) => {
         const me = await store.need(ctx.threadId);
@@ -152,7 +146,7 @@ export function backgroundTools(ctx: ToolContext, store: Store) {
         const parent = me.role === "agent" ? namedAgent(await familyOf(store, me), me.id).tab ?? me.title : "Main";
         const kind = input.read_only ? "read-only background agent" : "background agent";
         const messages = firstMessages(me, input.prompt, input.fork, { now, name: `${kind} ${JSON.stringify(name)}`, parent });
-        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), mode: "chat", role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages };
+        const thread: Thread = { id, projectId: me.projectId, ...place, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, model), role: "background", parentId: me.id, owed: true, ...(await origin(me)), startCall: toolCallId, ...(input.read_only && { readOnly: true as const }), ...(input.wait && { waited: true as const }), messages };
         await store.saveThread(thread);
         noteBackgroundChat(id, me.id);
         emit("state:changed");
@@ -213,7 +207,7 @@ export function familyTools(ctx: ToolContext, store: Store) {
     }),
     message_agent: tool({
       description: "Message anyone else in this task, including Main. It steers a working agent or starts a turn unless the user stopped it. Final responses go automatically to the agent that started the recipient, not the sender. Don't resend a final response here.",
-      inputSchema: z.object({ agent: AGENT, message: z.string().trim().min(1), ...(ctx.spec && { items: ITEMS }) }),
+      inputSchema: z.object({ agent: AGENT, message: z.string().trim().min(1) }),
       execute: async ({ agent, message }) => {
         const family = await familyOf(store, await store.need(ctx.threadId));
         const me = namedAgent(family, ctx.threadId);

@@ -20,7 +20,6 @@ fs.writeFileSync(file, "Original contents");
 fs.writeFileSync(path.join(folder, "inside.txt"), "Not attached");
 fs.writeFileSync(path.join(data, "projects.json"), JSON.stringify([{ id: "p-demo", name: "Demo" }, { id: "no-project", name: "No project" }]));
 fs.writeFileSync(path.join(data, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(data, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 const mac = process.platform === "darwin";
 
 async function check(app) {

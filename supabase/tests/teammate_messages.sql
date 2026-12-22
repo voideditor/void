@@ -255,7 +255,7 @@ declare
   item uuid;
   later uuid;
   verified uuid;
-  prompt jsonb := '[{"type":"text","text":"[text 2] Hello"}]';
+  prompt jsonb := '[{"type":"text","text":"Hello"}]';
 begin
   -- Start the review cases with an explicit Ask preference.
   perform set_config('request.jwt.claim.sub', host::text, true);

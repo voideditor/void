@@ -10,6 +10,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tab-flash");
@@ -29,8 +30,6 @@ function check(ok, what, got) {
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, MAIN, HOME, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
@@ -73,7 +72,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: Object.fromEntries(
       Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),
@@ -187,6 +186,26 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     }, label);
     check(frames.length > 0 && frames.every((f) => f.top === top), `${label} keeps its own scroll position from the first frame`, frames);
   }
+
+  // A reply growing in the detached chat must not drag its reader to the new bottom when they return.
+  const leftAt = await messages.evaluate(async (el) => {
+    el.scrollTop = el.scrollHeight;
+    await new Promise(requestAnimationFrame);
+    window.hiddenChat = el.querySelector(".messages-inner");
+    return el.scrollTop;
+  });
+  await pickTab("Agent 1");
+  await page.evaluate(() => {
+    const extra = document.createElement("div");
+    extra.style.minHeight = "1200px";
+    window.hiddenChat.append(extra);
+  });
+  await pickTab("Main agent");
+  const back = await messages.evaluate(async (el) => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame);
+    return { top: el.scrollTop, gap: el.scrollHeight - el.scrollTop - el.clientHeight };
+  });
+  check(Math.abs(back.top - leftAt) <= 1 && back.gap > 1000, "a chat left at the bottom keeps the old reading position when it grows off screen", { leftAt, back });
 
   // ---- a task's row's ⋯, on the Kanban: at the row's right edge, room kept while it's hidden, no fade over the title
   await projectRow.locator(".row-main").click();

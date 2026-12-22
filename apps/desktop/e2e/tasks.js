@@ -40,8 +40,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, HOME, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString().trim();
@@ -173,7 +171,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(fs.existsSync(path.join(BRANCH, "deps/lib.js")), "with the task's ignored files (its dependencies) copied");
   check(layout().branches?.[BRANCH] === TASK, "the app remembers whose branch it is", layout().branches);
   const branchChat = savedThreads().find((t) => t.worktreePath === BRANCH);
-  check(branchChat?.title === "Add the page" && ["Write the page", "[text 1] Write the page"].includes(branchChat?.messages[0]?.text), "its chat is named after the title, and starts with the prompt", branchChat);
+  check(branchChat?.title === "Add the page" && branchChat.messages[0]?.text === "Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
   check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_agent gives its chat's link, for what the agent tells the user of it", started);
   const B = { id: branchChat?.id };
   const answered = await until(() => {
@@ -265,7 +263,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   );
   await page.fill(".new-chat textarea", "A side question");
   await page.press(".new-chat textarea", "Enter");
-  const side = await until(() => savedThreads().find((t) => ["A side question", "[text 1] A side question"].includes(t.messages[0]?.text)));
+  const side = await until(() => savedThreads().find((t) => t.messages[0]?.text === "A side question"));
   check(side?.worktreePath === BRANCH, "and saved there", side?.worktreePath);
   await until(async () => saved(side).messages.length === 2 && !(await replying(side.id)), 20000);
   // Another chat on the agent's branch: the task's, its page the task's, no row of its own on the Kanban, as its agents have
@@ -327,7 +325,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(after.startsWith("[agent report] Add the page finished") && after.includes("> Also add a footer"), "its turn on the message reports back", after.slice(0, 300));
   check((await strip.count()) === 0, "after the agent finishes, the running count is gone", await strip.allInnerTexts());
   const roles = saved(B).messages.map((m) => `${m.role}:${m.text.split("\n")[0].slice(0, 30)}`);
-  check(saved(B).messages.length === 4 && /^(?:\[text \d+\] )?Also add a footer$/.test(saved(B).messages[2].text) && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
+  check(saved(B).messages.length === 4 && saved(B).messages[2].text === "Also add a footer" && saved(B).messages[3].role === "assistant", "the agent's chat has the message and its reply", roles);
 
   // ---- an agent whose reply fails: its report says so; messaged again, it goes on
   count = reports().length;

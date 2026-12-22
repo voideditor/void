@@ -17,7 +17,7 @@ const readme = (team: string) =>
 function transcriptOf(title: string, chats: Thread[]): string {
   const blocks = chats.map((chat) => {
     const said = chat.messages.flatMap((m) => {
-      const text = sharedParts(m, chat.mode ?? "chat").map((part) => part.text).join("").trim();
+      const text = sharedParts(m).map((part) => part.text).join("").trim();
       return text ? [`${m.role === "user" ? (m.sender?.name ?? "You") : "Agent"}: ${text}`] : [];
     });
     return [`## ${chat.title}`, ...said].join("\n\n");

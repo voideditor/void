@@ -1,5 +1,5 @@
 import type { TaskStatus } from "./kanban";
-import type { ChatMode, Message } from "./types";
+import type { Message } from "./types";
 
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
 export type Team = { id: string; name: string; role: "owner" | "member" };
@@ -130,7 +130,6 @@ export interface RemoteTask {
 
 /** One of a shared task's chats, as the team's cloud has it now. */
 export interface RemoteChat {
-  mode?: ChatMode;
   id: string;
   /** The host has shared an unfinished reply in this particular chat. */
   streaming: boolean;

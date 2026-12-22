@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
-import { chatTitle, givenOf, isAgentTab, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
-import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type ChatMode, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
 
 /**
  * The chats being made (a task sent, its worktree being made; an agent or a side chat added): each shown at once, whole, as
@@ -105,10 +105,9 @@ type Origin = Pick<Thread, "creator" | "deviceId">;
 
 /**
  * A task sent from a box, as the main process will save it (main/threads.ts saveChat), its message by the ID it's saved by,
- * its worktree, if it's to have one of its own, yet to be made. Thrown, as there, for what it can't be: nothing typed, or an
- * item that isn't there.
+ * its worktree, if it's to have one of its own, yet to be made.
  */
-export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string; mode: ChatMode }, origin: Origin | undefined): Thread {
+export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string }, origin: Origin | undefined): Thread {
   const files = savedFiles(input.files);
   const text = input.text.trim();
   if (!text && files.length === 0) throw new Error("Message is empty.");
@@ -118,8 +117,7 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
   const { currentTeam } = state.cloud;
   const now = Date.now();
   const worktree = project?.worktrees.find((w) => w.path === input.worktreePath);
-  const mode = project?.git && worktree && isAgentTab(state.threads, worktree.path, worktree.task) ? "chat" : input.mode;
-  const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now }, [], mode);
+  const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now });
   return {
     id: input.id,
     projectId,
@@ -129,7 +127,6 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
     createdAt: now,
     updatedAt: now,
     ...givenOf(input, !!project),
-    mode,
     ...origin,
     ...(currentTeam && { teamId: currentTeam }),
     messages: [given ? { ...message, title: given } : message],
@@ -139,8 +136,8 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
 
 /**
  * A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
- * Agent N among the task's agents (its branches' too), its origin's, in Chat mode, with the
- * latest settings a task's chats start with (`ai`'s). Shown in the task's worktree till its own branch is made.
+ * Agent N among the task's agents (its branches' too), with the latest settings a task's chats start with (`ai`'s).
+ * Shown in the task's worktree till its own branch is made.
  */
 export function agentBeingMade(state: AppState, manager: ThreadHead, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = manager;
@@ -159,7 +156,6 @@ export function agentBeingMade(state: AppState, manager: ThreadHead, id: string,
     createdAt: now,
     updatedAt: now,
     ...(ai && newSettings(ai, "main")),
-    mode: "chat",
     role: "agent",
     ...origin,
     ...(teamId && { teamId }),
@@ -187,7 +183,6 @@ export function sideChatBeingMade(state: AppState, chat: ThreadHead, id: string,
     createdAt: now,
     updatedAt: now,
     ...(ai && newSettings(ai, "side")),
-    mode: "chat",
     role: "side",
     sideOf: chat.id,
     ...origin,

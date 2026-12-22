@@ -41,7 +41,7 @@ interface UserBubbleProps {
   text: string;
   /** Sent with it: atop it, inside its bubble, as cards (Attachments); while it's edited, atop its edit box. */
   files?: FileUIPart[] | undefined;
-  /** Spec mode adds the `spec-message` class and a status mark beside the bubble. */
+  /** Pending teammate messages have their own row and controls beside the bubble. */
   row?: string;
   before?: ReactNode;
   /** An outgoing request uses the whole action row for its status and Revoke. */

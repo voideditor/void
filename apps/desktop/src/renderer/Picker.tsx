@@ -1,5 +1,6 @@
+import { Command } from "cmdk";
 import { ChevronDown } from "lucide-react";
-import { Select } from "radix-ui";
+import { Popover, Select } from "radix-ui";
 import { useRef, useState, type ReactNode } from "react";
 import { MENU_INSET, usePopupBounds, type Align } from "./popups";
 import { Tip } from "./Tip";
@@ -37,7 +38,12 @@ function useBackToTyping() {
   };
 }
 
-interface PickerProps {
+/**
+ * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
+ * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
+ * its left unless the pill's at the right of what it's in.
+ */
+export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", disabled = false }: {
   label: string;
   icon?: ReactNode;
   value: string;
@@ -45,25 +51,12 @@ interface PickerProps {
   options?: Option[];
   groups?: { label: string; options: Option[] }[];
   onChange: (value: string) => void;
-  onOpenChange?: (open: boolean) => void;
   align?: Align;
   disabled?: boolean;
-}
-
-/**
- * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
- * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
- * its left unless the pill's at the right of what it's in.
- */
-export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, onOpenChange, align = "start", disabled = false }: PickerProps) {
+}) {
   const bounds = usePopupBounds();
-  const [open, show] = useState(false);
+  const [open, setOpen] = useState(false);
   const back = useBackToTyping();
-  const setOpen = (next: boolean) => {
-    if (next) back.remember();
-    show(next);
-    onOpenChange?.(next);
-  };
   const all = [...options, ...groups.flatMap((g) => g.options)];
   const item = ({ value, label, icon, keys, tip }: Option) => (
     <Select.Item key={value} value={value} className="menu-item">
@@ -84,7 +77,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   return (
     // Picked only from its list: a key typed while the pill has the focus (it's back on it once one's picked) picks nothing
     // (Radix's would, by its first letter); it goes to the chat's input box, as one typed on any button does (typeIntoChat).
-    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
+    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={(next) => (next && back.remember(), setOpen(next))}>
       <Select.Trigger className="pill" aria-label={label}>
         {icon}
         <span className="pill-label"><Select.Value placeholder={placeholder} /></span>
@@ -128,5 +121,58 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
         </Select.Content>
       </Select.Portal>
     </Select.Root>
+  );
+}
+
+/** A pill with a searchable list. Match the displayed names only, never the underlying values (worktree paths). */
+export function SearchPicker({ label, icon, value, options, onChange, onOpenChange, search, empty }: {
+  label: string;
+  icon: ReactNode;
+  value: string;
+  options: Option[];
+  onChange: (value: string) => void;
+  onOpenChange: ((open: boolean) => void) | undefined;
+  search: string;
+  empty: string;
+}) {
+  const bounds = usePopupBounds();
+  const [open, show] = useState(false);
+  const back = useBackToTyping();
+  // With async choices even a single checkout needs the searchable menu to load the other branches.
+  if (!onOpenChange && options.length < 2) return <Picker label={label} icon={icon} value={value} options={options} onChange={onChange} />;
+  const setOpen = (next: boolean) => {
+    show(next);
+    onOpenChange?.(next);
+  };
+  const pick = (next: string) => {
+    setOpen(false);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <Popover.Root modal open={open} onOpenChange={setOpen}>
+      {/* Popover opens on click, after the trigger takes focus, so remember the field on press. */}
+      <Popover.Trigger className="pill" aria-label={label} onPointerDown={back.remember}>
+        {icon}
+        <span className="pill-label">{options.find((o) => o.value === value)?.label}</span>
+        <ChevronDown size={12} className="pill-chevron" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content asChild aria-label={label} align="start" sideOffset={6} {...bounds} onCloseAutoFocus={back.restore}>
+          <Command className="menu select-menu command" label={search} defaultValue={value}
+            filter={(_, query, keywords) => keywords?.[0]?.toLowerCase().includes(query.trim().toLowerCase()) ? 1 : 0}>
+            <Command.Input className="command-input" placeholder={search} />
+            <Command.List className="command-list" style={{ height: `calc(${options.length} * var(--control-md))` }}>
+              <Command.Empty className="command-empty">{empty}</Command.Empty>
+              {options.map((o) => (
+                <Command.Item key={o.value} value={o.value} keywords={[o.label]} className="menu-item" data-checked={o.value === value || undefined} onSelect={() => pick(o.value)}>
+                  {o.icon}
+                  <span className="label">{o.label}</span>
+                </Command.Item>
+              ))}
+            </Command.List>
+          </Command>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

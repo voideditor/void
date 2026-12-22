@@ -31,7 +31,7 @@ const OLD = randomUUID();
 const at = Date.now() - 7_200_000;
 fs.writeFileSync(
   path.join(world.DATA, "threads", `${OLD}.json`),
-  JSON.stringify({ id: OLD, projectId: "p-old-shop", worktreePath: null, worktreeLabel: "", title: "An idea from the old shop", createdAt: at, updatedAt: at, mode: "legacy", unassigned: true, messages: [{ id: randomUUID(), role: "user", text: "An idea", createdAt: at }] }),
+  JSON.stringify({ id: OLD, projectId: "p-old-shop", worktreePath: null, worktreeLabel: "", title: "An idea from the old shop", createdAt: at, updatedAt: at, unassigned: true, messages: [{ id: randomUUID(), role: "user", text: "An idea", createdAt: at }] }),
 );
 const saved = (id) => JSON.parse(fs.readFileSync(path.join(world.DATA, "threads", `${id}.json`), "utf8"));
 

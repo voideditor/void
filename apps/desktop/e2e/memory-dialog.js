@@ -14,7 +14,7 @@ function bridge() {
   const defaults = { model: "primary", autoApprove: false, efforts: {}, fast: {} };
   const providers = [{ id: "mock", name: "Test provider", how: "Local" }];
   const models = [{ id: "primary", label: "Primary" }, { id: "small", label: "Small" }].map((m) => ({ ...m, provider: "mock", efforts: [] }));
-  let ai = { ...defaults, side: defaults, before: defaults, providers, models, mode: "spec" };
+  let ai = { ...defaults, side: defaults, before: defaults, providers, models };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
   const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, teamScope: { projectId: "project", teamId: team.id, userId: me.id }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
   const state = { projects, cloud, threads: [], closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
@@ -45,12 +45,6 @@ function bridge() {
       switch (method) {
         case "setup": return { needed: false };
         case "getState": return structuredClone(state);
-        case "intoBranches": return { branches: ["main", "release"], repoDefault: "main" };
-        case "originBranches": return [];
-        case "setMergeInto":
-          window.memories.mergeTarget = [scope, ...args];
-          state.projects[0].defaultBranch = args[0] ?? "main";
-          return structuredClone(state);
         case "getAiSettings": return ai;
         case "disconnectProvider":
           ai = { ...ai, model: null, providers: [], models: [] };
@@ -170,11 +164,6 @@ async function check(page) {
   await page.waitForFunction(() => window.memories.setup);
   assert.deepEqual(await page.evaluate(() => window.memories.setup), ["project", "folder", "/tmp/orbit"]);
   console.log("ok dropping a folder sends its path to team project setup");
-  // What a setting's for, under its label, as every one's is (the user's call, Dec 20; an (i) to point at till then).
-  async function checkHelp(row, label, text) {
-    assert.equal(await row.locator(".setting-label > .setting-name").textContent(), label);
-    assert.equal(await row.locator(".setting-label > .setting-about").textContent(), text);
-  }
   await heading.waitFor();
   const variables = projectSettings.locator('[data-section="env-vars"] [data-setting="Environment variables"]');
   const removeVariable = await askRemoveKey(page, variables.locator(".saved-project-key", { hasText: "SHOP_REGION" }));
@@ -184,12 +173,9 @@ async function check(page) {
   console.log("ok removing the last environment variable leaves the disabled row in place");
   assert.deepEqual(await projectSettings.locator(".settings-nav-item").allInnerTexts(), ["General", "Environment variables", "Memories", "Skills"]);
   const general = projectSettings.locator('[data-section="general"]');
-  assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder", "Merge into"]);
-  const mergeInto = general.locator(".setting", { hasText: "Merge into" });
-  assert.equal(await mergeInto.locator("button").count(), 0);
-  assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
-  await checkHelp(mergeInto, "Merge into", "Add a Git repository to choose a branch.");
-  console.log("ok a remote project explains why there is no branch picker before folder setup");
+  assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder"]);
+  assert.equal(await general.locator(".project-folder-row .setting-label > .setting-about").textContent(), "Or drop a folder here");
+  console.log("ok remote project General has just Name and Folder, with drop help under Folder");
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 1);
   assert.deepEqual(await page.evaluate(() => window.memories.opened), [{ userId: "me", teamId: "team", projectId: "project" }]);
@@ -252,24 +238,14 @@ async function check(page) {
   console.log("ok losing the selected team disables the memory section and reselecting it restores the controls");
   await configure({ project: { teamScope: null } });
   await checkUnavailableMemories();
-  assert.equal(await mergeInto.locator(".saved-merge-target").innerText(), "Repository default");
   await configure({ account: { available: false, me: null, currentTeam: null, teams: [] }, project: { teamScope: null } });
   await checkUnavailableMemories();
   await screenshots("project-settings-unavailable");
   await configure({ project: { remote: false, teamScope: null, path: "/tmp/orbit", git: true, branch: "feature", defaultBranch: "main" } });
-  const picker = mergeInto.getByRole("button", { name: "Merge into", exact: true });
-  await clickAndCheckFrames(picker);
-  await clickAndCheckFrames(page.getByRole("menuitem", { name: "release", exact: true }));
-  await picker.getByText("release", { exact: true }).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.memories.mergeTarget), ["project", "release"]);
-  await screenshots("project-settings-local");
-  await clickAndCheckFrames(picker);
-  await clickAndCheckFrames(page.getByRole("menuitem", { name: /^main/ }));
-  await picker.getByText("main", { exact: true }).waitFor();
-  assert.deepEqual(await page.evaluate(() => window.memories.mergeTarget), ["project", null]);
-  console.log("ok a local checkout can change and reset its merge branch in General");
   // On no team's list (main/sharing.ts): its memories this computer's, there to change and open.
   await automatic.and(projectSettings.locator("button:enabled")).waitFor();
+  assert.deepEqual(await general.locator(".setting-name").allInnerTexts(), ["Name", "Folder"]);
+  await screenshots("project-settings-local");
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 2);
   assert.deepEqual(await page.evaluate(() => window.memories.opened.at(-1)), { projectId: "project", teamId: null, userId: null });

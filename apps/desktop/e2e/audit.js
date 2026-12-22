@@ -55,20 +55,17 @@ const chat = (n, title, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "legacy",
   visibility: "shared",
-  messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }],
+  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at }],
   ...extra,
 });
-const MANAGER = chat(1, "Build the checkout page", { worktreePath: TASK, worktreeLabel: "checkout", messages: [{ id: "m-1", role: "user", text: "[text 1] Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }] });
-const WORKED = chat(2, "Agent 1", { worktreePath: TASK, worktreeLabel: "checkout", role: "agent", messages: [{ id: "m-2", role: "user", text: "[text 1] Style it", createdAt: at }, { id: "r-2", role: "assistant", text: "Styled.", createdAt: at }] });
+const MANAGER = chat(1, "Build the checkout page", { worktreePath: TASK, worktreeLabel: "checkout", messages: [{ id: "m-1", role: "user", text: "Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }] });
+const WORKED = chat(2, "Agent 1", { worktreePath: TASK, worktreeLabel: "checkout", role: "agent", messages: [{ id: "m-2", role: "user", text: "Style it", createdAt: at }, { id: "r-2", role: "assistant", text: "Styled.", createdAt: at }] });
 // A task's reviewer agent from while tasks had those: kept as it was, shown nowhere.
 const REVIEWER = chat(3, "Reviewer", { worktreePath: TASK, worktreeLabel: "checkout", role: "reviewer", messages: [] });
 const UNSTARTED = chat(4, "Show a receipt on the checkout page", { unassigned: true });
 const FINISHED = chat(5, "Check totals", { doneAt: at + 5 });
 for (const t of [MANAGER, WORKED, REVIEWER, UNSTARTED, FINISHED]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
-fs.mkdirSync(path.join(DATA, "specs", REVIEWER.id), { recursive: true });
-fs.writeFileSync(path.join(DATA, "specs", REVIEWER.id, "spec.md"), "Check that nothing logs a secret.\n");
 const saved = () => savedChats(DATA);
 const byId = (id) => saved().find((t) => t.id === id);
 
@@ -606,7 +603,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const projectSettings = await followProjectLink(page, "demo");
   const repo = await projectSettings.locator(".settings-page .setting-name").allInnerTexts();
-  // Each pill's chevron in its middle, as its icon is (Merge into's main ⌄)
+  // Each pill's chevron in its middle, as its icon is.
   const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
     pills.flatMap((p) => {
       const arrow = p.querySelector(".pill-chevron svg, svg.pill-chevron");
@@ -618,11 +615,11 @@ const byId = (id) => saved().find((t) => t.id === id);
   const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Merge into", "Automatic memories", "Memory model", "Memories", "Delete project"]) &&
+    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
       (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
       chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show the merge branch after Folder, Memories (this computer's) and centered picker chevrons without a team",
+    "16. Project settings show Memories (this computer's) after Folder and centered picker chevrons without a team",
     { repo, skills, chevrons },
   );
   await projectSettings.locator(".page-back").click();
@@ -794,14 +791,13 @@ const byId = (id) => saved().find((t) => t.id === id);
     inTask,
   );
   const hidden = await page.evaluate((id) => window.api.getState().then((s) => !s.threads.some((t) => t.id === id)), REVIEWER.id);
-  check(same(await tabs(), ["Main agent", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Spec Manager is the Main agent; its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
-  check(!/Spec Manager|\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
+  check(same(await tabs(), ["Main agent", "Agent 1"]) && hidden && !!byId(REVIEWER.id), "22. Main agent and its agents as tabs (a reviewer agent's chat from before: no tab, nor among the app's chats, kept on disk)", { tabs: await tabs(), hidden });
+  check(!/\bTests\b/.test(await page.locator(".main-header").innerText()), "23. No Tests tab");
   const chatTop = await page.evaluate(() => ({
     prompt: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,
-    note: document.querySelectorAll(".messages:not([hidden]) textarea.spec-note").length,
     first: document.querySelector(".messages:not([hidden]) .messages-inner")?.firstElementChild?.className ?? null,
   }));
-  check(chatTop.prompt === 0 && chatTop.note === 0 && chatTop.first === "user-message", "24. No system prompt in a chat (it's in Settings); chat mode has no spec: what it was asked is its first message, a message (the user's, to edit)", chatTop);
+  check(chatTop.prompt === 0 && chatTop.first === "user-message", "24. No system prompt in a chat (it's in Settings); what it was asked is its first message (the user's, to edit)", chatTop);
   // Tabs: pointed at, --hover behind it, as rows; shown, --selected; nothing bolder or darker; their × only pointed at.
   const tab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   const tabLook = () => tab.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el.querySelector(".main-tab")).color, weight: getComputedStyle(el.querySelector(".main-tab")).fontWeight, x: el.querySelector(".main-tab-close") ? getComputedStyle(el.querySelector(".main-tab-close")).opacity : null, line: getComputedStyle(el, "::after").content }));
@@ -841,7 +837,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await until(async () => (await shownTab()) === "Agent 2", 3000);
   const took = Date.now() - made;
   check((await shownTab()) === "Agent 2" && took < 400 && (await page.locator(".page-loading").count()) === 0, "29. A new agent's tab there at once, nothing swapped in", { took });
-  check((await page.locator(".messages:not([hidden]) .spec-note").count()) === 0, "30. A new agent has no spec note");
+  check((await page.locator(".messages:not([hidden]) .user-message").count()) === 0, "30. A new agent starts with no user messages");
   check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it a reviewer");
   /** A tab, right-clicked: its menu's entries, none if none opens. */
   const tabMenu = async (label) => {

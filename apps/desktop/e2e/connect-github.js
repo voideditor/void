@@ -75,7 +75,6 @@ fs.mkdirSync(SHOP);
 fs.writeFileSync(path.join(SHOP, "README.md"), "# Shop\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["remote", "add", "origin", "https://github.com/acme/shop.git"]]) execFileSync("git", args, { cwd: SHOP, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: SHOP }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 // Signed in to Void (the stand-in account), its GitHub not linked.
 fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-1", email: "t@example.com" }, profile: {}, devices: [] }));
@@ -88,12 +87,11 @@ fs.writeFileSync(
     worktreePath: SHOP,
     worktreeLabel: "main",
     title: "Push the branch",
-    mode: "legacy",
     createdAt: at,
     updatedAt: at,
     readAt: at,
     messages: [
-      { id: "m-1", role: "user", text: "[text 1] Push the branch", createdAt: at },
+      { id: "m-1", role: "user", text: "Push the branch", createdAt: at },
       {
         id: "m-2",
         role: "assistant",
@@ -216,7 +214,7 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   check(fake().github === "octo" && fs.existsSync(path.join(GH, "signed-in")), "approved, and Void authorized: the GitHub CLI signed in, the account linked (octo)", fake());
 
   // ---- then the agent's told to try again; the card's gone; the PR pane lists pull requests
-  const told = await until(() => thread().messages.slice(before).some((m) => m.role === "user" && m.text.replace(/^\[text \d+\] /, "") === "GitHub’s connected now. Try that again."), 10000);
+  const told = await until(() => thread().messages.slice(before).some((m) => m.role === "user" && m.text === "GitHub’s connected now. Try that again."), 10000);
   check(told, "connected, the agent's told to try again, in the chat", thread().messages.slice(before).map((m) => m.text));
   await until(async () => (await card.count()) === 0, 5000);
   check((await card.count()) === 0, "and the card's gone");

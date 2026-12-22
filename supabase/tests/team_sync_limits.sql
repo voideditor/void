@@ -61,11 +61,11 @@ begin
   insert into public.messages(id,chat_id,seq,role,parts) values
     (prefix||'draft',draft,0,'user','[]'),
     (prefix||'reply',owner_chat,0,'assistant','[]'),
-    (prefix||'status',owner_chat,1,'user','[{"text":"[done 7]"}]'),
+    (prefix||'literal',owner_chat,1,'user','[{"text":"[done 7]"}]'),
     (prefix||'terminal',owner_chat,2,'user','[{"text":"[terminal] test"}]'),
     (prefix||'report',owner_chat,3,'user','[{"text":"[agent report] finished"}]');
   insert into public.messages(id,chat_id,seq,role,parts)
-    select prefix||i, owner_chat, i+3, 'user','[{"text":"[text 1] hello"}]' from generate_series(1,7)i;
+    select prefix||i, owner_chat, i+3, 'user','[{"text":"hello"}]' from generate_series(1,6)i;
   if public.reserve_team_message(team,prefix||'pending') <> 0 then raise exception 'Eighth denied'; end if;
   reset role;
   if (select count(*) from void_plan_private.team_sends where org_id = team) <> 8 then

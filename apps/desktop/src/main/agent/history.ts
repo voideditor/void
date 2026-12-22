@@ -129,8 +129,7 @@ function passes(thread: ThreadHead, f: ChatFilters, root: ThreadHead | undefined
  * on its board (`board`); `gone`, archived, or its project removed from the app (on no board).
  */
 function entryOf(thread: ThreadInfo, { kind, root, project, status, board, gone }: { kind: ChatKind; root: ThreadHead | undefined; project: string; status: TaskStatus; board: string; gone: boolean }): ChatEntry {
-  const first = kind === "task" ? (thread.asked ?? undefined) : undefined;
-  const asked = thread.mode === "spec" ? first?.replace(/^\[text \d+\] /, "") : first;
+  const asked = kind === "task" ? thread.asked : null;
   return {
     id: thread.id,
     title: thread.title,

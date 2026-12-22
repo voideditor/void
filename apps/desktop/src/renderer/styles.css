@@ -801,8 +801,8 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  /* Count the gutter as part of the inset so the rows line up with the task box. */
-  padding: 4px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
+  /* Its filter 8 under the title bar's line. Count the gutter as part of the inset so the rows line up with the task box. */
+  padding: 8px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
 }
 
 .kanban-scroll > * {
@@ -811,16 +811,14 @@ svg {
 
 /*
  * Under a board's title bar (its line under it, as every page's), over its tasks: its filter, at the column's right, where
- * its rows end; it stays as they scroll under it.
+ * its rows end, its tasks 4 under it. The first thing in their scroll, it scrolls with them (the user's call, Dec 22: rows
+ * scrolling under it were cut off).
  */
 .board-filter-bar {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  /* Match the rows' width cap, too: rounded-down insets can leave an extra pixel at the right. */
-  margin-inline: var(--kanban-edge);
-  max-width: var(--kanban-width);
-  padding-top: 8px;
+  margin-bottom: 4px;
 }
 
 /* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */

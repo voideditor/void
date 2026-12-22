@@ -1410,7 +1410,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rows scrolling under a bar with no line looked cut off by it). Its name
   (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
   place. The ⋯ sits at the right of the title bar, 6px from the edge. The filter sits under the title bar, over the tasks,
-  8px below the line and at the column's right, where the rows end; it stays as they scroll. Tasks start 4px below it.
+  8px below the line and at the column's right, where the rows end; it scrolls with them, the first thing in their scroll
+  (the user's call, Dec 22: rows scrolling under it were cut off). Tasks start 4px below it.
   Both ⋯ and right-click offer Project settings
   (Settings on All projects) and Just me where tasks can be created. Right-click also offers New on local boards.
   Task and bot rows keep their own menus. Its filter (Facepile, Everyone's E at least, its menu,

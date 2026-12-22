@@ -752,8 +752,9 @@ function installRecorder() {
     await resize(1200, 650);
     await open("Beta chat");
     const todos = ["Read the docs", "Update the app", "Run the tests"].map((content, i) => ({ content, status: ["completed", "in_progress", "pending"][i] }));
-    // Keep a group of calls running until the tab is back, then let it advance without adding any lines.
-    const hold = (name) => `bash {"command":"for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
+    // Keep a group of calls running until the tab is back, then let it advance without adding any lines. Each says it's begun
+    // (../holding-<name>), so what's checked waits on it.
+    const hold = (name) => `bash {"command":"touch ../holding-${name}; for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
     // The plan comes after the quick command, so the first Running tools we see with it is the held one.
     // Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
@@ -772,11 +773,12 @@ function installRecorder() {
       const recorded = (tool) => page.waitForFunction((name) => window.flicker.last()?.tool === name, tool);
       await recorded("Running tools");
       fs.writeFileSync(path.join(WORK, "next"), "");
-      await recorded("Ran tools");
+      // The next call comes after a second's thinking (the mock's /tool@1000), on the same line.
+      while (!fs.existsSync(path.join(WORK, "holding-finish"))) await sleep(50);
       await recorded("Running tools");
     }, shown("Beta chat"), ["tool", "thinking"]);
     const states = tools.map((f) => `${f.tool}${f.thinking ? " Thinking" : ""}`).filter((s, i, all) => s !== all[i - 1]);
-    check(states.join(" / ") === "Running tools / Ran tools Thinking / Running tools", "Thinking shows between grouped calls, not while a tool runs", states);
+    check(states.join(" / ") === "Running tools", "the run's one line says Running tools between its calls too: Thinking never splits off it", states);
     fs.writeFileSync(path.join(WORK, "finish"), "");
     await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
     await agentTab("Beta short").click();

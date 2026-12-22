@@ -1,40 +1,210 @@
-// A run of tool calls has one stable line, even for a single call. Exercise the handoff between
-// Running tools, Thinking and streaming text under both motion settings (docs/design.md, Tool activity).
+// A working reply's one activity line at the chat's end (docs/design.md, Waiting for a reply), seen frame by frame: from the
+// moment a message is sent till the reply ends, exactly one cube, on one line, last in the chat, below the plan, never
+// beside it, never gone while the agent writes, thinks or runs tools. Thinking, then Running tools for the whole run of
+// calls it's on (never Thinking between them), the run opening under it; once prose follows, the run is its reply's, as Ran
+// tools, opened if it was, and the line says Thinking again. Its words change at most once a second, crossfading in place;
+// with reduced motion, at once.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
 const { RETINA } = require("./lib/retina");
 
-// Keep the first frame and any changes, including a blank frame, a second cube or a jump in the caret.
-function watch(group) {
-  return group.evaluateHandle((el) => {
-    const pane = el.closest(".messages");
-    const head = el.querySelector(".tool-group-head");
-    const cube = head.querySelector("canvas.void-braille");
+/** Keeps, each frame, what the chat's end shows: its cubes, its activity line's words and place, and what's above it. */
+function watch(page) {
+  return page.evaluateHandle(() => {
     const frames = [];
-    const left = (node) => node && Math.round(node.getBoundingClientRect().left * 2);
-    let frame;
+    let on = true;
     const tick = () => {
-      const state = {
-        text: head.innerText,
-        visible: head.isConnected && !!head.offsetHeight && cube.isConnected,
+      if (!on) return;
+      requestAnimationFrame(tick);
+      const pane = document.querySelector(".messages:not([hidden])");
+      const inner = pane?.querySelector(".messages-inner");
+      if (!inner) return;
+      const line = inner.querySelector(":scope > .reply-pending");
+      const title = line?.querySelector(".tool-group-title");
+      const fading = title?.querySelector(":scope > .name-in");
+      const above = line ? [...inner.children].slice(0, [...inner.children].indexOf(line)) : [];
+      const plan = inner.querySelector(".chat-plan");
+      const box = line?.getBoundingClientRect();
+      frames.push({
+        t: performance.now(),
         cubes: pane.querySelectorAll("canvas.void-braille").length,
-        left: left(cube),
-        caret: left(head.querySelector(".tool-call-chevron")),
-      };
-      if (JSON.stringify(frames.at(-1)) !== JSON.stringify(state)) frames.push(state);
-      frame = requestAnimationFrame(tick);
+        lines: inner.querySelectorAll(".reply-pending").length,
+        words: fading ? fading.textContent : (title?.textContent ?? null),
+        was: fading ? title.dataset.was : null,
+        // Last, but for what's beside the reply (Running, an interruption): never above anything in the chat.
+        last: !!line && [...inner.children].slice([...inner.children].indexOf(line) + 1).every((el) => !el.matches(".reply, .message-row, .user-message, .chat-message, .chat-plan, .steers")),
+        below: !!box && above.every((el) => el.getBoundingClientRect().bottom <= box.top + 0.5),
+        belowPlan: !plan || (!!box && plan.getBoundingClientRect().bottom <= box.top + 0.5),
+        left: box ? Math.round(box.left - inner.getBoundingClientRect().left) : null,
+        opens: !!line?.querySelector(":scope > .tool-group-head > .tool-call-chevron"),
+      });
     };
     tick();
-    return () => { cancelAnimationFrame(frame); return frames; };
+    return { frames, stop: () => { on = false; return frames; } };
   });
 }
 
-test("one cube for running tools, then Thinking only until text arrives", async (t) => {
+/** What's wrong with the frames from a send to its reply's end: a frame with no line or two cubes, or a line out of place. */
+function problems(frames) {
+  const found = [];
+  for (const f of frames) {
+    if (f.lines !== 1 || f.cubes !== 1) found.push(`${f.lines} lines, ${f.cubes} cubes at ${Math.round(f.t)}`);
+    else if (!f.last || !f.below || !f.belowPlan || f.left !== 0) found.push(`the line out of place at ${Math.round(f.t)}: ${JSON.stringify(f)}`);
+  }
+  return [...new Set(found)].slice(0, 6);
+}
+
+/**
+ * Each change of the line's words, and how long after the one before it came: from the frame before those were first seen
+ * (they were put on the page after it; a page busy a moment shows them frames later) to the first frame with these.
+ */
+function changes(frames) {
+  const out = [];
+  for (const [i, f] of frames.entries()) {
+    if (f.words === null || out.at(-1)?.words === f.words) continue;
+    const since = frames[i - 1]?.t ?? f.t;
+    out.push({ words: f.words, after: out.length ? f.t - out.at(-1).since : null, t: f.t, since, faded: false });
+  }
+  for (const change of out) change.faded = frames.some((f) => f.words === change.words && f.was !== null && f.t >= change.t && f.t < change.t + 400);
+  return out;
+}
+
+test("one activity line at the chat's end: Thinking, Running tools for the whole run, never gone while the reply works", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
-  // Stub the agent so each state lasts until the page has drawn and checked it.
+  // Stub the agent: the test says what it does, and when, and ends its turn.
   const control = await app.evaluateHandle(({ app, BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].setSize(1200, 860);
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const control = { started: null, end: null, turns: 0 };
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      if (turn.ephemeral) return turn.emit({ type: "text", delta: "Example task" });
+      turn.emit({ type: "session", id: "session" });
+      control.emit = turn.emit;
+      control.turns++;
+      control.started?.resolve();
+      await control.end.promise;
+    };
+    control.next = () => {
+      control.started = Promise.withResolvers();
+      control.end = Promise.withResolvers();
+    };
+    return control;
+  });
+  const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
+  const read = (id) => emit({ type: "tool-start", id, server: null, name: "read_file", input: { path: `${id}.ts` } });
+  const done = (id) => emit({ type: "tool-end", id, output: "Done.", error: false });
+  const say = (words) => emit({ type: "text", delta: words });
+  const log = page.locator(".messages:not([hidden])");
+  const line = log.locator(".messages-inner > .reply-pending");
+  const lineSays = (words) => line.locator(".tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
+  const input = page.locator(".composer textarea:visible");
+  const send = async (text) => {
+    await control.evaluate((c) => c.next());
+    await input.fill(text);
+    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await input.press("Enter");
+    await control.evaluate((c) => c.started.promise);
+  };
+  // The reply over: the line's gone as one at once (.reply-pending), and what it was fades out where it was as its row closes
+  // (.reply-left), then goes. Each frame of that, its opacity and height.
+  const end = async () => {
+    const fading = await page.evaluateHandle(() => {
+      const seen = [];
+      let on = true;
+      const tick = () => {
+        if (!on) return;
+        requestAnimationFrame(tick);
+        const left = document.querySelector(".messages:not([hidden]) .messages-inner > .reply-left");
+        if (left) seen.push({ opacity: Number(getComputedStyle(left).opacity), height: left.getBoundingClientRect().height });
+      };
+      tick();
+      return { seen, stop: () => { on = false; return seen; } };
+    });
+    await control.evaluate((c) => c.end.resolve());
+    await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+    await line.waitFor({ state: "detached" });
+    await log.locator(".reply-left").waitFor({ state: "detached" });
+    return fading.evaluate((f) => f.stop());
+  };
+  const todos = (doing) => ["Read the code", "Fix it", "Check it"].map((content, i) => ({ content, status: i < doing ? "completed" : i === doing ? "in_progress" : "pending" }));
+  const plan = (id, doing) => emit({ type: "tool-start", id, server: null, name: "todo_write", input: { todos: todos(doing) } }).then(() => done(id));
+
+  for (const motion of ["no-preference", "reduce"]) {
+    await page.emulateMedia({ reducedMotion: motion });
+    await send(`Look around (${motion})`);
+    const watching = await watch(page);
+    await lineSays("Thinking");
+    assert.equal(await line.getAttribute("aria-label"), "Thinking");
+
+    // Prose, then a long pause before the next call: the agent's still at work, and so is its line.
+    await say(`I'll look at the code first (${motion}). `);
+    await log.getByText(`I'll look at the code first (${motion}).`).waitFor();
+    await page.waitForTimeout(1200);
+    assert.equal(await line.count(), 1, "the line stays while the agent thinks after writing");
+
+    // A plan, then a run of calls with pauses between them: one line, Running tools, never Thinking between calls.
+    await plan(`plan-${motion}`, 0);
+    await log.locator(".chat-plan .todo-step.in_progress").waitFor();
+    for (const [i, id] of ["a", "b", "c"].map((n) => `${n}-${motion}`).entries()) {
+      await read(id);
+      if (i === 0) await lineSays("Running tools");
+      await page.waitForTimeout(150);
+      await done(id);
+      await page.waitForTimeout(i === 1 ? 1300 : 200);
+    }
+    assert.equal(await log.locator(".messages-inner > .reply").last().locator(".tool-group").count(), 0, "the run is on the line, not in the reply");
+    // Opened, it shows each call, and stays open once the run's in its reply.
+    await line.locator(".tool-group-head").click();
+    await line.locator(".tool-call-head", { hasText: `Read c-${motion}.ts` }).waitFor();
+
+    // Prose follows: the run is its reply's, as Ran tools, still open; the line goes on below, Thinking.
+    await say(`Found it (${motion}). `);
+    const ran = log.locator(".messages-inner > .reply").last().locator(".tool-group", { hasText: "Ran tools" });
+    await ran.waitFor();
+    assert.equal(await ran.getAttribute("data-state"), "open");
+    await lineSays("Thinking");
+    assert.equal(await line.locator(".tool-call-chevron").count(), 0);
+
+    // A compaction says so on the line, then the next run after the plan's update.
+    await emit({ type: "compaction", state: "started" });
+    await lineSays("Compacting");
+    assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is on the line, not a line of its own");
+    await emit({ type: "compaction", state: "made", summary: "Looked around." });
+    await lineSays("Thinking");
+    await plan(`plan2-${motion}`, 1);
+    await read(`d-${motion}`);
+    await lineSays("Running tools");
+    await done(`d-${motion}`);
+    await say(`All done (${motion}).`);
+    await log.getByText(`All done (${motion}).`).waitFor();
+    await lineSays("Thinking");
+    await page.waitForTimeout(300);
+    const frames = await watching.evaluate((w) => w.stop());
+    const fade = await end();
+    assert.equal(await log.locator("canvas.void-braille").count(), 0, "the cube goes with the reply");
+    if (motion === "reduce") assert.deepEqual(fade, [], "with reduced motion, the line's gone at once");
+    else {
+      assert.ok(fade.some((f) => f.opacity > 0.05 && f.opacity < 0.95), `it fades out, partway in some frame: ${JSON.stringify(fade)}`);
+      assert.ok(fade.every((f, i) => i === 0 || (f.opacity <= fade[i - 1].opacity + 0.01 && f.height <= fade[i - 1].height + 0.5)), `fading, never back: ${JSON.stringify(fade)}`);
+      assert.ok(fade.some((f) => f.height > 0.5 && f.height < 21), `its row closes as it does: ${JSON.stringify(fade)}`);
+    }
+
+    const wrong = problems(frames);
+    assert.deepEqual(wrong, [], wrong.join("\n"));
+    const said = changes(frames);
+    assert.deepEqual(said.map((c) => c.words), ["Thinking", "Running tools", "Thinking", "Compacting", "Thinking", "Running tools", "Thinking"].filter((w, i, all) => w !== all[i - 1]),
+      JSON.stringify(said.map((c) => c.words)));
+    // At most once a second (a frame's slack), each crossfading; with reduced motion, at once.
+    for (const change of said.slice(1)) assert.ok(change.after >= 1000 - 20, `"${change.words}" only ${Math.round(change.after)}ms after the last words`);
+    for (const change of said.slice(1)) assert.equal(change.faded, motion === "no-preference", `"${change.words}": crossfaded with ${motion}`);
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("a message waiting to be taken in sits above the activity line, which stays the chat's last", async (t) => {
+  const { app, page, errors } = await folderless(t, RETINA);
+  const control = await app.evaluateHandle(({ app }) => {
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
     const control = { started: Promise.withResolvers(), end: Promise.withResolvers() };
     load("./cli-agents/codex").codex.run = async (_, turn) => {
@@ -47,74 +217,24 @@ test("one cube for running tools, then Thinking only until text arrives", async 
     return control;
   });
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
-  const read = (id) => emit({ type: "tool-start", id, server: null, name: "read_file", input: { path: `${id}.ts` } });
-  const done = (id) => emit({ type: "tool-end", id, output: "Done.", error: false });
+  const log = page.locator(".messages:not([hidden])");
   const input = page.locator(".composer textarea:visible");
   await input.fill("Look around");
   await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
   await input.press("Enter");
   await control.evaluate((c) => c.started.promise);
-  const log = page.locator(".messages:not([hidden])");
-  const thinking = log.locator(".reply-pending");
-  const cubes = log.locator("canvas.void-braille");
-  for (const motion of ["no-preference", "reduce"]) {
-    await page.emulateMedia({ reducedMotion: motion });
-    // A single live call folds just as a batch does. Once it finishes, its own line returns.
-    const id = `config-${motion}`;
-    await read(id);
-    const active = log.locator(".tool-group-head", { hasText: "Running tools" });
-    await active.locator("canvas.void-braille").waitFor();
-    assert.equal(await active.getAttribute("aria-expanded"), "false");
-    assert.equal(await thinking.count(), 0);
-    await done(id);
-    await log.getByText(`Read ${id}.ts`, { exact: true }).waitFor();
-    await thinking.locator("canvas.void-braille").waitFor();
-    assert.equal(await thinking.innerText(), "Thinking");
-    assert.equal(await cubes.count(), 1);
-
-    // Hold the search open while other calls come and go. The title and its cube stay put,
-    // and expanding the group still shows each tool with its own description and icon.
-    const search = `search-${motion}`;
-    await emit({ type: "tool-start", id: search, server: null, name: "grep", input: { pattern: "needle" } });
-    await active.locator("canvas.void-braille").waitFor();
-    const group = log.locator(".tool-group").last();
-    const watching = await watch(group);
-    await active.click();
-    const line = (text) => group.locator(".tool-call-head", { hasText: text });
-    await line("Searching for needle").locator(".lucide-search").waitFor();
-    for (let i = 0; i < 10; i++) {
-      const file = `${motion}-${i}`;
-      await read(file);
-      if (!i) await line(`Reading ${file}.ts`).locator(".lucide-file-text").waitFor();
-      await done(file);
-    }
-    await line(`Read ${motion}-9.ts`).waitFor();
-    assert.equal(await group.locator(".tool-call-head").count(), 12);
-    // A plugin without a stored title and a CLI's own server both get provider names, never raw ids.
-    const plugin = `plugin-${motion}`;
-    const cli = motion === "reduce";
-    await emit({ type: "tool-start", id: plugin, server: cli ? "posthog" : null, name: cli ? "exec" : "mcp__posthog__exec", input: {} });
-    await line("Using PostHog").locator(".lucide-blocks").waitFor();
-    await done(plugin);
-    await line("Used PostHog").waitFor();
-    assert.doesNotMatch(await group.innerText(), /mcp__|posthog: exec/i);
-    assert.equal(await group.locator(".spin").count(), 0);
-    const frames = await watching.evaluate((stop) => stop());
-    assert.equal(frames.length, 1, JSON.stringify(frames));
-    assert.ok(frames[0].visible && frames[0].cubes === 1 && frames[0].caret !== null && frames[0].text === "Running tools");
-    await done(search);
-    await group.getByText("Ran tools", { exact: true }).waitFor();
-    assert.ok(await group.locator(".tool-group-head .lucide-wrench").isVisible());
-    await thinking.locator("canvas.void-braille").waitFor();
-    assert.equal(await cubes.count(), 1);
-    await group.locator(".tool-group-head").click();
-    const text = `Finished ${motion}.`;
-    await emit({ type: "text", delta: text });
-    await log.getByText(text, { exact: true }).waitFor();
-    assert.equal(await cubes.count(), 0);
-    assert.equal(await thinking.count(), 0);
-  }
+  await emit({ type: "tool-start", id: "slow", server: null, name: "bash", input: { command: "sleep 30" } });
+  await log.locator(".reply-pending .tool-group-title", { hasText: /^Running tools$/ }).waitFor();
+  // Sent while it works: a message waiting, then the line, last.
+  await input.fill("Also check the footer");
+  await input.press("Enter");
+  await log.locator(".steers").waitFor();
+  const order = await log.locator(".messages-inner").evaluate((inner) => [...inner.children].map((el) => el.className.split(" ")[0]));
+  assert.ok(order.indexOf("steers") >= 0 && order.indexOf("steers") < order.indexOf("reply-pending") && order.filter((c) => c === "reply-pending").length === 1, JSON.stringify(order));
+  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  // Its turn over, the message waiting starts the next, which ends at once too; then there's no line.
   await control.evaluate((c) => c.end.resolve());
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await log.locator(".steers").waitFor({ state: "detached" });
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
 });

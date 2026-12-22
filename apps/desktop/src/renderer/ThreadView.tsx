@@ -28,11 +28,11 @@ import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, withActivity, withSent } from "./Steers";
+import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
 import { inputOf, isRecord, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
-import { VoidBraille } from "./ui/VoidBraille";
 import { EditingContext, UserBubble } from "./UserBubble";
 import { Remote, Widget } from "./Widget";
 
@@ -127,14 +127,12 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
+            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} end={steers} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
               {!working && <ChatPlan part={plan} state={replying ? "waiting" : "paused"} />}
               {asks.questions.length > 0 && <Asks asks={asks.questions} />}
               {asks.actions.length > 0 && <Asks asks={asks.actions} />}
               {pendingMessages}
             </ChatLog>
-            {steers}
-            {working && isThinking(messages) && <ReplyPending />}
             <Running agents={runningAgents} bots={runningBots} work={work} onOpen={onOpenRunning} />
             <Interruption thread={thread} replying={replying} />
           </ChatPane>
@@ -208,34 +206,23 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsk
   return { ...asks, given };
 }
 
-export function ReplyPending() {
-  return <div className="reply-pending tool-call-head" role="status" aria-label="Thinking"><VoidBraille small />Thinking</div>;
-}
-
-/** A running tool group owns the cube. Streaming prose and compaction show their own progress. */
-function isThinking(messages: UIMessage[]): boolean {
-  const reply = messages.at(-1);
-  if (reply?.role !== "assistant") return true;
-  if (reply.parts.some((part) => isToolUIPart(part) && running(part) && showsToolCall(part))) return false;
-  const last = reply.parts.at(-1);
-  if (last?.type === "data-compaction" && compactionShown(last.data) === "compacting") return false;
-  return !(last?.type === "text" && last.text);
-}
-
 interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpenEdits" | "requests"> {
   messages: UIMessage[];
+  /** Its reply's going and not waiting on the user: the chat ends with its activity line (MessageList). */
   working: boolean;
   plan: Part | null;
   /** A reply's going: its last message, which alone may show Compacting. */
   going: boolean;
   /** The questions answered here, by their calls, as they'll return (useChatAsks): answered from the frame they go. */
   given: ReadonlyMap<string, Fields>;
+  /** The messages waiting to be taken in (useSteers), after all the rest, and before only the activity line. */
+  end: ReactNode;
   /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
   onGitHub: () => void;
   children: ReactNode;
 }
 
-function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, onGitHub, children }: ChatLogProps) {
+function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, end, onGitHub, children }: ChatLogProps) {
   const shown = useMemo(() => withAnswers(withSent(messages, thread.messages, going), given), [messages, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
@@ -249,7 +236,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList workingPlan={working ? plan : null} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} saved={thread.messages}>
+        <MessageList workingPlan={working ? plan : null} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages}>
           {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
           <GitHubWanted messages={messages} onConnected={onGitHub} />
           {children}
@@ -312,6 +299,11 @@ interface ItemProps {
   openCalls?: boolean | undefined;
   /** Its reply still going: only then does a compaction being written show (Compacting); stopped, it's nothing. */
   going?: boolean | undefined;
+  /**
+   * The working reply, last in a chat that ends with its activity line (MessageList): the run of calls it ends with, and a
+   * compaction being written, are on that line instead (activityLine).
+   */
+  live?: boolean | undefined;
   /** A reply drawn a moment later (useDrawnFrom): till then, its box alone. */
   later?: boolean | undefined;
   /** What its turn changed, if it's the reply they're kept on (Message.edits): after all it shows (A turn's edits). */
@@ -333,19 +325,50 @@ function useDrawnFrom(count: number): number {
   return from ?? 0;
 }
 
+interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live"> {
+  messages: UIMessage[];
+  incoming?: ReadonlyMap<string, UIMessage>;
+  edits?: ReadonlyMap<string, TurnEdits>;
+  saved?: Thread["messages"];
+  /**
+   * A chat's, which ends with its reply's activity line (ActivityLine) while it works: given, whether it does. Left out (a
+   * run's page, an agent's), it has none, and a run going in it has the cube itself.
+   */
+  working?: boolean | undefined;
+  /** After all its messages, before the activity line: the messages waiting to be taken in (useSteers). */
+  end?: ReactNode;
+  children?: ReactNode;
+}
+
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
-export function MessageList({ messages, incoming, edits, saved, children, planId = null, workingPlan = null, going = false, ...props }: Omit<Partial<ItemProps>, "message" | "edits"> & { messages: UIMessage[]; incoming?: ReadonlyMap<string, UIMessage>; edits?: ReadonlyMap<string, TurnEdits>; saved?: Thread["messages"]; children?: ReactNode }) {
+export function MessageList({ messages, incoming, edits, saved, working, end, children, planId = null, workingPlan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
+  const lastAt = shown.length - 1;
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
-    <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === shown.length - 1 ? workingPlan : null}
-      planId={planOf(m) ? planId : null} going={going && i === shown.length - 1} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} {...props} />
+    <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? workingPlan : null}
+      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} {...props} />
   ));
-  if (!saved) return rows;
-  const beforeReply = workingPlan && shown.at(-1)?.role !== "assistant" && <ChatPlan part={workingPlan} state="working" />;
-  return withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{beforeReply}{children}</Fragment>);
+  const beforeReply = saved && workingPlan && shown.at(-1)?.role !== "assistant" && <ChatPlan part={workingPlan} state="working" />;
+  const listed = saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{beforeReply}{children}</Fragment>) : rows;
+  if (working === undefined) return listed;
+  return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going) : null}>{listed}</EndsWithActivity>;
+}
+
+/**
+ * The working reply's activity line: the run of calls it ends with, as MessageItem lays it out (collect), till something
+ * follows it (prose, a message sent, an answer, a visual) or its reply ends, then in its reply; and what it's doing.
+ */
+function activityOf(last: UIMessage | undefined, planId: string | null, going: boolean): Activity {
+  const reply = last?.role === "assistant" ? last : null;
+  const props = reply && { message: reply, planId: planOf(reply) ? planId : null, going, live: true };
+  let calls: GroupItem[] = [];
+  if (props) for (const [i, part] of props.message.parts.entries()) if (collect(calls, part, i, props)) calls = [];
+  const run = props ? runOf(calls, props.planId) : [];
+  // Its run's ID is its first call's, a plan's too, as its reply keys it: opened here, it's open there.
+  return { id: run.length ? calls[0]?.toolCallId : undefined, calls: run, words: activityWords(reply, run) };
 }
 
 /** Split the live reply exactly as it will be saved, even when a steering chunk beats its saved message here. */
@@ -429,13 +452,16 @@ function toolShown(part: Part): ReactNode | typeof IN_GROUP {
   return IN_GROUP;
 }
 
-/** Add to the open run or return a line that breaks it. An unused compaction placeholder does neither. */
-function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number, { onRun, going }: ItemProps): ReactNode {
+/**
+ * Add to the open run or return a line that breaks it. An unused compaction placeholder does neither, nor does one being
+ * written in a live reply: its activity line says Compacting.
+ */
+function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number, { onRun, going, live }: ItemProps): ReactNode {
   if (part.type === "data-compaction") {
     const state = compactionShown(part.data);
     const toolCallId = `compaction-${part.id ?? i}`;
     if (state === "compacted") calls.push({ type: "compacted", toolCallId, data: part.data });
-    return going && state === "compacting" && <Compacted key={toolCallId} compacting />;
+    return going && !live && state === "compacting" && <Compacted key={toolCallId} compacting />;
   }
   if (!isToolUIPart(part)) return part.type === "text" && part.text && <Markdown key={`text-${i}`} text={part.text} onRun={onRun} />;
   const node = toolShown(part);
@@ -447,7 +473,7 @@ function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number
 const runningCall = (part: UIMessage["parts"][number]) => isToolUIPart(part) && running(part);
 
 const MessageItem = memo(function MessageItem(props: ItemProps) {
-  const { message: m, previous, workingPlan, planId, openCalls, going, later, edits, editsOf } = props;
+  const { message: m, previous, workingPlan, planId, openCalls, going, live, later, edits, editsOf } = props;
   if (m.role === "user") return <UserMessage message={m} previous={previous} />;
   const shown: ReactNode[] = [];
   const afterPlan: ReactNode[] = [];
@@ -456,8 +482,10 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
     // Key before hiding the current plan: a leading checklist rejoining the group shouldn't close it.
     const first = calls.at(0);
     const visible = planId === null ? calls : calls.filter((part) => part.toolCallId !== planId);
+    // The run a working reply ends with is on its activity line (MessageList's activityLine), till something follows it.
+    const onLine = last && live && runOf(calls, planId).length > 0;
     const target = going && (last || visible.some(running)) ? afterPlan : shown;
-    if (first && visible.length) target.push(<ToolGroup key={first.toolCallId} calls={visible} opened={openCalls} />);
+    if (first && visible.length && !onLine) target.push(<ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} opened={openCalls} />);
     calls = [];
   };
   for (const [i, part] of m.parts.entries()) {

@@ -197,6 +197,8 @@ async function bothSides(page, takeShots) {
   const log = thread(page, source).locator(".messages:visible");
   const sent = log.locator('.chat-message.outgoing[data-status="sent"]');
   await sent.waitFor();
+  // The reply's activity line gone (.reply-left: fading out a moment after it ends).
+  await log.locator(".reply-left").waitFor({ state: "detached" });
   const group = log.locator(".tool-group");
   assert.equal(await group.getAttribute("data-state"), "closed");
   const titles = await log.locator(".tool-group-title, .chat-message-route, .tool-call-title").allTextContents();

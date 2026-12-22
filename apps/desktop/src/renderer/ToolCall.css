@@ -30,7 +30,7 @@ button:is(.tool-call-head, .tool-group-head),
  * Pointed at, --hover behind it, out past its words and icon so they stay where they are, in their own color (the user's
  * rule: hover adds a background, never recolors). A +N the same.
  */
-button:is(.tool-call-head, .tool-group-head):hover::before,
+button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
 .chat-message-head:has(.chat-message-toggle:hover)::before {
   position: absolute;
   z-index: -1;
@@ -309,12 +309,6 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 
 .tool-call-links a {
   overflow-wrap: anywhere;
-}
-
-/* Tools below a plan: leave room beside the fold for Thinking between calls, even when the cube is on Running tools. */
-.reply > .chat-plan:not(:last-child) > .todo > .tool-call-head {
-  anchor-name: --plan-heading;
-  max-width: calc(100% - var(--thinking-width));
 }
 
 /* The current plan scrolls with the chat, all of a long checklist shown up to most of the window's height (the user's call,

@@ -228,7 +228,9 @@ const saved = (t) => JSON.parse(threadFile(t));
     "its buttons on the card's own background, no gray strip, at its left under its words, its main one first; how far along at its right",
     foot,
   );
-  check((await page.locator(".thread .asks:visible").count()) === 1 && await asks.evaluate((el) => !el.nextElementSibling), "one question card at the end of the chat");
+  // At the end, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
+  const atEnd = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).every((next) => next.matches(".reply-left"));
+  check((await page.locator(".thread .asks:visible").count()) === 1 && await asks.evaluate(atEnd), "one question card at the end of the chat");
   check((await transcript.locator(".reply-pending").count()) === 0, "the cube stays hidden while waiting for an answer");
   const next = asks.getByRole("button", { name: "Next" });
   check(await next.isDisabled(), "Next waits until the question has an answer");
@@ -455,7 +457,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   check((await replying(A)) && !saved(A).messages.at(-1).parts?.some((p) => p.type === "tool-ask_user_text"), "the reply waits on it: still going, nothing of it saved yet");
   check(!(await transcript.locator(".tool-call-title", { hasText: "Waiting for you: Review the plan" }).count()), "only the card shows the text prompt");
   const waiting = await asks.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent, field: el.querySelector(".reply-field")?.getAttribute("placeholder") ?? null }));
-  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: "Reply" }) && await asks.evaluate((el) => !el.nextElementSibling), "the chat ends with Waiting for you, the question, and a line to reply on", waiting);
+  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: "Reply" }) && await asks.evaluate(atEnd), "the chat ends with Waiting for you, the question, and a line to reply on", waiting);
   check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");
   const review = await notified();
   check(review === "Review the plan · Plan the API", "and so does a notification", review);

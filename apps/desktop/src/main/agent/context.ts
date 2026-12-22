@@ -18,6 +18,11 @@ export interface PromptContext {
   memories?: MemoryPrompt | null;
   /** Its project's skills (agent/skills.ts): its folder, and the list of them the system prompt has. */
   skills?: SkillsPrompt | null;
+  /**
+   * A task's Main agent's: its project's review bots, each with the branch the user would have it run before work's merged
+   * into (reviewAsks.ts botsOf). Only told: nothing runs them but the Main agent (run_reviewers).
+   */
+  bots?: { name: string; branch: string | null }[] | null;
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */

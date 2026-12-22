@@ -2,7 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, ReviewerTiming, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
@@ -389,16 +389,16 @@ export const setReviewerSettings = (id: string, settings: { model: string; effor
     }),
   );
 
-/** When a review bot's to run, picked on its page: saved, shown as it's picked (none kept for the default, on each pull request or major change). */
-export const setReviewerTiming = (id: string, timing: ReviewerTiming) =>
+/** Show the selected target immediately. Null follows the project's default branch. */
+export const setReviewerMergeInto = (id: string, branch: string | null) =>
   save(
-    () => api.setRepoReviewerTiming(id, timing),
+    () => api.setRepoReviewerMergeInto(id, branch),
     (s) => ({
       ...s,
       repoReviewers: s.repoReviewers.map((r) => {
         if (r.id !== id) return r;
-        const { timing: _, ...rest } = r;
-        return timing === "finish" ? { ...rest, timing } : rest;
+        const { mergeInto: _, ...rest } = r;
+        return branch ? { ...rest, mergeInto: branch } : rest;
       }),
     }),
   );

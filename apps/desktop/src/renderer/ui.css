@@ -924,12 +924,50 @@
 }
 
 /* Its counts at its right, before the project name (Just me's in who's column). */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
+.task-title > :nth-child(1 of .line-counts, .bot-tally, .task-place) {
   margin-left: auto;
 }
 
 .task-title > .line-counts {
   justify-content: flex-end;
+}
+
+/*
+ * A task's review bots, once its Main agent's run them (BotTally, docs/design.md Task row): the bots' robot (--muted, as Bot
+ * icon's), then N/M passed, as its line counts are (--text-sm, tabular): --added when all passed, --removed when one failed,
+ * else --muted; Running (--muted) while one's reviewing. Its verdicts, a line each, in its tooltip.
+ */
+.bot-tally {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bot-tally > svg {
+  flex: none;
+}
+
+.bot-tally[data-state="passed"] > .label {
+  color: var(--added);
+}
+
+.bot-tally[data-state="failed"] > .label {
+  color: var(--removed);
+}
+
+.bot-tally-tip {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The sidebar's narrower: its count alone (2/3), the word in its tooltip's place. */
+.sidebar .bot-tally-word {
+  display: none;
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */

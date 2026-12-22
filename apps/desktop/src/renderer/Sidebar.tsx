@@ -355,7 +355,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
     );
   }
   const menu = menuIn(row, context);
-  const { lines, history } = rowDetails(row, context);
+  const { lines, bots, history } = rowDetails(row, context);
   const end = (
     <span className="row-end">
       <span className="row-buttons">
@@ -377,6 +377,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         end={
           <>
             {lines}
+            {bots}
             {history}
             {end}
           </>

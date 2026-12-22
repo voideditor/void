@@ -424,6 +424,7 @@ svg {
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
+.bot-tally > .label,
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -587,7 +588,7 @@ svg {
 }
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
-.project-tasks .row > .line-counts {
+.project-tasks .row > :is(.line-counts, .bot-tally) {
   margin-right: 4px;
 }
 

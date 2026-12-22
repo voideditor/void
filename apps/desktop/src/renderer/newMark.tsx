@@ -74,8 +74,8 @@ export interface NewMark {
 }
 
 /**
- * A chat's New line: set as it's come back to (shown, in a window with the focus) from where it was left, if anything's come
- * since; where it's read up to, saved as it's left and as a reply ends while it's watched.
+ * A chat's New line: set as it's put away, from where it was left, and kept as it's come back to (shown, in a window with the
+ * focus) if anything's come since; where it's read up to, saved as it's left and as a reply ends while it's watched.
  */
 export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenUpTo">): NewMark {
   const shown = useShown();
@@ -100,9 +100,15 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   useLayoutEffect(() => {
     if (!present) return;
     const was = lefts.get(id) ?? saved.current;
-    setFrom({ id, upTo: was && newLineIn(shownNow.current.shown, was) ? was : null });
+    const upTo = was && newLineIn(shownNow.current.shown, was) ? was : null;
+    setFrom((f) => (f.id === id && f.upTo === upTo ? f : { id, upTo }));
     return save;
   }, [present, id, save]);
+  // Put away (after the effect above has saved where it was left): its line set now, out of sight, so showing it again moves
+  // nothing (flicker.js, a running tab with a plan).
+  useLayoutEffect(() => {
+    if (!shown) setFrom({ id, upTo: lefts.get(id) ?? saved.current ?? null });
+  }, [shown, id]);
   // A reply ended while it's watched: read so far, should the app quit before it's left.
   useLayoutEffect(() => {
     if (watched.current && finishedAt) save();

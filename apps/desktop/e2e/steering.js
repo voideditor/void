@@ -1,5 +1,5 @@
 // A no-folder chat in the built app, with messages sent while its reply goes: the user's own interrupt it (docs/design.md,
-// Interrupting a reply), and the next turn answers them; the app's and agents' steer it, taken in as it goes.
+// Interrupting a reply), and the next turn answers them; the app's, agents' and other chats' steer it, taken in as it goes.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
@@ -174,7 +174,7 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   assert.deepEqual(errors, []);
 });
 
-test("messages that steer a reply (the app's, agents'), taken in as it goes: its activity line, plan and reports", async (t) => {
+test("messages that steer a reply (the app's, agents', other chats'), taken in as it goes: its activity line, plan and reports", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact. The user's own
   // messages interrupt a reply (the test above); these steer it, sent as the app sends its own (state.ts steered).
@@ -191,6 +191,8 @@ test("messages that steer a reply (the app's, agents'), taken in as it goes: its
     const control = {
       deliver, ready, accept, prompts, received,
       steer: (threadId, text) => steered(threadId, text, [], {}),
+      // Another chat's message, as its inbox delivers it.
+      fromChat: (threadId, text) => load("./threads").deliverTeammateMessage({ threadId, text, inboxId: "from-chat", sender: { id: "pat", name: "Pat" }, viaChat: { id: "other", title: "Other" }, valid: () => true }),
       running(threadId) {
         load("./tasks").workOf = () => ({
           [threadId]: [{ id: "helper", kind: "agent", title: "Check totals", toolCallId: "helper", background: true, startedAt: Date.now(), endedAt: null }],
@@ -370,6 +372,11 @@ test("messages that steer a reply (the app's, agents'), taken in as it goes: its
   assert.equal(await shipping.count(), 1);
   assert.deepEqual(await shipping.evaluate(look), await sent("Review checkout").evaluate(look));
   assert.ok(before?.height && (await shipping.boundingBox())?.height === before.height);
+  // Another chat's message steers it too: taken in as it goes, the turn not stopped for it (the prompts, below).
+  await control.evaluate((c, id) => c.fromChat(id, "The labels print"), id);
+  for (const end = Date.now() + 10_000; !JSON.stringify(await control.evaluate((c) => c.received.at(-1))).includes("The labels print"); await new Promise((r) => setTimeout(r, 50))) {
+    assert.ok(Date.now() < end, "another chat's message, taken in as the reply goes");
+  }
   await steer("Next turn");
   await log.getByText("Follow-up complete").waitFor();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
@@ -377,14 +384,15 @@ test("messages that steer a reply (the app's, agents'), taken in as it goes: its
   assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
   const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
   assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
-  assert.deepEqual(actual.received, [report, burst, ...updates, "Check shipping too", "[agent report] Helper finished", "Next turn"]);
+  const fromChat = actual.received.find((r) => JSON.stringify(r).includes("The labels print"));
+  assert.deepEqual(actual.received, [report, burst, ...updates, "Check shipping too", "[agent report] Helper finished", fromChat, "Next turn"]);
   const saved = await savedChat(page, id);
   assert.equal(saved.worktreePath, null);
   assert.equal(saved.steers, undefined);
   assert.deepEqual(saved.messages.filter((m) => m.app).map((m) => m.text), [report, ...updates, "[agent report] Helper finished"]);
   await toggle.click();
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
-  assert.deepEqual(saved.messages.filter((m) => m.role === "user" && !m.app).map((m) => m.text), ["Review checkout", burst, "Check shipping too", "Next turn"]);
+  assert.deepEqual(saved.messages.filter((m) => m.role === "user" && !m.app).map((m) => m.text), ["Review checkout", burst, "Check shipping too", "The labels print", "Next turn"]);
   assert.deepEqual(errors, []);
 });
 

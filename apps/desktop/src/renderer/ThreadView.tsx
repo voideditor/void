@@ -12,13 +12,13 @@ import { api } from "./api";
 import { Compacted, SentToAgent } from "./AppLines";
 import { Asks, requestAsk, waitingAsk, type Ask } from "./Asks";
 import { groupReports } from "./backgroundReports";
-import { chatFor, drawChat, isReplying, retryReply } from "./chat";
+import { chatFor, drawChat, isReplying, retryReply, stopReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { openChatProject, useChatEditing } from "./chatEditing";
 import { OutgoingMessage } from "./ChatMessage";
 import { ChatBranch, ChatPickers } from "./ChatPickers";
-import { Composer } from "./Composer";
+import { Composer, type ComposerProps } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
 import { ChatOf, Markdown } from "./Markdown";
@@ -50,7 +50,8 @@ function useInlineReply(thread: Thread, send: Send) {
   });
 }
 
-interface ThreadViewProps {
+/** `stopping`: its reply's stopped and not ended yet (AppState.stopping). */
+interface ThreadViewProps extends Pick<ComposerProps, "stopping"> {
   thread: Thread;
   requests: UserRequest[];
   pendingMessages?: ReactNode;
@@ -87,8 +88,8 @@ interface ThreadViewProps {
   repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, autoFocus = true, restore, repo }: ThreadViewProps) {
-  const { messages: received, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(saved), throttle: 50 });
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, stopping, autoFocus = true, restore, repo }: ThreadViewProps) {
+  const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
   const draft = useDraft(saved, received);
@@ -152,8 +153,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
                 draftId={thread.id}
                 {...draft.composer}
                 placeholder={replying ? "Steer" : "Reply"}
-                // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
-                onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
+                onStop={active ? () => stopReply(thread.id) : undefined}
+                stopping={stopping}
                 onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}

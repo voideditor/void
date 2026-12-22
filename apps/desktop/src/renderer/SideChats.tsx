@@ -142,7 +142,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       work={state.work[chat.id] ?? noWork}
       onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
-      going={state.replying.includes(chat.id)}
+      going={state.replying.includes(chat.id)} stopping={state.stopping.includes(chat.id)}
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}

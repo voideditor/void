@@ -772,18 +772,22 @@ const litIn = (page, selector) =>
   await shot(app, "7-in-progress.png");
   const marks = await taskRow.evaluate((row) => {
     const title = [...row.querySelector(".task-title").children];
+    const dot = row.querySelector(".task-state .activity-dot");
+    const style = dot && getComputedStyle(dot);
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     return {
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
-      dot: row.querySelector(".task-state .activity-dot")?.dataset.activity ?? null,
+      dot: dot?.dataset.activity ?? null,
+      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && style.animationName === (reduced ? "none" : "beacon"),
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-state", dot: "running", before: 0, spinners: 0 }),
-    `status: its task is in Sessions on the board while the agent's reply streams, its state a dot in its row's first column (running: the void's static), nothing before its title, nothing turning (${JSON.stringify(marks)})`,
+    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
+    `status: while the reply streams, its session's first column shows Beacon without fading, nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

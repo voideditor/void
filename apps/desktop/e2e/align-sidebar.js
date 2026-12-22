@@ -998,7 +998,7 @@ function checkSettings(theme, page, s) {
 
     // ---- the Kanban's task rows, its project's row clicked; then the task's chat again
     await openKanban("demo");
-    // Its agents' replies going: the task's row Working (its dot the void's static), in In progress.
+    // Its agents' replies going: the task's row Working (its dot Beacon), in In progress.
     await until(async () => (await page.evaluate((title) => document.querySelector(`.kanban .task-row[data-title="${title}"]`)?.dataset.status, T.plan.title)) === "working");
     await away();
     await settled(".kanban .task-row, .kanban .kanban-heading");

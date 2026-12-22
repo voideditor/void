@@ -10,7 +10,7 @@ import { boardGroupName, type BoardGroup } from "../shared/kanban";
  */
 export type BoardState = BoardGroup | "bots";
 
-/** What a task's agents are doing, by its row's dot: at work (the void's static), asking you, or done since you last looked. */
+/** What a task's agents are doing, by its row's dot: at work (Beacon), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
 
 /**
@@ -98,7 +98,7 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
 }
 
 /**
- * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (gray, the void's static),
+ * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (Beacon, a light circling a silver dot),
  * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it: its place
  * blank (the user's call, Dec 17, after a faint dot there: "no longer put a dot if it should be blank").
  */

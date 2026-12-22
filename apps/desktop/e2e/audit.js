@@ -189,7 +189,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   const GROUPS = { Bots: "bots", Repeats: "recurring", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Done: "done", Canceled: "canceled" };
   // Light or dark: every row's icon but Done's the one shade, --muted; Done the
   // check, --added (green). An In progress row's dot: one asking you
-  // --busy (orange), one new to you --unread (blue), one at work the void's static on --running.
+  // --busy (orange), one new to you --unread (blue), one at work Beacon on --running.
   const COLOR = {
     in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
     bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
@@ -200,7 +200,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
     asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
     new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
-    running: ["rgb(154, 148, 140)", "rgb(188, 185, 179)"],
+    running: ["rgb(116, 111, 104)", "rgb(150, 145, 138)"],
   };
   const names = Object.keys(GROUPS);
   // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,

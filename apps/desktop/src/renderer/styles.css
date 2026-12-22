@@ -978,7 +978,7 @@ svg {
   height: 6px;
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and pulsing static over --running while at work. */
+/* A row's dot uses --busy for a question, --unread for a new result and Beacon over --running while at work. */
 .activity-dot {
   width: var(--dot);
   height: var(--dot);
@@ -993,11 +993,22 @@ svg {
   background: var(--unread);
 }
 
+/* Beacon (scripts/make-running-grain.mjs): one tile across at either dot size. Only the light and grain move. */
 .activity-dot[data-activity="running"] {
-  background-color: var(--running);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.3'/%3E%3C/filter%3E%3Crect width='16' height='16' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 12px 12px;
-  animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
+  background: var(--running) url("./assets/running-grain.png") 0 0 / 100% auto no-repeat;
+  background-blend-mode: hard-light;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .activity-dot[data-activity="running"] {
+    animation: beacon 1.14s steps(68, jump-none) infinite;
+  }
+}
+
+@keyframes beacon {
+  to {
+    background-position: 0 100%;
+  }
 }
 
 /*
@@ -1007,37 +1018,6 @@ svg {
  */
 :is(.task-row, .bot-row):is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
-}
-
-@keyframes void-static {
-  0% {
-    background-position: 0 0;
-  }
-  25% {
-    background-position: 5px 3px;
-  }
-  50% {
-    background-position: 2px 8px;
-  }
-  75% {
-    background-position: 9px 1px;
-  }
-}
-
-@keyframes void-breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activity-dot[data-activity="running"] {
-    animation: none;
-  }
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a

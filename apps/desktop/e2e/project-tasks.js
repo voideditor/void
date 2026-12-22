@@ -495,11 +495,11 @@ const launch = async () => {
   await run(one);
   const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
   await run(two);
-  const synced = await until(() => running.evaluateAll((dots) => dots.length === 2 && ["void-breathe", "void-static"].every((name) => {
-    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === name));
-    return a?.startTime != null && a.startTime === b?.startTime;
-  })));
-  check(firstRunning && synced, "sidebar dots pulse together even when their sessions start at different times");
+  const synced = await until(() => running.evaluateAll((dots) => {
+    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === "beacon"));
+    return dots.length === 2 && a?.startTime != null && a.startTime === b?.startTime;
+  }));
+  check(firstRunning && synced, "sidebar Beacon highlights orbit in sync even when their sessions start at different times");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const still = await until(() => running.evaluateAll((dots) => dots.length === 2 && dots.every((dot) => !dot.getAnimations().length)));
   check(still, "reduced motion keeps both running dots still");

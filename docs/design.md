@@ -84,7 +84,7 @@ new, and GitHub's for pull requests.
 | `--warning` | The yellow triangle on a failed tool call |
 | `--added`, `--removed` | Lines added and removed; reviews passed and failed |
 | `--busy` | Waiting on the user, or a reply going |
-| `--running` | Base under the static on a working agent’s dot. Uses `--faint` in light mode and a lighter warm gray in dark mode |
+| `--running` | The silver of Beacon, a running session's dot |
 
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
@@ -567,9 +567,10 @@ doesn't know) `Blocks`, as a plugin with no logo has.
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, static over `--running`; asking you, `--busy` (it
-wins over at work); done since you last looked, `--unread`; none once you've seen it. That's an In progress task's (its dot
-alone, no icon); any other has its group's icon there, Todo's and Backlog's with the same dot over it while there's
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, Beacon, a bright spot circling clockwise through
+fine silver grain (`--running`) once every 1.14s. The dot never pulses or fades. For reduced motion the spot and grain stay
+still. Asking you, `--busy` (it wins over at work); done since you last looked, `--unread`; none once you've seen it.
+In progress shows the dot alone. Other tasks show their group's icon, Todo's and Backlog's with the dot while there's
 something to see (6 across, in the middle of its ring: a task at work in Backlog still says so; the user's call, Dec 19:
 "todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats' with it over it only while it's for
 you, asking you or new to you, not at work (the user's call, Dec 20: "repeats should be able to have a status (read/unread,
@@ -645,7 +646,7 @@ Group headings show a caret without a state icon. `StateIcon` uses the same 14px
 Done uses `CircleCheck` in `--added`. In progress is a gray dot alone (`--dot`, 8 across, `--muted`; no ring: the user's
 call, Dec 19, "the icon for in progress should be a gray dot not with the circle around it"), in the Status picker and on
 a row's status button. Repeats uses `RepeatsIcon` (a media player's repeat: two arrows round a rounded rectangle, solid heads, the gallery's 22: the user's pick, Dec 20; `RotateCw` till then), its arrows alone, no dot in them (the user's call, Dec 20: "the repeats shouldnt have a dot in it"), and Canceled uses `CircleX`. These icons use `--muted`.
-In progress rows use `ActivityDot` (8px). A working agent shows pulsing static over `--running`, still when reduced motion is on.
+In progress rows use `ActivityDot` (8px). A working agent shows Beacon over `--running`, still when reduced motion is on.
 A question, approval or plan that needs a response shows `--busy`. A completed task the user has yet to see
 shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show only working and
 waiting states. Bots use their robot icon.
@@ -1290,8 +1291,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover, while the menu is open, or while it's the session shown (Mathew's call, Dec
   20), the status staying at the row's start. The title, counts and history stay
-  in place. Running dots across all projects pulse in sync,
-  including dots that appear later. Respect reduced motion.
+  in place. Beacon's highlights orbit in sync across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   expands a folded group, clears a filter hiding the task, scrolls to the row and pulses its outline twice.
   Local sessions also offer Mark as read or unread, Rename, Archive where available and Delete…. Priority, Status

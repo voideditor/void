@@ -22,7 +22,7 @@ export default function Pricing() {
         <h2><LuUserRound aria-hidden="true" /> Individual</h2>
         <p className={styles.price}>Free</p>
         <ul className={styles.features}>
-          <li><LuCheck aria-hidden="true" /> All your chats back up automatically</li>
+          <li><LuCheck aria-hidden="true" /> Access your chats from any device</li>
           <li><LuCheck aria-hidden="true" /> Message from any device</li>
           <li><LuCheck aria-hidden="true" /> Model agnostic</li>
           <li><LuCheck aria-hidden="true" /> 100% open source</li>

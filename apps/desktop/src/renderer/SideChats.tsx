@@ -3,6 +3,7 @@ import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { restoreOf } from "./boardStatus";
 import { useKept } from "./kept";
 import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
@@ -149,7 +150,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
-
+      restore={restoreOf(state, chat)}
       autoFocus={false}
     />
   );

@@ -119,7 +119,8 @@ const TASKS = [
 ];
 // Fix the totals' agent, on its branch (as the sidebar's layout has it): no row of its own.
 const AGENT = chat(5, "Agent 1", { worktreePath: IN_PR_AGENT, worktreeLabel: "in-pr-agent", role: "agent" });
-for (const t of [...TASKS, AGENT]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+const SIDE = chat(7, "Side Chat 1", { worktreePath: READY, worktreeLabel: "ready", role: "side", sideOf: TASKS[0].id });
+for (const t of [...TASKS, AGENT, SIDE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [IN_PR_AGENT]: IN_PR }, pastBranches: { [IN_PR]: ["in-pr-first"] } }));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
 const reviewers = () => {
@@ -560,27 +561,35 @@ const reviewers = () => {
   );
 
   // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page
-  // only to read: a bar where its input box was, Archived and Restore; Restore brings it back, its input box too, its row
-  // in In progress
+  // only to read, with a borderless notice in place of the input. Restore brings back the input and the In progress row.
   await row("Add the receipt").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
   const offBoard = await until(async () => (await row("Add the receipt").count()) === 0 && !(await headings()).includes("Archived") && (await page.locator('.kanban-group[data-group="archived"]').count()) === 0, 5000);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), thread("Add the receipt")?.id);
-  const bar = page.locator(".archived-bar");
-  await bar.waitFor({ timeout: 5000 });
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), SIDE.id);
+  const mainInput = page.locator(`[data-chat="${SIDE.sideOf}"] .thread-composer`);
+  const sideInput = page.locator(`[data-chat="${SIDE.id}"] .thread-composer`);
+  const notice = mainInput.getByRole("group", { name: "Archived" });
+  const sideNotice = sideInput.getByRole("group", { name: "Archived" });
+  await notice.waitFor({ timeout: 5000 });
+  await sideNotice.waitFor({ timeout: 5000 });
   const reading = {
     title: await page.locator(".page-title .bar-title").textContent(),
-    bar: (await bar.innerText()).replace(/\s+/g, " ").trim(),
+    words: await notice.locator("p").allTextContents(),
+    border: await notice.evaluate((el) => getComputedStyle(el).borderStyle),
     input: await page.locator(".thread-composer textarea").count(),
     popups: await page.locator(".error-popup").count(),
   };
-  await bar.getByRole("button", { name: "Restore" }).click();
-  const back = await until(async () => (await page.locator(".archived-bar").count()) === 0 && (await page.locator(".thread-composer textarea").count()) === 1, 5000);
+  const bounds = await notice.boundingBox();
+  check(same(await sideNotice.locator("p").allTextContents(), reading.words), "The side chat shows the same worktree notice");
+  await sideNotice.getByRole("button", { name: "Restore" }).click();
+  const back = await until(async () => (await mainInput.locator("textarea").count()) === 1 && (await sideInput.locator("textarea").count()) === 1, 5000);
+  const restored = await mainInput.locator(".composer").boundingBox();
+  check(same(bounds, restored), "Archived takes the same space as the empty composer", { bounds, restored });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "in_progress" && "in_progress", 5000);
   check(
-    !!offBoard && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
+    !!offBoard && same(reading, { title: "Add the receipt", words: ["Archived", "Restore this worktree to continue."], border: "none", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
     "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
     { offBoard: !!offBoard, reading, back, restoredTo },
   );

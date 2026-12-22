@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BOARD_GROUPS, boardGroupOf, moveTo, type BoardGroup, type TaskStatus, type WorkState } from "../shared/kanban";
-import { isSideChat, type AppState, type Project, type ThreadInfo } from "../shared/types";
+import { isSideChat, type AppState, type Project, type ThreadHead, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
@@ -58,8 +58,7 @@ export function useOpenAdded(
   const moved = [...now].filter(([key, group]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key)));
   const added = new Set(moved.filter(([, group]) => board.folded.has(group)).map(([, group]) => group));
   if (added.size > 0) board.unfold(added);
-  // Only one come from another group: a new one's the newest, first in its list already, and every row's new as the app
-  // opens on a board before its tasks are read.
+  // Only one come from another group: a new one's the newest, first in its list already.
   const across = moved.filter(([key]) => seen.groups.has(key)).map(([key]) => key);
   if (across.length > 0) board.show(new Set(across));
 }
@@ -124,14 +123,11 @@ export function statusMenu({ group, chat }: { group: GroupId; chat: ThreadInfo }
   return PLACES.map(([id, label], i) => ({ label, key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }));
 }
 
-/**
- * A chat archived, or in a task whose worktree is: shown only to read, its input box's place a bar saying so with Restore
- * (its task's worktree back) or Reopen (its own chat, closed); null for one that isn't.
- */
-export function restoreOf(state: AppState, chat: ThreadInfo): { label: string; run: () => void } | null {
-  if (chat.archivedAt) return { label: "Restore", run: () => unarchive(chat.id) };
+/** The archive notice says whether Restore brings back just this chat or the whole worktree. */
+export function restoreOf(state: AppState, chat: ThreadHead): { detail: string; run: () => void } | null {
+  if (chat.archivedAt) return { detail: "Restore this chat to continue.", run: () => unarchive(chat.id) };
   const project = state.projects.find((p) => p.id === chat.projectId);
   const archived = chat.worktreePath === null ? undefined : project?.archived.find((w) => w.path === chat.worktreePath);
   if (!project || !archived) return null;
-  return { label: "Restore", run: () => restoreWorktree(project.id, archived.task ?? archived.path) };
+  return { detail: "Restore this worktree to continue.", run: () => restoreWorktree(project.id, archived.task ?? archived.path) };
 }

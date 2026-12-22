@@ -28,9 +28,17 @@ const seed = {
     ...Array.from({ length: 11 }, (_, i) => remote(i % 2 ? lee : ada, `Later ${i + 1}`, "unassigned", -100 - i))],
 };
 
-async function exercise(page) {
+async function exercise(page, release) {
   page.setDefaultTimeout(12000);
-  await page.locator('.kanban .task-row[data-title="Review cart"]').waitFor();
+  // No cloud.json: keep the team read in flight until the window has something to draw. A local-only board would flash empty.
+  await page.waitForSelector(".loading, .kanban");
+  assert.equal(await page.locator(".kanban").count(), 0, "no board before the team is known");
+  release();
+  const first = await page.waitForFunction(() => document.querySelector(".kanban") && [...document.querySelectorAll(".kanban-group")].map((g) => [
+    g.dataset.group, g.querySelector(".kanban-heading").ariaExpanded, g.querySelectorAll(".task-row, .bot-row").length,
+  ]));
+  assert.deepEqual(await first.jsonValue(), [["bots", "true", 1], ["in_progress", "true", 6], ["backlog", "true", 20], ["done", "false", 0], ["canceled", "false", 0]]);
+  console.log("ok   first board frame has both parts, with Done and Canceled folded");
   const sessions = page.locator('.kanban-group[data-group="in_progress"]');
   const bots = page.locator('.kanban-group[data-group="bots"]');
   const heading = sessions.locator(".kanban-heading");
@@ -38,7 +46,7 @@ async function exercise(page) {
   const titles = () => sessions.locator(".task-title .label").allTextContents();
   const mine = ["Local", "Other computer"];
   const others = ["Receipts", "Returns", "Review cart", "Add taxes"];
-  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["Bots", "In progress", "Backlog"]);
+  assert.deepEqual(await page.locator(".kanban .kanban-heading .label").allTextContents(), ["Bots", "In progress", "Backlog", "Done", "Canceled"]);
   assert.equal(await heading.locator(".kanban-count").textContent(), "6");
   assert.deepEqual(await titles(), [...mine, ...others]);
   assert.deepEqual(await sessions.locator(".task-person").allTextContents(), ["", "", "AW", "AW", "LP", "LP"]);
@@ -105,28 +113,32 @@ async function exercise(page) {
 }
 
 (async () => {
-  const cloud = await fakeCloud(seed);
+  const board = Promise.withResolvers();
+  const cloud = await fakeCloud(seed, { beforeRead: (url) => url.pathname.endsWith("/tasks") && board.promise });
   let app;
   try {
     fs.mkdirSync(path.join(data, "threads"));
     write("projects", [{ id: "shop", name: "Shop", detachedRepo: repo, teams: [team] }]);
     write("team", { current: team });
     write("repo-reviewers", [{ id: uuid(), name: "UI quality", instructions: "Check spacing", projectId: "shop", runs: { kind: "local" } }]);
-    const id = uuid();
-    write(`threads/${id}`, { id, projectId: "shop", teamId: team, title: "Local", worktreePath: null, worktreeLabel: "", createdAt: at + 1, updatedAt: at + 1, messages: [] });
+    const local = (title, when, extra) => {
+      const id = uuid();
+      write(`threads/${id}`, { id, projectId: "shop", teamId: team, title, worktreePath: null, worktreeLabel: "", createdAt: when, updatedAt: when, messages: [], ...extra });
+    };
+    local("Local", at + 1);
+    local("Delivered", at - 2, { doneAt: at });
+    local("Dropped", at - 3, { canceledAt: at });
     // Eleven of yours in Backlog, past your ten.
-    for (let i = 0; i < 11; i++) {
-      const later = uuid();
-      write(`threads/${later}`, { id: later, projectId: "shop", teamId: team, title: `Mine later ${i + 1}`, worktreePath: null, worktreeLabel: "", createdAt: at - 200 - i, updatedAt: at - 200 - i, shelved: true, messages: [] });
-    }
+    for (let i = 0; i < 11; i++) local(`Mine later ${i + 1}`, at - 200 - i, { shelved: true });
     cloud.signIn(data, me);
     app = await electron.launch({
       executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai"],
       env: { ...process.env, HOME: data, VOID_DATA_DIR: data, VOID_SUPABASE_URL: cloud.url, VOID_SUPABASE_KEY: "fake-publishable-key", VOID_PROVIDER_ENV: JSON.stringify({ ANTHROPIC_API_KEY: "sk-ant-e2e-fake-key" }) },
     });
     const page = await app.firstWindow();
-    await exercise(page).catch(async (error) => { console.error(await page.locator("body").innerText()); throw error; });
+    await exercise(page, board.resolve).catch(async (error) => { console.error(await page.locator("body").innerText()); throw error; });
   } finally {
+    board.resolve();
     await app?.close();
     cloud.close();
   }

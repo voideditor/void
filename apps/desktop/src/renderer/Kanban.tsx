@@ -309,8 +309,9 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set(FOLDED));
-  const scopeKey = project?.id ?? scope.kind;
-  const { person, onFilter, scroll } = useBoardKept(`${state.cloud.currentTeam}:${scopeKey}`);
+  // A team that connects after an offline start brings a different board, not new additions to the local one.
+  const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
+  const { person, onFilter, scroll } = useBoardKept(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   // Every worktree's read afresh, each row's: not only those a task's page shows (statusFocus).
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), queryFn: () => api.getStatus(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });

@@ -149,7 +149,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   const long = Array.from({ length: 35 }, (_, i) => "Detail " + i).join("\n");
   await send(long);
   const last = sent("Detail 34");
-  await last.getByRole("button", { name: "Remove", disabled: false }).waitFor();
+  await last.getByRole("button", { name: "Edit", disabled: false }).waitFor();
   assert.deepEqual(await log.locator(".steer .message-text").allTextContents(), ["Also check refunds\n" + long]);
   await last.getByRole("button", { name: "See more" }).click();
   await page.waitForFunction(() => {
@@ -169,7 +169,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
     pane.scrollTop = distance;
     return moved && distance > 0 && fixed;
   }), "the request, activity and messages scroll together while the input stays in place");
-  await last.getByRole("button", { name: "Remove" }).click();
+  await last.getByRole("button", { name: "Edit" }).click();
   await last.waitFor({ state: "detached" });
   assert.equal(await first.count(), 0);
   assert.equal(await page.locator(".composer textarea:visible").inputValue(), "Also check refunds\n" + long);
@@ -178,7 +178,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await card.waitFor({ state: "detached" });
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   await send("Also check refunds");
-  await first.getByRole("button", { name: "Remove", disabled: false }).waitFor();
+  await first.getByRole("button", { name: "Edit", disabled: false }).waitFor();
   const burst = await burstDuringSave(app, page, log, id);
   const queued = await savedChat(page, id);
   assert.deepEqual(queued.steers.map((s) => s.text), [report, burst]);

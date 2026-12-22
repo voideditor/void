@@ -2267,8 +2267,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   you still waiting for delivery join in the queue instead. Both show one bubble, one newline between sends, files
   in order. Never join across reports, other senders or messages the agent has already taken in during its turn.
   If a save fails, the unsent text and files return ahead of your draft.
-  Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the focused draft,
-  or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
+  Until delivery starts, hover for the same Copy and Edit buttons as on a sent message. The pencil returns your
+  message and files to the focused input box, ahead of any draft. Drag to reorder messages. Agent reports share
+  the delivery order and appear as agent activity only.
   Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
   reports the user message, keeping completed output before it and dropping any draft Codex abandoned.
   Claude Code takes it with its next tool

@@ -1,6 +1,6 @@
 import { app } from "electron";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
@@ -35,16 +35,15 @@ const isKey = (key: string) => isThreadId(key) || (key.length < 8192 && boardWor
 /** Its file's name: a chat's ID, or a board's place's hash (a path isn't a name). */
 const nameOf = (key: string) => (isThreadId(key) ? key : `board-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`);
 
-/** Still wanted: a chat's, while it's there; a board's, while its worktree is (a new worktree's always). */
-async function wanted(target: Store, key: string): Promise<boolean> {
-  if (isThreadId(key)) return target.has(key);
-  const worktree = boardWorktree(key);
-  return !worktree || existsSync(worktree);
-}
+/**
+ * Still wanted: a chat's, while it's there; a board's, always. Its worktree's folder isn't looked at: one on a drive that's
+ * stuck would hold up the app's start, and one not mounted yet would lose its draft for good. A draft's small.
+ */
+const wanted = (target: Store, key: string): Promise<boolean> => (isThreadId(key) ? target.has(key) : Promise.resolve(true));
 
 /**
- * Every draft saved; those of chats and worktrees that are gone, deleted, as is any file that isn't one (half written, say: one
- * being written now, by another app open on the same data folder, isn't).
+ * Every draft saved; those of chats that are gone, deleted, as is any file that isn't one (half written, say: one being written
+ * now, by another app open on the same data folder, isn't).
  */
 async function readAll(target: Store, folder: string): Promise<Map<string, ComposerDraft>> {
   const drafts = new Map<string, ComposerDraft>();
@@ -57,6 +56,8 @@ async function readAll(target: Store, folder: string): Promise<Map<string, Compo
       return;
     }
     const saved = Saved.safeParse(await readJson<unknown>(file).catch(() => null));
+    // A board's from before drafts were a team's (its project and worktree alone): left as it is, as whose it was isn't known.
+    if (saved.success && saved.data.key.split("\0").length === 2) return;
     const key = saved.success && `${nameOf(saved.data.key)}.json` === name && isKey(saved.data.key) ? saved.data.key : null;
     if (saved.success && key && (await wanted(target, key))) drafts.set(key, { text: saved.data.text, files: saved.data.files.map(attachment) });
     else await rm(file, { force: true });

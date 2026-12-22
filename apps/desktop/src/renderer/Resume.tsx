@@ -1,6 +1,6 @@
 import { CirclePause, TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
-import { savedLog, waitingFor } from "../shared/messages";
+import { RESUME_WORDS, savedLog, waitingFor } from "../shared/messages";
 import type { Thread } from "../shared/types";
 import { retryReply } from "./chat";
 import type { useDraft } from "./chatDraft";
@@ -28,7 +28,7 @@ export function useResume(thread: Thread, { replying, draft, reply, scroll }: Re
   return () => {
     scroll();
     if (!stopped || last?.role !== "assistant") return retryReply(thread);
-    void draft.sending(() => reply("Continue from where you stopped.")).catch(() => {});
+    void draft.sending(() => reply(RESUME_WORDS)).catch(() => {});
   };
 }
 

@@ -73,7 +73,7 @@ async function readFirst(): Promise<Welcome | null> {
   // The state asked for first, as before: the settings read after it never hold it up.
   const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
   // The boards' drafts are the team shown's (composerDrafts.ts draftKey).
-  const drafts = readDrafts(stateRead.then((state) => state?.cloud.currentTeam ?? null)).catch((err: unknown) => console.error("Couldn't read the drafts:", err));
+  const drafts = readDrafts(stateRead.then((state) => state?.cloud ?? null)).catch((err: unknown) => console.error("Couldn't read the drafts:", err));
   // Settings' values, read now (not waited for), so its rows are all there as it opens, none coming in after.
   const settings: [string, () => Promise<unknown>][] = [
     ["Theme", api.getTheme],

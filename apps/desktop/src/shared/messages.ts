@@ -8,6 +8,9 @@ type UserCall =
   | { name: "report"; text: string }
   | { name: "terminal"; text: string };
 
+/** Resume's words, for a reply cut off partway: the Resume button's (renderer/Resume.tsx), and the app's after a quit. */
+export const RESUME_WORDS = "Continue from where you stopped.";
+
 /** The app's reports and command output share the user's side of the conversation. */
 export function userCall(text: string): UserCall {
   const report = /^\[agent report\] ([\s\S]+)$/.exec(text)?.[1];

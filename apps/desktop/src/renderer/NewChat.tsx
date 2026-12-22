@@ -22,7 +22,7 @@ import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
-import type { ShellActions } from "./shellActions";
+import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
@@ -204,6 +204,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
       setBusy(false);
     }
   };
+  // Its files go to its own draft as it's drawn, the team's shown now, even when they come later (a screenshot taken).
+  const filesAt: FilesAt = { shown: view, target, key: draftKey(target) };
   return (
     <div className="new-chat">
       <div className="new-chat-box" ref={box.area}>
@@ -216,8 +218,8 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           text={box.text}
           onTextChange={box.type}
           files={box.files}
-          onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file))}
-          onAttach={(added) => actions.changeFiles((all) => [...all, ...added])}
+          onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file), filesAt)}
+          onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
           head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
           props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}

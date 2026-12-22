@@ -19,7 +19,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
@@ -49,22 +49,32 @@ async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
 /** A file attached to a box's draft (composerDrafts.ts), unless one of its name is already. */
 const withFile = (file: FileUIPart) => (files: FileUIPart[]) => (files.some((f) => f.filename === file.filename) ? files : [...files, file]);
 
+/** A box whose files change: shown in `shown`, its draft's `key` the team's shown then. */
+export type FilesAt = { shown: View; target: Target; key: string };
+
 function boxActions(s: Shell) {
-  /**
-   * The files of the box shown (as it is by then) changed, in its draft. On All projects, that fixes its project: it's the
-   * one they're for, whatever's written to next.
-   */
-  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) => {
+  const filesHere = (): FilesAt | null => {
     const shown = s.viewNow.current;
     const box = boxOf(s.state, shown);
-    if (!box) return;
-    const key = draftKey(box.target);
-    setDraft(key, { files: change(draftOf(key).files) });
-    if (shown.kind === "all" && !shown.pick) s.setView({ ...shown, pick: box.target });
+    return box && { shown, target: box.target, key: draftKey(box.target) };
+  };
+  /**
+   * The files of a box's draft changed: the box shown, or `at`, the one shown as a change began that ends later (a screenshot,
+   * a chat's transcript read: another team's board may be shown by then, and they're not its). On All projects, that fixes
+   * its project: it's the one they're for, whatever's written to next.
+   */
+  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[], at = filesHere()) => {
+    if (!at) return;
+    setDraft(at.key, { files: change(draftOf(at.key).files) });
+    const shown = s.viewNow.current;
+    if (shown === at.shown && shown.kind === "all" && !shown.pick) s.setView({ ...shown, pick: at.target });
   };
   return {
     changeFiles,
-    attachAgentChat: (agentThread: AgentThread) => void agentChatFile(agentThread).then((file) => changeFiles(withFile(file)), report),
+    attachAgentChat: (agentThread: AgentThread) => {
+      const at = filesHere();
+      void agentChatFile(agentThread).then((file) => changeFiles(withFile(file), at), report);
+    },
     /** Only a worktree choice leaves All projects open, even if the selected project was already the default. */
     moveBox: (target: Target, via: "project" | "worktree") => {
       const { view, box } = s;

@@ -291,9 +291,10 @@ export function stopChat(threadId: string): void {
 }
 
 /** Choose between steering and a new reply inside addSteer's serialized write, as a reply can start between a check here and that write. */
-export async function steered(threadId: string, value: string, files: FileUIPart[], options: Pick<Message, "sender" | "app"> & { id?: string }): Promise<boolean> {
+export async function steered(threadId: string, value: string, files: FileUIPart[], { model, ...options }: Pick<Message, "sender" | "app"> & { id?: string; model?: string }): Promise<boolean> {
   const steer = steerOf(value, files, options.id);
-  if (!(await addSteer(threadId, { ...steer, ...options }))) replyTo(threadId);
+  // `model`: the one it may reply with, going on by itself after a quit (resumeAfterQuit.ts).
+  if (!(await addSteer(threadId, { ...steer, ...options }))) replyTo(threadId, model);
   stateChanged();
   return true;
 }

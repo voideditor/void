@@ -97,13 +97,34 @@ export function StateIcon({ state, activity = null }: { state: BoardState; activ
   );
 }
 
+/** Start at the document timeline's origin so later arrivals join the same cycle. */
+export function syncIconAnimation(icon: Element, name: string) {
+  for (const animation of icon.getAnimations()) {
+    if (animation instanceof CSSAnimation && animation.animationName === name && animation.startTime !== 0) animation.startTime = 0;
+  }
+}
+
+// The ref aligns the first paint. animationstart covers CSS restarting on the same dot (e.g. reduced motion turned off).
+function syncBeacon(dot: HTMLSpanElement | null) {
+  if (dot) syncIconAnimation(dot, "beacon");
+}
+
 /**
  * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (Beacon, a light circling a silver dot),
  * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it: its place
  * blank (the user's call, Dec 17, after a faint dot there: "no longer put a dot if it should be blank").
  */
 export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
-  return activity && <span className={tab ? "activity-dot tab-icon" : "activity-dot"} data-activity={activity} role="img" aria-label={ACTIVITY[activity]} />;
+  return activity && (
+    <span
+      ref={activity === "running" ? syncBeacon : undefined}
+      onAnimationStart={(e) => syncBeacon(e.currentTarget)}
+      className={tab ? "activity-dot tab-icon" : "activity-dot"}
+      data-activity={activity}
+      role="img"
+      aria-label={ACTIVITY[activity]}
+    />
+  );
 }
 
 export function InterruptedIcon({ tab = false }: { tab?: boolean }) {

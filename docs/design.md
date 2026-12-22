@@ -595,8 +595,9 @@ A task on its project's board, as Linear has one and Claude's list: a row 36 tal
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, Beacon, a bright spot circling clockwise through
-fine silver grain (`--running`) once every 1.14s. The dot never pulses or fades. For reduced motion the spot and grain stay
-still. Asking you, `--busy` (it wins over at work); done since you last looked, `--unread`; none once you've seen it.
+fine silver grain (`--running`) once every 1.14s. All Beacons orbit in sync across boards and the sidebar, including a dot's
+first frame when it appears. The dot never pulses or fades. For reduced motion the spot and grain stay still.
+Asking you, `--busy` (it wins over at work); done since you last looked, `--unread`; none once you've seen it.
 In progress shows the dot alone. Other tasks show their group's icon, Todo's and Backlog's with the dot while there's
 something to see (6 across, in the middle of its ring: a task at work in Backlog still says so; the user's call, Dec 19:
 "todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats' with it over it only while it's for

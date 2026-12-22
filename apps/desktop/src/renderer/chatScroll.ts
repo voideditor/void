@@ -4,12 +4,26 @@ import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
 /** Only an idle chat left at its end tracks that end through layout changes. A live reply can grow within one row. */
-export interface ChatPosition { top: number; rows?: number | undefined }
+export interface ChatPosition { top: number; rows?: number | undefined; line?: NewLinePlace | undefined }
 export const InitialChatTop = createContext<ChatPosition | undefined>(undefined);
 
+interface NewLinePlace { top: number; height: number }
+/** Where a chat's New line is in its messages, if it has one (newMark.tsx). */
+export function newLinePlace(scroll: HTMLElement): NewLinePlace | undefined {
+  const line = scroll.querySelector<HTMLElement>(".divider.new");
+  if (!line) return undefined;
+  const at = line.getBoundingClientRect();
+  return { top: at.top - scroll.getBoundingClientRect().top + scroll.scrollTop, height: at.height };
+}
+
 export function readingTop(scroll: HTMLElement, saved?: ChatPosition): number | undefined {
-  if (saved?.rows !== undefined && saved.rows === scroll.querySelector(".messages-inner")?.childElementCount) return undefined;
-  return saved?.top;
+  if (!saved || (saved.rows !== undefined && saved.rows === scroll.querySelector(".messages-inner")?.childElementCount)) return undefined;
+  // The New line set or gone while it was away (as it's put away, newMark.tsx), over what was in sight or above it: what was
+  // in sight kept there, the line's height on.
+  const view = saved.top + scroll.clientHeight;
+  const now = newLinePlace(scroll);
+  const shift = (line: NewLinePlace | undefined) => (line && line.top < view ? line.height : 0);
+  return saved.top + shift(now) - shift(saved.line);
 }
 
 /**

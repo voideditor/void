@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
-import { InitialChatTop, readingTop, type ChatPosition } from "./chatScroll";
+import { InitialChatTop, newLinePlace, readingTop, type ChatPosition } from "./chatScroll";
 import { typingName } from "./NameInput";
 import { keepHeights, scrollQuietly } from "./scroll";
 
@@ -66,7 +66,7 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
       if (scroll) {
         const { scrollTop: top, scrollHeight: height, clientHeight } = scroll;
         const idleEnd = height - clientHeight - top <= 1 && !scroll.closest("[data-replying]");
-        tops.set(id, { top, ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
+        tops.set(id, { top, line: newLinePlace(scroll), ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
       keepHeights(box);
     };

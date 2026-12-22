@@ -495,18 +495,23 @@ const launch = async () => {
     await window.api.sendMessage(chat, "working ".repeat(500));
     await window.api.reply(chat);
   }, id);
-  const running = page.locator('.project-tasks .activity-dot[data-activity="running"]');
-  await run(one);
-  const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
-  await run(two);
-  const synced = await until(() => running.evaluateAll((dots) => {
-    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === "beacon"));
-    return dots.length === 2 && a?.startTime != null && a.startTime === b?.startTime;
+  const running = page.locator(':is(.project-tasks, .kanban) .activity-dot[data-activity="running"]');
+  const synced = () => until(() => running.evaluateAll((dots) => {
+    if (dots.length !== 4) return false;
+    const frame = getComputedStyle(dots[0]).backgroundPosition;
+    return dots.every((dot) => dot.getAnimations().some((a) => a.animationName === "beacon" && a.startTime === 0) && getComputedStyle(dot).backgroundPosition === frame);
   }));
-  check(firstRunning && synced, "sidebar Beacon highlights orbit in sync even when their sessions start at different times");
+  await run(one);
+  const firstRunning = await until(() => running.evaluateAll((dots) => dots.some((dot) => dot.getAnimations().some((a) => a.currentTime > 0))));
+  await project().locator(":scope > .row .row-main").click();
+  await page.locator(".kanban").waitFor();
+  await run(two);
+  check(firstRunning && await synced(), "board and sidebar Beacons show the same frame even when sessions start at different times");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  const still = await until(() => running.evaluateAll((dots) => dots.length === 2 && dots.every((dot) => !dot.getAnimations().length)));
-  check(still, "reduced motion keeps both running dots still");
+  const still = await until(() => running.evaluateAll((dots) => dots.length === 4 && dots.every((dot) => !dot.getAnimations().length)));
+  check(still, "reduced motion keeps all running dots still");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  check(await synced(), "turning motion back on rejoins the same timeline on both surfaces");
   await page.evaluate((ids) => Promise.all(ids.map((id) => window.api.stopReply(id))), [one, two]);
 
   check(logs.length === 0, "no page errors", logs);

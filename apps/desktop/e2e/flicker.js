@@ -872,9 +872,14 @@ function installRecorder() {
     if (ONLY) await resize(1600);
     await columns(true);
     await sleep(400);
-    /** The chat shows, `text` its first message, its reply done. */
+    // A joined prompt shows optimistically. Stop briefly disappears as its old reply is canceled, before the new
+    // one starts. Wait for the mock to echo the last line of the new prompt and finish replying.
     const answered = (text) => [
-      (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
+      (text) => {
+        const chat = document.querySelector(".messages:not([hidden])");
+        return !document.querySelector(".tests-view, .new-chat") && chat?.querySelector(".message-text")?.textContent === text &&
+          chat.querySelector(".reply .markdown")?.textContent.includes(text.split("\n").at(-1)) && !document.querySelector('.chat-place button[aria-label="Stop"]');
+      },
       text,
       { timeout: 60000 }, // The reply waits for the worktree; still check every frame from Enter.
     ];
@@ -948,7 +953,6 @@ function installRecorder() {
 
   // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
   const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
-  await sleep(300);
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 

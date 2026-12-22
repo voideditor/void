@@ -296,6 +296,18 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     listed,
   );
 
+  // ---- a reply's link to another task's chat: an arrow after its name, and where it is, whole, on hover (docs/design.md, Link)
+  await ask(T, "It's [over there](void-desktop://chat/bbbbbbbb-0000-4000-8000-000000000002)");
+  // Pointed at once the reply's activity line has gone from under it (its row closing moves the chat).
+  await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
+  const awayLink = page.locator(".messages:not([hidden]) .reply").last().locator(".chat-link");
+  const arrow = await awayLink.locator("svg.lucide-arrow-up-right").count();
+  await awayLink.hover();
+  const place = await page.locator(".tooltip").waitFor({ timeout: 5000 }).then(() => page.locator(".tooltip bdi").allTextContents(), () => null);
+  await page.mouse.move(0, 0);
+  await page.locator(".tooltip").waitFor({ state: "detached" });
+  check(arrow === 1 && JSON.stringify(place) === JSON.stringify(["demo", "Other work"]), "a reply's link to another task's chat: an arrow after it, its project and task on hover", { arrow, place });
+
   // ---- a reply that links the branch's chat: a link named as the agent's tab is (Agent 1), no icon, which opens the chat
   await ask(T, `It's in ${started?.link}, not [a page](https://example.com) or the [editor](void://chat/${branchChat?.id})`);
   const chatLink = page.locator(".messages:not([hidden]) .reply").last().locator(".chat-link");

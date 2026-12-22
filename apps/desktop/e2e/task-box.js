@@ -285,8 +285,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await pickKind("Session");
   const asSession = await choices();
   check(
-    same(asBot, ["No priority", "You"]) && same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
-    "a review bot or a repeating one picked: no Status, its Priority and You along its bottom; Session again, its Status again",
+    same(asBot, ["No priority"]) && same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
+    "a team review bot has only Priority; a repeating session adds You; a regular Session adds Status too",
     { asBot, asRepeats, asSession },
   );
   // A click in it around its fields: the cursor in the nearest by height, its title or its description, never lost (the

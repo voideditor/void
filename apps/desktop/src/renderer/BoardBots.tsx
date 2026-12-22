@@ -4,9 +4,8 @@ import { NameIn } from "./ui/NameIn";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { botPriorityMenu } from "./priorityMenu";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { RowPerson } from "./RowPeople";
+import { BoardSection } from "./BoardSections";
 import { BotIcon, botColor } from "./ui/BotIcon";
-import { Caret } from "./ui/Caret";
 
 /**
  * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
@@ -14,10 +13,8 @@ import { Caret } from "./ui/Caret";
  * bot's row its own robot, in its color, where a task's dot is, and its ⋯ (`menuOf`) where a task's is. A bot, clicked, its
  * page (BotPage).
  */
-export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRenaming, actions }: {
+export function BoardBots({ bots, placeOf, folded, onFold, renaming, setRenaming, actions }: {
   bots: RepoReviewer[];
-  /** Who made them: each was made here, by whoever's signed in (as a task's row says of its tasks). */
-  me: string | null;
   /** Its project's name, on every project's board. */
   placeOf: (projectId: string) => string | null;
   folded: boolean;
@@ -40,28 +37,21 @@ export function BoardBots({ bots, me, placeOf, folded, onFold, renaming, setRena
     if (name && name !== bot.name) actions.renameBot(bot.id, name);
   };
   return (
-    <section className="kanban-group" data-group="bots">
-      <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
-        <Caret open={!folded} />
-        <span className="label">Bots</span>
-        <span className="kanban-count">{bots.length}</span>
-      </button>
-      {!folded && (
-        <div className="kanban-rows">
-          {bots.map((bot) => (
-            <BotRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} me={me} menu={menuOf(bot)} renaming={renaming === bot.id} onRenamed={renamed(bot)} onOpen={() => actions.openBot(bot)} />
-          ))}
-        </div>
-      )}
-    </section>
+    <BoardSection group="bots" name="Bots" count={bots.length} folded={folded} onFold={onFold}>
+      <div className="kanban-rows">
+        {bots.map((bot) => (
+          <BotRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} menu={menuOf(bot)} renaming={renaming === bot.id} onRenamed={renamed(bot)} onOpen={() => actions.openBot(bot)} />
+        ))}
+      </div>
+    </BoardSection>
   );
 }
 
 /**
  * A bot, a row as a task's is (its robot where a task's dot is, its name where its title is, renamed there as a task's is):
- * its priority and maker in the same columns. Its ⋯ shows where a task's time would be.
+ * its priority in the same column, but no personal owner. Its ⋯ shows where a task's time would be.
  */
-function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; me: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
+function BotRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
     <div
       className="list-item bot-row"
@@ -91,7 +81,6 @@ function BotRow({ bot, color, place, me, menu, renaming, onRenamed, onOpen }: { 
           </MoreMenu>
         )}
       </span>
-      <RowPerson person={me} />
       <span className="task-time" />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />

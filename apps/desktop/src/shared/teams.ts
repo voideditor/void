@@ -115,6 +115,7 @@ export interface RemoteTask {
   repo: string;
   title: string;
   status: TaskStatus;
+  creatorId: string;
   creatorName: string;
   /** The current account, working on another computer. */
   own?: boolean;

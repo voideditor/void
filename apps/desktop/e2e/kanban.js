@@ -75,6 +75,8 @@ const docs = {
   updatedAt: at + 1,
   messages: [{ id: "m-2", role: "user", text: "[text 1] Write the docs", createdAt: at + 1 }],
 };
+// The older session, the legacy one with no creator and the new sessions can all be dragged together.
+fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: docs.creator.id, email: "someone@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 for (const t of [T, docs]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 const threadFiles = () => fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json"));
 /** A chat's file read; none for one deleted since its folder was listed (an agent's ×, as it's polled). */
@@ -325,7 +327,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
       rowLook.status === "Status: Backlog" &&
       JSON.stringify([atRest, onSpot, onRow]) === JSON.stringify([statusHidden, statusShown, statusHidden]) &&
       rowLook.headingIcons === 0 &&
-      rowLook.avatar === "S" &&
+      rowLook.avatar === null &&
       rowLook.height === 36 &&
       rowLook.buttons === "hidden" &&
       rowLook.runs === 0 &&

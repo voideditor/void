@@ -157,12 +157,12 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const [error, setError] = useState<string | null>(null);
   const project = state.projects.find((p) => p.id === target.projectId);
   const onNoProject = view.kind === "new" && target.projectId === NO_PROJECT;
-  const justMe = useJustMe(justMeFor);
   // A recurring task's schedule, once it's changed: till then every day at now's time (as one made now would be asked again).
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
+  const justMe = useJustMe(making === "reviewer" ? null : justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
     box.move(moved);
@@ -279,10 +279,12 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
-      <span className="pill static" aria-label="Made by you">
-        <Avatar name={me ?? "You"} />
-        <span className="pill-label">You</span>
-      </span>
+      {fields.kind !== "reviewer" && (
+        <span className="pill static" aria-label="Made by you">
+          <Avatar name={me ?? "You"} />
+          <span className="pill-label">You</span>
+        </span>
+      )}
     </>
   );
 }

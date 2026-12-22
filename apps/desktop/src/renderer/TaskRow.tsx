@@ -32,7 +32,7 @@ export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; 
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
  * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first.
  */
-export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; person: string | null; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
+export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; priority: Priority | undefined; rank: string | null; place: string | null; unread: boolean; history: RowEvent[] } & (
   | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
   | { kind: "remote"; task: RemoteTask }
 );
@@ -81,6 +81,7 @@ export function since(at: number, now = Date.now()): string {
 
 interface TaskRowProps {
   row: Row;
+  person: string | null;
   menu: MenuEntry[];
   renaming: boolean;
   /** Picked (⌘ or ⇧ clicked), to drag with others. */
@@ -108,7 +109,7 @@ export function reachRow(row: Row): void {
  * its uncommitted lines right after. Line counts end at the same edge with or without history.
  * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -147,7 +148,7 @@ export function TaskRow({ row, menu, renaming, selected, drag, onRenamed, onOpen
       </span>
       <span className="task-history">{history}</span>
       <RowPriority row={row} />
-      <RowPerson person={row.person} shared={row.shared} />
+      <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />

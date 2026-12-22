@@ -1014,9 +1014,9 @@ svg {
 /*
  * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides
  * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
- * leaves the time hidden with nothing over it.
+ * leaves the time hidden with nothing over it. :where() lets the board's [data-dragging] rule keep the time visible.
  */
-:is(.task-row, .bot-row):is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
 }
 

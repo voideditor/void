@@ -600,24 +600,27 @@ worktree's totals as shown in its tab (what it hasn't committed yet, since its l
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Its priority (24) once it has one (a button, its icon, Priority
 icon; clicked, its menu: No priority, Urgent, High, Medium, Low, Linear's keys by them, 0 and 1 to 4, the one it has picked
-out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then who made it
-(20, their Avatar alone, their name its tooltip).
+out); with none, or someone else's task's, nothing there (its right-click menu's Priority sets one). Then a teammate's
+Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on private ones.
 The last column shows the time of the last change to its chats, 12 in from the row's end (24, right-aligned,
 `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
 buttons (See history, its priority, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart from a click on
 the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
-bottom, the rows touching. All sessions share the order the team dragged them into (each task's rank; a shared one's in the
-cloud, the same for everyone), those not dragged yet first, newest first by when each was made or started; a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
+bottom, the rows touching. Within each status, keep each person's sessions together: yours first (including your other
+computers), then teammates A–Z by name. No person headings, extra indent, gaps or dividers. Within each person's rows,
+keep the order the team dragged them into (each task's rank; a shared one's in the cloud, the same for everyone), those
+not dragged yet first, newest first by when each was made or started; a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
 requests, its +N −M and its time tell), and a priority doesn't move it either. Dragged by its
 row (5 along first, so a click still opens it), a copy of its row, as the row is there (in its board, over its scroll),
 goes along the list with the pointer, lifted over the
 rows it passes (lifted, as Material, Atlassian and NN/g draw a dragged item: its own surface, `--input`, white in light,
 as a menu's; `--shadow-md` for its lift; no outline and no gray, a hover's at rest), while where it'll land its room's kept
 with nothing in it, so only what's dragged shows; nothing under the pointer's pointed at meanwhile (no row's or heading's
-background, no row's Start, the held one's neither); let go, it stays there. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked across all
-statuses, `--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
+background, its time stays visible instead of ⋯ even outside the drop area); let go, it stays there. Picking and dragging
+stay within one person and status. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked,
+`--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
 them go. A click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Priority (its menu, as the icon's; the user's call, Dec 19: "priority should definitely live in the menu
@@ -1364,8 +1367,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Canceled, last, those marked so (Linear's: closed, not done). Done and Canceled are folded at first; a folded group opens
   as something's added to it, so it shows there: a row new on the board or come from another group (its Status picked,
   a teammate's moved), a bot made; not as a board's first shown, nor for a teammate's task first synced in (the user's call,
-  Dec 17: "if something gets added to a category ... it should always do this"). The sidebar's lists go in the board's
-  order (In progress, Repeats, Todo, Backlog, then Done and Canceled). An archived
+  Dec 17: "if something gets added to a category ... it should always do this"). The sidebar shows only your In progress sessions, in board order. An archived
   task (its menu's Archive: its worktree archived, the app's, or its own chat closed) isn't on the board, nor in the
   sidebar: Settings has them, to restore or delete (Archived worktrees, Closed chats: each Restore with the one restore
   icon, `ArchiveRestore`, in both lists; the user's call, Dec 19, "just use the typical restore icon"); one shown (from a link) opens only to
@@ -1384,8 +1386,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   made in the box, its Makes Review bot); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
   (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is (its name alone, no
   "Bot: " before it on a board: the user's call, Dec 18; swapped in place as it changes, NameIn), its priority where a
-  task's is, once it has one, then shared (every bot's the team's: `Users`, "Shared with team") and who made it (their
-  Avatar), where a task's are (it runs on this computer, so nothing says where: Andrew's, the where tag gone); its ⋯ where
+  task's is, once it has one. Bots belong to the team: no personal avatar or owner, and the creator filter leaves them
+  visible. A bot's ⋯ sits where
   a task's is, at its right end while it's pointed at (over its last cell), its right-click the same, as a task's in no
   worktree but for Start session and Repeats: Priority, Rename (in its row, as a task's), Delete… (asked first,
   "This will delete the bot and its instructions. It can't be undone."); clicked, its page (A bot).
@@ -1430,7 +1432,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   keys 0 to 4), Done and Canceled too (the user's call, Dec 19: "you SHOULD be able to send as done or canceled or anything
   ... it actually makes sense for organization"). The session made starts there, at work all the same. A review bot has
   none (it's in its board's Bots, in no status's group), nor has a repeating one (its place is its schedule's, Repeats):
-  with Review bot or Repeats picked, the box shows only its Priority and You, and what's made keeps that Priority, as its
+  Review bot shows only Priority, Repeats shows Priority and You, and what's made keeps that Priority, as its
   row's ⋯ sets it (the user's calls, Dec 19: "review bot shouldnt be able to specify priority / status ... oh wait
   priority yes, but in progress no", "for repeats u shouldnt be able to change its status in the chatbar"); a Status
   picked before is left out. Priority shows its

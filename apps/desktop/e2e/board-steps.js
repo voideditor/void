@@ -635,13 +635,13 @@ const reviewers = () => {
       columns: r ? [...r.children].map((c) => c.className) : null,
       // Where it runs, where a task's priority is: what it does, "Runs locally" (a verb's -s form, not a command).
       where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
-      timeGap: r && r.querySelector(".task-time").getBoundingClientRect().left - r.querySelector(".task-person").getBoundingClientRect().right,
+      person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-person", "task-time", "row-buttons task-more"], where: null, timeGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

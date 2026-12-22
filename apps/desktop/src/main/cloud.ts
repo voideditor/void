@@ -98,7 +98,7 @@ export const remoteTasks = (): RemoteTask[] =>
     repo: row.projects?.repo ?? "",
     title: row.title,
     status: row.status,
-    creatorName: board.names.get(row.creator_id) ?? "Someone",
+    creatorId: row.creator_id, creatorName: board.names.get(row.creator_id) ?? "Someone",
     ...(row.creator_id === (session ?? kept)?.me.id && { own: true }),
     canMessage: !!session && !!row.device_id && row.status !== "unassigned" && row.creator_id !== session.me.id,
     prNumber: row.pr_number,

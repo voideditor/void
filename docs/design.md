@@ -753,8 +753,11 @@ taken in, another chat's), it stays above that message as the conversation goes 
 one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
 anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
-While the agent waits for the user, a steady orange `ActivityDot` replaces the active step's spinner. Once the
-reply stops, an unfinished plan stays at the bottom with `CirclePause` in place of that spinner. Replacing or
+Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `Circle` to do. The active step's
+`LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply stops with the plan
+unfinished, `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
+paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
+twice lucide's (Dec 22: "the dot needs to be bigger"). Replacing or
 completing a plan puts it back in its reply, folded, without closing an open tool group. Once every step is done,
 there's no plan at the bottom until the agent writes a new one.
 

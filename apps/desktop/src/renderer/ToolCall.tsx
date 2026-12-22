@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleCheck, CirclePause, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -12,7 +12,7 @@ import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from ".
 import { Markdown } from "./Markdown";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
-import { ActivityDot, BotIcon } from "./stateIcons";
+import { BotIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -426,17 +426,18 @@ export const TodoList = ({ part, open = false, state = "paused" }: { part: Part;
   <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
 );
 
-const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: LoaderCircle, cancelled: CircleX };
+const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };
 
+/** Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
-        const current = todo.status === "in_progress";
-        const Icon = current && state === "paused" ? CirclePause : STEP_ICONS[todo.status] ?? Circle;
+        const turning = state === "working" && todo.status === "in_progress";
+        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
         return (
           <li key={i} className={clsx("todo-step", todo.status)}>
-            {current && state === "waiting" ? <ActivityDot activity="asking" /> : <Icon size={14} className={clsx(current && state === "working" && "spin")} />}
+            <Icon size={14} className={clsx(turning && "spin")} />
             <span>{todo.content}</span>
           </li>
         );

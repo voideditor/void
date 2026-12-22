@@ -375,10 +375,12 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(A, tool("todo_write", plan(["completed", "in_progress", "pending"]))));
   check(message.text.includes('{"done":1,"of":3}'), "todo_write tells the model how far along it is", message.text);
   const currentPlan = page.locator(".messages:visible .messages-inner > .chat-plan > .todo");
-  await currentPlan.locator(".in_progress .lucide-circle-pause").waitFor();
+  await currentPlan.locator(".in_progress .lucide-step-dot").waitFor();
   // The reply's activity line fades out under it (.reply-left), gone a moment on.
   await page.locator(".messages:not([hidden]) .messages-inner > .reply-left").waitFor({ state: "detached" });
   check(!(await currentPlan.locator(".spin").count()) && (await currentPlan.locator("..").evaluate((el) => !el.nextElementSibling)), "an unfinished plan is paused at the bottom once idle");
+  const iconColors = await currentPlan.locator(".todo-step > svg").evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));
+  check(iconColors.length === 3 && new Set(iconColors).size === 1, "its steps' icons are one gray, done and current too", iconColors);
   const inline = page.locator(".messages:visible .reply .todo");
   const planAtEnd = async (title) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
     (await currentPlan.isVisible()) && (await currentPlan.getAttribute("data-state")) === "open" && (await currentPlan.locator(".tool-call-title").innerText()) === title;
@@ -476,7 +478,7 @@ const server = http.createServer((req, res) => {
   // A plan and a question in the same turn. Also check the folded header when another call precedes the question.
   const transcript = page.locator(`.thread[data-chat="${A.id}"] .messages:visible .messages-inner`);
   const card = transcript.locator(":scope > .asks");
-  const askingStep = currentPlan.locator('.todo-step.in_progress .activity-dot[data-activity="asking"]');
+  const circledStep = currentPlan.locator(".todo-step.in_progress .lucide-step-dot");
   for (const grouped of [false, true]) {
     const question = grouped ? "Which color?" : "Which style?";
     const calls = [
@@ -490,13 +492,13 @@ const server = http.createServer((req, res) => {
     const result = await ask(A, calls.join("\n"), {
       during: async () => {
         await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
-        await askingStep.waitFor({ timeout: 5000 });
+        await circledStep.waitFor({ timeout: 5000 });
         await (grouped ? group : head).locator(".tool-waiting").waitFor({ timeout: 5000 });
         await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
         check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
           "the question comes immediately below the open plan at the end of the scrolling chat");
-        check((await askingStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
-          "the active step waits with a dot and the chat shows no thinking indicator");
+        check((await circledStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
+          "the active step waits as a circled dot and the chat shows no thinking indicator");
         if (grouped) {
           check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin").count()), "the closed group shows it's waiting for the user");
           await group.click();
@@ -508,8 +510,8 @@ const server = http.createServer((req, res) => {
         await card.getByRole("button", { name: "Submit" }).click();
       },
     });
-    check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()) && !(await askingStep.count()),
-      "submitting the choice resumes the reply and clears the waiting state");
+    check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()),
+      "submitting the choice resumes the reply and clears the question");
     const answer = currentReply.locator(":scope > .message-row .message-text");
     await answer.waitFor();
     check((await answer.innerText()) === question + "\nSecond" && !(await head.count()),
@@ -521,7 +523,7 @@ const server = http.createServer((req, res) => {
     during: async () => {
       const deny = card.getByRole("button", { name: "Deny" });
       await deny.waitFor({ timeout: 15000 });
-      await askingStep.waitFor({ timeout: 5000 });
+      await circledStep.waitFor({ timeout: 5000 });
       await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
       check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1, "the approval scrolls with the chat just after the plan");
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");

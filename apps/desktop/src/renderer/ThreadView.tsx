@@ -3,7 +3,7 @@ import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
 import { Fragment, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown, discardedText } from "../shared/compacting";
-import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, userCall, waitingFor, weave, withAnswers, type Fields } from "../shared/messages";
+import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, userCall, waitingFor, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
 import { localInput, unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
@@ -227,7 +227,17 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
 }
 
 function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, end, onGitHub, children }: ChatLogProps) {
-  const shown = useMemo(() => withAnswers(withSent(messages, thread.messages, going), given), [messages, thread.messages, going, given]);
+  // The user's own message waiting, sent since the reply's prompt, is one the reply stops for (main/threads.ts interruptFor): it's
+  // shown stopped already. One sent before (kept by an edit for the reply it asks for: edits.ts) that reply takes in as it goes.
+  const interrupting = useMemo(() => {
+    const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
+    return waiting(thread.steers, messages).some((s) => localInput(s) && s.createdAt >= since);
+  }, [thread.messages, thread.steers, messages]);
+  const live = useMemo(() => {
+    const last = messages.at(-1);
+    return interrupting && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last)] : messages;
+  }, [messages, interrupting]);
+  const shown = useMemo(() => withAnswers(withSent(live, thread.messages, going), given), [live, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
   const incoming = useMemo(() => {
@@ -236,8 +246,6 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
     return new Map(savedLog([...queued, ...saved]).map((m) => [m.id, m]));
   }, [thread.messages, thread.steers]);
   const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
-  // The user's own message waiting is one the reply stops for (main/threads.ts interruptFor).
-  const interrupting = useMemo(() => waiting(thread.steers, messages).some(localInput), [thread.steers, messages]);
   const edited = useTurnEditsActions(thread.id, thread.worktreePath, going, onOpenEdits);
   return (
     <PendingRequests.Provider value={requests}>

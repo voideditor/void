@@ -2272,7 +2272,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
 - **Interrupting a reply** (`Steers`, `main/threads.ts` `interruptFor`, `main/steering.ts`). What the user sends while a
   reply goes interrupts it, for every agent alike (the user's call, Dec 22: "lets just do interrupt mode only for now"):
-  the reply stops at once, as Stop stops it, its running calls ending Stopped, and the message goes as the next turn.
+  the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
+  agent takes to stop), and the message goes as the next turn.
   While a reply goes, the input box's placeholder is Interrupt, not Reply. Pressing Enter immediately clears the input and
   shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
   Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line

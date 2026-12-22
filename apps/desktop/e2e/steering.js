@@ -696,3 +696,98 @@ test("the API loop picks up an interruption after a text-only response with no t
   assert.deepEqual(saved.messages.map((m) => m.role), ["user", "assistant", "user", "assistant"]);
   assert.deepEqual(errors, []);
 });
+
+test("a reply stopping for the user's message shows as it's saved from the frame it's sent, never gone, however slow", { timeout: 40000 }, async (t) => {
+  const { app, page, errors } = await folderless(t);
+  // Stub the agent: a command that runs till it's stopped, which takes the agent a second (as Codex's turn/interrupt can, or
+  // an ACP agent's session/cancel); the edit's reply's runs till it's let go, taking nothing in as it goes (as an ACP agent).
+  // And main's state:changed, held back 2 s where asked, as a slow read of the state would be: longer than the agent takes to
+  // stop, so the page's state is still behind once the stopped reply's saved.
+  const control = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const ipc = load("./ipc");
+    const emit = ipc.emit;
+    const release = Promise.withResolvers();
+    const prompts = [];
+    const stopped = (turn) => new Promise((resolve) => (turn.signal.aborted ? resolve() : turn.signal.addEventListener("abort", resolve, { once: true })));
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      const say = (delta) => turn.emit({ type: "text", delta });
+      if (turn.ephemeral) return say("Checkout");
+      prompts.push(turn.prompt);
+      const n = prompts.length;
+      turn.emit({ type: "session", id: "session" });
+      if (n === 2 || n === 5) return say(`Answered turn ${n}`);
+      say(n === 4 ? "Checking the cart" : `Checking turn ${n}`);
+      turn.emit({ type: "text-end" });
+      const command = n === 4 ? "ls" : "sleep 30";
+      turn.emit({ type: "tool-start", id: `call-${n}`, name: "shell", server: null, input: { command } });
+      if (n === 4) {
+        await Promise.race([release.promise, stopped(turn)]);
+        return turn.emit({ type: "tool-end", id: `call-${n}`, output: "cart.txt" });
+      }
+      await stopped(turn);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    };
+    return {
+      prompts, release,
+      lag: (on) => void (ipc.emit = on ? (channel, ...args) => (channel === "state:changed" ? void setTimeout(() => emit(channel, ...args), 2000) : emit(channel, ...args)) : emit),
+    };
+  });
+  const until = async (what, fn) => {
+    for (const end = Date.now() + 10000; !(await fn()); await new Promise((r) => setTimeout(r, 50))) if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+  };
+  const log = page.locator(".messages:not([hidden])");
+  const line = log.locator(".reply-pending");
+  await enter(page, "Review checkout");
+  await line.filter({ hasText: "Running tools" }).waitFor();
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  // Each frame from the send till the next turn answers (as it changes): the chat's words, its first reply's, and whether a
+  // run of a reply says it's going.
+  await page.evaluate(() => {
+    const frames = (window.__frames = []);
+    const look = () => {
+      const chat = document.querySelector(".messages:not([hidden]) .messages-inner");
+      const reply = chat?.querySelector(":scope > .reply");
+      const going = [...(chat?.querySelectorAll(":scope > .reply .tool-group-title") ?? [])].some((el) => el.textContent === "Running tools");
+      const frame = { chat: chat?.innerText ?? "", reply: reply?.innerText ?? "", going };
+      if (JSON.stringify(frame) !== JSON.stringify(frames.at(-1))) frames.push(frame);
+      if (window.__frames === frames) requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await control.evaluate((c) => c.lag(true));
+  await enter(page, "Also check refunds");
+  await log.getByText("Answered turn 2").waitFor();
+  await control.evaluate((c) => c.lag(false));
+  const frames = await page.evaluate(() => {
+    const kept = window.__frames;
+    window.__frames = null;
+    return kept;
+  });
+  const sent = frames.filter((f) => f.chat.includes("Also check refunds"));
+  assert.ok(sent.length > 0);
+  assert.deepEqual(frames.filter((f) => !f.reply.includes("Checking turn 1")), [], "the reply never leaves the chat as it stops, its state behind");
+  assert.deepEqual(sent.filter((f) => f.going || !f.reply.includes("Run sleep")), [], "its call shows Stopped from the frame the message does");
+  assert.equal((await savedChat(page, id)).messages[1].parts.find((p) => p.toolCallId === "call-1")?.errorText, "The user stopped this.");
+
+  // Interrupted, then an earlier message edited before it's stopped: the message waits for the edit's reply, which goes as any,
+  // its run on the activity line, nothing of it shown stopped; then the message goes.
+  await until("the reply over", async () => !(await page.evaluate(async () => (await window.api.getState()).replying.length)));
+  await enter(page, "Review shipping");
+  await log.getByText("Checking turn 3").waitFor();
+  await line.filter({ hasText: "Running tools" }).waitFor();
+  await enter(page, "And taxes");
+  await until("the message saved", async () => (await savedChat(page, id)).steers?.some((s) => s.text === "And taxes"));
+  const shipping = (await savedChat(page, id)).messages.find((m) => m.text === "Review shipping");
+  await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }, false), [id, shipping.id]);
+  await log.getByText("Checking the cart").waitFor();
+  await line.filter({ hasText: "Running tools" }).waitFor();
+  assert.equal(await log.locator(".reply", { hasText: "Run ls" }).count(), 0, "the edit's reply's command runs on the activity line");
+  assert.equal(await log.locator(".steer", { hasText: "And taxes" }).count(), 1);
+  await control.evaluate((c) => c.release.resolve());
+  await log.getByText("Answered turn 5").waitFor();
+  const prompts = await control.evaluate((c) => c.prompts);
+  assert.deepEqual([prompts[1], prompts.at(-1)], ["Also check refunds", "And taxes"]);
+  assert.ok(String(prompts[3]).includes("Review the cart"));
+  assert.deepEqual(errors, []);
+});

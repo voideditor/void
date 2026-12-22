@@ -81,18 +81,18 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
     await page.mouse.move(5, 700);
     await sleep(300);
   };
-  const header = () => page.evaluate(() => ({ tools: !!document.querySelector(".kanban .board-tools"), e: !!document.querySelector(".kanban .board-filters .facepile"), seen: [...document.querySelectorAll(".kanban .segmented button")].map((b) => b.getAttribute("aria-label")), tip: document.querySelector(".kanban .facepile")?.getAttribute("aria-label") }));
+  const header = () => page.evaluate(() => ({ tools: !!document.querySelector(".kanban .board-filter-bar"), e: !!document.querySelector(".kanban .board-filters .facepile"), seen: [...document.querySelectorAll(".kanban .segmented button")].map((b) => b.getAttribute("aria-label")), tip: document.querySelector(".kanban .facepile")?.getAttribute("aria-label") }));
   const starts = {};
   for (const name of ["shop", "blog", "No project", "All"]) {
     await open(name);
-    starts[name] = await page.evaluate(() => ({ tools: document.querySelector(".board-tools").getBoundingClientRect().height, tasks: document.querySelector(".kanban-tasks").getBoundingClientRect().top, e: Math.round(document.querySelector(".facepile").getBoundingClientRect().top) }));
+    starts[name] = await page.evaluate(() => ({ tools: document.querySelector(".board-filter-bar").getBoundingClientRect().height, tasks: document.querySelector(".kanban-tasks").getBoundingClientRect().top, e: Math.round(document.querySelector(".facepile").getBoundingClientRect().top) }));
   }
   check(new Set(Object.values(starts).map((s) => JSON.stringify(s))).size === 1, "every board's header as tall, its tasks starting as high, its E in one place (a project's, with its ⋯; All projects' and No project's, without)", starts);
   await open("shop");
   const full = await page.evaluate(() => {
     const h = document.querySelector(".kanban .kanban-heading").getBoundingClientRect();
     const name = document.querySelector(".kanban .kanban-heading .label").getBoundingClientRect();
-    return { top: h.top, height: h.height, left: name.left, tools: document.querySelector(".board-tools").getBoundingClientRect().bottom };
+    return { top: h.top, height: h.height, left: name.left, tools: document.querySelector(".board-filter-bar").getBoundingClientRect().bottom };
   });
   const shopHead = await header();
   await open("blog");
@@ -106,7 +106,7 @@ fs.writeFileSync(path.join(DATA, "threads", `${NOPROJ}.json`), JSON.stringify({ 
       text: line?.textContent ?? null,
       across: Math.round(t.left + t.width / 2 - (column.left + column.width / 2)),
       down: Math.round(t.top + t.height / 2 - (column.top + column.height / 2)),
-      tools: document.querySelector(".board-tools").getBoundingClientRect().bottom,
+      tools: document.querySelector(".board-filter-bar").getBoundingClientRect().bottom,
     };
   });
   const blogHead = await header();

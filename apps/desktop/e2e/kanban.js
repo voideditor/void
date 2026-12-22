@@ -658,13 +658,12 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".kanban").waitFor({ timeout: 5000 });
   check((await page.locator(".kanban .board-title").innerText()) === "demo", "the project's row, clicked from a task, opens its Kanban");
 
-  // ---- few tasks: from the top all the same, just under its title bar (its filters in it, at its right; no bar under it); no
-  // PR Reviewers
+  // ---- few tasks: from the top all the same, just under its filter, which is under its title bar; no PR Reviewers
   const apart = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { over: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
+    return { over: Math.round(box(".kanban-tasks").top - box(".board-filter-bar").bottom), bar: document.querySelectorAll(".kanban .board-tabs").length, inTitle: !!document.querySelector(".kanban > .board-bar .board-tools"), bots: document.querySelectorAll(".kanban-bots").length };
   });
-  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its title bar (its filters in it; no bar under it); no PR Reviewers", apart);
+  check(apart.over >= 0 && apart.over < 16 && apart.bar === 0 && apart.inTitle && apart.bots === 0, "few, the tasks are from the top all the same, just under its filter (its ⋯ in its title bar); no PR Reviewers", apart);
 
   // ---- New project: how it's made first; New folder, named, there at once (its row, its page), then made, with no GitHub remote
   await page.locator('.sidebar-head button[aria-label="New project"]').click();

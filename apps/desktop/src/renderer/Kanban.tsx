@@ -274,10 +274,10 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
 }
 
 /**
- * A board, as Linear's: its name; its filters and ⋯ (its settings, and Just me, which keeps the next task sent from it off
+ * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * or the box, its own menu (BoardMenu). Its filters and ⋯ at its title bar's right.
+ * or the box, its own menu (BoardMenu). Its ⋯ at its title bar's right; its filter under the bar, over its tasks.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
 export function Kanban({ state, scope, justMeFor, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; composer: ReactNode; actions: BoardActions }) {
@@ -330,7 +330,10 @@ export function Kanban({ state, scope, justMeFor, composer, actions }: { state: 
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
+      <BoardHead project={project} menu={menu} />
+      <div className="board-filter-bar">
+        <Filters person={person} people={people} onChange={onFilter} />
+      </div>
       <BoardMenu menu={menu} project={project}>
         <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <div className="kanban-tasks">
@@ -381,16 +384,14 @@ function peopleOf(state: AppState, rows: Row[]): string[] {
   return [...new Set([me, ...rows.map((r) => r.person)])].filter((p): p is string => !!p && rows.some((r) => r.person === p));
 }
 
-type ToolsProps = { project: Project | null; menu: MenuEntry[]; person: string | null; people: string[]; onFilter: (person: string | null) => void };
-
 /**
- * Over its tasks: its page's title bar, its filter and ⋯ at its right (BoardTools). No bar under it, no line: its tasks
- * right under.
+ * Over its tasks: its page's title bar, its line under it as every page's, its ⋯ at its right (BoardTools). Its filter is
+ * under it, over the tasks (.board-filter-bar).
  */
-function BoardHead(tools: ToolsProps) {
+function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry[] }) {
   return (
-    <BoardTitle project={tools.project}>
-      <BoardTools {...tools} />
+    <BoardTitle project={project}>
+      <BoardTools menu={menu} />
     </BoardTitle>
   );
 }
@@ -410,11 +411,10 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
   );
 }
 
-/** The board's creator filter and the same project actions as its context menu. */
-function BoardTools({ menu, person, people, onFilter }: ToolsProps) {
+/** The same project actions as the board's context menu. */
+function BoardTools({ menu }: { menu: MenuEntry[] }) {
   return (
     <div className="board-tools">
-      <Filters person={person} people={people} onChange={onFilter} />
       <MoreMenu className="icon-button board-more" entries={menu} />
     </div>
   );

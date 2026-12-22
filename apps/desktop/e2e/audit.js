@@ -232,10 +232,13 @@ const byId = (id) => saved().find((t) => t.id === id);
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
       seen: [...document.querySelectorAll(".board-filters .segmented button")].map((b) => b.getAttribute("aria-label")),
-      // In its title bar, at its right; no bar under it.
-      inTitleBar: document.querySelectorAll(".kanban .board-bar :is(.board-filters, .board-more)").length,
-      // Its tasks 12 under its title bar, no line between.
-      under: Math.round(box(".kanban-tasks").top - box(".board-bar").bottom),
+      // Its ⋯ in its title bar, at its right; its filter under it, over its tasks, at the column's right.
+      inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
+      filterUnder: document.querySelectorAll(".kanban > .board-filter-bar .board-filters").length,
+      filterRight: Math.round(box(".kanban-tasks").right - box(".board-filters").right),
+      // Its filter 8 under its title bar's line, its tasks 4 under its filter.
+      filterTop: Math.round(box(".board-filters").top - box(".board-bar").bottom),
+      under: Math.round(box(".kanban-tasks").top - box(".board-filter-bar").bottom),
       line: getComputedStyle(document.querySelector(".kanban .board-bar")).borderBottomColor,
       // Its ⋯ as far in from the title bar's right as its left (6: the user's call, Dec 17, the lesser of the two).
       right: Math.round(box(".kanban .board-bar").right - box(".board-more").right),
@@ -244,8 +247,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     };
   });
   check(
-    placed.seen.length === 0 && placed.inTitleBar === 2 && placed.under === 12 && placed.line === "rgba(0, 0, 0, 0)" && placed.right === 6,
-    "4. Its filter (who made them; none of who sees them) and the project's ⋯ at its title bar's right, in it, no line under it, its tasks 12 under",
+    placed.seen.length === 0 && placed.inTitleBar === 1 && placed.filterUnder === 1 && placed.filterRight === 0 && placed.filterTop === 8 && placed.under === 4 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
+    "4. The project's ⋯ at its title bar's right, its line under it as every page's; its filter (who made them; none of who sees them) under it at the column's right, its tasks 4 under",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.

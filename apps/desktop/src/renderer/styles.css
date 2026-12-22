@@ -754,16 +754,23 @@ svg {
   overflow-y: auto;
   /* Count the gutter as part of the inset so the rows line up with the task box. */
   --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
-  padding: 12px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
+  padding: 4px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
 }
 
 .kanban-scroll > * {
   max-width: var(--kanban-width);
 }
 
-/* A board's title and a session's breadcrumb start at the same place. */
-.bar.board-bar {
-  border-bottom-color: transparent;
+/*
+ * Under a board's title bar (its line under it, as every page's), over its tasks: its filter, at the column's right, where
+ * its rows end; it stays as they scroll under it.
+ */
+.board-filter-bar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
+  padding: 8px var(--edge) 0;
 }
 
 .bar.board-bar > .board-title {
@@ -788,7 +795,7 @@ svg {
   user-select: text;
 }
 
-/* Every board's filters, then its ⋯, at its title bar's right (which moves the window: not they). */
+/* Every board's ⋯, at its title bar's right (which moves the window: not it). */
 .board-tools {
   display: flex;
   flex: none;
@@ -811,7 +818,7 @@ svg {
 
 /*
  * No tasks at all: its empty state (docs/design.md, Empty) fills the board, where its tasks would start and on; out over
- * the padding above and below them (12 under its title bar, 16 over the box), so its line is in the board's very middle.
+ * the padding above and below them (4 under its filter, 16 over the box), so its line is in the board's very middle.
  */
 .kanban-tasks:has(> .empty-state) {
   position: relative;
@@ -824,7 +831,7 @@ svg {
 /* Over all of it, Bots (its only group then) at its top and clickable through it. */
 .kanban-tasks > .empty-state {
   position: absolute;
-  inset: -12px 0 -16px;
+  inset: -4px 0 -16px;
   pointer-events: none;
 }
 

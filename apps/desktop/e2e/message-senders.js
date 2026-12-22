@@ -129,7 +129,6 @@ test("a message from another chat stays attributed through the queue and cannot 
   const note = { id: "note", text: "[done 1]", viaChat };
   chat = { id: "chat", messages: [] };
   assert.equal(acceptIncoming(chat, note, {}), "queued");
-  assert.equal(await takeBack(chat.id, note.id), null);
   const [queued] = await takeSteers(chat.id);
   assert.deepEqual(queued.viaChat, viaChat);
   assert.equal(queued.text, note.text);

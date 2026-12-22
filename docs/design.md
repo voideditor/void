@@ -733,8 +733,9 @@ While tools run, the whole active group sits below the current plan. Even a sing
 cube, on the group header, never another underneath. Once done, a single call shows its own line and a group
 says “Ran tools”.
 
-Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
-adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
+Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1px so their lowercase letters
+line up with both, open or closed. The disclosure ends at the caret. Hover adds a `--hover` background extending
+6px on each side and 1px above and below the disclosure, not the row. The text and icons keep their color
 and position. The same rule applies to `+N`. Tool labels, results, errors, counts, plan steps and request text can
 be selected and copied. A drag to select text never opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
@@ -782,12 +783,13 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header is one line, `--control-lg` tall, with the icon and words in `--muted`. Use `ArrowUpRight` for
+- The header fits its contents like a tool group, with the same height, alignment and hover. Use `ArrowUpRight` for
   “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
   When the source is private or no longer available, stop at “Priya Shah’s agent”.
-- Click the rest of the line to expand or collapse the message. Only requests awaiting approval start open.
+- Click the arrow, words or caret to expand or collapse the message. The blank space beyond the caret does
+  nothing. Only requests awaiting approval start open.
   Show the message along the same thin rule as an opened run of calls, in `--text-lg`, selectable and wrapped
   exactly as sent. Show See more past ten lines. In the transcript, show Copy on the right for the full text. The chat name
   appears only in the header. No Edit or Remove.

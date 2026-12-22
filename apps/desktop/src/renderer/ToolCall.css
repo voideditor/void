@@ -5,7 +5,7 @@
   gap: 8px;
 }
 
-/* The leading icon, label and caret share the middle of the line, open or closed. */
+/* The leading icon and caret stay in the middle of the line, open or closed. */
 .tool-call-head,
 .tool-group-head,
 .chat-message-head {
@@ -51,9 +51,12 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   text-underline-offset: 2px;
 }
 
+/* Lift the words onto the icons' middle. Margins keep the head, not the label, as the toggle's containing block. */
 .tool-call-title,
-.tool-group-title {
+.tool-group-title,
+.chat-message-route {
   min-width: 0;
+  margin-block: -1px 1px;
 }
 
 /* Keep the pointer on a disclosure, but let its words be dragged to copy just part of a line. */

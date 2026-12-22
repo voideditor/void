@@ -133,7 +133,7 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
   return <RouteLabel {...props} {...shared} />;
 }
 
-/** The disclosure and chat link are separate controls. Only the disclosure extends to the edges of the row. */
+/** The name opens the chat. The rest of the header, through the caret, toggles the message. */
 function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"]["detail"] }) {
   const { sender, title, chat, status, text, open, toggle } = props;
   const name = sender ? title : title || "another chat";

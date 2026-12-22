@@ -189,7 +189,11 @@ async function check(page, app) {
         const box = el.getBoundingClientRect();
         return box.top + box.height / 2;
       };
-      return heads.flatMap((head) => [...head.children].map((part) => middle(part) - middle(head)));
+      return heads.flatMap((head) => [...head.children].map((part) => {
+        // As in other rows, the words sit a pixel higher. align-chat checks the actual lowercase letters.
+        const lift = part.matches(".tool-call-title, .tool-group-title") ? 1 : 0;
+        return middle(part) + lift - middle(head);
+      }));
     });
     assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
     // A single image, several in an opened group, or the folded group's +N all end at their row's right edge.

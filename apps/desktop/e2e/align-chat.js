@@ -1,5 +1,5 @@
 // Alignment in the chat and the column beside it, to the pixel, light and dark: each icon (chevron,
-// dot, chip, radio) centered on the label line for tools and on lowercase letters elsewhere; short messages
+// dot, chip, radio) centered on the lowercase letters beside it; short messages
 // at the column's right with their controls below; a run of tool
 // calls' lines under its title; a background around what it holds, with as much room each side;
 // buttons in a bar the same size, on one line. Where words sit is read from layout (a zero-size box
@@ -76,6 +76,7 @@ const thread = (id, title, messages, minutes, extra = {}) =>
   );
 const plan = { type: "file", mediaType: "text/plain", filename: "plan.md", url: `data:text/plain;base64,${Buffer.from("# Plan\n").toString("base64")}` };
 thread("aaaaaaaa-0000-4000-8000-000000000001", "Conversation", [
+  { role: "user", viaChat: { id: "bbbbbbbb-0000-4000-8000-000000000002", title: "Short messages" }, text: "Ready to plan." },
   { role: "user", text: "Plan it", parts: [plan, { type: "text", text: "Plan it" }] },
   {
     role: "assistant",
@@ -198,11 +199,19 @@ const HELPERS = () => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
-      const heads = [...document.querySelectorAll(".messages .tool-call-head, .messages .tool-group-head")];
+      const heads = [...document.querySelectorAll(".messages :is(.tool-call-head, .tool-group-head, .chat-message-head)")];
       const group = q(".messages .tool-group");
+      const row = q(".messages .chat-message.incoming");
+      const message = q(".chat-message-head", row), link = q(".chat-link", message), caret = q(".caret", message);
+      row.style.width = "180px";
+      const narrow = link.clientWidth > 0 && link.scrollWidth > link.clientWidth && getComputedStyle(link).textOverflow === "ellipsis" && a.box(caret).right <= a.box(row).right;
+      row.style.removeProperty("width");
+      const label = (h) => q(".tool-call-title, .tool-group-title, .chat-message-route", h);
       return {
-        icons: heads.map((h) => a.centered(q(".tool-call-title, .tool-group-title", h), q(":scope > svg", h))),
-        chevrons: heads.filter((h) => q(".tool-call-chevron", h)).map((h) => a.centered(q(".tool-call-title, .tool-group-title", h), q(".tool-call-chevron", h))),
+        icons: heads.map((h) => a.off(q(":scope > svg", h), label(h))),
+        chevrons: heads.flatMap((h) => [...h.querySelectorAll(".tool-call-chevron, .caret")].map((c) => a.off(c, label(h)))),
+        narrow,
+        disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
         // A run's lines' icons under its title's words; its rule under its icon's middle.
         runLines: [...group.querySelectorAll(".tool-group-body .tool-call-head > svg:first-child")].map((svg) => a.round(a.box(svg).left - a.words(q(".tool-group-title", group)).left)),
         rule: a.round(q(".tool-group-body", group).getBoundingClientRect().left + 0.5 - a.box(q(".tool-group-head > svg", group)).center),
@@ -231,7 +240,9 @@ const HELPERS = () => {
       // ↵ on the line's lowercase letters' middle; its circle as far in from the box's right as from its top and bottom.
       return { off: a.round(a.box(document.querySelector(".thread-composer .send svg")).mid - xMid), inset: [send.top - box.top, box.bottom - send.bottom, box.right - send.right] };
     });
-    check(near(got.icons) && near(got.chevrons), `${theme}: tool icons and chevrons centered on the label line`, { icons: got.icons, chevrons: got.chevrons });
+    check(near(got.icons) && near(got.chevrons), `${theme}: tool and message icons and carets centered on lowercase letters`, { icons: got.icons, chevrons: got.chevrons });
+    check(near(got.disclosure), `${theme}: a received message's header stops at the caret and is as tall as a tool group's`, got.disclosure);
+    check(got.narrow, `${theme}: the chat name truncates before the caret in a narrow chat`);
     check(near(got.runLines) && near([got.rule]), `${theme}: a run's lines' icons under its title's words, along a rule under its icon`, { runLines: got.runLines, rule: got.rule });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });

@@ -1482,15 +1482,8 @@ svg.interrupted-icon {
   contain-intrinsic-block-size: auto 60px;
 }
 
-.messages-inner > .reply {
-  contain-intrinsic-block-size: auto 20px;
-}
-
-.messages-inner > .chat-message {
-  contain-intrinsic-block-size: auto var(--control-lg);
-}
-
 .messages-inner > :is(.reply, .chat-message) {
+  contain-intrinsic-block-size: auto var(--leading-md);
   margin: -1px -6px;
   padding: 1px 6px;
 }
@@ -1654,22 +1647,25 @@ svg.interrupted-icon {
   user-select: none;
 }
 
-/* A message between sessions has the same line in both chats, aligned with calls (ToolCall.css) but a full row of its own. */
+/* The row stays full width. Only its disclosure, from the arrow to the caret, takes hover and clicks. */
 .chat-message-head {
-  width: 100%;
-  height: var(--control-lg);
+  width: fit-content;
+}
+
+/* Let hits on either icon reach the toggle's ::after behind it. */
+.chat-message-head > svg {
+  pointer-events: none;
 }
 
 .chat-message-route {
   display: flex;
   align-items: baseline;
-  min-width: 0;
   gap: 4px;
 }
 
+/* Shorten the name first. Reserve room for it in a narrow chat without chopping the prefix for a short name. */
 .chat-message-route > .label:has(+ .chat-link) {
-  flex-shrink: 0;
-  max-width: calc(100% - var(--control-lg));
+  min-width: calc-size(max-content, min(size, 100% - var(--control-lg)));
 }
 
 .chat-message-route > .label:not(.chat-link) bdi {

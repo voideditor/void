@@ -93,6 +93,7 @@ thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
+    { id: randomUUID(), role: "user", text: "Checkout uses the same rounding rule for returns.", viaChat: { id: CHAT, title: "Add the checkout flow" }, createdAt: at + 2 },
     {
       id: randomUUID(), role: "user", text: "Round refunds the same way", createdAt: at + 2,
       edit: { previous: [{ id: randomUUID(), role: "user", text: "Round refunds", createdAt: at + 2 }] },
@@ -839,6 +840,11 @@ async function teamScreens() {
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
   await shot("chat-plan-paused");
+  if (!ONLY.length || ONLY.includes("chat-disclosures")) {
+    await page.locator(".messages:not([hidden]) .incoming .chat-message-toggle").hover();
+    await shot("chat-disclosures");
+    await page.mouse.move(0, 0);
+  }
   if (!ONLY.length || ONLY.includes("chat-undo-edit")) {
     await page.locator(".messages:not([hidden]) .undo-edit").hover();
     await shot("chat-undo-edit");

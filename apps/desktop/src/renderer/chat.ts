@@ -150,6 +150,10 @@ export async function showSaved(threadId: string): Promise<void> {
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   // One not drawn (its Chat kept for its failed reply's error) is made as saved as it's drawn (chatFor).
   const saved = drawn.get(threadId) ? await savedNow(threadId) : null;
+  // Once the page's state has it too, as replyToSaved waits: a Chat ahead of it ends with a message the state hasn't (the one
+  // an interrupted reply stopped for), which the chat reads as taken back, showing the state's older log, without the reply.
+  const last = saved?.messages.at(-1);
+  if (last) await inState(threadId, last.id);
   if (saved) asSaved(saved);
 }
 

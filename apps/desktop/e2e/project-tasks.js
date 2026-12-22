@@ -16,7 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { RETINA } = require("./lib/retina");
-const { flashed } = require("./lib/flashed");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -297,7 +297,7 @@ const launch = async () => {
   await page.keyboard.press("v");
   const revealOf = async (title) => {
     const selector = `.kanban .task-row[data-title="${title}"]`;
-    const lit = await flashed(page, selector, 3000).catch(() => null);
+    const lit = await flashOf(page, selector, 3000).catch(() => null);
     const inView = await page.evaluate((s) => {
       const row = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length > 0);
       const [box, scroller] = [row?.getBoundingClientRect(), row?.closest(".kanban-scroll").getBoundingClientRect()];

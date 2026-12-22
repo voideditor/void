@@ -112,7 +112,8 @@ save("plugin-secrets", {
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), ["STRIPE_TEST_KEY"]);
     await askRemoveKey(page, stripe);
     await dialog.getByRole("button", { name: "Remove key" }).click();
-    await variables.getByText("None", { exact: true }).waitFor();
+    // Removing the last row can move the scroll spy to another section. Check the empty setting itself.
+    await project.locator('[data-setting="Environment variables"][aria-disabled="true"]').getByText("None", { exact: true }).waitFor();
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("site")), []);
     assert.deepEqual(await page.evaluate(() => window.api.envVarNames("shop")), ["DATABASE_URL"]);
     console.log("Passed provider and plugin navigation, project key isolation, removal and empty state.");

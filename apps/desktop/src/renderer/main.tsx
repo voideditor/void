@@ -60,7 +60,6 @@ const welcomeFor = async (setup: SetupState): Promise<Welcome> => ({ screen: (aw
  * window shows with them, nothing popping in after.
  */
 async function readFirst(): Promise<Welcome | null> {
-  const drafts = readDrafts().catch((err: unknown) => console.error("Couldn't read the drafts:", err));
   const setup = await api.setup();
   // Kept for Settings › Account, whose email and Sign out show with it from its first frame.
   queryClient.setQueryData(["setup"], setup);
@@ -70,6 +69,8 @@ async function readFirst(): Promise<Welcome | null> {
   void queryClient.prefetchQuery(linkedQuery);
   // The state asked for first, as before: the settings read after it never hold it up.
   const stateRead = queryClient.fetchQuery({ queryKey: stateKey, queryFn: () => api.getState() }).catch(() => null);
+  // The boards' drafts are the team shown's (composerDrafts.ts draftKey).
+  const drafts = readDrafts(stateRead.then((state) => state?.cloud.currentTeam ?? null)).catch((err: unknown) => console.error("Couldn't read the drafts:", err));
   // Settings' values, read now (not waited for), so its rows are all there as it opens, none coming in after.
   const settings: [string, () => Promise<unknown>][] = [
     ["Theme", api.getTheme],

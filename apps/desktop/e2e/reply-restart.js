@@ -436,6 +436,37 @@ test("a background agent cut off as Void quits goes on by itself, its report rea
   assert.deepEqual([done.messages[2].text, done.messages[2].app], [resumeWords, true]);
 });
 
+test("a chat whose model isn't there as Void starts again waits for Resume: never sent to another model by itself", async (t) => {
+  const first = await folderless(t);
+  await agent(first.app, true);
+  const input = first.page.locator(".new-chat textarea");
+  await input.fill(question);
+  await input.press("Enter");
+  await first.page.getByText(partial, { exact: true }).waitFor();
+  const id = await first.page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await first.app.close();
+  // Its model not there as the app starts again (a local one not up yet, say).
+  const agents = path.join(first.data, "cli-agents.json");
+  const config = JSON.parse(fs.readFileSync(agents, "utf8"));
+  config.codex.models = [{ id: "other", label: "Other" }];
+  fs.writeFileSync(agents, JSON.stringify(config));
+  const { page, app } = await first.relaunch(async (app) => {
+    await agent(app, false);
+    // Told once the chats the quit cut off have been gone on with, or not.
+    await app.evaluate(({ app }) => {
+      const resume = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js")("./resumeAfterQuit");
+      const { resumeCutOff } = resume;
+      globalThis.resumed = Promise.withResolvers();
+      resume.resumeCutOff = (...args) => resumeCutOff(...args).finally(() => globalThis.resumed.resolve());
+    });
+  });
+  await app.evaluate(() => globalThis.resumed.promise);
+  assert.equal((await page.evaluate(() => window.api.getState())).replying.includes(id), false);
+  const chat = await page.evaluate((id) => window.api.readChat(id), id);
+  assert.equal(chat.stopped?.by, "quit");
+  assert.deepEqual(chat.messages.map((m) => m.role), ["user", "assistant"]);
+});
+
 /** A screenshot pasted into a field, as the clipboard has one: a PNG of its own color, so each box's is told apart. */
 const paste = (field, color) => field.evaluate(async (el, color) => {
   const canvas = Object.assign(document.createElement("canvas"), { width: 30, height: 15 });

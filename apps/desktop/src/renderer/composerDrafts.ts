@@ -1,13 +1,17 @@
 import type { FileUIPart } from "ai";
 import { useSyncExternalStore } from "react";
-import { boardWorktree, type ComposerDraft } from "../shared/composerDrafts";
+import { boardKey, type ComposerDraft } from "../shared/composerDrafts";
+import type { AppState } from "../shared/types";
 import { api } from "./api";
-
-export { draftKey } from "../shared/composerDrafts";
+import { queryClient, stateKey } from "./queries";
 
 // What's in each input box and not sent, its words and files (docs/design.md, Drafts), by its box (`key`): a chat's ID, or a
 // board's place (draftKey). All read before the window first draws (main.tsx), so a box has its own from its first frame;
 // changed as it's typed in, and kept by the main process (main/composerDrafts.ts), there after a restart as it was left.
+
+/** A board's box's key: its place in the team shown, so what's attached in one team's board isn't in another's. */
+export const draftKey = (place: { projectId: string | null; worktreePath: string | null }) =>
+  boardKey(place, queryClient.getQueryData<AppState>(stateKey)?.cloud.currentTeam ?? null);
 
 const NONE: ComposerDraft = { text: "", files: [] };
 let drafts = new Map<string, ComposerDraft>();
@@ -53,10 +57,13 @@ const watch = (tell: () => void) => {
 /** A box's draft, drawn again as it changes. */
 export const useDraftOf = (key: string): ComposerDraft => useSyncExternalStore(watch, () => draftOf(key));
 
-/** The boards' words as earlier versions kept them, in the page's own storage: taken in with the rest, once they're kept. */
+/**
+ * The boards' words as earlier versions kept them, in the page's own storage, by project and worktree (`project \0 worktree`):
+ * taken in with the rest as the team shown's, once they're kept.
+ */
 const EARLIER = "new-chat-drafts";
 
-async function takeEarlier(): Promise<void> {
+async function takeEarlier(team: string | null): Promise<void> {
   let earlier: unknown;
   try {
     earlier = JSON.parse(localStorage.getItem(EARLIER) ?? "null");
@@ -65,8 +72,11 @@ async function takeEarlier(): Promise<void> {
   }
   if (typeof earlier !== "object" || earlier === null) return localStorage.removeItem(EARLIER);
   const saving: Promise<void>[] = [];
-  for (const [key, text] of Object.entries(earlier)) {
-    const saved = typeof text === "string" && boardWorktree(key) !== null && !draftOf(key).text && change(key, { text });
+  for (const [place, text] of Object.entries(earlier)) {
+    const [projectId, worktreePath, ...more] = place.split("\0");
+    if (typeof text !== "string" || worktreePath === undefined || more.length > 0) continue;
+    const key = boardKey({ projectId: projectId || null, worktreePath: worktreePath || null }, team);
+    const saved = !draftOf(key).text && change(key, { text });
     if (saved) saving.push(saved);
   }
   try {
@@ -81,9 +91,9 @@ async function takeEarlier(): Promise<void> {
 /** Main's answer, as kept there: a page drawn with no main process (some checks') has none. */
 const isDrafts = (value: unknown): value is Record<string, ComposerDraft> => typeof value === "object" && value !== null;
 
-/** Every box's, read before the window first draws (main.tsx). */
-export async function readDrafts(): Promise<void> {
+/** Every box's, read before the window first draws (main.tsx); an earlier version's boards' words, as `team`'s (the team shown). */
+export async function readDrafts(team: Promise<string | null>): Promise<void> {
   const saved: unknown = await api.composerDrafts();
   drafts = new Map(isDrafts(saved) ? Object.entries(saved) : []);
-  await takeEarlier();
+  await takeEarlier(await team);
 }

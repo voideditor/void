@@ -111,8 +111,10 @@ export class AppUpdates {
   /** True when a new download finished. A revoked update must never be installed from the cache. */
   private async refresh(): Promise<boolean> {
     if (this.quitting) return false;
-    const result = await within(this.updater.checkForUpdates(), LOOK_LIMIT, "Void couldn’t reach GitHub to check for updates.");
-    return this.download(result?.isUpdateAvailable ? result.updateInfo.version : null);
+    const lookup = this.updater.checkForUpdates().then((result) => (result?.isUpdateAvailable ? result.updateInfo.version : null));
+    // Answered past the limit, a withdrawal still counts: what's offered or prepared of it is dropped then (heard).
+    void lookup.then((latest) => this.heard(latest), () => {}).catch(() => {});
+    return this.download(await within(lookup, LOOK_LIMIT, "Void couldn’t reach GitHub to check for updates."));
   }
 
   private async download(version: string | null): Promise<boolean> {
@@ -326,8 +328,9 @@ export class AppUpdates {
   }
 
   /**
-   * GitHub's latest, heard as Update's clicked: what's ready withdrawn since (none's latest now, or an earlier one is), it's
-   * offered no more and taken back at once, before a quit could put it in; one it fell back to is fetched behind (stillReady).
+   * GitHub's latest, heard however late (as Update's clicked, or past a look's limit): what's offered or prepared withdrawn
+   * since (none's latest now, or an earlier one is), it's offered no more and taken back at once, before a quit could put it
+   * in; one it fell back to is fetched behind.
    */
   private async heard(latest: string | null): Promise<void> {
     // Heard once it's restarting: the decision's made (taken back now, the installer gone, Void wouldn't open again).

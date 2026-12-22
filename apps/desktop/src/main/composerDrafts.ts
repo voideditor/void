@@ -10,8 +10,8 @@ import type { Handlers } from "./ipc";
 import { oneAtATime } from "./layout";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
-// What's in each input box and not sent (docs/design.md, Drafts), by its box: a chat's ID, or a board's place (its project
-// and worktree: shared/composerDrafts.ts draftKey). The page has them all before it draws (renderer/composerDrafts.ts); here
+// What's in each input box and not sent (docs/design.md, Drafts), by its box: a chat's ID, or a board's place (its team, project
+// and worktree: shared/composerDrafts.ts boardKey). The page has them all before it draws (renderer/composerDrafts.ts); here
 // they're kept as it changes them, a file each in composer-drafts/, written as typing pauses (every few seconds while it
 // doesn't), and what's left as the app quits. A crash loses what changed since the last write.
 
@@ -30,7 +30,7 @@ const keepable = (files: unknown[]) => files.flatMap((file) => {
   return read.success ? [attachment(read.data)] : [];
 });
 
-/** A chat's ID, or a board's place (shared/composerDrafts.ts draftKey). */
+/** A chat's ID, or a board's place, in its team (shared/composerDrafts.ts boardKey). */
 const isKey = (key: string) => isThreadId(key) || (key.length < 8192 && boardWorktree(key) !== null);
 /** Its file's name: a chat's ID, or a board's place's hash (a path isn't a name). */
 const nameOf = (key: string) => (isThreadId(key) ? key : `board-${createHash("sha256").update(key).digest("hex").slice(0, 32)}`);

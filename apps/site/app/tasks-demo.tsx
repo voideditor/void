@@ -114,6 +114,7 @@ export default function TasksDemo() {
     end: END,
     steps: script,
     copy,
+    firstPlayFrom: (frame) => frame.tasks.length > 0,
     before: (next, shown) => {
       const win = windowRef.current;
       if (!win || next.tasks.length === shown.tasks.length) return;

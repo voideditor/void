@@ -281,9 +281,17 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   const cubes = await page.locator(".messages:not([hidden]) .reply-pending").count();
   check(!!awaited && cubes === 0, "no extra cube while waiting for compaction to finish", { titles: await titles(), cubes });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
-  const doneTitles = await titles();
+  const group = page.locator(".messages:not([hidden]) .reply .tool-group");
+  const head = group.locator(".tool-group-head", { hasText: "Ran tools" });
+  await head.waitFor();
+  await marker.waitFor({ state: "detached" });
+  check((await head.getAttribute("aria-expanded")) === "false", "the four reads and Compacted fold together by default");
+  await head.click();
+  const doneTitles = await group.locator(".tool-call-title").allInnerTexts();
   const slowSteps = saved(AHEAD_SLOW).messages.at(-1).parts.map((p) => p.type).filter((t) => t !== "text");
-  check(doneTitles.includes("Compacted") && !doneTitles.includes("Compacting") && compactions(AHEAD_SLOW).length === 1 && slowSteps.indexOf("data-compaction") === 2, "then Compacted, where its summary ends (after the first step), Compacting gone", { doneTitles, slowSteps });
+  check(doneTitles.length === 5 && doneTitles[1] === "Compacted" && !doneTitles.includes("Compacting") && compactions(AHEAD_SLOW).length === 1 && slowSteps.indexOf("data-compaction") === 2, "Compacted stays in order between the first and second reads, Compacting gone", { doneTitles, slowSteps });
+  await group.locator(".compacted .tool-call-head").click();
+  check((await group.locator(".compacted-summary").innerText()).includes("Objective"), "Compacted opens to its summary inside the group");
 
   // ---- stopped while it's awaited: nothing's compacted, nothing fails
   await open("Ahead stopped (slow compaction)");

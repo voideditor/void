@@ -686,8 +686,8 @@ current activity label.
 
 ### Tool activity
 
-Fold adjacent tool calls together, including replaced and completed plans, background command results and review
-bot verdicts. Messages to and from a background agent, its stop notices and final reports stay in the same group,
+Fold adjacent tool calls together, including completed compactions, replaced and completed plans, background
+command results and review bot verdicts. Messages to and from a background agent, its stop notices and final reports stay in the same group,
 each marked with `Sparkles`. Open a plan for its steps or a report for its full text. A background agent's launch
 call opens its chat in the Background tab. User messages, prose, answers and messages between regular agents or
 sessions break the group.
@@ -781,10 +781,10 @@ line, to what it printed, its exit code after it where that isn't 0; check_backg
 chevron after its words, turning down as it opens (a background agent's or background command's line has an arrow there
 instead, `ArrowUpRight`, and opens its page in the side column's Background tab: A run). Use the program name for
 command previews throughout (`programOf`, usually the first word: `npm` for `cd app && FOO=1 npm test`), in `--font-mono`.
-On the board the caret comes before the heading and the heading keeps its `--hover` fill. A compaction
-whose summary is still being written has none: Compacting, a line as a running tool's is (`LoaderCircle` spinning in its
-icon's place). It becomes Compacted in its place, opening to the summary (an agent's
-that gives none, Codex's, the line alone). Claude Code's and Codex's own compactions show the same, as they say them. A reply
+On the board the caret comes before the heading and the heading keeps its `--hover` fill. While the reply waits for a
+summary, Compacting stands alone with a spinning `LoaderCircle` and no caret. Once ready, Compacted joins adjacent tools
+in the reply, in order, or stays on its own if there are none. It opens to the summary when the agent provides one.
+Claude Code's and Codex's own compactions show the same, as they say them. A reply
 at work near its window writes its summary ahead, as it goes on, so it shows nothing until it goes on from it: Compacted, then,
 where that summary ends (what's after it was sent as it was), and Compacting only while one not yet done is awaited. One that
 ends near it (answered without its tools, say) leaves its summary being written for the next reply, whose Compacted, the same

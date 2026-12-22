@@ -1197,7 +1197,7 @@ const savedThreads = () => savedChats(DATA);
   await shopRow.locator(".row-main").click();
   await page.waitForSelector(".kanban .new-chat");
   check((await placeholders()) === 0, "a project, clicked, opens its Kanban, with no placeholder row");
-  check((await page.textContent('.new-chat button[aria-label="Worktree"]')) === "main", "set to a new worktree, off main", await page.textContent('.new-chat button[aria-label="Worktree"]'));
+  check((await page.textContent('.new-chat button[aria-label="Worktree"]')) === "storefront", "still on the worktree picked before reloading", await page.textContent('.new-chat button[aria-label="Worktree"]'));
   // The project it will be in is what's selected.
   check(
     (await shopRow.evaluate((el) => el.classList.contains("selected"))) && (await page.locator(".sidebar-top .row-main[aria-current]").count()) === 0,

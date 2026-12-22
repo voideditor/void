@@ -474,7 +474,8 @@ priority (a pill, its icon and name; with none, "No priority" and its icon, as e
 only to read: their Avatar and name), each pointed at as any pill is. Status is available on the board.
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
 A stopped reply can take a while to end (a coding agent ends its own turn): from the click till it has, Stop's place in
-the empty input box shows a spinning `LoaderCircle` (16), disabled as Send is while it sends, named “Stopping” (the user's
+the empty input box shows a spinning `LoaderCircle` (16) (not for a reply stopping for the user's message, Interrupting a
+reply: its Stop stays till it's pressed), disabled as Send is while it sends, named “Stopping” (the user's
 call, Dec 22: "pressing stop doesnt always immediately sotp the chat ... show something indicating that the chat is
 stopping, like a spinner where the stop button is").
 When you stop a chat, a reply runs out of steps, or Void quits during a reply,
@@ -997,13 +998,13 @@ worktree ... is working off of"): under a chat's input box, at its left, where t
 pill (`GitBranch`) names the branch its worktree's on (Detached HEAD on none); a chat with no folder, or in a plain one, has
 none. Its tooltip says what picking does: "Asks your agent to switch". Its menu is the Worktree picker's search (Search
 branches focused), listing the branch it's on first, picked, then its repository's others, local then origin's, each read
-out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (a
-steer while a reply goes), alone, what's typed in the box and its files left there; once its agent has switched, the pill
+out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (an
+interrupt while a reply goes), alone, what's typed in the box and its files left there; once its agent has switched, the pill
 names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply, Steer while a reply goes) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (Reply, Interrupt while a reply goes) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -1317,7 +1318,7 @@ questions. Each submitted answer stays in a user bubble with the question above 
 line's place from the frame its step goes (as its call will return it, before that's back).
 The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
 version's, above the user's next message; never above a steer, sent before its reply ended asking). A text or choice
-question asked while the user's steers wait isn't asked at all (no card, no notification, no line left in the chat): its
+question asked while the user's messages wait isn't asked at all (no card, no notification, no line left in the chat): its
 agent's told they wrote without seeing it and that their words come next, to answer, then ask again if it still needs to.
 Sending a regular message skips the choice and text questions, message drafts and plugin proposals waiting in that
 chat once the message is saved or queued. It never approves a tool or installs a plugin.
@@ -2382,7 +2383,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **Interrupting a reply** (`Steers`, `main/threads.ts` `interruptFor`, `main/steering.ts`). What the user sends while a
   reply goes interrupts it, for every agent alike (the user's call, Dec 22: "lets just do interrupt mode only for now"):
   the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
-  agent takes to stop), and the message goes as the next turn.
+  agent takes to stop), and the message goes as the next turn. Stop stays Stop while it stops: pressed, the message stays,
+  unanswered (Resume answers it), and Stop's place shows Stopping till the reply's ended.
   While a reply goes, the input box's placeholder is Interrupt, not Reply. Pressing Enter immediately clears the input and
   shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
   Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line

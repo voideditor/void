@@ -27,7 +27,7 @@ import { going, stopGoing } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
-import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
+import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
@@ -340,8 +340,6 @@ export const threadHandlers = {
   // Sending another message preserves the saved task status.
   sendMessage: (...args) => send(args, false),
   sendSteer: (...args) => send(args, true),
-  unsteer: async (threadId, id) => ({ steer: await takeBack(threadId, id), state: await loadState() }),
-  moveSteers: (threadId, ids) => stated(reorder(threadId, ids)),
   // This computer's chats keep theirs; the shared ones' (and the team's others') go to the cloud too.
   setTaskRanks: async (ranks) => {
     const here = new Set((await store.threads()).map((t) => t.id));

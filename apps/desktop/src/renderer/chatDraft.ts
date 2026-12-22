@@ -150,7 +150,6 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
   const composer = { text, onTextChange: setText, focusEnd, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
-  const savingSteer: ReadonlySet<string> = useMemo(() => new Set(pending.filter((o) => o.kind === "steer").map((o) => o.message.id)), [pending]);
   const sendingMessage = pending.some((o) => o.kind === "chat" || o.appendTo);
-  return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, say, shown, savingSteer, sendingMessage };
+  return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, say, shown, sendingMessage };
 }

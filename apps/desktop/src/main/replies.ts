@@ -222,8 +222,12 @@ export const liveReply = (threadId: string): UIMessage | null => going(threadId)
 const streaming = () => [...replies].flatMap(([id, reply]): [string, number][] => (reply.state === "going" && reply.since !== null ? [[id, reply.since]] : []));
 /** Chats replying: one asked of its page, being set up, or streaming (a reply that ended stays till its next is asked for). */
 export const replyingThreads = (): string[] => [...replies.keys()];
-/** Those of them stopped (stopGoing) and not ended yet: an agent can take a while to end its turn. */
-export const stoppingThreads = (): string[] => [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped ? [id] : []));
+/**
+ * Those of them stopped (stopGoing) and not ended yet: an agent can take a while to end its turn. Not one stopping for the
+ * user's message (interrupted), whose Stop is still there to keep that message unanswered, till it's pressed (halted).
+ */
+export const stoppingThreads = (): string[] =>
+  [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : []));
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
 export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 

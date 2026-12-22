@@ -769,9 +769,10 @@ reply. A run still going in a reply (two in parallel, a stopped reply's) says �
 cube.
 
 Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
-line up with both, open or closed. The disclosure ends at the caret. Hover adds a `--hover` background extending
-6px on each side and 1px above and below the disclosure, not the row. The text and icons keep their color
-and position. The same rule applies to `+N`. Tool labels, results, errors, counts, plan steps and request text can
+line up with both, open or closed. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+at, it keeps its look, with no background and no color change. Only the pointer shows it opens (the user's call, Dec 22:
+"dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the thumbnails, gets
+`--hover` behind it. Tool labels, results, errors, counts, plan steps and request text can
 be selected and copied. A drag to select text never opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.
@@ -795,8 +796,8 @@ there's no plan at the bottom until the agent writes a new one.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
 “Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
 
-Keep the label and caret together on the left. Right-align line counts and thumbnails together at the row's end,
-wrapping them below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
+Keep the label, its line counts and its caret together on the left. Put the thumbnails at the row's end, and wrap them
+below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
 A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
 `--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
 Opening the run shows each call's own thumbnails on the right. A call that returns an image has no extra
@@ -804,10 +805,10 @@ fold for the image. Click its thumbnail to see it at full size. Right-click the 
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
-agent's) shows the lines it changed right after its line, 8 after its chevron (or its words, with none), never at the
-right (the user's call, Dec 22: "put after the ran tools thing instead of right aligning it"): `LineCounts` (+N −M,
-`--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row has them, a pixel up onto its words'
-baseline), outside its fold button; its thumbnails stay at the right. A write counts all its
+agent's) shows the lines it changed in its line, 8 after its words and 7 before its caret, inside its fold button, never
+at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
+before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
+has them, a pixel up onto its words' baseline). Its thumbnails stay at the right. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -826,7 +827,8 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height, alignment and hover. Use `ArrowUpRight` for
+- The header fits its contents like a tool group, with the same height and alignment, and nothing on hover but the
+  pointer. Use `ArrowUpRight` for
   “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
@@ -2310,8 +2312,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
   part; Undo puts all of it back. Not where files changed between them (no turn's), or that card was undone: a card each.
   The card (`--border`, `--radius-md`) starts open. Its header is 36 tall, its words 12 in. “3 files changed”
-  (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle with the same `--hover`
-  as a tool line. Collapsing hides everything below the header, including the divider and the button for more files.
+  (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle. When pointed at, it gets
+  `--hover` behind it, 6 past its sides and 2 above and below. Collapsing hides everything below the header, including the divider and the button for more files.
   **View changes** sits immediately after the chevron. It opens the Changes tab beside the chat on the whole turn's
   diff (scope “This turn”, the end checkpoint with the start as its parent), without toggling the card. Undo (`Undo2`
   14) stays at the header's right, 6 from the edge. Both are small ghost buttons and stay in place when folded.

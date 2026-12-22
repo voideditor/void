@@ -7,7 +7,7 @@ import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
 import { chevron } from "./AppLines";
 import { useShown } from "./kept";
 import { groupLine, useRows, type GroupItem } from "./ToolCall";
-import { ToolImages } from "./ToolImages";
+import { ToolImages, ToolLines } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
 import { useHeld, WordsIn } from "./ui/WordsIn";
 
@@ -79,7 +79,7 @@ export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Acti
   // One head throughout, its fold off while there's nothing to open: the cube on it never starts over, nor do its words.
   return (
     <Collapsible.Root
-      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", (gallery.length > 0 || lines) && "with-aside")}
+      className={clsx(leaving ? "reply-left" : "reply-pending tool-group", gallery.length > 0 && "with-aside")}
       open={open && opens}
       onOpenChange={setOpen}
       disabled={!opens}
@@ -89,9 +89,10 @@ export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Acti
       <Collapsible.Trigger className="tool-group-head">
         <VoidBraille small />
         <WordsIn key={held.at} words={held.now.words} before={was} at={held.at} fade={LINE_FADE} className="tool-group-title" onFaded={held.faded} />
+        <ToolLines lines={lines} />
         {opens && chevron}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
+      <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {open && opens && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
     </Collapsible.Root>
   );

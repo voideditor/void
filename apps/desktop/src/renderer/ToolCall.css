@@ -27,19 +27,10 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /*
- * Pointed at, --hover behind it, out past its words and icon so they stay where they are, in their own color (the user's
- * rule: hover adds a background, never recolors). A +N the same.
+ * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
+ * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). The pointer says it opens. A
+ * picture's +N, a button among the thumbnails, has --hover behind it.
  */
-button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
-.chat-message-head:has(.chat-message-toggle:hover)::before {
-  position: absolute;
-  z-index: -1;
-  inset: -1px -6px;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  content: "";
-}
-
 .tool-images-more:hover {
   background: var(--hover);
 }
@@ -59,16 +50,16 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   margin-block: -1.5px 1.5px;
 }
 
-/* Keep the pointer on a disclosure, but let its words be dragged to copy just part of a line. */
+/* Keep the pointer on a disclosure, but let its words and counts be dragged to copy just part of a line. */
 .tool-call-title,
 .tool-group-title,
+.tool-lines,
 .chat-message-route,
 .chat-message-route button {
   user-select: text;
 }
 
 .tool-call-head:not(button, .chat-message-head),
-.tool-lines,
 .tool-call-body,
 .tool-call-error,
 .todo-list {
@@ -80,10 +71,7 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   color: var(--warning);
 }
 
-/*
- * Its counts right after its line (8 on), its pictures at the right, each below the label if need be, outside the fold
- * button.
- */
+/* Its pictures at the right, outside the fold button, below the line if need be. */
 .with-aside,
 .tool-aside {
   display: flex;
@@ -97,10 +85,14 @@ button:is(.tool-call-head, .tool-group-head):not(:disabled):hover::before,
   justify-content: flex-end;
 }
 
-/* Its counts on its words' baseline, a pixel up, as a task row's are on its title's (styles.css). */
+/*
+ * Its counts in its line, 8 after its words, before its caret; on its words' baseline, a pixel up, as a task row's are on
+ * its title's (styles.css).
+ */
 .tool-lines {
   position: relative;
   top: -1px;
+  margin-left: 1px;
 }
 
 .with-aside > :is(.tool-group-body, .tool-call-body) {

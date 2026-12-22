@@ -4,17 +4,17 @@ import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FileP
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, type ReactElement } from "react";
-import { reportBody, reportedAs } from "../shared/reports";
+import { createContext, use, useContext } from "react";
+import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
-import { Markdown } from "./Markdown";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { BotIcon, StepDotIcon } from "./stateIcons";
-import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
+import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
+import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
 import { VoidBraille } from "./ui/VoidBraille";
 import { ActivityAtEnd, useRunOpen } from "./activity";
 import "./ToolCall.css";
@@ -25,9 +25,7 @@ export type GroupItem = Part | CompactionRow;
 type Input = Record<string, unknown>;
 export type OnAnswer = (id: string, answer: RequestAnswer) => void;
 
-export const isRecord = (value: unknown): value is Input => typeof value === "object" && value !== null;
-const isString = (value: unknown): value is string => typeof value === "string";
-const str = (value: unknown) => (isString(value) ? value : "");
+export { isRecord, outputText };
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: GroupItem) => part.type !== "compacted" && (part.state === "input-streaming" || part.state === "input-available");
 
@@ -299,13 +297,14 @@ export function ToolGroup({ id, calls, opened = false }: { id: string; calls: Gr
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const words = busy ? "Running tools" : "Ran tools";
   return (
-    <Collapsible.Root className={clsx("tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
         <CallIcon icon={waiting ? MessageCircleQuestion : Wrench} failed={false} busy={busy} waiting={waiting} />
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
+        <ToolLines lines={lines} />
         {chevron}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
+      <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
       {open && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
     </Collapsible.Root>
@@ -377,14 +376,15 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
     <>
       <CallIcon icon={icon} failed={failed} busy={false} waiting={waiting} />
       <span className="tool-call-title">{words}</span>
+      <ToolLines lines={lines} />
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failed && "failed", (pictures.count > 0 || lines) && "with-aside")}>
+      <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
-        <ToolImages {...pictures} lines={lines} />
+        <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
@@ -446,57 +446,3 @@ function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   );
 }
 
-/** Its text where it has one, else all of it. */
-export function outputText(output: unknown): string {
-  const o = isRecord(output) ? output : {};
-  return [output, o.output, o.content, o.screen, o.report, o.matches, o.transcript].find(isString) ?? JSON.stringify(output, null, 2);
-}
-
-const isLink = (value: unknown): value is { url: string; title?: unknown } => isRecord(value) && isString(value.url);
-
-/** What's said after a command's output: it timed out, or the code it exited with, where that isn't 0. */
-function exitNote(exitCode: unknown, timedOut: unknown): string | null {
-  if (timedOut === true) return "Timed out";
-  return typeof exitCode === "number" && exitCode !== 0 ? `Exit code ${exitCode}` : null;
-}
-
-/** A command's output as it printed it, its exit code after it where that isn't 0 (timed out, said so); nothing to show, null. */
-function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): ReactElement | null {
-  const note = exitNote(exitCode, timedOut);
-  if (!printed.trim() && !note) return null;
-  return (
-    <>
-      {printed.trim() && <pre className="tool-call-output">{printed.trimEnd()}</pre>}
-      {note && <p className="tool-call-note">{note}</p>}
-    </>
-  );
-}
-
-/** What opens under the line. Images and screenshots open from their thumbnails alone. */
-function shownOutput(output: unknown): ReactElement | null {
-  if (!isRecord(output)) return null;
-  return wordsOutput(output) ?? mediaOutput(output);
-}
-
-/** A command's output, or a background agent's report: words, as it gave them. */
-function wordsOutput(output: Input): ReactElement | null {
-  if (isString(output.output) && "exitCode" in output) return commandOutput(output.output, output.exitCode, output.timedOut);
-  const body = isString(output.report) ? reportBody(output.report) : "";
-  return body.trim() ? <div className="tool-call-report"><Markdown text={body} /></div> : null;
-}
-
-/** A file other than an image, a search's links, answers. */
-function mediaOutput(output: Input): ReactElement | null {
-  const { data, mediaType, sources, answers } = output;
-  if (isString(data) && isString(mediaType) && !mediaType.startsWith("image/")) {
-    return <p className="tool-call-note">{`${str(output.path ?? output.url)} (${mediaType})`}</p>;
-  }
-  const links = [output, sources].find((value): value is unknown[] => Array.isArray(value)) ?? [];
-  if (links.length > 0 && links.every(isLink)) {
-    return <ul className="tool-call-links">{links.map((r, i) => <li key={i}><a className="link" href={r.url} target="_blank" rel="noreferrer">{str(r.title) || r.url}</a></li>)}</ul>;
-  }
-  if (isRecord(answers)) {
-    return <dl className="tool-call-answers">{Object.entries(answers).map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{str(answer)}</dd></div>)}</dl>;
-  }
-  return null;
-}

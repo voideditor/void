@@ -88,6 +88,10 @@ async function picked(projectId: string, names: string[] | undefined) {
   const selected = bots.filter((b) => wanted.has(b.name.toLowerCase()));
   for (const bot of selected) wanted.delete(bot.name.toLowerCase());
   if (wanted.size) throw new Error(`Unknown review bot ${[...wanted].join(", ")}. Use list_reviewers for their names.`);
+  // Named or not, one with nothing written yet isn't run: its verdict, a check of nothing, would stand for the commit once
+  // it has instructions (verdicts are kept by bot and commit).
+  const blank = selected.filter((b) => !isWritten(b));
+  if (blank.length) throw new Error(`${blank.map((b) => b.name).join(", ")}: no instructions yet. Write them on its page first, or leave it out.`);
   return selected;
 }
 

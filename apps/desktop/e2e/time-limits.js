@@ -55,7 +55,8 @@ const { browserTools } = require("../dist/main/agent/browser");
 const { messageChatTool } = require("../dist/main/agent/messageChat");
 const { webTools } = require("../dist/main/agent/web");
 const { checkpoint } = require("../dist/main/checkpoints");
-const { git, hasCommit } = require("../dist/main/git");
+const { Cdp } = require("../dist/main/browserCdp");
+const { git, hasCommit, isRepository, worktreesOf } = require("../dist/main/git");
 const { repoOf } = require("../dist/main/gitHubRepos");
 const { serialized } = require("../dist/main/layout");
 const { PluginHub } = require("../dist/main/plugins/hub");
@@ -118,6 +119,25 @@ test("a browser page held up", QUICK, async () => {
   await Promise.all([browser_snapshot, browser_screenshot, browser_click].map(({ execute }) => assert.rejects(execute({ ref: "e1" }, call), /timed out after 15 s/)));
 });
 
+test("a browser page that takes past its limit to attach", QUICK, async () => {
+  // The command never goes out once its call has failed: its page may be another by then.
+  const attaching = Promise.withResolvers();
+  const sent = [];
+  const debug = Object.assign(new EventEmitter(), {
+    isAttached: () => false,
+    attach: () => {},
+    sendCommand: async (method) => {
+      sent.push(method);
+      if (method === "Network.enable") await attaching.promise;
+    },
+  });
+  const cdp = new Cdp(Object.assign(new EventEmitter(), { debugger: debug }));
+  await assert.rejects(cdp.send("Input.insertText", { text: "secret" }, { parse: (answer) => answer }), /The page timed out after 15 s/);
+  attaching.resolve();
+  await promises.setImmediate();
+  assert.deepEqual(sent.filter((method) => method !== "Network.enable"), []);
+});
+
 test("a browser page that never loads", QUICK, async () => {
   const { browser_open, browser_navigate } = browserTools({ threadId: "chat" });
   const url = "http://localhost:3000/";
@@ -146,8 +166,9 @@ test("git that's stuck", QUICK, async (t) => {
   const worktree = path.join(dir, "worktree");
   fs.mkdirSync(worktree);
   // An error, not "no": a project taken for one with no repository would have its shared tasks taken off its team, or a message
-  // sent to a chat of one the team removed.
-  const asked = [git(dir, "status"), hasCommit(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), defaultBranchOf(worktree), diffSince(dir, "HEAD")];
+  // sent to a chat of one the team removed; a folder taken for a plain one, the agent's grep would search its ignored files; and
+  // its worktrees as git last listed them, one deleted, moved or chatted in may be another's now.
+  const asked = [git(dir, "status"), hasCommit(dir), isRepository(dir), worktreesOf(dir), repoOf(dir), listedIn("team", [{ id: "stuck", path: dir }]), defaultBranchOf(worktree), diffSince(dir, "HEAD")];
   await Promise.all(asked.map((answer) => assert.rejects(answer, /git .* timed out after 120 s/)));
   assert.equal(await branchFor(dir, "next"), "next");
   assert.equal(await checkpoint(dir, "chat"), null);

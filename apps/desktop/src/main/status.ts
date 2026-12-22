@@ -248,11 +248,11 @@ export async function originBranches(repo: string): Promise<string[]> {
   return out.split("\n").map((line) => line.split("\trefs/heads/")[1]).filter((name): name is string => !!name && name !== "HEAD");
 }
 
-/** Only a newly picked, unfetched branch needs a fetch. Give it a tracking ref even in a single-branch clone. */
-export async function ensureMergeBranch(repo: string, branch: string): Promise<void> {
+/** The picker needs a ref; continuing a merged task needs its newest commit. Update the tracking ref even in a single-branch clone. */
+export async function fetchMergeBranch(repo: string, branch: string, when: "if-missing" | "refresh"): Promise<void> {
   const ref = `refs/heads/${branch}`;
   await git(repo, "check-ref-format", ref);
-  if (await hasBranch(repo, branch)) return;
+  if (when === "if-missing" && await hasBranch(repo, branch)) return;
   await gitOrigin(repo, "fetch", "--no-tags", "--no-prune", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", `${ref}:refs/remotes/origin/${branch}`).catch(() => {
     throw new Error(`Couldn’t fetch ${branch} from origin. Check your connection and that the branch still exists.`);
   });

@@ -166,6 +166,18 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   await done.click();
   await turn("One more thing");
   assert.equal(chat().doneAt, doneAt);
+
+  // The PR merges on origin after we picked its base. Continuing must refresh that ref even though this clone fetches only main.
+  git(REPO, "remote", "set-url", "origin", origin);
+  await page.evaluate(() => window.api.setMergeInto("p-demo", "team/preview"));
+  const merged = git(origin, "commit-tree", "notes^{tree}", "-p", "team/preview", "-m", "Merge notes").toString().trim();
+  git(origin, "update-ref", "refs/heads/team/preview", merged);
+  const now = new Date().toISOString();
+  const pr = { number: 1, title: "Notes", url: "https://github.com/acme/demo/pull/1", state: "MERGED", isDraft: false, author: null, headRefName: "notes", createdAt: now, mergedAt: now, isCrossRepository: false };
+  fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\necho '${JSON.stringify([pr])}'\n`);
+  await turn("Continue after merge");
+  await page.waitForFunction(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === "notes-2"));
+  assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), merged);
   assert.deepEqual(logs, []);
   await app.close();
   console.log("all ok");

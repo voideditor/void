@@ -87,6 +87,20 @@ export function onPrivacyChange(listener: (on: boolean) => void): void {
   privacyListeners.push(listener);
 }
 
+/** Its privacy mode on (Analytics off) or off: what was captured goes first, and nothing after. */
+async function setPrivacy(on: boolean): Promise<boolean> {
+  saved.privacy = on;
+  await writeJson(file, saved);
+  if (on) await flushAnalytics();
+  for (const listener of privacyListeners) listener(on);
+  return saved.privacy;
+}
+
+/** Off, as a team it's in stops sharing (teamSharing.ts): its switch in Settings stays its own to turn on again. */
+export async function stopAnalytics(): Promise<void> {
+  if (!saved.privacy && file) await setPrivacy(true);
+}
+
 /** Who's signed in (account.ts), or no one: their events are theirs from then on. */
 export function identify(account: Person | null): void {
   person = account;
@@ -146,13 +160,7 @@ export async function registerAnalytics(dir: string) {
   return {
     getPrivacyMode: () => saved.privacy,
     // Off, what was captured before it goes, and nothing after.
-    setPrivacyMode: async (on) => {
-      saved.privacy = on;
-      await writeJson(file, saved);
-      if (on) await flushAnalytics();
-      for (const listener of privacyListeners) listener(on);
-      return saved.privacy;
-    },
+    setPrivacyMode: (on) => setPrivacy(on),
     // Only a pane's name: never anything else the page sends (a path, say).
     trackPane: (pane) => {
       if (isPane(pane)) track("pane_opened", { pane });

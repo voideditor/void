@@ -26,15 +26,37 @@ function SharingTerms({ team }: { team: Team }) {
 
 /**
  * Share with a team, asked first: as someone's invited to it (Cancel leaves it as it is), or about one they've joined
- * (`joined`: Not now, not asked again; Share shows it). Whether it's shared with now.
+ * (`joined`: Not now, not asked again; Share shows it). Whether it's shared with now. `owners`: its owners decide, for
+ * everyone in it (CloudState's unshared, main/sharing.ts), so anyone else is told so, and nothing's asked.
  */
-export async function askToShare(confirm: Confirm, team: Team, joined: boolean): Promise<boolean> {
+export async function askToShare(confirm: Confirm, team: Team, joined: boolean, owners = false): Promise<boolean> {
+  if (owners && team.role !== "owner") {
+    await confirm({ title: `Team sharing is off in ${team.name}`, description: "Only its owners can turn it on, for everyone in the team.", action: "OK", cancelOnBackdrop: true });
+    return false;
+  }
   const yes = await confirm({ title: `Share your work with ${team.name}?`, description: <SharingTerms team={team} />, action: "Share", ...(joined && { cancel: "Not now" }) });
   if (yes) {
     await api.shareTeam(team.id);
     if (joined) await api.switchTeam(team.id);
   } else if (joined) await api.laterTeam(team.id);
   await queryClient.invalidateQueries({ queryKey: stateKey });
+  return yes;
+}
+
+/**
+ * Team sharing turned off by one of its owners, asked first (main/teamSharing.ts): everyone's sessions come off the team,
+ * and Analytics goes off (Settings' switch shows it at once). Whether it's off now.
+ */
+export async function askToStopSharing(confirm: Confirm, team: Team): Promise<boolean> {
+  const yes = await confirm({
+    title: `Turn off sharing for ${team.name}?`,
+    description: "Everyone’s sessions come off the team and stay on their own computers. Memories and skills stay as they are, and analytics turns off for everyone.",
+    action: "Turn off",
+  });
+  if (yes) {
+    await api.stopSharingTeam(team.id);
+    await Promise.all([queryClient.invalidateQueries({ queryKey: stateKey }), queryClient.invalidateQueries({ queryKey: ["privacy-mode"] })]);
+  }
   return yes;
 }
 

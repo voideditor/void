@@ -280,7 +280,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "While agents are running", "Theme", "Search engine"]) &&
+      // Theme first, at the top of the block (the user's call, Dec 21: "toggle for light mode should go at top of that block").
+      same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "While agents are running", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
     "Review interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },

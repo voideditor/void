@@ -96,8 +96,9 @@ export type Database = {
     Tables: {
       profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean; teammate_messages: TeammateMessages; outgoing_agent_messages: TeammateMessages; created_at: string }>;
       // Each team (orgs, to the database): who made it and when, which tells the one made with an account at sign-up (sharing.ts);
-      // whether its invite link is locked (none before supabase/migrations' lock_invite_links).
-      orgs: Columns<{ id: string; name: string; created_by: string | null; created_at: string; invite_locked?: boolean }>;
+      // whether its invite link is locked (none before supabase/migrations' lock_invite_links); whether it shares, its owners'
+      // call (none before supabase/migrations' team_sharing, when each computer's own yes says: sharing.ts).
+      orgs: Columns<{ id: string; name: string; created_by: string | null; created_at: string; invite_locked?: boolean; sharing?: boolean }>;
       chat_inbox: Columns<InboxRow>;
       memories: Columns<MemoryRow>;
       memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
@@ -122,6 +123,7 @@ export type Database = {
       my_orgs: Rpc<Nothing, Team[]>;
       org_members_of: Rpc<{ org: string }, Member[]>;
       create_team: Rpc<{ name: string }, string>;
+      set_team_sharing: Rpc<{ org: string; sharing: boolean }, boolean>;
       team_sync_limit: Rpc<{ org: string }, number>;
       replace_shared_turn: Rpc<{ target_chat: string; replacement: object; displaced: string[] }, undefined>;
       reserve_team_messages: Rpc<{ org: string; message_ids: string[] }, { accepted: number; seats: number }[]>;

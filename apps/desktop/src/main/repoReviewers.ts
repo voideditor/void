@@ -85,7 +85,7 @@ export async function setSettings(id: string, { model, effort, fast }: { model: 
 /** What the window may say of when a bot's to run (it's checked: the window's word isn't trusted). */
 const TIMINGS: readonly string[] = ["pr", "finish"] satisfies ReviewerTiming[];
 
-/** When it's to run, picked on its page: before each pull request (the default, none kept) or when sessions finish. */
+/** When it's to run, picked on its page: on each pull request or major change (the default, none kept) or when sessions finish. */
 export async function setTiming(id: string, timing: ReviewerTiming): Promise<void> {
   if (!TIMINGS.includes(timing)) throw new Error("That's no time to run.");
   await file.change((all) =>

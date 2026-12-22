@@ -45,6 +45,11 @@ export interface CloudState {
   shared?: string[];
   /** A team joined elsewhere (someone else in it) not shared with yet, to ask about now (not put off with Not now). */
   ask?: Team | null;
+  /**
+   * The teams whose owners keep them local (their switch in Settings › Team off: main/sharing.ts), from a server with that
+   * switch; without it (none known), each computer says yes for itself, and there's no switch to show.
+   */
+  unshared?: string[];
 }
 
 /**

@@ -170,6 +170,9 @@ async function fakeCloud(seed, options = {}) {
   db.team_sends = [...(seed.team_sends ?? [])];
   db.team_trials = (seed.team_trials ?? []).map((row) => ({ ...row }));
   db.projectKeys = (seed.projectKeys ?? []).map(({ owner_id, ...key }) => key);
+  // A seeded team shares unless it says it doesn't, as teams already sharing stayed on (supabase/migrations' team_sharing);
+  // one made here (create_team) starts off.
+  for (const org of db.orgs) org.sharing ??= true;
   for (const row of db.profiles) {
     row.teammate_messages ??= "ask";
     row.outgoing_agent_messages ??= "ask";
@@ -261,6 +264,23 @@ async function fakeCloud(seed, options = {}) {
   };
 
   const denied = (message) => Object.assign(new Error(message), { code: "42501", status: 403 });
+  // As supabase/migrations' team_sharing: a team shares only while its owners' switch is on (`teamSharing: false`, a server
+  // from before it: no column, and each computer says yes for itself), and nothing of its work goes up while it's off.
+  const switches = options.teamSharing !== false;
+  // A team with no row (a check that seeds none, driving the main process's modules itself) shares.
+  const sharesOrg = (org) => {
+    const row = db.orgs.find((o) => o.id === org);
+    return !switches || !row || row.sharing === true;
+  };
+  const taskOrg = (task) => db.tasks.find((t) => t.id === task)?.org_id;
+  const orgOf = {
+    tasks: (r) => r.org_id, projects: (r) => r.org_id, memories: (r) => r.org_id, skills: (r) => r.org_id, pr_bots: (r) => r.org_id,
+    task_chats: (r) => taskOrg(r.task_id),
+    messages: (r) => taskOrg(db.task_chats.find((c) => c.id === r.chat_id)?.task_id),
+  };
+  const refuseUnshared = (table, rows) => {
+    if (orgOf[table] && rows.some((r) => !sharesOrg(orgOf[table](r)))) throw denied(`new row violates row-level security policy for table "${table}"`);
+  };
   const invalid = (message) => Object.assign(new Error(message), { code: "22023", status: 400 });
   const conversation = (chat) => chat.conversation_id ?? chat.id;
   function closeRequests(table, before, after) {
@@ -309,6 +329,7 @@ async function fakeCloud(seed, options = {}) {
       && args.expected_device === r.device_id && args.expected_conversation === r.conversation_id;
     const route = chatRoute(chat, who, via_chat, true);
     if (!route || (via_chat && !matches(route))) throw denied("This team chat is unavailable.");
+    if (!sharesOrg(route.org_id)) throw denied("Team sharing is off for this team. Its owners can turn it on.");
     const previous = db.chat_inbox.find((r) => r.sender_id === who && r.request_id === request_id);
     if (previous) {
       if (previous.chat_id !== chat || previous.text !== body || !!previous.via_chat !== via_chat || (via_chat && !matches(previous))
@@ -420,6 +441,7 @@ async function fakeCloud(seed, options = {}) {
   }
 
   function changeKey(who, { p_org, p_project, p_name, p_version, p_value }, remove) {
+    if (!remove && !sharesOrg(p_org)) throw denied("Team sharing is off for this team. Its owners can turn it on.");
     const existing = keysOf(who, p_org, p_project, remove).find((k) => k.name === p_name);
     if ((existing?.version ?? null) !== p_version || (!existing && remove)) throw Object.assign(new Error("Stale key"), { code: "23505" });
     if (existing) db.projectKeys.splice(db.projectKeys.indexOf(existing), 1);
@@ -462,7 +484,15 @@ async function fakeCloud(seed, options = {}) {
     link_github: (who) => people.get(who)?.github_login ?? null,
     invite_link: (who, { org }) => {
       if (!member(who, org)) throw Object.assign(new Error("You’re not in that team."), { code: "42501", status: 403 });
+      if (!sharesOrg(org)) throw denied("Turn on team sharing before inviting anyone.");
       return `invite-${org.slice(-4)}`;
+    },
+    // As supabase/migrations' team_sharing: its owners turn it on or off, for everyone in it.
+    set_team_sharing: (who, { org, sharing }) => {
+      if (!switches) throw Object.assign(new Error("Could not find the function public.set_team_sharing"), { code: "PGRST202", status: 404 });
+      if (!db.org_members.some((m) => m.org_id === org && m.user_id === who && m.role === "owner")) throw denied("Only the team’s owners can turn team sharing on or off.");
+      db.orgs.find((o) => o.id === org).sharing = sharing;
+      return sharing;
     },
     // As supabase/migrations' lock_invite: its owners lock or unlock the team's link, kept on the team.
     lock_invite: (who, { org, locked }) => {
@@ -501,7 +531,7 @@ async function fakeCloud(seed, options = {}) {
         throw Object.assign(new Error("You can create up to 20 teams."), { code: "PT409", status: 409 });
       }
       const team = randomUUID();
-      db.orgs.push({ id: team, name: name.trim(), created_by: who });
+      db.orgs.push({ id: team, name: name.trim(), created_by: who, sharing: false });
       db.org_members.push({ org_id: team, user_id: who, role: "owner" });
       return team;
     },
@@ -594,13 +624,18 @@ async function fakeCloud(seed, options = {}) {
     if (name === "chat_inbox" && !reads) throw denied("Use the chat message functions.");
     if (name === "profiles" && body && ["teammate_messages", "outgoing_agent_messages"].some((key) => Object.hasOwn(body, key) && !["ask", "immediate"].includes(body[key])))
       throw Object.assign(new Error("Invalid teammate message setting."), { code: "23514", status: 400 });
+    if (!switches && name === "orgs" && /\bsharing\b/.test(url.searchParams.get("select") ?? "")) throw Object.assign(new Error("column orgs.sharing does not exist"), { code: "42703", status: 400 });
     const refusal = refusing[reads ? `GET ${name}.${url.searchParams.get("select")}` : name];
     if (refusal) throw Object.assign(new Error(refusal), { code: "P0001", status: 400 });
     let rows;
     if (reads) rows = read(name, url.searchParams, who);
-    else if (req.method === "POST") rows = atOnce(name, () => write(name, body, url.searchParams, prefer, who));
+    else if (req.method === "POST") rows = atOnce(name, () => {
+      refuseUnshared(name, Array.isArray(body) ? body : [body]);
+      return write(name, body, url.searchParams, prefer, who);
+    });
     else {
       rows = read(name, url.searchParams, who);
+      if (req.method === "PATCH") refuseUnshared(name, rows);
       if (name === "memories") rows = rows.filter((row) => row.created_by === who);
       if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => {
         if (name === "skills" && body.name && db.skills.some((s) => s.id !== row.id && s.project_id === row.project_id && s.name === body.name))
@@ -651,8 +686,9 @@ async function fakeCloud(seed, options = {}) {
 
   /**
    * The app's data folder, signed in as `id` (its session, as the app keeps it with the checks' encryptor) and past getting
-   * started; and (but `sharing: false`) sharing with the teams it's in by then (sharing.json, main/sharing.ts), as an account
-   * that shared before Dec 20 does: no question asked about them.
+   * started; and (but `sharing: false`) sharing with the teams it's in by then, as an account that shared before Dec 20
+   * does: those teams' switches on (supabase/migrations' team_sharing), and this computer's yes (sharing.json, main/sharing.ts)
+   * for a server without them.
    */
   function signIn(dir, id, { sharing = true } = {}) {
     const exp = Math.floor(Date.now() / 1000) + 7 * 86400;
@@ -664,6 +700,10 @@ async function fakeCloud(seed, options = {}) {
     fs.writeFileSync(path.join(dir, "account.json"), JSON.stringify({ [key]: Buffer.from(JSON.stringify(session)).toString("base64") }));
     fs.writeFileSync(path.join(dir, "getting-started.json"), JSON.stringify({ connections: true, done: true }));
     if (!sharing) return;
+    for (const m of db.org_members.filter((m) => m.user_id === id)) {
+      const org = db.orgs.find((o) => o.id === m.org_id);
+      if (org) org.sharing = true;
+    }
     const file = path.join(dir, "sharing.json");
     const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
     kept[id] = { shared: db.org_members.filter((m) => m.user_id === id).map((m) => m.org_id), later: [] };

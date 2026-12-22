@@ -45,7 +45,7 @@ export async function listed({ task, projectId }: TaskLead) {
       name: b.name,
       checks: b.instructions.slice(0, 1000),
       // The user's suggestion (its page's picker): the chat, or a memory, can say otherwise.
-      runs: b.timing === "finish" ? "when the session's work is finished" : "before each pull request",
+      runs: b.timing === "finish" ? "when the session's work is finished" : "on each pull request or major change",
       reviewing: last?.review.state === "running",
       verdict: last ? { ...last.review, of: last.commit.sha === head ? "the newest commit" : `commit ${last.commit.sha.slice(0, 7)} (${last.commit.subject})` } : null,
     };

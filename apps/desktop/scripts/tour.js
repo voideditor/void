@@ -100,6 +100,7 @@ thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
         { type: "tool-read_file", toolCallId: "cart", state: "output-available", input: { path: "src/cart.ts" }, output: {} },
         { type: "data-compaction", id: "checkpoint", data: { summary: "Totals now round half up. Reuse the same rounding rule for **refunds**, then test half-cent amounts.", recent: "", kept: 0 } },
         { type: "tool-read_file", toolCallId: "refunds", state: "output-available", input: { path: "src/refunds.ts" }, output: {} },
+        { type: "tool-mcp__posthog__exec", toolCallId: "analytics", state: "output-available", input: {}, output: {} },
       ],
     },
   ],
@@ -552,7 +553,7 @@ async function teamScreens() {
     const created = { command: "create", path: "src/discount.ts", file_text: "export const discount = (cents: number, percent: number) =>\n  Math.round(cents * (1 - percent / 100));\n" };
     await send(CHAT, [edit, created].map((input) => `/tool str_replace_based_edit_tool ${JSON.stringify(input)}`).join("\n"));
     const run = page.locator(".messages:not([hidden]) .tool-group").last();
-    await run.locator(":scope > .line-counts").waitFor();
+    await run.locator(":scope > .tool-aside > .line-counts").waitFor();
     await run.locator(".tool-group-head").click();
     await run.locator(".tool-group-body .line-counts").nth(1).waitFor();
     await page.mouse.move(0, 0);
@@ -595,6 +596,19 @@ async function teamScreens() {
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
+    if (!ONLY.length || ONLY.includes("running-board")) {
+      // No reply or agent: the command alone keeps both of the task's rows active.
+      const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
+      if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
+      await page.locator('.project-tasks .row.selected [data-activity="running"]').waitFor();
+      await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+      const row = page.locator('.kanban .task-row[data-title="Add the checkout flow"]');
+      await row.locator('[data-activity="running"]').waitFor();
+      await page.mouse.move(0, 0);
+      await shot("running-board");
+      await row.click();
+      await arrow.click();
+    }
     await send(CHAT, `/tool start_background_agent ${JSON.stringify({ title: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}' })}`);
     await page.locator(".messages:not([hidden]) .messages-inner > .running .running-line").waitFor();
     await shot("running");

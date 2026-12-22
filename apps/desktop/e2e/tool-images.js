@@ -39,6 +39,9 @@ function bridge() {
     call("bash", { command: "npm test" }, { output: "Test passed\n".repeat(100), exitCode: 0 }),
     call("browser_screenshot", {}, { image: data(2), mediaType: "image/jpeg", width: 600, height: 400 }),
     call("mcp__design__preview", {}, { content: [3, 4].map((i) => ({ type: "image", mimeType: "image/png", data: data(i) })) }),
+    { type: "text", text: "I adjusted the cover and checked it again." },
+    call("edit_file", { path: "cover.css", old_string: "width: 80%;", new_string: "width: 100%;" }, "Done."),
+    png("cover.png", 0),
     { type: "text", text: "I checked the final version separately." },
     png("final.png", 5),
     { type: "text", text: "I also checked the report." },
@@ -131,7 +134,7 @@ async function check(page, app) {
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
   await page.locator('.kanban .task-row[data-title="Image review"]').click();
-  const group = page.locator(".tool-group");
+  const group = page.locator(".tool-group").first();
   const toggle = group.locator(".tool-group-head");
   const thumbs = group.locator(".tool-thumbnail");
   const viewer = page.locator(".image-viewer");
@@ -185,6 +188,12 @@ async function check(page, app) {
       return heads.flatMap((head) => [...head.children].map((part) => middle(part) - middle(head)));
     });
     assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
+    // A single image, several in an opened group, or the folded group's +N all end at their row's right edge.
+    const ends = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
+      const row = strip.closest(".tool-call, .tool-group");
+      return row.getBoundingClientRect().right - strip.lastElementChild.getBoundingClientRect().right;
+    }));
+    assert.ok(ends.length && ends.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(ends));
   };
   const selected = async (i) => {
     const image = viewer.locator(".image-viewer-image");
@@ -229,6 +238,26 @@ async function check(page, app) {
   assert.ok(rest.before !== rest.hover && pointed.before === pointed.hover && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
+  // Even with space for the counts alone after the label, keep them with the pictures on the right.
+  const mixed = await page.locator(".tool-group").nth(1).evaluate((row) => {
+    const box = (selector) => row.querySelector(selector).getBoundingClientRect();
+    const measure = () => {
+      const head = box(".tool-group-head"), counts = box(".line-counts"), image = box(".tool-thumbnail");
+      return {
+        wrapped: image.top >= head.bottom,
+        right: row.getBoundingClientRect().right - image.right,
+        gap: image.left - counts.right,
+        middle: counts.top + counts.height / 2 - image.top - image.height / 2,
+      };
+    };
+    const wide = measure();
+    row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".line-counts").width)}px`;
+    const narrow = measure();
+    row.style.removeProperty("width");
+    return [wide, narrow];
+  });
+  assert.deepEqual(mixed.map((m) => m.wrapped), [false, true]);
+  assert.ok(mixed.every(({ right, gap, middle }) => Math.abs(right) <= 0.5 && gap === 8 && Math.abs(middle) <= 0.5), JSON.stringify(mixed));
   await openMenu(thumbs.first().locator("img"));
   await copy(0);
   assert.ok(await viewer.isHidden());

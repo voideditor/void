@@ -47,9 +47,13 @@ function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: Readon
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
  * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
  */
-function tasksOf(state: AppState, project: Project, statuses: Statuses) {
+function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewing: ReadonlySet<string>) {
   const replying = new Set(state.replying);
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
+  const background = new Set<string>();
+  for (const t of open) {
+    if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
+  }
   const worktrees = project.path && project.git ? project.worktrees : null;
   // Those not in a worktree of the project's: each a task, its agents with it (linked to its own chat).
   const loose = open.filter((t) => !worktrees || t.worktreePath === null);
@@ -65,7 +69,7 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses) {
   return groups.map(({ chats, worktreePath }) => {
     // Its main agent: its first chat with no role.
     const chat = chats.find((t) => !t.role) ?? chats[0];
-    const activity = { replying, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
+    const activity = { replying, background, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
     const status = taskStatus(chats, activity);
     // Open a question first, then a teammate's request, then a chat interrupted by a quit.
     const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
@@ -92,7 +96,8 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // When each recurring task's asked again: its row has it, as long as it repeats.
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
-  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses));
+  const reviewing = new Set(state.reviewRuns.filter((r) => r.review.state === "running").map((r) => r.task));
+  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, reviewing));
   const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
@@ -129,7 +134,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
   );
 }
 
-/** A board's state (its page's, the sidebar's list's): no side chats, which are no task's rows (docs/design.md, A side chat). */
+/** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
 export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;

@@ -90,6 +90,14 @@ test("one cube for running tools, then Thinking only until text arrives", async 
     }
     await line(`Read ${motion}-9.ts`).waitFor();
     assert.equal(await group.locator(".tool-call-head").count(), 12);
+    // A plugin without a stored title and a CLI's own server both get provider names, never raw ids.
+    const plugin = `plugin-${motion}`;
+    const cli = motion === "reduce";
+    await emit({ type: "tool-start", id: plugin, server: cli ? "posthog" : null, name: cli ? "exec" : "mcp__posthog__exec", input: {} });
+    await line("Using PostHog").locator(".lucide-blocks").waitFor();
+    await done(plugin);
+    await line("Used PostHog").waitFor();
+    assert.doesNotMatch(await group.innerText(), /mcp__|posthog: exec/i);
     assert.equal(await group.locator(".spin").count(), 0);
     const frames = await watching.evaluate((stop) => stop());
     assert.equal(frames.length, 1, JSON.stringify(frames));

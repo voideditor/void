@@ -156,12 +156,12 @@ async function run(page) {
       return tally && {
         gap: added.left - tally.getBoundingClientRect().right,
         between: removed.getBoundingClientRect().left - added.right,
-        icon: color(tally.querySelector(".bot-icon")), text: color(tally.querySelector(".label")), red: color(removed),
+        icon: color(tally.querySelector(".bot-icon")), red: color(removed), words: tally.textContent,
       };
     });
     const where = row === long ? "sidebar" : "board";
     check(verdict?.gap >= (row === long ? 8 : 12) && verdict.gap > 2 * verdict.between, `${where}: verdict separated from the +N −M pair`, verdict);
-    check(verdict && verdict.icon === verdict.red && verdict.text === verdict.red, `${where}: red robot and verdict`, verdict);
+    check(verdict && verdict.icon === verdict.red && verdict.words === "", `${where}: the red robot alone, no words beside it`, verdict);
   }
   const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();

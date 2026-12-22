@@ -68,7 +68,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 }
 
 .tool-call-head:not(button, .chat-message-head),
-.tool-aside .line-counts,
+.tool-lines,
 .tool-call-body,
 .tool-call-error,
 .todo-list {
@@ -80,7 +80,10 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   color: var(--warning);
 }
 
-/* Keep the counts and pictures together at the right, below the label if need be, outside the fold button. */
+/*
+ * Its counts right after its line (8 on), its pictures at the right, each below the label if need be, outside the fold
+ * button.
+ */
 .with-aside,
 .tool-aside {
   display: flex;
@@ -92,6 +95,12 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 .tool-aside {
   margin-left: auto;
   justify-content: flex-end;
+}
+
+/* Its counts on its words' baseline, a pixel up, as a task row's are on its title's (styles.css). */
+.tool-lines {
+  position: relative;
+  top: -1px;
 }
 
 .with-aside > :is(.tool-group-body, .tool-call-body) {

@@ -256,7 +256,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row, .running-row),
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -264,7 +264,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row, .running-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -273,7 +273,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row, .running-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -433,7 +433,6 @@ svg {
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
-.bot-tally > .label,
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -898,6 +897,30 @@ svg {
 .kanban-group {
   display: flex;
   flex-direction: column;
+}
+
+/*
+ * A status's line between your sessions and your teammates' (the user's call, Dec 22: "a divider on the board separating the
+ * user's messages from other peoples'"): --border, from where its rows' icons start to where their times end, 4 over and
+ * under it, as a menu's separator.
+ */
+.kanban-divider {
+  flex: none;
+  height: 1px;
+  margin: 4px calc(var(--inset-row) + 4px) 4px calc(var(--inset-row) + 14px + 8px);
+  border: 0;
+  background: var(--border);
+}
+
+/*
+ * A part's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles
+ * start, as the sidebar's See more; pointed at, a row's background.
+ */
+.list-item.kanban-more {
+  height: 36px;
+  padding-left: var(--title-in);
+  border-radius: 0;
+  color: var(--muted);
 }
 
 /*

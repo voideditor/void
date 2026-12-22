@@ -7,7 +7,7 @@ import { ArrowUpRight, House, UsersRound } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
-import { BoardSection, byCreator, sectionsOf, type Person, type SessionGroup } from "./BoardSections";
+import { BoardSection, byCreator, sectionsOf, SessionParts, usePages, useRevealed, type Person, type ShownList } from "./BoardSections";
 import { Find } from "./find/FindBar";
 import { FOLDED, ON_TOP, useOpenAdded, type GroupId } from "./boardStatus";
 import { BoardTasks, byOrder, useBoardOrder, type Drag } from "./boardOrder";
@@ -18,7 +18,7 @@ import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { revealOnBoard, useRevealing } from "./moved";
+import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -322,21 +322,22 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.
   const [board, root] = useState<HTMLDivElement | null>(null);
   const creators = useMemo(() => byCreator(state, rows), [state, rows]);
-  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null) });
   const people = creators.flatMap((c) => c.person ? [c.person] : []);
   const groups = sectionsOf(creators, person);
+  const { pages, more, show } = usePages(scopeKey, groups);
+  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null), show });
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   // Its projects' review bots, first, while there are any, as a group of tasks is (one's made in the box: Review bot).
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
-  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
+  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))), show });
   const bots = reviewers.length > 0 && (
     <BoardBots key="bots" bots={reviewers} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
   );
-  const list = ({ rows: inGroup, person: creator, own }: SessionGroup) => (
+  const list = ({ rows: inGroup, shown, person: creator, own }: ShownList) => (
     <BoardTasks
       key={creator?.id ?? "local"}
-      rows={inGroup}
+      rows={inGroup} shown={shown}
       order={order}
       renaming={renaming}
       layer={board}
@@ -364,7 +365,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   );
   const groupView = ({ id, label, count, lists }: (typeof groups)[number]) => (
     <BoardSection key={id} group={id} name={label} count={count} folded={folded.has(id)} onFold={fold(id)}>
-      {lists.map(list)}
+      <SessionParts group={id} lists={lists} pages={pages} onMore={(part) => more(id, part)} list={list} />
     </BoardSection>
   );
   return (
@@ -395,19 +396,6 @@ function useCreatorFilter(key: string) {
   const [filters, setFilters] = useState<Readonly<Record<string, Person | null>>>({});
   const onFilter = (next: Person | null) => setFilters((all) => ({ ...all, [key]: next }));
   return { person: filters[key] ?? null, onFilter };
-}
-
-/** View on board opens the task's group and reveals its row even when filtered out. */
-function useRevealed(creators: SessionGroup[], board: { folded: ReadonlySet<GroupId | "bots">; person: Person | null; unfold: (id: GroupId) => void; unfilter: () => void }) {
-  const revealing = useRevealing();
-  if (!revealing) return;
-  for (const { person, rows } of creators) {
-    const shown = rows.find((r) => r.key === revealing);
-    if (!shown) continue;
-    if (board.folded.has(shown.group)) board.unfold(shown.group);
-    if (board.person && person?.id !== board.person.id) board.unfilter();
-    return;
-  }
 }
 
 type BoardHeadProps = { project: Project | null; menu: MenuEntry[]; person: Person | null; people: Person[]; onFilter: (person: Person | null) => void };

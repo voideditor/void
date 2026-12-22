@@ -617,10 +617,10 @@ remaining space and truncates with an ellipsis. No Run on a row (the user's call
 started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
 to In progress. On the board and in the sidebar, the right-aligned details start with the review bots' result
 (`BotTally`, `.bot-tally`), before the `+N −M` line counts and history. Leave 12px from the result to the counts
-(8px in the sidebar), versus 3px between the two counts. Show the result only when a bot has run: the robot,
-then “2/3 passed” (“2/3” in the sidebar), `--text-sm` tabular. Count each bot's latest non-canceled verdict. The robot
-and text share one color: `--added` when all passed, `--removed` when any failed, `--muted` otherwise. While any bot
-is reviewing, show the robot and “Running” in `--muted`, no spinner. The tooltip lists each verdict. On All projects, the project
+(8px in the sidebar), versus 3px between the two counts. Show the result only when a bot has run: the robot alone (14),
+no count, words or tooltip (the user's call, Dec 22: "its just obvious based on context"). Go by each bot's latest
+non-canceled verdict: `--added` when all passed, `--removed` when any failed, `--muted` otherwise, and while any bot is
+reviewing (no spinner). Screen readers hear “Review bots: 2 of 3 passed”, or “running”. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
@@ -645,7 +645,15 @@ the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. Within each status, keep each person's sessions together: yours first (including your other
-computers), then teammates A–Z by name. No person headings, extra indent, gaps or dividers. Within each person's rows,
+computers), then teammates A–Z by name. No person headings or extra indent. One line separates yours from your teammates'
+(`.kanban-divider`, the user's call, Dec 22): 1px `--border`, 4 over and under it as a menu's separator, from where the
+rows' icons start to where their times end; none between one teammate and the next, nor in a status with only yours or
+only theirs. Each of the two parts shows ten at a time, then See more (`.kanban-more`, the user's call, Dec 22): a row 36
+tall, its words in `--muted` where titles start, as the sidebar's; a row's `--hover` when pointed at; clicked, ten more.
+Your See more comes before the line, your teammates' after their last row shown; ten of theirs counts every teammate's
+together, A–Z, so a teammate past those has none shown. See more opens as far as a row that must show: one View on board
+goes to, or one come into its status from another (its Status picked, a teammate's moved); a new one needs none, the
+newest, first. The heading's count is all of them. Within each person's rows,
 keep the order the team dragged them into (each task's rank; a shared one's in the cloud, the same for everyone), those
 not dragged yet first, newest first by when each was made or started; a row keeps its place as its task changes (a reply, a question, its status: only its dot, its pull
 requests, its +N −M and its time tell), and a priority doesn't move it either. Dragged by its
@@ -655,7 +663,7 @@ rows it passes (lifted, as Material, Atlassian and NN/g draw a dragged item: its
 as a menu's; `--shadow-md` for its lift; no outline and no gray, a hover's at rest), while where it'll land its room's kept
 with nothing in it, so only what's dragged shows; nothing under the pointer's pointed at meanwhile (no row's or heading's
 background, its time stays visible instead of ⋯ even outside the drop area); let go, it stays there. Picking and dragging
-stay within one person and status. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked,
+stay within one person and status, among the rows shown; those past See more keep their order after them. ⌘-click picks a task (or takes it back), ⇧-click every one from the last picked,
 `--selected` behind them; dragging one of them takes them all, as one: the others picked fold into it, out of the
 list till it's let go (so only the rest make way, none of them for each other), and land with it, in their order; its
 copy is its row alone, with how many go (a Count where its title's in from). Esc, or a click elsewhere on the board, lets
@@ -764,8 +772,10 @@ fold for the image. Click its thumbnail to see it at full size. Right-click the 
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
-agent's) shows the lines it changed on the right: `LineCounts` (+N −M, `--text-sm`, `--added` and
-`--removed`, its digits tabular, as a task's row has them), 8 before any thumbnails. A write counts all its
+agent's) shows the lines it changed right after its line, 8 after its chevron (or its words, with none), never at the
+right (the user's call, Dec 22: "put after the ran tools thing instead of right aligning it"): `LineCounts` (+N −M,
+`--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row has them, a pixel up onto its words'
+baseline), outside its fold button; its thumbnails stay at the right. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -844,7 +854,9 @@ A label names a group within a section, such as Added under Plugins. It uses the
 Settings section headings use a 36px row.
 The heading starts at the left edge in `--text-md`, regular, in `--text`. A centered 1px line in `--border`
 starts 12px after the heading and runs to the right edge. `.divider.middle` centers a word such as “or” on
-the Welcome screen in `--muted` with a line on either side, 12px from the text.
+the Welcome screen in `--muted` with a line on either side, 12px from the text. A line with no words, between parts of a
+list, is a menu separator's: 1px `--border`, 4 over and under it (`.menu-separator`; on the board, `.kanban-divider`
+between your sessions and your teammates', Task row).
 
 ### Count — `.count`
 

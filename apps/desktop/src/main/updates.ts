@@ -128,7 +128,9 @@ export class AppUpdates {
   private installing: Promise<void> | null = null;
   private prompt: Promise<boolean> | null = null;
   private confirmed = false;
+  /** Quitting (disarm's let it go ahead): nothing new starts. */
   private quitting = false;
+  private quitStarted = false;
   // A Mac's side (Squirrel's): the version that may go in; the one being prepared, till Squirrel answers, however late (one
   // at a time); and the one its installer waits with, to put in as the app quits, however it quits.
   private wanted: string | null = null;
@@ -314,22 +316,27 @@ export class AppUpdates {
    * that fails. Still there, the user's told and the quit's called off (false): another tries again, nothing stopped meanwhile.
    */
   async disarm(): Promise<boolean> {
-    if (!this.native || this.quitting) return true;
-    if (this.lateUnwanted()) await this.squirrelAnswered(this.native, QUIT_PREPARE_LIMIT);
-    if (!this.unwanted()) return true;
-    try {
-      await this.takeBack().catch(() => this.takeBack());
-      return true;
-    } catch (err) {
-      console.error("Couldn’t take back an update that’s no longer wanted:", err);
-      await this.actions.ask({
-        type: "error",
-        message: "Void couldn’t cancel an update that was withdrawn",
-        detail: "Quitting now could install it. Try quitting again in a moment.",
-        buttons: ["OK"],
-      }).catch(() => 0);
-      return false;
+    if (this.quitting) return true;
+    if (this.native) {
+      if (this.lateUnwanted()) await this.squirrelAnswered(this.native, QUIT_PREPARE_LIMIT);
+      try {
+        // Squirrel still at it, unanswered: it could arm the installer as the app goes, past calling the quit off.
+        if (this.lateUnwanted()) throw new Error("Squirrel is still preparing an update that was withdrawn.");
+        if (this.unwanted()) await this.takeBack().catch(() => this.takeBack());
+      } catch (err) {
+        console.error("Couldn’t take back an update that’s no longer wanted:", err);
+        await this.actions.ask({
+          type: "error",
+          message: "Void couldn’t cancel an update that was withdrawn",
+          detail: "Quitting now could install it. Try quitting again in a moment.",
+          buttons: ["OK"],
+        }).catch(() => 0);
+        return false;
+      }
     }
+    // The quit goes ahead: nothing new's looked for, downloaded or prepared from here, so nothing unwanted comes before it's gone.
+    this.quitting = true;
+    return true;
   }
 
   /** As the app goes (will-quit): one prepared, or being prepared, that mustn't go in, taken back at once. */
@@ -420,7 +427,8 @@ export class AppUpdates {
 
   /** Keep normal quit-to-update. Only use an already downloaded file, with no network wait. */
   async onQuit(): Promise<void> {
-    if (this.quitting) return;
+    if (this.quitStarted) return;
+    this.quitStarted = true;
     this.quitting = true;
     // A Mac still preparing a download gets a moment to finish, for it to go in as the app quits.
     if (this.preparing) await within(this.preparing, QUIT_PREPARE_LIMIT, TOO_SLOW).catch(() => {});

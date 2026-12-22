@@ -346,7 +346,8 @@ test("a quit after a withdrawn release's preparation was given up on waits for S
   assert.equal(await disarming, true);
   assert.equal(state.armed, null);
   ownListenersOnly(native);
-  // No answer at all: nothing's known to be armed, and as the app goes, the installer's taken away at once all the same.
+  // No answer in time, and its installer can't be taken away: Squirrel could arm it as the app goes, so the quit's called off,
+  // the user told, nothing stopped. Once Squirrel's answered and what it armed is gone, the next quit goes ahead.
   const again = fixture();
   again.state.stage = () => {};
   const slow = assert.rejects(again.updates.check(), /too long to prepare/);
@@ -355,13 +356,21 @@ test("a quit after a withdrawn release's preparation was given up on waits for S
   await slow;
   again.state.latest = null;
   await again.updates.check();
+  again.state.removeError = true;
   const waiting = again.updates.disarm();
   await turn();
   t.mock.timers.tick(15_000);
-  assert.equal(await waiting, true);
+  assert.equal(await waiting, false);
+  assert.match(again.state.dialogs.at(-1).message, /couldn’t cancel an update/);
   ownListenersOnly(again.native);
+  again.state.removeError = false;
+  again.native.emit("update-downloaded");
+  await turn();
+  assert.equal(again.state.armed, null);
+  assert.equal(await again.updates.disarm(), true);
+  // The quit going ahead, as the app goes nothing's left to take away.
   again.updates.disarmNow();
-  assert.equal(again.state.removedNow, 1);
+  assert.equal(again.state.removedNow ?? 0, 0);
 });
 
 test("a withdrawn update that can't be taken back calls the quit off, the user told, and a later quit tries again", async () => {
@@ -374,13 +383,18 @@ test("a withdrawn update that can't be taken back calls the quit off, the user t
   assert.equal(state.dialogs.length, 1);
   assert.match(state.dialogs[0].message, /couldn’t cancel an update/);
   assert.equal(state.armed, "0.2.44");
-  // Nothing stopped meanwhile: the updater looks again, and the next quit tries again.
+  // Nothing stopped meanwhile: the updater looks again (and takes it back then), and the next quit goes ahead.
   state.removeError = false;
-  assert.equal(await updates.disarm(), true);
-  assert.equal(state.armed, null);
   state.latest = "0.2.45";
   await updates.check();
   assert.deepEqual(updates.found, { version: "0.2.45", downloaded: true });
+  assert.deepEqual(state.removed, ["0.2.44"]);
+  assert.equal(await updates.disarm(), true);
+  assert.equal(state.armed, "0.2.45");
+  // Going ahead, nothing new starts.
+  state.latest = "0.2.46";
+  await updates.check();
+  assert.deepEqual(state.downloads, ["0.2.44", "0.2.45"]);
 });
 
 test("a quit while a withdrawn update's taken back waits for it, and prepares nothing again", async () => {

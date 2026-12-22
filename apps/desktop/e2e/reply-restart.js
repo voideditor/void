@@ -7,8 +7,8 @@ const { once } = require("node:events");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
-const { setTimeout: delay } = require("node:timers/promises");
-const { asking, checkModel, NotItsModel, replies, requireModel, resumableOnQuit } = require("../dist/main/replies");
+const { setTimeout: delay, setImmediate: turn } = require("node:timers/promises");
+const { askedOn, askPage, asking, modelAsked, NotItsModel, onItsModel, replies, resumableOnQuit } = require("../dist/main/replies");
 const { folderless } = require("./lib/folderless");
 const { describe, watch } = require("./lib/frames");
 const { savedChats } = require("./lib/saved");
@@ -415,13 +415,22 @@ test("a quit resumes the chats replying or asked for, not one stopped, withdrawn
   assert.deepEqual(resumableOnQuit(), ["asked", "streaming", "asker"]);
 });
 
-test("a chat going on by itself replies on its own model or not at all, checked as its reply picks one", () => {
-  requireModel("chat", "codex/local");
-  assert.throws(() => checkModel("chat", "openai/cloud"), NotItsModel);
-  requireModel("chat", "codex/local");
-  checkModel("chat", "codex/local");
-  // Asked for once: a later reply, the user's, picks as ever.
-  checkModel("chat", "openai/cloud");
+test("a chat going on by itself replies on its own model or not at all, however long its reply waits to start", async (t) => {
+  assert.throws(() => onItsModel({ model: "codex/local" }, "openai/cloud"), NotItsModel);
+  onItsModel({ model: "codex/local" }, "codex/local");
+  onItsModel({}, "openai/cloud");
+  // Its request keeps its model through the page's retries (each 3 s), past a minute, till a reply takes it or it's dropped.
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.after(() => replies.clear());
+  askPage("chat", async () => ({ messages: [{ role: "user" }] }), () => {}, () => {});
+  askedOn("chat", "codex/local");
+  for (let i = 0; i < 25; i++) {
+    t.mock.timers.tick(3000);
+    await turn();
+  }
+  assert.equal(modelAsked("chat"), "codex/local");
+  replies.delete("chat");
+  assert.equal(modelAsked("chat"), undefined);
 });
 
 test("a background agent cut off as Void quits goes on by itself, its report reaching its parent as ever", async (t) => {

@@ -5,8 +5,8 @@ import { savedLog, waitingFor } from "../shared/messages";
 import type { AiSettings, Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
-import { requireModel } from "./replies";
-import { say } from "./state";
+import { stateChanged } from "./state";
+import { addSteer, steerOf } from "./steering";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
 // The chats a quit (an update's restart too) cut off as they replied go on by themselves once the app's started again and its
@@ -48,6 +48,12 @@ async function goesOn(store: Store, chat: Thread, ai: AiSettings | null): Promis
   return !waitingFor(savedLog(chat.messages)) && !(await store.worktreeArchived(chat.worktreePath));
 }
 
+/** Resume's words, the app's, steered in as state.ts say does, then its reply asked for on `model` alone. */
+async function continueOn(id: string, model: string): Promise<void> {
+  if (!(await addSteer(id, { ...steerOf(RESUME_WORDS, []), app: true }))) replyTo(id, model);
+  stateChanged();
+}
+
 /**
  * Each goes on as Resume would (goesOn): a reply cut off partway told to continue, one cut off before its first words asked for
  * again. An agent's that doesn't owes its parent no report after all, its parent told it was cut off (agent/agents.ts).
@@ -67,10 +73,9 @@ export async function resumeCutOff(store: Store): Promise<void> {
         await notResumed(store, id);
         continue;
       }
-      // Checked again as its reply picks its model: it may have gone since (ai.ts NotItsModel).
-      requireModel(id, chat.model);
-      if (last.role === "assistant") await say(id, RESUME_WORDS);
-      else replyTo(id);
+      // Its model checked again as its reply picks one, however long that waits: it may have gone since (replies.ts onItsModel).
+      if (last.role === "assistant") await continueOn(id, chat.model);
+      else replyTo(id, chat.model);
     } catch (err) {
       console.error("Couldn’t resume a chat the last quit cut off:", err);
     }

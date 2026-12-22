@@ -9,6 +9,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { takesBots } from "./BoardBots";
 import { useOpenIn } from "./fileMenu";
 import { awayOf, boardState, menuOf, openRow, readOf, renameMenu, rowDetails, rowsOf, viewOnBoard, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
@@ -21,6 +22,7 @@ import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClick
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
+import { syncIconAnimation } from "./stateIcons";
 import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
@@ -30,12 +32,9 @@ type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openSh
 // The same object each time (DRAG's too): dnd-kit's sensors are made from them, and new ones would draw every row again.
 const VERTICAL = [restrictToVerticalAxis];
 
-/** Start each loading animation at the document timeline's origin so later arrivals join the same cycle. */
-function syncLoading({ target, animationName }: AnimationEvent) {
-  if (!(target instanceof Element) || !target.matches(".activity-dot, .spin")) return;
-  for (const animation of target.getAnimations()) {
-    if (animation instanceof CSSAnimation && animation.animationName === animationName) animation.startTime = 0;
-  }
+/** Keep the sidebar's spinners in step. ActivityDot synchronizes its own animation wherever it appears. */
+function syncSpinners({ target, animationName }: AnimationEvent) {
+  if (target instanceof Element && target.matches(".spin")) syncIconAnimation(target, animationName);
 }
 
 /**
@@ -64,7 +63,7 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
     reorderProjects(next);
   };
   return (
-    <nav className="sidebar" onAnimationStart={syncLoading}>
+    <nav className="sidebar" onAnimationStart={syncSpinners}>
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
@@ -153,8 +152,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
-    // Its board's box making a Review bot, its description focused.
-    { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
+    // Its onboarding, over the page shown, as its board's Bots' + opens it.
+    ...(takesBots(project) ? [{ label: "New review bot", key: "b", run: () => actions.newBot(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
@@ -355,7 +354,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
     );
   }
   const menu = menuIn(row, context);
-  const { lines, bots, history } = rowDetails(row, context);
+  const { lines, history } = rowDetails(row, context);
   const end = (
     <span className="row-end">
       <span className="row-buttons">
@@ -376,7 +375,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         {...(onRename && { onDoubleClick: onRename })}
         end={
           <>
-            {bots}
             {lines}
             {history}
             {end}
@@ -389,11 +387,14 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
 }
 
-/** A newer version, found: it's put in once it's downloaded. */
+/**
+ * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
+ * straight away, never waiting on a download (the user's call, Dec 22).
+ */
 function UpdateButton() {
   const update = useAppUpdate();
   const [updating, setUpdating] = useState(false);
-  if (!update) return null;
+  if (!update?.downloaded) return null;
   const label = `Update to ${update.version}`;
   const install = () => {
     if (updating) return;

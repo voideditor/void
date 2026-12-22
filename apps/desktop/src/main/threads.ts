@@ -8,6 +8,7 @@ import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
+import { nameBotByModel, nameNewBot } from "./botNames";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
@@ -22,11 +23,11 @@ import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
-import { going } from "./replies";
+import { going, stopGoing } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
-import { acceptTeammate, appendSteers, reorder, takeBack, type TeammateMessage } from "./steering";
+import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
@@ -116,12 +117,6 @@ async function nameByModel(threadId: string, was: string, text: string, worktree
   stateChanged();
 }
 
-/** A review bot named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
-async function nameBotByModel(id: string, was: string, instructions: string): Promise<void> {
-  const name = await nameTask(instructions, true);
-  if (name && name !== was && (await repoReviewers.renameIf(id, was, name).catch(() => false))) stateChanged();
-}
-
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
@@ -145,6 +140,20 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
   return { threadId, text, files, id, sender, skipQuestions };
 }
 
+/**
+ * Sent as a reply goes, a message interrupts it (the user's call, Dec 22: "lets just do interrupt mode only for now"): the
+ * reply stops before the message is saved, so it can't take it in, and its end sends it and asks for the next (ai.ts settle).
+ */
+function interruptFor(threadId: string): void {
+  const reply = going(threadId);
+  if (!reply) return;
+  // A message after a Stop (ai.ts interrupt) is answered all the same.
+  reply.halted = false;
+  if (reply.over) return;
+  reply.interrupted = true;
+  void stopGoing(threadId, reply, false);
+}
+
 /** The page starts an idle chat's reply. If a steer misses the end of a reply, start the next one here. */
 async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   const { threadId, text, files, id, sender, skipQuestions } = await prepare(args);
@@ -152,7 +161,10 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   if (steer) {
     const appendTo = args[3]?.appendTo;
     const combined = appendTo && await revisePrompt(threadId, appendTo, { ...source, text, files, createdAt: Date.now() });
-    if (!combined) await steered(threadId, text, files, source);
+    if (!combined) {
+      interruptFor(threadId);
+      await steered(threadId, text, files, source);
+    }
   } else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);
@@ -328,8 +340,6 @@ export const threadHandlers = {
   // Sending another message preserves the saved task status.
   sendMessage: (...args) => send(args, false),
   sendSteer: (...args) => send(args, true),
-  unsteer: async (threadId, id) => ({ steer: await takeBack(threadId, id), state: await loadState() }),
-  moveSteers: (threadId, ids) => stated(reorder(threadId, ids)),
   // This computer's chats keep theirs; the shared ones' (and the team's others') go to the cloud too.
   setTaskRanks: async (ranks) => {
     const here = new Set((await store.threads()).map((t) => t.id));
@@ -353,7 +363,11 @@ export const threadHandlers = {
     return state;
   },
   // The chat shown, marked seen as it's shown, which may be as it's deleted: one gone meanwhile has nothing to mark.
-  setSeen: (threadId) => statedIfThere(threadId, store.update(threadId, (thread) => void (thread.seenAt = Date.now()))),
+  setSeen: (threadId, upTo) =>
+    statedIfThere(threadId, store.update(threadId, (thread) => {
+      thread.seenAt = Date.now();
+      if (upTo) thread.seenUpTo = { message: String(upTo.message), parts: Number(upTo.parts) || 0 };
+    })),
   setUnseen: (threadIds) =>
     stated(
       Promise.all(
@@ -472,9 +486,9 @@ export const threadHandlers = {
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
-    if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
-    // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's); its Priority
-    // picked in the box (a task's; its row's ⋯ changes it after).
+    // Nothing written yet, it has a name (New bot): its instructions are written on its page, or by the session that builds it.
+    if (!name.trim() && !instructions.trim()) throw new Error("A review bot needs a name, or what it checks.");
+    // The model a new session starts with, and that model's effort and fast mode, its reviews' (none: its session's).
     const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...(model && { model, ...(effort && { effort }), ...(fast && { fast: true as const }) }), ...(priority && { priority }) });
     // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
     // renamed meanwhile.
@@ -482,6 +496,7 @@ export const threadHandlers = {
     return loadState();
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
+  nameRepoReviewer: (id) => void nameNewBot(id),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),

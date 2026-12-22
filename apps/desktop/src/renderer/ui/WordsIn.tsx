@@ -39,6 +39,8 @@ export function useHeld<T extends object>(now: T, hold: number, holds = true): H
   const shown = useRef(held.at);
   const due = !same(held.now, now);
   if (due && (!holds || up === held.at)) setHeld((h) => after(h, now, fades));
+  // Out of sight (or with reduced motion) a crossfade never ends: let it go, so the line shown again is just its words.
+  else if (!fades && held.before !== null) setHeld((h) => ({ ...h, before: null }));
   useLayoutEffect(() => {
     shown.current = performance.now();
   }, [held.at]);

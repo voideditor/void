@@ -404,11 +404,11 @@ const server = http.createServer((req, res) => {
   fit = await pageFits();
   check(fit.ok, "and the page moves with it", fit);
 
-  // ---- closing the column again: the page hides
+  // ---- closing the column again: the page hides (once the frame without its box is painted: BrowserView.tsx)
   await toggle("Side panel");
   l = await settle([]);
-  const view = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].contentView.children[0]?.getVisible());
-  check(Object.keys(l.panes).length === 0 && view === false, "with the column closed, the page is hidden", { panes: l.panes, view });
+  const hidden = await until(pageHidden);
+  check(Object.keys(l.panes).length === 0 && hidden, "with the column closed, the page is hidden", { panes: l.panes, hidden });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

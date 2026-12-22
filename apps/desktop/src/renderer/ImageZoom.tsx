@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Minus, Plus } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
 
@@ -8,7 +8,7 @@ const MAX = 8;
 const STOPS = [1.25, 1.5, 2, 3, 4, 6];
 const FIT = { scale: 1, x: 0, y: 0, eased: false };
 type View = typeof FIT;
-type Drag = { view: View; x: number; y: number; moved: boolean };
+type Drag = { view: View; x: number; y: number };
 
 /** Distances from center in widths and heights of the fitted image. The same point stays in view across a resize. */
 function point(img: HTMLImageElement, e: { clientX: number; clientY: number }) {
@@ -60,6 +60,7 @@ export function useImageZoom(image: RefObject<HTMLImageElement | null>, closing:
   const step = (by: number) => {
     if (!closing.current) setView((old) => zoom(old, next(old.scale, by)));
   };
+  // A click zooms nothing: only a pinch, a scroll, the bar's buttons or keys do, as the user chooses.
   const imageProps = {
     className: clsx("image-viewer-image", scale > 1 && "zoomed", eased && "eased"),
     style: { transform: scale === 1 ? "none" : `translate(${x * 100}%, ${y * 100}%) scale(${scale})` },
@@ -67,21 +68,16 @@ export function useImageZoom(image: RefObject<HTMLImageElement | null>, closing:
       if (!e.isPrimary || e.button !== 0) return;
       e.preventDefault(); // Keep keyboard focus on the controls.
       e.currentTarget.setPointerCapture(e.pointerId);
-      drag.current = { view, x: e.clientX, y: e.clientY, moved: false };
+      drag.current = { view, x: e.clientX, y: e.clientY };
     },
     onPointerMove(e: PointerEvent<HTMLImageElement>) {
       const start = drag.current;
       const img = e.currentTarget;
       if (!start || closing.current || !img.hasPointerCapture(e.pointerId)) return;
-      const dx = e.clientX - start.x;
-      const dy = e.clientY - start.y;
-      if (!start.moved && Math.hypot(dx, dy) < 4) return;
-      start.moved = true;
       const from = start.view;
-      if (from.scale > 1) setView(pan(from.scale, from.x + dx / img.offsetWidth, from.y + dy / img.offsetHeight));
-    },
-    onClick(e: MouseEvent<HTMLImageElement>) {
-      if (!closing.current && !drag.current?.moved && e.detail < 2) setView(zoom(view, scale === 1 ? 2 : 1, point(e.currentTarget, e)));
+      const dx = (e.clientX - start.x) / img.offsetWidth;
+      const dy = (e.clientY - start.y) / img.offsetHeight;
+      if (from.scale > 1) setView(pan(from.scale, from.x + dx, from.y + dy));
     },
   };
   return { viewer, imageProps, step, scale };

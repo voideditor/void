@@ -210,6 +210,9 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", as
 `,
     { mode: 0o755 },
   );
+  // This start is the coding agent's alone: the background agent the quit cut off isn't to go on by itself in it
+  // (main/resumeAfterQuit.ts), its report waking the chat this sends to.
+  fs.rmSync(path.join(DATA, "resume-after-quit.json"), { force: true });
   ({ app, page } = await launch({ VOID_AGENT_BIN: agent, VOID_MODELS_PATH: catalog, VOID_PROVIDER_ENV: "{}" }));
   await send("Run it");
   const started = await until(() => running("sleep 31405"), 15000);

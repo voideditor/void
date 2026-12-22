@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { appOutput } from "../shared/messages";
-import { localInput, orderedSteers, queueSteer, userMessage } from "../shared/newChat";
+import { queueSteer, userMessage } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { store } from "./data";
 import { emit } from "./ipc";
@@ -80,20 +80,6 @@ export async function addSteer(threadId: string, steer: Steer): Promise<boolean>
   return queued;
 }
 
-/** A steer taken back: it, unless it's been taken in (or sent) meanwhile. */
-export const takeBack = (threadId: string, id: string): Promise<Steer | null> =>
-  store.update(threadId, (thread) => {
-    const steer = thread.steers?.find((s) => s.id === id && localInput(s)) ?? null;
-    if (steer) keep(thread, (thread.steers ?? []).filter((s) => s !== steer));
-    return steer;
-  });
-
-/** Only the steers the user dragged change order. */
-export const reorder = (threadId: string, ids: string[]): Promise<void> =>
-  store.update(threadId, (thread) => {
-    if (thread.steers) keep(thread, orderedSteers(thread.steers, ids));
-  });
-
 /** Drain pending entries. During a reply include messages saved directly since its previous read. */
 export async function takeSteers(threadId: string, from?: number): Promise<Message[]> {
   const saved = await store.whole(threadId);
@@ -133,11 +119,6 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
   const arrived = thread.messages.slice(from);
   const after = arrived.slice(arrived.map((m) => m.role).lastIndexOf("assistant") + 1);
   return !after.some((m) => m.viaChat || m.fromAgent) || after.some((m) => m.steered && !m.viaChat && !m.app);
-}
-
-function keep(thread: Thread, steers: Steer[]): void {
-  if (steers.length > 0) thread.steers = steers;
-  else delete thread.steers;
 }
 
 /** Keep older pending messages ahead of a direct send, even during startup. */

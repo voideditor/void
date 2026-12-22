@@ -8,6 +8,7 @@ import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
 import { makeTask } from "./boxTasks";
+import { draftKey, draftOf, setDraft } from "./composerDrafts";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
@@ -18,10 +19,10 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
-import { projectTarget, type Target } from "./target";
+import { boardTarget, type Target } from "./target";
 import { report, showError } from "./ui/ErrorPopups";
 
 declare global {
@@ -45,31 +46,45 @@ async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
   return chatFile(agentThread, messages);
 }
 
+/** A file attached to a box's draft (composerDrafts.ts), unless one of its name is already. */
+const withFile = (file: FileUIPart) => (files: FileUIPart[]) => (files.some((f) => f.filename === file.filename) ? files : [...files, file]);
+
+/** A box whose files change: shown in `shown`, its draft's `key` the team's shown then. */
+export type FilesAt = { shown: View; target: Target; key: string };
+
 function boxActions(s: Shell) {
-  /** The box's files changed (the box shown as it is). */
-  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) =>
-    s.setView((current) => {
-      const shown = current ?? s.view;
-      const box = boxOf(s.state, shown);
-      if (!box) return shown;
-      const files = change(box.files);
-      if (files === box.files) return shown;
-      return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, files);
-    });
+  const filesHere = (): FilesAt | null => {
+    const shown = s.viewNow.current;
+    const box = boxOf(s.state, shown);
+    return box && { shown, target: box.target, key: draftKey(box.target) };
+  };
+  /**
+   * The files of a box's draft changed: the box shown, or `at`, the one shown as a change began that ends later (a screenshot,
+   * a chat's transcript read: another team's board may be shown by then, and they're not its). On All projects, that fixes
+   * its project: it's the one they're for, whatever's written to next.
+   */
+  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[], at = filesHere()) => {
+    if (!at) return;
+    setDraft(at.key, { files: change(draftOf(at.key).files) });
+    const shown = s.viewNow.current;
+    if (shown === at.shown && shown.kind === "all" && !shown.pick) s.setView({ ...shown, pick: at.target });
+  };
   return {
     changeFiles,
-    attachAgentChat: (agentThread: AgentThread) =>
-      void agentChatFile(agentThread).then((file) => changeFiles((files) => (files.some((f) => f.filename === file.filename) ? files : [...files, file])), report),
+    attachAgentChat: (agentThread: AgentThread) => {
+      const at = filesHere();
+      void agentChatFile(agentThread).then((file) => changeFiles(withFile(file), at), report);
+    },
     /** Only a worktree choice leaves All projects open, even if the selected project was already the default. */
     moveBox: (target: Target, via: "project" | "worktree") => {
       const { view, box } = s;
       if (!box) return;
-      if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target, files: box.files });
+      if (view.kind === "all" && via === "worktree") return s.setView({ ...view, pick: target });
       if (view.kind === "new") s.markBox(view.target, false);
       s.markBox(target, true);
-      s.setView(boxAt(target, box.files));
+      s.setView(boxAt(target));
     },
-    makeTask: (box: Box, sent: { text: string; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
+    makeTask: (box: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }) => makeTask(s, box, sent),
   };
 }
 
@@ -88,7 +103,7 @@ async function removeWorktree(s: Shell, projectId: string, path: string, name?: 
   const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
   if (!(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
   const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
-  if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(projectTarget(projectId)) : current);
+  if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(boardTarget(s.state.projects, projectId, path)) : current);
   else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
   const done = startDeleting({ paths: [path, ...branches] });
   try {
@@ -105,7 +120,7 @@ async function removeWorktree(s: Shell, projectId: string, path: string, name?: 
 
 function projectActions(s: Shell) {
   return {
-    openKanban: (projectId: string | null) => s.startNew(projectTarget(projectId)),
+    openKanban: (projectId: string | null) => s.startNew(boardTarget(s.state.projects, projectId)),
     /**
      * New project's choice (the sidebar's menu's, the task box's project picker's): its name asked for in the sidebar's list,
      * or a folder added; its page shows as soon as it's to be made. Asked from a box (`from`), what's in it goes with it.
@@ -146,7 +161,7 @@ function projectActions(s: Shell) {
       if (folder === null) return;
       onStart();
       const here = await setUpProject(projectId, how, folder, { teamId, userId: me?.id ?? null });
-      if (here && here !== projectId && s.board?.kind === "project") s.startNew(projectTarget(here));
+      if (here && here !== projectId && s.board?.kind === "project") s.startNew(boardTarget(s.state.projects, here));
     },
     openPendingProject: (key: string) => s.setView({ kind: "making-project", key }),
     openAll: () => s.setView({ kind: "all" }),
@@ -161,6 +176,8 @@ function projectActions(s: Shell) {
       })().catch(report),
     /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
     renameBot,
+    /** A new bot in a project (its board's Bots' +): its onboarding, over the board (docs/design.md, A bot). */
+    newBot: (projectId: string) => s.setNewBotFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),
@@ -244,7 +261,7 @@ function taskActions(s: Shell) {
         const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
         const description = `This will archive the chat, but the +${status?.added} -${status?.removed} changes will stay in the folder.`;
         if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
-        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(projectTarget(projectId));
+        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(boardTarget(s.state.projects, projectId, worktreePath));
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),
@@ -306,7 +323,13 @@ function besideActions(s: Shell, linkTabs: Map<string, { id: string | null }>) {
     openAttachment: (file: FileUIPart) => s.openBeside((p) => openFile(p, attachmentKey(file), null)),
     /** What a chat's agent opens beside it, in its own column (a side chat's, its chat's), wherever the user is when it does. */
     openBesideChat: (threadId: string, change: (panes: Panes) => Panes) => s.openBeside(change, s.state.threads.find((t) => t.id === threadId)?.sideOf ?? threadId),
-    continueChat: (file: FileUIPart) => s.view.kind === "agent" && s.at && s.startNew(s.at, [file]),
+    /** Another agent's chat, continued: its board's box shown, the chat attached to its draft. */
+    continueChat: (file: FileUIPart) => {
+      if (s.view.kind !== "agent" || !s.at) return;
+      const key = draftKey(s.at);
+      setDraft(key, { files: withFile(file)(draftOf(key).files) });
+      s.startNew(s.at);
+    },
     command: (command: AppCommand, inBrowser: boolean) => commandsOf(s)[command](inBrowser),
   };
 }
@@ -425,14 +448,6 @@ export function useShellActions(s: Shell) {
       void api.browserOpen(s.shownKey).then((id) => s.updatePanes((p) => chooseBrowser(p, key, id), owner), report);
     },
     newChat: (key: string) => newSideChat(s, key),
-    /**
-     * A bot's page, from a review of its in the Background tab (its crumb there), on its Runs (the user's call, Dec 18:
-     * "it should link u to Runs not instructions tab"): ⌘← back to where it was.
-     */
-    openBot: (botId: string) => {
-      const bot = s.state.repoReviewers.find((r) => r.id === botId);
-      if (bot) s.openFrom(botPage(bot, "runs"));
-    },
   });
   useEffect(() => {
     const offs = [

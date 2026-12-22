@@ -47,7 +47,7 @@ function bridge() {
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
-  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads, closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   window.bridge = {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
@@ -66,23 +66,31 @@ function bridge() {
 
 /** What's beside each of `rows`: [added, removed] as it reads, or null. */
 const countsOf = (rows) => rows.evaluateAll((els) => els.map((el) => {
-  const counts = el.querySelector(":scope > .tool-aside > .line-counts");
+  const counts = el.querySelector(":scope > .tool-lines");
   if (!counts) return null;
   return [".added", ".removed"].map((side) => Number(counts.querySelector(side).textContent.replace(/^[+−]/, "")));
 }));
 
+/** Each one's counts right after its line, 8 on, on its words' baseline (not at the right: the user's call, Dec 22). */
 async function aligned(rows) {
-  const offsets = await rows.locator(":scope > .tool-aside > .line-counts").evaluateAll((counts) => counts.map((el) => {
+  const offsets = await rows.locator(":scope > .tool-lines").evaluateAll((counts) => counts.map((el) => {
     const row = el.closest(".tool-group, .tool-call");
-    const head = row.querySelector(".tool-group-head, .tool-call-head").getBoundingClientRect();
-    const box = el.getBoundingClientRect();
+    const head = row.querySelector(".tool-group-head, .tool-call-head");
+    // Where its words sit: a box with no height put on their baseline.
+    const baseline = (words) => {
+      const probe = document.createElement("span");
+      probe.style.cssText = "display: inline-block; width: 0; height: 0";
+      words.append(probe);
+      const at = probe.getBoundingClientRect().top;
+      probe.remove();
+      return at;
+    };
     return {
-      right: row.getBoundingClientRect().right - box.right,
-      gap: box.left - head.right,
-      middle: box.top + box.height / 2 - head.top - head.height / 2,
+      gap: el.getBoundingClientRect().left - head.getBoundingClientRect().right,
+      baseline: baseline(el.querySelector(".added")) - baseline(head.querySelector(".tool-group-title, .tool-call-title")),
     };
   }));
-  assert.ok(offsets.length && offsets.every(({ right, gap, middle }) => Math.abs(right) <= 0.5 && gap >= 8 && Math.abs(middle) <= 0.5), JSON.stringify(offsets));
+  assert.ok(offsets.length && offsets.every(({ gap, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(baseline) <= 0.5), JSON.stringify(offsets));
 }
 
 async function check(page) {
@@ -106,11 +114,11 @@ async function check(page) {
   };
   await toggle.waitFor();
 
-  // Folded, the run's lines added up, centered at the right, its digits in --added and --removed.
+  // Folded, the run's lines added up, right after its line, its digits in --added and --removed.
   const expected = await page.evaluate(() => window.expected);
   const total = expected.reduce(([a, r], lines) => (lines ? [a + lines[0], r + lines[1]] : [a, r]), [0, 0]);
   assert.deepEqual(await countsOf(group), [total]);
-  const counts = group.locator(":scope > .tool-aside > .line-counts");
+  const counts = group.locator(":scope > .tool-lines");
   assert.equal(await counts.getAttribute("aria-label"), `Changes: ${total[0]} lines added, ${total[1]} removed`);
   const look = await counts.evaluate((el) => {
     const color = (name) => {

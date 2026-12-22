@@ -6,8 +6,8 @@ import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { ArrowUpRight, House, UsersRound } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
-import { BoardBots } from "./BoardBots";
-import { BoardSection, byCreator, sectionsOf, type Person, type SessionGroup } from "./BoardSections";
+import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
+import { BoardSection, byCreator, sectionsOf, SessionParts, usePages, useRevealed, type Person, type ShownList } from "./BoardSections";
 import { Find } from "./find/FindBar";
 import { FOLDED, ON_TOP, useOpenAdded, type GroupId } from "./boardStatus";
 import { BoardTasks, byOrder, useBoardOrder, type Drag } from "./boardOrder";
@@ -18,7 +18,7 @@ import { askBox, newEntries } from "./NewChat";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { priorityMenu, repeatMenu } from "./priorityMenu";
 import { usePopupBounds } from "./popups";
-import { revealOnBoard, useRevealing } from "./moved";
+import { revealOnBoard, useBoardScroll } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
 import { editThread, markRead, markUnread, renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
@@ -27,7 +27,6 @@ import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
-import { BotTally, tallyOf } from "./BotTally";
 import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
@@ -138,7 +137,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "newBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -183,11 +182,9 @@ export function openRow(row: Row, { state, actions }: MenuContext) {
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { state, projects, statuses, actions }: MenuContext) {
-  const tally = row.kind === "local" ? tallyOf(row.worktreePath, row.chat.projectId, state.reviewRuns, state.repoReviewers) : null;
+export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
   return {
     lines: linesOfRow(row, projects, statuses),
-    bots: tally && <BotTally tally={tally} />,
     history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
   };
 }
@@ -284,12 +281,12 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
 }
 
 /**
- * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes;
- * one picked, its box asked for it (askBox). Remote boards offer settings without the New submenu.
+ * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes,
+ * one picked, its box asked for it (askBox); and a Review bot (`bot`), as its Bots' + makes one. Remote boards offer settings
+ * without the New submenu.
  */
-function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
-  // New › on the board: its box making that, opened out, as every New opens it.
-  const kinds = newEntries((kind) => askBox(kind));
+function BoardMenu({ project, menu, bot, children }: { menu: MenuEntry[]; project: Project | null; bot: MenuEntry[]; children: ReactNode }) {
+  const kinds = [...newEntries((kind) => askBox(kind)), ...bot];
   return (
     <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
@@ -301,7 +298,7 @@ function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Pr
  * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its tasks in groups, in the order they were dragged into (those not dragged yet first,
  * newest first), those shared from elsewhere too (to read); then the box that makes another. Right-clicked anywhere but a row
- * or the box, its own menu (BoardMenu). Its ⋯ at its title bar's right; its filter under the bar, over its tasks.
+ * or the box, its own menu (BoardMenu). Its ⋯ at its title bar's right; its filter over its tasks, scrolled with them.
  * Never beside a task's chat: the board is its page (docs/design.md, The board).
  */
 export function Kanban({ state, scope, justMeFor, suggestions, composer, actions }: { state: AppState; scope: Scope; justMeFor: string | null; suggestions: ReactNode; composer: ReactNode; actions: BoardActions }) {
@@ -309,8 +306,9 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const projects = useMemo(() => (scope.kind === "all" ? state.projects : [project].filter((p) => p !== null)), [scope.kind, project, state.projects]);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<GroupId | "bots">>(() => new Set(FOLDED));
-  const scopeKey = project?.id ?? scope.kind;
-  const { person, onFilter } = useCreatorFilter(`${state.cloud.currentTeam}:${scopeKey}`);
+  // A team that connects after an offline start brings a different board, not new additions to the local one.
+  const scopeKey = `${state.cloud.currentTeam}:${project?.id ?? scope.kind}`;
+  const { person, onFilter, scroll } = useBoardKept(scopeKey);
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   // Every worktree's read afresh, each row's: not only those a task's page shows (statusFocus).
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), queryFn: () => api.getStatus(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
@@ -322,21 +320,20 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.
   const [board, root] = useState<HTMLDivElement | null>(null);
   const creators = useMemo(() => byCreator(state, rows), [state, rows]);
-  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null) });
-  const people = creators.flatMap((c) => c.person ? [c.person] : []);
   const groups = sectionsOf(creators, person);
+  const { pages, more, show } = usePages(scopeKey, groups);
+  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null), show });
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' review bots, first, while there are any, as a group of tasks is (one's made in the box: Review bot).
+  // Its projects' review bots, first, as a group of tasks is: with none yet too, its + making the first, where one can be.
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
-  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
-  const bots = reviewers.length > 0 && (
-    <BoardBots key="bots" bots={reviewers} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
-  );
-  const list = ({ rows: inGroup, person: creator, own }: SessionGroup) => (
+  const places = botPlaces(projects, actions.newBot);
+  useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))), show });
+  const bots = (reviewers.length > 0 || places.length > 0) && <BoardBots key="bots" bots={reviewers} places={places} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />;
+  const list = ({ rows: inGroup, shown, person: creator, own }: ShownList) => (
     <BoardTasks
       key={creator?.id ?? "local"}
-      rows={inGroup}
+      rows={inGroup} shown={shown}
       order={order}
       renaming={renaming}
       layer={board}
@@ -364,15 +361,16 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   );
   const groupView = ({ id, label, count, lists }: (typeof groups)[number]) => (
     <BoardSection key={id} group={id} name={label} count={count} folded={folded.has(id)} onFold={fold(id)}>
-      {lists.map(list)}
+      <SessionParts group={id} lists={lists} pages={pages} onMore={(part) => more(id, part)} list={list} />
     </BoardSection>
   );
   return (
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
-      <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
+      <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
-      <BoardMenu menu={menu} project={project}>
-        <div className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
+      <BoardMenu menu={menu} project={project} bot={newBotEntry(places)}>
+        <div ref={scroll.ref} className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
+          <Filters person={person} people={creators.flatMap((c) => (c.person ? [c.person] : []))} onChange={onFilter} />
           <div className="kanban-tasks">
             {bots}
             {groups.filter((g) => ON_TOP.has(g.id)).map(groupView)}
@@ -390,6 +388,9 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
 
 const statusesOf = (all: { data?: Statuses | undefined }[]): Statuses => Object.fromEntries(all.flatMap((q) => Object.entries(q.data ?? {})));
 
+/** What's kept of each team's board as it was left: its creator filter, and where it's scrolled (Back puts it back there). */
+const useBoardKept = (key: string) => ({ ...useCreatorFilter(key), scroll: useBoardScroll(key) });
+
 /** Keep each team and board's creator filter as it was left. No one picked means everyone. */
 function useCreatorFilter(key: string) {
   const [filters, setFilters] = useState<Readonly<Record<string, Person | null>>>({});
@@ -397,34 +398,14 @@ function useCreatorFilter(key: string) {
   return { person: filters[key] ?? null, onFilter };
 }
 
-/** View on board opens the task's group and reveals its row even when filtered out. */
-function useRevealed(creators: SessionGroup[], board: { folded: ReadonlySet<GroupId | "bots">; person: Person | null; unfold: (id: GroupId) => void; unfilter: () => void }) {
-  const revealing = useRevealing();
-  if (!revealing) return;
-  for (const { person, rows } of creators) {
-    const shown = rows.find((r) => r.key === revealing);
-    if (!shown) continue;
-    if (board.folded.has(shown.group)) board.unfold(shown.group);
-    if (board.person && person?.id !== board.person.id) board.unfilter();
-    return;
-  }
-}
-
-type BoardHeadProps = { project: Project | null; menu: MenuEntry[]; person: Person | null; people: Person[]; onFilter: (person: Person | null) => void };
-
-/** The project actions stay in the title bar. The creator filter sits just below, above the scrolling tasks. */
-function BoardHead({ project, menu, person, people, onFilter }: BoardHeadProps) {
+/** The project actions stay in the title bar. The creator filter (Filters) is the first thing in the tasks' scroll. */
+function BoardHead({ project, menu }: { project: Project | null; menu: MenuEntry[] }) {
   return (
-    <>
-      <BoardTitle project={project}>
-        <div className="board-tools">
-          <MoreMenu className="icon-button board-more" entries={menu} />
-        </div>
-      </BoardTitle>
-      <div className="board-filter-bar">
-        <Filters person={person} people={people} onChange={onFilter} />
+    <BoardTitle project={project}>
+      <div className="board-tools">
+        <MoreMenu className="icon-button board-more" entries={menu} />
       </div>
-    </>
+    </BoardTitle>
   );
 }
 
@@ -458,44 +439,47 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
   );
 }
 
+/** Over the tasks, in their scroll: it scrolls with them, so none are cut off under it. */
 function Filters({ person, people, onChange }: { person: Person | null; people: Person[]; onChange: (person: Person | null) => void }) {
   const bounds = usePopupBounds();
   // While one's picked: their face first, the others faded under it. While none is: Everyone's E alone.
   const faces = person ? [person, ...people.filter((p) => p.id !== person.id)] : [];
   return (
-    <div className="board-filters">
-      <DropdownMenu.Root>
-        <Tip label="Filter by creator">
-          <DropdownMenu.Trigger asChild>
-            <button type="button" className="facepile" aria-label="Filter by creator" data-filtered={person ? "" : undefined}>
-              {faces.length === 0 && (
-                <span className="facepile-face">
-                  <EveryoneAvatar />
-                </span>
-              )}
-              {faces.slice(0, 3).map(({ id, name }, i) => (
-                // The first on top, the others tucked under it.
-                <span key={id} className={clsx("facepile-face", id !== person?.id && "faded")} style={{ zIndex: 3 - i }}>
-                  <Avatar name={name} />
-                </span>
-              ))}
-              {faces.length > 3 && <span className="facepile-more">+{faces.length - 3}</span>}
-            </button>
-          </DropdownMenu.Trigger>
-        </Tip>
-        <DropdownMenu.Portal>
-          <DropdownMenu.Content className="menu" align="end" sideOffset={4} {...bounds}>
-            <div className="menu-scroll">
-              {[null, ...people].map((who) => (
-                <DropdownMenu.Item key={who?.id ?? ""} className="menu-item" data-checked={person?.id === who?.id || undefined} onSelect={() => onChange(who)}>
-                  {who ? <Avatar name={who.name} /> : <EveryoneAvatar />}
-                  <span className="label">{who?.name ?? "Everyone"}</span>
-                </DropdownMenu.Item>
-              ))}
-            </div>
-          </DropdownMenu.Content>
-        </DropdownMenu.Portal>
-      </DropdownMenu.Root>
+    <div className="board-filter-bar">
+      <div className="board-filters">
+        <DropdownMenu.Root>
+          <Tip label="Filter by creator">
+            <DropdownMenu.Trigger asChild>
+              <button type="button" className="facepile" aria-label="Filter by creator" data-filtered={person ? "" : undefined}>
+                {faces.length === 0 && (
+                  <span className="facepile-face">
+                    <EveryoneAvatar />
+                  </span>
+                )}
+                {faces.slice(0, 3).map(({ id, name }, i) => (
+                  // The first on top, the others tucked under it.
+                  <span key={id} className={clsx("facepile-face", id !== person?.id && "faded")} style={{ zIndex: 3 - i }}>
+                    <Avatar name={name} />
+                  </span>
+                ))}
+                {faces.length > 3 && <span className="facepile-more">+{faces.length - 3}</span>}
+              </button>
+            </DropdownMenu.Trigger>
+          </Tip>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className="menu" align="end" sideOffset={4} {...bounds}>
+              <div className="menu-scroll">
+                {[null, ...people].map((who) => (
+                  <DropdownMenu.Item key={who?.id ?? ""} className="menu-item" data-checked={person?.id === who?.id || undefined} onSelect={() => onChange(who)}>
+                    {who ? <Avatar name={who.name} /> : <EveryoneAvatar />}
+                    <span className="label">{who?.name ?? "Everyone"}</span>
+                  </DropdownMenu.Item>
+                ))}
+              </div>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+      </div>
     </div>
   );
 }

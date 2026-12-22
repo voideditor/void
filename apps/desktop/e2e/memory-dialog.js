@@ -17,7 +17,7 @@ function bridge() {
   let ai = { ...defaults, side: defaults, before: defaults, providers, models };
   const cloud = { available: true, currentTeam: team.id, me, teams: [team] };
   const projects = [{ id: "project", name: "Orbit", repo: "github.com/studio/orbit", remote: true, path: null, git: false, teamScope: { projectId: "project", teamId: team.id, userId: me.id }, defaultBranch: null, branch: null, archived: [], worktrees: [] }];
-  const state = { projects, cloud, threads: [], closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
+  const state = { projects, cloud, threads: [], closedBackgroundAgents: [], remoteTasks: [], teammateRequests: [], agentTabs: {}, replying: [], stopping: [], replyingSince: {}, subagents: {}, work: {}, requests: [], recurring: [], repoReviewers: [], reviewRuns: [] };
   const events = {};
   let envVars = ["SHOP_REGION"];
   let commitCredit = true;

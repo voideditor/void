@@ -1,6 +1,6 @@
 // The board (docs/design.md, The Kanban): a project's home, its name with ⋯ (Project settings, Just me), its tasks in groups
 // from the top and the new task's input box kept at the bottom, no tabs and no column beside it. Enter starts a task, In
-// progress, and opens it. ⌘Enter makes a review bot. An older task saved before it was started can still be started from its
+// progress, and opens it. An older task saved before it was started can still be started from its
 // row (its status button). Tasks are shared with the team unless
 // made in Just me, which tints the window and shows a person by its name till the next task's sent; each row says who sees it
 // task's row. A task (docs/design.md, A task): its project › its title over Main agent, its agents' tabs (each a branch of its own, in a new worktree: + or ⌘T adds one, × deletes it after
@@ -169,7 +169,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     runs: await page.locator(".kanban .task-run").count(),
   };
   check(
-    JSON.stringify(placed.headings) === JSON.stringify(["In progress", "Backlog"]) && placed.group === "backlog" && JSON.stringify(placed.statuses) === JSON.stringify(["Status: Backlog", "Status: In progress"]) && placed.runs === 0,
+    JSON.stringify(placed.headings) === JSON.stringify(["Bots", "In progress", "Backlog"]) && placed.group === "backlog" && JSON.stringify(placed.statuses) === JSON.stringify(["Status: Backlog", "Status: In progress"]) && placed.runs === 0,
     "an unstarted task sits in the Backlog, the active one In progress",
     placed,
   );
@@ -222,7 +222,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   };
   const chore = await runAndReturn("Private chore");
   check(chore?.visibility === "private", "the task made in it isn't shared", chore?.visibility);
-  const rowFill = (title) => row(title).evaluate((r) => {
+  const rowFill = (title) => row(title).evaluate(async (r) => {
+    // Its flash as the board's come back to from it over first (docs/design.md, Moved rows): it's where --hover and
+    // --selected are drawn.
+    const mine = document.getAnimations().filter((a) => a.effect?.target === r && a.effect.getComputedTiming().endTime !== Infinity);
+    await Promise.all(mine.map((a) => a.finished.catch(() => {})));
     const fill = getComputedStyle(r, "::before");
     return [getComputedStyle(r).background, fill.background, fill.boxShadow].join(" ");
   });

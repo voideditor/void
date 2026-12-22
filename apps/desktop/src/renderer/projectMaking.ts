@@ -1,9 +1,9 @@
 import type { AppState, NewProjectKind } from "../shared/types";
 import { api } from "./api";
-import { draftKey, moveDraft } from "./newChatDrafts";
+import { boardKey, moveDraft, shownTeam } from "./composerDrafts";
 import { addProject, queryClient, stateKey } from "./queries";
 import type { Box, Shell } from "./shell";
-import { projectTarget } from "./target";
+import { boardTarget } from "./target";
 import { report } from "./ui/ErrorPopups";
 
 /**
@@ -14,6 +14,8 @@ import { report } from "./ui/ErrorPopups";
 export function makeProject(s: Shell, name: string, make: () => Promise<string | null>, from?: Box) {
   const key = `project:${Date.now()}:${Math.random()}`;
   const before = s.view;
+  // The box it's asked from is this team's, and so is the project: its draft goes with it there, whichever team's shown once it's made.
+  const team = shownTeam();
   s.setMakingProjects((all) => [...all, { key, name }]);
   s.setView({ kind: "making-project", key });
   const done = (projectId: string | null) => {
@@ -21,12 +23,12 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
     const shown = s.viewNow.current;
     if (shown.kind !== "making-project" || shown.key !== key) return;
     if (projectId === null) return s.setView(before);
-    const to = projectTarget(projectId);
+    const to = boardTarget(queryClient.getQueryData<AppState>(stateKey)?.projects ?? s.state.projects, projectId);
     if (from) {
-      moveDraft(draftKey(from.target), draftKey(to));
+      moveDraft(boardKey(from.target, team), boardKey(to, team));
       s.markBox(from.target, false);
     }
-    s.startNew(to, from?.files);
+    s.startNew(to);
   };
   void make().then(done, (err: unknown) => {
     done(null);

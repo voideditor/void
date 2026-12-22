@@ -228,7 +228,9 @@ const saved = (t) => JSON.parse(threadFile(t));
     "its buttons on the card's own background, no gray strip, at its left under its words, its main one first; how far along at its right",
     foot,
   );
-  check((await page.locator(".thread .asks:visible").count()) === 1 && await asks.evaluate((el) => !el.nextElementSibling), "one question card at the end of the chat");
+  // At the end, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
+  const atEnd = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).every((next) => next.matches(".reply-left"));
+  check((await page.locator(".thread .asks:visible").count()) === 1 && await asks.evaluate(atEnd), "one question card at the end of the chat");
   check((await transcript.locator(".reply-pending").count()) === 0, "the cube stays hidden while waiting for an answer");
   const next = asks.getByRole("button", { name: "Next" });
   check(await next.isDisabled(), "Next waits until the question has an answer");
@@ -322,7 +324,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(A);
   const messages = saved(A).messages;
   const skippedCall = messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-ask_user_options");
-  check(skippedCall?.state === "output-available" && skippedCall.output?.skipped === true, "a normal reply completes the waiting call as skipped", skippedCall);
+  check(skippedCall?.state === "output-error" && skippedCall.errorText === "The user stopped this.", "a message sent instead interrupts the reply: the waiting call ends stopped", skippedCall);
   check(messages.filter((m) => m.role === "user" && m.text === "Skip those and use the defaults").length === 1 &&
     messages.at(-1).text.includes("Skip those and use the defaults"), "the user's reply reaches the agent once");
   check(!(await transcript.locator(".asks, .tool-waiting, .steer-queue").count()) && (await bubbles.count()) === 2,
@@ -455,7 +457,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   check((await replying(A)) && !saved(A).messages.at(-1).parts?.some((p) => p.type === "tool-ask_user_text"), "the reply waits on it: still going, nothing of it saved yet");
   check(!(await transcript.locator(".tool-call-title", { hasText: "Waiting for you: Review the plan" }).count()), "only the card shows the text prompt");
   const waiting = await asks.evaluate((el) => ({ about: el.querySelector(".asks-about")?.textContent, title: el.querySelector(".asks-title")?.textContent, field: el.querySelector(".reply-field")?.getAttribute("placeholder") ?? null }));
-  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: "Reply" }) && await asks.evaluate((el) => !el.nextElementSibling), "the chat ends with Waiting for you, the question, and a line to reply on", waiting);
+  check(JSON.stringify(waiting) === JSON.stringify({ about: "Waiting for you", title: "Review the plan", field: "Reply" }) && await asks.evaluate(atEnd), "the chat ends with Waiting for you, the question, and a line to reply on", waiting);
   check((await transcript.locator(".reply-pending").count()) === 0, "a text question waiting has no live activity");
   const review = await notified();
   check(review === "Review the plan · Plan the API", "and so does a notification", review);
@@ -513,26 +515,27 @@ const saved = (t) => JSON.parse(threadFile(t));
     { reply: saved(C).messages.at(-1).text, notes, other },
   );
 
-  // Written in the input box instead: a steer, which skips it (its agent told so), titled with nothing, and the reply goes on to it.
+  // Written in the input box instead: it interrupts the reply (docs/design.md, Interrupting a reply), its call ending stopped,
+  // titled with nothing, and the next turn answers it.
   await open("Other work");
   await send('/tool ask_user_text {"awaiting":"Name the API"}');
   await waitingOn("Name the API");
-  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === "Steer", "while it waits, the input box steers");
+  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === "Interrupt", "while it waits, the input box interrupts");
   const had = saved(C).messages.length;
   await page.fill(".thread-composer textarea", "Not now, fix the tests first");
   await page.press(".thread-composer textarea", "Enter");
-  check(await until(async () => (await asks.count()) === 0, 5000), "a message in the input box skips it: the card's gone");
+  check(await until(async () => (await asks.count()) === 0, 5000), "a message in the input box ends it: the card's gone");
   await until(async () => saved(C).messages.length >= had + 2 && saved(C).messages.at(-1).role === "assistant" && !(await replying(C)), 15000);
   const turnAfter = saved(C).messages.slice(had);
   const skippedAsk = turnAfter.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   const sent = turnAfter.find((m) => m.role === "user");
   check(
-    skippedAsk?.output?.skipped === true && /wrote to you in the chat instead/.test(skippedAsk.output.note ?? "") && sent?.steered && sent.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
-    "its call returns skipped, its agent told their message comes next, which it goes on to",
-    { output: skippedAsk?.output, kinds: turnAfter.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
+    skippedAsk?.state === "output-error" && skippedAsk.errorText === "The user stopped this." && sent?.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
+    "its call ends stopped, and the message goes as the next turn, which answers it",
+    { ask: skippedAsk && { state: skippedAsk.state, error: skippedAsk.errorText }, kinds: turnAfter.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
   );
   const steerText = await transcript.locator(".message-text", { hasText: "Not now, fix the tests first" }).first().innerText();
-  check(steerText === "Not now, fix the tests first" && !(await transcript.getByText("Name the API", { exact: true }).count()), "the steer has no question over it, and nothing of the question stays", steerText);
+  check(steerText === "Not now, fix the tests first" && !(await transcript.getByText("Name the API", { exact: true }).count()), "the message has no question over it, and nothing of the question stays", steerText);
 
   // ⌘W on the agent's tab is its ×: it asks first, closing nothing till that's answered (Escape: nothing closed, the chat still
   // waiting). Real key presses reach the app's shortcuts (before-input-event); Playwright's don't, so it's pressed the way

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BOARD_GROUPS, boardGroupOf, moveTo, type BoardGroup, type TaskStatus, type WorkState } from "../shared/kanban";
-import { isSideChat, type AppState, type Project, type ThreadInfo } from "../shared/types";
+import { isSideChat, type AppState, type Project, type ThreadHead, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { restoreWorktree, unarchive, updateState } from "./queries";
 import type { MenuEntry } from "./RightClickMenu";
@@ -38,14 +38,15 @@ type Fold = GroupId | "bots";
 /**
  * A folded group something's added to, opened (`unfold`) so it shows there (the user's call, Dec 17: "if something gets added
  * to a category ... it should always do this"): a row new on the board or come from another group (its Status picked, Run, a
- * teammate's moved), a bot made. Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a
- * teammate's task first seen (synced in as the app opens).
+ * teammate's moved), a bot made; and, for one come from another group, its part's See more opened as far as it (`show`).
+ * Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a teammate's task first seen
+ * (synced in as the app opens).
  */
 export function useOpenAdded(
   scope: string,
   rows: readonly { key: string; group: GroupId; kind: "local" | "remote" }[],
   bots: readonly { id: string }[],
-  board: { folded: ReadonlySet<Fold>; unfold: (groups: ReadonlySet<Fold>) => void },
+  board: { folded: ReadonlySet<Fold>; unfold: (groups: ReadonlySet<Fold>) => void; show: (keys: ReadonlySet<string>) => void },
 ): void {
   const now = new Map<string, Fold>([...rows.map((r) => [r.key, r.group] as const), ...bots.map((b) => [`bot:${b.id}`, "bots"] as const)]);
   const sig = [scope, ...[...now].map(([key, group]) => `${key}:${group}`)].join("\n");
@@ -54,9 +55,12 @@ export function useOpenAdded(
   setSeen({ scope, sig, groups: now });
   if (seen.scope !== scope) return;
   const remote = new Set(rows.filter((r) => r.kind === "remote").map((r) => r.key));
-  const moved = ([key, group]: [string, Fold]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key));
-  const added = new Set([...now].filter((entry) => moved(entry) && board.folded.has(entry[1])).map(([, group]) => group));
+  const moved = [...now].filter(([key, group]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key)));
+  const added = new Set(moved.filter(([, group]) => board.folded.has(group)).map(([, group]) => group));
   if (added.size > 0) board.unfold(added);
+  // Only one come from another group: a new one's the newest, first in its list already.
+  const across = moved.filter(([key]) => seen.groups.has(key)).map(([key]) => key);
+  if (across.length > 0) board.show(new Set(across));
 }
 /** Its group (shared/kanban.ts boardGroupOf, as the agents' tools have it too): Backlog, its Status's not started. */
 export const groupOf = (status: Status, chat?: ThreadInfo, repeats = false): GroupId => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
@@ -119,14 +123,11 @@ export function statusMenu({ group, chat }: { group: GroupId; chat: ThreadInfo }
   return PLACES.map(([id, label], i) => ({ label, key: String(i), icon: <StateIcon state={id} />, checked: now === id, run: () => now !== id && move(id) }));
 }
 
-/**
- * A chat archived, or in a task whose worktree is: shown only to read, its input box's place a bar saying so with Restore
- * (its task's worktree back) or Reopen (its own chat, closed); null for one that isn't.
- */
-export function restoreOf(state: AppState, chat: ThreadInfo): { label: string; run: () => void } | null {
-  if (chat.archivedAt) return { label: "Restore", run: () => unarchive(chat.id) };
+/** The archive notice says whether Restore brings back just this chat or the whole worktree. */
+export function restoreOf(state: AppState, chat: ThreadHead): { detail: string; run: () => void } | null {
+  if (chat.archivedAt) return { detail: "Restore this chat to continue.", run: () => unarchive(chat.id) };
   const project = state.projects.find((p) => p.id === chat.projectId);
   const archived = chat.worktreePath === null ? undefined : project?.archived.find((w) => w.path === chat.worktreePath);
   if (!project || !archived) return null;
-  return { label: "Restore", run: () => restoreWorktree(project.id, archived.task ?? archived.path) };
+  return { detail: "Restore this worktree to continue.", run: () => restoreWorktree(project.id, archived.task ?? archived.path) };
 }

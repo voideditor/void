@@ -4,7 +4,7 @@ import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { use, useId, useState } from "react";
 import { senderLabel } from "../shared/messages";
 import type { Message, MessagePermission } from "../shared/types";
-import { ChatButton, CopyButton } from "./Markdown";
+import { ChatButton, CopyButton, useAway } from "./Markdown";
 import { useMessageReceipt } from "./messageReceipts";
 import { MessageSender, useMessageFold } from "./MessageText";
 import { useAppState } from "./queries";
@@ -122,10 +122,11 @@ function MessageRoute(props: RouteProps) {
 
 function LocalRoute(props: RouteProps) {
   const state = useAppState();
+  const away = useAway(props.id);
   const local = state?.threads.find((thread) => thread.id === props.id);
   if (!local || !state) return <RouteLabel {...props} />;
   const title = tabNameOf(state, local.id) ?? (props.title || local.title);
-  return <RouteLabel {...props} title={title} chat={local.id} />;
+  return <RouteLabel {...props} title={title} chat={local.id} away={away} />;
 }
 
 function SharedRoute(props: RouteProps & { sharedId: string }) {
@@ -133,9 +134,9 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
   return <RouteLabel {...props} {...shared} />;
 }
 
-/** The name opens the chat. The rest of the header, through the caret, toggles the message. */
-function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"]["detail"] }) {
-  const { sender, title, chat, status, text, open, toggle } = props;
+/** The name opens the chat (`away`: where it is, whole, if it's in another task). The rest of the header, through the caret, toggles the message. */
+function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"]["detail"]; away?: readonly string[] | null | undefined }) {
+  const { sender, title, chat, away, status, text, open, toggle } = props;
   const name = sender ? title : title || "another chat";
   const labelId = useId();
   const link = status !== "waiting" && chat;
@@ -155,7 +156,7 @@ function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"
           </button>
         </Tip>
       ) : <span className="label">{label}</span>}
-      {link && <> <ChatButton chat={link} cut><bdi>{name}</bdi></ChatButton></>}
+      {link && <> <ChatButton chat={link} cut away={away}><bdi>{name}</bdi></ChatButton></>}
     </span>
   );
 }

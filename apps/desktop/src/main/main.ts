@@ -17,6 +17,7 @@ import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
 import { registerCloud } from "./cloud";
 import { commitCreditHandlers } from "./commitCredit";
+import { composerDraftHandlers } from "./composerDrafts";
 import { memoryHandlers } from "./memories";
 import { skillHandlers } from "./skills";
 import { openStore, store } from "./data";
@@ -30,7 +31,8 @@ import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
-import { stopRepliesOnQuit } from "./replies";
+import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
+import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
 import { dropOldDefaults } from "./repoReviewers";
@@ -50,7 +52,7 @@ import { editHandlers } from "./edits";
 import { turnEditHandlers } from "./turnEdits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
-import { confirmUpdateOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
+import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
 import { registerWidgetScheme, serveWidgets } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
@@ -124,6 +126,11 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
+  const cutOff = await takeCutOff(store).catch((err: unknown) => {
+    console.error("Couldn't read the chats the last quit cut off:", err);
+    return new Set<string>();
+  });
   recurring.start(makeRecurring);
   // As a reply starts or ends, the user's asked something or answers, or a background agent starts or ends: the page told,
   // and the computer kept awake for it or let sleep (caffeinate.ts).
@@ -133,7 +140,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   };
   const ai = await registerAiIpc(store, changed);
   // Its background agents' chats known, and turns a quit cut off told of (agent/agents.ts), before any reply starts.
-  await afterRestart(store).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
+  await afterRestart(store, cutOff).catch((err: unknown) => console.error("Agents cut off by the last quit couldn't be told of:", err));
   onReplyEnded((threadId, outcome) => {
     void finished(threadId).then(stateChanged);
     void prReviewEnded(threadId).catch((err: unknown) => console.error("A PR review failed:", err));
@@ -156,7 +163,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   onCommandRan(terminalRan);
   return {
     ...ai,
-    ...registerCloud({ replying: replyingThreads, liveReply, status: projectWorktreeStatus }),
+    // A task's shared with its pull request and whether it's merged: as last read will do, not every worktree read afresh.
+    ...registerCloud({ replying: replyingThreads, liveReply, status: (projectId) => projectWorktreeStatus(projectId, []) }),
     ...billingHandlers,
     ...memoryHandlers,
     ...skillHandlers,
@@ -184,6 +192,8 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     pickAttachments,
     saveImage,
     takeScreenshot,
+    // What's in each input box and not sent, kept across restarts (composerDrafts.ts).
+    ...composerDraftHandlers(store),
     // A chat's background agents and commands, for their tabs (docs/design.md, A run): what they've done, and the user's Stop.
     taskLog: async (threadId, id) => workLog(threadId, id) ?? (await backgroundLog(store, threadId, id)),
     stopTask: async (threadId, id) => {
@@ -196,12 +206,13 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
       settingsReady = ready;
       if (ready && pendingBilling) openBillingSettings();
     },
-    // The page has drawn what it first shows (main.tsx): the window shows.
+    // The page has drawn what it first shows (main.tsx): the window shows, and the chats the last quit cut off go on in it.
     windowDrawn: () => {
       const win = appWindow();
       if (win && !hidden && !win.isVisible()) win.show();
       drawn = true;
       if (pendingBilling) openBillingSettings();
+      void resumeCutOff(store);
     },
   };
 }
@@ -287,6 +298,9 @@ function createWindow(): BrowserWindow {
   // A press on a bar's empty room drags the window and never reaches the page (the window's drag area keeps it), so the
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
+  // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
+  win.on("focus", () => emit("window:focus", true));
+  win.on("blur", () => emit("window:focus", false));
   handleShortcuts(win.webContents, false);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);
@@ -393,14 +407,18 @@ void app.whenReady().then(async () => {
 let quitting = false;
 let quitNow = false;
 async function prepareQuit(): Promise<void> {
-  if (!(await confirmUpdateOnQuit())) {
+  // An update withdrawn that can't be taken back calls the quit off, the user told: it would go in as the app quits (updates.ts).
+  if (!(await confirmUpdateOnQuit()) || !(await disarmUpdatesOnQuit())) {
     quitting = false;
     return;
   }
+  // The chats this quit cuts off that go on by themselves as the app next starts (resumeAfterQuit.ts).
+  const cutOff = resumableOnQuit();
   stopRepliesOnQuit();
   stopAllTasks();
   await Promise.allSettled([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()]);
   await flushReplies().catch((err: unknown) => console.error("Couldn’t save replies on quit:", err));
+  await rememberCutOff(store, cutOff).catch((err: unknown) => console.error("Couldn’t note the chats to resume:", err));
   quitNow = true;
   // On a later turn: within the quit being put off, quitting again would be undone with it.
   setImmediate(() => app.quit());

@@ -13,7 +13,7 @@ export const ASK_TEXT_TOOL = "ask_user_text";
 /** What it says, the user having written since without seeing it: what they wrote comes next, in this turn or the next. */
 const NOT_ASKED = "Not shown: the user sent you a message while you were working, before seeing this. It comes next. Answer it, then ask again only if you still need to.";
 
-/** What it says, skipped by the user writing in the chat instead of on its line: what they wrote is no answer to it. */
+/** What it says, skipped by the user writing in the chat instead of answering it: what they wrote is no answer to it. */
 const WROTE_INSTEAD = "The user skipped this and wrote to you in the chat instead. Their message comes next.";
 
 const ACTIONS = "Use actions for one decision with two short, distinct, single-line labels, primary first. Put context in the question. Omit descriptions and multi-select.";
@@ -71,7 +71,7 @@ function askTools(ctx: ToolContext) {
     }),
     ask_user_options: tool({
       description:
-        'Ask 1 to 4 questions with 2 to 4 options each when the choice changes what you do. The user can type an answer or skip individual questions. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands. Waits for answers. If the user answers only some questions, skippedQuestions lists the others.',
+        'Ask the user 1 to 4 questions with 2 to 4 options each when the choice changes what you do. Say what they need to know in your reply first. It waits for their answers and returns them. They can type an answer or skip individual questions: if they answer only some, skippedQuestions lists the others. If they write to you in the chat instead, the questions are skipped, and their message comes next. For a simple decision, layout "actions" offers two buttons that answer immediately and a text reply, with no Skip or Submit. Answers never authorize commands.',
       inputSchema: z.object({
         layout: z.enum(["actions"]).optional().describe(ACTIONS),
         questions: z
@@ -88,8 +88,10 @@ function askTools(ctx: ToolContext) {
       }).refine((input) => !input.layout || isActionQuestion(input), ACTIONS),
       execute: async ({ questions, layout }, { toolCallId }) => {
         if (new Set(questions.map((q) => q.question)).size < questions.length) throw new Error("Each question must be different.");
+        // As ask_user_text's: what they've sent since, they sent without seeing these.
+        if (await ctx.unread?.()) return { shown: false, note: NOT_ASKED };
         const answers = await ctx.ask(toolCallId, { kind: "questions", questions, ...(layout && { layout }) });
-        if (typeof answers !== "object" || answers === null) return { skipped: true, note: SAID_NO.skipped };
+        if (typeof answers !== "object" || answers === null) return { skipped: true, note: answers === false ? WROTE_INSTEAD : SAID_NO.skipped };
         const skippedQuestions = questions.flatMap(({ question }) => Object.hasOwn(answers, question) ? [] : [question]);
         return skippedQuestions.length ? { answers, skippedQuestions } : { answers };
       },
@@ -140,7 +142,7 @@ function envTool(ctx: ToolContext) {
   if (!env || ctx.cwd === null) return {};
   return {
     ask_user_env_var: tool({
-      description: "Ask for a secret your project's commands need, like an API key. The user enters it in a hidden field and chooses where to save it. Commands get the environment variable. This tool returns only its status. Never ask for secrets in chat or print their values.",
+      description: "Ask for a secret your project's commands need, like an API key. The user enters it in a hidden field and chooses where to save it. It waits for them to save or skip it, and returns only its status. Commands get the environment variable. Never ask for secrets in chat or print their values.",
       inputSchema: z.object({
         name: z.string().regex(ENV_NAME).describe("e.g. STRIPE_SECRET_KEY"),
         reason: z.string().describe("What it's for, in a sentence the user sees"),

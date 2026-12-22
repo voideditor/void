@@ -21,20 +21,22 @@ async function folderless(t, ...flags) {
   return launch(t, home, data, bin, flags);
 }
 
-// A relaunch uses exactly what the previous process left on disk.
-async function launch(t, home, data, bin, flags) {
+// A relaunch uses exactly what the previous process left on disk. `setup`, given the app as soon as it's started, runs before
+// its window draws, when the chats the last quit cut off go on (main/resumeAfterQuit.ts): what it returns is `prepared`.
+async function launch(t, home, data, bin, flags, setup) {
   const app = await electron.launch({
     executablePath: require("electron"), args: [path.join(__dirname, "../.."), "--hidden", "--mock-ai", ...flags],
     env: { ...process.env, HOME: home, PATH: bin, SHELL: "/bin/sh", VOID_AGENT_BIN: bin, VOID_DATA_DIR: data, VOID_MODELS_PATH: path.join(data, "api.json"), VOID_PROVIDER_ENV: "{}" },
   });
   t.after(() => app.close());
+  const prepared = await setup?.(app);
   const page = await app.firstWindow();
   page.setDefaultTimeout(10000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.locator(".new-chat").waitFor();
   assert.equal(await page.evaluate(async () => (await window.api.getState()).projects.some((p) => p.path)), false);
-  return { app, page, errors, data, relaunch: () => launch(t, home, data, bin, flags) };
+  return { app, page, errors, data, prepared, relaunch: (next) => launch(t, home, data, bin, flags, next) };
 }
 
 module.exports = { folderless };

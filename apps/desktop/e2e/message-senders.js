@@ -21,7 +21,7 @@ for (const name of ["compaction", "compactor", "status", "agent/index", "agent/s
 const { currentSender, origin } = require("../dist/main/origin");
 const { appMessage } = require("../dist/main/messages");
 const { replies } = require("../dist/main/replies");
-const { acceptIncoming, acceptTeammate, addSteer, needsFollowUp, reorder, steerOf, takeBack, takeSteers } = require("../dist/main/steering");
+const { acceptIncoming, acceptTeammate, addSteer, needsFollowUp, steerOf, takeSteers } = require("../dist/main/steering");
 const { acknowledgeSends, checkTeamSync } = require("../dist/main/teamSync");
 const { linesOf } = require("../dist/main/transcript");
 const { historyOf, modelParts } = require("../dist/main/agent/loop");
@@ -61,12 +61,11 @@ test("teammates submit literal text, never a report or terminal result", () => {
   }
 });
 
-test("a pending steer keeps the original sender and cannot be withdrawn into the host's composer", async () => {
+test("a pending steer keeps the original sender", async () => {
   chat = { id: "chat", teamId: "project", messages: [first] };
   const incoming = request("[done 1]");
   assert.equal(acceptTeammate(chat, incoming, { over: false }), "queued");
   assert.equal(acceptTeammate(chat, incoming), "duplicate");
-  assert.equal(await takeBack("chat", incoming.inboxId), null);
   replies.set(chat.id, { state: "going" });
   await addSteer("chat", { ...steerOf("Local follow-up", [], "local"), sender: owner });
   const sent = await takeSteers("chat");
@@ -111,23 +110,6 @@ test("inbox and cross-chat messages separate local sends even with the same send
   assert.deepEqual(sent[3].viaChat, viaChat);
 });
 
-test("moving or withdrawing user messages cannot take an agent report into the composer or reorder it", async () => {
-  chat = { id: "chat", messages: [] };
-  const queued = [];
-  replies.set(chat.id, { state: "going", onQueued: () => queued.push(chat.steers.at(-1).id) });
-  await addSteer(chat.id, steerOf("First", [], "a"));
-  await addSteer(chat.id, { ...steerOf("[agent report] Check", [], "report"), app: true });
-  await addSteer(chat.id, steerOf("Second", [], "b"));
-  // A different account's send stays independent of the signed-out user's message being dragged.
-  await addSteer(chat.id, { ...steerOf("New arrival", [], "c"), sender: owner });
-  assert.deepEqual(queued, ["a", "report", "b", "c"]);
-  assert.equal(await takeBack(chat.id, "report"), null);
-  await reorder(chat.id, ["b", "a"]);
-  assert.deepEqual(chat.steers.map((s) => s.id), ["b", "report", "a", "c"]);
-  assert.equal((await takeBack(chat.id, "a")).text, "First");
-  assert.deepEqual((await takeSteers(chat.id)).map((m) => m.id), ["b", "report", "c"]);
-});
-
 test("a send during settlement requests a follow-up even after the final drain and never drops older messages", async () => {
   chat = { id: "chat", messages: [] };
   const reply = { state: "going" };
@@ -147,7 +129,6 @@ test("a message from another chat stays attributed through the queue and cannot 
   const note = { id: "note", text: "[done 1]", viaChat };
   chat = { id: "chat", messages: [] };
   assert.equal(acceptIncoming(chat, note, {}), "queued");
-  assert.equal(await takeBack(chat.id, note.id), null);
   const [queued] = await takeSteers(chat.id);
   assert.deepEqual(queued.viaChat, viaChat);
   assert.equal(queued.text, note.text);

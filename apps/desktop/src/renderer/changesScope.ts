@@ -7,8 +7,8 @@ import type { ChangesScope, CommitSummary } from "../shared/types";
 export const isCommit = (scope: ChangesScope) => scope !== "all" && scope !== "uncommitted";
 
 /**
- * A commit asked for (Go to commit, from a bot's Runs; a turn's, a file under its reply picked: sideTabs' openCommit), by its
- * hash, and when (asked again, shown again); the file to go to, and what its bar calls it, if it's a turn's.
+ * A commit asked for (a turn's, a file under its reply picked: sideTabs' openCommit), by its hash, and when (asked again,
+ * shown again); the file to go to, and what its bar calls it.
  */
 export type Asked = { commit: string; at: number; file?: string | undefined; label?: string | undefined };
 

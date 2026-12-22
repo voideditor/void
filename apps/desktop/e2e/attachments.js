@@ -370,8 +370,13 @@ function launch() {
   const image = page.locator(".image-viewer-image");
   await image.click({ position: { x: 80, y: 50 } });
   await atRest();
+  const clicked = await viewer();
+  const cursor = await image.evaluate((img) => getComputedStyle(img).cursor);
+  check(same(clicked.at, open.at) && cursor === "default", "viewer: a click on the image zooms nothing, under the plain arrow (no zoom-in cursor)", { clicked, cursor });
+  await page.keyboard.press("=");
+  await atRest();
   const zoomed = await viewer();
-  check(zoomed.at.width === 640 && near(zoomed.at.left, open.at.left - 80) && near(zoomed.at.top, open.at.top - 50), "viewer: click doubles the image around the pointer", zoomed);
+  check(zoomed.at.width === 400 && near(zoomed.at.left, open.at.left - 40) && near(zoomed.at.top, open.at.top - 25), "viewer: + zooms it at its middle", zoomed);
   const transform = await image.evaluate((img) => getComputedStyle(img).transform);
   await page.keyboard.press("Escape");
   const closing = await viewer();
@@ -490,7 +495,13 @@ function launch() {
   await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 });
 
   // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from
-  // kept only as words, its folder's
+  // kept only as words, its folder's. Every reply over first: one a quit cut off would go on by itself as the app started
+  // again (main/resumeAfterQuit.ts), its box saying Steer.
+  // Polled here: page.waitForFunction takes an async predicate's promise for a truthy answer, waiting on nothing.
+  for (const until = Date.now() + 30000; (await page.evaluate(() => window.api.getState())).replying.length > 0;) {
+    if (Date.now() > until) throw new Error("timed out waiting for the replies to end before quitting");
+    await sleep(50);
+  }
   fs.rmSync(SHOT_PATH);
   await app.close();
   const saved = fs.readFileSync(path.join(DATA, "threads", `${chatId()}.json`), "utf8");

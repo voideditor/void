@@ -151,6 +151,8 @@ export function useBoardOrder() {
 
 interface BoardTasksProps<R extends Ordered> {
   rows: R[];
+  /** How many of them show, the first (its part's See more has the rest); all, if not given. */
+  shown?: number;
   order: ReturnType<typeof useBoardOrder>;
   renaming: string | null;
   /** Its board's element, where a drag's copy goes (over the board's scroll, in the board, so it's laid out as its rows are). */
@@ -159,13 +161,17 @@ interface BoardTasksProps<R extends Ordered> {
   row: (row: R, drag?: Drag) => ReactNode;
 }
 
-/** One sortable list, bounded by its own rows even when other people are on the board. */
-export function BoardTasks<R extends Ordered>({ rows, order, renaming, layer, row }: BoardTasksProps<R>) {
+/**
+ * One sortable list, bounded by its own rows even when other people are on the board. Only its first `shown` rows are drawn;
+ * a drop ranks all of them, so those past See more keep their places after it.
+ */
+export function BoardTasks<R extends Ordered>({ rows, shown: count = rows.length, order, renaming, layer, row }: BoardTasksProps<R>) {
   // What's dragged: the task held; it picked, those picked with it too, folded into it (out of the list till it's let go), so
   // only the rest make way as it goes, and they land together, in their order, where it does.
-  const held = rows.find((r) => r.key === order.dragging);
-  const along = held && order.selected.has(held.key) ? rows.filter((r) => r !== held && order.selected.has(r.key)) : [];
-  const shown = along.length > 0 ? rows.filter((r) => !along.includes(r)) : rows;
+  const drawn = count < rows.length ? rows.slice(0, count) : rows;
+  const held = drawn.find((r) => r.key === order.dragging);
+  const along = held && order.selected.has(held.key) ? drawn.filter((r) => r !== held && order.selected.has(r.key)) : [];
+  const shown = along.length > 0 ? drawn.filter((r) => !along.includes(r)) : drawn;
   return (
     <DndContext
       sensors={order.sensors}

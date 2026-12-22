@@ -1,6 +1,6 @@
 import clsx from "clsx";
-import { AppWindow, Check, Copy, Play } from "lucide-react";
-import { cloneElement, createContext, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import { AppWindow, ArrowUpRight, Check, Copy, Play } from "lucide-react";
+import { cloneElement, createContext, Fragment, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
@@ -9,6 +9,7 @@ import type * as CodeHighlight from "./codeHighlight";
 import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
+import { crumbsOf, taskOf } from "./chatCrumbs";
 import { tabNameOf } from "./shell";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
@@ -130,19 +131,37 @@ function useTabName(chat: string): string | null {
   return state ? tabNameOf(state, chat) : null;
 }
 
+/**
+ * Where a chat is, whole (crumbsOf), if it's away: in another task than the chat the link's in (ChatOf), or the link's in
+ * none; null if it's in the same one, or this computer doesn't have it.
+ */
+export function useAway(chat: string | undefined): string[] | null {
+  const here = useContext(ChatOf);
+  const state = useAppState();
+  return useMemo(() => {
+    const there = state && chat ? taskOf(state, chat) : null;
+    return state && chat && there && (!here || taskOf(state, here) !== there) ? crumbsOf(state, chat) : null;
+  }, [state, here, chat]);
+}
+
 /** A link to a chat (docs/design.md, Link): an agent's named as its tab is (Agent 1…), any other's by its words; clicked, it opens. */
 function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
   const tab = useTabName(chat);
-  return <ChatButton chat={chat}>{tab ?? children}</ChatButton>;
+  return <ChatButton chat={chat} away={useAway(chat)}>{tab ?? children}</ChatButton>;
 }
 
-/** A link in a reply or a message between sessions. */
-export function ChatButton({ chat, children, cut = false }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean }) {
+/**
+ * A link in a reply or a message between sessions. `away`, where its chat is, whole, if it's in another task: an arrow after
+ * its words (ArrowUpRight), and that on hover, crumb › crumb.
+ */
+export function ChatButton({ chat, children, cut = false, away = null }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean; away?: readonly string[] | null | undefined }) {
   const button = (
     <button type="button" className={clsx("chat-link link", cut && "label")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
       {children}
+      {away && <ArrowUpRight size={12} className="away" aria-hidden />}
     </button>
   );
+  if (away) return <Tip label={away.map((crumb, i) => <Fragment key={i}>{i > 0 && <CrumbSeparator />}<bdi>{crumb}</bdi></Fragment>)}>{button}</Tip>;
   return cut ? <Tip label={children} cut>{button}</Tip> : button;
 }
 

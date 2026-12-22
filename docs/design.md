@@ -53,7 +53,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   was: the part in front, where each part of it was scrolled, what's folded or opened, what's half typed, an edit's undo.
   It's put back, not drawn again: whole from its first frame (`renderer/kept.tsx`: the last few shown kept drawn out of the
   page, reading nothing again till they're shown; chats as `KeptChats` keeps them). Checks leave and come back
-  (`e2e/kept-tabs.js`).
+  (`e2e/kept-tabs.js`). What's typed and attached in an input box, not sent, is kept past that, a restart (an update's) too
+  (Drafts).
 
 ## Tokens
 
@@ -482,6 +483,12 @@ brings Send back. Resume takes an explicit click or keyboard activation. An empt
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for interrupted
 background agents and the affected tab in a task with several agents. An intentional Stop gets no warning.
+A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
+itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
+where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
+words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), one just stopped
+(its Stop not yet saved), nor one waiting on the user (an approval, an answer, a key): those keep Interrupted and Resume.
+After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
 Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
 need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
 command, a page, a background agent it waited on, which stops too), whatever else it was doing let go. Each stays in the
@@ -1535,8 +1542,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The task box stays at the bottom, as wide as the board's rows and at least 28px from each side
   (`--kanban-inset`, `--text-md`). Its placeholder a question for what's picked, nothing of its keys (the user's words,
   Dec 20): Session "What should we work on?", Repeats "What should I repeat?"
-  ("↩ to run, ⌘↩ creates a review bot" till then). Each board keeps its own draft by project and worktree, across
-  restarts. Switching boards restores the draft immediately.
+  ("↩ to run, ⌘↩ creates a review bot" till then). Each board keeps its own draft, words and attachments, by project and
+  worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that: the box opens out by its arrows alone (Andrew's
   way, the user's call, Dec 17, after a day of Shift+Enter opening it). Its arrows at the left under the box, in `--muted` as
   the rest of that row (Dec 20) (`Maximize2`,
@@ -2179,14 +2186,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
-  shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
-  Update and the row shows the download status, then the version that's ready to install.
-  If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
-  Void checks for and downloads updates in the background at launch, when reopened, and hourly. If the launch
-  check or download fails, Void retries once after a minute. Choosing Update checks again. If that click downloads a newer version,
-  Void checks once more before handing it to the installer. On a normal quit, Void can install a completed
-  download without waiting for the network. If sessions are running, Void asks before interrupting them to install
-  the update. Cancel is the default and leaves them running. Interrupt and Update saves progress before restarting.
+  shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
+  status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its
+  signature checked), Check for updates waiting beside it, then the version that's ready to install, with Update. Update,
+  here and the sidebar's (a round button over Settings), is offered only once it's ready, and a click never waits on a
+  download or on preparing: it restarts at once (the user's call, Dec 22: “the long loading is really bad and
+  unacceptable”). If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
+  Void checks for, downloads and (on a Mac) prepares updates in the background at launch, when reopened, and hourly. A check
+  GitHub doesn't answer within 30 seconds, or preparing that takes over 5 minutes, fails and is tried again later. If the launch
+  check or download fails, Void retries once after a minute. Choosing Update asks GitHub, for 3 seconds at most, only whether
+  the release has been withdrawn since (offline or slow, what's ready goes in, as on a quit); a newer one that shipped
+  since is fetched after the restart. Withdrawn, it says “This update is no longer available.” One whose installer went
+  since is prepared again behind the scenes, Update back once it's ready. A prepared update that a newer one replaces, or that's withdrawn, is taken back, so
+  it can't go in as Void quits; one that can't be (its installer won't go, or it's still being prepared) calls a quit off,
+  before any session stops, with an error (“Void couldn’t cancel an update that was withdrawn”, “Quitting now could
+  install it. Try quitting again in a moment.”). On a normal quit, Void installs a prepared update without waiting for the
+  network. If sessions are running, Void asks before interrupting them to install
+  the update. Cancel is the default and leaves them running. Interrupt and Update saves their progress before restarting,
+  and they resume by themselves once Void has.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the
   owner of its own team, "<first name>’s team" (Mathew’s team). Each account can have 20 teams it created, including that one
   (Settings › Team, New team). The same limit applies to every plan. Joining by invitation uses no slot.
@@ -2347,6 +2364,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In any chat, including one without a folder, `read_attachment` reads the selected file by ID in chunks of UTF-8
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
+- **Drafts** (`composerDrafts.ts`, `main/composerDrafts.ts`): what's typed and attached in an input box and not sent, a
+  chat's (side chats' too) by the chat, the board's by its project and worktree, is kept in the app's data folder
+  (`composer-drafts/`, a file each, its images as data URLs, never in the page's storage), written as typing pauses and as
+  the app quits. After a restart, an update's too, each box has its own from its first frame: read before the window draws.
+  Sent, or emptied, it's gone; so is a deleted chat's, and at start one whose chat or worktree is gone. Moving the board's
+  box to another place takes its words and files along. Earlier versions kept the board's words alone, in the page's
+  storage: taken in once.
 - **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
   Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
   Reply"). Pressing Enter immediately clears the input and shows an ordinary message below questions, requests and

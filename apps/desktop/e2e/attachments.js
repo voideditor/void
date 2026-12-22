@@ -495,7 +495,13 @@ function launch() {
   await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 });
 
   // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from
-  // kept only as words, its folder's
+  // kept only as words, its folder's. Every reply over first: one a quit cut off would go on by itself as the app started
+  // again (main/resumeAfterQuit.ts), its box saying Steer.
+  // Polled here: page.waitForFunction takes an async predicate's promise for a truthy answer, waiting on nothing.
+  for (const until = Date.now() + 30000; (await page.evaluate(() => window.api.getState())).replying.length > 0;) {
+    if (Date.now() > until) throw new Error("timed out waiting for the replies to end before quitting");
+    await sleep(50);
+  }
   fs.rmSync(SHOT_PATH);
   await app.close();
   const saved = fs.readFileSync(path.join(DATA, "threads", `${chatId()}.json`), "utf8");

@@ -1,6 +1,6 @@
 import type { AppState, NewProjectKind } from "../shared/types";
 import { api } from "./api";
-import { draftKey, moveDraft } from "./newChatDrafts";
+import { draftKey, moveDraft } from "./composerDrafts";
 import { addProject, queryClient, stateKey } from "./queries";
 import type { Box, Shell } from "./shell";
 import { boardTarget } from "./target";
@@ -26,7 +26,7 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
       moveDraft(draftKey(from.target), draftKey(to));
       s.markBox(from.target, false);
     }
-    s.startNew(to, from?.files);
+    s.startNew(to);
   };
   void make().then(done, (err: unknown) => {
     done(null);

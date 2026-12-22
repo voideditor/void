@@ -1,4 +1,3 @@
-import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
@@ -9,10 +8,10 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { readAhead } from "./chatMessages";
+import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
 import { returnToBoard } from "./moved";
 import { askBox } from "./NewChat";
-import { draftKey } from "./newChatDrafts";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
@@ -23,10 +22,9 @@ import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChat
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
-/** The board's task destination and attached files. */
+/** The board's task destination. What's typed and attached in its box is its draft, by that place (composerDrafts.ts). */
 export interface Box {
   target: Target;
-  files: FileUIPart[];
 }
 
 /**
@@ -42,9 +40,9 @@ export type View =
   | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
-  | { kind: "all"; pick?: Target; files?: FileUIPart[] };
+  | { kind: "all"; pick?: Target };
 
-export const boxAt = (target: Target, files: FileUIPart[] = []): View => ({ kind: "new", target, files });
+export const boxAt = (target: Target): View => ({ kind: "new", target });
 
 /** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
 export type BotTab = "runs" | "instructions";
@@ -166,13 +164,11 @@ function lastProject({ threads, projects }: AppState): Target {
 /** A board's box: on every project's board, in the project picked in it, at first the one last written to. */
 export function boxOf(state: AppState, view: View): Box | null {
   if (view.kind !== "all") return view.kind === "new" ? view : null;
-  // Keep attachments with their target only while it belongs to the team shown.
+  // Keep the project picked only while it belongs to the team shown: its board's place, as last picked there. What's typed
+  // and attached in the box is that place's draft (composerDrafts.ts).
   const { pick } = view;
-  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) {
-    const target = boardTarget(state.projects, pick.projectId);
-    return { target, files: target.worktreePath === pick.worktreePath ? view.files ?? [] : [] };
-  }
-  return { target: lastProject(state), files: [] };
+  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: boardTarget(state.projects, pick.projectId) };
+  return { target: lastProject(state) };
 }
 
 /** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
@@ -232,8 +228,7 @@ const isBoard = (view: View | null): view is Board | null => view === null || vi
 
 /** All projects' board while it's the last board shown (none once another board is): a page opened from it goes back to it. */
 function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
-  // Returning from a sent task mustn't reattach its files to the next one.
-  if (view?.kind === "all") return view.pick ? { kind: "all", pick: view.pick } : { kind: "all" };
+  if (view?.kind === "all") return view;
   return view === null || view.kind === "new" ? null : was;
 }
 
@@ -413,10 +408,10 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (all.has(key) === on) return all;
       return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
     });
-  const startNew = (target: Target, files: FileUIPart[] = []) => {
+  const startNew = (target: Target) => {
     updatePanes(() => noPanes, NEW_TAB);
     markBox(target, true);
-    s.setView(boxAt(target, files));
+    s.setView(boxAt(target));
   };
   /** A chat shown; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what else it changes (`alongside`). */
   const openThread = (threadId: string, alongside?: () => void) => {

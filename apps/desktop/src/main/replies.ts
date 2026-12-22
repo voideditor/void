@@ -28,8 +28,28 @@ export interface Going extends Steered {
   more?: boolean;
   /** Calls it had going were ended as it was stopped (endedAsStopped). */
   cut?: boolean;
+  /** Its calls waiting on the user: an approval, an answer, a key (requests.ts), wherever they're shown. */
+  asking?: number;
 }
 export const replies = new Map<string, Reply>();
+
+/**
+ * The chats a quit cuts off that go on by themselves as the app next starts (resumeAfterQuit.ts): asked for, or replying.
+ * Not one stopped or withdrawn (its Stop not yet saved: settling's cut off too), one whose turn's over, nor one waiting on
+ * the user: theirs to go on with.
+ */
+export const resumableOnQuit = (): string[] =>
+  [...replies].flatMap(([id, reply]) => (reply.state === "asked" || (!reply.stopped && !reply.withdrawn && !reply.over && !reply.asking) ? [id] : []));
+
+/** A reply's call waiting on the user meanwhile (Going.asking). */
+export async function asking<T>(reply: Going, waiting: Promise<T>): Promise<T> {
+  reply.asking = (reply.asking ?? 0) + 1;
+  try {
+    return await waiting;
+  } finally {
+    reply.asking = (reply.asking ?? 1) - 1;
+  }
+}
 
 /** A steer already taken in didn't start this turn. Don't abort work on an earlier prompt. */
 export function withdrawPrompt(reply: Reply, id: string): boolean {

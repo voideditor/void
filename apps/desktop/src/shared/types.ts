@@ -138,11 +138,7 @@ export interface Project {
 }
 
 /** The account, team and cloud project shown at the time of an edit. */
-export interface TeamProjectScope {
-  projectId: string;
-  teamId: string;
-  userId: string;
-}
+export type TeamProjectScope = { projectId: string; teamId: string; userId: string };
 
 /** A link in Settings for any of the signed-in account's teams, even one whose board isn't open. */
 export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope">;
@@ -217,8 +213,12 @@ export interface Steer {
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
   version: string;
-  /** It's downloaded: it goes in as the app quits, or now, from Update. */
+  /** Ready: downloaded and, on a Mac, unpacked with its signature checked. It goes in as the app quits, or at once from Update. */
   downloaded: boolean;
+  /** Till then: how much of it has downloaded, 0–99. */
+  progress?: number;
+  /** Downloaded, being unpacked and checked (a Mac). */
+  preparing?: true;
 }
 
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */

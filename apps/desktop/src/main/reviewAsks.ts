@@ -3,12 +3,13 @@ import { setTimeout as delay } from "node:timers/promises";
 import type { Review } from "../shared/types";
 import type { TaskLead } from "./agent/context";
 import { report } from "./agent/reports";
-import { dataFile } from "./data";
+import { dataFile, store } from "./data";
 import { git } from "./git";
 import { askBots, pendingReview } from "./prReviews";
 import * as repoReviewers from "./repoReviewers";
 import * as reviewRuns from "./reviewRuns";
 import { stateChanged } from "./state";
+import { branchFor } from "./status";
 
 /**
  * The Main agent's run_reviewers asks. Keep the exact PR reviewer IDs and commits queued for each request so a
@@ -37,15 +38,28 @@ export async function writeInstructions(projectId: string, name: string, instruc
   return { saved: bot.name, note: "Saved: its page shows them, and its reviews follow them from now on." };
 }
 
-export async function listed({ task, projectId }: TaskLead) {
-  const [bots, runs, head] = await Promise.all([repoReviewers.localOf(projectId), reviewRuns.list(), git(task, "rev-parse", "HEAD").then((out) => out.trim(), () => "")]);
+/**
+ * Each of a project's review bots, and the branch the user would have it run before work's merged into (its page's picker;
+ * none picked, its project's Merge into): what its tasks' Main agents are told (agent/index.ts botLines, list_reviewers).
+ */
+export async function botsOf({ projectId, repo }: Pick<TaskLead, "projectId" | "repo">): Promise<{ id: string; name: string; branch: string | null }[]> {
+  const [bots, projects] = await Promise.all([repoReviewers.localOf(projectId), store.projects()]);
+  if (!bots.length) return [];
+  const fallback = await branchFor(repo, projects.find((p) => p.id === projectId)?.mergeInto).catch(() => null);
+  return bots.map((b) => ({ id: b.id, name: b.name, branch: b.mergeInto ?? fallback }));
+}
+
+export async function listed(lead: TaskLead) {
+  const { task, projectId } = lead;
+  const [bots, prefs, runs, head] = await Promise.all([repoReviewers.localOf(projectId), botsOf(lead), reviewRuns.list(), git(task, "rev-parse", "HEAD").then((out) => out.trim(), () => "")]);
   return bots.map((b) => {
     const last = runs.filter((r) => r.reviewerId === b.id && r.task === task).at(-1);
+    const branch = prefs.find((p) => p.id === b.id)?.branch;
     return {
       name: b.name,
       checks: b.instructions.slice(0, 1000),
-      // The user's suggestion (its page's picker): the chat, or a memory, can say otherwise.
-      runs: b.timing === "finish" ? "when the session's work is finished" : "before each pull request",
+      // The user's preference (its page's picker): the chat, or a memory, can say otherwise.
+      runs: branch ? `before work is merged into ${branch}` : "before work is merged",
       reviewing: last?.review.state === "running",
       verdict: last ? { ...last.review, of: last.commit.sha === head ? "the newest commit" : `commit ${last.commit.sha.slice(0, 7)} (${last.commit.subject})` } : null,
     };

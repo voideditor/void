@@ -584,7 +584,14 @@ and time each have a 24px column, even when empty, their centers 32px apart. Pri
 then status", then back: "move priority back to where it was before"). The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
-to In progress. The line counts align to the right of the title, the history straight after them. On All projects, the project
+to In progress. The line counts align to the right of the title, the history straight after them. Once its Main agent's
+run its review bots, after its counts, how they stand (`BotTally`, `.bot-tally`; the user's call, Dec 21: "after the ai runs
+the bots, we should on the board and left sidebar, show the bot icon and N/M passed"): the bots' robot (Bot icon, `--muted`),
+then "2/3 passed", `--text-sm` tabular as the counts are: of the bots
+that ran on it (each one's newest verdict, a canceled run skipped), how many passed, in `--added` when all did and
+`--removed` when one failed; while one's still reviewing, "Running" (`--muted`) instead, no spinner (the user's call, Dec 21: "dont show a
+spinner for the bots just do bot icon and Running"); each one's verdict in its tooltip. Its sidebar row has it too, after
+its counts, the number alone ("2/3"). On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
@@ -1547,7 +1554,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
   Flash, "Ensure tests exist (and relevant ones were run) to …"): those still as they were made are gone (one changed
   stays, the user's; their runs stay their tasks'). The Main agent can use `list_reviewers` to find the project's bots.
-  Reviews start only when it calls `run_reviewers` for all or selected bots. Each bot reviews the task's eligible commits
+  Reviews start only when it calls `run_reviewers` for all or selected bots: nothing runs one by itself. Its system prompt
+  lists the project's bots, each with the branch the user would have it run before work's merged into (A bot's When it
+  runs; `botLines`), as a preference the chat or a memory can override. Each bot reviews the task's eligible commits
   once, with or without a pull request, including commits made before the bot existed. Archived tasks are excluded.
   For uncommitted changes, Void makes a snapshot on `refs/void/work/<branch>` using a separate index.
   This leaves the worktree's index and branch untouched. Identical snapshots reuse the same commit.
@@ -1671,11 +1680,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
   what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
   (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
-  to the next): when it runs (`BotTiming`, a pill and its menu, its robot (14) before its words: Runs before each pull
-  request, the default, or Runs when sessions finish; the user's call, Dec 20: "a dropdown between Runs when sessions
-  finish vs Runs when pull request is created ... defaults to runs before each pull request"), saved on the bot as its other
-  settings are, and the Main agent's to read (list_reviewers' runs) as the user's suggestion, what the user says in the
-  chat or a memory going over it; its model (the model picker every box has, `ModelPicker`,
+  to the next): when it runs (`BotTiming`, a pill and its menu, its robot (14) before its words: Runs before merging into
+  <branch>, its menu the project's branches as Merge into lists them, its default first, the project's Merge into marked so;
+  the user's call, Dec 21: "bots should just have an option of being run when something is about to be merged into a branch
+  ... the picker of when it will run should simply ask which branch"; till one's picked, the project's Merge into, and
+  picking that again keeps none; Runs before each pull request and Runs when sessions finish, Dec 20's, are gone), saved on
+  the bot as its other settings are (`mergeInto`). It's only a preference the Main agent's told of: its system prompt lists
+  the project's bots, each with its branch (`botLines`; list_reviewers' runs too), and it runs them itself (run_reviewers)
+  as work's about to be merged into that branch, what the user says in the chat or a memory going over it. Nothing runs a
+  bot by itself; its model (the model picker every box has, `ModelPicker`,
   `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a bot is
   made with your default chat model, the box's, and one made before bots had their own replies with your default too and
   shows it; on Instructions alone); and its Onboard me (below).

@@ -1,6 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { WorkState } from "./kanban";
-import type { Review, ReviewerTiming, ReviewRun } from "./reviewRuns";
+import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
@@ -14,8 +14,8 @@ import type { ChatMessages, ThreadInfo } from "./threadInfo";
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 /** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
-/** A PR reviewer's review of a commit, its verdict, and when a review bot's to run (shared/reviewRuns.ts). */
-export type { Review, ReviewerTiming, ReviewRun } from "./reviewRuns";
+/** A PR reviewer's review of a commit, and its verdict (shared/reviewRuns.ts). */
+export type { Review, ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
@@ -516,8 +516,12 @@ export interface RepoReviewer {
   /** That model's effort and fast mode for its reviews; none, the model's own. */
   effort?: Effort;
   fast?: true;
-  /** When it's to run (its page's picker): before each pull request (none: the default), or when sessions finish. */
-  timing?: ReviewerTiming;
+  /**
+   * When the user would have it run (its page's picker, the user's call, Dec 21: "bots should just have an option of being run
+   * when something is about to be merged into a branch"): before work's merged into this branch; none, its project's Merge into
+   * (reviewerBranch). Only a preference the Main agent's told of (its system prompt): nothing runs a bot by itself.
+   */
+  mergeInto?: string;
 }
 
 /** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */

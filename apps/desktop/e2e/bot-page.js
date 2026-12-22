@@ -178,12 +178,12 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const fills =
         look.borderTopWidth === "0px" && look.backgroundColor === "rgba(0, 0, 0, 0)" && look.outlineStyle === "none" &&
         Math.abs(left - right) <= 1 && left >= 24 && r.width <= 720.5 && r.height > main.height * 0.6 && !!title && title.bottom <= r.top && Math.abs(title.left - r.left) <= 0.5 && Math.abs(title.width - r.width) <= 0.5 && !!foot && foot.top >= r.bottom;
-      // When it runs: its picker's words (the user's call, Dec 20: a dropdown, before each pull request by default).
+      // When it runs: its picker's words (the user's call, Dec 21: before merging into a branch, its project's Merge into by default).
       const timing = document.querySelector('.bot-page .bot-instructions-foot button[aria-label="When it runs"]');
       const noteWords = timing?.querySelector(".pill-label")?.textContent.trim() ?? "";
       return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!timing?.querySelector("svg"), fills };
     });
-  const NOTE = "Runs before each pull request";
+  const NOTE = "Runs before merging into main";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -271,24 +271,25 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     footLine,
   );
 
-  // ---- when it runs, a dropdown (the user's call, Dec 20): before each pull request (the default) or when sessions finish,
-  // saved on the bot as its other settings are; back to the default, nothing kept
+  // ---- when it runs, a dropdown of branches (the user's call, Dec 21: "the picker of when it will run should simply ask which
+  // branch"): the project's Merge into's (main, its default, first; a branch a worktree has out, never), main picked to start
+  // with; another picked, saved and shown; Merge into's again, nothing kept
   const timingPill = page.locator('.bot-page .bot-instructions-foot button[aria-label="When it runs"]');
-  const timingOf = () => reviewers().find((r) => r.name === "Tests")?.timing ?? null;
+  const timingOf = () => reviewers().find((r) => r.name === "Tests")?.mergeInto ?? null;
   await timingPill.click();
   const timingMenu = page.locator(".menu.pill-menu");
-  await timingMenu.waitFor();
+  await timingMenu.locator(".menu-item", { hasText: "receipt-page" }).waitFor();
   const offered = await timingMenu.locator(".menu-item .label").allTextContents();
   const pickedTiming = await timingMenu.locator('.menu-item[data-checked="true"], .menu-item[aria-checked="true"]').locator(".label").allTextContents();
-  await timingMenu.locator(".menu-item", { hasText: "Runs when sessions finish" }).click();
-  const timingSaved = await until(() => timingOf() === "finish", 5000);
+  await timingMenu.locator(".menu-item", { hasText: "receipt-page" }).click();
+  const timingSaved = await until(() => timingOf() === "receipt-page", 5000);
   const shownAfter = (await timingPill.locator(".pill-label").textContent())?.trim();
   await timingPill.click();
-  await page.locator(".menu.pill-menu .menu-item", { hasText: "Runs before each pull request" }).click();
+  await page.locator(".menu.pill-menu .menu-item", { hasText: "main" }).click();
   const timingBack = await until(() => timingOf() === null, 5000);
   check(
-    same(offered, ["Runs before each pull request", "Runs when sessions finish"]) && same(pickedTiming, ["Runs before each pull request"]) && timingSaved && shownAfter === "Runs when sessions finish" && timingBack,
-    "when it runs: a dropdown, before each pull request picked to start with; when sessions finish picked, saved and shown; back to the default, nothing kept",
+    same(offered, ["main", "receipt-page"]) && same(pickedTiming, ["main"]) && timingSaved && shownAfter === "Runs before merging into receipt-page" && timingBack,
+    "when it runs: a dropdown of the project's branches, its Merge into (main) picked to start with; another picked, saved and shown; main again, nothing kept",
     { offered, pickedTiming, timingSaved, shownAfter, timingBack },
   );
 

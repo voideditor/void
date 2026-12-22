@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { PRIORITIES, type Effort, type Priority, type RepoReviewer, type ReviewerTiming } from "../shared/types";
+import { PRIORITIES, type Effort, type Priority, type RepoReviewer } from "../shared/types";
 import { deleteBot, setBotInstructions } from "./cloudBots";
 import { dataFile } from "./data";
 
@@ -82,17 +82,17 @@ export async function setSettings(id: string, { model, effort, fast }: { model: 
 }
 
 /** Its priority, as a task's (its row's ⋯ on the board): one of a task's, or none. */
-/** What the window may say of when a bot's to run (it's checked: the window's word isn't trusted). */
-const TIMINGS: readonly string[] = ["pr", "finish"] satisfies ReviewerTiming[];
-
-/** When it's to run, picked on its page: before each pull request (the default, none kept) or when sessions finish. */
-export async function setTiming(id: string, timing: ReviewerTiming): Promise<void> {
-  if (!TIMINGS.includes(timing)) throw new Error("That's no time to run.");
+/**
+ * The branch it's to run before work's merged into, picked on its page: one line, as Merge into's (none, its project's Merge
+ * into). What earlier versions kept instead (`timing`: before each pull request, or when sessions finish) goes with it.
+ */
+export async function setMergeInto(id: string, branch: string | null): Promise<void> {
+  const name = branch?.replace(/\s+/g, " ").trim() || null;
   await file.change((all) =>
     all.map((r) => {
       if (r.id !== id) return r;
-      const { timing: _, ...rest } = r;
-      return timing === "finish" ? { ...rest, timing } : rest;
+      const { mergeInto: _, timing: _timing, ...rest } = r as RepoReviewer & { timing?: unknown };
+      return name ? { ...rest, mergeInto: name } : rest;
     }),
   );
 }

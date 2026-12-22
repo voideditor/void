@@ -26,6 +26,7 @@ import type { ShellActions } from "./shellActions";
 import { openSide } from "./sideTabs";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
+import { BotTally, tallyOf } from "./BotTally";
 import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
@@ -177,9 +178,11 @@ export function openRow(row: Row, { state, actions }: MenuContext) {
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
+export function rowDetails(row: Row, { state, projects, statuses, actions }: MenuContext) {
+  const tally = row.kind === "local" ? tallyOf(row.worktreePath, row.chat.projectId, state.reviewRuns, state.repoReviewers) : null;
   return {
     lines: linesOfRow(row, projects, statuses),
+    bots: tally && <BotTally tally={tally} />,
     history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
   };
 }

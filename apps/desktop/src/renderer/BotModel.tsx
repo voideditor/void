@@ -1,25 +1,32 @@
-import type { Effort, RepoReviewer, ReviewerTiming } from "../shared/types";
+import { useQuery } from "@tanstack/react-query";
+import { reviewerBranch } from "../shared/reviewRuns";
+import type { Effort, RepoReviewer } from "../shared/types";
+import { api } from "./api";
 import { ModelPicker } from "./ModelPicker";
-import { setReviewerSettings, setReviewerTiming, useAiSettings } from "./queries";
-import { PillMenu } from "./RightClickMenu";
+import { setReviewerMergeInto, setReviewerSettings, useAiSettings, useAppState } from "./queries";
+import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { BotIcon } from "./ui/BotIcon";
 
-const TIMINGS: { value: ReviewerTiming; label: string }[] = [
-  { value: "pr", label: "Runs before each pull request" },
-  { value: "finish", label: "Runs when sessions finish" },
-];
-
 /**
- * When it's to run, first at the foot of its Instructions tab, its robot before it (the user's call, Dec 20: "a dropdown between
- * Runs when sessions finish vs Runs when pull request is created ... defaults to runs before each pull request"), saved on the
- * bot as its other settings are. The Main agent, which runs review bots itself, reads it with list_reviewers as the user's
- * suggestion: what the user says in the chat, or a memory, goes over it.
+ * When the user would have it run, first at the foot of its Instructions tab, its robot before it (the user's call, Dec 21:
+ * "bots should just have an option of being run when something is about to be merged into a branch ... the picker of when it
+ * will run should simply ask which branch"): Runs before merging into <branch>, its project's branches to pick from (Merge
+ * into's, its default first), its project's Merge into till one's picked. Nothing runs a bot by itself: the Main agent's told
+ * of it in its system prompt, and runs it then (run_reviewers).
  */
 export function BotTiming({ bot }: { bot: RepoReviewer }) {
-  const timing = bot.timing ?? "pr";
-  const entries = TIMINGS.map(({ value, label }, i) => ({ label, key: String(i + 1), checked: value === timing, run: () => setReviewerTiming(bot.id, value) }));
-  const text = TIMINGS.find((t) => t.value === timing)?.label ?? "";
-  return <PillMenu label="When it runs" icon={<BotIcon color={undefined} size={14} />} text={text} entries={entries} />;
+  const project = useAppState()?.projects.find((p) => p.id === bot.projectId);
+  const { data, refetch } = useQuery({ queryKey: ["into-branches", bot.projectId, project?.path], queryFn: () => api.intoBranches(bot.projectId), staleTime: 0 });
+  const picked = reviewerBranch(bot, project);
+  const branches = data?.branches ?? (picked ? [picked] : []);
+  // Its own pick kept even while its branch is gone (Merge into's is too), so the list always shows what's checked.
+  const listed = picked && !branches.includes(picked) ? [picked, ...branches] : branches;
+  const fallback = project?.defaultBranch ?? null;
+  const entries: MenuEntry[] = listed.length
+    ? listed.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === fallback && { detail: "Merge into" }), run: () => setReviewerMergeInto(bot.id, b === fallback ? null : b) }))
+    : [{ empty: "No branches" }];
+  const text = picked ? `Runs before merging into ${picked}` : "Runs before merging";
+  return <PillMenu label="When it runs" icon={<BotIcon color={undefined} size={14} />} text={text} entries={entries} onOpenChange={(open) => open && void refetch()} />;
 }
 
 /**

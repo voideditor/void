@@ -1,6 +1,7 @@
 import { isSpecTask } from "../../shared/newChat";
 import type { Thread } from "../../shared/types";
 import { leadOf } from "../lead";
+import { botsOf } from "../reviewAsks";
 import * as reviewRuns from "../reviewRuns";
 import type { Store } from "../store";
 import { instructionsIn } from ".";
@@ -17,13 +18,15 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: false, lead: null, branch: false, background: null, review, team: null, skills };
   }
   const cwd = thread.worktreePath;
-  const [team, memories, instructions, lead, skills] = await Promise.all([
+  const leading = leadOf(store, thread, model);
+  const [team, memories, instructions, lead, skills, bots] = await Promise.all([
     taskProject(thread, store).then(teamPrompt),
     memoryPrompt(thread),
     cwd ? instructionsIn(cwd) : null,
-    leadOf(store, thread, model),
+    leading,
     skillsPrompt(thread, store),
+    leading.then((l) => (l ? botsOf(l) : null)).catch(() => null),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: isSpecTask(thread), review: null, team, memories, skills, lead, branch: thread.role === "agent", background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: isSpecTask(thread), review: null, team, memories, skills, bots, lead, branch: thread.role === "agent", background };
 }

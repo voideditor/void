@@ -120,6 +120,7 @@ export function systemPrompt(ctx: PromptContext): string {
     "Use read_attachment with an attachment ID to read any file attached to this chat, even a linked file outside the worktree. This needs no command or approval and gives no access to neighboring files.",
     ...workLines(ctx),
     ...(ctx.team ? teamLines(ctx.team) : []),
+    ...botLines(ctx.bots),
     CHAT_MESSAGES,
     ...memoryLines(ctx),
     ...skillLines(ctx),
@@ -159,6 +160,20 @@ function workLines(ctx: PromptContext): string[] {
     ]),
     "When your work has something the user can look at (a page or screen you changed, a design, a report), start a preview of it with start_preview, check it in its tab, and put its link in what you tell them.",
     "For work with several steps, keep a checklist with todo_write if available.",
+  ];
+}
+
+/**
+ * A task's Main agent's: its project's review bots, and when the user would have each run (the user's call, Dec 21: "nothing
+ * about bots running should be automatic, we should simply tell the main agent that's running about the bots and when the user
+ * prefers they run"): before work's merged into a branch, each its own (its page's picker). None, nothing said.
+ */
+export function botLines(bots: PromptContext["bots"]): string[] {
+  if (!bots?.length) return [];
+  return [
+    "This project has review bots, and the user would like each run before work is merged into a branch:",
+    ...bots.map((b) => `- ${b.name}: before work is merged into ${b.branch ?? "its target branch"}`),
+    "Nothing runs them for you. Run them yourself with run_reviewers (all, or those you name) when work is about to be merged into a bot's branch: before you merge into it (git merge, or merging a pull request), and before you propose that merge. Their verdicts come back together; fix what fails and run those again, and tell the user what you can't fix. These are the user's preferences: what they say in the chat, or a project memory, goes over them.",
   ];
 }
 

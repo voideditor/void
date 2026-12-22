@@ -1986,7 +1986,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
   GitHub of its own. Default project location and Default worktree location are folders as a project's is: its picker at
-  its row's right, its path under its name; a custom one, Reset at its picker's left. **Toggles** lists New worktree mode after New Task Mode, a dropdown for
+  its row's right, its path under its name; a custom one, Reset at its picker's left. **Toggles** starts with Theme (System, Light
+  or Dark; the user's call, Dec 21: "toggle for light mode should go at top of that block"), and lists New worktree mode after New Task Mode, a dropdown for
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).

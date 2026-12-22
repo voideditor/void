@@ -1004,7 +1004,7 @@ names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply, Interrupt while a reply goes) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (Reply, Steer while a reply goes) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -2385,7 +2385,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
   agent takes to stop), and the message goes as the next turn. Stop stays Stop while it stops: pressed, the message stays,
   unanswered (Resume answers it), and Stop's place shows Stopping till the reply's ended.
-  While a reply goes, the input box's placeholder is Interrupt, not Reply. Pressing Enter immediately clears the input and
+  While a reply goes, the input box's placeholder is Steer, not Reply (the user's call, Dec 22: "instead of writing
+  Interrupt just keep the word steer"). Pressing Enter immediately clears the input and
   shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
   Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line
   follow the latest message immediately, and the line stays through the stop into the next reply. Messages scroll with

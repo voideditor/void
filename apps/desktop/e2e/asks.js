@@ -520,7 +520,7 @@ const saved = (t) => JSON.parse(threadFile(t));
   await open("Other work");
   await send('/tool ask_user_text {"awaiting":"Name the API"}');
   await waitingOn("Name the API");
-  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === "Interrupt", "while it waits, the input box interrupts");
+  check((await page.locator(".thread-composer textarea").getAttribute("placeholder")) === "Steer", "while it waits, the input box says Steer");
   const had = saved(C).messages.length;
   await page.fill(".thread-composer textarea", "Not now, fix the tests first");
   await page.press(".thread-composer textarea", "Enter");

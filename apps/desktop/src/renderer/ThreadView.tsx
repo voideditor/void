@@ -152,7 +152,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={replying ? "Interrupt" : "Reply"}
+                placeholder={replying ? "Steer" : "Reply"}
                 onStop={active ? () => stopReply(thread.id) : undefined}
                 stopping={stopping}
                 onResume={resume}

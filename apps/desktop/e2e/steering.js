@@ -102,7 +102,7 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), "Interrupt");
+  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), "Steer");
   // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";

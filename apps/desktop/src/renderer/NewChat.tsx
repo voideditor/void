@@ -320,7 +320,7 @@ function checkoutLabel(project: Project | undefined) {
 function WorktreePicker({ target, project, session, onPick }: { target: Target; project: Project | undefined; session: boolean; onPick: (target: Target) => void }) {
   const worktrees = project?.worktrees ?? [];
   const repo = session && project?.git && project.branch ? project : undefined;
-  const { branches, onOpenChange } = useBranchPicker(repo);
+  const { branches, onOpenChange, onWarm } = useBranchPicker(repo);
   const checkedOut = new Set([project?.checkoutBranch, ...worktrees.map((w) => w.branch)]);
   const bases = new Set(branches.filter((b) => !checkedOut.has(b)));
   // Keep the selected option mounted while the menu is shut or its refs are being read.
@@ -339,6 +339,7 @@ function WorktreePicker({ target, project, session, onPick }: { target: Target; 
       icon={<GitBranch size={14} />}
       value={target.worktreePath ?? NEW_WORKTREE + (base ?? "")}
       onOpenChange={onOpenChange}
+      onWarm={onWarm}
       options={[
         ...worktrees.flatMap((w) =>
           w.task

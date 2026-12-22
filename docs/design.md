@@ -967,6 +967,15 @@ at Low where its model has it, till another's picked in a side chat. A chat from
 saved) goes by the app's settings as they were the first time the app started with them (`AiSettings.before`) till one of
 its own is picked, then all of them are its own.
 
+**A chat's branch** (`ChatBranch`, the user's call, Dec 22: "below each chat ... a branch indicator saying what branch the
+worktree ... is working off of"): under a chat's input box, at its left, where the board's box has its Worktree picker, a
+pill (`GitBranch`) names the branch its worktree's on (Detached HEAD on none); a chat with no folder, or in a plain one, has
+none. Its tooltip says what picking does: "Asks your agent to switch". Its menu is the Worktree picker's search (Search
+branches focused), listing the branch it's on first, picked, then its repository's others, local then origin's, each read
+out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (a
+steer while a reply goes), alone, what's typed in the box and its files left there; once its agent has switched, the pill
+names the new branch, as it reads the worktree's own.
+
 ### Add files — `AttachMenu`, `.composer-add`
 
 A chat's input box (Reply, Steer while a reply goes) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
@@ -1583,8 +1592,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   It lists existing worktrees first, then the starting point for a new one (the project's own checkout by default;
   Detached HEAD if it isn't on a branch; a plain folder's name; No folder if absent): never "New worktree". For sessions,
   other local and origin branches without a row of their own follow. Picking one keeps the draft and starts a new worktree
-  from that branch when sent, without switching an existing checkout. The picker asks origin for names on open and
-  fetches a missing or stale branch only when needed to start a session. Each project remembers the last worktree or
+  from that branch when sent, without switching an existing checkout. The picker reads its local branches as it's
+  pointed at or focused, so it opens on them rather than growing under the pointer as they come; it asks origin for
+  names on open and fetches a missing or stale branch only when needed to start a session. Each project remembers the last worktree or
   starting branch picked on this computer, including on All projects, after sending and after a restart. Picking the
   project’s checkout follows its HEAD again. If a picked worktree is gone or on another branch, use the checkout.
   With a choice of branches, the list opens with **Search branches** focused. Match any part of the displayed name,

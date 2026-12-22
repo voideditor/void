@@ -17,7 +17,7 @@ import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { openChatProject, useChatEditing } from "./chatEditing";
 import { OutgoingMessage } from "./ChatMessage";
-import { ChatPickers } from "./ChatPickers";
+import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
 import { FileLinks } from "./fileLinks";
@@ -28,6 +28,7 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
+import type { ChatRepo } from "./target";
 import { inputOf, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
@@ -81,9 +82,11 @@ interface ThreadViewProps {
   autoFocus?: boolean;
   /** Archived (restoreOf): only to read, with Restore in place of the input. */
   restore?: { detail: string; run: () => void } | null;
+  /** In a repository's worktree (chatRepo): its branch named under its input box, at its left (ChatBranch). */
+  repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, autoFocus = true, restore }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, autoFocus = true, restore, repo }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages, stop } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -99,6 +102,18 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const plan = useMemo(() => latestPlan(messages), [messages]);
   const steers = useSteers(thread, messages, draft, draft.savingSteer);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
+  /** What's typed, with the box's files; or `given`, the app's words for the user (ChatBranch's), what's typed left in the box. */
+  const send = async (typed: string, given = false) => {
+    const files = given ? [] : draft.files;
+    const kind = replying || draft.composer.saving ? "steer" : "chat";
+    openChatProject(thread);
+    scroll();
+    await (given ? draft.say : draft.submit)(typed, kind, async (id, sent) => {
+      if (kind === "steer") return onSteer(sent, files, id, prompt?.id);
+      await onSend(sent, files, id);
+      void sendMessage({ id, role: "user", parts: [...files, { type: "text", text: sent }] });
+    }, prompt?.id);
+  };
   const submit = async (typed: string) => {
     if (typed.trim() === "/compact" && draft.files.length === 0) {
       await draft.sending(async () => {
@@ -108,14 +123,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       });
       return void chatScroll.scrollToBottom();
     }
-    const kind = replying || draft.composer.saving ? "steer" : "chat";
-    openChatProject(thread);
-    scroll();
-    await draft.submit(typed, kind, async (id, sent) => {
-      if (kind === "steer") return onSteer(sent, draft.files, id, prompt?.id);
-      await onSend(sent, draft.files, id);
-      void sendMessage({ id, role: "user", parts: [...draft.files, { type: "text", text: sent }] });
-    }, prompt?.id);
+    await send(typed);
   };
   const asks = useChatAsks({ thread, messages, replying, requests, onAnswer });
   const resume = useResume(thread, { replying, draft, reply, scroll });
@@ -150,7 +158,9 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
                 autoFocus={autoFocus}
                 onSubmit={submit}
                 trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
-              />
+              >
+                <ChatBranch repo={repo} onSwitch={(branch) => void send(`Switch to the ${branch} branch`, true).catch(() => {})} />
+              </Composer>
             </InputOrArchived>
           </div>
         </div>

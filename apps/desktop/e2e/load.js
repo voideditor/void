@@ -302,6 +302,18 @@ const heaviest = (profile, n) => {
     await idle();
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
+  /** A row on its board, drawn first (a status shows ten of a part at a time): its See more pressed till it is, not timed. */
+  const boardRow = async (title) => {
+    const found = row(title);
+    const more = page.locator(".kanban .kanban-more");
+    while ((await found.count()) === 0 && (await more.count()) > 0) {
+      const rows = await page.locator(".kanban .task-row").count();
+      await more.first().click();
+      await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length > n, rows);
+    }
+    await idle();
+    return found;
+  };
   // With --profile: the main process's CPU and the page's, while the long chats are shown (the first time, then again), kept in the scratch
   // folder (main.cpuprofile, page.cpuprofile: open them in Chrome's DevTools, Performance) and their heaviest functions printed.
   const profiling = process.argv.includes("--profile");
@@ -324,7 +336,7 @@ const heaviest = (profile, n) => {
   const firstHolds = [];
   for (const thread of [trio[0], ...tasks.slice(0, 5)]) {
     await toKanban("big");
-    first.push(await timed(await clickOn(row(thread.title)), chatShown, [thread.title, "Main agent", lastSaid(thread)]));
+    first.push(await timed(await clickOn(await boardRow(thread.title)), chatShown, [thread.title, "Main agent", lastSaid(thread)]));
     await idle();
     firstHolds.push((await loop()).max);
   }
@@ -337,7 +349,7 @@ const heaviest = (profile, n) => {
   check(sideShown > 0, "its preview shown beside it");
   // Big's first task again, its three long chats switched between by their tabs (each drawn the first time, then kept).
   await toKanban("big");
-  await (await clickOn(row(trio[0].title)))();
+  await (await clickOn(await boardRow(trio[0].title)))();
   await page.waitForFunction(chatShown, [trio[0].title, "Main agent", lastSaid(trio[0])]);
   const tabOf = (name) => page.locator(".main-header .main-tab", { hasText: name });
   const names = ["Main agent", "Agent 1", "Agent 2"];

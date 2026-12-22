@@ -127,9 +127,10 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
 
   // ---- a steer waiting as its reply asks: not asked; the same turn goes on to the steer
   let had = saved().messages.length;
-  // After the read, during the next step: before any output a send would extend the initial prompt instead.
+  // After the read, during the next step: before any output a send would extend the initial prompt instead. The read's on
+  // the reply's activity line (Running tools, folded) till what follows it, the question.
   await send('/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
-  await chat.locator(".tool-call-title", { hasText: "Read README.md" }).waitFor({ timeout: 10000 });
+  await chat.locator(".reply-pending .tool-group-head", { hasText: "Running tools" }).waitFor({ timeout: 10000 });
   const steering = await until(async () => (await placeholder()) === "Steer", "Steer", 5000).then(() => true, () => false);
   check(steering, "a reply going: the input box says Steer", await placeholder());
   await send("Make it bold");

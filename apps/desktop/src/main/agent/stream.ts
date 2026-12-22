@@ -90,8 +90,6 @@ export type ReplyCall = {
   stopWhen: NonNullable<StreamOptions["stopWhen"]>;
   onStepFinish?: NonNullable<StreamOptions["onStepFinish"]>;
   signal: AbortSignal;
-  /** Called as its provider starts to answer. */
-  begun?: (() => void) | undefined;
   providerOptions?: NonNullable<StreamOptions["providerOptions"]>;
   /** A reply cut off, gone on from. */
   resumed?: UIMessage | undefined;
@@ -110,10 +108,6 @@ export async function replyChunks(o: ReplyCall): Promise<ReadableStream<UIMessag
     stopWhen: o.stopWhen,
     experimental_steering: o.steering,
     ...(o.onStepFinish && { onStepFinish: o.onStepFinish }),
-    // A step's start comes with the first of its answer, not as it's asked for.
-    onChunk: ({ chunk }) => {
-      if (chunk.type === "start-step") o.begun?.();
-    },
     abortSignal: o.signal,
     ...(o.providerOptions && { providerOptions: o.providerOptions }),
   });

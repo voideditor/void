@@ -191,8 +191,6 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ...
     switch (event.type) {
       case "session":
         session = event.id;
-        // Started, its conversation open: from here it waits on its model, not on this computer.
-        steers?.begun?.();
         return;
       case "text":
         if (!event.delta) return;

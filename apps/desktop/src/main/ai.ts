@@ -25,7 +25,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, begun, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askPage, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -101,8 +101,6 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
   // board's row of its task would flash Ready and back).
   if (replies.get(threadId) === reply) replies.delete(threadId);
   if (again) replyTo(threadId);
-  // Over, none following it: what waits on a reply goes ahead now, if it didn't as this one began (prepare).
-  else if (!reply.keepSteers && outcomeOf(threadId, reply) !== "error") begun(threadId);
 }
 
 /** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to. */
@@ -347,7 +345,6 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const via = await providers.agentFor(option);
   const { id } = thread;
   const { signal } = entry.controller;
-  if (!option.local) entry.begun = () => begun(id);
   const { requestTarget, notify } = await requestDestination(thread);
   const ctx: ToolContext = {
     threadId: id,

@@ -1535,10 +1535,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   icon and name, starting at No priority; its menu uses Linear's keys from 0 for none through 1 for urgent to 4 for low.
   A Name typed overrides automatic naming. When left blank, the first line stands in until the default model supplies a title
   of two to six words, in sentence case (the user's call, Dec 19: "sessions should be sentence case too": asked of the
-  model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after). It's asked for once the
-  first reply is under way, so it never slows it (the user's call, Dec 22: "make sure naming a chat doesnt ... make the first
-  response take longer"); of a model on this computer, which may answer one request at a time, once that reply's over.
-  In the board row and task header, the first line and the new title crossfade in the same spot over
+  model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after). In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
   Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.

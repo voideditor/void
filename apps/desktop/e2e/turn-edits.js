@@ -1,7 +1,8 @@
 // A turn's edits (docs/design.md, A turn's edits): a reply whose turn changed files in its chat's worktree ends with a block of
 // them (how many, their lines; a row each, New or Deleted where so), kept on it as two checkpoints, the second a commit on the
-// first. A turn that changes nothing, or changes a file and puts it back, has none. A file picked opens Changes beside the
-// chat on the turn's diff ("This turn"), at that file. Undo, asked first, puts back what the turn changed and nothing else
+// first. A turn that changes nothing, or changes a file and puts it back, has none; what git brings in as it goes (a branch
+// merged) isn't its edits, nor are files ignored since. A file picked opens Changes beside the chat on the turn's diff ("This
+// turn", always in its picker), at that file. Undo, asked first, puts back what the turn changed and nothing else
 // (a change since to another line stays), and the agent's told with the next message; where a line it touched has changed
 // since, nothing's put back and it says which file. Undo's off while a reply goes in the chat, and where another chat
 // replied in the same worktree as the turn went. Turns that reports set going (no one's words between) carry the edits
@@ -56,6 +57,9 @@ fs.writeFileSync(path.join(MAIN, "src", "a.ts"), LINES);
 fs.writeFileSync(path.join(MAIN, "src", "b.ts"), "export const b = 1;\n");
 fs.writeFileSync(path.join(MAIN, "src", "gone.ts"), "export const gone = true;\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO], ["worktree", "add", "-q", "-b", "reports", REPORTS_TREE], ["worktree", "add", "-q", "-b", "resumed", RESUMED_TREE]]) execFileSync("git", args, { cwd: MAIN, env });
+// A branch 30 files ahead, for a turn to merge.
+for (let i = 0; i < 30; i++) fs.writeFileSync(path.join(MAIN, "src", `theirs${i}.ts`), "export {};\n");
+for (const args of [["checkout", "-qb", "ahead"], ["add", "."], ["commit", "-qm", "ahead"], ["checkout", "-q", "main"]]) execFileSync("git", args, { cwd: MAIN, env });
 const git = (...args) => execFileSync("git", args, { cwd: REPO, env, encoding: "utf8" }).trim();
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
@@ -214,6 +218,20 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   );
   check(atTop, "gone to that file: at the top of the changes, its lines drawn");
 
+  // ---- This turn's always in Changes' picker: switched off it, it's there to come back to
+  const picker = page.locator('.side .review-bar button[aria-label="Changes shown"] .pill-label');
+  const pick = async (label) => {
+    await picker.click();
+    await page.locator(".menu .menu-item", { hasText: label }).click();
+    await page.locator(".menu").waitFor({ state: "detached" });
+  };
+  /** Changes shows `label`'s files, named so. */
+  const shows = (label, names) => until(async () => (await picker.textContent()) === label && same(await page.locator(".side-body .changed-file .changed-file-name").allTextContents(), names), 5000);
+  await pick("Uncommitted");
+  check(await until(async () => (await picker.textContent()) === "Uncommitted"), "another scope picked: This turn left", await picker.textContent());
+  await pick("This turn");
+  check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and picked again, the same turn's changes are back", await picker.textContent());
+
   // ---- Undo: asked first, the turn's edits put back, a change since to another line kept; Undone; the agent told, once
   write("src/a.ts", file("src/a.ts").replace("eight", "EIGHT (mine)"));
   const asked = await undo(0);
@@ -232,6 +250,9 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
 
   // ---- where a line the turn touched has changed since: nothing's put back, and it says which file
   await ask(bash("perl -pi -e 's/^three$/THREE/' src/a.ts && printf 'export const c = 1;\\n' > src/c.ts"));
+  check(await shows("This turn", ["a.ts", "c.ts"]), "a newer turn ended: This turn is that one's changes");
+  await block(0).getByRole("button", { name: "View changes" }).click();
+  check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and an earlier one's, opened from its card");
   write("src/a.ts", file("src/a.ts").replace("THREE", "3 (mine)"));
   const clash = file("src/a.ts");
   await undo(1);
@@ -265,6 +286,16 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const shared = blocks().last();
   await shared.waitFor();
   check((await shared.locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === "true", "its Undo's off");
+
+  // ---- a branch 30 files ahead merged as a turn goes, between two edits of its own (the first committed), and a folder it
+  // ignores, built before: only the turn's own edits are listed, and put back
+  fs.mkdirSync(path.join(REPO, "out"));
+  write("out/built.js", "1\n");
+  await ask(bash("printf 'export const e = 1;\\n' > src/e.ts && git add src && git commit -qm mine && git merge -q --no-edit ahead && perl -pi -e 's/^one$/ONE/' src/a.ts && echo out/ > .gitignore && echo 2 > out/built.js"));
+  check(file("src/theirs0.ts") !== null && same(lastReply().edits?.files.map((f) => f.path), [".gitignore", "src/a.ts", "src/e.ts"]) && lastReply().edits.added === 3, "a branch merged and a folder ignored as a turn goes: its edits are its own alone", lastReply().edits);
+  await undo(3);
+  await until(() => lastReply().edits?.undoneAt);
+  check(file("src/e.ts") === null && file("src/a.ts").startsWith("one\n") && file("src/theirs0.ts") !== null && file("out/built.js") === "2\n", "and Undo puts back those alone, what was merged kept");
 
   // ---- turns reports set going (no one's words): the edits of all of them, since the message sent, one block under the last;
   // the turn before keeps none. Undo puts back all of it. A change between them that's no turn's: a block each.

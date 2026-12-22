@@ -689,6 +689,15 @@ async function teamScreens() {
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");
+    // Switched off it, This turn's still in the menu, to come back to.
+    const scope = page.locator('.side .review-bar button[aria-label="Changes shown"]');
+    await scope.click();
+    await page.locator(".menu .menu-item", { hasText: "Uncommitted" }).click();
+    await page.locator(".menu").waitFor({ state: "detached" });
+    await scope.click();
+    await page.locator(".menu .menu-item", { hasText: "This turn" }).hover();
+    await shot("turn-edits-scopes");
+    await page.keyboard.press("Escape");
     await edits.locator('button[aria-label="Undo edits"]').click();
     await page.locator(".alert").waitFor();
     await shot("turn-edits-undo");

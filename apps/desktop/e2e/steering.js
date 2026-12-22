@@ -196,10 +196,12 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await log.getByText("Checking checkout").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays, Thinking, as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
-  // The run's on the reply's one activity line, after the plan, with the same cube: nothing else turns one.
-  const active = log.locator(".reply:has(> .chat-plan:last-child) + .reply-pending .tool-group-head", { hasText: "Running tools" });
+  // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan stays above the
+  // messages sent after the reply that wrote it, not following the reply under them, till the agent writes a new one.
+  const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Running tools" });
   await active.locator("canvas.void-braille").waitFor();
   assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
+  assert.ok(await sent("Second burst").evaluate((node) => node.previousElementSibling?.matches(".chat-plan")), "the plan stays above the message sent after its reply");
   await active.click();
   await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).locator(".lucide-file-text").waitFor();
   await active.click();

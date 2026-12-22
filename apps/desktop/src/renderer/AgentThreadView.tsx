@@ -8,7 +8,8 @@ import { Notice } from "./ui/Notice";
 import { chatFile } from "./chatFile";
 import { useChatScroll } from "./chatScroll";
 import { agentThreadQuery } from "./queries";
-import { ChatPane, ChatPlan, latestPlan, MessageList } from "./ThreadView";
+import { latestPlan } from "./ChatPlan";
+import { ChatPane, MessageList } from "./ThreadView";
 
 // Messages a read didn't change stay the same objects (TanStack Query keeps equal data), and so do their UI messages: only
 // new ones are drawn.
@@ -43,8 +44,7 @@ export function AgentThreadView({ thread, onRun, onOpenFile, onContinue }: Agent
   return (
     <div className="thread" data-title={thread.title}>
       <ChatPane scroll={scroll} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-        <MessageList messages={messages} onRun={onRun} planId={plan?.toolCallId ?? null} />
-        <ChatPlan part={plan} />
+        <MessageList messages={messages} onRun={onRun} planId={plan?.toolCallId ?? null} plan={plan && { part: plan, state: "paused" }} />
       </ChatPane>
       {continues && (
         <div className="thread-composer">

@@ -421,7 +421,7 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
-type PlanState = "working" | "waiting" | "paused";
+export type PlanState = "working" | "waiting" | "paused";
 export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
   <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
 );

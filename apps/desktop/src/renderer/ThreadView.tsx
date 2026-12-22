@@ -28,8 +28,9 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
+import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
-import { inputOf, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
+import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
@@ -138,7 +139,6 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
             <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
-              {!working && <ChatPlan part={plan} state={replying ? "waiting" : "paused"} />}
               {asks.questions.length > 0 && <Asks asks={asks.questions} />}
               {asks.actions.length > 0 && <Asks asks={asks.actions} />}
               {pendingMessages}
@@ -250,7 +250,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList workingPlan={working ? plan : null} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages} mark={mark}>
+        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages} mark={mark}>
           {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
           <GitHubWanted messages={messages} onConnected={onGitHub} />
           {children}
@@ -273,32 +273,6 @@ export function ChatPane({ scroll, chat = null, worktree, onOpenFile, children }
       </RightClickMenus>
     </div>
   );
-}
-
-const plans = new WeakMap<UIMessage, Part | null>();
-/** Read once a message: a chat's messages stay the same objects as it grows. */
-function planOf(m: UIMessage): Part | null {
-  if (m.role !== "assistant") return null;
-  const cached = plans.get(m);
-  if (cached !== undefined) return cached;
-  let plan: Part | null = null;
-  for (const part of m.parts) if (isToolUIPart(part) && isTodo(part) && showsToolCall(part)) plan = part;
-  plans.set(m, plan);
-  return plan;
-}
-
-/** The latest successful checklist stays across turns. Finishing it clears the plan, never revives an older one. */
-export function latestPlan(messages: UIMessage[]): Part | null {
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const m = messages[i];
-    const plan = m && planOf(m);
-    if (plan) return planDone(plan) ? null : plan;
-  }
-  return null;
-}
-
-export function ChatPlan({ part, state = "paused" }: { part: Part | null; state?: "working" | "waiting" | "paused" }) {
-  return part && <div className="chat-plan"><TodoList part={part} open state={state} /></div>;
 }
 
 interface ItemProps {
@@ -341,8 +315,10 @@ function useDrawnFrom(count: number): number {
   return from ?? 0;
 }
 
-interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom"> {
+interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom" | "workingPlan"> {
   messages: UIMessage[];
+  /** Last in the chat, till a message follows the reply that wrote it (placePlan). */
+  plan?: ShownPlan | null;
   incoming?: ReadonlyMap<string, UIMessage>;
   edits?: ReadonlyMap<string, TurnEdits>;
   saved?: Thread["messages"];
@@ -359,19 +335,21 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
 }
 
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
-export function MessageList({ messages, incoming, edits, saved, working, end, mark, children, planId = null, workingPlan = null, going = false, ...props }: ListProps) {
+export function MessageList({ messages, incoming, edits, saved, working, end, mark, children, planId = null, plan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
   const line = useNewLine(shown, mark, going);
   const lastAt = shown.length - 1;
+  const { inReply, card, after } = placePlan(shown, plan);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
-    <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? workingPlan : null}
+    <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? inReply : null}
       planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
   ));
-  const beforeReply = saved && workingPlan && shown.at(-1)?.role !== "assistant" && <ChatPlan part={workingPlan} state="working" />;
-  const listed = saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{beforeReply}{children}</Fragment>) : rows;
+  const ending = <Fragment key="activity">{!after && card}{children}</Fragment>;
+  const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
+  if (card && after) listed.splice(listed.findIndex((row) => row.key === after) + 1, 0, card);
   if (working === undefined) return listed;
   return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going) : null}>{listed}</EndsWithActivity>;
 }

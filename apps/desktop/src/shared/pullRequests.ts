@@ -14,7 +14,7 @@ export interface WorktreeStatus {
   removed: number;
   /**
    * Its branch's lines since it left its base branch (its task's, or the default one), committed or not: what the Changes
-   * tab's All shows, its tab's counts.
+   * tab's All changes shows. Nothing counts them on screen: what's shown counts from the latest commit (added, removed).
    */
   total: { added: number; removed: number };
   merge: MergeState;

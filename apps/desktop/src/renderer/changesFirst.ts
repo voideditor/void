@@ -6,9 +6,9 @@ import { queryClient, statusQuery, useProjectStatus } from "./queries";
 import type { Shell } from "./shell";
 import { addSide, openSide, tabsOf } from "./sideTabs";
 
-/** A worktree's changes and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
-export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "all")), queryClient.ensureQueryData(commitsQuery(cwd))]);
-const isRead = (cwd: string) => [diffQuery(cwd, "all").queryKey, commitsQuery(cwd).queryKey].every((key) => queryClient.getQueryData(key) !== undefined);
+/** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
+export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
+const isRead = (cwd: string) => [diffQuery(cwd, "uncommitted").queryKey, commitsQuery(cwd).queryKey].every((key) => queryClient.getQueryData(key) !== undefined);
 
 type Lines = { added: number; removed: number };
 /** New agents' (a task's +) lines as they're made with them, by chat: their task's, copied (shell.ts addAgent). */
@@ -16,10 +16,10 @@ const bornWith = new Map<string, Lines>();
 /** A new agent's lines as it's made: they don't open its column (it shows first without it); what it changes after does. */
 export const madeWith = (chatId: string, lines: Lines): void => void bornWith.set(chatId, lines);
 
-/** Whether a project's worktree has changes, as its status (read already) counts them: a task's chat there opens with them beside it. */
+/** Whether a project's worktree has changes since its latest commit, as its status (read already) counts them: a task's chat there opens with them beside it. */
 function changed(projectId: string | null, cwd: string | null): cwd is string {
-  const total = cwd && projectId ? queryClient.getQueryData(statusQuery(projectId).queryKey)?.[cwd]?.total : undefined;
-  return !!total && total.added + total.removed > 0;
+  const status = cwd && projectId ? queryClient.getQueryData(statusQuery(projectId).queryKey)?.[cwd] : undefined;
+  return !!status && status.added + status.removed > 0;
 }
 
 /** A task's changes read as its row's reached (pointed at, or by the keyboard): opened, its page shows with them at once. */
@@ -39,16 +39,16 @@ export function whenChangesRead(chat: ThreadHead, open: () => void, fresh: boole
 }
 
 /**
- * A task's chat with changes (its branch's lines since it left its base: All changes') opens with them beside it,
+ * A task's chat with changes (its lines since its latest commit: Uncommitted's) opens with them beside it,
  * its Changes tab shown, the first time it's shown, or as they come (a new agent's, not those it's made with: madeWith);
  * behind what's in front if something opened its column first, off screen (an agent's page, a pull request from See
  * history); the column's as it's left from then on.
  */
 export function useChangesFirst(shell: Shell) {
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
-  const total = shell.cwd ? statuses?.[shell.cwd]?.total : undefined;
+  const lines = shell.cwd ? statuses?.[shell.cwd] : undefined;
   const born = shell.thread && bornWith.get(shell.thread.id);
-  const changed = !!total && total.added + total.removed > 0 && !(born && born.added === total.added && born.removed === total.removed);
+  const changed = !!lines && lines.added + lines.removed > 0 && !(born && born.added === lines.added && born.removed === lines.removed);
   // The shown tab's own column (an agent's, on its tab), never another's: one never changed, or changed only off screen.
   const fresh = !!shell.thread && (!(shell.sideKey in shell.sides) || shell.sides[shell.sideKey]?.offScreen === true);
   const { openBeside, cwd, sideKey } = shell;

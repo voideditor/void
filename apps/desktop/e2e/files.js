@@ -416,8 +416,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check((await shownSideTab()) === "Files" && (await marked.innerText()).includes("changed by the agent"), "which opens it in Files, at that line", await marked.innerText().catch(() => null));
   await shot("edit-from-changes");
 
-  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (All changes,
-  // Uncommitted, a commit's), its files (one picked, it's gone to), and the lines all told at its right
+  // ---- Changes' bar, over them, all of the column's width theirs (no list beside them): which changes show (Uncommitted,
+  // at first, All changes, a commit's), its files (one picked, it's gone to), and the lines all told at its right
   fs.writeFileSync(path.join(FEATURE, "big.txt"), `${Array.from({ length: 300 }, (_, i) => `line ${i + 1}`).join("\n")}\n`);
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await page.locator(".changes .changed-file").count()) === 4, 8000);
@@ -448,8 +448,8 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     wide: Math.round(document.querySelector(".side .changes").getBoundingClientRect().width) === Math.round(document.querySelector(".side .review").getBoundingClientRect().width),
   }));
   check(
-    same(bar.pickers, ["All changes", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
-    "Changes: a bar over them (All changes, 4 files, the lines all told at its right), nothing beside them, their width the column's",
+    same(bar.pickers, ["Uncommitted", "4 files"]) && /^\+\d+ −\d+$/.test(bar.totals ?? "") && bar.beside === 0 && bar.wide,
+    "Changes: a bar over them (Uncommitted, 4 files, the lines all told at its right), nothing beside them, their width the column's",
     bar,
   );
   const files = await menuOf("Files");
@@ -495,7 +495,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "a file deep in folders: the files' picker never scrolls sideways, nothing in it wider than it; its folder cut short at its start (the folder it's in shows), its name and lines whole",
     deepEntry,
   );
-  check(same(await scopes(), ["All changes *", "Uncommitted"]), "which changes show: all of them at first, or those not committed; no commits yet", await scopes());
+  check(same(await scopes(), ["Uncommitted *", "All changes"]), "which changes show: those not committed (since the latest commit) at first, or all of them; no commits yet", await scopes());
   // Picking a file goes to its lines, opening them (the last can only go as far as the end).
   const bigRow = page.locator(".changes .changed-file", { has: page.locator(".changed-file-name", { hasText: /^big\.txt$/ }) });
   await bigRow.locator(".changed-file-toggle").click();
@@ -547,22 +547,23 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   const lingering = await bigRow.locator(".changed-file-header .row-button").evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
   check(lingering.length > 0 && lingering.every((o) => o === "0"), "a file's row clicked, then pointed away from: its ↗ and ⋯ don't stay", lingering);
   await shot("changes-list");
-  // A commit: listed; all the changes still since main; those not committed, only what's left.
+  // A commit: listed; those not committed (shown), only what's left; all the changes still since main.
   git(FEATURE, "add", "src/app.ts", ".gitkeep");
   git(FEATURE, "commit", "-qm", "Port from the editor");
   await until(async () => (await scopes()).includes("Port from the editor"), 8000);
   const scopeEntries = await menuOf("Changes shown");
   check(
-    same(await scopes(), ["All changes *", "Uncommitted", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
+    same(await scopes(), ["Uncommitted *", "All changes", "Port from the editor"]) && scopeEntries.includes("[Commits]") && scopeEntries.indexOf("[Pull requests]") < scopeEntries.indexOf("[Commits]"),
     "the branch's commit is listed, under Commits, after its pull requests (they're on top)",
     scopeEntries,
   );
   const commitDetail = scopeEntries.find((e) => e.startsWith("Port from the editor"))?.replace(/^.* · (?=[0-9a-f]{7})/, "");
   check(/^[0-9a-f]{7} · (just now|\dm ago)$/.test(commitDetail ?? ""), "with its short hash and when (not its author: the branch's are the user's own)", commitDetail);
-  check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), "all the changes are still those since main", await listed());
-  await pick("Changes shown", "Uncommitted");
   await until(async () => same(await listed(), ["big.txt", "notes.txt"]), 5000);
-  check(same(await listed(), ["big.txt", "notes.txt"]) && same(await scopes(), ["All changes", "Uncommitted *", "Port from the editor"]), "Uncommitted: only what's not committed", await listed());
+  check(same(await listed(), ["big.txt", "notes.txt"]), "Uncommitted, as shown: only what's not committed since", await listed());
+  await pick("Changes shown", "All changes");
+  await until(async () => same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]), 5000);
+  check(same(await listed(), [".gitkeep", "app.ts", "big.txt", "notes.txt"]) && same(await scopes(), ["Uncommitted", "All changes *", "Port from the editor"]), "All changes: still those since main", await listed());
   await pick("Changes shown", "Port from the editor");
   await until(async () => same(await listed(), [".gitkeep", "app.ts"]), 5000);
   check(same(await listed(), [".gitkeep", "app.ts"]) && (await page.locator('.side .review-bar button[aria-label="Changes shown"] .pill-label').textContent()) === "Port from the editor", "a commit: only its own changes, its subject on the picker", await listed());

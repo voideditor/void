@@ -151,12 +151,17 @@ async function run(page) {
       const tally = r.querySelector('.bot-tally[data-state="failed"]');
       const counts = r.querySelector(".line-counts");
       const color = (node) => getComputedStyle(node).color;
+      const added = counts.querySelector(".added").getBoundingClientRect();
+      const removed = counts.querySelector(".removed");
       return tally && {
-        before: tally.getBoundingClientRect().right <= counts.getBoundingClientRect().left,
-        icon: color(tally.querySelector(".bot-icon")), text: color(tally.querySelector(".label")), red: color(counts.querySelector(".removed")),
+        gap: added.left - tally.getBoundingClientRect().right,
+        between: removed.getBoundingClientRect().left - added.right,
+        icon: color(tally.querySelector(".bot-icon")), text: color(tally.querySelector(".label")), red: color(removed),
       };
     });
-    check(verdict?.before && verdict.icon === verdict.red && verdict.text === verdict.red, `${row === long ? "sidebar" : "board"}: red robot and verdict before +N −M`, verdict);
+    const where = row === long ? "sidebar" : "board";
+    check(verdict?.gap >= (row === long ? 8 : 12) && verdict.gap > 2 * verdict.between, `${where}: verdict separated from the +N −M pair`, verdict);
+    check(verdict && verdict.icon === verdict.red && verdict.text === verdict.red, `${where}: red robot and verdict`, verdict);
   }
   const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();
@@ -206,7 +211,7 @@ async function run(page) {
   const world = seed("names");
   const checkout = path.join(world.DATA, "threads", `${world.ids.checkout}.json`);
   fs.writeFileSync(checkout, JSON.stringify({ ...JSON.parse(fs.readFileSync(checkout, "utf8")), title: LONG }));
-  const { app, page, errors } = await launch(world);
+  const { app, page, errors } = await launch(world, { retina: true });
   try {
     await run(page);
   } catch (err) {

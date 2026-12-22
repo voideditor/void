@@ -515,7 +515,7 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
   // then; what it changes after does (useChangesFirst).
   const born = copiedStatus(agent.projectId ? queryClient.getQueryData(statusQuery(agent.projectId).queryKey)?.[of] : undefined);
-  if (born) madeWith(agent.id, born.total);
+  if (born) madeWith(agent.id, { added: born.added, removed: born.removed });
   openThread(agent.id);
   api.createAgent(of, agent.id).then(
     ({ state: next }) => {

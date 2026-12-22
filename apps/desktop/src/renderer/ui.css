@@ -932,6 +932,11 @@
   justify-content: flex-end;
 }
 
+/* Separate the verdict from the pair of counts: 12px on the board, 8px in the sidebar. */
+.bot-tally + .line-counts {
+  margin-left: 4px;
+}
+
 /* The robot and its tally share the verdict color. Running and no verdict stay muted. */
 .bot-tally {
   display: inline-flex;

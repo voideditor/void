@@ -2,12 +2,13 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import clsx from "clsx";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
+import { hoverAfterFold, useFileToggle } from "./changedFileToggle";
 import { isCommit, useAskedFile, useScope, type Asked } from "./changesScope";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
@@ -363,40 +364,16 @@ interface ChangedFileProps {
   onToggled?: () => void;
 }
 
-/** The nearest box round `el` that scrolls: what its row sticks to the top of. */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let at = el.parentElement; at; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
-  return null;
-}
-
-/**
- * A file opened or folded (`change`), in any view of changes (a worktree's, a commit's, a pull request's). Folded with its row
- * stuck at the view's top (its lines scrolled past under it), the view's put back on it: its row at the top, right under
- * what the view has over it, never left as far down as it was, in some file after it.
- */
-function useToggle(box: RefObject<HTMLDivElement | null>, change: (open: boolean) => void, after: (() => void) | undefined) {
-  return (open: boolean) => {
-    const el = box.current;
-    const scroller = el && scrollerOf(el);
-    const header = el?.querySelector<HTMLElement>(".changed-file-header");
-    const top = () => (scroller?.getBoundingClientRect().top ?? 0) + (header ? parseFloat(getComputedStyle(header).top) || 0 : 0);
-    const stuck = !open && !!el && !!scroller && el.getBoundingClientRect().top < top();
-    flushSync(() => change(open));
-    if (stuck) scroller.scrollTop += el.getBoundingClientRect().top - top();
-    after?.();
-  };
-}
-
 /** A changed file: a row with its label and buttons, over its lines, colored by their syntax. */
 export const ChangedFile = memo(function ChangedFile({ file, widgets, onLineClick, footer, actions, control, lines = true, onToggled }: ChangedFileProps) {
   // Nothing to show under it: an empty file added or deleted.
   const empty = file.hunks.length === 0 && !file.isBinary && !footer;
   const [own, setOwn] = useState(() => !empty && startsOpen(file));
   const box = useRef<HTMLDivElement>(null);
-  const toggle = useToggle(box, control?.onOpenChange ?? setOwn, onToggled);
+  const toggle = useFileToggle(box, control?.onOpenChange ?? setOwn, onToggled);
   return (
     <Collapsible.Root ref={box} className="changed-file" data-type={file.type} disabled={empty} open={control ? control.open && !empty : own} onOpenChange={toggle}>
-      <div className="changed-file-header">
+      <div className="changed-file-header" onClick={hoverAfterFold}>
         <Collapsible.Trigger className="changed-file-toggle">
           <ChevronRight size={14} className="changed-file-chevron" />
           <FileLabel file={file} />

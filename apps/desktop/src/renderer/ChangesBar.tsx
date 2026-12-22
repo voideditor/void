@@ -38,15 +38,15 @@ const counts = (added: number, removed: number) => (
   </>
 );
 
-/** What shows: all its branch's changes, those not committed yet, or a commit's; its pull requests (over its commits), each opened beside. */
+/** What shows: those not committed yet (at first), all its branch's changes, or a commit's; its pull requests (over its commits), each opened beside. */
 function scopeMenu({ scope, commits, prs, onShow, onRead, onOpenPr, onReadPr }: BarProps, entry: ReturnType<typeof useReadMenu>["entry"]): MenuEntry[] {
   const pulls: MenuEntry[] = prs.length
     ? prs.map((pr) => ({ id: pr.url, label: pr.title, icon: <PullRequestIcon pr={pr} size={14} />, detail: `#${pr.number} · ${ago(pr.createdAt, true)}`, ...entry(pr.url, () => onReadPr(pr.url), () => onOpenPr(pr.url)) }))
     : [{ empty: "No pull requests" }];
   const scoped = (to: ChangesScope) => ({ checked: scope === to, ...entry(to, () => onRead(to), () => onShow(to)) });
   return [
-    { label: "All changes", ...scoped("all") },
     { label: "Uncommitted", ...scoped("uncommitted") },
+    { label: "All changes", ...scoped("all") },
     "separator",
     { heading: "Pull requests" },
     ...pulls,

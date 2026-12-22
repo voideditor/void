@@ -613,7 +613,8 @@ then status", then back: "move priority back to where it was before"). The title
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
 to In progress. On the board and in the sidebar, the right-aligned details start with the review bots' result
-(`BotTally`, `.bot-tally`), before the `+N −M` line counts and history. Show it only when a bot has run: the robot,
+(`BotTally`, `.bot-tally`), before the `+N −M` line counts and history. Leave 12px from the result to the counts
+(8px in the sidebar), versus 3px between the two counts. Show the result only when a bot has run: the robot,
 then “2/3 passed” (“2/3” in the sidebar), `--text-sm` tabular. Count each bot's latest non-canceled verdict. The robot
 and text share one color: `--added` when all passed, `--removed` when any failed, `--muted` otherwise. While any bot
 is reviewing, show the robot and “Running” in `--muted`, no spinner. The tooltip lists each verdict. On All projects, the project
@@ -1816,8 +1817,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
   it was left (As it was left: Changes, Files, PR, CI and Background kept drawn, the last 8 shown of every column's, one in
   each half when it's split; a terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its
-  part in front too). Every chat's column starts hidden, with no tabs; once a task's chat's branch has changes
-  (its lines since it left its base; what an agent's made with, its task's changes copied, doesn't count), Changes in it,
+  part in front too). Every chat's column starts hidden, with no tabs; once a task's chat's worktree has changes
+  (its lines since its latest commit; what an agent's made with, its task's changes copied, doesn't count), Changes in it,
   shown, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
   left. That's so however it's first changed, on screen or not: what opened it off screen first (an agent's page, a pull
   request from See history) stays in front, Changes behind it. A task started from the board's box keeps the board's
@@ -1837,8 +1838,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A browser page stays visible behind a dialog, including the image viewer, or a menu or tooltip that overlaps it.
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
-  under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (All changes,
-  Uncommitted, then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
+  under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (Uncommitted,
+  what's changed since the latest commit, at first; All changes, the branch's since it left its base; then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
   tab, "No pull requests" (Empty) with none; then under Commits each commit, its subject and its short hash and when), and its
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
   Empty); at its right, 8 in, the lines
@@ -1851,7 +1852,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The × appears over their rightmost 18px. Clicking the counts clear of the × selects the tab.
   The bar is always there (its totals empty while they're read, its changes read as the column opens), and another scope
   picked keeps what was shown till its changes are read: nothing blanks or moves. Among a new tab's choices, Changes says
-  its worktree's lines (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
+  its worktree's lines since its latest commit (+N −M) right after its word, as a row's indicators follow its words. A changed file's row, pointed at, has `--hover` over its fill, its ↗ and ⋯
   shown only then (or its menu open), their room kept; a file's name cut short keeps its end ("che…kout.ts"). Its row sticks
   at the top while its lines are scrolled past under it; folded from there, the view goes to it, its row at the view's top
   (under what's stuck over it), never left as far down as it was, in some file after it: the same in every view of changes
@@ -1924,7 +1925,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   commit, atop a bot's run's Transcript): that commit's changes, picked in its bar as "A commit" if it isn't on the branch.
 - **The New tab**: its choices as large list items, 240 wide, 2 apart, all of them at once (nothing folded), together in
   the pane's middle, its groups 12 apart: Side Chat (`MessageSquare`, beside a chat with a worktree) and Background
-  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its branch's lines at its right, +N −M, as its task's tabs count them) and
+  (`Layers`, beside a chat; one open already shows, and the new tab goes); then in pairs Changes (with its worktree's lines since its latest commit at its right, +N −M, as its task's tabs count them) and
   Files, Terminal and Browser, PR and CI (without a folder, Browser and PR alone). In the middle when there's room, else
   from the top, scrolled (a short half).
 - **A side chat** (Side Chat, from the New tab; `Thread.role` "side", `Thread.sideOf` the chat it's beside): a chat in the column, its

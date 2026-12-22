@@ -275,7 +275,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   const setTo = Object.fromEntries(pickers.map(([label, value]) => [label, value]));
   check(
     switches === 0 &&
-      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
+      same(pickers.map(([label]) => label), ["Default model", "Permissions", "New Task Mode", "New worktree mode", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics"]) &&
       same([setTo.Permissions, setTo["Interrupt review bots"], setTo["While agents are running"], setTo.Analytics], ["Full access", "Cancel", "Caffeinate", "Share"]),
     "every choice in Toggles a dropdown in words, none a switch: Permissions Full access (as saved here), Interrupt review bots Cancel, While agents are running Caffeinate, Analytics Share",
     { switches, pickers },
@@ -431,7 +431,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "New worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Teammate messages", "Interrupt review bots", "While agents are running", "Theme", "Search engine", "Analytics", "New worktree mode"];
   /** Each one's icons, in its pill (its arrow aside) and its list: Settings' are words alone (docs/design.md, On or off). */
   const icons = {};
   const atFirst = {};
@@ -459,7 +459,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions and New Task Mode were saved in this fixture.
-  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "Teammate messages": "Accept", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Teammate messages": "Accept", "Interrupt review bots": "Cancel", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", Analytics: "Share", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

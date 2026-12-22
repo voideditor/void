@@ -190,7 +190,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     }));
     const expected = [
       ["Name", teamScope], ["Folder", localScope],
-      ["Automatic memories", localScope], ["Memory model", localScope], ["View memories", teamScope],
+      ["View memories", teamScope],
       ["Commits", teamScope], ["Push", teamScope], ["Pull requests", teamScope], ["Create PR", teamScope],
       ["Merge PR", teamScope], ["Merge into", localScope],
     ];
@@ -390,11 +390,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   check(right === P_LIB && lib?.path === LIB && same(lib.teams, [SIDE]), "Choose folder…: its checkout here, a project with the list's id, in Side project", { right, lib });
 
   // ---- Disconnect a project whose local id differs from BOTH teams' cloud ids. It keeps its place and team settings.
-  // An existing automatic memory preference belongs to the team project across local folder changes.
-  cloud.db.memory_preferences.push({ id: id(710), project_id: sideBoth, org_id: SIDE, user_id: ME });
+  // An existing memory of this account's belongs to the team project across local folder changes.
+  cloud.db.memories.push({ id: id(710), project_id: sideBoth, org_id: SIDE, created_by: ME, name: "Kept", content: "Kept", origin: "manual", source_task_id: null, version: 1 });
   const keepsMemories = async () => {
     const scope = (await shownProject())?.gitScope;
-    return cloud.db.memory_preferences.some((p) => p.project_id === scope?.projectId && p.org_id === scope.teamId && p.user_id === scope.userId);
+    return cloud.db.memories.some((m) => m.project_id === scope?.projectId && m.org_id === scope.teamId && m.created_by === scope.userId);
   };
   async function checkBothFolder(folder) {
     const rows = await page.evaluate((repo) => window.api.getState().then((s) => s.projects.filter((p) => p.id === "p-both" || p.repo === repo)), bothRepo);
@@ -422,8 +422,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   await checkBothFolder(null);
   check(
     await keepsMemories(),
-    "With no folder, the memory preference still belongs to Side project's original row",
-    cloud.db.memory_preferences,
+    "With no folder, the memories still belong to Side project's original row",
+    cloud.db.memories,
   );
 
   // ---- renamed while disconnected in Side project: its name on Side project's list (and here), not on Acme's

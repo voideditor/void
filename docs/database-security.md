@@ -61,10 +61,11 @@ The first quota reached applies. These are conservative launch settings. A chat 
 
 The [multiple memories migration](../supabase/migrations/20261218102647_multiple_project_memories.sql)
 allows several memories per task. Names remain unique per author and project, ignoring case.
-The desktop extractor limits each completion to five new or revised memories. The database checks
-the shared task’s author and the account’s `memory_preferences` row for the project. Void creates
-that row on first eligible use. Turning off extraction on one device leaves the server preference
-and existing memories intact.
+Since the [agent-written memories migration](../supabase/migrations/20261222051625_agent_written_memories.sql),
+agents write memories as they work, as the signed-in member: the database accepts a new memory only as its author's own,
+with no source task, on a project still on the team's list, and an edit only to the author's own memories. Revisions
+match the version the agent read. The background extractor, its opt-in and `memory_preferences` are gone; rows it
+wrote stay readable and editable by their author.
 
 ### Realtime
 

@@ -49,7 +49,6 @@ function fixture(t) {
   replace("children", {});
   replace("data", { store });
   replace("ipc", { emit: (name, data) => events.push([name, data.team.id, data.seats]) });
-  replace("memoryExtraction", { rememberCompletedTask() {} });
   replace("requests", { pendingRequests: () => [] });
   const { sendShared, forgetSent } = require("../dist/main/cloudSync");
   const { noteTeamSend, refreshSyncPlans } = require("../dist/main/teamSync");

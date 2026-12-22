@@ -9,7 +9,6 @@ import { exec } from "./children";
 import { rateDelay, sharingBatches, SharingLimits } from "./cloudLimits";
 import { sharedParts, trimmed } from "./sharedTranscript";
 import { store } from "./data";
-import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
 import type { StoredProject } from "./store";
@@ -381,8 +380,6 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   await sendChats(client, chats, root, upload);
   checkSession();
   if (plan.seats) return;
-  // Only after the shared chat itself made it to the cloud. Neither sharing nor the task waits for extraction.
-  if (team === s.current) void rememberCompletedTask(root, task.status, s.me.id);
   // Last, so nothing else waits on it.
   await sendRank(s, root);
 }

@@ -20,7 +20,7 @@ function bridge() {
   const events = {};
   let envVars = ["SHOP_REGION"];
   window.memories = {
-    opened: [], invalidRequests: [], global: { enabled: true, model: null }, project: {},
+    opened: [], invalidRequests: [],
     configure: ({ account, project }) => {
       state.cloud = { ...cloud, ...account };
       state.projects = [{ ...projects[0], ...project }];
@@ -44,10 +44,6 @@ function bridge() {
         case "disconnectProvider":
           ai = { ...ai, model: null, providers: [], models: [] };
           return ai;
-        case "getMemorySettings": return structuredClone(scope ? window.memories.project : window.memories.global);
-        case "setMemorySettings":
-          window.memories[scope ? "project" : "global"] = structuredClone(args[0]);
-          return args[0];
         case "getStatus": return {};
         case "plugins": case "importableServers": case "billingTeams": case "teamKeys": case "savedKeys": return [];
         case "pluginRegistry": return { servers: [], next: null };
@@ -84,13 +80,6 @@ async function check(page) {
   const close = projectSettings.getByRole("button", { name: "Close", exact: true });
   const view = projectSettings.getByRole("button", { name: "View memories", exact: true });
   const heading = projectSettings.locator(".settings-section").getByRole("heading", { name: "Memories", exact: true });
-  const automatic = projectSettings.getByRole("combobox", { name: "Automatic memories" });
-  const model = projectSettings.getByRole("combobox", { name: "Memory model" });
-  const pick = async (picker, value) => {
-    await picker.click();
-    await page.getByRole("option", { name: value, exact: true }).click();
-    assert.equal(await picker.locator(".pill-label").innerText(), value);
-  };
   const settings = page.locator(".page.settings");
   const showSettings = () => page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
   const toggles = () => settings.locator(".settings-nav-item", { hasText: /^Toggles$/ }).click();
@@ -108,21 +97,12 @@ async function check(page) {
   };
   await showSettings();
   await toggles();
-  const save = settings.getByRole("combobox", { name: "Automatic memories", exact: true });
-  const memoryModel = settings.getByRole("combobox", { name: "Memory model", exact: true });
-  assert.equal(await save.innerText(), "Save");
-  assert.equal(await memoryModel.innerText(), "Session model");
-  await pick(save, "Don’t save");
-  assert.ok(await memoryModel.isDisabled());
-  await pick(save, "Save");
-  await pick(memoryModel, "Small");
-  await page.waitForFunction(() => window.memories.global.model === "small" && window.memories.global.enabled);
   const defaultModel = settings.getByRole("combobox", { name: "Default model", exact: true });
   assert.equal(await defaultModel.innerText(), "Primary");
-  await screenshots("global-memory-settings");
+  assert.equal(await settings.getByRole("combobox", { name: /memor/i }).count(), 0);
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
-  console.log("ok global memory controls can disable automatic saving or choose a separate model");
+  console.log("ok Toggles has no memory choices: agents write memories as they work");
   const open = async () => {
     await page.getByRole("menuitem", { name: /Project settings/ }).click();
     await followProjectLink(page, "Orbit");
@@ -173,34 +153,16 @@ async function check(page) {
   const controls = projectSettings.locator(".setting").filter({ hasText: "View memories" });
   assert.equal(await controls.locator("button").count(), 1);
   assert.ok(await controls.getByRole("img", { name: "Syncs across the team" }).isVisible());
-  assert.equal(await automatic.innerText(), "Use global (Save)");
-  assert.equal(await model.innerText(), "Use global (Small)");
   assert.equal(await projectSettings.getByRole("switch").count(), 0);
-  assert.equal(await projectSettings.locator('[data-section="memories"]').getByRole("img", { name: "Only you" }).count(), 2);
-  await pick(model, "Session model");
-  await pick(automatic, "Don’t save");
-  assert.ok(await model.isDisabled());
-  assert.ok(await view.isEnabled());
-  await page.waitForFunction(() => window.memories.project.enabled === false && window.memories.project.model === null);
-  assert.deepEqual(await page.evaluate(() => window.memories.global), { enabled: true, model: "small" });
-  console.log("ok project overrides affect only you and disabling automatic memories leaves team memories readable");
+  assert.equal(await projectSettings.locator('[data-section="memories"]').getByRole("combobox").count(), 0);
   assert.equal(await controls.locator("input,textarea").count(), 0);
-  console.log("ok project folder opens for the selected team and account");
+  console.log("ok project folder opens for the selected team and account, with no memory choices to make");
   await close.click();
   await closeSettingsAfterProject(page);
   await page.locator(".board-more").click();
   await open();
   await view.waitFor();
-  assert.equal(await automatic.innerText(), "Don’t save");
-  assert.equal(await model.innerText(), "Session model");
-  await pick(automatic, "Use global (Save)");
-  assert.ok(await model.isEnabled());
-  await pick(model, "Primary");
-  await page.waitForFunction(() => window.memories.project.model === "primary");
-  assert.deepEqual(await page.evaluate(() => window.memories.project), { model: "primary" });
-  await pick(model, "Use global (Small)");
-  await page.waitForFunction(() => Object.keys(window.memories.project).length === 0);
-  console.log("ok both project menus open the same settings and each override can return to the global default");
+  console.log("ok both project menus open the same settings");
   await screenshots("project-memory-settings", true);
   console.log("ok the project settings X stays visible off hover in both themes");
   await page.keyboard.press("Escape");
@@ -212,20 +174,13 @@ async function check(page) {
     await view.and(projectSettings.locator("button:disabled")).waitFor();
     assert.ok(await heading.isVisible());
     assert.ok(await projectSettings.getByRole("button", { name: "Memories", exact: true }).isVisible());
-    for (const control of [automatic, model, view]) {
-      assert.ok(await control.isVisible());
-      assert.ok(await control.isDisabled());
-    }
-    assert.equal(await automatic.innerText(), "Unavailable");
-    assert.equal(await model.innerText(), "Unavailable");
+    assert.ok(await view.isVisible());
+    assert.ok(await view.isDisabled());
   }
-  await model.click();
   await configure({ account: { currentTeam: null } });
   await checkUnavailableMemories();
-  assert.equal(await page.getByRole("listbox").count(), 0);
   await configure({});
-  await automatic.and(projectSettings.locator("button:enabled")).waitFor();
-  assert.ok(await automatic.isEnabled() && await model.isEnabled() && await view.isEnabled());
+  await view.and(projectSettings.locator("button:enabled")).waitFor();
   console.log("ok losing the selected team disables the memory section and reselecting it restores the controls");
   await configure({ project: { gitScope: null } });
   await checkUnavailableMemories();
@@ -242,7 +197,7 @@ async function check(page) {
   await instructions.getByRole("combobox", { name: "Commits" }).and(instructions.locator("button:enabled")).waitFor();
   await checkUnavailableMemories();
   await configure({ project: { remote: false, gitScope: { projectId: "team-entry", teamId: "team", userId: "me" } } });
-  await automatic.and(projectSettings.locator("button:enabled")).waitFor();
+  await view.and(projectSettings.locator("button:enabled")).waitFor();
   await view.click();
   await page.waitForFunction(() => window.memories.opened.length === 2);
   assert.equal(await page.evaluate(() => window.memories.opened.at(-1).projectId), "project");
@@ -262,11 +217,9 @@ async function check(page) {
   await toggles();
   await defaultModel.and(settings.locator("button:disabled")).waitFor();
   assert.equal(await defaultModel.innerText(), "No provider yet");
-  assert.ok(await save.isVisible() && await memoryModel.isVisible());
-  assert.equal(await memoryModel.innerText(), "Unavailable (small)");
   await screenshots("global-settings-unavailable");
   assert.deepEqual(errors, []);
-  console.log("ok disconnecting the final provider keeps the default model and memory settings visible");
+  console.log("ok disconnecting the final provider keeps the default model visible");
 }
 
 if (process.versions.electron) {

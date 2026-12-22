@@ -5,7 +5,7 @@ function stub(name, exports = {}) {
   const id = require.resolve("../dist/main/" + name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 }
-for (const name of ["analytics", "backgroundChats", "children", "data", "ipc", "memoryExtraction", "requests"]) stub(name);
+for (const name of ["analytics", "backgroundChats", "children", "data", "ipc", "requests"]) stub(name);
 stub("account", { ok: ({ data }) => data });
 
 const { messageRows } = require("../dist/main/cloudSync");

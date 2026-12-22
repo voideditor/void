@@ -3,7 +3,7 @@ import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
 import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, GitPermissions, GitScope, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, Skill, SkillId, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { WorkState } from "./kanban";
-import type { BillingTeam, MemorySettings, TeamLimit } from "./teams";
+import type { BillingTeam, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeammateMessages } from "./types";
 
@@ -104,8 +104,6 @@ export interface Api {
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
   /** Null scope selects the app defaults. A project's settings include only its overrides. */
-  getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
-  setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
   viewMemories: (scope: MemoryScope) => Promise<void>;
   /** The project's PR reviewers, the team's: none outside a GitHub repository, or signed out. */
   bots: (projectId: string) => Promise<PrBot[]>;

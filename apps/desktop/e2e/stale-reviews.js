@@ -196,7 +196,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await shown()) === "Cancel", 5000);
   check((await shown()) === "Cancel", "Settings › Toggles › Interrupt review bots: a dropdown, at Cancel");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label').allInnerTexts();
-  check(labels.indexOf("Interrupt review bots") === labels.indexOf("Memory model") + 1, "its row right after Memory model", labels);
+  check(labels.indexOf("Interrupt review bots") === labels.indexOf("New worktree mode") + 1, "its row right after New worktree mode", labels);
   await page.mouse.move(4, 300);
   const info = row.getByRole("button", { name: "About Interrupt review bots", exact: true });
   await info.hover();

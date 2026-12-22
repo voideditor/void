@@ -1,6 +1,6 @@
 import { ArchiveRestore, ArrowLeft, Trash2, Undo2, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
-import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
@@ -11,8 +11,7 @@ import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
 import { GitSettings } from "./settings/GitSettings";
-import { MemoryControls } from "./settings/MemorySettings";
-import { memoryQuery, MemorySetting, projectAccess, ProjectGeneralSettings, projectMemoryScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { MemorySetting, projectAccess, ProjectGeneralSettings, projectMemoryScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
 import { TeamsSettings } from "./settings/ShareSettings";
@@ -51,7 +50,6 @@ const readLogos = (all: PluginIcons[]) =>
 export const readSettings = () =>
   Promise.allSettled([
     PluginsPage.preload(),
-    queryClient.prefetchQuery(memoryQuery(null)),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
     queryClient
@@ -171,10 +169,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, ...props }: Proje
     {
       id: "memories", label: "Memories",
       content: (
-        <Fragment key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"}>
-          <MemoryControls scope={scope} />
-          <MemorySetting scope={scope} />
-        </Fragment>
+        <MemorySetting key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} />
       ),
     },
     { id: "git", label: "AI GitHub instructions", headingClass: "divider git-settings-label", content: <GitSettings project={project} access={access} /> },
@@ -250,7 +245,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "projects", label: "New projects", content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", content: providers },
     { id: "plugins", label: "Plugins", content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", content: <><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
+    { id: "configurations", label: "Toggles", content: <><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CaffeinateSettings /><AppearanceSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "skills", label: "Skills", content: <SkillsSettings /> },
     { id: "archived", label: "Closed chats", content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} /> },
     { id: "worktrees", label: "Archived worktrees", content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: ArchiveRestore }} items={trees} /> },

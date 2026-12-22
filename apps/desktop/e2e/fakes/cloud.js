@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "memories", "memory_preferences"];
+const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "memories"];
 /** What an embed joins on: the row's column and the embedded table's. */
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
@@ -182,7 +182,6 @@ async function fakeCloud(seed, options = {}) {
     org_members: (who, r) => member(who, r.org_id),
     projects: (who, r) => member(who, r.org_id),
     memories: (who, r) => member(who, r.org_id) && db.projects.some((p) => p.id === r.project_id && p.org_id === r.org_id && !p.removed_at),
-    memory_preferences: (who, r) => r.user_id === who && member(who, r.org_id),
     tasks: (who, r) => member(who, r.org_id),
     task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && member(who, t.org_id)),
     messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && readable.task_chats(who, c)),
@@ -246,7 +245,6 @@ async function fakeCloud(seed, options = {}) {
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null, git_project_settings: {} }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
-    memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0, conversation_id: null }),
     messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null }),
     devices: (who) => ({ id: randomUUID(), user_id: who }),
@@ -396,7 +394,7 @@ async function fakeCloud(seed, options = {}) {
       const project = visible("projects", who).find((p) => p.org_id === p_org && p.id === p_project && !p.removed_at);
       if (!project) throw denied("This project is unavailable.");
       remove("tasks", db.tasks.filter((t) => t.project_id === p_project).map((t) => t.id));
-      for (const table of ["projectKeys", "pr_bots", "pr_bot_runs", "memories", "memory_preferences"]) {
+      for (const table of ["projectKeys", "pr_bots", "pr_bot_runs", "memories"]) {
         db[table] = db[table].filter((row) => row.project_id !== p_project);
       }
       const removed = now();

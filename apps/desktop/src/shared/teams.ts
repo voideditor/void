@@ -47,12 +47,6 @@ export interface MemoryScope {
   userId: string;
 }
 
-/** Local preferences. Missing project fields inherit their global values. A null model follows the task. */
-export interface MemorySettings {
-  enabled?: boolean;
-  model?: string | null;
-}
-
 /** Shared project knowledge. The database assigns the author, timestamps and revision. */
 export interface ProjectMemory {
   id: string;

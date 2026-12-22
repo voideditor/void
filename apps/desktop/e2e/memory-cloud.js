@@ -42,22 +42,14 @@ mock("data", { store: { dir, thread: async () => ({ ...thread }), threads: async
 mock("cloud", { cloudSession: () => session });
 mock("children", { exec: async () => ({ stdout: "https://" + projects[0].repo }) });
 mock("backgroundChats", { runningSubagents: () => ({}) });
-const calls = [];
-mock("ai", {
-  aiSettings: async () => ({ models: [{ id: "default-memory" }, { id: "project-memory" }] }),
-  projectEnv: async () => ({}),
-  quickAsk: async (_system, _prompt, _timeout, task) => {
-    calls.push(task.model);
-    return JSON.stringify({ memories: [{ name: "Setup", content: "Shared result" }, { name: "Cache", content: "Local cache" }] });
-  },
-});
+mock("ai", {});
 mock("account", { ok: ({ data, error }) => { if (error) throw Error(error.message); return data; } });
 mock("git", {});
 mock("github", {});
 require("../dist/main/chatSettings").keepSettingsIn(path.join(dir, "chat-settings.json"));
 const { keepTeamProjects } = require("../dist/main/teamProjects");
 const { sendShared } = require("../dist/main/cloudSync");
-const { memoryHandlers: api, memoriesForThread, automaticMemories } = require("../dist/main/memories");
+const { memoryHandlers: api, memoriesForThread, writeMemory, deleteMemory } = require("../dist/main/memories");
 const { clearMemoryCache } = require("../dist/main/memoryCache");
 
 function socket() {
@@ -81,7 +73,7 @@ const note = (id, project_id = "a", org_id = "one") => ({
   created_at: stamp, updated_at: stamp, origin: "manual", source_task_id: null,
 });
 
-test("project memory cache, Realtime changes and scoped writes", async (t) => {
+test("project memory cache, Realtime changes and the agent's writes", async (t) => {
   const fake = await fakeCloud({
     projects,
     profiles: [{ id: "me", display_name: "Lee" }, { id: "peer", display_name: "Jo" }],
@@ -127,7 +119,7 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
   assert.equal(reads(), 1);
   await read();
   assert.equal(reads(), 1);
-  assert.deepEqual(Object.keys(api).sort(), ["getMemorySettings", "setMemorySettings", "viewMemories"]);
+  assert.deepEqual(Object.keys(api), ["viewMemories"]);
   await api.viewMemories(scope);
   assert.equal(opened, path.join(dir, "memories", "me", "one", "a"));
   const target = path.join(opened, "Project memories.txt");
@@ -159,63 +151,47 @@ test("project memory cache, Realtime changes and scoped writes", async (t) => {
 
   await assert.rejects(api.viewMemories({ ...scope, userId: "peer" }), /team/);
   await assert.rejects(api.viewMemories({ ...scope, projectId: "c" }), /GitHub/);
-  thread.role = "background";
-  await assert.rejects(automaticMemories("chat"), /main chat/);
-  delete thread.role;
 
-  // Local defaults and overrides are independent. Disabling extraction still permits reads.
-  assert.deepEqual(await api.getMemorySettings(null), { enabled: true, model: null });
-  assert.deepEqual(await api.getMemorySettings(scope), {});
-  await assert.rejects(api.setMemorySettings({ ...scope, userId: "peer" }, { enabled: true }), /team/);
-  await assert.rejects(api.setMemorySettings(null, { model: "missing" }), /Unknown memory model/);
-  await api.setMemorySettings(null, { enabled: false, model: "default-memory" });
-  assert.equal(await automaticMemories("chat"), null);
-  assert.equal((await read()).length, 1);
-  assert.equal(fake.db.memory_preferences.length, 0);
-  await api.setMemorySettings(scope, { enabled: true });
-  assert.equal((await automaticMemories("chat")).model, "default-memory");
-  await api.setMemorySettings(scope, { enabled: true, model: null });
-  assert.equal((await automaticMemories("chat")).model, null);
-  await api.setMemorySettings(scope, {});
-  assert.equal(await automaticMemories("chat"), null);
-  await api.setMemorySettings(null, { enabled: true, model: "default-memory" });
-  await api.setMemorySettings(scope, { model: "project-memory" });
-  assert.deepEqual(await api.getMemorySettings({ ...scope, projectId: "a" }), { model: "project-memory" });
-  assert.deepEqual(await api.getMemorySettings({ ...scope, projectId: "b" }), {});
-  const auto = await automaticMemories("chat");
-  assert.equal(fake.db.memory_preferences.length, 1);
-  // Exercise the same completion path as the cloud sync loop. The first upload above saw this task in progress.
-  thread.messages = [
-    { id: "request", role: "user", text: "How is the shop configured?", createdAt: Date.now() },
-    { id: "answer", role: "assistant", text: "Shared result", createdAt: Date.now(), finished: true },
-  ];
-  await sendShared(session, { replying: () => [] });
-  assert.deepEqual(calls, []);
-  thread.doneAt = Date.now();
-  await sendShared(session, { replying: () => [] });
-  await until(() => text().includes("Shared result") && text().includes("Local cache"));
-  assert.deepEqual(calls, ["project-memory"]);
-  assert.equal(fake.requests.filter((r) => r === "POST memories").length, 1);
-  const generated = (await read()).find((m) => m.sourceTaskId === "chat" && m.name === "Setup");
-  assert.equal(generated.origin, "automatic");
-  await auto.save({ content: "Improved", previous: generated });
-  const revised = (await read()).find((m) => m.id === generated.id);
-  assert.equal(revised.author, "Lee");
-  assert.equal(revised.version, 2);
-  assert.equal(revised.content, "Improved");
-  await assert.rejects(auto.save({ content: "Stale", previous: generated }), /latest/);
-  await assert.rejects(auto.save({ add: [{ name: "Two\nlines", content: "Invalid" }] }), /single line/);
-  await auto.save({ content: "Wrong author", previous: (await read()).find((m) => m.id === "first") });
+  // The agent's own writes, as this account: no task, opt-in or setting.
+  const made = await writeMemory("chat", { name: "Setup", content: " Shared result " });
+  assert.deepEqual([made.author, made.mine, made.origin, made.version, made.content, made.sourceTaskId], ["Lee", true, "manual", 1, "Shared result", null]);
+  await until(() => text().includes("Shared result"));
+  await assert.rejects(writeMemory("chat", { name: "SETUP", content: "Again" }), /already have a memory named "Setup"/);
+  await assert.rejects(writeMemory("chat", { name: "Two\nlines", content: "Invalid" }), /single line/);
+  const revised = await writeMemory("chat", { id: made.id, content: "Improved" });
+  assert.deepEqual([revised.name, revised.content, revised.version], ["Setup", "Improved", 2]);
+  const renamed = await writeMemory("chat", { id: made.id, name: "Setup notes", content: "Improved" });
+  assert.deepEqual([renamed.name, renamed.version], ["Setup notes", 3]);
+  // A revision is checked against the version read: another device's edit, not yet seen here, wins.
+  fake.db.memories.find((m) => m.id === made.id).version += 1;
+  await assert.rejects(writeMemory("chat", { id: made.id, content: "Stale" }), /latest/);
+  await assert.rejects(writeMemory("chat", { id: "first", content: "Not mine" }), /your own/);
+  await assert.rejects(writeMemory("chat", { id: "missing", content: "Nowhere" }), /No memory/);
   assert.equal((await read()).find((m) => m.id === "first").content, "During disconnect");
+  // A task's agents and background agents write too; a teammate's chat or a review can't.
+  thread.role = "background";
+  await writeMemory("chat", { name: "Cache", content: "Local cache" });
+  thread.role = "reviewer";
+  await assert.rejects(writeMemory("chat", { name: "Review", content: "Hidden" }), /team/);
+  delete thread.role;
+  thread.creator = { id: "peer" };
+  await assert.rejects(writeMemory("chat", { name: "Theirs", content: "Not my chat" }), /team/);
+  thread.creator = { id: "me" };
   assert.equal((await read()).length, 3);
-  assert.equal((await read()).find((m) => m.name === "Cache").version, 1);
-  await api.setMemorySettings(scope, { enabled: false });
-  assert.equal(await auto.stillEnabled(), false);
-  await auto.save({ add: [{ name: "Disabled", content: "In flight" }] });
+  assert.equal(fake.requests.filter((r) => r === "POST memories").length, 2);
+  // Deleting: only your own, only at the version read; the mirror follows.
+  await assert.rejects(deleteMemory("chat", "first"), /delete your own/);
+  await assert.rejects(deleteMemory("chat", "missing"), /No memory/);
+  await read();
+  fake.db.memories.find((m) => m.id === made.id).version += 1;
+  await assert.rejects(deleteMemory("chat", made.id), /latest/, "an edit not yet seen here survives");
+  assert.ok((await read()).some((m) => m.id === made.id));
+  const cache = await writeMemory("chat", { name: "Scratch", content: "Short-lived" });
+  await until(() => text().includes("Short-lived"));
+  assert.equal((await deleteMemory("chat", cache.id)).name, "Scratch");
+  await until(() => !text().includes("Short-lived"));
+  assert.ok(!(await read()).some((m) => m.id === cache.id));
   assert.equal((await read()).length, 3);
-  assert.equal(await automaticMemories("chat"), null);
-  thread.visibility = "private";
-  await assert.rejects(automaticMemories("chat"), /team/);
 
   fake.db.memories.push(...Array.from({ length: 501 }, (_, i) => note("batch-" + i)));
   channel.status("SUBSCRIBED");

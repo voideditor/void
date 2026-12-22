@@ -1149,11 +1149,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
-  All three **Memories** controls stay visible and disabled until the user is signed in and the project's
-  GitHub repository is on the selected team's list. On team projects, **Automatic memories** and **Memory model** each start
-  on **Use global** with the current default in parentheses. Each can be overridden independently for this
-  account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
-  visible and disabled. **View memories** opens the team’s synced folder even when saving is off.
+  **Memories** has one control, **View memories**, which opens the team’s synced folder. It stays visible and disabled
+  until the user is signed in and the project's GitHub repository is on the selected team's list. There's nothing to
+  choose: agents write memories as they work (create_memory, update_memory), as the signed-in member.
   On team projects, owners edit the shared **AI GitHub instructions** and members can read them.
   A remote project without access to its team’s GitHub settings shows all six rows disabled.
   Local projects outside a team keep their GitHub instructions locally. **Merge into** is always local and can be
@@ -1560,10 +1558,6 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   choice of Ask or Full access, as in the task box (A chat’s settings). New Task Mode follows Permissions.
   The choices are Chat mode (default) and Spec mode (experimental). This global setting applies when a task is created.
   Existing tasks keep their modes. Side chats and new agents use Chat.
-  **Automatic memories** offers Save (at first) or Don’t save. **Memory model** offers Session model
-  (at first) and models grouped by provider. It’s disabled when saving is off. Both defaults apply on this
-  device. After the user or Main agent marks the whole shared task Done and the final reply finishes
-  successfully, one background call can create or revise up to five memories.
   Then Interrupt review bots, Cancel (at first) or Don’t cancel. Its tooltip asks “Should we cancel old review bots?”
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background

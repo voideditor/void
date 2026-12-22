@@ -97,10 +97,9 @@ export default function PrivacyPage() {
           remain available to the team after you leave.
         </p>
         <p>
-          Automatic memories are on by default. Void can send parts of completed shared conversations
-          to the configured model to create notes for the team. Choose <strong>Don’t save</strong> under
-          Settings → Toggles → Automatic memories and check any project overrides. Changing this setting
-          leaves existing notes in place.
+          In team projects, agents can save short project memories as they work. Each memory is saved
+          under your account and shared with your team. Ask the agent not to save anything from a
+          conversation to keep it out of memories.
         </p>
 
         <h2>Website and desktop analytics</h2>

@@ -83,9 +83,7 @@ export interface ProjectListActions {
 
 export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars", id], queryFn: () => api.envVarNames(id), networkMode: "always" });
 
-// The preferences are read locally. The memory API needs the checkout's ID even if its team entry has a different ID.
-export const memoryQuery = (scope: MemoryScope | null) =>
-  queryOptions({ queryKey: ["memory-settings", scope], queryFn: () => api.getMemorySettings(scope), networkMode: "always" });
+// The memory API needs the checkout's ID even if its team entry has a different ID.
 export const projectMemoryScope = (project: TeamProjectLink) =>
   project.repo && project.gitScope ? { ...project.gitScope, projectId: project.id } : null;
 
@@ -93,12 +91,11 @@ export const projectMemoryScope = (project: TeamProjectLink) =>
 export function ProjectLinks({ teamId, projects, actions, current }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; current: boolean }) {
   const client = useQueryClient();
   const choice = useReadChoice();
-  // Only the active team's links have their local IDs. A quick click joins the hover read so both memory choices
-  // have their actual values on the project's first frame.
+  // Only the active team's links have their local IDs. A quick click joins the hover read so the project's keys
+  // are there on its first frame.
   const read = async (project: TeamProjectLink) => {
     if (!current) return;
-    const scope = projectMemoryScope(project);
-    await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
+    await client.prefetchQuery(envVarsQuery(project.id));
   };
   return projects.map((project) => (
     <div key={project.id} className="team-project-row">
@@ -223,7 +220,7 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
   );
 }
 
-/** A team's project, even before it's set up here. Only this account's completed shared tasks can contribute. */
+/** A team's project, even before it's set up here. Agents add to it as they work (create_memory). */
 export function MemorySetting({ scope }: { scope: MemoryScope | null }) {
   const view = useMutation({ mutationFn: (target: MemoryScope) => api.viewMemories(target) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");

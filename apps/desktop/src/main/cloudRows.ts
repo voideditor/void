@@ -61,7 +61,6 @@ export type Database = {
       profiles: Columns<{ id: string; display_name: string | null; analytics_enabled: boolean; teammate_messages: TeammateMessages }>;
       chat_inbox: Columns<InboxRow>;
       memories: Columns<MemoryRow>;
-      memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
       devices: Columns<{ id: string; install_id: string }>;
       // removed_at: taken off its team's list (none before supabase/migrations' team_projects).
       projects: Columns<{ id: string; org_id: string; repo: string; name: string; removed_at?: string | null; deleted_before?: string | null; git_project_settings: Partial<GitPermissions> }>;

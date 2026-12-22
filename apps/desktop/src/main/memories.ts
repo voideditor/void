@@ -1,7 +1,6 @@
 import { shell } from "electron";
-import { isHiddenChat, type MemoryScope, type MemorySettings, type ProjectMemory, type Thread } from "../shared/types";
+import { isHiddenChat, type MemoryScope, type ProjectMemory } from "../shared/types";
 import { ok } from "./account";
-import { save as saveSettings, saved, type SavedSettings } from "./chatSettings";
 import { cloudSession } from "./cloud";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
@@ -26,20 +25,12 @@ async function resolve({ projectId, userId, teamId }: MemoryScope): Promise<Memo
   return project;
 }
 
-function requireSharedTask(thread: Thread, user: string): void {
-  if (thread.parentId || thread.taskId || thread.role || thread.readOnly || thread.archivedAt || thread.unassigned) {
-    throw new Error("Publish memories from the session's main chat.");
-  }
-  if (thread.visibility !== "shared" || thread.creator?.id !== user) throw new Error(SCOPE_CHANGED);
-}
-
 /** Resolve exclusively from the saved chat. A team switch must never move a tool call to a different team's project. */
-async function forThread(threadId: string, access: "read" | "automatic"): Promise<MemoryProject> {
+async function forThread(threadId: string): Promise<MemoryProject> {
   const session = cloudSession();
   const thread = await store.thread(threadId);
   if (!session || session !== cloudSession() || !thread?.teamId || !thread.projectId || isHiddenChat(thread)) throw new Error(SCOPE_CHANGED);
   if (thread.creator && thread.creator.id !== session.me.id) throw new Error(SCOPE_CHANGED);
-  if (access === "automatic") requireSharedTask(thread, session.me.id);
   return resolve({ userId: session.me.id, teamId: thread.teamId, projectId: thread.projectId });
 }
 
@@ -58,85 +49,10 @@ function fields(name: string, content: string) {
   return { name: name.trim(), content: content.trim() };
 }
 
-type Text = Pick<ProjectMemory, "name" | "content">;
-export type MemoryChange = { add: Text[] } | { previous: ProjectMemory; content: string };
-
-/** Insert new topics together. Each revision must still match its original author, task and version. */
-async function save(project: MemoryProject, source: string, change: MemoryChange): Promise<void> {
-  check(project);
-  const { session, team, id } = project;
-  const table = session.client.from("memories");
-  const author = session.me.id;
-  const write = "add" in change
-    ? table.insert(change.add.map(({ name, content }) => ({
-        ...fields(name, content), origin: "automatic" as const, org_id: team, project_id: id, created_by: author, source_task_id: source,
-      })))
-    : table.update(fields(change.previous.name, change.content)).eq("org_id", team).eq("project_id", id).eq("created_by", author)
-        .eq("id", change.previous.id).eq("version", change.previous.version)
-        .eq("origin", "automatic").eq("source_task_id", source);
-  const result = await write.select("id");
-  check(project);
-  memoryChanged(project);
-  if (ok(result).length !== ("add" in change ? change.add.length : 1)) throw new Error(CONFLICT);
-}
-
-/** The server requires a write grant for this account and project. Create it only when extraction is enabled here. */
-async function optIn(project: MemoryProject): Promise<void> {
-  check(project);
-  const { session, team, id } = project;
-  const pref = ok(await session.client.from("memory_preferences").select("project_id")
-    .eq("project_id", id).eq("org_id", team).eq("user_id", session.me.id).maybeSingle());
-  check(project);
-  if (pref) return;
-  const result = await session.client.from("memory_preferences").insert({ org_id: team, project_id: id, user_id: session.me.id });
-  if (result.error?.code !== "23505") ok(result);
-  check(project);
-}
-
-/** Use the shared project id so attaching or detaching a folder keeps this account's overrides. */
-const keyOf = ({ session, team, id }: MemoryProject) => [session.me.id, team, id].join("/");
-const defaults = (settings?: MemorySettings) => ({ enabled: true, model: null, ...settings });
-const overrides = ({ memories }: SavedSettings, project: MemoryProject) => memories?.projects?.[keyOf(project)] ?? {};
-
-async function preferences(project: MemoryProject) {
-  const settings = await saved();
-  check(project);
-  return { ...defaults(settings.memories?.defaults), ...overrides(settings, project) };
-}
-
-async function setMemorySettings(scope: MemoryScope | null, value: MemorySettings): Promise<MemorySettings> {
-  const project = scope && await resolve(scope);
-  const { enabled, model } = value;
-  if (enabled !== undefined && typeof enabled !== "boolean") throw new Error("Invalid memory setting.");
-  if (model != null) {
-    const current = await saved();
-    const previous = project ? overrides(current, project) : defaults(current.memories?.defaults);
-    if (previous.model !== model) {
-      const { aiSettings } = await import("./ai.js");
-      if (!(await aiSettings()).models.some((m) => m.id === model)) throw new Error("Unknown memory model.");
-    }
-  }
-  const next = { ...(enabled !== undefined && { enabled }), ...(model !== undefined && { model }) };
-  await saveSettings(({ memories }) => {
-    if (!project) return { memories: { ...memories, defaults: next } };
-    check(project);
-    const projects = { ...memories?.projects };
-    if (enabled === undefined && model === undefined) delete projects[keyOf(project)];
-    else projects[keyOf(project)] = next;
-    return { memories: { ...memories, projects } };
-  });
-  return project ? next : defaults(next);
-}
+/** A new topic, or a revision of one of your own (by id, at the version you read). */
+export type MemoryWrite = { name: string; content: string } | { id: string; name?: string; content: string };
 
 export const memoryHandlers = {
-  getMemorySettings: async (scope) => {
-    const project = scope && await resolve(scope);
-    const settings = await saved();
-    if (!project) return defaults(settings.memories?.defaults);
-    check(project);
-    return overrides(settings, project);
-  },
-  setMemorySettings,
   viewMemories: async (scope) => {
     const project = await resolve(scope);
     const folder = await viewMemoryFolder(project);
@@ -147,33 +63,53 @@ export const memoryHandlers = {
 } satisfies Partial<Handlers>;
 
 export async function memoriesForThread(threadId: string) {
-  return read(await forThread(threadId, "read"));
+  return read(await forThread(threadId));
 }
 
-/** Re-check the task and team after the model returns. RLS also checks the source and preference at write time. */
-export async function automaticMemories(threadId: string) {
-  const project = await forThread(threadId, "automatic");
-  const { enabled, model } = await preferences(project);
-  if (!enabled) return null;
-  await optIn(project);
+/** One of this account's memories in the chat's project, as last read. */
+function ownMemory(rows: ProjectMemory[], id: string, doing: string): ProjectMemory {
+  const row = rows.find((m) => m.id === id);
+  if (!row) throw new Error("No memory with that id in this project.");
+  if (!row.mine) throw new Error(`You can only ${doing} your own memories.`);
+  return row;
+}
+
+/** The agent's own write, as the user: RLS checks the author and that the project is still on the team's list. */
+export async function writeMemory(threadId: string, change: MemoryWrite): Promise<ProjectMemory> {
+  const project = await forThread(threadId);
+  const { session, team, id } = project;
+  const table = session.client.from("memories");
   const rows = await read(project);
-  const stillEnabled = async () => {
-    const current = await preferences(project);
-    return current.enabled && current.model === model;
-  };
-  return {
-    rows,
-    model,
-    stillEnabled,
-    save: async (change: MemoryChange) => {
-      const current = await forThread(threadId, "automatic");
-      check(project);
-      if (current.id !== project.id || !(await stillEnabled())) return;
-      if ("previous" in change) {
-        const { previous } = change;
-        if (!previous.mine || previous.origin !== "automatic" || previous.sourceTaskId !== threadId) return;
-      }
-      await save(project, threadId, change);
-    },
-  };
+  let write;
+  if ("id" in change) {
+    const previous = ownMemory(rows, change.id, "revise");
+    write = table.update(fields(change.name ?? previous.name, change.content)).eq("org_id", team).eq("project_id", id)
+      .eq("created_by", session.me.id).eq("id", previous.id).eq("version", previous.version);
+  } else {
+    const next = fields(change.name, change.content);
+    const taken = rows.find((row) => row.mine && row.name.toLowerCase() === next.name.toLowerCase());
+    if (taken) throw new Error(`You already have a memory named "${taken.name}" (id ${taken.id}). Revise it with update_memory instead.`);
+    write = table.insert({ ...next, origin: "manual" as const, org_id: team, project_id: id, created_by: session.me.id });
+  }
+  const result = await write.select("id");
+  check(project);
+  memoryChanged(project);
+  const [saved] = ok(result);
+  if (!saved) throw new Error(CONFLICT);
+  const fresh = (await read(project)).find((row) => row.id === saved.id);
+  if (!fresh) throw new Error(CONFLICT);
+  return fresh;
+}
+
+/** Remove one of this account's memories, at the version read, so a newer edit from another of your chats or devices isn't lost unseen. */
+export async function deleteMemory(threadId: string, memoryId: string): Promise<ProjectMemory> {
+  const project = await forThread(threadId);
+  const { session, team, id } = project;
+  const row = ownMemory(await read(project), memoryId, "delete");
+  const result = await session.client.from("memories").delete().eq("org_id", team).eq("project_id", id)
+    .eq("created_by", session.me.id).eq("id", row.id).eq("version", row.version).select("id");
+  check(project);
+  memoryChanged(project);
+  if (!ok(result).length) throw new Error(CONFLICT);
+  return row;
 }

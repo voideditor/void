@@ -188,7 +188,7 @@ export function UpdateSettings() {
   const status = (update && updateStatus(update)) || (check.isPending && "Checking…") || (latest && "Up to date");
   // Its row from the first frame, the version once it's read: nothing under it moves as it comes.
   return (
-    <Setting label="Void version" value={<span role="status">{[version, status].filter(Boolean).join(" · ")}</span>}>
+    <Setting label="Void version" value={<span role="status" className="update-status">{[version, status].filter(Boolean).join(" · ")}</span>}>
       {update ? (
         <button type="button" className="button" disabled={install.isPending} onClick={() => install.mutate()}>Update</button>
       ) : (

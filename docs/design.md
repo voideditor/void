@@ -2095,8 +2095,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
-  Update and the row shows the download status (“Downloading 0.2.53… 42%”; on a Mac then “Preparing 0.2.53…” while
-  it's unpacked and its signature checked), then the version that's ready to install. The sidebar's update button (a
+  Update and the row shows the download status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then
+  “Preparing 0.2.53…” while it's unpacked and its signature checked), then the version that's ready to install. The sidebar's update button (a
   round one over Settings) appears only once it's ready, so a click restarts at once.
   If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
   Void checks for, downloads and (on a Mac) prepares updates in the background at launch, when reopened, and hourly. A check

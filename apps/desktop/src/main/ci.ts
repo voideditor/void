@@ -3,7 +3,7 @@ import path from "node:path";
 import { glob } from "tinyglobby";
 import { parse } from "yaml";
 import type { CiConfig } from "../shared/types";
-import { git, symbolicRef } from "./git";
+import { git } from "./git";
 
 /** Where the repository is hosted: e.g. github.com and "owner/repo" (GitLab's can have groups in it). */
 interface Remote {
@@ -11,33 +11,31 @@ interface Remote {
   path: string;
 }
 
-/** A CI system: where its files go (from the repository's root), whether they name their pipeline (a top-level `name`), and where a file's runs on a branch are. */
+/** A CI system: where its files go (from the repository's root), whether they name their pipeline (a top-level `name`), and where a file's runs are (on every branch). */
 interface Kind {
   provider: string;
   files: string[];
   named?: true;
-  runs?: (remote: Remote, branch: string | null, file: string) => string | undefined;
+  runs?: (remote: Remote, file: string) => string | undefined;
 }
 
-const query = (key: string, value: string | null) => (value ? `?${key}=${encodeURIComponent(value)}` : "");
 const on = (host: string, url: (r: Remote) => string) => (r: Remote) => (r.host === host ? url(r) : undefined);
-const actions = (r: Remote, _branch: string | null, file: string) => `https://${r.host}/${r.path}/actions?workflow=${encodeURIComponent(path.basename(file))}`;
+const actions = (r: Remote, file: string) => `https://${r.host}/${r.path}/actions?workflow=${encodeURIComponent(path.basename(file))}`;
 
 const KINDS: Kind[] = [
   {
     provider: "GitHub Actions",
     files: [".github/workflows/*.{yml,yaml}"],
     named: true,
-    runs: (r, branch, file) =>
-      r.host.includes("github") ? `https://${r.host}/${r.path}/actions/workflows/${path.basename(file)}${query("query", branch && `branch:${branch}`)}` : undefined,
+    runs: (r, file) => (r.host.includes("github") ? `https://${r.host}/${r.path}/actions/workflows/${path.basename(file)}` : undefined),
   },
-  { provider: "GitLab CI", files: [".gitlab-ci.yml"], runs: (r, branch) => (r.host.includes("gitlab") ? `https://${r.host}/${r.path}/-/pipelines${query("ref", branch)}` : undefined) },
+  { provider: "GitLab CI", files: [".gitlab-ci.yml"], runs: (r) => (r.host.includes("gitlab") ? `https://${r.host}/${r.path}/-/pipelines` : undefined) },
   {
     provider: "CircleCI",
     files: [".circleci/config.{yml,yaml}"],
-    runs: (r, branch) => {
+    runs: (r) => {
       const vcs = new Map([["github.com", "github"], ["bitbucket.org", "bitbucket"]]).get(r.host);
-      return vcs && `https://app.circleci.com/pipelines/${vcs}/${r.path}${query("branch", branch)}`;
+      return vcs && `https://app.circleci.com/pipelines/${vcs}/${r.path}`;
     },
   },
   {
@@ -69,13 +67,13 @@ const KINDS: Kind[] = [
 
 /** The CI files in the worktree, each with a link to its pipeline's runs where the remote tells where they are. */
 export async function ciConfigs(worktree: string): Promise<CiConfig[]> {
-  const [remote, branch] = await Promise.all([remoteOf(worktree), symbolicRef(worktree, "HEAD")]);
+  const remote = await remoteOf(worktree);
   const found = await Promise.all(
     KINDS.map(async (kind) => {
       const files = (await glob(kind.files, { cwd: worktree, dot: true, onlyFiles: true, followSymbolicLinks: false })).sort();
       return Promise.all(
         files.map(async (file): Promise<CiConfig> => {
-          const url = remote && kind.runs?.(remote, branch || null, file);
+          const url = remote && kind.runs?.(remote, file);
           const name = (kind.named && (await pipelineName(path.join(worktree, file)))) || path.basename(file);
           return { provider: kind.provider, name, path: file, ...(url && { url }) };
         }),

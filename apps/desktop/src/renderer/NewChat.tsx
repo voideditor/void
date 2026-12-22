@@ -341,8 +341,8 @@ function WorktreePicker({ target, project, session, onPick }: { target: Target; 
         ),
         // A new worktree, named by the branch it comes off (its project's own checkout's, the default one as a rule); with no
         // folder to make one in, none.
-        { value: NEW_WORKTREE, label: checkoutLabel(project), icon: <Plus size={14} /> },
-        ...[...bases].map((label) => ({ value: NEW_WORKTREE + label, label, icon: <Plus size={14} /> })),
+        { value: NEW_WORKTREE, label: checkoutLabel(project), icon: <GitBranch size={14} /> },
+        ...[...bases].map((label) => ({ value: NEW_WORKTREE + label, label, icon: <GitBranch size={14} /> })),
       ]}
       onChange={pick}
     />

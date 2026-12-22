@@ -73,7 +73,7 @@ function onDisk(data) {
 async function until(check, what) {
   const end = Date.now() + 10000;
   while (Date.now() < end) {
-    if (check()) return;
+    if (await check()) return;
     await delay(50);
   }
   assert.fail(what);
@@ -146,7 +146,8 @@ test("a chat's and the board's drafts, words and a pasted screenshot, stay after
   const made = savedChats(second.data).find((c) => c.id !== id).messages[0];
   assert.deepEqual([made.text, made.parts.filter((p) => p.type === "file").map((p) => p.url)], [boardWords, onBoard.images]);
   await until(() => Object.keys(onDisk(second.data)).length === 0, "The board's draft stayed on disk after it was sent");
-  await next.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  // Polled: page.waitForFunction takes an async predicate's promise for a truthy answer.
+  await until(async () => (await next.evaluate(() => window.api.getState())).replying.length === 0, "The replies didn't end before the quit");
   assert.deepEqual(second.errors, []);
   await second.app.close();
 

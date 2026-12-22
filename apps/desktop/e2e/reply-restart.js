@@ -39,6 +39,15 @@ function agent(app, hold) {
   }, { hold, partial, continuation });
 }
 
+/** Till the app's replying in none (or not in `id`): polled, as page.waitForFunction takes an async predicate's promise for a truthy answer. */
+async function untilIdle(page, id) {
+  for (const until = Date.now() + 10000; Date.now() < until; await delay(25)) {
+    const { replying } = await page.evaluate(() => window.api.getState());
+    if (id ? !replying.includes(id) : replying.length === 0) return;
+  }
+  assert.fail("Still replying");
+}
+
 // The chat as saved once its last reply's finished: the store writes a moment after the page hears it.
 async function finishedOnDisk(saved) {
   const until = Date.now() + 10000;
@@ -174,7 +183,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   assert.ok(hover.ok && hover.settled, describe(hover).join("\n"));
   await resume.click();
   await log.getByText(continuation, { exact: true }).waitFor();
-  await page.waitForFunction(async (id) => !(await window.api.getState()).replying.includes(id), id);
+  await untilIdle(page, id);
   await marker.waitFor({ state: "detached" });
   await page.locator(".interrupted-icon").first().waitFor({ state: "detached" });
   assert.equal(await resume.count(), 0);
@@ -219,7 +228,7 @@ for (const how of ["quit", "crash"]) test(`a chat interrupted before its first w
     await resume.click();
   }
   await next.evaluate((c) => c.started.promise);
-  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await untilIdle(page);
   const after = await chat();
   assert.deepEqual(after.messages.filter((m) => m.role === "user").map((m) => m.text), [question]);
   assert.equal(after.messages.at(-1).text, continuation);

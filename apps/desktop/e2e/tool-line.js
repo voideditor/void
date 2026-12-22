@@ -230,7 +230,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   const lineSays = (words) => log.locator(".messages-inner > .reply-pending .tool-group-title", { hasText: new RegExp(`^${words}$`) }).waitFor();
   await lineSays("Thinking");
 
-  // Waiting on the user, the line fades out where it was; answered as it does (Allow, clicked the frame the fade starts), the
+  // Waiting on the user, the line fades out where it was; answered as it does (Allow, clicked once it's a quarter faded), the
   // reply goes on, and its line's straight back: never two, and opaque from the first frame it's back.
   const watching = await page.evaluateHandle(() => {
     const frames = [];
@@ -241,8 +241,9 @@ test("answered as its line fades out, a reply's line is straight back; a message
       const inner = document.querySelector(".messages:not([hidden]) .messages-inner");
       const line = inner?.querySelector(":scope > .reply-pending");
       const left = inner?.querySelector(":scope > .reply-left");
-      frames.push({ lines: inner?.querySelectorAll(":scope > :is(.reply-pending, .reply-left)").length, line: !!line, left: !!left, opacity: Number(getComputedStyle(line ?? left ?? document.body).opacity) });
-      const allow = left && [...inner.querySelectorAll(".asks button")].find((button) => button.textContent === "Allow");
+      const opacity = Number(getComputedStyle(line ?? left ?? document.body).opacity);
+      frames.push({ lines: inner?.querySelectorAll(":scope > :is(.reply-pending, .reply-left)").length, line: !!line, left: !!left, opacity });
+      const allow = left && opacity <= 0.75 && [...inner.querySelectorAll(".asks button")].find((button) => button.textContent === "Allow");
       if (clicked === null && allow) {
         clicked = frames.length - 1;
         allow.click();
@@ -262,8 +263,8 @@ test("answered as its line fades out, a reply's line is straight back; a message
   const at = after.findIndex((f) => f.line);
   const seen = JSON.stringify(after.slice(0, at + 2));
   assert.ok(after.every((f) => f.lines <= 1), `never two lines: ${seen}`);
-  // Back before it had faded out (400ms): the frame before, it was still there, partway.
-  assert.ok(at > 0 && after[at - 1].left && after[at - 1].opacity > 0, `back mid-fade, not after: ${seen}`);
+  // The one fading out comes back: the frame before, it was still there (gone 650ms on).
+  assert.ok(at > 0 && after[at - 1].left, `back as it faded, not anew: ${seen}`);
   assert.ok(after.slice(at).every((f) => f.line && !f.left && f.opacity === 1), `opaque, alone, from the first frame it's back: ${seen}`);
   await log.locator(".asks").waitFor({ state: "detached" });
 

@@ -14,7 +14,6 @@ const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
-const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");

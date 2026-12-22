@@ -590,7 +590,8 @@ async function teamScreens() {
     await shot("new-bot-read");
     await page.keyboard.press("Escape");
     await page.locator(".onboard").waitFor({ state: "detached" });
-    await page.waitForFunction(() => !document.querySelector(".new-bot[data-linked]"));
+    // Its + flashed as the walkthrough shut (Onboard me's flash): over before it's opened again.
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.target === document.querySelector(".new-bot") && a.playState === "running"));
     await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
     await add.click();
     await page.locator(".onboard .onboard-own").waitFor();

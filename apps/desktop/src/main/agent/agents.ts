@@ -5,7 +5,7 @@ import type { Message, StopBy, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog
 import { interrupt, isBusy, liveReply, replyFailed, type ReplyOutcome } from "../ai";
 import { forgetBackgroundChat, knowBackgroundChats, runningSubagents } from "../backgroundChats";
 import { isBackgroundWorktree } from "../backgroundWorktrees";
-import { exec } from "../children";
+import { exec, GIT_MS } from "../children";
 import * as data from "../data";
 import { previewsOf } from "../previews";
 import { stopping } from "../replies";
@@ -17,7 +17,7 @@ import { line, reportAll, reportsHeld } from "./reports";
 /** Direct messages travel anywhere within a task. Delegated results go only to the worker's parent,
  * batched into one turn, or returned to a waiting caller. A user stop or archive leaves a line without waking it. */
 
-const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, maxBuffer: 16 * 1024 * 1024 })).stdout;
+const git = async (cwd: string, ...args: string[]) => (await exec("git", args, { cwd, timeout: GIT_MS, maxBuffer: 16 * 1024 * 1024 })).stdout;
 
 /** Who's stopping a chat's turn, said as it's stopped (its parent: interrupt_agent, kill_agent, a wait given up); none said, you. */
 export const stoppedBy = (id: string, by: StopBy): void => void stopping.set(id, by);

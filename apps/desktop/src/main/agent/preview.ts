@@ -25,7 +25,7 @@ export function previewTools(ctx: ToolContext) {
         file: z.string().min(1).optional().describe("Instead: an HTML file in the worktree, by its path"),
         command: z.string().min(1).optional().describe(`Instead: the dev server's command, serving on ${PORT}, e.g. \`npm run dev -- --port ${PORT}\`, \`python3 -m http.server ${PORT}\``),
         path: z.string().optional().describe("With command: the page on its server to open, e.g. /settings (/ if not given)"),
-        wait_seconds: z.number().int().min(5).max(600).optional().describe(`With command: how long it may take to serve on ${PORT} (${PREVIEW_WAIT_S} if not given)`),
+        wait_seconds: z.number().int().min(5).max(600).optional().describe(`With command: how long it may take to serve on ${PORT}, then for its page to load (${PREVIEW_WAIT_S} if not given)`),
       }),
       execute: async ({ title, html, file, command, path: page, wait_seconds = PREVIEW_WAIT_S }, { toolCallId }) => {
         if ([html, file, command].filter((given) => given !== undefined).length !== 1) throw new Error(cwd === null ? "Give it html." : "Give one of html, file or command.");

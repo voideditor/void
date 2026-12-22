@@ -95,7 +95,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const prompt = replying && !requests.length ? unansweredPrompt(thread, messages.at(-1)) : undefined;
   const { reply } = useInlineReply(thread, onSteer);
   const plan = useMemo(() => latestPlan(messages), [messages]);
-  const steers = useSteers(thread, messages, draft, draft.savingSteer);
+  const steers = useSteers(thread, messages);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   const submit = async (typed: string) => {
     if (typed.trim() === "/compact" && draft.files.length === 0) {
@@ -140,7 +140,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={replying ? "Steer" : "Reply"}
+                placeholder={replying ? "Interrupt" : "Reply"}
                 // Its stream here stopped stops it there too (chat.ts); with none here (closing, or going there alone), there.
                 onStop={active ? () => void (status === "ready" || status === "error" ? api.stopReply(thread.id) : stop()) : undefined}
                 onResume={resume}

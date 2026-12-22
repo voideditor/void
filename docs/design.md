@@ -2267,26 +2267,22 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   In any chat, including one without a folder, `read_attachment` reads the selected file by ID in chunks of UTF-8
   text or base64. This requires no shell approval and grants no access to other files in the folder.
   Agents with shell tools can also request a path for a command. Normal command approvals still apply.
-- **Steering a reply** (`Steers`, `main/steering.ts`). While a reply goes, the input box's placeholder is Steer, not
-  Reply (the user's call, Dec 20: "if the user is about to steer, can we rename the placeholder to Steer instead of
-  Reply"). Pressing Enter immediately clears the input and shows an ordinary message below questions, requests and
-  the plan. Running counts and the activity line follow the latest message immediately, even while
-  it waits for delivery. Interruptions scroll with the
-  conversation and use the usual spacing, with no queue animation.
+- **Interrupting a reply** (`Steers`, `main/threads.ts` `interruptFor`, `main/steering.ts`). What the user sends while a
+  reply goes interrupts it, for every agent alike (the user's call, Dec 22: "lets just do interrupt mode only for now"):
+  the reply stops at once, as Stop stops it, its running calls ending Stopped, and the message goes as the next turn.
+  While a reply goes, the input box's placeholder is Interrupt, not Reply. Pressing Enter immediately clears the input and
+  shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
+  Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line
+  follow the latest message immediately, and the line stays through the stop into the next reply. Messages scroll with
+  the conversation and use the usual spacing, with no queue animation.
   You can send again while earlier sends are saving. Before the agent writes or calls a tool, a follow-up extends
-  your prompt and starts the reply again with the combined message. Once work has begun, adjacent messages from
-  you still waiting for delivery join in the queue instead. Both show one bubble, one newline between sends, files
-  in order. Never join across reports, other senders or messages the agent has already taken in during its turn.
-  If a save fails, the unsent text and files return ahead of your draft.
-  Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the focused draft,
-  or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
-  Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
-  reports the user message, keeping completed output before it and dropping any draft Codex abandoned.
-  Claude Code takes it with its next tool
-  result (`priority: "next"`), API models at the end of a step, and ACP agents on the next turn. Each accepted message
-  appears where it joined the conversation. When a reply finishes, stops or fails, the remaining messages go in order
-  into one follow-up. A turn that accepts a message just before finishing without answering it also gets a follow-up.
-  An edit leaves pending messages for the replacement reply. Archived chats save them without replying.
+  your prompt and starts the reply again with the combined message. Both show one bubble, one newline between sends,
+  files in order. If a save fails, the unsent text and files return ahead of your draft.
+  Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
+  them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
+  step, and ACP agents on the next turn. Each accepted message appears where it joined the conversation. When a reply
+  finishes, stops or fails, the remaining messages go in order into one follow-up. An edit leaves pending messages for
+  the replacement reply. Archived chats save them without replying.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog

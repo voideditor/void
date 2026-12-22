@@ -756,9 +756,12 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   }
   // ---- the changes: a diff of 6000 lines shown again, a file in its list, its scopes
   {
-    const diffShown = () => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === "changes") && document.querySelectorAll(".side-body .changed-file").length === 31 && !!document.querySelector(".side-body .changed-file .diff");
+    // All 30 working files, plus the committed extra.ts only in All changes. Wait for the diff as well as the label.
+    const diffShown = (scope) => document.querySelector('.side-tab.selected[data-side-tab="changes"]') &&
+      document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === scope &&
+      document.querySelectorAll(".side-body .changed-file").length === (scope === "Uncommitted" ? 30 : 31) && !!document.querySelector(".side-body .changed-file .diff");
     await click(sideTab("changes"));
-    await page.waitForFunction(diffShown);
+    await page.waitForFunction(diffShown, "Uncommitted");
     await idle();
     /** The file named so is at the top of the changes, its lines drawn. */
     const atTop = (name) => {
@@ -775,8 +778,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const file = (name) => [() => inPicker("Files", name), atTop, name];
     const [b, c] = await rounds(3, [file("file25.ts"), file("file7.ts")]);
     within("a file picked in the Changes tab's files", [...b, ...c], PICKED);
-    const scope = (label) => [() => inPicker("Changes shown", label), (l) => document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === l, label];
-    const [d, e] = await rounds(3, [scope("Uncommitted"), scope("All changes")]);
+    const scope = (label) => [() => inPicker("Changes shown", label), diffShown, label];
+    const [d, e] = await rounds(3, [scope("All changes"), scope("Uncommitted")]);
     // Its 6000 lines' diff, drawn again (as far as it's in view) each time.
     within("the Changes tab's scope, picked", [...d, ...e], LONG);
   }

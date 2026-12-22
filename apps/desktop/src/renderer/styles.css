@@ -815,7 +815,10 @@ svg {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  padding: 8px var(--kanban-edge) 0;
+  /* Match the rows' width cap, too: rounded-down insets can leave an extra pixel at the right. */
+  margin-inline: var(--kanban-edge);
+  max-width: var(--kanban-width);
+  padding-top: 8px;
 }
 
 /* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */

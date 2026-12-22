@@ -37,12 +37,7 @@ function useBackToTyping() {
   };
 }
 
-/**
- * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
- * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
- * its left unless the pill's at the right of what it's in.
- */
-export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, align = "start", disabled = false }: {
+interface PickerProps {
   label: string;
   icon?: ReactNode;
   value: string;
@@ -50,12 +45,25 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   options?: Option[];
   groups?: { label: string; options: Option[] }[];
   onChange: (value: string) => void;
+  onOpenChange?: (open: boolean) => void;
   align?: Align;
   disabled?: boolean;
-}) {
+}
+
+/**
+ * A pill-shaped dropdown: `options`, or `groups` of them, each under its heading. Its list, as every menu: the one picked by
+ * its background (--selected), darker than the one pointed at's, no check. `align`: which edge of the pill it lines up with,
+ * its left unless the pill's at the right of what it's in.
+ */
+export function Picker({ label, icon, value, placeholder, options = [], groups = [], onChange, onOpenChange, align = "start", disabled = false }: PickerProps) {
   const bounds = usePopupBounds();
-  const [open, setOpen] = useState(false);
+  const [open, show] = useState(false);
   const back = useBackToTyping();
+  const setOpen = (next: boolean) => {
+    if (next) back.remember();
+    show(next);
+    onOpenChange?.(next);
+  };
   const all = [...options, ...groups.flatMap((g) => g.options)];
   const item = ({ value, label, icon, keys, tip }: Option) => (
     <Select.Item key={value} value={value} className="menu-item">
@@ -76,7 +84,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
   return (
     // Picked only from its list: a key typed while the pill has the focus (it's back on it once one's picked) picks nothing
     // (Radix's would, by its first letter); it goes to the chat's input box, as one typed on any button does (typeIntoChat).
-    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={(next) => (next && back.remember(), setOpen(next))}>
+    <Select.Root value={value} disabled={disabled} onValueChange={(next) => open && onChange(next)} open={open} onOpenChange={setOpen}>
       <Select.Trigger className="pill" aria-label={label}>
         {icon}
         <span className="pill-label"><Select.Value placeholder={placeholder} /></span>

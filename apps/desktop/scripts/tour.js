@@ -52,6 +52,7 @@ git(MAIN, "commit", "-qm", "init");
 git(MAIN, "remote", "add", "origin", "git@github.com:acme/shop.git");
 git(MAIN, "worktree", "add", "-q", "-b", "checkout-flow", WT);
 git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
+git(MAIN, "branch", "release/next", "main");
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
 // A local push beside Fix totals' PR. Date it after the worktree's creation (the reflog rounds to seconds).
@@ -492,8 +493,8 @@ async function teamScreens() {
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
-  // Its list: the worktrees, then a new one's, named by the branch it comes off.
-  await page.getByRole("option", { name: "checkout-flow", exact: true }).waitFor();
+  // Existing worktrees, the checkout and another branch to start a new worktree from.
+  await page.getByRole("option", { name: "release/next", exact: true }).waitFor();
   await sleep(300);
   await shot("kanban-worktrees");
   await page.getByRole("option", { name: "checkout-flow", exact: true }).click();

@@ -1,10 +1,11 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ChevronRight, Folder, FolderMinus, FolderPlus, GitBranch, Settings, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { useOwnEscape } from "../NameInput";
+import { useBranchPicker } from "../branchPicker";
 import { updateState, useReadChoice } from "../queries";
 import { PillMenu, type MenuEntry } from "../RightClickMenu";
 import { Tip } from "../Tip";
@@ -253,35 +254,16 @@ export function FolderPicker({ path, choose, disabled = false }: { path?: string
 
 /** The local base for task changes and reviews. */
 function MergePicker({ project }: { project: Project }) {
-  const { data, refetch } = useQuery({
-    queryKey: ["into-branches", project.id, project.path],
-    queryFn: () => api.intoBranches(project.id),
-    staleTime: 0,
-    networkMode: "always",
-  });
-  const { data: origin = [], refetch: readOrigin } = useQuery({
-    queryKey: ["origin-branches", project.id, project.path],
-    queryFn: () => api.originBranches(project.id),
-    enabled: false,
-    networkMode: "always",
-  });
-  const refresh = (open: boolean) => {
-    if (!open) return;
-    void refetch();
-    void readOrigin({ cancelRefetch: false });
-  };
+  const { branches, repoDefault, onOpenChange } = useBranchPicker(project, true);
   const picked = project.defaultBranch;
-  const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
-  // Keep the entries under the pointer in place when origin answers.
-  const known = new Set(branches);
-  const more = origin.filter((b) => !known.has(b)).sort((a, b) => a.localeCompare(b));
   const pick = useMutation({
     networkMode: "always",
     mutationFn: (branch: string) => updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)),
     onError: (err) => showError("Couldn’t change the merge branch", err),
   });
-  const entries: MenuEntry[] = [...branches, ...more].map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: () => pick.mutate(b) }));
-  return <PillMenu label="Merge into" align="end" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} disabled={pick.isPending} onOpenChange={refresh} />;
+  const options = !branches.length && picked ? [picked] : branches;
+  const entries: MenuEntry[] = options.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: () => pick.mutate(b) }));
+  return <PillMenu label="Merge into" align="end" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} disabled={pick.isPending} onOpenChange={onOpenChange} />;
 }
 
 export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {

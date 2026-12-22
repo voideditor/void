@@ -4,6 +4,8 @@ import { isSideChat, type Project, type ThreadInfo } from "../shared/types";
 export interface Target {
   projectId: string | null;
   worktreePath: string | null;
+  /** Start a new worktree here instead of the project's checkout. It shares the same new-session draft. */
+  baseBranch?: string;
 }
 
 /** A project's board's box (null: No project's): a new worktree's, in a project with a folder. */

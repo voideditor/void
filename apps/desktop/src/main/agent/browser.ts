@@ -53,7 +53,7 @@ function byRef(ref: string): string {
   return `document.querySelector('[data-agent-ref="${ref}"]')`;
 }
 
-const evaluate = (tab: Tab, code: string): Promise<unknown> => answered(tab.view.webContents.executeJavaScript(code));
+const evaluate = (tab: Tab, code: string): Promise<unknown> => answered(() => tab.view.webContents.executeJavaScript(code));
 const run = (tab: Tab, script: string, ...args: string[]) => evaluate(tab, `(${script})(${args.join(", ")})`);
 const sizeOf = async (tab: Tab) => Size.parse(await evaluate(tab, "({ width: innerWidth, height: innerHeight })"));
 
@@ -135,7 +135,7 @@ function pageTools({ threadId }: ToolContext) {
       // A JPEG in the page's pixels, at most 1280 wide: the agent's x and y are its own.
       execute: async ({ tab: id }) => {
         const tab = agentTab(threadId, id);
-        const image = await answered(tab.view.webContents.capturePage());
+        const image = await answered(() => tab.view.webContents.capturePage());
         if (image.isEmpty()) throw new Error("The page hasn't drawn anything yet.");
         const size = await sizeOf(tab);
         const width = Math.min(size.width, SHOT_WIDTH);
@@ -237,7 +237,7 @@ function keyTools({ threadId, signal }: ToolContext) {
       execute: async ({ ref, text, submit, tab: id }) => {
         const tab = agentTab(threadId, id);
         if (ref !== undefined && (await run(tab, FOCUS, byRef(ref))) !== true) throw noRef(ref);
-        await answered(tab.view.webContents.insertText(text));
+        await answered(() => tab.view.webContents.insertText(text));
         if (submit) {
           await tab.cdp.press("Enter");
           await settle(tab.view.webContents);

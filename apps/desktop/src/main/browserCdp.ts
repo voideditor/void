@@ -52,8 +52,8 @@ const Body = z.object({ body: z.string(), base64Encoded: z.boolean() });
 const Any = z.unknown();
 
 /** What the page answers, or an error once it's had COMMAND_MS to: held up, it may never. */
-export const answered = <T>(answer: Promise<T>): Promise<T> =>
-  timeLimited(COMMAND_MS, `The page timed out after ${COMMAND_MS / 1000} s: a dialog may be open in it, or it may be busy, or still loading.`, () => answer);
+export const answered = <T>(work: (late: AbortSignal) => PromiseLike<T>): Promise<T> =>
+  timeLimited(COMMAND_MS, `The page timed out after ${COMMAND_MS / 1000} s: a dialog may be open in it, or it may be busy, or still loading.`, work);
 
 export class Cdp {
   /** The page's requests since it last loaded, oldest first. */
@@ -78,7 +78,11 @@ export class Cdp {
   }
 
   async send<T>(method: string, params: object, schema: z.ZodType<T>): Promise<T> {
-    const answer: unknown = await answered(this.ready().then(() => this.wc.debugger.sendCommand(method, params)));
+    // Never sent once it's too late (attaching took that long): the call's failed by then, and its page may be another.
+    const answer: unknown = await answered((late) => this.ready().then(() => {
+      late.throwIfAborted();
+      return this.wc.debugger.sendCommand(method, params);
+    }));
     return schema.parse(answer);
   }
 

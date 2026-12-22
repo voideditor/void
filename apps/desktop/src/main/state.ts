@@ -13,7 +13,7 @@ import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
 import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
-import { archivedFrom, worktreesOf } from "./git";
+import { archivedFrom, shownWorktreesOf } from "./git";
 import { forgetPullRequests } from "./github";
 import { emit, stateAnswer } from "./ipc";
 import { lastKnown } from "./lastKnown";
@@ -45,9 +45,9 @@ function closedAlone(threads: ThreadInfo[], shown: (thread: ThreadInfo) => boole
   });
 }
 
-/** What's at a project's folder: git's worktrees (worktreesOf), and whether it's there. (existsSync would hold up the app.) */
+/** What's at a project's folder: git's worktrees (shownWorktreesOf), and whether it's there. (existsSync would hold up the app.) */
 async function folderAt(dir: string) {
-  const found = await worktreesOf(dir);
+  const found = await shownWorktreesOf(dir);
   return { ...found, there: await access(dir).then(() => true, () => false) };
 }
 type Folder = Awaited<ReturnType<typeof folderAt>>;

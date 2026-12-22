@@ -124,16 +124,27 @@ export async function filesTree(worktree: string): Promise<string> {
 
 export const hasCommit = (repo: string): Promise<boolean> => git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").then(() => true, failing(false));
 
-export const isRepository = (dir: string): Promise<boolean> => git(dir, "rev-parse", "--git-dir").then(() => true, () => false);
+/** Git stuck, an error: taken for a plain folder, the agent's grep would search the ignored files too (agent/files.ts). */
+export const isRepository = (dir: string): Promise<boolean> => git(dir, "rev-parse", "--git-dir").then(() => true, failing(false));
+
+const plainFolder = (dir: string) => ({ git: false, worktrees: [{ path: dir, label: path.basename(dir), branch: null, isMain: true }] });
+
+/** The worktrees of the repository at `dir`, and whether it is one: a plain folder is its own one worktree. Git stuck, an error. */
+export async function worktreesOf(dir: string): Promise<{ git: boolean; worktrees: Worktree[] }> {
+  const worktrees = await listWorktrees(dir).catch(failing(null));
+  return worktrees ? { git: true, worktrees } : plainFolder(dir);
+}
 
 /**
- * The worktrees of the repository at `dir` (git stuck, as it last listed them), and whether it is one: a plain folder is its
- * own one worktree.
+ * worktreesOf to show (the board, the sidebar): git stuck, as it last listed them. Never to act on: what deletes, moves or
+ * starts a chat in one asks worktreesOf, as a folder listed then may be another's now.
  */
-export async function worktreesOf(dir: string): Promise<{ git: boolean; worktrees: Worktree[] }> {
-  const worktrees = await listWorktrees(dir).catch((err: unknown) => (timedOut(err) ? listings.get(dir)?.value.worktrees.map((w) => ({ ...w })) : null));
-  return worktrees ? { git: true, worktrees } : { git: false, worktrees: [{ path: dir, label: path.basename(dir), branch: null, isMain: true }] };
-}
+export const shownWorktreesOf = (dir: string): Promise<{ git: boolean; worktrees: Worktree[] }> =>
+  worktreesOf(dir).catch((err: unknown) => {
+    if (!timedOut(err)) throw err;
+    const last = listings.get(dir)?.value.worktrees;
+    return last ? { git: true, worktrees: last.map((w) => ({ ...w })) } : plainFolder(dir);
+  });
 
 /** The main worktree of the repository containing `dir`; null if it's in none. */
 export const mainWorktreePath = async (dir: string): Promise<string | null> => (await listWorktrees(dir).catch(() => [])).find((w) => w.isMain)?.path ?? null;

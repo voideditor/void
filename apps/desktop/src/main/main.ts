@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, Menu, shell, webContents, type MenuItemConstructorOptions } from "electron";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,7 +11,7 @@ import { flushAnalytics, newInstall, registerAnalytics, track } from "./analytic
 import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
-import { browserHandlers } from "./browser";
+import { browserHandlers, unpinch } from "./browser";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
@@ -206,11 +206,28 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
   };
 }
 
-/** Electron's default menus, with Settings… (⌘,) where the platform keeps it, and Close Window on ⇧⌘W (⌘W closes a tab). */
+/**
+ * Electron's default menus, with Settings… (⌘,) where the platform keeps it, Close Window on ⇧⌘W (⌘W closes a tab), and an
+ * Actual Size (⌘0) that undoes a pinch in the browser pane too, as Chrome's does.
+ */
 function setMenu(): void {
   const settings: MenuItemConstructorOptions = { id: "settings", label: "Settings…", accelerator: "CmdOrCtrl+,", click: () => emit("settings:open") };
   const separator = { type: "separator" } as const;
   const closeWindow: MenuItemConstructorOptions = { role: "close", accelerator: "CmdOrCtrl+Shift+W" };
+  // Electron's View menu, its Actual Size as its resetZoom (the page with the focus at 100%) and the browser pane's page unpinched.
+  const actualSize: MenuItemConstructorOptions = {
+    id: "actual-size",
+    label: "Actual Size",
+    accelerator: "CmdOrCtrl+0",
+    click: () => {
+      webContents.getFocusedWebContents()?.setZoomLevel(0);
+      unpinch();
+    },
+  };
+  const viewMenu: MenuItemConstructorOptions = {
+    label: "View",
+    submenu: [{ role: "reload" }, { role: "forceReload" }, { role: "toggleDevTools" }, separator, actualSize, { role: "zoomIn" }, { role: "zoomOut" }, separator, { role: "togglefullscreen" }],
+  };
   const appMenu: MenuItemConstructorOptions = {
     label: NAME,
     submenu: [
@@ -220,8 +237,8 @@ function setMenu(): void {
   };
   const template: MenuItemConstructorOptions[] =
     process.platform === "darwin"
-      ? [appMenu, { label: "File", submenu: [closeWindow] }, { role: "editMenu" }, { role: "viewMenu" }, { role: "windowMenu" }]
-      : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }, { role: "editMenu" }, { role: "viewMenu" }, { label: "Window", submenu: [{ role: "minimize" }, closeWindow] }];
+      ? [appMenu, { label: "File", submenu: [closeWindow] }, { role: "editMenu" }, viewMenu, { role: "windowMenu" }]
+      : [{ label: "File", submenu: [settings, separator, { role: "quit" }] }, { role: "editMenu" }, viewMenu, { label: "Window", submenu: [{ role: "minimize" }, closeWindow] }];
   app.setAboutPanelOptions({ applicationName: NAME });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }

@@ -39,7 +39,7 @@ let watched: ReturnType<typeof watchTranscript> | null = null;
 let wanted: { taskId: string; chatIds: string[] } | null = null;
 /** Others' shared tasks in the team picked, by id; their makers' names, by id; the team's projects, by repository (teamProjects.ts listedRepos). */
 let board = { others: new Map<string, Shared>(), names: new Map<string, string>() };
-let projectByRepo = new Map<string, string>();
+export let projectByRepo = new Map<string, string>();
 /** Two at once would follow a team's tasks twice, and Supabase keeps one channel per name (it refuses the second's callbacks). */
 let accountVersion = 0;
 const serial = oneAtATime();
@@ -110,13 +110,6 @@ export const remoteTasks = (): RemoteTask[] =>
     updatedAt: Date.parse(row.updated_at),
     rank: row.rank,
   }));
-
-/**
- * A project's repository as last known, kept between launches too, or by the row it was set up from: for the board, while git
- * can't say (state.ts).
- */
-export const lastRepoOf = (projectId: string): string | null =>
-  [...projectByRepo].reverse().find(([, id]) => id === projectId)?.[0] ?? teamProjects().find((r) => r.id === projectId)?.repo ?? null;
 
 const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc("my_orgs"));
 

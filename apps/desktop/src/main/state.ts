@@ -9,7 +9,7 @@ import { currentAccount } from "./account";
 import { interrupt, replyingThreads, replyStarts, replyTo } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
-import { cloudState, lastRepoOf, remoteTasks } from "./cloud";
+import { cloudState, projectByRepo, remoteTasks } from "./cloud";
 import { teammateRequests } from "./chatInbox";
 import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
@@ -126,6 +126,10 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
 const folders = lastKnown(folderAt);
 const bases = lastKnown((dir: string, chosen: string | undefined) => branchFor(dir, chosen));
 const repos = lastKnown((dir: string) => repoOf(dir));
+
+/** A project's repository as last known, kept between launches too, or by the row it was set up from. */
+const lastRepoOf = (projectId: string): string | null =>
+  [...projectByRepo].reverse().find(([, id]) => id === projectId)?.[0] ?? teamProjects().find((r) => r.id === projectId)?.repo ?? null;
 
 /** A project's repository: till git's said, as the team's board last had it. */
 async function boardRepo(project: StoredProject): Promise<string | null> {

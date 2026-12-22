@@ -10,10 +10,11 @@ const { TMP } = require("./lib/scratch");
 const noop = () => {};
 const gate = () => ({ entered: Promise.withResolvers(), release: Promise.withResolvers() });
 
-function fixture(t) {
+function fixture(t, cached = false) {
   const dir = fs.mkdtempSync(path.join(TMP, "session-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const cache = path.join(dir, "cloud.json");
+  if (cached) fs.writeFileSync(cache, JSON.stringify({ account: "first", me: { id: "first" }, teams: [{ id: "red" }], current: "red", names: [], others: [], projects: [] }));
   const state = { account: "first", reading: gate(), saving: gate(), followed: [], placed: [], senders: [], stopped: 0, resets: 0 };
   function replace(name, exports) {
     const id = require.resolve(name === "electron" ? name : "../dist/main/" + name);
@@ -83,6 +84,29 @@ function fixture(t) {
   const ids = () => cloud.remoteTasks().map((row) => row.id);
   return { api, cloud, state, cache, login, ids };
 }
+
+test("a cached board is ready without waiting for the server", async (t) => {
+  const { state, cloud } = fixture(t, true);
+  await state.reading.entered.promise;
+  await cloud.firstBoard();
+  assert.equal(cloud.cloudState().currentTeam, "red");
+  assert.equal(cloud.cloudState().cached, true);
+});
+
+test("without a cache a stalled team read can't block startup or a later connection", async (t) => {
+  const { state, cloud, ids } = fixture(t);
+  await state.reading.entered.promise;
+  let ready = false;
+  const opening = cloud.firstBoard().then(() => { ready = true; });
+  await turn();
+  assert.equal(ready, false);
+  t.mock.timers.tick(4000);
+  await opening;
+  assert.equal(cloud.cloudState().currentTeam, null);
+  state.reading.release.resolve();
+  await turn();
+  assert.deepEqual(ids(), ["first-red"]);
+});
 
 test("sign-out discards an initial board response even without a reachable account", async (t) => {
   const { state, cloud, login, ids } = fixture(t);

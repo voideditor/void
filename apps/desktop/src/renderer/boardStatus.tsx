@@ -58,8 +58,7 @@ export function useOpenAdded(
   const moved = [...now].filter(([key, group]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key)));
   const added = new Set(moved.filter(([, group]) => board.folded.has(group)).map(([, group]) => group));
   if (added.size > 0) board.unfold(added);
-  // Only one come from another group: a new one's the newest, first in its list already, and every row's new as the app
-  // opens on a board before its tasks are read.
+  // Only one come from another group: a new one's the newest, first in its list already.
   const across = moved.filter(([key]) => seen.groups.has(key)).map(([key]) => key);
   if (across.length > 0) board.show(new Set(across));
 }

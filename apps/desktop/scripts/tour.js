@@ -295,6 +295,8 @@ async function peopleScreens() {
     fs.writeFileSync(path.join(data, "threads", `${chatId}.json`), JSON.stringify({ id: chatId, projectId: "shop", teamId: ACME, title, worktreePath: null, worktreeLabel: "", createdAt: when, updatedAt: when, readAt: when, messages: [], ...extra }));
   };
   mine.forEach((title, i) => chat(title, 5 * i + 1));
+  chat("Delivered", 1000, { doneAt: ago(100) });
+  chat("Skipped", 1200, { canceledAt: ago(90) });
   for (const title of ["Loyalty points", "Bulk import products"]) chat(title, 1200, { shelved: true });
   cloud.signIn(data, ME);
   const app = await electron.launch({

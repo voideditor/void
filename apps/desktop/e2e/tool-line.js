@@ -3,7 +3,8 @@
 // beside it, never gone while the agent writes, thinks or runs tools. Thinking, then Running tools for the whole run of
 // calls it's on (never Thinking between them), the run opening under it; once prose follows, the run is its reply's, as Ran
 // tools, opened if it was, and the line says Thinking again. Its words change at most once a second, crossfading in place;
-// with reduced motion, at once.
+// with reduced motion, at once. Come back to while a call of its run still goes (its New line over that call): each call
+// drawn once, never in its reply and on the line both.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
@@ -236,5 +237,52 @@ test("a message waiting to be taken in sits above the activity line, which stays
   await control.evaluate((c) => c.end.resolve());
   await log.locator(".steers").waitFor({ state: "detached" });
   await log.locator(".reply-pending").waitFor({ state: "detached" });
+  assert.deepEqual(errors, []);
+});
+
+test("come back to while a call of its run still goes, the New line over it: each call drawn once", async (t) => {
+  const { app, page, errors } = await folderless(t);
+  const control = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const control = { started: Promise.withResolvers(), end: Promise.withResolvers() };
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      if (turn.ephemeral) return turn.emit({ type: "text", delta: "Example task" });
+      turn.emit({ type: "session", id: "session" });
+      control.emit = turn.emit;
+      control.started.resolve();
+      await control.end.promise;
+    };
+    return control;
+  });
+  const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
+  const log = page.locator(".messages:not([hidden])");
+  const line = log.locator(".messages-inner > .reply-pending");
+  const input = page.locator(".composer textarea:visible");
+  await input.fill("Look around");
+  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await input.press("Enter");
+  await control.evaluate((c) => c.started.promise);
+  // Two calls done and a third going: the run, on the line.
+  for (const id of ["a", "b", "c"]) {
+    await emit({ type: "tool-start", id, server: null, name: "read_file", input: { path: `${id}.ts` } });
+    if (id !== "c") await emit({ type: "tool-end", id, output: "Done.", error: false });
+  }
+  await line.locator(".tool-group-title", { hasText: /^Running tools$/ }).waitFor();
+  // Put away (its board shown) and come back to, c still going: c's new (a call not over), the New line over it.
+  await page.locator(".tree .row-main", { hasText: "No project" }).click();
+  await page.locator(".kanban .task-row").click();
+  await log.locator(".divider.new").waitFor();
+  // Every run opened, the line's and any in its reply: each call once.
+  for (let i = 0; i < 4; i++) {
+    const closed = log.locator('.tool-group[data-state="closed"] > .tool-group-head').first();
+    if (!(await closed.count())) break;
+    await closed.click();
+  }
+  // (Read a.ts and b.ts; c, still going, Reading c.ts.)
+  await line.locator(".tool-call-head", { hasText: "c.ts" }).waitFor();
+  const drawn = await Promise.all(["a", "b", "c"].map((id) => log.locator(".tool-call-head", { hasText: `${id}.ts` }).count()));
+  assert.deepEqual(drawn, [1, 1, 1], "a.ts, b.ts and c.ts each drawn once");
+  await control.evaluate((c) => c.end.resolve());
+  await line.waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
 });

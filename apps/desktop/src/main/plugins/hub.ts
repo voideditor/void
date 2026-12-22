@@ -7,6 +7,7 @@ import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/type
 import { APP_NAME, APP_VERSION } from "../identity";
 import { emit } from "../ipc";
 import { shellEnv } from "../shellEnv";
+import { timeLimited } from "../timeLimit";
 import { cancelled, listenForCallback, pluginOAuth, type SignIn } from "./auth";
 import { curatedLook, type Built } from "./registry";
 import type { PluginStore, SavedPlugin } from "./store";
@@ -17,6 +18,10 @@ const CLOSE_UNUSED_AFTER = 5 * 60_000;
 const REPLY_WAITS = 10_000;
 /** A package's first run downloads it. */
 const CONNECT_TIMEOUT = { remote: 30_000, package: 180_000 };
+/** Connected, a server says at once which tools it has. */
+const LIST_TIMEOUT = 30_000;
+/** A tool's call can be slow for good reason (a build, a crawl): as long as a command can have (agent/shell.ts), once it's allowed. */
+const CALL_TIMEOUT = 600_000;
 const RETRY_FAILED_AFTER = 60_000;
 
 type Definition = ListToolsResult["tools"][number];
@@ -29,6 +34,8 @@ interface Live {
   tools: ReturnType<MCPClient["toolsFromDefinitions"]>;
   /** The replies using it: with none, it's closed once it's gone unused a while. */
   users: number;
+  /** Its tools' calls under way, any reply's. */
+  calls: number;
   idle?: NodeJS.Timeout;
 }
 
@@ -231,11 +238,11 @@ export class PluginHub {
       const definitions: Definition[] = [];
       let cursor: string | undefined;
       do {
-        const page = await client.listTools(cursor ? { params: { cursor } } : undefined);
+        const page = await client.listTools({ ...(cursor && { params: { cursor } }), options: { timeout: LIST_TIMEOUT } });
         definitions.push(...page.tools);
         cursor = page.nextCursor;
       } while (cursor && definitions.length < 1000);
-      const live: Live = { client, definitions, tools: client.toolsFromDefinitions({ tools: definitions }), users: 0 };
+      const live: Live = { client, definitions, tools: client.toolsFromDefinitions({ tools: definitions }), users: 0, calls: 0 };
       await this.close(plugin.id);
       this.set(plugin.id, { state: "connected", live });
       this.release(plugin.id, live, 0);
@@ -333,12 +340,18 @@ export class PluginHub {
           if (answer === "always") await this.setPermission(plugin.id, definition.name, "allow");
         }
         check();
+        const late = `${title} timed out after ${CALL_TIMEOUT / 1000} s.`;
+        live.calls++;
         try {
-          return await original.execute(input, options);
+          return await timeLimited(CALL_TIMEOUT, late, (abortSignal) => original.execute(input, { ...options, abortSignal }), options.abortSignal);
         } catch (error) {
-          // The connection broke (a tool's own failure comes back as its result): the next call connects again.
-          if (this.liveOf(plugin.id) === live && !isAbort(error)) void this.close(plugin.id).then(() => emit("plugins:changed"));
+          // The connection broke (a tool's own failure comes back as its result), or its server's stuck: the next call connects
+          // again. Timed out with another call under way, it's left to that one, which may only be slow.
+          const inUse = messageOf(error) === late && live.calls > 1;
+          if (this.liveOf(plugin.id) === live && !isAbort(error) && !inUse) void this.close(plugin.id).then(() => emit("plugins:changed"));
           throw error;
+        } finally {
+          live.calls--;
         }
       },
     } as Tool<Record<string, unknown>, unknown>;

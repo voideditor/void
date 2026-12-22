@@ -97,7 +97,8 @@ function statuses(threads: ThreadInfo[], keyOf: (t: ThreadHead) => string) {
       const chats = threads.filter((t) => keyOf(t) === key && !t.archivedAt).sort((a, b) => Number(b.id === root?.id) - Number(a.id === root?.id));
       const project = root?.projectId ?? chats[0]?.projectId;
       let merge = project ? merges.get(project) : undefined;
-      if (project && !merge) merges.set(project, (merge = projectWorktreeStatus(project).catch(() => ({}))));
+      // Only whether each has a pull request open or merged: as last read will do (no worktree in focus), not all read afresh.
+      if (project && !merge) merges.set(project, (merge = projectWorktreeStatus(project, []).catch(() => ({}))));
       const worktrees: Partial<Record<string, { merge?: string }>> = (await merge) ?? {};
       const state = worktrees[key]?.merge;
       return taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: state === "pr-open" || state === "merged" ? state : "none" });

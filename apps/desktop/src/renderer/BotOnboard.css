@@ -624,7 +624,8 @@
   padding: 8px 20px 26px;
 }
 
-.onboard-back {
+/* A quiet way at each side of its Next: Back, and a new bot's Write my own. */
+:is(.onboard-back, .onboard-own) {
   height: 36px;
   padding: 0 14px;
   border-radius: 9px;
@@ -632,7 +633,7 @@
   cursor: pointer;
 }
 
-.onboard-back:hover {
+:is(.onboard-back, .onboard-own):hover {
   background: var(--hover);
 }
 

@@ -295,6 +295,8 @@ async function peopleScreens() {
     fs.writeFileSync(path.join(data, "threads", `${chatId}.json`), JSON.stringify({ id: chatId, projectId: "shop", teamId: ACME, title, worktreePath: null, worktreeLabel: "", createdAt: when, updatedAt: when, readAt: when, messages: [], ...extra }));
   };
   mine.forEach((title, i) => chat(title, 5 * i + 1));
+  chat("Delivered", 1000, { doneAt: ago(100) });
+  chat("Skipped", 1200, { canceledAt: ago(90) });
   for (const title of ["Loyalty points", "Bulk import products"]) chat(title, 1200, { shelved: true });
   cloud.signIn(data, ME);
   const app = await electron.launch({
@@ -373,7 +375,7 @@ async function teamScreens() {
   await acme.locator(".share-add .add-row").click();
   await page.locator("[data-linked]").waitFor();
   await page.mouse.move(0, 0);
-  // Hold the ring for both color schemes. The animation finishes after two flashes.
+  // Hold the ring for both color schemes. The animation finishes after one flash.
   await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   await shot("settings-team-invite-lit");
   await page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => a.finish()));
@@ -459,7 +461,7 @@ async function teamScreens() {
     for (const close of await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').all()) await close.click();
     if (await page.locator(".side-body").count()) await page.locator('button[aria-label="Side panel"]').first().click();
   };
-  /** What a link lit (Lit), its ring held on for the picture: it flashes three times, 2.4 s in all, and a shot's two schemes take longer. */
+  /** What a link lit (Lit), its ring held on for the picture: it flashes once, 0.9 s in all, and a shot's two schemes take longer. */
   const holdLit = () => page.evaluate(() => document.querySelector("[data-linked]")?.getAnimations().forEach((a) => ((a.currentTime = 300), a.pause())));
   /** The New tab's choices shown (all at once: nothing's folded). */
   const openByHand = async () => {
@@ -474,16 +476,6 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
-  // The same verdicts in both places: the robot and tally before the checkout's line counts.
-  if (!ONLY.length || ONLY.includes("kanban-verdicts")) {
-    const expand = page.locator('.tree .row-expand[aria-description="shop"]');
-    const closed = (await expand.getAttribute("aria-expanded")) !== "true";
-    if (closed) await expand.click();
-    await page.locator('.project-tasks .row .bot-tally[data-state="failed"] + .line-counts').waitFor();
-    await page.mouse.move(0, 400);
-    await shot("kanban-verdicts");
-    if (closed) await expand.click();
-  }
   // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to drag together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
     await page.locator(".kanban .task-row").first().hover();
@@ -549,7 +541,7 @@ async function teamScreens() {
     await page.mouse.move(0, 400);
   }
   // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
-  if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
+  if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
@@ -563,13 +555,6 @@ async function teamScreens() {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // Pick Review bot, then return to Session.
-    await page.locator("[role=option]", { hasText: "Review bot" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Review bot" }).waitFor();
-    await page.mouse.move(0, 400);
-    await sleep(300);
-    await shot("kanban-reviewer");
-    await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.locator(".kanban .composer-more").click();
     await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
@@ -588,18 +573,55 @@ async function teamScreens() {
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
   await shot("kanban-worktree");
-  // A bot's page, its row on the board clicked: what it checks, as typed (Instructions); then the tasks it reviewed (Runs).
+  // A new review bot, from its board's Bots' +: its onboarding over the board, on its first page, then on its last (where it
+  // opens once it's been read); Write my own there, its page on its Instructions. Deleted then, for the screens after.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("new-bot"))) {
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    const add = page.locator('.kanban-group[data-group="bots"] > .new-bot');
+    await add.hover();
+    await page.locator(".tooltip").waitFor();
+    await shot("new-bot-add");
+    // Its words risen in; and opened again, the + no longer lit from it closing.
+    const risen = () => page.waitForFunction(() => document.querySelector(".onboard").getAnimations({ subtree: true }).every((a) => a.animationName !== "onboard-rise" || a.playState === "finished"));
+    await add.click();
+    await page.locator(".onboard .onboard-next").waitFor();
+    await page.mouse.move(0, 400);
+    await risen();
+    await shot("new-bot-read");
+    await page.keyboard.press("Escape");
+    await page.locator(".onboard").waitFor({ state: "detached" });
+    // Its + flashed as the walkthrough shut (Onboard me's flash): over before it's opened again.
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.target === document.querySelector(".new-bot") && a.playState === "running"));
+    await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+    await add.click();
+    await page.locator(".onboard .onboard-own").waitFor();
+    await page.mouse.move(0, 400);
+    await risen();
+    await shot("new-bot");
+    await page.locator(".onboard .onboard-own").click();
+    await page.locator(".bot-page .bot-instructions-box").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("new-bot-own");
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    await page.locator('.kanban .bot-row[data-bot="New bot"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await page.locator('.kanban .bot-row[data-bot="New bot"]').waitFor({ state: "detached" });
+  }
+  // A bot's page, its row on the board clicked: the tasks it reviewed (Runs), as the Background tab lists them; then what it
+  // checks, as typed (Instructions).
   if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .bot-instructions-box").waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot");
-    // Its Runs, as the Background tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
-    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-runs");
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
+    await page.locator(".bot-page .bot-instructions-box").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot");
+    // A run opened in its Transcript beside them: what it found, then its review chat.
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-row").first().click();
     await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
@@ -609,9 +631,9 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Its Session crumb: its task's page, its column's Background tab on its list (not on the run). Then that column as
+    // Its Jump to session: its task's page, its column's Background tab on its list (not on the run). Then that column as
     // the task first opens it (Changes alone), for the screens after.
-    await page.locator(".bot-page .bot-transcript .go-to-session").click();
+    await page.locator(".bot-page .bot-transcript .go-to").click();
     await page.locator(".side-body .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-task");
@@ -650,7 +672,7 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: preview four of six files, expand the rest, collapse the whole block and open This turn beside the chat.
+  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat.
   // Undo, asked first, then the block undone. The Changes tab
   // closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
@@ -660,8 +682,6 @@ async function teamScreens() {
     await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator(".turn-edits-more").click();
-    await shot("turn-edits-all");
     await edits.locator(".turn-edits-toggle").click();
     await shot("turn-edits-closed");
     await edits.locator(".turn-edits-toggle").click();
@@ -718,6 +738,12 @@ async function teamScreens() {
       await sleep(900);
       await shot(`running-filter-${name}`);
     }
+    // A review's page: ← Background › its bot's robot and name, words alone, not a link (the user's call, Dec 22).
+    await page.locator('.side-body .running-row[data-running^="run:"]').first().click();
+    await page.locator(".side-body .running-item .run-view .message").first().waitFor();
+    await page.mouse.move(0, 0);
+    await shot("running-review");
+    await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
     await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
@@ -741,8 +767,9 @@ async function teamScreens() {
       await page.waitForFunction((n) => document.querySelectorAll('.side-body .running-row button[aria-label="Stop"]').length < n, left, { timeout: 10000 });
     }
     await page.locator(".messages:not([hidden]) .messages-inner > .running").waitFor({ state: "detached", timeout: 10000 });
-    // All ended: Past, every kind together, the latest to end first.
+    // All ended: Past, every kind together, the latest to end first; the row come back to done flashing (Moved rows).
     await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="work:"]').nth(1).waitFor();
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement === "::before" && a.effect.target?.closest?.(".side-body")));
     await shot("running-past");
     await closeColumn();
   }
@@ -874,6 +901,9 @@ async function teamScreens() {
     const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
+    // Skip goes on to the next question: both skipped, the reply ends.
+    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await chatAsks.getByText(questions[1].question).waitFor();
     await chatAsks.getByRole("button", { name: "Skip" }).click();
     await until(async () => !(await replying(CHAT)), 30000);
   }

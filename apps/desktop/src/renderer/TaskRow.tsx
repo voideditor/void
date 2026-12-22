@@ -93,8 +93,6 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Its review bots' verdict (the robot alone, in its color), once its Main agent's run them (BotTally). */
-  bots?: ReactNode;
   /** Yours: its label's dot a button, its picker changing it (`labels`, all of them). */
   relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
 }
@@ -107,12 +105,11 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's dot under its heading's icon, its title
- * under its heading's name, then its review verdict and uncommitted lines. Line counts end at the same edge with or without
- * reviews or history. Then its pull requests, its label's dot, who made it (or Just me) and when you last wrote to it. The
- * ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
+ * the same edge with or without history. Then its pull requests, its label's dot, who made it (or Just me) and when you
+ * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, bots, relabel }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -143,7 +140,6 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
       </span>
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
-        {bots}
         {lines}
         {/* On every project's board, its project's name, at its column's right end, so every row's line up there. */}
         {row.place && <span className="task-place">{row.place}</span>}

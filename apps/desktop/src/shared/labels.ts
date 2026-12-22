@@ -8,3 +8,9 @@ export interface Label {
   name: string;
   color: LabelColor;
 }
+
+/** The app state's part of them (AppState extends it). */
+export interface LabelsState {
+  /** The labels sessions can be put under, in the order made. */
+  labels?: Label[];
+}

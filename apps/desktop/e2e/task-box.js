@@ -225,15 +225,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     drawnHint,
   );
   const placeholders = {};
-  for (const kind of ["Review bot", "Repeats", "Session"]) {
+  for (const kind of ["Repeats", "Session"]) {
     await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
     await page.locator(".select-menu .menu-item", { hasText: kind }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
     placeholders[kind] = await page.locator(box).getAttribute("placeholder");
   }
   check(
-    same(placeholders, { "Review bot": "Check each pull request for…", Repeats: "What should I repeat?", Session: "What should we work on?" }),
-    "Review bot's placeholder “Check each pull request for…”, Repeats' “What should I repeat?”",
+    same(placeholders, { Repeats: "What should I repeat?", Session: "What should we work on?" }),
+    "Repeats' placeholder “What should I repeat?”, Session's “What should we work on?”",
     placeholders,
   );
 
@@ -270,9 +270,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "opened out: Name atop, its Status (In progress at first), Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)",
     opened,
   );
-  // A review bot's no Status (it's in its board's Bots, in no status's group); its Priority it keeps, as a bot row's (the
-  // user's call, Dec 19: "review bot shouldnt be able to specify priority / status ... oh wait priority yes, but in progress
-  // no"). Session again, its Status again.
+  // A repeating one's no Status (its place is its schedule's, Repeats: the user's call, Dec 19, "for repeats u shouldnt be
+  // able to change its status in the chatbar"); its Priority it keeps. Session again, its Status again.
   const choices = async () => (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim());
   const pickKind = async (label) => {
     await makes.click();
@@ -280,18 +279,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     await page.getByRole("option", { name: new RegExp(`^${label}`) }).click();
     await page.locator(".select-menu").waitFor({ state: "detached" });
   };
-  await pickKind("Review bot");
-  const asBot = await choices();
-  // Nor a repeating one (its place is its schedule's, Repeats: the user's call, Dec 19, "for repeats u shouldnt be able to
-  // change its status in the chatbar").
   await pickKind("Repeats");
   const asRepeats = await choices();
   await pickKind("Session");
   const asSession = await choices();
   check(
-    same(asBot, ["No priority"]) && same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
-    "a team review bot has only Priority; a repeating session adds You; a regular Session adds Status too",
-    { asBot, asRepeats, asSession },
+    same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
+    "a repeating session has Priority and You; a regular Session adds Status",
+    { asRepeats, asSession },
   );
   // A click in it around its fields: the cursor in the nearest by height, its title or its description, never lost (the
   // user's call, Dec 19: "in the expanded view often clicking title or around it unfocuses it when it should focus the
@@ -343,8 +338,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".select-menu").waitFor();
   await page.keyboard.press("2");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  // Each pointed at: picked out, no tooltip (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring
-  // picker menu"); Escape shuts the menu at once.
+  // No Review bot (the user's call, Dec 22, tried: its board's Bots' + makes one). Each pointed at: picked out, no tooltip
+  // (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu"); Escape shuts the menu
+  // at once.
   const kinds = await (async () => {
     await makes.click();
     const got = await page.locator(".select-menu .menu-item .label").allInnerTexts();
@@ -359,7 +355,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     const shut = await until(async () => (await page.locator(".select-menu, .tooltip").count()) === 0, 2000);
     return { got, tips, shut: !!shut };
   })();
-  check(same(kinds.got, ["Session", "Review bot", "Repeats"]), "The picker offers Session, Review bot and Repeats", kinds.got);
+  check(same(kinds.got, ["Session", "Repeats"]), "The picker offers Session and Repeats", kinds.got);
   check(
     Object.values(kinds.tips).every((t) => t.tooltips === 0 && t.highlighted) && kinds.shut,
     "Each choice, pointed at, is picked out and shows no tooltip. Escape closes the menu.",
@@ -385,59 +381,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "Sending clears the description, hides the extra fields and resets the picker to Session",
   );
 
-  await page.fill(box, "Check the release notes");
-  await toggle.click();
-  await title.fill("Review notes");
-  // Its Priority picked (2, High): the bot's.
-  await page.locator('.kanban .pill[aria-label="Priority"]').click();
-  await page.locator(".select-menu").waitFor();
-  await page.keyboard.press("2");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  // Review bot picked, ↩: a review bot made of what's typed.
-  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  await page.press(box, "Enter");
-  const madeBot = await until(() => {
-    const file = path.join(DATA, "repo-reviewers.json");
-    if (!fs.existsSync(file)) return null;
-    const bots = JSON.parse(fs.readFileSync(file, "utf8"));
-    return bots.find((b) => b.name === "Review notes");
-  });
-  const botShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Review notes", 5000);
-  check(
-    !!madeBot && madeBot.instructions === "Check the release notes" && madeBot.priority === "high" && typeof madeBot.model === "string" && !!botShown,
-    "Review bot, ↩: a review bot made of what's typed, its Name and Priority the bot's, the box's model its own, its page opened",
-    madeBot,
-  );
-  // Its few words (under 5): its page opened on its onboarding; closed (Escape), drawn into its Onboard me, which is lit
-  // then (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so
-  // the user knows they can click it again"; the ring kept for now: "keep it for now we will probably redesign ring flash
-  // later"). Its drawing caught at its end (paused), so it's checked alike however busy the machine is.
-  await page.locator(".onboard").waitFor({ timeout: 3000 });
-  const intoButton = await page.evaluate(() => {
-    const dialog = document.querySelector(".onboard");
-    const button = document.querySelector(".bot-onboard > .button");
-    (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    const run = dialog.getAnimations().find((a) => a.id === "into-onboard-me");
-    if (!run || !button) return null;
-    run.pause();
-    run.currentTime = run.effect.getComputedTiming().endTime - 1;
-    const [d, b] = [dialog.getBoundingClientRect(), button.getBoundingClientRect()];
-    run.play();
-    const near = (a, z) => Math.abs(a - z) <= 3;
-    return { landed: near(d.left, b.left) && near(d.top, b.top) && near(d.width, b.width) && near(d.height, b.height), dialog: [d.left, d.top, d.width, d.height].map(Math.round), button: [b.left, b.top, b.width, b.height].map(Math.round) };
-  });
-  await page.locator(".onboard").waitFor({ state: "detached" });
-  const litAfter = await page.locator(".bot-onboard > .button[data-linked]").count();
-  check(!!intoButton?.landed && litAfter === 1, "its onboarding closed (Escape): drawn into its Onboard me, which is lit then", { intoButton, litAfter });
-  await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban").waitFor();
-  await props.waitFor({ state: "detached" });
-  check(
-    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
-    "Sending clears the description, hides the extra fields and resets the picker to Session",
-  );
   await toggle.click();
   await props.waitFor({ timeout: 3000 });
   const titleEmpty = (await title.inputValue()) === "";
@@ -540,6 +483,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
   );
   await recur("Check the logs", "Daily");
+  // A bot on the board too; the window told, as nothing in it made it.
+  await page.evaluate(() => window.api.addRepoReviewer({ projectId: "p-demo", name: "Code quality", instructions: "Check the code quality.", runs: "local" }));
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   // Repeats tasks in a group of their own, Repeats, each a task's row, Repeats' icon at its left (nothing says how often).
   const repeatingOf = () =>
     page.evaluate(() => {
@@ -560,7 +506,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     });
   const section = await until(async () => {
     const got = await repeatingOf();
-    return got.rows.length === 2 && got;
+    return got.rows.length === 2 && got.bots === 1 && got;
   }, 5000);
   check(
     !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.buttons === 0 && section.bots > 0 && section.botButtons === 0 && section.priority === 0 && section.recurringGroup === 1,
@@ -691,29 +637,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     { first, statuses, statusPicked, todo: todo && { todo: todo.todo, shelved: todo.shelved, unassigned: todo.unassigned ?? null } },
   );
 
-  // ---- a review bot made with no Name: its first line's at first, then the model's, as a session's is (the user's call,
-  // Dec 18: "bots are autonamed ... following similar rules to how it works for sessions"), its page's title swapped to it
-  await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban").waitFor();
-  const botsSaved = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewers.json"), "utf8"));
-  // The model answering in Title Case: the name saved in sentence case (the user's call, Dec 19: "no All Cap Titles, it
-  // should be Sentence caps").
-  await page.fill(box, "Check every change has a test\nAI title: Test Coverage");
-  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  await page.press(box, "Enter");
-  const firstNamed = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test")), 5000);
-  const renamedBot = await until(() => botsSaved().find((b) => b.instructions.startsWith("Check every change has a test") && b.name === "Test coverage"), 8000);
-  const botTitle = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Test coverage", 5000);
-  check(
-    firstNamed?.name === "Check every change has a test" && !!renamedBot && !!botTitle,
-    "a review bot made with no Name: its first line's at first, then the model's in sentence case (Test Coverage, saved Test coverage), its page's title swapped to it",
-    { first: firstNamed?.name ?? null, now: botsSaved().find((b) => b.instructions.startsWith("Check every change has a test"))?.name ?? null, botTitle: !!botTitle },
-  );
-
-  // ---- ⌘↩: sent, and the board stays, its row on it (the user's call, Dec 20: "cmd+enter to send without going to the chat";
-  // a review bot made, whatever was picked, till then), the box emptied for the next
+  // ---- ⌘↩: sent, and the board stays, its row on it (the user's call, Dec 20: "cmd+enter to send without going to the chat"),
+  // the box emptied for the next
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   await page.fill(box, "Tidy the readme");
@@ -913,34 +838,44 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return task?.messages.at(-1)?.role === "assistant" && task.messages[0].parts?.some((p) => p.filename === "plan.txt");
   }, 30000);
   check(!!ranWithFile, "and it runs, with its file, never opened", titled("Read the plan")?.messages.map((m) => m.role) ?? null);
-  // A review bot, ⌘↩ in its Name: made, its page not opened; the box folded and back to Session, the cursor in its description.
+  // A session named, ⌘↩ in its Name: made with that name, its page not opened; the box folded, the cursor in its description.
+  // (A review bot's made from its board's Bots' + now, not the box: the user's call, Dec 22.)
   await page.fill(box, "Check documentation for outdated instructions");
   await toggle.click();
   await props.waitFor();
-  await pick("Makes", "Review bot");
   await title.fill("Documentation");
   await title.press(inPlace);
-  const botMade = await page.locator('.kanban .bot-row[data-bot="Documentation"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
-  const fromName = { made: botMade, ready: !!(await readyForNext()), folded: !!(await until(async () => (await props.count()) === 0, 3000)), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
-  check(same(fromName, { made: true, ready: true, folded: true, makes: "Session", opened: false }), "⌘↩ in a review bot's Name: the bot made, its page not opened; the box folded, back to Session, the cursor in its empty description", fromName);
-  // Repeats: scheduled and made now, not opened; the box back to Session.
+  const named = await row("Documentation").waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const fromName = { made: named, ready: !!(await readyForNext()), folded: !!(await until(async () => (await props.count()) === 0, 3000)), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
+  check(same(fromName, { made: true, ready: true, folded: true, makes: "Session", opened: false }), "⌘↩ in a session's Name: made with that name, its page not opened; the box folded, the cursor in its empty description", fromName);
+  // Repeats: scheduled and made now, not opened; the box back to Session, a file in it still there (a repeating session takes none).
   await pick("Makes", "Repeats");
   await page.fill(box, "Sweep stale branches");
+  const keptFile = await attach("kept.txt");
   await page.press(box, inPlace);
   const scheduled = !!(await until(() => titled("Sweep stale branches")?.recurringId, 15000));
   await row("Sweep stale branches").waitFor({ timeout: 5000 });
-  const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
-  check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session", repeats);
-  // One that fails (its worktree can't be made: the worktrees' folder chosen is gone): the board still shown, what was typed
-  // and the file sent back in its box, its row gone.
+  const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard(), file: await keptFile.count() };
+  check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false, file: 1 }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session, its file still in it", repeats);
+  await keptFile.hover();
+  await keptFile.locator(".file-card-remove").click();
+  await keptFile.waitFor({ state: "detached" });
+  // One that fails (its worktree can't be made: the worktrees' folder chosen is gone), sent with Just me: the board still
+  // shown, what was typed, the file sent and Just me back in its box together (none of it left to go with the next, shared),
+  // its row gone.
   const missing = path.join(WORK, "missing");
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: missing }));
   await page.fill(box, "Retry this session");
   const retryFile = await attach("retry.txt");
+  const privatePill = page.locator(".kanban .composer-actions > .just-me");
+  await page.locator(".board-more").click();
+  await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
+  await privatePill.waitFor({ timeout: 3000 });
   await page.press(box, inPlace);
   await page.locator(".error-popup", { hasText: missing }).waitFor({ timeout: 10000 });
-  const restored = await until(async () => (await page.inputValue(box)) === "Retry this session" && (await retryFile.count()) === 1 && (await row("Retry this session").count()) === 0, 5000);
-  check(!!restored, "⌘↩ that fails: the board still shown, what was typed and its file back in its box, its row gone", { typed: await page.inputValue(box), file: await retryFile.count(), row: await row("Retry this session").count() });
+  const back = async () => ({ typed: await page.inputValue(box), file: await retryFile.count(), justMe: await privatePill.count(), row: await row("Retry this session").count() });
+  const restored = await until(async () => same(await back(), { typed: "Retry this session", file: 1, justMe: 1, row: 0 }), 5000);
+  check(!!restored, "⌘↩ with Just me that fails: the board still shown, what was typed, its file and Just me back in its box, its row gone", await back());
   fs.rmSync(path.join(DATA, "worktrees.json"));
 
   const unexpected = logs.filter((line) => !line.includes(`${missing} isn’t there any more.`));

@@ -293,7 +293,7 @@ const RECORDER = `(() => {
   }
 
   // ---- sending from the Kanban's box, a worktree picked in it (the Kanban staying): the chat shows with its reply started, its
-  // Thinking line staying put until text arrives, then disappearing
+  // activity line staying put until text arrives, then below it as it streams, till the reply's done
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
   await page.fill(".new-chat .composer textarea", "Make the first page");
@@ -322,7 +322,7 @@ const RECORDER = `(() => {
     const order = which.filter((w, i) => w !== which[i - 1]).join(" ");
     check(values(log).every(one) && order === "page chat", "a chat sent from the Kanban's box shows the chat at once, nothing between", values(log).map((v) => ({ page: v.page, thread: v.thread })));
     check(shown.length > 0 && shown[0].stop && shown[0].thinking !== null, "a chat sent from the Kanban's box shows with its reply started", shown.slice(0, 3));
-    check(positions.size === 1 && shown.some((v) => v.text && v.stop) && shown.every((v) => (v.stop && !v.text) === (v.thinking !== null)), "Thinking stays put until text arrives, then disappears as it streams", values(log));
+    check(positions.size === 1 && shown.some((v) => v.text && v.stop) && shown.every((v) => v.stop === (v.thinking !== null)), "the activity line stays put until text arrives, then stays under it as it streams, till the reply's done", values(log));
   }
   await replied();
 

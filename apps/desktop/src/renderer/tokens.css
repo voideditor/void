@@ -6,6 +6,8 @@
 :root {
   color-scheme: light dark;
   --name-fade: 250ms;
+  /* A line's words crossfading (WordsIn), and the chat's activity line fading out: slower than a name's ("too fast" at 200). */
+  --line-fade: 400ms;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
      page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
@@ -47,6 +49,8 @@
   --pr-closed: #cf222e;
   /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
   --unread: #0969da;
+  /* A chat's New line (.divider.new): what's come since it was left, in Claude's orange (the user's pick, Dec 22). */
+  --new: #d97757;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;
@@ -145,8 +149,6 @@
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
   --inset-board-row: 12px;
-  /* Keep room for the cube and Thinking beside a plan heading between calls. */
-  --thinking-width: 11ch;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);
@@ -195,6 +197,7 @@
     --pr-merged: #a371f7;
     --pr-closed: #f85149;
     --unread: #4493f8;
+    --new: #e08a6d;
     --bot-red: #f85149;
     --bot-orange: #f0883e;
     --bot-yellow: #d29922;

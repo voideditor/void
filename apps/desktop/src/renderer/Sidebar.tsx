@@ -9,6 +9,7 @@ import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
+import { takesBots } from "./BoardBots";
 import { useOpenIn } from "./fileMenu";
 import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
@@ -153,8 +154,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   // New session first: its board, its box making a Session, its description focused (the user's calls, Dec 17).
   const menu: MenuEntry[] = [
     { label: "New session", key: "n", run: () => actions.newTaskIn(project.id) },
-    // Its board's box making a Review bot, its description focused.
-    { label: "New review bot", key: "b", run: () => actions.newTaskIn(project.id, "reviewer") },
+    // Its onboarding, over the page shown, as its board's Bots' + opens it.
+    ...(takesBots(project) ? [{ label: "New review bot", key: "b", run: () => actions.newBot(project.id) }] : []),
     "separator",
     { label: "Rename", key: "r", run: () => setRenaming(project.id) },
     { label: "Project settings", key: "s", read: () => void readSettings(), run: () => actions.showProjectInSettings(project.id) },
@@ -352,7 +353,7 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
     );
   }
   const menu = menuIn(row, context);
-  const { lines, bots, history } = rowDetails(row, context);
+  const { lines, history } = rowDetails(row, context);
   // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
@@ -379,7 +380,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         {...(onRename && { onDoubleClick: onRename })}
         end={
           <>
-            {bots}
             {lines}
             {history}
             {end}
@@ -392,11 +392,14 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   );
 }
 
-/** A newer version, found: it's put in once it's downloaded. */
+/**
+ * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts
+ * straight away, never waiting on a download (the user's call, Dec 22).
+ */
 function UpdateButton() {
   const update = useAppUpdate();
   const [updating, setUpdating] = useState(false);
-  if (!update) return null;
+  if (!update?.downloaded) return null;
   const label = `Update to ${update.version}`;
   const install = () => {
     if (updating) return;

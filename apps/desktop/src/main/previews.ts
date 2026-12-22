@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { previewLink } from "../shared/chatLinks";
 import type { Thread } from "../shared/types";
 import { projectEnv } from "./ai";
-import { closeTab, hasTab, navigate, openLoading, openPage, pageComing, tabUrl } from "./browser";
+import { closeTab, hasTab, navigate, openLoading, pageComing, tabUrl } from "./browser";
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
@@ -246,8 +246,8 @@ function stop(id: string): void {
 
 /**
  * A preview of the chat's work, saved, its page opened in a tab beside the chat (the tab it was last in there, if it's open):
- * one of the chat's with the same title made again, its link kept (its server stopped, to start anew). Its link, its address
- * now, its tab, and its server's task.
+ * one of the chat's with the same title made again, its link kept (its server stopped, to start anew). Its server has `waitMs`
+ * to serve, then its page as long to load. Its link, its address now, its tab, and its server's task.
  */
 export async function makePreview(threadId: string, title: string, source: PreviewSource, waitMs: number) {
   const name = title.replace(/\s+/g, " ").trim().slice(0, 80) || "Preview";
@@ -272,9 +272,16 @@ export async function makePreview(threadId: string, title: string, source: Previ
     return [...kept, preview];
   });
   const url = await pageOf(preview, waitMs);
-  const tab = await shown(threadId, id, url).catch(() => null);
+  const page = await shown(threadId, id, url, waitMs).catch(() => null);
   const run = runs.get(id);
-  return { link: previewLink(name, id, threadId), url, tab, ...(run && { id: run.task }) };
+  return {
+    link: previewLink(name, id, threadId),
+    url,
+    tab: page?.tab ?? null,
+    // Not an error, for which it'd be made again, its server starting over and its page as slow: its link's as good.
+    ...(page?.loaded === false && { note: `Its page timed out after ${waitMs / 1000} s. Its tab is still open, and may still be loading: look at it with browser_snapshot.` }),
+    ...(run && { id: run.task }),
+  };
 }
 
 /** What a preview shows, as it's saved: a page of its own as its file (`own`). */
@@ -291,17 +298,17 @@ const siteOf = (url: string) => URL.parse(url)?.origin ?? url;
 /** A preview's tab in a chat's column: the tab it was last shown in there (`tabs`). */
 const tabKey = (id: string, threadId: string) => `${id} ${threadId}`;
 
-/** Its page, made (again), in front in its chat's column: in the tab it was last in there, if that's still open; else in a new one. */
-async function shown(threadId: string, id: string, url: string): Promise<string> {
+/**
+ * Its page, made (again), in front in its chat's column: in the tab it was last in there, if that's still open; else in a new
+ * one. Whether it loaded in `waitMs`: if not, it's left loading there.
+ */
+async function shown(threadId: string, id: string, url: string, waitMs: number): Promise<{ tab: string; loaded: boolean }> {
   const was = tabs.get(tabKey(id, threadId));
-  if (was && hasTab(was)) {
-    await navigate(threadId, url, was);
-    emit("browser:opened", threadId, was);
-    return was;
-  }
-  const page = await openPage(threadId, url);
-  tabs.set(tabKey(id, threadId), page.tab);
-  return page.tab;
+  const tab = was && hasTab(was) ? was : openLoading(threadId);
+  tabs.set(tabKey(id, threadId), tab);
+  const loaded = await Promise.race([navigate(threadId, url, tab).then(() => true), delay(waitMs, false)]);
+  if (tab === was) emit("browser:opened", threadId, tab);
+  return { tab, loaded };
 }
 
 /**

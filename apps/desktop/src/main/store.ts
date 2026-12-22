@@ -181,6 +181,11 @@ export class Store {
     return isThreadId(id) ? this.read(`${id}.json`) : null;
   }
 
+  /** Whether a thread's saved, by its file alone, not read; one that can't be looked at is taken to be. */
+  async has(id: string): Promise<boolean> {
+    return isThreadId(id) && stat(this.file("threads", `${id}.json`)).then(() => true, (err: unknown) => !missing(err));
+  }
+
   /** The thread `id` is being made till `saved` settles: reading, changing or deleting it till then waits for it. */
   makes(id: string, saved: Promise<unknown>): void {
     const done: Promise<void> = saved

@@ -65,8 +65,9 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
       const scroll = scrollerOf(box);
       if (scroll) {
         const { scrollTop: top, scrollHeight: height, clientHeight } = scroll;
-        const idleEnd = height - clientHeight - top <= 1 && !scroll.closest("[data-replying]");
-        tops.set(id, { top, ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
+        const end = height - clientHeight - top <= 1;
+        const idleEnd = end && !scroll.closest("[data-replying]");
+        tops.set(id, { top, end, ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
       keepHeights(box);
     };

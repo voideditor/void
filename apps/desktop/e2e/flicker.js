@@ -752,8 +752,9 @@ function installRecorder() {
     await resize(1200, 650);
     await open("Beta chat");
     const todos = ["Read the docs", "Update the app", "Run the tests"].map((content, i) => ({ content, status: ["completed", "in_progress", "pending"][i] }));
-    // Keep a group of calls running until the tab is back, then let it advance without adding any lines.
-    const hold = (name) => `bash {"command":"for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
+    // Keep a group of calls running until the tab is back, then let it advance without adding any lines. Each says it's begun
+    // (../holding-<name>), so what's checked waits on it.
+    const hold = (name) => `bash {"command":"touch ../holding-${name}; for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
     // The plan comes after the quick command, so the first Running tools we see with it is the held one.
     // Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
@@ -772,11 +773,12 @@ function installRecorder() {
       const recorded = (tool) => page.waitForFunction((name) => window.flicker.last()?.tool === name, tool);
       await recorded("Running tools");
       fs.writeFileSync(path.join(WORK, "next"), "");
-      await recorded("Ran tools");
+      // The next call comes after a second's thinking (the mock's /tool@1000), on the same line.
+      while (!fs.existsSync(path.join(WORK, "holding-finish"))) await sleep(50);
       await recorded("Running tools");
     }, shown("Beta chat"), ["tool", "thinking"]);
     const states = tools.map((f) => `${f.tool}${f.thinking ? " Thinking" : ""}`).filter((s, i, all) => s !== all[i - 1]);
-    check(states.join(" / ") === "Running tools / Ran tools Thinking / Running tools", "Thinking shows between grouped calls, not while a tool runs", states);
+    check(states.join(" / ") === "Running tools", "the run's one line says Running tools between its calls too: Thinking never splits off it", states);
     fs.writeFileSync(path.join(WORK, "finish"), "");
     await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
     await agentTab("Beta short").click();
@@ -1007,8 +1009,8 @@ function installRecorder() {
         [...streaming, "said", "buttons", "placeholder"],
       );
       check(
-        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
-        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Interrupt" : "Reply")),
+        "the new chat offers Interrupt while replying, then Reply, in step with the send button",
         [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;
@@ -1049,28 +1051,24 @@ function installRecorder() {
 
   // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
   const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
+  // Its reply's activity line gone (.reply-left: fading out, then its row closing, a moment after the reply ends).
+  await page.locator(".reply-left").waitFor({ state: "detached" });
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A review bot made (Review bot picked in the board's box, ↩): its page at once, no frame in between.
+  // A review bot made (its board's Bots' +, Write my own; its onboarding's first pages read before): once the onboarding has
+  // closed, its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.fill(".new-chat .composer textarea", "Plan the launch");
-  await page.locator('.new-chat .composer-actions > [aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  await sleep(300);
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-own").waitFor();
   await show(
-    "Review bot, ↩ in the board's box: a review bot made, its page",
-    () => page.press(".new-chat .composer textarea", "Enter"),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
+    "Bots' +, Write my own: a review bot made, its page",
+    await click(page.locator(".onboard-own")),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: New bot", null],
     { bottom: false },
   );
-  // Its few words (under 5): its page opened on its onboarding, a dialog over everything (bot-page.js), which a click off
-  // it only closes; closed (Escape) before going on.
-  await page.locator(".onboard").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator(".onboard").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();

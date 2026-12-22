@@ -182,7 +182,7 @@ const short = (sha) => sha.slice(0, 7);
     "a new project has no PR reviewers (No project, a folder added, a new one); an earlier version's defaults, as it made them, gone, one changed since kept",
     made,
   );
-  // Demo's three, made as the box makes them: local, named.
+  // Demo's three: local, named.
   for (const name of REVIEWERS) await page.evaluate(({ projectId, name }) => window.api.addRepoReviewer({ projectId, name, instructions: `Check the ${name.toLowerCase()}.`, runs: "local" }), { projectId, name });
 
   // ---- three tasks of demo's: feature (its pull request open), solo and idle (none). Feature's commit, made an hour before
@@ -409,7 +409,7 @@ const short = (sha) => sha.slice(0, 7);
   });
   check(longRows[0].cut && longRows.every((r) => r.inside) && new Set(longRows.map((r) => r.meta)).size === 1, "a bot's long name: cut short with an ellipsis, every row inside its box, every commit in line", longRows);
 
-  // ---- a review, picked: its page in the tab's place (Back, Background › its bot, its robot), what it found, then its chat,
+  // ---- a review, picked: its page in the tab's place (← Background › its bot, its robot and name, words alone), what it found, then its chat,
   // only to read; Back, the list again, another picked, its page
   await page.locator(pastCards).first().click();
   await page.locator(".side-body .running-item .run-view .message").first().waitFor({ timeout: 5000 });
@@ -417,7 +417,7 @@ const short = (sha) => sha.slice(0, 7);
     tab: document.querySelector('.side-tab.selected[data-side-tab="running"] .label')?.textContent ?? null,
     crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent ?? null,
     title: document.querySelector(".side-body .sub-bar .bar-title")?.textContent ?? null,
-    robot: document.querySelector(".side-body .sub-bar .crumb-sep + .crumb.bot-crumb > .bot-icon + .bar-title") !== null,
+    robot: document.querySelector(".side-body .sub-bar > .crumb-sep + .bot-icon + .bar-title") !== null,
     verdict: (() => {
       const v = document.querySelector(".side-body .run-view .review-verdict");
       const after = v && [...document.querySelectorAll(".side-body .run-view :is(.message, .reply)")].every((m) => m.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING);

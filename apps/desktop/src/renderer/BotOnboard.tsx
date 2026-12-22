@@ -1,14 +1,14 @@
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { asTyped } from "../shared/instructions";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { asTyped, barelyWritten, NEW_BOT } from "../shared/instructions";
 import type { RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { BOT_EXAMPLES, type BotExample } from "./botExamples";
 import { ContextArt, MarkIcon, ReviewArt, Tile, type Mark } from "./botOnboardArt";
-import { makeTask } from "./boxTasks";
-import { light } from "./ui/light";
+import { makeBot, makeTask } from "./boxTasks";
+import { flash } from "./moved";
 import { updateState } from "./queries";
-import type { Shell } from "./shell";
+import { botPage, type Shell } from "./shell";
 import { projectTarget } from "./target";
 import { DialogClose } from "./ui/DialogClose";
 import { report, showError } from "./ui/ErrorPopups";
@@ -40,6 +40,8 @@ const STARTERS: [Mark, BotExample][] = (
   return example ? [[mark, example]] : [];
 });
 const BUILD = "build";
+/** What it's started with: a session that builds the bot with you, one of the examples, or (a new bot's) your own words. */
+type Start = typeof BUILD | "own" | BotExample;
 /** Kept on this computer once its first two pages have been read (Pick a starter bot reached): from then on it opens there. */
 const SEEN = "bot-onboarding-seen";
 
@@ -59,8 +61,10 @@ function markSeen() {
   }
 }
 
-/** How many words there are in what's written. */
-const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
+/** The bots its onboarding has made, since the app opened: their Instructions, come to, don't open on it again. */
+const onboarded = new Set<string>();
+/** The one just made to be written in, till its Instructions are drawn: they take the caret then. */
+let toWrite: string | null = null;
 
 /**
  * A bot's Instructions' Onboard me (docs/design.md, A bot): one text button, the last of the line of what the bot is at its
@@ -71,53 +75,67 @@ const wordsIn = (text: string) => text.split(/\s+/).filter(Boolean).length;
  * little text like <5 words, just open the onboarding to begin with").
  */
 export function BotOnboard({ bot, shell }: { bot: RepoReviewer; shell: Shell }) {
-  const [open, setOpen] = useState(() => wordsIn(asTyped(bot.instructions)) < 5);
+  const [open, setOpen] = useState(() => barelyWritten(bot.instructions) && !onboarded.has(bot.id));
   const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (toWrite !== bot.id) return;
+    toWrite = null;
+    caretAtEnd();
+  }, [bot.id]);
+  const onStart = (start: Start) => {
+    if (start === BUILD) buildForMe(bot, shell);
+    else if (start !== "own") void startFrom(bot, start).then(() => window.requestAnimationFrame(caretAtEnd));
+  };
   return (
     <div className="bot-onboard" data-open={open || undefined}>
       <button ref={button} type="button" className="button ghost small" onClick={() => setOpen(true)}>
         <MarkIcon mark="hat" size={14} />
         <span className="label">Onboard me</span>
       </button>
-      {open && <Onboarding bot={bot} shell={shell} back={button} onClose={() => setOpen(false)} />}
+      {open && <Onboarding back={() => button.current} onStart={onStart} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
 /**
- * The onboarding, a dialog of three pages, as the user picked it (Dec 18, of four tried: "C", "obviously make it light mode
- * in light mode dark mode in dark mode"): centered, its page's words over its picture; each of its first two read before
- * its Next can be pressed ("forces you to read each page before clicking next ... the next button bg slowly fills left to
- * right"), a page once read not again; once its first two have been read, ever, on this computer, it opens on its last
- * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
- * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
- * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
- * to the bot's (yours to change).
+ * A new review bot's onboarding, over whatever page is shown (its board's Bots' +, its New › Review bot, its project's New
+ * review bot): the user's call, Dec 22, tried: "the bot thing has a + icon which starts the onboarding and which links them
+ * to the instructions page ... if they do manual". The bot's made once a way to start it is picked, not before: Build for
+ * me, its session opened; an example, or Write my own, its page opened on its Instructions, typed in at once. Closed,
+ * nothing's made.
  */
+export function NewBotOnboard({ projectId, shell }: { projectId: string; shell: Shell }) {
+  const onStart = (start: Start) => void startNew(start, projectId, shell).catch((err: unknown) => showError("Couldn’t make the bot", err));
+  return <Onboarding fresh back={() => shown(".new-bot")} onStart={onStart} onClose={() => shell.setNewBotFor(null)} />;
+}
+
 /** How long the onboarding takes to draw itself into its Onboard me as it's closed. */
 const INTO_MS = 420;
 
-/** Its closing's animation, by name (e2e/task-box.js catches it at its end). */
+/** Its closing's animation, by name (e2e/bot-page.js catches it at its end). */
 const INTO_ONBOARD_ME = "into-onboard-me";
 
 /**
- * The onboarding closed (its ×, Escape, a click off it): drawn smaller into its Onboard me, its dimming fading with it, and
- * that button lit then (Lit), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show
- * the Onboard me thing move back to its location so the user knows they can click it again"; the ring kept for now: "we
- * need something like a ring flash keep it for now we will probably redesign ring flash later"). At once, lit all the
- * same, with less motion asked for. Finished (a bot to start from picked), the same, then that's done (`after`: the
+ * The onboarding closed (its ×, Escape, a click off it): drawn smaller into its Onboard me (a new bot's, into the + of its
+ * board's Bots, if that's shown), its dimming fading with it, and that button flashing blue then, as a moved row does
+ * (Moved rows), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard
+ * me thing move back to its location so the user knows they can click it again"; Dec 22, the ring it had till then gone:
+ * "same for review bot onboarding close"). At once, flashing all the same, with less motion asked for. Finished (a bot to
+ * start from picked), the same, then that's done (`after`: the
  * user's call, Dec 19: "if u pick an option the same fadeout should appear with the onboarding modal").
  */
-function useCloseInto(back: RefObject<HTMLButtonElement | null>, onClose: () => void) {
+function useCloseInto(back: () => HTMLElement | null, onClose: () => void) {
   const content = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   const dismiss = (after?: () => void) => {
     if (closing.current) return;
     closing.current = true;
-    void drawInto(content.current, overlay.current, back.current).then(() => {
+    const button = back();
+    void drawInto(content.current, overlay.current, button).then(() => {
       onClose();
-      if (back.current) light(back.current);
+      // On the button itself: it has no row's film behind its words.
+      if (button?.isConnected) flash(button, "itself");
       after?.();
     });
   };
@@ -147,7 +165,18 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
   await Promise.all(runs.map((run) => run.finished)).catch(() => {});
 }
 
-function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: Shell; back: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+/**
+ * The onboarding, a dialog of three pages, as the user picked it (Dec 18, of four tried: "C", "obviously make it light mode
+ * in light mode dark mode in dark mode"): centered, its page's words over its picture; each of its first two read before
+ * its Next can be pressed ("forces you to read each page before clicking next ... the next button bg slowly fills left to
+ * right"), a page once read not again; once its first two have been read, ever, on this computer, it opens on its last
+ * ("remember if the user has seen the onboarding before, ever, and if thats the case just bring them to pick a starting
+ * bot page"). Then a bot to start from: Build for me (a session that builds it with you, from
+ * what's written: an ordinary session, only its first message written for you), or one of the examples, its words added
+ * to the bot's (yours to change); a new bot's (`fresh`), Write my own too, right of its Start. `back`: the button it's
+ * drawn into as it's closed. `onStart`: told what was picked, once it has closed.
+ */
+function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean; back: () => HTMLElement | null; onStart: (start: Start) => void; onClose: () => void }) {
   const { content, overlay, dismiss } = useCloseInto(back, onClose);
   // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starter bot, every page ready.
   const [seen] = useState(seenBefore);
@@ -156,24 +185,22 @@ function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: S
   useEffect(() => {
     if (page === PAGES - 1) markSeen();
   }, [page]);
-  const [pick, setPick] = useState(BUILD);
-  const started = useRef<string | null>(null);
+  const [pick, setPick] = useState<string>(BUILD);
+  const started = useRef<Start | null>(null);
   const ready = read[page] ?? true;
   useEffect(() => {
     if (ready) return;
     const timer = window.setTimeout(() => setRead((was) => was.map((r, i) => r || i === page)), READ_MS);
     return () => window.clearTimeout(timer);
   }, [page, ready]);
+  const start = (what: Start) => {
+    started.current = what;
+    dismiss(() => onStart(what));
+  };
   const forward = () => {
     if (!ready) return;
     if (page < PAGES - 1) setPage(page + 1);
-    else {
-      started.current = pick;
-      dismiss(() => {
-        if (pick === BUILD) buildForMe(bot, shell);
-        else void startFrom(bot, STARTERS.find(([, s]) => s.name === pick)?.[1]).then(focusInstructions);
-      });
-    }
+    else start(STARTERS.find(([, s]) => s.name === pick)?.[1] ?? BUILD);
   };
   const keys = (e: KeyboardEvent) => {
     if (e.key === "ArrowRight") forward();
@@ -195,15 +222,17 @@ function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: S
             document.querySelector<HTMLButtonElement>(".onboard-next")?.focus();
           }}
           onCloseAutoFocus={(e) => {
-            // Started from an example: its words in the bot's, ready to change, the caret at their end once they're in.
-            if (started.current !== null && started.current !== BUILD) e.preventDefault();
+            e.preventDefault();
+            // Closed, its button has the keys again, come to with Tab (main.tsx; clicked, they'd only show its tooltip);
+            // started, what it opens has them (its instructions, the caret at their end).
+            if (started.current === null && document.documentElement.hasAttribute("data-tabbing")) back()?.focus({ preventScroll: true });
           }}
         >
           <div className="onboard-copy" key={page}>
             <div className="onboard-step">
               {page + 1} of {PAGES}
             </div>
-            <PageWords page={page} pick={pick} onPick={setPick} />
+            <PageWords page={page} fresh={fresh} pick={pick} onPick={setPick} />
           </div>
           {page < PAGES - 1 && <div className="onboard-stage">{page === 0 ? <ReviewArt /> : <ContextArt marks={SOURCES.map(([mark]) => mark)} />}</div>}
           <div className="onboard-nav">
@@ -213,6 +242,11 @@ function Onboarding({ bot, shell, back, onClose }: { bot: RepoReviewer; shell: S
               </button>
             )}
             <NextButton key={page} ready={ready} label={label} onPress={forward} />
+            {fresh && page === PAGES - 1 && (
+              <button type="button" className="onboard-own" onClick={() => start("own")}>
+                Write my own
+              </button>
+            )}
           </div>
           <Dialog.Close asChild>
             <DialogClose />
@@ -230,7 +264,7 @@ function labelOf(page: number, pick: string): string {
 }
 
 /** A page's words: its mark, its title, and what it says, lists or offers. */
-function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick: (pick: string) => void }) {
+function PageWords({ page, fresh, pick, onPick }: { page: number; fresh: boolean; pick: string; onPick: (pick: string) => void }) {
   if (page === 0)
     return (
       <>
@@ -256,13 +290,13 @@ function PageWords({ page, pick, onPick }: { page: number; pick: string; onPick:
   return (
     <>
       <Dialog.Title className="onboard-title">Pick a starter bot</Dialog.Title>
-      <Starters pick={pick} onPick={onPick} />
+      <Starters fresh={fresh} pick={pick} onPick={onPick} />
     </>
   );
 }
 
-/** Page 3's choices: Build for me (recommended, picked at first), or a bot to start from. */
-function Starters({ pick, onPick }: { pick: string; onPick: (pick: string) => void }) {
+/** Page 3's choices: Build for me (recommended, picked at first), or a bot to start from. A new bot has nothing written to build from. */
+function Starters({ fresh, pick, onPick }: { fresh: boolean; pick: string; onPick: (pick: string) => void }) {
   return (
     <>
       <button type="button" className="onboard-build" data-picked={pick === BUILD || undefined} onClick={() => onPick(BUILD)}>
@@ -271,7 +305,7 @@ function Starters({ pick, onPick }: { pick: string; onPick: (pick: string) => vo
           <b>
             Build for me <span className="onboard-rec">Recommended</span>
           </b>
-          <small>Builds it with you in a session, from what you&apos;ve written</small>
+          <small>{fresh ? "Builds it with you in a session" : "Builds it with you in a session, from what you've written"}</small>
         </span>
         <MarkIcon mark="link" size={16} />
       </button>
@@ -315,24 +349,32 @@ function buildForMe(bot: RepoReviewer, shell: Shell) {
   const target = projectTarget(bot.projectId);
   const now = asTyped(bot.instructions).trim();
   const text = [`Build the review bot “${bot.name}” with me.`, ...(now ? [`What I've written for it so far:\n\n${now}`] : [])].join("\n\n");
-  makeTask(shell, { target, files: [] }, { text, task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
+  makeTask(shell, { target }, { text, files: [], task: { title: "", visibility: "shared", kind: "run" } }).catch(report);
+}
+
+/** A new bot, started: made (its example's name and words, else New bot, nothing written), then its session or its page shown. */
+async function startNew(start: Start, projectId: string, shell: Shell): Promise<void> {
+  const bot = await makeBot(shell, projectId, typeof start === "string" ? { name: NEW_BOT, instructions: "" } : start);
+  onboarded.add(bot.id);
+  if (start === BUILD) return buildForMe(bot, shell);
+  toWrite = bot.id;
+  shell.setView(botPage(bot, "instructions"));
 }
 
 /** An example to start from: its words the bot's instructions, after what's there (nothing written over). */
-async function startFrom(bot: RepoReviewer, example: BotExample | undefined): Promise<void> {
-  if (!example) return;
+async function startFrom(bot: RepoReviewer, example: BotExample): Promise<void> {
   const now = asTyped(bot.instructions).trim();
   const text = now ? `${now}\n\n${example.instructions}` : example.instructions;
   await updateState(() => api.setRepoReviewerInstructions(bot.id, text)).catch((err: unknown) => showError("Couldn’t start the bot from the example", err));
 }
 
-/** The bot's instructions, shown, the caret at their end (a frame on, its words drawn). */
-function focusInstructions() {
-  window.requestAnimationFrame(caretAtEnd);
-}
+/** What `selector` finds on the page as it's seen, not in a tab or a page kept behind another. */
+const shown = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)].find((el) => el.getClientRects().length > 0) ?? null;
 
+/** The bot's instructions, shown, typed in at once, the caret at their end. */
 function caretAtEnd() {
-  const box = [...document.querySelectorAll<HTMLTextAreaElement>(".bot-page .bot-instructions-box")].find((el) => el.getClientRects().length > 0);
-  box?.focus();
-  box?.setSelectionRange(box.value.length, box.value.length);
+  const box = shown(".bot-page .bot-instructions-box");
+  if (!(box instanceof HTMLTextAreaElement)) return;
+  box.focus();
+  box.setSelectionRange(box.value.length, box.value.length);
 }

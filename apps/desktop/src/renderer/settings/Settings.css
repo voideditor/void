@@ -259,6 +259,11 @@
   white-space: nowrap;
 }
 
+/* Void's version and a newer one's download: its percentage's digits tabular, so the words don't shift as it counts. */
+.update-status {
+  font-variant-numeric: tabular-nums;
+}
+
 /* What it's for, under its name: never wider than 360, so it stops well short of the row's control (the user's call, Dec 20:
    "see how far this description stretches? bad"), as Grok Build's do. */
 .setting-about {

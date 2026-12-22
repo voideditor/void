@@ -1,7 +1,6 @@
 import { ArrowUpRight, UsersRound } from "lucide-react";
 import { ownsSession, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
-import { BotTally, tallyOf } from "./BotTally";
 import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu, labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
@@ -10,7 +9,7 @@ import { editThread, markRead, markUnread } from "./queries";
 import { repeatMenu } from "./repeatMenu";
 import type { MenuEntry } from "./RightClickMenu";
 import { taskChats } from "./seen";
-import type { Removal } from "./shellActions";
+import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { linesOfRow, RowHistory, type Row } from "./TaskRow";
 import { report } from "./ui/ErrorPopups";
@@ -47,11 +46,9 @@ export function openRow(row: Row, { state, actions }: MenuContext) {
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { state, projects, statuses, actions }: MenuContext) {
-  const tally = row.kind === "local" ? tallyOf(row.worktreePath, row.chat.projectId, state.reviewRuns, state.repoReviewers) : null;
+export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
   return {
     lines: linesOfRow(row, projects, statuses),
-    bots: tally && <BotTally tally={tally} />,
     history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
   };
 }
@@ -114,6 +111,9 @@ function removeOf(row: LocalRow, context: MenuContext): () => void {
 }
 
 /** What deleting a task deletes: its worktree, or (in a repository's own checkout, or none) its chat. */
+/** What deleting a task deletes: its worktree (and its branches), or its own chat. */
+type Removal = { kind: "worktree"; projectId: string; path: string } | { kind: "chat"; id: string };
+
 function removalOf({ chat, worktreePath }: LocalRow, { projects }: MenuContext): Removal {
   const where = projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === worktreePath);
@@ -144,7 +144,7 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
  * Right-clicking one of several sessions picked: what its own menu has (but Open in, Rename and what's a worktree's alone),
  * done to all of them: Mark as read or unread, Group ›, Archive, Delete… (asked about once).
  */
-export function manyMenuOf(rows: Row[], context: MenuContext): MenuEntry[] {
+export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm): MenuEntry[] {
   const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.state.accountId));
   if (local.length === 0) return [{ note: "These are someone else's sessions", icon: <UsersRound size={14} aria-hidden /> }];
   const unread = local.filter((r) => r.unread);
@@ -156,6 +156,15 @@ export function manyMenuOf(rows: Row[], context: MenuContext): MenuEntry[] {
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
   return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
     ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
-    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => context.actions.deleteMany(deletions) },
+    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(deletions, context.actions, confirm) },
   ]);
+}
+
+/** Several sessions deleted, asked about once: each then deleted as its own Delete… does, not asked again. */
+async function deleteAll(removals: Removal[], actions: MenuContext["actions"], confirm: Confirm) {
+  if (!(await confirm({ title: `Delete ${removals.length} sessions?`, description: "Deletes their chats and worktrees. Can’t be undone.", action: "Delete", danger: true }))) return;
+  for (const r of removals) {
+    if (r.kind === "chat") actions.remove(r.id, undefined, true);
+    else actions.deleteWorktree(r.projectId, r.path, true);
+  }
 }

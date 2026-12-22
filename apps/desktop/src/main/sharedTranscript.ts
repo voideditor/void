@@ -23,16 +23,19 @@ function callName(part: Fields) {
   return typeof part.type === "string" && part.type.startsWith("tool-") ? part.type.slice(5) : "";
 }
 
-/** A tool may produce visible questions. Copy just those fields, never the call, result, or provider metadata. */
+/**
+ * A tool may produce visible questions. Copy just those fields, never the call, result, or provider metadata. Only once it
+ * has a result: still in progress, it may yet not be shown (the user wrote first: not asked), and an upload then can't be
+ * taken back from teammates.
+ */
 function visibleQuestion(part: Fields): string {
-  if (part.state !== "input-available" && part.state !== "output-available") return "";
+  if (part.state !== "output-available") return "";
   const { shown, skipped } = fieldsOf(part.output);
-  if (skipped === true) return "";
+  if (shown === false || skipped === true) return "";
   const { message, awaiting, questions } = fieldsOf(part.input);
   switch (callName(part)) {
     case "ask_user_text":
     case "wait_for_user":
-      if (shown === false) return "";
       if (typeof message === "string" && message.trim()) return message;
       return typeof awaiting === "string" ? awaiting : "";
     case "ask_user_options":

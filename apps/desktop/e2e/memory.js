@@ -89,7 +89,8 @@ async function opened(data, then) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.waitForSelector(".sidebar .row", { timeout: 60000 });
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("big")') }).click();
-    await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length >= n, Math.min(CHATS, 20), { timeout: 60000 });
+    // Its board drawn: its first ten sessions at least (a status shows ten of a part at a time, See more having the rest).
+    await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length >= n, Math.min(CHATS, 10), { timeout: 60000 });
     const cdp = await page.context().newCDPSession(page);
     const before = await heaps(app, cdp);
     const after = then ? await then(page, () => heaps(app, cdp)) : null;
@@ -103,7 +104,7 @@ async function opened(data, then) {
 async function openSix(page, measure) {
   for (let i = 0; i < 6; i++) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("big")') }).click();
-    const row = page.locator(".kanban .task-row").nth(i * 7);
+    const row = page.locator(".kanban .task-row").nth(i);
     const title = await row.getAttribute("data-title");
     await row.click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t && !!document.querySelector(".thread:not([hidden]) .messages-inner > *"), title, { timeout: 30000 });

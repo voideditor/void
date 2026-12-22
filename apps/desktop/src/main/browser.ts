@@ -166,6 +166,12 @@ export function closeTab(id: string): void {
   tab.view.webContents.close();
 }
 
+/** The page shown unpinched (View, Actual Size: ⌘0), wherever the focus is: a pinch zooms the page under the pointer, focused or not. */
+export function unpinch(): void {
+  const tab = shown && tabs.get(shown.id);
+  if (tab && !tab.dropped) void tab.cdp.unpinch().catch(() => {});
+}
+
 /** Whether the browser tab is still open. */
 export const hasTab = (id: string): boolean => tabs.has(id);
 

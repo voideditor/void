@@ -152,12 +152,14 @@ export function useRevealed(creators: SessionGroup[], board: Revealed) {
   }
 }
 
-export function BoardSection({ group, name, count, folded, onFold, children }: {
+/** A group: its heading, folding its rows (`children`), and what's at the heading's right end (`add`, a + that adds to it: Bots'). */
+export function BoardSection({ group, name, count, folded, onFold, add, children }: {
   group: string;
   name: string;
   count: number;
   folded: boolean;
   onFold: () => void;
+  add?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -167,6 +169,7 @@ export function BoardSection({ group, name, count, folded, onFold, children }: {
         <span className="label">{name}</span>
         <span className="kanban-count">{count}</span>
       </button>
+      {add}
       {!folded && children}
     </section>
   );

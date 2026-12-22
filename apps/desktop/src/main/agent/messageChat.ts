@@ -4,7 +4,7 @@ import { isHiddenChat, ownsSession, type Message, type Thread, type ThreadHead }
 import { installId } from "../analytics";
 import { sendRemoteChat } from "../chatInbox";
 import { cloudState } from "../cloud";
-import { availableWorktree } from "../cloudSync";
+import { availableWorktree, projectRepo } from "../cloudSync";
 import { serialized } from "../layout";
 import { currentSender } from "../origin";
 import { going } from "../replies";
@@ -77,6 +77,10 @@ async function checkProject(store: Store, chat: Thread): Promise<void> {
  * reply settlement. Never fall back to the cloud for a local id that failed a check. */
 async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: string) {
   const { id } = target;
+  // What checkProject asks of git, before the queue every chat's saved in, where they'd all wait if it's stuck: the
+  // repository's known from then on (repoOf).
+  const project = target.teamId ? (await store.projects()).find((p) => p.id === target.projectId) : undefined;
+  if (project) await projectRepo(project);
   const { title, result } = await serialized(async () => {
     const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
     if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");

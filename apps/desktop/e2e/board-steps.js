@@ -2,8 +2,8 @@
 // left (no Run; a started one's dot alone: blue till it's seen; its Status its own button there), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
 // on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
-// it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, one
-// made in the box (its Makes, Review bot), its page opened (bot-page.js has the rest of it), then a bot there, in a task's
+// it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, there with none
+// too, its + making one from an example, its page opened (bot-page.js has the rest of it), then a bot there, in a task's
 // columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
@@ -119,7 +119,8 @@ const TASKS = [
 ];
 // Fix the totals' agent, on its branch (as the sidebar's layout has it): no row of its own.
 const AGENT = chat(5, "Agent 1", { worktreePath: IN_PR_AGENT, worktreeLabel: "in-pr-agent", role: "agent" });
-for (const t of [...TASKS, AGENT]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+const SIDE = chat(7, "Side Chat 1", { worktreePath: READY, worktreeLabel: "ready", role: "side", sideOf: TASKS[0].id });
+for (const t of [...TASKS, AGENT, SIDE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo"], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [IN_PR_AGENT]: IN_PR }, pastBranches: { [IN_PR]: ["in-pr-first"] } }));
 const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"), "utf8"));
 const reviewers = () => {
@@ -167,7 +168,7 @@ const reviewers = () => {
   const prsOf = (title) =>
     row(title).evaluate((r) => ({ label: r.querySelector(".row-pr")?.getAttribute("aria-label") ?? null, words: r.querySelector(".row-pr")?.textContent ?? null, icon: r.querySelector(".row-pr svg")?.getAttribute("class") ?? null }));
   await until(async () => (await prsOf("Fix the totals")).label === "See history", 15000);
-  check(same(await headings(), ["In progress", "Backlog"]), "its groups top to bottom, the latest in a task's life first (those with tasks): In progress, Backlog; no Bots, with none yet", await headings());
+  check(same(await headings(), ["Bots", "In progress", "Backlog"]), "its groups top to bottom: Bots (none yet: its + makes the first), then the latest in a task's life first (those with tasks), In progress, Backlog", await headings());
   // Each row keeps its place as its task changes: newest first by when it was made or started, not by when it last changed.
   const order = { titles: await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title)), time: await row("Add the receipt").locator(".task-time").innerText() };
   check(
@@ -560,32 +561,40 @@ const reviewers = () => {
   );
 
   // ---- archived (its menu's Archive): off the board, no Archived group (Settings has it, to restore); a link to it, its page
-  // only to read: a bar where its input box was, Archived and Restore; Restore brings it back, its input box too, its row
-  // in In progress
+  // only to read, with a borderless notice in place of the input. Restore brings back the input and the In progress row.
   await row("Add the receipt").click({ button: "right" });
   await page.locator(".menu .menu-item", { hasText: "Archive" }).click();
   const offBoard = await until(async () => (await row("Add the receipt").count()) === 0 && !(await headings()).includes("Archived") && (await page.locator('.kanban-group[data-group="archived"]').count()) === 0, 5000);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), thread("Add the receipt")?.id);
-  const bar = page.locator(".archived-bar");
-  await bar.waitFor({ timeout: 5000 });
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: id })), SIDE.id);
+  const mainInput = page.locator(`[data-chat="${SIDE.sideOf}"] .thread-composer`);
+  const sideInput = page.locator(`[data-chat="${SIDE.id}"] .thread-composer`);
+  const notice = mainInput.getByRole("group", { name: "Archived" });
+  const sideNotice = sideInput.getByRole("group", { name: "Archived" });
+  await notice.waitFor({ timeout: 5000 });
+  await sideNotice.waitFor({ timeout: 5000 });
   const reading = {
     title: await page.locator(".page-title .bar-title").textContent(),
-    bar: (await bar.innerText()).replace(/\s+/g, " ").trim(),
+    words: await notice.locator("p").allTextContents(),
+    border: await notice.evaluate((el) => getComputedStyle(el).borderStyle),
     input: await page.locator(".thread-composer textarea").count(),
     popups: await page.locator(".error-popup").count(),
   };
-  await bar.getByRole("button", { name: "Restore" }).click();
-  const back = await until(async () => (await page.locator(".archived-bar").count()) === 0 && (await page.locator(".thread-composer textarea").count()) === 1, 5000);
+  const bounds = await notice.boundingBox();
+  check(same(await sideNotice.locator("p").allTextContents(), reading.words), "The side chat shows the same worktree notice");
+  await sideNotice.getByRole("button", { name: "Restore" }).click();
+  const back = await until(async () => (await mainInput.locator("textarea").count()) === 1 && (await sideInput.locator("textarea").count()) === 1, 5000);
+  const restored = await mainInput.locator(".composer").boundingBox();
+  check(same(bounds, restored), "Archived takes the same space as the empty composer", { bounds, restored });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
   const restoredTo = await until(async () => (await statusOf("Add the receipt").catch(() => ({ group: null }))).group === "in_progress" && "in_progress", 5000);
   check(
-    !!offBoard && same(reading, { title: "Add the receipt", bar: "Archived Restore", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
+    !!offBoard && same(reading, { title: "Add the receipt", words: ["Archived", "Restore this worktree to continue."], border: "none", input: 0, popups: 0 }) && !!back && restoredTo === "in_progress",
     "archived: off the board, no Archived group; a link to it, its page only to read, Archived and Restore where its input box was; Restore brings it back, its input box and its row in In progress",
     { offBoard: !!offBoard, reading, back, restoredTo },
   );
 
-  // ---- Bots: none yet, no group, as a group with no tasks has none (a new project has no bots of its own)
+  // ---- Bots: none yet (a new project has no bots of its own), its heading there all the same, its + at its end
   await page.mouse.move(0, 0);
   const botsGroup = () =>
     page.evaluate(() => {
@@ -595,35 +604,24 @@ const reviewers = () => {
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
         icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
-        // Its own, not its rows' (a bot's ⋯): no +.
-        buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).length,
+        // Its own, not its rows' (a bot's ⋯): its +.
+        buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
         // First, over all the sessions' groups (the user's call, Dec 19: "bots and repeats should appear above all the
         // session dropdowns").
         above: group.previousElementSibling?.dataset.group ?? null,
       };
     });
-  check((await botsGroup()) === null, "Bots: with none, no group (as a group with no tasks)", await botsGroup());
+  const none = await botsGroup();
+  check(same(none, { headingIcon: false, icon: null, count: "0", buttons: ["New review bot"], above: null }), "Bots: with none, its heading alone, first, its count 0, its + (New review bot)", none);
 
-  // ---- one made in the box, its Makes a Review bot: nothing beside it to pick where it runs (the cloud's out of the app)
-  const desc = page.locator(".kanban .composer textarea");
-  await page.locator('.kanban .composer-actions > .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  await sleep(300);
-  const opened = await page.evaluate(() => {
-    const kanban = document.querySelector(".kanban");
-    return {
-      makes: kanban.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null,
-      where: kanban.querySelectorAll(".composer .segmented").length,
-      cloud: [...kanban.querySelectorAll(".composer [aria-label]")].filter((el) => /cloud|coming soon/i.test(el.getAttribute("aria-label"))).length,
-    };
-  });
-  check(opened.makes === "Review bot" && opened.where === 0 && opened.cloud === 0, "the box making a Review bot: no choice of where it runs, no cloud", opened);
-  await desc.click();
-  // Made: a bot of the project's, local (named by its first line), no GitHub asked for: its page, once it's made; back (⌘←), in Bots.
-  await page.keyboard.type("Check every change has a test");
-  await page.keyboard.press("Enter");
-  const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.instructions.includes("Check every change has a test")), 10000);
+  // ---- one made by its +: its onboarding, open on its last page (its first two read before), one of its examples picked and
+  // started: a bot of the project's, local, with the example's name and words, no GitHub asked for: its page, once it's made;
+  // back (⌘←), in Bots
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-starter", { hasText: "Tests" }).click();
+  await page.locator(".onboard-next").click();
+  const made = await until(() => reviewers().find((r) => r.projectId === "p-demo" && r.name === "Tests"), 10000);
   const itsPage = await until(() => page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null), 5000);
   // Back (no button: ⌘← with nothing focused).
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
@@ -643,15 +641,15 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
+    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "an example started: a local review bot of the project's, with its name and words, its page opened; back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();
-  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && withOne.buttons === 0 && withOne.above === null, "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, no +, first, over the sessions' groups", withOne);
+  check(/lucide-bot|bot-icon/.test(withOne?.icon ?? "") && !withOne.headingIcon && withOne?.count === "1" && same(withOne.buttons, ["New review bot"]) && withOne.above === null, "Bots, once there's one: its count (its arrow where an icon would be), its row our robot's head, its + still, first, over the sessions' groups", withOne);
   // Clicked, its page, not its project's settings.
   await page.locator(".bot-row").click();
-  const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Check every change has a test", 5000);
+  const botOpened = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null)) === "Bot: Tests", 5000);
   check(!!botOpened && (await page.locator(".page.project-settings").count()) === 0, "a bot clicked: its page, not its project's settings");
 
   check(logs.length === 0, "no errors", logs);

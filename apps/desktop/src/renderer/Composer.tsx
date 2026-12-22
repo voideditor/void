@@ -30,7 +30,7 @@ function Hint({ text, empty }: { text: string; empty: boolean }) {
   );
 }
 
-interface ComposerProps {
+export interface ComposerProps {
   draftId: string;
   placeholder: string;
   text: string;
@@ -49,6 +49,8 @@ interface ComposerProps {
   allowWhileSaving?: boolean;
   /** While a reply's going: Stop, in place of Send. */
   onStop?: (() => void) | undefined;
+  /** That reply stopped and not ended yet: a spinner in Stop's place. */
+  stopping?: boolean | undefined;
   /** Only an explicit activation of the empty box's Resume button continues a stopped reply. */
   onResume?: (() => void) | undefined;
   /** Why what was sent (or dropped in) didn't go, until something's typed. */
@@ -210,7 +212,7 @@ export function Composer(composer: ComposerProps) {
           {beside}
           {composer.kindPicker}
           {voice.button}
-          <SendButton ready={ready} busy={busy} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
+          <SendButton ready={ready} busy={busy} stopping={composer.stopping} onStop={empty ? onStop : undefined} onResume={empty ? composer.onResume : undefined} />
         </div>
       </div>
       <div className="composer-footer">
@@ -223,9 +225,16 @@ export function Composer(composer: ComposerProps) {
 
 /**
  * While a reply goes, Stop; Send once something's typed (more can go meanwhile), and as it goes: neither the click that sent
- * it nor a double-click's second stops the reply.
+ * it nor a double-click's second stops the reply. Stopped, a spinner till it's ended, as Send's while it sends.
  */
-function SendButton({ ready, busy, onStop, onResume }: Pick<ComposerProps, "busy" | "onStop" | "onResume"> & { ready: boolean }) {
+function SendButton({ ready, busy, stopping, onStop, onResume }: Pick<ComposerProps, "busy" | "stopping" | "onStop" | "onResume"> & { ready: boolean }) {
+  if (onStop && !busy && stopping) {
+    return (
+      <button type="button" className="send" disabled aria-label="Stopping">
+        <LoaderCircle size={16} className="spin" />
+      </button>
+    );
+  }
   if (onStop && !busy) {
     return (
       <button type="button" className="send" aria-label="Stop" onClick={(e) => e.detail <= 1 && onStop()}>

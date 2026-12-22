@@ -15,6 +15,8 @@ export interface Kept {
   teams: Team[];
   /** Those this computer shares with (sharing.ts); a cache from before there was a choice, every team it had (all were). */
   shared: string[];
+  /** Those whose owners keep them local, from a server with their switch (sharing.ts); none kept from one without it. */
+  unshared?: string[];
   current: string | null;
   names: [string, string][];
   others: Shared[];
@@ -32,7 +34,8 @@ export function readKept(file: string): Kept | null {
     if (!read?.account || !read.me?.id || !Array.isArray(read.teams) || !Array.isArray(read.names) || !Array.isArray(read.others) || !Array.isArray(read.projects)) return null;
     const listed = Array.isArray(read.teamProjects) ? read.teamProjects : [];
     const shared = Array.isArray(read.shared) ? read.shared : read.teams.map((t) => t.id);
-    return { account: read.account, me: read.me, teams: read.teams, shared, current: read.current ?? null, names: read.names, others: read.others, projects: read.projects, teamProjects: listed };
+    const unshared = Array.isArray(read.unshared) ? { unshared: read.unshared } : {};
+    return { account: read.account, me: read.me, teams: read.teams, shared, ...unshared, current: read.current ?? null, names: read.names, others: read.others, projects: read.projects, teamProjects: listed };
   } catch {
     return null;
   }

@@ -182,7 +182,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       const noteWords = timing?.querySelector(".pill-label")?.textContent.trim() ?? "";
       return { title: document.querySelector(".bot-page .bot-instructions-title")?.value ?? null, text: box.value, note: noteWords || null, robot: !!timing?.querySelector("svg"), fills };
     });
-  const NOTE = "Runs before each pull request";
+  const NOTE = "Runs on each pull request or major change";
 
   // ---- a bot clicked on its board: its page, not its project's settings. Its project › its name and tabs,
   // Instructions (picked) and Runs (History's icon); what it checks, as typed; its project still picked out in the sidebar
@@ -283,10 +283,10 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   const timingSaved = await until(() => timingOf() === "finish", 5000);
   const shownAfter = (await timingPill.locator(".pill-label").textContent())?.trim();
   await timingPill.click();
-  await page.locator(".menu.pill-menu .menu-item", { hasText: "Runs before each pull request" }).click();
+  await page.locator(".menu.pill-menu .menu-item", { hasText: "Runs on each pull request or major change" }).click();
   const timingBack = await until(() => timingOf() === null, 5000);
   check(
-    same(offered, ["Runs before each pull request", "Runs when sessions finish"]) && same(pickedTiming, ["Runs before each pull request"]) && timingSaved && shownAfter === "Runs when sessions finish" && timingBack,
+    same(offered, ["Runs on each pull request or major change", "Runs when sessions finish"]) && same(pickedTiming, ["Runs on each pull request or major change"]) && timingSaved && shownAfter === "Runs when sessions finish" && timingBack,
     "when it runs: a dropdown, before each pull request picked to start with; when sessions finish picked, saved and shown; back to the default, nothing kept",
     { offered, pickedTiming, timingSaved, shownAfter, timingBack },
   );

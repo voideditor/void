@@ -32,6 +32,8 @@ export interface Session {
   device: string | null;
   shared?: string[];
   ask?: Team | null;
+  /** Those whose owners keep them local (sharing.ts): this computer's sessions on them are taken down. */
+  unshared?: string[] | undefined;
 }
 
 /** What sharing needs of the app's replies and worktrees (main.ts gives it, as the app starts). */
@@ -225,8 +227,14 @@ declare global {
 }
 
 /** Each task on its own, so one that can't be sent (its team left, say) holds up none of the others; one round at a time. */
+/**
+ * No team to share with, and nothing up to take down. With none, a round still goes to take down what's up: as the app starts
+ * with a team that doesn't share (turned off while it was closed), or as the last one stops sharing.
+ */
+const idle = ({ shared, unshared }: Session) => !shared?.length && !(unshared?.length && !lastSharing) && !lastSharing?.size;
+
 export async function sendShared(s: Session | null, deps: Deps): Promise<void> {
-  if (sending || !s?.current || !s.shared?.length || limits.paused(s.me.id, "")) return;
+  if (sending || !s?.current || idle(s) || limits.paused(s.me.id, "")) return;
   const round = new AbortController();
   sending = round;
   try {
@@ -358,12 +366,16 @@ function forgetTask(id: string) {
   sentChats.delete(id);
 }
 
-/** Whether all went. Only on the teams this computer shares with (sharing.ts): another team's tasks are left as they are. */
-async function takeDown({ client, me, device, shared = [] }: Session, sharing: Set<string>): Promise<boolean> {
+/**
+ * Whether all went. On the teams this computer shares with (sharing.ts), and those whose owners keep them local (nothing of
+ * theirs stays up); another team's tasks are left as they are (from a server without the switch, one this computer didn't
+ * say yes to: another computer of the account's may share with it).
+ */
+async function takeDown({ client, me, device, shared = [], unshared = [] }: Session, sharing: Set<string>): Promise<boolean> {
   const up: { id: string }[] = [];
   for (let from = 0; ; from += PAGE) {
     checkSession();
-    const own = client.from("tasks").select("id").eq("creator_id", me.id).in("org_id", shared);
+    const own = client.from("tasks").select("id").eq("creator_id", me.id).in("org_id", [...shared, ...unshared]);
     const mine = device ? own.or(`device_id.eq.${device},device_id.is.null`) : own.is("device_id", null);
     const page = ok(await mine.order("id").range(from, from + PAGE - 1));
     up.push(...page);

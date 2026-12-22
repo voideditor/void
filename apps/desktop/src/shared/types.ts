@@ -509,7 +509,7 @@ export interface RepoReviewer {
   /** That model's effort and fast mode for its reviews; none, the model's own. */
   effort?: Effort;
   fast?: true;
-  /** When it's to run (its page's picker): before each pull request (none: the default), or when sessions finish. */
+  /** When it's to run (its page's picker): on each pull request or major change (none: the default), or when sessions finish. */
   timing?: ReviewerTiming;
 }
 

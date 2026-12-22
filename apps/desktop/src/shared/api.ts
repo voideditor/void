@@ -87,8 +87,13 @@ export interface Api {
   switchTeam: (teamId: string) => Promise<void>;
   /** Makes a team, its maker its owner, and shows it: its id. Nothing's shared with it till someone's invited (asked first). */
   createTeam: (name: string) => Promise<string>;
-  /** Shared with from this Mac from now on (ShareTeamDialog asked first): its sessions, memories and skills upload. */
+  /**
+   * Shared with from now on (ShareTeamDialog asked first): its sessions, memories and skills upload. Its owners' switch turned
+   * on, for everyone in it (main/sharing.ts); from a server without it, this Mac's own yes.
+   */
   shareTeam: (teamId: string) => Promise<void>;
+  /** Its owners' switch turned off (Settings › Team): local only, everyone's sessions taken down, Analytics off once. */
+  stopSharingTeam: (teamId: string) => Promise<void>;
   /** Not now, to sharing with a team joined elsewhere: not asked about again. */
   laterTeam: (teamId: string) => Promise<void>;
   /** The team's invite link, made if there's none. */

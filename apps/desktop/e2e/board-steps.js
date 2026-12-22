@@ -234,13 +234,18 @@ const reviewers = () => {
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
   check((await row("Add the receipt").locator(".task-title > .label:only-child").count()) === 1 && (await justMe("Add the receipt")) === 1, "without history or changes a private task's title contains only its name; Just me in its who column");
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
-  // Pointed at, no tooltip (its name, See history, for screen readers alone).
-  await row("Fix the totals").locator(".row-pr").hover();
+  // Pointed at, no tooltip (its name, See history, for screen readers alone), and no background (the user's call, Dec 21:
+  // "the bg on hover for PR/merge history column is bad remove"); its menu open, the background every open button has.
+  const boardHistory = row("Fix the totals").locator(".row-pr");
+  const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
+  await boardHistory.hover();
   await sleep(700);
-  const historyTip = await page.locator(".tooltip").count();
-  check(historyTip === 0, "its history's icon pointed at: no tooltip", historyTip);
-  await row("Fix the totals").locator(".row-pr").click();
+  const historyHover = { tip: await page.locator(".tooltip").count(), background: await background() };
+  check(historyHover.tip === 0 && historyHover.background === "rgba(0, 0, 0, 0)", "its history's icon pointed at: no tooltip, no background", historyHover);
+  await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
+  const openBackground = await background();
+  check(openBackground !== "rgba(0, 0, 0, 0)", "its history's menu open: the button has the open background", openBackground);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(listed, ["Pushed", "#7 In a PR", "#5 Totals, first go"]), "history keeps the latest push above both pull requests", listed);

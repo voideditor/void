@@ -389,7 +389,7 @@ export const setReviewerSettings = (id: string, settings: { model: string; effor
     }),
   );
 
-/** When a review bot's to run, picked on its page: saved, shown as it's picked (none kept for the default, before each pull request). */
+/** When a review bot's to run, picked on its page: saved, shown as it's picked (none kept for the default, on each pull request or major change). */
 export const setReviewerTiming = (id: string, timing: ReviewerTiming) =>
   save(
     () => api.setRepoReviewerTiming(id, timing),

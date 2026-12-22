@@ -43,7 +43,7 @@ export function inviteActions(s: Shell) {
       const { cloud } = s.state;
       const team = cloud.teams.find((t) => t.id === cloud.currentTeam);
       if (!team || cloud.shared?.includes(team.id)) return s.setInviting(true);
-      void askToShare(s.confirm, team, false).then((yes) => yes && s.setInviting(true)).catch(report);
+      void askToShare(s.confirm, team, false, !!cloud.unshared).then((yes) => yes && s.setInviting(true)).catch(report);
     },
   };
 }

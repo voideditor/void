@@ -5,13 +5,15 @@ import { PillMenu } from "./RightClickMenu";
 import { BotIcon } from "./ui/BotIcon";
 
 const TIMINGS: { value: ReviewerTiming; label: string }[] = [
-  { value: "pr", label: "Runs before each pull request" },
+  { value: "pr", label: "Runs on each pull request or major change" },
   { value: "finish", label: "Runs when sessions finish" },
 ];
 
 /**
  * When it's to run, first at the foot of its Instructions tab, its robot before it (the user's call, Dec 20: "a dropdown between
- * Runs when sessions finish vs Runs when pull request is created ... defaults to runs before each pull request"), saved on the
+ * Runs when sessions finish vs Runs when pull request is created ... defaults to runs before each pull request"; Dec 21, the
+ * default as a pull request review bot runs, but here: "on major changes/on prs ... instead of being triggered by gh action
+ * its local", instructions alone), saved on the
  * bot as its other settings are. The Main agent, which runs review bots itself, reads it with list_reviewers as the user's
  * suggestion: what the user says in the chat, or a memory, goes over it.
  */

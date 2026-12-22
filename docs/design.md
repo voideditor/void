@@ -365,8 +365,14 @@ Every account starts with its own team, "<first name>’s team", shown as every 
 not have to create a team they should still start out with a team eg Mathews Team"), but what's made in a team (its
 sessions, memories and skills) stays on this computer till it's shared with: "when they want to share with others or accept
 invite it should make them click that modal thing that allows us to securely store their data (sessions, memories, skill
-files) across team, private and never trained on". A team is shared with once that's said yes to on this computer, or a
-session of the account's is on it already (shared before this, or from another computer). Till then: nothing of it goes up
+files) across team, private and never trained on". Whether a team shares is its owners' call, for everyone in it (the
+user's call, Dec 21: "Who decides ... yes this sounds good"): its switch on the server (supabase/migrations' team_sharing),
+off for a new team, turned on as an owner invites someone (the Share dialog, below) or in Settings › Team's Team sharing
+(owners' a switch, with what it does asked first either way; others see On or Off where it is), and joining a team that
+shares is the yes (the invite page says so in the Share dialog's words; a team that doesn't share has no link that shows
+it, and nobody new joins). Teams already sharing as it came stayed on (a session, a project or a second member). From a
+server without the switch, each computer says yes for itself, as before: once that's said here, or a session of the
+account's is on it already. Till then: nothing of it goes up
 (no session, project, memory or skill), its projects' memories and skills are kept on this computer (Only you after their
 names), and it has no invite link: its Invite link row has Create link… instead. Inviting anyone asks first: Create link…,
 Add a member, or Invite people… (Share your work with <team>?: Void will securely store your sessions, memories and skills
@@ -377,9 +383,18 @@ named for its project too). Void keeps them in files of every team's (threads/, 
 (Just me's stay here; so do archived ones: Archive takes one down from the team, Restore sends it again, the user's call,
 Dec 21), its projects on its list, their skills, and each memory with its session (the server takes a memory
 only from a session it has; one whose session can't go, archived say, stays here and its project's agents still get it). A
-team joined elsewhere (an invite link, in the browser), someone else in it, is asked about the first time the app sees it,
-in the app (the same words; Not now or Share, which shows it): Not now isn't asked again, and it's listed, not shared with,
-till Create link… there. New team asks nothing: a new team is its maker's alone.
+team joined elsewhere is asked nothing (from a server without the switch it was asked about the first time the app saw
+it: Not now or Share). Someone who isn't an owner inviting to a team that doesn't share is told only its owners can turn it
+on. New team asks nothing: a new team is its maker's alone.
+
+Turned off (local only; the user's call, Dec 21, "if local only, then u shouldnt see teammate sessions"): nothing of the
+team's work goes up (the server refuses it, so an older copy of the app can't either), each computer takes its own sessions
+down (`cloudSync.ts` takeDown), its members' sessions aren't shown, memories and skills stay as they are in the cloud (its
+projects' agents use this computer's own), the cloud review bots stop reviewing its pull requests (they read the diff on
+Void's servers), and teammates' messages stop. Analytics turns off for everyone in it, once (`teamSharing.ts`: "turning 1
+setting makes it fully private for a company"): each person's Analytics stays their own switch to turn on again, and
+turning a team's sharing on turns nobody's on. No third switch over the two: VS Code's telemetry is one setting too, and
+its online features are separate.
 
 ### Lit — `[data-linked]`, `SettingsLink`
 
@@ -598,7 +613,8 @@ to In progress. The line counts align to the right of the title, the history str
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
-readers; `--selected` on hover). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
+readers; no background on hover, the user's call, Dec 21: "the bg on hover for PR/merge history column is bad remove";
+`--selected` while its menu is open). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
 open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged
@@ -1679,9 +1695,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   on top or very bottom"): at the tab's very bottom, 12 under its words and 16 over its edge, as a box's model sits under
   what's typed in it, one line of what it is, `--muted`, each part in a control's room, 4 apart, their words on one level
   (a pixel up, as words beside icons are), its robot where its name and words start (too narrow for one line, the rest goes
-  to the next): when it runs (`BotTiming`, a pill and its menu, its robot (14) before its words: Runs before each pull
-  request, the default, or Runs when sessions finish; the user's call, Dec 20: "a dropdown between Runs when sessions
-  finish vs Runs when pull request is created ... defaults to runs before each pull request"), saved on the bot as its other
+  to the next): when it runs (`BotTiming`, a pill and its menu, its robot (14) before its words: Runs on each pull request
+  or major change, the default, or Runs when sessions finish; the user's call, Dec 20: "a dropdown between Runs when sessions
+  finish vs Runs when pull request is created ... defaults to runs before each pull request"; Dec 21, the default as a pull
+  request review bot runs, but on this computer: "on major changes/on prs ... instead of being triggered by gh action its
+  local", told to the Main agent alone: before opening or merging each pull request, and with none, before pushing or
+  merging each major change, not every small edit), saved on the bot as its other
   settings are, and the Main agent's to read (list_reviewers' runs) as the user's suggestion, what the user says in the
   chat or a memory going over it; its model (the model picker every box has, `ModelPicker`,
   `BotModel`: the model its reviews reply with, and that model's effort and fast mode, saved as they're picked; a bot is
@@ -1977,7 +1996,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (Connect GitHub, straight to its steps). No GitHub
   Access (void-swarm's repositories): that was for review bots in the cloud, out of the app for now. New projects has no
   GitHub of its own. Default project location and Default worktree location are folders as a project's is: its picker at
-  its row's right, its path under its name; a custom one, Reset at its picker's left. **Toggles** lists New worktree mode after Permissions, a dropdown for
+  its row's right, its path under its name; a custom one, Reset at its picker's left. **Toggles** starts with Theme (System, Light
+  or Dark; the user's call, Dec 21: "toggle for light mode should go at top of that block"), and lists New worktree mode after Permissions, a dropdown for
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).

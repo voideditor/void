@@ -513,27 +513,19 @@ const mutedNow = (page) => page.evaluate(() => {
   const accepted = id(102);
   cloud.db.org_members = cloud.db.org_members.filter((m) => !(m.org_id === SIDE && m.user_id === LEE));
   cloud.db.org_members.push({ org_id: SIDE, user_id: PEOPLE[0].id, role: "member" });
-  cloud.db.orgs.push({ id: accepted, name: "Design" });
+  cloud.db.orgs.push({ id: accepted, name: "Design", sharing: true });
   cloud.db.org_members.push({ org_id: accepted, user_id: LEE, role: "owner" }, { org_id: accepted, user_id: ME, role: "member" });
-  // Joined elsewhere (main/sharing.ts): asked first, what goes up said, before anything does.
-  const joining = page.getByRole("alertdialog", { name: "Share your work with Design?" });
+  // Joined elsewhere, a team that shares (main/sharing.ts; the user's call, Dec 21: its owners decide, and joining is the
+  // yes): nothing asked; listed, shared with (its invite link there) and shown.
   await Promise.all([
     team(SIDE).locator(".share-member").getByText(PEOPLE[0].display_name).waitFor({ timeout: 25_000 }),
-    joining.waitFor({ timeout: 25_000 }),
+    team(accepted).locator(".copy-field").waitFor({ timeout: 25_000 }),
   ]);
-  const question = {
-    said: await joining.locator(".alert-description").textContent(), buttons: await joining.locator(".alert-buttons button").allTextContents(),
-    // By its words: the question's open, so the page under it is out of the accessibility tree.
-    listed: await team(accepted).count(), link: await team(accepted).locator("button", { hasText: "Create link…" }).count(),
-  };
-  check(question.said === "Void will securely store your sessions, memories and skills so everyone in Design can see them. Other teams and workspaces are not affected. What gets shared?" &&
-    same(question.buttons, ["Not now", "Share"]) && question.listed === 1 && question.link === 1,
-    "a newly approved team: listed, not shared with yet (no invite link, Create link…), and asked first (how its data's kept; Not now or Share)", question);
-  await joining.getByRole("button", { name: "Share", exact: true }).click();
-  await team(accepted).locator(".copy-field").waitFor({ timeout: 25_000 });
+  const question = { asked: await page.getByRole("alertdialog").count(), listed: await team(accepted).count(), create: await team(accepted).locator("button", { hasText: "Create link…" }).count() };
+  check(same(question, { asked: 0, listed: 1, create: 0 }), "a newly approved team that shares: listed and shared with at once (its invite link there), nothing asked", question);
   const refreshed = await team(SIDE).locator(".share-name").allTextContents();
   check(same(refreshed, ["Andrew", PEOPLE[0].display_name]), "the owner sees an updated member list without a change in seat count", refreshed);
-  check(await page.locator(".team-switcher .label").textContent() === "Design", "Share: shared with (its invite link there) and the selected team");
+  check(await page.locator(".team-switcher .label").textContent() === "Design", "joined: the selected team");
 
   check(errors.length === 0, "no errors in the console", errors);
   await app.close();

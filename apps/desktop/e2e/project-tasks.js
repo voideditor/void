@@ -374,9 +374,55 @@ const launch = async () => {
     "a task past the ten, opened from its board, its project closed: its project opened out, the list as far as it (twenty), it marked and scrolled into view",
     deep,
   );
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Control+ArrowLeft");
+  const back = process.platform === "darwin" ? "Meta+ArrowLeft" : "Control+ArrowLeft";
+  await page.keyboard.press(back);
   const returned = await revealOf("Task 17");
   check(same(returned, flash), "Back scrolls the session into view and flashes the same outline as View on board", returned);
+
+  // ---- Back puts the board where it was left scrolled (the user's call, Dec 22: "we shouldnt scroll them to the place on
+  // the board where the thing is"), from its first frame: its row, in sight there, lit where it is; one out of sight there,
+  // scrolled to
+  const board = page.locator(".kanban .kanban-scroll");
+  /** Two frames: a scroll set before them is seen (its scroll event) before anything's clicked. */
+  const settle = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  /** Back, and the board's scroll each frame from then till its row's lit, and as it's lit. */
+  const backFrames = async (title) => {
+    await page.evaluate(() => {
+      window.__tops = [];
+      const tick = () => {
+        const el = document.querySelector(".kanban .kanban-scroll");
+        if (el) window.__tops.push(el.scrollTop);
+        if (window.__tops.length < 20) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    await page.keyboard.press(back);
+    const lit = await revealOf(title);
+    await page.waitForFunction(() => window.__tops.length >= 20);
+    return { lit, tops: await page.evaluate(() => window.__tops), top: await board.evaluate((el) => el.scrollTop) };
+  };
+  // Task 10's row in the middle of the board's view, not at an edge as scrolling to it would leave it.
+  const left = await board.evaluate((el) => {
+    const row = el.querySelector('.task-row[data-title="Task 10"]');
+    el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2;
+    return el.scrollTop;
+  });
+  await settle();
+  await page.locator('.kanban .task-row[data-title="Task 10"]').click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 10");
+  const kept = await backFrames("Task 10");
+  check(left > 0 && same(kept.lit, flash) && kept.tops.every((top) => Math.abs(top - left) < 1),
+    "Back puts the board where it was left scrolled, from its first frame, its row in sight there lit where it is", { left, ...kept });
+  // The board left at its end, the session opened from the sidebar: its row (In progress's first) out of sight there.
+  const end = await board.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop;
+  });
+  await settle();
+  await sideRow("Started one").locator(".row-main").click();
+  await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
+  const found = await backFrames("Started one");
+  check(end > 0 && same(found.lit, flash) && found.top < end, "Back to a board left where the session's row is out of sight: scrolled to it", { end, ...found });
 
   // ---- and with its project open already: the list goes on as far as it, scrolled to it, marked
   await page.locator('.kanban .task-row[data-title="Task 20"]').click();

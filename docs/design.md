@@ -482,8 +482,10 @@ A reply that reached the step limit ends with a quiet line (`CirclePause`,
 tab with no ×) goes back to where the page was
 opened from: one a link on another page opened (a bot's run, its task's page), that page, on the tab it had, and from it
 on back as that page goes (tabs picked meanwhile change nothing; one gone since is passed over); one a board opened, the
-board: All projects if it was opened there, else its own. Back to a board (by key or breadcrumb) brings the session or
-bot into view and briefly highlights its row as View on board does, without selecting it. A board shown starts the way back again.
+board: All projects if it was opened there, else its own. Back to a board (by key or breadcrumb) puts the board where it
+was left scrolled, from its first frame, and briefly highlights the session's or bot's row as View on board does, without
+selecting it; the row's scrolled to only if it's out of sight there (the user's call, Dec 22: "we shouldnt scroll them to
+the place on the board where the thing is"). A board shown starts the way back again.
 The project row in the sidebar opens its board. ⌘← and ⌘→ in a field with words in it are the field's (to the line's start or end), and a menu's, a
 dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it left: ⌘→, wherever ⌘← goes back, goes forward
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far

@@ -1,10 +1,14 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { View } from "./shell";
 import { light } from "./ui/light";
 import { scrollQuietly, stopFollowing } from "./scroll";
 
-/** A task's agent tabs lead back to the same row as its Main tab. */
+/**
+ * Back to a board: the board where it was left scrolled (useBoardScroll), the page's row revealed there, scrolled to only if
+ * it's out of sight (the user's call, Dec 22). A task's agent tabs lead back to the same row as its Main tab.
+ */
 export function returnToBoard(view: View, task: string | undefined, open: () => void) {
+  returnedAt = performance.now();
   if (view.kind === "remote") return revealOnBoard(view.taskId, open);
   if (view.kind === "bot") return revealOnBoard(view.botId, open);
   return task ? revealOnBoard(task, open) : open();
@@ -144,7 +148,8 @@ const told = () => {
 
 /**
  * Its board opened (`open`) to show the task `key`'s row: the board opens its group if it's folded and lets it through its
- * filter (useRevealing). Highlight the visible row with the same two outline flashes as a link into Settings.
+ * filter (useRevealing). Highlight the visible row with the same two outline flashes as a link into Settings, scrolling to
+ * it only if it's out of sight.
  */
 export function revealOnBoard(key: string, open: () => void): void {
   revealing = key;
@@ -174,3 +179,27 @@ export const useRevealing = (): string | null =>
     },
     () => revealing,
   );
+
+/** Where each board was left scrolled, by its key (useBoardScroll). */
+const leftAt = new Map<string, number>();
+/** When Back last went to a board (returnToBoard): the board drawn for it is put back where it was left. */
+let returnedAt = -Infinity;
+
+/**
+ * A board's scroll (`key`: its team's and scope's), kept as it's scrolled. Drawn for Back, it's put back where it was left
+ * before it shows. A board shown in another's place starts where that one was scrolled, so that's where it's kept.
+ */
+export function useBoardScroll(key: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (performance.now() - returnedAt < WATCH) scrollQuietly(el, leftAt.get(key) ?? 0);
+    returnedAt = -Infinity;
+    leftAt.set(key, el.scrollTop);
+  }, [key]);
+  const onScroll = () => {
+    if (ref.current) leftAt.set(key, ref.current.scrollTop);
+  };
+  return { ref, onScroll };
+}

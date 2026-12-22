@@ -2,7 +2,7 @@
 // words and first command): opened, the line splits that reply's run of calls, its first command over it, the rest and what
 // follows under it, and nowhere else. Fix totals, read through its first reply: the line over the next message, whole. The
 // checkout, left, saved read to its end; back to it, no line. The window left and come back to with nothing new: the line
-// gone, the chat saved read to its end.
+// gone, the chat saved read to its end. Each come back to scrolled to its line, far up as it is, not left at its bottom.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/new-line.js
 const fs = require("node:fs");
@@ -71,6 +71,14 @@ async function run(page, app) {
 
   await openTask("Add the checkout flow");
   await page.locator(".chat-place .divider.new").waitFor();
+  const inSight = () =>
+    page.waitForFunction(() => {
+      const line = document.querySelector(".chat-place .divider.new");
+      const view = line?.closest(".messages")?.getBoundingClientRect();
+      const at = line?.getBoundingClientRect();
+      return !!view && !!at && at.top >= view.top && at.bottom <= view.bottom;
+    }, null, { timeout: 5000 }).then(() => true, () => false);
+  check(await inSight(), "come back to, far up the chat: scrolled to its New line, not its bottom");
   const partwayLines = await lines(page);
   const [line] = partwayLines;
   check(
@@ -82,6 +90,7 @@ async function run(page, app) {
   await openTask("Fix totals");
   await page.locator(".chat-place .divider.new").waitFor();
   const wholeLines = await lines(page);
+  check(await inSight(), "another come back to: its New line in sight too");
   check(wholeLines.length === 1 && wholeLines[0].reply === null && wholeLines[0].under.includes("Show the tax on its own line"), "read through a reply: the New line over the next message", wholeLines);
   const last = checkout.at(-1);
   const left = await savedUpTo("checkout", (u) => u?.message === last.id);

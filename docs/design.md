@@ -849,7 +849,7 @@ the Welcome screen in `--muted` with a line on either side, 12px from the text.
 on either side, a `--leading-sm` row (the user's call, Dec 22: gray and centered, not a blue line). A chat is read as far as it showed when it was left (another chat put in front,
 or the window left for another app's), saved with it (`Thread.seenUpTo`: its message, and how many of that message's parts).
 Back to it, the line goes over the first thing come since: a message, or partway through a reply, a paragraph or a run of
-tool calls (split there). Nothing new, none. It stays where it is while the chat's watched, more coming under it, and goes
+tool calls (split there). Out of sight, the chat is scrolled to it, a quarter of the way down, not left at its bottom. Nothing new, none. It stays where it is while the chat's watched, more coming under it, and goes
 as the chat's left again (moving on, if more came meanwhile) or the user sends something.
 
 ### Count — `.count`

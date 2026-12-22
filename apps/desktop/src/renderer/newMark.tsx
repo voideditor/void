@@ -4,6 +4,7 @@ import { savedPart } from "../shared/compacting";
 import type { SeenUpTo, ThreadHead } from "../shared/types";
 import { api, on } from "./api";
 import { useShown } from "./kept";
+import { revealNewLine } from "./moved";
 
 // A chat's New line (docs/design.md, Divider: `.divider.new`): a chat left (put away, or the window left for another app's) is
 // read as far as it showed then (Thread.seenUpTo); back to it, what's come since has a line over it, New, till it's left
@@ -88,7 +89,10 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   useLayoutEffect(() => {
     if (!present) return;
     const was = lefts.get(id) ?? saved.current;
-    setFrom({ id, upTo: newSince(was, end.current) ? was : null });
+    const upTo = newSince(was, end.current) ? was : null;
+    setFrom({ id, upTo });
+    // Come back to with something new: shown from its New line, not its bottom.
+    if (upTo) revealNewLine(id);
     return save;
   }, [present, id, save]);
   // A reply ended while it's watched: read so far, should the app quit before it's left.

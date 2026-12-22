@@ -422,10 +422,7 @@ export interface ThreadHead {
 export interface Thread extends ThreadHead { messages: Message[]; steers?: Steer[] }
 
 /** A place in a chat as it's shown (MessageList's messages): its message, and how many of that message's parts are before it. */
-export interface SeenUpTo {
-  message: string;
-  parts: number;
-}
+export type SeenUpTo = { message: string; parts: number };
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
 export type Priority = "urgent" | "high" | "medium" | "low";

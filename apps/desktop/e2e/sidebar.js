@@ -352,8 +352,8 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    same(headings.map((h) => h.name), ["In progress"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
-    "the board's groups' headings: each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
+    same(headings.map((h) => h.name), ["Bots", "In progress"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    "the board's groups' headings (Bots first, none in it yet): each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
     headings,
   );
   check((await page.locator(".sidebar .tree .group > .row :is(.line-counts, .row-pr, .pr-step)").count()) === 0, "the sidebar's project headings have no line counts, history or next steps");
@@ -591,7 +591,7 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["In progress", "No priority", "You"], makes: ["Session", "Review bot", "Repeats"] }),
+    same(noProjectBox, { props: ["In progress", "No priority", "You"], makes: ["Session", "Repeats"] }),
     "No project has the same status, priority and task kinds as a project board",
     noProjectBox,
   );

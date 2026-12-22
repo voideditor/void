@@ -30,6 +30,7 @@
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
+.kanban-group:has(> .new-bot:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -711,9 +712,8 @@
 }
 
 /*
- * A crumb that goes to another page (atop a bot's run's Transcript, its breadcrumbs: Session: its task › Commit: its short id):
- * its words, cut short (a commit's never), a pixel up as a crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a
- * link's (the user's call, Dec 18).
+ * A crumb that goes to another page (atop a bot's run's Transcript: Jump to session): its words, cut short, a pixel up as a
+ * crumb's are, then `ArrowUpRight` (14, --muted) 4 after them, a link's (the user's call, Dec 18).
  */
 .bar.sub-bar > .crumb.go-to {
   display: flex;
@@ -736,10 +736,6 @@
 .crumb.go-to > svg {
   flex: none;
   color: var(--muted);
-}
-
-.bar.sub-bar > .crumb.go-to-commit {
-  flex: none;
 }
 
 /*
@@ -1234,6 +1230,10 @@
 
 [data-dragging] .task-row:hover .row-buttons {
   visibility: hidden;
+}
+
+[data-dragging] .new-bot {
+  pointer-events: none;
 }
 
 [data-dragging] .task-row:hover > :is(.task-time, .task-person) {

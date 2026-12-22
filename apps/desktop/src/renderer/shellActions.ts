@@ -161,6 +161,8 @@ function projectActions(s: Shell) {
       })().catch(report),
     /** A bot renamed in its row on the board (renameBot, as its title on its page is). */
     renameBot,
+    /** A new bot in a project (its board's Bots' +): its onboarding, over the board (docs/design.md, A bot). */
+    newBot: (projectId: string) => s.setNewBotFor(projectId),
     openProjectSettings: (teamId: string | null, link: TeamProjectLink) =>
       void settingsProject(s.state.cloud, teamId, link).then((project) => s.setProjectSettingsFor(project.id), report),
     showProjectInSettings: (projectId: string) => s.settingsAt({ to: "team-project", projectId }),

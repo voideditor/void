@@ -476,7 +476,7 @@ async function teamScreens() {
     await page.mouse.move(0, 400);
   }
   // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
-  if (!ONLY.length || ["kanban-box", "kanban-makes", "kanban-reviewer"].some((name) => ONLY.includes(name))) {
+  if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
@@ -490,13 +490,6 @@ async function teamScreens() {
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
-    // Pick Review bot, then return to Session.
-    await page.locator("[role=option]", { hasText: "Review bot" }).click();
-    await page.locator('.kanban .composer button[aria-label="Makes"]', { hasText: "Review bot" }).waitFor();
-    await page.mouse.move(0, 400);
-    await sleep(300);
-    await shot("kanban-reviewer");
-    await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.locator(".kanban .composer-more").click();
     await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
@@ -512,18 +505,54 @@ async function teamScreens() {
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
   await shot("kanban-worktree");
-  // A bot's page, its row on the board clicked: what it checks, as typed (Instructions); then the tasks it reviewed (Runs).
+  // A new review bot, from its board's Bots' +: its onboarding over the board, on its first page, then on its last (where it
+  // opens once it's been read); Write my own there, its page on its Instructions. Deleted then, for the screens after.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("new-bot"))) {
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    const add = page.locator('.kanban-group[data-group="bots"] > .new-bot');
+    await add.hover();
+    await page.locator(".tooltip").waitFor();
+    await shot("new-bot-add");
+    // Its words risen in; and opened again, the + no longer lit from it closing.
+    const risen = () => page.waitForFunction(() => document.querySelector(".onboard").getAnimations({ subtree: true }).every((a) => a.animationName !== "onboard-rise" || a.playState === "finished"));
+    await add.click();
+    await page.locator(".onboard .onboard-next").waitFor();
+    await page.mouse.move(0, 400);
+    await risen();
+    await shot("new-bot-read");
+    await page.keyboard.press("Escape");
+    await page.locator(".onboard").waitFor({ state: "detached" });
+    await page.waitForFunction(() => !document.querySelector(".new-bot[data-linked]"));
+    await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+    await add.click();
+    await page.locator(".onboard .onboard-own").waitFor();
+    await page.mouse.move(0, 400);
+    await risen();
+    await shot("new-bot");
+    await page.locator(".onboard .onboard-own").click();
+    await page.locator(".bot-page .bot-instructions-box").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("new-bot-own");
+    await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+    await page.locator('.kanban .bot-row[data-bot="New bot"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete…" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await page.locator('.kanban .bot-row[data-bot="New bot"]').waitFor({ state: "detached" });
+  }
+  // A bot's page, its row on the board clicked: the tasks it reviewed (Runs), as the Background tab lists them; then what it
+  // checks, as typed (Instructions).
   if (!ONLY.length || ONLY.some((name) => name.startsWith("bot"))) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-    await page.locator(".bot-page .bot-instructions-box").waitFor();
-    await page.mouse.move(0, 400);
-    await shot("bot");
-    // Its Runs, as the Background tab lists them; one opened in its Transcript beside them: what it found, then its review chat.
-    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-runs");
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Instructions" }).click();
+    await page.locator(".bot-page .bot-instructions-box").waitFor();
+    await page.mouse.move(0, 400);
+    await shot("bot");
+    // A run opened in its Transcript beside them: what it found, then its review chat.
+    await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
     await page.locator(".bot-page .running-row").first().click();
     await page.locator(".bot-page .bot-transcript .run-view .message").first().waitFor();
     await page.mouse.move(0, 400);
@@ -533,9 +562,9 @@ async function teamScreens() {
     await page.locator(".bot-page .bot-main .bot-instructions-box").waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
-    // Its Session crumb: its task's page, its column's Background tab on its list (not on the run). Then that column as
+    // Its Jump to session: its task's page, its column's Background tab on its list (not on the run). Then that column as
     // the task first opens it (Changes alone), for the screens after.
-    await page.locator(".bot-page .bot-transcript .go-to-session").click();
+    await page.locator(".bot-page .bot-transcript .go-to").click();
     await page.locator(".side-body .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-task");

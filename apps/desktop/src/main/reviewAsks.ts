@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { Review } from "../shared/types";
+import { isNewBot } from "../shared/instructions";
+import type { RepoReviewer, Review } from "../shared/types";
 import type { TaskLead } from "./agent/context";
 import { report } from "./agent/reports";
+import { nameNewBot } from "./botNames";
 import { dataFile, store } from "./data";
 import { git } from "./git";
 import { askBots, pendingReview } from "./prReviews";
@@ -25,8 +27,9 @@ type Verdict = { name: string; review: Review; commit?: string };
 const file = dataFile<Ask[]>("review-asks.json", () => []);
 
 /**
- * A review bot's instructions, by its name, written by a Main agent (set_reviewer_instructions: a session its bot page's
- * Create with session started, the user having agreed to them), its page showing them at once.
+ * A review bot's instructions, by its name, written by a Main agent (set_reviewer_instructions: a session its onboarding's
+ * Build for me started, the user having agreed to them), its page showing them at once; one made for it, still called New
+ * bot, named from them.
  */
 export async function writeInstructions(projectId: string, name: string, instructions: string) {
   const text = instructions.trim();
@@ -35,7 +38,9 @@ export async function writeInstructions(projectId: string, name: string, instruc
   if (!bot) throw new Error(`This project has no review bot named ${name}: use a name from list_reviewers.`);
   await repoReviewers.setInstructions(bot.id, text);
   stateChanged();
-  return { saved: bot.name, note: "Saved: its page shows them, and its reviews follow them from now on." };
+  void nameNewBot(bot.id);
+  const renamed = isNewBot(bot.name) ? " It's being named from them: list_reviewers has its new name in a moment." : "";
+  return { saved: bot.name, note: `Saved: its page shows them, and its reviews follow them from now on.${renamed}` };
 }
 
 /** Keep the Main agent's prompt and list_reviewers in sync. Look up the default only when a bot needs it. */
@@ -49,8 +54,11 @@ async function targets({ projectId, repo }: TaskLead) {
   return bots.map((bot) => ({ bot, branch: bot.mergeInto ?? fallback }));
 }
 
+/** One with nothing to check yet (its board's Bots' + makes it, its instructions written after) isn't run till it has. */
+const isWritten = (bot: RepoReviewer) => bot.instructions.trim() !== "";
+
 export async function botsOf(lead: TaskLead) {
-  return (await targets(lead)).map(({ bot, branch }) => ({ name: bot.name, branch }));
+  return (await targets(lead)).filter(({ bot }) => isWritten(bot)).map(({ bot, branch }) => ({ name: bot.name, branch }));
 }
 
 export async function listed(lead: TaskLead) {
@@ -71,7 +79,11 @@ export async function listed(lead: TaskLead) {
 async function picked(projectId: string, names: string[] | undefined) {
   const bots = await repoReviewers.localOf(projectId);
   if (!bots.length) throw new Error("This project has no review bots. Create one on its board first.");
-  if (!names?.length) return bots;
+  if (!names?.length) {
+    const written = bots.filter(isWritten);
+    if (!written.length) throw new Error("This project's review bots have no instructions yet. Write them on their pages first.");
+    return written;
+  }
   const wanted = new Set(names.map((n) => n.trim().toLowerCase()));
   const selected = bots.filter((b) => wanted.has(b.name.toLowerCase()));
   for (const bot of selected) wanted.delete(bot.name.toLowerCase());

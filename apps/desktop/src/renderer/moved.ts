@@ -71,8 +71,8 @@ export function watchMove(key: string): void {
 }
 
 /**
- * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, its
- * Session crumb clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
+ * A row (`selector`) as it's drawn and in sight, a list's other than a board's (a run's in a column's Background, Jump to
+ * session clicked atop its Transcript: the user's call, Dec 18): scrolled to and flashing, as a moved row does.
  */
 export function revealRow(selector: string): void {
   const until = performance.now() + WATCH;

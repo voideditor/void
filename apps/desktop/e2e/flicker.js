@@ -956,25 +956,19 @@ function installRecorder() {
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
-  // A review bot made (Review bot picked in the board's box, ↩): its page at once, no frame in between.
+  // A review bot made (its board's Bots' +, Write my own; its onboarding's first pages read before): once the onboarding has
+  // closed, its page at once, no frame in between.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
-  await page.fill(".new-chat .composer textarea", "Plan the launch");
-  await page.locator('.new-chat .composer-actions > [aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  await sleep(300);
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-own").waitFor();
   await show(
-    "Review bot, ↩ in the board's box: a review bot made, its page",
-    () => page.press(".new-chat .composer textarea", "Enter"),
-    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: Plan the launch", null],
+    "Bots' +, Write my own: a review bot made, its page",
+    await click(page.locator(".onboard-own")),
+    [() => document.querySelector(".bot-page .page-title .bar-title")?.textContent === "Bot: New bot", null],
     { bottom: false },
   );
-  // Its few words (under 5): its page opened on its onboarding, a dialog over everything (bot-page.js), which a click off
-  // it only closes; closed (Escape) before going on.
-  await page.locator(".onboard").waitFor();
-  await page.keyboard.press("Escape");
-  await page.locator(".onboard").waitFor({ state: "detached" });
   // A worktree picked in the Kanban's box (its project's Kanban, from its row; the Kanban stays): one with another agent's chats
   // to go on with, then one without.
   await (await click(projectRow("demo")))();

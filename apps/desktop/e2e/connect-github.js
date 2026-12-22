@@ -137,35 +137,27 @@ const fake = () => JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json
   });
   const dialog = page.getByRole("alertdialog");
 
-  // ---- a PR reviewer, made here (Local; the cloud's off for now): Void's servers out of reach, it's made all the same, GitHub not asked for
-  const box = ".kanban .composer textarea";
-  await page.locator(box).waitFor();
-  await page.fill(box, "Check the cart's totals");
-  await page.locator(".kanban .composer-more").click();
-  await page.locator('.kanban .pill[aria-label="Makes"]').click();
-  await page.locator(".select-menu .menu-item", { hasText: "Review bot" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  // The picker gives its button the focus back as it closes: then the description's, for Enter.
-  await sleep(300);
-  await page.press(box, "Enter");
+  // ---- a PR reviewer, made here (its board's Bots' +, Write my own; its onboarding's first pages read before): Void's servers
+  // out of reach, it's made all the same, GitHub not asked for. Its page opens once it's made (docs/design.md, A bot), its
+  // instructions typed in at once.
+  await page.locator(".tree .row-main", { hasText: "shop" }).click();
+  await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  await page.locator(".kanban .new-bot").click();
+  await page.locator(".onboard-own").click();
+  await page.locator(".bot-page .bot-instructions-box").fill("Check the cart's totals");
   const reviewers = () => {
     const file = path.join(DATA, "repo-reviewers.json");
     return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : [];
   };
   await until(() => reviewers().some((r) => r.instructions === "Check the cart's totals"));
   const madeHere = reviewers().find((r) => r.instructions === "Check the cart's totals");
-  // Its page opens once it's made (docs/design.md, A bot): Back, to the board.
-  await until(async () => (await page.locator(".bot-page").count()) > 0);
   const itsPage = await page.locator(".bot-page .page-title .bar-title").textContent({ timeout: 500 }).catch(() => null);
   check(
-    madeHere?.runs?.kind === "local" && itsPage === "Bot: Check the cart's totals" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
+    madeHere?.runs?.kind === "local" && itsPage === "Bot: New bot" && (await page.locator('.error-popup[data-state="open"]').count()) === 0 && (await dialog.count()) === 0,
     "a PR reviewer, Void's servers out of reach: made here all the same (Local; its page opened), no error, no Connect GitHub",
     { madeHere, itsPage },
   );
-  // Its few words (under 5): its page opened on its onboarding; closed.
-  await page.locator(".onboard").waitFor({ timeout: 3000 });
-  await page.keyboard.press("Escape");
-  await page.locator(".onboard").waitFor({ state: "detached" });
+  // Back, to the board.
   await page.evaluate(() => document.activeElement instanceof HTMLElement && document.activeElement.blur());
   await page.keyboard.press("Meta+ArrowLeft");
   await page.locator(".kanban").waitFor();

@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
-import { ownsSession, type AppState, type CreateThreadInput, type Effort, type Priority } from "../shared/types";
+import { ownsSession, type AppState, type CreateThreadInput, type RepoReviewer } from "../shared/types";
 import { api } from "./api";
 import { NEW_TAB } from "./ChatTabs";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
@@ -9,7 +9,7 @@ import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
-import { botPage, taskRootOf, type Box, type Shell } from "./shell";
+import { taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -91,22 +91,14 @@ export async function makeTask(s: Shell, { target, files }: Box, sent: { text: s
   const made = { title: task.title, visibility: task.visibility, ...some("priority", task.priority), ...some("status", task.status) };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
-  // A PR reviewer or a recurring task: a project's.
-  const inProject = () => {
-    if (!target.projectId) throw new Error("Review bots and repeating sessions are a project's: make one on its board.");
-    return target.projectId;
-  };
   switch (task.kind) {
     case "run":
       startChat(s, target, input, stay);
       return;
-    case "reviewer":
-      // Its Name, else none: its first line's till the model names it, as a session's is (main's addRepoReviewer).
-      await makeReviewer(s, inProject(), { name: task.title, instructions: text, priority: task.priority, model: input.model, effort: input.effort, fast: input.fast }, stay);
-      return;
     // A recurring task: a task as any other, made now (opened, as one run is), and again on its schedule.
     case "recurring": {
-      const { state: next, threadId } = await api.addRecurring({ projectId: inProject(), text, ...task.schedule, ...made });
+      if (!target.projectId) throw new Error("Repeating sessions are a project's: make one on its board.");
+      const { state: next, threadId } = await api.addRecurring({ projectId: target.projectId, text, ...task.schedule, ...made });
       queryClient.setQueryData(stateKey, next);
       if (threadId) {
         openProject(target.projectId);
@@ -116,22 +108,36 @@ export async function makeTask(s: Shell, { target, files }: Box, sent: { text: s
   }
 }
 
+/** `name`, or with the next number free, one none of `taken` is: a project's bots are asked for by name (main/reviewAsks.ts). */
+function freeName(name: string, taken: string[]): string {
+  const has = new Set(taken.map((t) => t.toLowerCase()));
+  let free = name;
+  for (let n = 2; has.has(free.toLowerCase()); n++) free = `${name} ${n}`;
+  return free;
+}
+
 /**
- * A PR reviewer (named by its first line, if it's not named), in its board's Bots, its page opened once it's made (A bot): it
- * reviews every commit in its project's tasks on this computer (none's made in the cloud: that's out of the app for now).
+ * A review bot in a project, as its onboarding makes it (BotOnboard: the board's Bots' +), in its board's Bots: it reviews
+ * its project's tasks on this computer (none's made in the cloud: that's out of the app for now), with the model a new
+ * session starts with, and that model's effort and fast mode. Given back as it's saved.
  */
-async function makeReviewer(
-  s: Shell,
-  projectId: string,
-  bot: { name: string; instructions: string; priority?: Priority | undefined; model?: string | undefined; effort?: Effort | undefined; fast?: boolean | undefined },
-  stay = false,
-): Promise<void> {
-  const from = s.view;
-  const had = new Set(s.state.repoReviewers.map((r) => r.id));
-  const { name, instructions, priority, model, effort, fast } = bot;
-  // The box's model (its pill), and that model's effort and fast mode, the bot's reviews'.
-  await updateState(() => api.addRepoReviewer({ projectId, name, instructions, runs: "local", ...some("priority", priority), ...some("model", model), ...some("effort", effort), ...(fast && { fast }) }));
-  // The project's bot that wasn't there before: its page, if the board it was made on still shows.
-  const made = queryClient.getQueryData<AppState>(stateKey)?.repoReviewers.find((r) => r.projectId === projectId && !had.has(r.id));
-  if (made && !stay && s.viewNow.current === from) s.setView(botPage(made));
+export async function makeBot(s: Shell, projectId: string, bot: { name: string; instructions: string }): Promise<RepoReviewer> {
+  const botsNow = () => (queryClient.getQueryData<AppState>(stateKey) ?? s.state).repoReviewers.filter((r) => r.projectId === projectId);
+  const before = botsNow();
+  const had = new Set(before.map((r) => r.id));
+  const settings = s.aiSettings && newSettings(s.aiSettings, "main");
+  await updateState(() =>
+    api.addRepoReviewer({
+      projectId,
+      name: freeName(bot.name, before.map((r) => r.name)),
+      instructions: bot.instructions,
+      runs: "local",
+      ...some("model", settings?.model),
+      ...some("effort", settings?.effort),
+      ...(settings?.fast && { fast: true }),
+    }),
+  );
+  const made = botsNow().find((r) => !had.has(r.id));
+  if (!made) throw new Error("Couldn’t make the bot.");
+  return made;
 }

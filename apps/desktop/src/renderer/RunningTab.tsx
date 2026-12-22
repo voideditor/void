@@ -46,9 +46,9 @@ interface Entry {
   /** The full command for its popover. `title` shows only its program. */
   command?: string;
   state: ReactNode;
-  /** Its kind's icon, named by its tooltip; none where the list says what it is (a bot's own Runs). */
-  kind?: ReactNode;
-  kindName?: string;
+  /** Its kind's icon, named by its tooltip. */
+  kind: ReactNode;
+  kindName: string;
   /** A review's bot's robot, before its name atop its page; and the bot, whose page its name there opens. */
   bot?: ReactNode;
   botId?: string;
@@ -85,7 +85,10 @@ function workEntry(chat: string, w: WorkItem): Entry {
   };
 }
 
-/** A review of a commit of the task's (a PR reviewer's run): its verdict, its bot (Bot icon), and the commit. A bot's Runs say it too (BotPage). */
+/**
+ * A review of a commit of the task's (a PR reviewer's run): its verdict, its bot (Bot icon), and the commit. A bot's Runs
+ * list it from this too, with words of their own (BotPage), so a review's row looks the same in both.
+ */
 export function runEntry(run: ReviewRun, bots: readonly RepoReviewer[]): Entry {
   const going = run.review.state === "running";
   return {
@@ -137,11 +140,9 @@ function Row({ entry, picked, onOpen }: { entry: Entry; picked: boolean; onOpen:
   return (
     <div className={clsx("list-item running-row", picked && "selected")} role="button" tabIndex={0} data-running={entry.key} onPointerEnter={reach} onFocus={reach} onClick={open} onKeyDown={pressed(open)}>
       {entry.state}
-      {entry.kind && (
-        <Tip label={entry.kindName}>
-          <span className="running-kind">{entry.kind}</span>
-        </Tip>
-      )}
+      <Tip label={entry.kindName}>
+        <span className="running-kind">{entry.kind}</span>
+      </Tip>
       <NameIn id={entry.key} className={clsx("label", entry.type === "command" && "running-preview")} text={entry.title} />
       {entry.result && (
         <span className="list-detail running-result" data-verdict={entry.result.verdict}>
@@ -210,7 +211,7 @@ const ended = (entries: Entry[]) => entries.filter((e) => !e.going).sort((a, b) 
  * Its groups. By time (the user's call, Dec 20: all kinds together, each row's kind's icon saying which): Running (what
  * still goes: background agents and commands, and reviews, newest first), then Past (what's ended, the latest to end first),
  * each shown with none in it too. By its own (a bot's Runs): its tasks, each under its name ("organization tells you": a
- * bot's page lists the swarms it reviewed, never a bot's robot by a swarm's name), the one with the latest run first.
+ * bot's page lists the swarms it reviewed), the one with the latest run first.
  */
 function groupsOf(listed: Entry[], by: GroupBy, folds: Folds): Group[] {
   if (by === "time") {
@@ -340,7 +341,7 @@ export function RunningTab({ owner, runs, pick: requested, cwd, onPick, onOpenBo
   const entries = useMemo(() => (state ? entriesOf(state, owner, runs ?? []) : []), [state, owner, runs]);
   const [folds, setFolds] = useState<Folds>({ past: false });
   const [type, setType] = useState<Type>("all");
-  // A review's Session crumb reveals its row even if its group is folded or filtered out. Do this once per request,
+  // A review's Jump to session reveals its row even if its group is folded or filtered out. Do this once per request,
   // so the user can immediately fold it again. Opening the tab normally leaves both choices alone.
   const [revealed, setRevealed] = useState<RunningPick>(null);
   if (requested?.kind === "reveal" && requested !== revealed) {

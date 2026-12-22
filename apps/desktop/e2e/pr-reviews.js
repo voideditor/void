@@ -182,7 +182,7 @@ const short = (sha) => sha.slice(0, 7);
     "a new project has no PR reviewers (No project, a folder added, a new one); an earlier version's defaults, as it made them, gone, one changed since kept",
     made,
   );
-  // Demo's three, made as the box makes them: local, named.
+  // Demo's three: local, named.
   for (const name of REVIEWERS) await page.evaluate(({ projectId, name }) => window.api.addRepoReviewer({ projectId, name, instructions: `Check the ${name.toLowerCase()}.`, runs: "local" }), { projectId, name });
 
   // ---- three tasks of demo's: feature (its pull request open), solo and idle (none). Feature's commit, made an hour before

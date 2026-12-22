@@ -13,7 +13,7 @@ import { ModelPicker } from "./ModelPicker";
 import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
+import { RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker, SearchPicker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
@@ -28,12 +28,15 @@ import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
 
-/** What the box makes: a Session, a Review bot or Repeats (a session on a schedule), those three alone (the user's calls, Dec 17: no Backlog; every row a session; "rename recurring to repeats everywhere"). */
-export type Kind = "run" | "reviewer" | "recurring";
+/**
+ * What the box makes: a Session or Repeats (a session on a schedule), those two alone (the user's calls, Dec 17: no Backlog;
+ * every row a session; "rename recurring to repeats everywhere"). A review bot's made by its board's Bots' + (BoardBots; the
+ * user's call, Dec 22: "remove the Review bot from the main chat thing").
+ */
+export type Kind = "run" | "recurring";
 // No tooltip on any in Makes' menu (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu").
 const KIND: Record<Kind, { label: string; icon: ReactNode }> = {
   run: { label: "Session", icon: <SessionIcon size={14} /> },
-  reviewer: { label: "Review bot", icon: <BotIcon size={14} /> },
   recurring: { label: "Repeats", icon: <RepeatsIcon size={14} /> },
 };
 const isKind = (value: string): value is Kind => Object.hasOwn(KIND, value);
@@ -48,8 +51,8 @@ let asking: { projectId: string | null; ask: (asked: Ask) => void } | null = nul
 let waiting: Ask | null = null;
 
 /**
- * New › picked on a board (no project given: the box shown), + New, a project's row's New session or New review bot
- * (`projectId`): its box making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
+ * New › picked on a board (no project given: the box shown), + New, a project's row's New session (`projectId`): its box
+ * making `kind`, its description focused, what's typed in it kept, folded or out as it was, never
  * opened out (the user's call, Dec 17: "it should not open expanded mode but instead just focus the chat and choose the
  * correct setting"). The box shown, if it's that project's (its board's, or All projects' with it picked); else the one
  * drawn next, as its board shows, takes it as it's drawn (none drawn then, it's forgotten).
@@ -80,7 +83,6 @@ function useAsked(projectId: string | null, asked: (asked: Ask) => void) {
  */
 const HINT: Record<Kind, string> = {
   run: "What should we work on?",
-  reviewer: "Check each pull request for…",
   recurring: "What should I repeat?",
 };
 /** Linear's keys: 0 none, 1 urgent to 4 low. */
@@ -90,7 +92,7 @@ const PRIORITY_OPTIONS = [
 ];
 
 /** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status) and who sees it. */
-export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" | "reviewer" } | { kind: "recurring"; schedule: Schedule });
+export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
 const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };
@@ -164,7 +166,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
-  const justMe = useJustMe(making === "reviewer" ? null : justMeFor);
+  const justMe = useJustMe(justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
     box.move(moved);
@@ -172,13 +174,13 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   };
   /** Just me applies to one task and resets when the task is sent. */
   // ⌘↩ (`stay`): sent, the board stays, its new row on it (the user's call, Dec 20: "cmd+enter to send without going to the
-  // chat"; a review bot made of what's typed, whatever's picked, till then).
+  // chat").
   const submit = (how: Kind, stay = false) => async (typed: string) => {
     setBusy(true);
     setError(null);
     // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
-    // review bot's or a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
-    // with its box emptied).
+    // recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board with its box
+    // emptied).
     const shut = () => {
       box.fold();
       box.write("");
@@ -255,11 +257,9 @@ function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
 
 /**
  * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
- * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes. A review
- * bot's no Status (it's in its board's Bots, in no status's group), nor a repeating one's (its place is its schedule's,
- * Repeats); their Priority they keep, as their rows' (the user's calls, Dec 19: "review bot shouldnt be able to specify
- * priority / status ... oh wait priority yes, but in progress no", "for repeats u shouldnt be able to change its status in
- * the chatbar").
+ * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes. A
+ * repeating one's no Status (its place is its schedule's, Repeats), only its Priority (the user's call, Dec 19: "for repeats
+ * u shouldnt be able to change its status in the chatbar").
  */
 function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
   const { status, priority, kind } = fields;
@@ -286,12 +286,10 @@ function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next
         options={PRIORITY_OPTIONS}
         onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
       />
-      {fields.kind !== "reviewer" && (
-        <span className="pill static" aria-label="Made by you">
-          <Avatar name={me ?? "You"} />
-          <span className="pill-label">You</span>
-        </span>
-      )}
+      <span className="pill static" aria-label="Made by you">
+        <Avatar name={me ?? "You"} />
+        <span className="pill-label">You</span>
+      </span>
     </>
   );
 }

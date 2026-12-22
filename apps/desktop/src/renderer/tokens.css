@@ -49,6 +49,8 @@
   --pr-closed: #cf222e;
   /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
   --unread: #0969da;
+  /* A chat's New line (.divider.new): what's come since it was left, in Claude's orange (the user's pick, Dec 22). */
+  --new: #d97757;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;
@@ -176,6 +178,7 @@
     --pr-merged: #a371f7;
     --pr-closed: #f85149;
     --unread: #4493f8;
+    --new: #e08a6d;
     --bot-red: #f85149;
     --bot-orange: #f0883e;
     --bot-yellow: #d29922;

@@ -1,23 +1,22 @@
 import { useChat } from "@ai-sdk/react";
 import { getToolName, isToolUIPart, type FileUIPart, type UIMessage } from "ai";
 import { Archive } from "lucide-react";
-import { Fragment, memo, startTransition, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { compactionShown, discardedText } from "../shared/compacting";
-import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, userCall, waitingFor, weave, withAnswers, type Fields } from "../shared/messages";
+import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
 import { unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
-import { agentMessage, Compacted, SentToAgent, TerminalRan } from "./AppLines";
+import { Compacted, SentToAgent } from "./AppLines";
 import { Asks, requestAsk, waitingAsk, type Ask } from "./Asks";
 import { groupReports } from "./backgroundReports";
 import { chatFor, drawChat, isReplying, retryReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
 import { openChatProject, useChatEditing } from "./chatEditing";
-import { FileCards } from "./FileCards";
-import { IncomingMessage, messageAuthor, OutgoingMessage } from "./ChatMessage";
+import { OutgoingMessage } from "./ChatMessage";
 import { ChatPickers } from "./ChatPickers";
 import { Composer } from "./Composer";
 import { GitHubWanted, TRY_AGAIN } from "./GitHubWanted";
@@ -29,12 +28,14 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
-import { inputOf, isRecord, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
+import { inputOf, isTodo, PendingRequests, planDone, running, showsToolCall, TodoList, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
 import { EditingContext, UserBubble } from "./UserBubble";
-import { Remote, Widget } from "./Widget";
+import { UserMessage } from "./UserMessage";
+import { Widget } from "./Widget";
+import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
 
 type Send = (text: string, files: FileUIPart[], messageId?: string, appendTo?: string) => Promise<void>;
 
@@ -89,6 +90,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const draft = useDraft(saved, received);
   const { thread, messages } = draft.shown;
   const chatScroll = useChatScroll(true);
+  const newMark = useNewMark(saved);
   const scroll = () => void chatScroll.scrollToBottom("instant");
   const active = isReplying(status, going);
   const replying = active || draft.sendingMessage;
@@ -127,7 +129,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       <EditingContext.Provider value={editing}>
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} end={steers} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
+            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
               {!working && <ChatPlan part={plan} state={replying ? "waiting" : "paused"} />}
               {asks.questions.length > 0 && <Asks asks={asks.questions} />}
               {asks.actions.length > 0 && <Asks asks={asks.actions} />}
@@ -219,10 +221,12 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
   end: ReactNode;
   /** GitHub connected from the chat (its last reply's push failed without it): the agent's told to try again. */
   onGitHub: () => void;
+  /** Its New line (useNewMark). */
+  mark: NewMark;
   children: ReactNode;
 }
 
-function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, end, onGitHub, children }: ChatLogProps) {
+function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, end, onGitHub, mark, children }: ChatLogProps) {
   const shown = useMemo(() => withAnswers(withSent(messages, thread.messages, going), given), [messages, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
@@ -236,7 +240,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList workingPlan={working ? plan : null} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages}>
+        <MessageList workingPlan={working ? plan : null} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages} mark={mark}>
           {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
           <GitHubWanted messages={messages} onConnected={onGitHub} />
           {children}
@@ -310,6 +314,8 @@ interface ItemProps {
   edits?: TurnEdits | undefined;
   /** The reply they're kept on, which Undo goes by: its own ID, or (a reply joined with reports) its piece's (groupReports). */
   editsOf?: string | undefined;
+  /** The New line goes over this part of it (0: over it all): what's come since the chat was left (useNewMark). */
+  newFrom?: number | undefined;
 }
 
 /** Draw more messages than can fit in the viewport on first paint. */
@@ -325,11 +331,13 @@ function useDrawnFrom(count: number): number {
   return from ?? 0;
 }
 
-interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live"> {
+interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom"> {
   messages: UIMessage[];
   incoming?: ReadonlyMap<string, UIMessage>;
   edits?: ReadonlyMap<string, TurnEdits>;
   saved?: Thread["messages"];
+  /** Its New line (useNewMark). */
+  mark?: NewMark;
   /**
    * A chat's, which ends with its reply's activity line (ActivityLine) while it works: given, whether it does. Left out (a
    * run's page, an agent's), it has none, and a run going in it has the cube itself.
@@ -341,15 +349,16 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
 }
 
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
-export function MessageList({ messages, incoming, edits, saved, working, end, children, planId = null, workingPlan = null, going = false, ...props }: ListProps) {
+export function MessageList({ messages, incoming, edits, saved, working, end, mark, children, planId = null, workingPlan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
+  const line = useNewLine(shown, mark, going);
   const lastAt = shown.length - 1;
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? workingPlan : null}
-      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
   ));
   const beforeReply = saved && workingPlan && shown.at(-1)?.role !== "assistant" && <ChatPlan part={workingPlan} state="working" />;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, <Fragment key="activity">{beforeReply}{children}</Fragment>) : rows;
@@ -380,36 +389,6 @@ function steered(m: UIMessage, incoming?: ReadonlyMap<string, UIMessage>): UIMes
   return weave(arrived, m.parts).map((piece, i) => "user" in piece
     ? piece.user
     : { ...m, id: i === 0 ? m.id : `${m.id}-${i}`, parts: piece.parts });
-}
-
-/**
- * A task's title on its first message, or what the agent was waiting for above the user's reply. A steer was sent while the
- * reply went, before it ended waiting on them: it answers nothing the reply asked, however close behind it it went in.
- */
-function messageTitle(message: UIMessage, previous?: UIMessage): string | null {
-  if (isRecord(message.metadata)) {
-    if (typeof message.metadata.title === "string") return message.metadata.title;
-    if (message.metadata.inboxId || message.metadata.steered) return null;
-  }
-  return previous ? waitingFor([previous])?.what ?? null : null;
-}
-
-/** As typed; files alone, with no words, have no bubble. */
-function UserMessage({ message: m, previous }: Pick<ItemProps, "message" | "previous">) {
-  const { sender, viaChat } = messageAuthor(m, useContext(Remote));
-  const text = m.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
-  const agent = agentMessage(m.metadata, text);
-  if (agent) return agent;
-  if (viaChat) return <IncomingMessage viaChat={viaChat} sender={sender} text={text} />;
-  const files = m.parts.filter((part) => part.type === "file");
-  const call = isRecord(m.metadata) && (m.metadata.inboxId || m.metadata.sender) ? null : userCall(text);
-  if (call?.name === "terminal") return <TerminalRan text={call.text} />;
-  const title = messageTitle(m, previous);
-  return (
-    <>
-      {title || text || sender ? <UserBubble id={m.id} sender={sender} title={title} text={text} files={files} /> : <FileCards className="message-files" files={files} />}
-    </>
-  );
 }
 
 /** A tool call that's a line of its group (see toolShown). */
@@ -473,11 +452,12 @@ function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number
 const runningCall = (part: UIMessage["parts"][number]) => isToolUIPart(part) && running(part);
 
 const MessageItem = memo(function MessageItem(props: ItemProps) {
-  const { message: m, previous, workingPlan, planId, openCalls, going, live, later, edits, editsOf } = props;
-  if (m.role === "user") return <UserMessage message={m} previous={previous} />;
+  const { message: m, previous, workingPlan, planId, openCalls, going, live, later, edits, editsOf, newFrom } = props;
+  if (m.role === "user") return newAbove(newFrom, <UserMessage message={m} previous={previous} />);
   const shown: ReactNode[] = [];
   const afterPlan: ReactNode[] = [];
   let calls: GroupItem[] = [];
+  const { split, put, end } = newLineAt(newFrom);
   const flush = (last = false) => {
     // Key before hiding the current plan: a leading checklist rejoining the group shouldn't close it.
     const first = calls.at(0);
@@ -485,21 +465,23 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
     // The run a working reply ends with is on its activity line (MessageList's activityLine), till something follows it.
     const onLine = last && live && runOf(calls, planId).length > 0;
     const target = going && (last || visible.some(running)) ? afterPlan : shown;
-    if (first && visible.length && !onLine) target.push(<ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} opened={openCalls} />);
+    if (first && visible.length && !onLine) put(target, <ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} opened={openCalls} />);
     calls = [];
   };
   for (const [i, part] of m.parts.entries()) {
+    split(i, flush);
     const node = collect(calls, part, i, props);
     if (!node) continue;
     flush();
-    const target = going && runningCall(part) ? afterPlan : shown;
-    target.push(node);
+    put(going && runningCall(part) ? afterPlan : shown, node);
   }
   flush(true);
+  end(shown);
   if (workingPlan) shown.push(<ChatPlan key="plan" part={workingPlan} state="working" />);
   shown.push(...afterPlan);
   if (edits) shown.push(<TurnEditsBlock key="edits" id={editsOf ?? m.id} edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
-  return shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : shown}</div> : null;
+  const reply = shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : shown}</div> : null;
+  return newAbove(newFrom, reply);
 });

@@ -362,6 +362,8 @@ export interface ThreadHead {
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
+  /** How far it was read as it was last left (the chat put away, or the window): shown again, what's come since has a New line over it. */
+  seenUpTo?: SeenUpTo;
   /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
@@ -418,6 +420,9 @@ export interface ThreadHead {
 
 /** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
 export interface Thread extends ThreadHead { messages: Message[]; steers?: Steer[] }
+
+/** A place in a chat as it's shown (MessageList's messages): its message, and how many of that message's parts are before it. */
+export type SeenUpTo = { message: string; parts: number };
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
 export type Priority = "urgent" | "high" | "medium" | "low";

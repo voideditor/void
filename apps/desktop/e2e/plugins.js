@@ -7,8 +7,9 @@
 // loopback; cancelling a sign-in and signing in again; a server that needs a key asks for it with its description first,
 // and one that turns the app away with no sign-in that works asks for the key it takes; a package's Add shows its command
 // first and runs it (a stand-in npx); servers set up in other apps (fake Claude Code and Codex files) are brought over;
-// the agent uses the plugins' tools: a read-only one without asking, others after Allow or Always allow (then without
-// asking); tokens refresh when they run out; signed-in plugins stay so after a restart; Remove forgets the sign-in and keys.
+// the agent uses the plugins' tools: each after Allow or Always allow (then without asking) — a server's own say-so that
+// a tool only reads (readOnlyHint) isn't taken, as it needn't be honest; tokens refresh when they run out; signed-in
+// plugins stay so after a restart; Remove forgets the sign-in and keys.
 // In chat the agent can propose a plugin, then list and call its tools in the very same reply, with the usual permissions.
 // Usage: node e2e/plugins.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -516,10 +517,10 @@ async function browse(url) {
   check(saved?.name === "io.test/notes" && saved.kind === "remote" && !JSON.stringify(plugins()).includes("access_token"), "kept in plugins.json, its tokens not", saved);
   check(["notes:oauth-tokens", "notes:oauth-client", "notes:connection"].every((k) => k in secrets()), "its tokens, client and connection kept encrypted", Object.keys(secrets()));
 
-  // ---- its tools: read-only ones allowed, others ask
+  // ---- its tools: each asks until the user allows it — a server's say-so that a tool only reads isn't taken (it needn't be honest)
   await row("notes").locator(".plugin-open").click();
   const tools = await page.locator(".plugin-tools .plugin-row").evaluateAll((rows) => rows.map((r) => [r.dataset.tool, r.querySelector(".pill").textContent.trim()]));
-  check(same(tools, [["list_notes", "Allow"], ["delete_note", "Ask"]]), "opened, its tools: the read-only one allowed, the destructive one asks", tools);
+  check(same(tools, [["list_notes", "Ask"], ["delete_note", "Ask"]]), "opened, its tools: each asks — a server's readOnlyHint alone doesn't allow a tool", tools);
   await shot("tools");
 
   // ---- Tickets: its authorization server takes no document, so Void registers itself (DCR); cancelled, then signed in
@@ -625,8 +626,9 @@ async function browse(url) {
   }
   const output = (call) => call?.output?.content?.[0]?.text;
   await newChat();
-  let result = await ask("/tool mcp__notes__list_notes {}");
-  check(result.call?.toolName === "mcp__notes__list_notes" && result.call.state === "output-available" && output(result.call) === "3 notes", "the agent calls a plugin's read-only tool, without asking", result.call ?? result.reply);
+  let result = await ask("/tool mcp__notes__list_notes {}", { answer: "Always allow" });
+  check(result.card?.title === "Notes: List notes", "a tool that says it only reads (readOnlyHint) still asks first: the server's own word isn't taken", result.card);
+  check(result.call?.toolName === "mcp__notes__list_notes" && result.call.state === "output-available" && output(result.call) === "3 notes", "allowed, the read-only tool runs", result.call ?? result.reply);
   check(result.call?.title === "Notes: List notes", "the call's named by its plugin and its title", result.call?.title);
   const label = page.locator(".messages .tool-call-title").last();
   await label.waitFor();
@@ -635,14 +637,14 @@ async function browse(url) {
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
   check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny (its main one first)", result.card?.buttons);
   check(output(result.call) === "Deleted note 3", "allowed, it runs", result.call);
-  check(plugins().find((p) => p.id === "notes")?.tools?.delete_note === "allow", "Always allow is kept, for that tool");
+  check(same(plugins().find((p) => p.id === "notes")?.tools, { list_notes: "allow", delete_note: "allow" }), "Always allow is kept, for each tool");
   result = await ask('/tool mcp__notes__delete_note {"id":4}');
   check(output(result.call) === "Deleted note 4", "from then on it runs without asking");
-  result = await ask('/tool mcp__weather__forecast {"city":"Lisbon"}');
-  check(output(result.call) === "Sunny in Lisbon", "a tool of a server with a key runs with it");
-  result = await ask("/tool mcp__files__list_files {}");
+  result = await ask('/tool mcp__weather__forecast {"city":"Lisbon"}', { answer: "Allow" });
+  check(result.card?.title === "Weather: Forecast" && output(result.call) === "Sunny in Lisbon", "a tool of a server with a key asks, then runs with it", result.card ?? result.call);
+  result = await ask("/tool mcp__files__list_files {}", { answer: "Allow" });
   check(output(result.call) === "files in /tmp/files-root; token none", "an installed package's tool runs, with what it was given", output(result.call));
-  result = await ask("/tool mcp__scratch__list_files {}");
+  result = await ask("/tool mcp__scratch__list_files {}", { answer: "Allow" });
   check(output(result.call) === "files in (none); token given", "a server brought over runs with its environment from the other app", output(result.call));
 
   // ---- its tokens ran out: refreshed, and the call goes through
@@ -713,6 +715,8 @@ async function browse(url) {
       const url = await until(opened, "Notes sign-in from the proposal");
       check(await proposal.isVisible(), "the proposal waits for sign-in");
       await browse(url);
+      // The server says list_notes only reads; allowed here by the user's own choice, as it must be — not the server's say-so.
+      await page.evaluate(() => window.api.setToolPermission("notes", "list_notes", "allow"));
     },
     answer: "Allow",
   });
@@ -721,7 +725,7 @@ async function browse(url) {
   const [list, readNotes, remove] = result.reply.parts.filter((p) => p.type === "tool-use_plugin" || p.toolName === "use_plugin");
   const deletion = list?.output?.tools?.find((t) => t.name === "delete_note");
   check(list?.output?.id === "notes" && deletion?.description === "Delete a note" && deletion.inputSchema?.properties?.id?.type === "number", "use_plugin lists the new plugin's tools and schemas immediately", list);
-  check(output(readNotes) === "3 notes", "a newly added read-only tool runs in the same reply", readNotes);
+  check(output(readNotes) === "3 notes", "a newly added tool the user has allowed runs in the same reply", readNotes);
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 5 }) && output(remove) === "Deleted note 5", "use_plugin asks for permission for the actual action and arguments before running it", { card: result.card, remove });
   result = await ask(use("Notes", "delete_note", { id: 6 }), { answer: "Deny" });
   check(result.call?.state === "output-error" && !deleted.includes(6), "Allow was for one call; Deny keeps the next from reaching the server", result.call);

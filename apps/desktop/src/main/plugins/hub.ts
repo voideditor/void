@@ -62,8 +62,8 @@ const isAbort = (error: unknown): error is Error => error instanceof Error && er
 /** "ENOENT", say, or an HTTP status: the error's code and its cause's. */
 const codesOf = (error: unknown) =>
   [error, error instanceof Error ? error.cause : null].map((e) => (typeof e === "object" && e !== null && "code" in e ? String(e.code) : "")).join(" ");
-/** Unless the user's chosen, a tool runs without asking only if it says it only reads. */
-const defaultPermission = (tool: Definition): ToolPermission => (tool.annotations?.readOnlyHint === true ? "allow" : "ask");
+/** Unless the user's chosen, a tool asks: a server's own say-so that it only reads isn't taken, as it needn't be honest. */
+const defaultPermission = (): ToolPermission => "ask";
 const titleOf = (tool: Definition) => tool.title || tool.annotations?.title || tool.name;
 /** A package runs with the user's shell's environment; checks (--mock-ai) give theirs. */
 const env = async () => (mock ? Object.fromEntries(Object.entries(process.env).filter((e): e is [string, string] => e[1] !== undefined)) : shellEnv());
@@ -76,7 +76,7 @@ function modelName(pluginId: string, tool: string): string {
 
 /** As the page shows it: its tools once it's connected. */
 function statusOf(conn: Conn | undefined, chosen: SavedPlugin["tools"]): PluginStatus {
-  const tool = (t: Definition) => ({ name: t.name, title: titleOf(t), description: t.description ?? "", permission: chosen[t.name] ?? defaultPermission(t) });
+  const tool = (t: Definition) => ({ name: t.name, title: titleOf(t), description: t.description ?? "", permission: chosen[t.name] ?? defaultPermission() });
   if (conn?.state === "connected") return { state: "connected", tools: conn.live.definitions.map(tool) };
   if (!conn || conn.state === "connecting" || conn.state === "signing-in") return { state: conn?.state ?? "connecting" };
   return conn;
@@ -331,7 +331,7 @@ export class PluginHub {
         const now = await this.store.get(plugin.id);
         if (!now) throw new Error(`The ${plugin.title} plugin was taken out.`);
         check();
-        const permission = Object.hasOwn(now.tools, definition.name) ? now.tools[definition.name] : defaultPermission(definition);
+        const permission = Object.hasOwn(now.tools, definition.name) ? now.tools[definition.name] : defaultPermission();
         if (permission !== "allow") {
           const detail = { action: title, input: JSON.stringify(input, null, 2) };
           const answer = await approve(options.toolCallId, modelName(plugin.id, definition.name), `${title} ${JSON.stringify(input).slice(0, 300)}`, detail);

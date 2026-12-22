@@ -339,8 +339,8 @@ const server = http.createServer((req, res) => {
   check(ran.includes("-y chrome-devtools-mcp --autoConnect --no-usage-statistics") && ran.includes("-y @playwright/mcp --extension"), "installed, each runs with its arguments, and connects", ran);
   await page.keyboard.press("Escape");
   await page.locator(".page.settings").waitFor({ state: "detached" });
-  r = await call("mcp__chrome-devtools__list_pages");
-  check(r.out?.content?.[0]?.text === "pages of -y chrome-devtools-mcp --autoConnect --no-usage-statistics", "the agent uses its tools", r);
+  r = await call("mcp__chrome-devtools__list_pages", {}, { answer: "Allow" });
+  check(r.asked === "Chrome DevTools: list_pages" && r.out?.content?.[0]?.text === "pages of -y chrome-devtools-mcp --autoConnect --no-usage-statistics", "the agent uses its tools, its MCP one asking first (a server's readOnlyHint doesn't skip it)", r);
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

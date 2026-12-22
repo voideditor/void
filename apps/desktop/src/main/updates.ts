@@ -17,6 +17,9 @@ const PREPARE_LIMIT = 5 * 60_000;
 const QUIT_PREPARE_LIMIT = 15_000;
 let updates: AppUpdates | undefined;
 
+/** Whether GitHub's `latest` means `version`'s withdrawn: none's latest now, or an earlier one is. */
+const withdrawnBy = (latest: string | null, version: string) => latest !== version && (latest === null || !isNewer(latest, version));
+
 export const updateHandlers = {
   appUpdate: () => updates?.found ?? null,
   installUpdate: () => updates?.install(),
@@ -335,12 +338,19 @@ export class AppUpdates {
   private async heard(latest: string | null): Promise<void> {
     // Heard once it's restarting: the decision's made (taken back now, the installer gone, Void wouldn't open again).
     if (this.restarting || this.quitting) return;
-    // Ready, or being prepared again (prepareAgain): either way, it mustn't go in withdrawn.
-    const offered = this.found?.downloaded || this.found?.preparing ? this.found.version : null;
-    if (!offered || latest === offered || (latest !== null && isNewer(latest, offered))) return;
-    this.show(latest ? { version: latest, downloaded: false } : null);
+    const offered = this.offered();
+    if (!offered || !withdrawnBy(latest, offered)) return;
+    if (this.found?.version === offered) this.show(latest ? { version: latest, downloaded: false } : null);
     await this.withdraw();
     if (latest && !this.installing) void this.check().catch(() => {});
+  }
+
+  /**
+   * What mustn't go in withdrawn: what's ready, or being prepared (again, or still after it was given up on as too slow, with
+   * nothing offered). Withdrawn, its preparing's answer is unwanted from then, and taken back (squirrelPrepared).
+   */
+  private offered(): string | null {
+    return (this.found?.downloaded || this.found?.preparing ? this.found.version : null) ?? this.wanted;
   }
 
   /** What's being put in still the one that's ready; else, withdrawn, nothing goes in. */

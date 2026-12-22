@@ -5,6 +5,7 @@ import { savedLog, waitingFor } from "../shared/messages";
 import type { AiSettings, Thread } from "../shared/types";
 import { notResumed } from "./agent/agents";
 import { aiSettings, isBusy, replyTo } from "./ai";
+import { requireModel } from "./replies";
 import { say } from "./state";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
 
@@ -62,8 +63,13 @@ export async function resumeCutOff(store: Store): Promise<void> {
       const chat = await store.thread(id);
       if (!chat) continue;
       const last = chat.messages.at(-1);
-      if (!last || !(await goesOn(store, chat, ai))) await notResumed(store, id);
-      else if (last.role === "assistant") await say(id, RESUME_WORDS);
+      if (!last || !chat.model || !(await goesOn(store, chat, ai))) {
+        await notResumed(store, id);
+        continue;
+      }
+      // Checked again as its reply picks its model: it may have gone since (ai.ts NotItsModel).
+      requireModel(id, chat.model);
+      if (last.role === "assistant") await say(id, RESUME_WORDS);
       else replyTo(id);
     } catch (err) {
       console.error("Couldn’t resume a chat the last quit cut off:", err);

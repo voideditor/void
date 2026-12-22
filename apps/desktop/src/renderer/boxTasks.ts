@@ -39,6 +39,8 @@ function newTask(s: Shell, input: CreateThreadInput) {
  */
 function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
   const from = s.view;
+  // Its box's draft as it's sent, the team's then: put back there, whichever team's shown by the time it fails.
+  const key = draftKey(target);
   const { chat, made } = newTask(s, input);
   const done = startMaking(chat);
   if (from.kind === "new") s.markBox(from.target, false);
@@ -67,7 +69,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
     },
     (err: unknown) => {
       // What was typed and attached back in its box (unless something else has been since), shown as the chat goes.
-      if (isBlank(draftOf(draftKey(target)))) setDraft(draftKey(target), { text: input.text, files: input.files ?? [] });
+      if (isBlank(draftOf(key))) setDraft(key, { text: input.text, files: input.files ?? [] });
       // The state read again first, and set with the board in one frame (its page reads it as it's drawn: useDrawnWithChanges),
       // so its board's drawn whole as the chat goes, as it now is: what failed may have changed it (a folder found gone asks
       // for its folder in its box's place), never its box a frame before that.

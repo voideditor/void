@@ -9,9 +9,16 @@ import { queryClient, stateKey } from "./queries";
 // board's place (draftKey). All read before the window first draws (main.tsx), so a box has its own from its first frame;
 // changed as it's typed in, and kept by the main process (main/composerDrafts.ts), there after a restart as it was left.
 
-/** A board's box's key: its place in the team shown, so what's attached in one team's board isn't in another's. */
-export const draftKey = (place: { projectId: string | null; worktreePath: string | null }) =>
-  boardKey(place, queryClient.getQueryData<AppState>(stateKey)?.cloud.currentTeam ?? null);
+export { boardKey } from "../shared/composerDrafts";
+
+/** The team shown now. */
+export const shownTeam = (): string | null => queryClient.getQueryData<AppState>(stateKey)?.cloud.currentTeam ?? null;
+
+/**
+ * A board's box's key: its place in the team shown, so what's attached in one team's board isn't in another's. Taken as it's
+ * sent where what happens next waits (another team can be shown by then).
+ */
+export const draftKey = (place: { projectId: string | null; worktreePath: string | null }) => boardKey(place, shownTeam());
 
 const NONE: ComposerDraft = { text: "", files: [] };
 let drafts = new Map<string, ComposerDraft>();

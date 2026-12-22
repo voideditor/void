@@ -41,6 +41,20 @@ export const replies = new Map<string, Reply>();
 export const resumableOnQuit = (): string[] =>
   [...replies].flatMap(([id, reply]) => (reply.state === "asked" || (!reply.stopped && !reply.withdrawn && !reply.over && !reply.asking) ? [id] : []));
 
+/** Chats going on by themselves after a quit (resumeAfterQuit.ts): the model each replies with, a minute at most, or none. */
+const requiredModels = new Map<string, { model: string; until: number }>();
+export const requireModel = (threadId: string, model: string) => void requiredModels.set(threadId, { model, until: Date.now() + 60_000 });
+
+/** Its own model gone as it was to go on by itself: left as the quit left it, Interrupted, for the user's Resume. */
+export class NotItsModel extends Error {}
+
+/** As a reply picks its model: never another than the one it was to go on by itself with (a cloud one, say, for a local one not up yet). */
+export function checkModel(threadId: string, picked: string | undefined): void {
+  const required = requiredModels.get(threadId);
+  requiredModels.delete(threadId);
+  if (required && Date.now() < required.until && picked !== required.model) throw new NotItsModel();
+}
+
 /** A reply's call waiting on the user meanwhile (Going.asking). */
 export async function asking<T>(reply: Going, waiting: Promise<T>): Promise<T> {
   reply.asking = (reply.asking ?? 0) + 1;

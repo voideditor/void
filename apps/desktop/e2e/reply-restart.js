@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const { setTimeout: delay } = require("node:timers/promises");
-const { asking, replies, resumableOnQuit } = require("../dist/main/replies");
+const { asking, checkModel, NotItsModel, replies, requireModel, resumableOnQuit } = require("../dist/main/replies");
 const { folderless } = require("./lib/folderless");
 const { describe, watch } = require("./lib/frames");
 const { savedChats } = require("./lib/saved");
@@ -413,6 +413,15 @@ test("a quit resumes the chats replying or asked for, not one stopped, withdrawn
   answer.resolve("8%");
   await waiting;
   assert.deepEqual(resumableOnQuit(), ["asked", "streaming", "asker"]);
+});
+
+test("a chat going on by itself replies on its own model or not at all, checked as its reply picks one", () => {
+  requireModel("chat", "codex/local");
+  assert.throws(() => checkModel("chat", "openai/cloud"), NotItsModel);
+  requireModel("chat", "codex/local");
+  checkModel("chat", "codex/local");
+  // Asked for once: a later reply, the user's, picks as ever.
+  checkModel("chat", "openai/cloud");
 });
 
 test("a background agent cut off as Void quits goes on by itself, its report reaching its parent as ever", async (t) => {

@@ -25,7 +25,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askPage, asking, checkPrompt, endedAsStopped, failed, going, isClosing, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askPage, asking, checkModel, checkPrompt, endedAsStopped, failed, going, isClosing, NotItsModel, outcomeOf, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -289,15 +289,27 @@ export async function reply(id: string, requested = false): Promise<void> {
       });
     });
   } catch (err) {
-    if (isClosing()) return;
-    await abandon(id, entry, retry);
-    replies.delete(id);
-    if (entry.withdrawn) return emit("ai:chunk", id, null);
-    // A new request received during failed startup still gets its own attempt.
-    void afterPendingWrites().then(() => sendSteers(id));
-    app().onChange();
-    throw err;
+    await startFailed(id, entry, retry, err);
   }
+}
+
+/** A reply that couldn't start. One that was to go on by itself on a model that's gone (NotItsModel): none, no failure shown, the chat Interrupted again. */
+async function startFailed(id: string, entry: Going, retry: string | null, err: unknown): Promise<void> {
+  if (isClosing()) return;
+  if (err instanceof NotItsModel) {
+    await entry.draft?.discard();
+    replies.delete(id);
+    await app().store.update(id, (t) => void (t.stopped = { at: Date.now(), by: "quit" })).catch(() => {});
+    emit("ai:chunk", id, null);
+    return app().onChange();
+  }
+  await abandon(id, entry, retry);
+  replies.delete(id);
+  if (entry.withdrawn) return emit("ai:chunk", id, null);
+  // A new request received during failed startup still gets its own attempt.
+  void afterPendingWrites().then(() => sendSteers(id));
+  app().onChange();
+  throw err;
 }
 
 /** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft. */
@@ -341,6 +353,7 @@ type Turn = { thread: Thread; option: ModelOption; ctx: ToolContext; entry: Goin
 async function prepare(thread: Thread, entry: Going): Promise<Turn> {
   const { store, envVars, onChange, providers } = app();
   const { option, effort, fast, ...listed } = await modelFor(thread);
+  checkModel(thread.id, option?.id);
   if (!option) throw new Error(PROVIDER_WANTED.toReply);
   const via = await providers.agentFor(option);
   const { id } = thread;

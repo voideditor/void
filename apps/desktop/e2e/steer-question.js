@@ -138,7 +138,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   const turn = saved().messages.slice(had);
   const asked = turn.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   check(
-    same(turn.map((m) => m.role), ["user", "assistant", "user", "assistant"]) && turn[2].text === "Make it bold" && !asked && turn[3].text.includes("Make it bold"),
+    // Its call may have begun as it was stopped: then it ends stopped, never asked.
+    same(turn.map((m) => m.role), ["user", "assistant", "user", "assistant"]) && turn[2].text === "Make it bold" && (!asked || asked.state === "output-error") && turn[3].text.includes("Make it bold"),
     "sent as the reply works, a message interrupts it before it asks: the question's never asked, and the next turn answers the message",
     { turn: turn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 50)}`), asked: asked?.state },
   );

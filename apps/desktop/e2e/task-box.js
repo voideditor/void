@@ -14,6 +14,7 @@ const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
+const { flashed } = require("./lib/flashed");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -410,10 +411,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "Review bot, ↩: a review bot made of what's typed, its Name and Priority the bot's, the box's model its own, its page opened",
     madeBot,
   );
-  // Its few words (under 5): its page opened on its onboarding; closed (Escape), drawn into its Onboard me, which is lit
-  // then (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location so
-  // the user knows they can click it again"; the ring kept for now: "keep it for now we will probably redesign ring flash
-  // later"). Its drawing caught at its end (paused), so it's checked alike however busy the machine is.
+  // Its few words (under 5): its page opened on its onboarding; closed (Escape), drawn into its Onboard me, which flashes
+  // blue then, as a moved row does, no ring (the user's calls, Dec 19: "if u close out of it it should show the Onboard me
+  // thing move back to its location so the user knows they can click it again"; Dec 22: "same for review bot onboarding
+  // close"). Its drawing caught at its end (paused), so it's checked alike however busy the machine is.
   await page.locator(".onboard").waitFor({ timeout: 3000 });
   const intoButton = await page.evaluate(() => {
     const dialog = document.querySelector(".onboard");
@@ -429,8 +430,12 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return { landed: near(d.left, b.left) && near(d.top, b.top) && near(d.width, b.width) && near(d.height, b.height), dialog: [d.left, d.top, d.width, d.height].map(Math.round), button: [b.left, b.top, b.width, b.height].map(Math.round) };
   });
   await page.locator(".onboard").waitFor({ state: "detached" });
-  const litAfter = await page.locator(".bot-onboard > .button[data-linked]").count();
-  check(!!intoButton?.landed && litAfter === 1, "its onboarding closed (Escape): drawn into its Onboard me, which is lit then", { intoButton, litAfter });
+  const litAfter = await flashed(page, ".bot-onboard > .button").catch(() => null);
+  check(
+    !!intoButton?.landed && same(litAfter, { duration: 3200, on: "itself", ringed: false }),
+    "its onboarding closed (Escape): drawn into its Onboard me, which flashes blue then, as a moved row does, no ring",
+    { intoButton, litAfter },
+  );
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   await props.waitFor({ state: "detached" });

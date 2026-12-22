@@ -6,7 +6,7 @@ import { api } from "./api";
 import { BOT_EXAMPLES, type BotExample } from "./botExamples";
 import { ContextArt, MarkIcon, ReviewArt, Tile, type Mark } from "./botOnboardArt";
 import { makeTask } from "./boxTasks";
-import { light } from "./ui/light";
+import { flash } from "./moved";
 import { updateState } from "./queries";
 import type { Shell } from "./shell";
 import { projectTarget } from "./target";
@@ -102,10 +102,10 @@ const INTO_ONBOARD_ME = "into-onboard-me";
 
 /**
  * The onboarding closed (its ×, Escape, a click off it): drawn smaller into its Onboard me, its dimming fading with it, and
- * that button lit then (Lit), so where it opens again is seen (the user's call, Dec 19: "if u close out of it it should show
- * the Onboard me thing move back to its location so the user knows they can click it again"; the ring kept for now: "we
- * need something like a ring flash keep it for now we will probably redesign ring flash later"). At once, lit all the
- * same, with less motion asked for. Finished (a bot to start from picked), the same, then that's done (`after`: the
+ * that button flashing blue then, as a moved row does (Moved rows), so where it opens again is seen (the user's call, Dec
+ * 19: "if u close out of it it should show the Onboard me thing move back to its location so the user knows they can
+ * click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding close"). At once, flashing all
+ * the same, with less motion asked for. Finished (a bot to start from picked), the same, then that's done (`after`: the
  * user's call, Dec 19: "if u pick an option the same fadeout should appear with the onboarding modal").
  */
 function useCloseInto(back: RefObject<HTMLButtonElement | null>, onClose: () => void) {
@@ -117,7 +117,8 @@ function useCloseInto(back: RefObject<HTMLButtonElement | null>, onClose: () => 
     closing.current = true;
     void drawInto(content.current, overlay.current, back.current).then(() => {
       onClose();
-      if (back.current) light(back.current);
+      // On the button itself: it has no row's film behind its words.
+      if (back.current) flash(back.current, "itself");
       after?.();
     });
   };

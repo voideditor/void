@@ -10,6 +10,7 @@ const { fakeCloud } = require("./fakes/cloud");
 const { TMP } = require("./lib/scratch");
 const { checkTabOverlay } = require("./lib/tabOverlay");
 const { quiet } = require("./lib/quiet");
+const { flashed } = require("./lib/flashed");
 
 const [owner, sender, teammate, team, project, device, task, agent] = Array.from({ length: 8 }, () => uuid());
 const repo = "github.com/acme/demo";
@@ -180,8 +181,8 @@ async function checkRemoteMenus(page) {
   await capture(page, "remote-menu");
   await reveal.click();
   await page.locator(".board-title", { hasText: "Demo" }).waitFor();
-  await page.locator('.kanban .task-row[data-remote][data-title="Review checkout"][data-linked]').waitFor();
-  assert.equal(await board.evaluate((row) => row.getAnimations().find((a) => a.animationName === "linked")?.effect.getTiming().iterations), 2);
+  // Its row flashing blue, as a moved row does, no ring (the user's call, Dec 22: "for board we should do blue pang").
+  assert.deepEqual(await flashed(page, '.kanban .task-row[data-remote][data-title="Review checkout"]'), { duration: 3200, on: "::before", ringed: false });
   await board.click();
   await page.locator('.remote-task[data-title="Review checkout"]').waitFor();
   assert.equal(await demoArrow(page).getAttribute("aria-expanded"), "false", "opening a teammate's session leaves the project closed");

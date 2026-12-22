@@ -18,7 +18,6 @@ import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
 import { inviteHandlers } from "./cloudInvites";
 import { oneAtATime } from "./layout";
-import { rememberHere } from "./localMemoryPass";
 import { clearMemoryCache } from "./memoryCache";
 import { forgetTeam, putOff, shareWith, sortTeams, type Sorted } from "./sharing";
 import { noteSharing, setTeamSharing, sharingHandlers } from "./teamSharing";
@@ -412,10 +411,7 @@ export function registerCloud(deps: Deps) {
   for (const row of kept?.others ?? []) if (row.org_id === kept?.current) board.others.set(row.id, row);
   onAccountChange(accountChanged);
   void restart();
-  setInterval(() => {
-    void sendShared(session, deps);
-    void rememberHere(deps.replying).catch((err: unknown) => console.error("couldn't remember a session here:", why(err)));
-  }, EVERY);
+  setInterval(() => void sendShared(session, deps), EVERY);
   app.on("browser-window-focus", () => void refreshTeams("focus").catch((err: unknown) => console.error("couldn't read the account's teams:", why(err))));
   return {
     ...registerInbox(need),

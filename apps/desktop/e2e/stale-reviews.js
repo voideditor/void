@@ -188,7 +188,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await shown()) === "on", 5000);
   check((await shown()) === "on", "Settings › Toggles › Interrupt review bots: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label > .setting-name').allInnerTexts();
-  check(labels.indexOf("Interrupt review bots") === labels.indexOf("Memory model") + 1, "its row right after Memory model", labels);
+  check(labels.includes("New worktree mode") && labels.indexOf("Interrupt review bots") === labels.indexOf("New worktree mode") + 1, "its row right after New worktree mode", labels);
   const about = await row.locator(".setting-label > .setting-about").textContent();
   check(about === TOOLTIP, `What it does under its label: "${TOOLTIP}"`, about);
   await shot("settings");

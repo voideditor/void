@@ -54,8 +54,7 @@ export function inviteActions(s: Shell) {
  * delete is "in that project's settings and at the bottom"; it lit the project's row in Team, its trash there, till then).
  */
 export function projectDeleteActions(s: Shell) {
-  // Its settings read first, so they open whole (its memory settings and skills too, on this computer for a project of no
-  // team's).
+  // Read the project's environment variable names and skills first, so its settings open whole.
   const read = (projectId: string) => {
     const project = s.state.projects.find((p) => p.id === projectId);
     return project ? readProjectSettings(queryClient, project, s.state.cloud) : undefined;

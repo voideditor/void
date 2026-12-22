@@ -33,8 +33,7 @@
   color: var(--faint);
 }
 
-/* A row with no label of its own (its section's heading names it: View memories; Environment variables): its control at
-   its left, its scope at its right, in the column every row's scope is in. */
+/* A row with no label of its own (its section's heading names it): its control at its left, its scope at its right. */
 .setting:not(:has(> .setting-label)) > .setting-scope {
   margin-left: auto;
 }

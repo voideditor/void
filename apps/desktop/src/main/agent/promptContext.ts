@@ -18,7 +18,7 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
   const cwd = thread.worktreePath;
   const [team, memories, instructions, lead, skills] = await Promise.all([
     taskProject(thread, store).then(teamPrompt),
-    memoryPrompt(thread),
+    memoryPrompt(thread, store),
     cwd ? instructionsIn(cwd) : null,
     leadOf(store, thread, model),
     skillsPrompt(thread, store),

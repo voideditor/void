@@ -603,24 +603,18 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".menu .menu-item", { hasText: "Project settings" }).click();
   const projectSettings = await followProjectLink(page, "demo");
   const repo = await projectSettings.locator(".settings-page .setting-name").allInnerTexts();
-  // Each pill's chevron in its middle, as its icon is.
-  const chevrons = await projectSettings.locator(".settings-page .pill").evaluateAll((pills) =>
-    pills.flatMap((p) => {
-      const arrow = p.querySelector(".pill-chevron svg, svg.pill-chevron");
-      if (!arrow) return [];
-      const [a, b] = [arrow.getBoundingClientRect(), p.getBoundingClientRect()];
-      return [Math.round(Math.abs(a.top + a.height / 2 - (b.top + b.height / 2)) * 10) / 10];
-    }),
-  );
-  const viewMemories = projectSettings.getByRole("button", { name: "View memories", exact: true });
+  // No pickers left in this project's settings. Settings' picker chevrons are checked in settings.js.
+  const pickers = await projectSettings.locator(".settings-page .pill").count();
+  const memories = projectSettings.locator('[data-section="memories"]');
+  const viewMemories = memories.getByRole("button", { name: "View memories", exact: true });
   const skills = await projectSettings.locator('[data-setting="Skills"]').count();
   check(
-    same(repo, ["Name", "Folder", "Automatic memories", "Memory model", "Memories", "Delete project"]) &&
+    same(repo, ["Name", "Folder", "Memories", "Delete project"]) &&
       (await projectSettings.locator('[data-section="env-vars"] h2').textContent()) === "Environment variables" &&
       (await viewMemories.isVisible()) && (await viewMemories.isEnabled()) && !skills && (await page.locator(".page.settings").count()) === 1 &&
-      chevrons.length > 0 && chevrons.every((off) => off < 0.6),
-    "16. Project settings show Memories (this computer's) after Folder and centered picker chevrons without a team",
-    { repo, skills, chevrons },
+      !pickers && (await memories.getByRole("img", { name: "Only you" }).isVisible()),
+    "16. Project settings show Memories (this computer's) after Folder without any memory choices",
+    { repo, skills, pickers },
   );
   await projectSettings.locator(".page-back").click();
   await closeSettingsAfterProject(page);

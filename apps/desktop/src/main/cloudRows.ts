@@ -101,7 +101,6 @@ export type Database = {
       orgs: Columns<{ id: string; name: string; created_by: string | null; created_at: string; invite_locked?: boolean; sharing?: boolean }>;
       chat_inbox: Columns<InboxRow>;
       memories: Columns<MemoryRow>;
-      memory_preferences: Columns<{ project_id: string; org_id: string; user_id: string }>;
       skills: Columns<SkillRow>;
       devices: Columns<{ id: string; install_id: string }>;
       projects: Columns<ProjectRow>;

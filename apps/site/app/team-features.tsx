@@ -26,7 +26,7 @@ export default function TeamFeatures() {
           </section>
           <section className={styles.column}>
             <h2>Shared memories</h2>
-            <p className="feature-line">Memories are automatically created for you and sync across your team.</p>
+            <p className="feature-line">Agents save what they learn as they work, and it syncs across your team.</p>
             <MemoryDemo />
           </section>
           <section className={styles.column}>

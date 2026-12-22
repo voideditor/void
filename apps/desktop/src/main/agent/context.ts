@@ -30,6 +30,7 @@ export interface SkillsPrompt {
 export interface MemoryPrompt {
   accountId: string | null;
   teamId: string | null;
+  writable: boolean;
   index: string;
 }
 

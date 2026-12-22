@@ -57,7 +57,7 @@ function prose(value: unknown): Part[] {
 /** A reply interrupted on an older build may have been saved separately from its chat, with no visibility metadata. */
 export const migrateDraft = (parts: Part[]): Part[] => parts.flatMap(convert);
 
-/** Keep locally visible commentary local, even after the chat is edited, synced or used for memory extraction. */
+/** Keep locally visible commentary local, even after the chat is edited or synced. */
 function convert(part: Part): Part[] {
   if (part.type === "data-compaction") return [];
   if (part.type === "text") {

@@ -281,7 +281,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(
     same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
       // Theme first, at the top of the block (the user's call, Dec 21: "toggle for light mode should go at top of that block").
-      same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New worktree mode", "Automatic memories", "Memory model", "While agents are running", "Search engine"]) &&
+      same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New worktree mode", "While agents are running", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
     "Review interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
@@ -445,7 +445,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "Automatic memories", "Memory model", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
   // Each switch, clicked: off at once and saved so; clicked again, on.
   for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
@@ -484,7 +484,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
   // Permissions were saved in this fixture.
-  const DEFAULTS = { "Automatic memories": "Save", "Memory model": "Session model", "My AI can message teammates": "Ask", "Teammates can message my AI": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  const DEFAULTS = { "My AI can message teammates": "Ask", "Teammates can message my AI": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });

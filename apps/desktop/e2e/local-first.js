@@ -72,6 +72,7 @@ fs.writeFileSync(ownFile, JSON.stringify({
 }));
 const memoriesFile = path.join(DATA, "local", "memories.json");
 const skillsFile = path.join(DATA, "local", "skills.json");
+// An older memory from automatic extraction still moves with its session, as an agent-written memory on the server.
 fs.writeFileSync(memoriesFile, JSON.stringify({ "p-demo": [{ id: "local-memory-1", name: "Theme", content: "The theme follows the system.", origin: "automatic", sourceTaskId: OWN, version: 1, createdAt: at, updatedAt: at }] }));
 const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
 
@@ -90,7 +91,7 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
   page.on("console", (msg) => msg.type() === "error" && errors.push(msg.text()));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
   await page.waitForSelector(".sidebar");
-  const uploads = () => cloud.requests.filter((r) => /^(POST|PATCH|DELETE) (tasks|task_chats|messages|projects|memories|memory_preferences|skills|rpc\/invite_link)\b/.test(r));
+  const uploads = () => cloud.requests.filter((r) => /^(POST|PATCH|DELETE) (tasks|task_chats|messages|projects|memories|skills|rpc\/invite_link)\b/.test(r));
   const showTeam = async () => {
     await page.locator(".sidebar .row-main", { hasText: /^Settings$/ }).click();
     await page.locator(".page.settings .settings-nav-item", { hasText: /^Team$/ }).click();
@@ -158,8 +159,9 @@ const readJson = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(fil
   const up = await within(() =>
     cloud.db.tasks.some((t) => t.id === OWN && t.org_id === STARTER) &&
     cloud.db.projects.some((p) => p.org_id === STARTER && p.repo === "github.com/acme/demo") &&
-    cloud.db.memories.some((m) => m.org_id === STARTER && m.name === "Theme" && m.source_task_id === OWN) &&
-    cloud.db.skills.some((s) => s.org_id === STARTER && s.name === "new-skill"));
+    cloud.db.memories.some((m) => m.org_id === STARTER && m.name === "Theme" && m.created_by === ME && m.origin === "manual" && m.source_task_id === null) &&
+    cloud.db.skills.some((s) => s.org_id === STARTER && s.name === "new-skill") &&
+    !readJson(memoriesFile)["p-demo"]?.length && !readJson(skillsFile)["p-demo"]?.length);
   const moved = { lit, up, memories: readJson(memoriesFile)["p-demo"] ?? [], skills: readJson(skillsFile)["p-demo"] ?? [] };
   check(lit === 1 && up && moved.memories.length === 0 && moved.skills.length === 0,
     "Add a member, Share: its invite link lit; the session, its project, its memory and the skill up on the team, gone from here", moved);

@@ -5,7 +5,7 @@ import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdat
 import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
-import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
+import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
@@ -127,9 +127,7 @@ export interface Api {
   setTeammateMessages: (value: TeammateMessages, direction?: MessageDirection) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
-  /** Null scope selects the app defaults. A project's settings include only its overrides. */
-  getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
-  setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
+  /** Open the project's memory folder in Finder. */
   viewMemories: (scope: MemoryScope) => Promise<void>;
   /** A team project's skills (Project settings › Skills), read again from its server, by name. */
   projectSkills: (scope: MemoryScope) => Promise<ProjectSkill[]>;

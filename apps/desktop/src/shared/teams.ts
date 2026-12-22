@@ -58,12 +58,6 @@ export interface CloudState {
  */
 export type MemoryScope = { projectId: string; teamId: string; userId: string } | { projectId: string; teamId: null; userId: null };
 
-/** Local preferences. Missing project fields inherit their global values. A null model follows the task. */
-export interface MemorySettings {
-  enabled?: boolean;
-  model?: string | null;
-}
-
 /** Shared project knowledge. The database assigns the author, timestamps and revision. */
 export interface ProjectMemory {
   id: string;

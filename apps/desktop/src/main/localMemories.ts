@@ -9,8 +9,8 @@ import { jsonFile } from "./store";
 /**
  * Memories kept on this Mac (docs/design.md, Memories), by their project's id here: a project's while it's on no team this Mac
  * shares with (the user's call, Dec 20: "everything (memories, skills, chats) should be local until the user joins/creates a
- * team"). Once it's on one, each goes up with the session it's from (cloudSync.ts: the server takes a memory only from a
- * session it has); one whose session doesn't (archived first, say) stays here, and the project's agents still get it.
+ * team"). The source task id stays local: it tells the Share preview and cloudSync.ts which memories go up with a
+ * session. One whose session doesn't (archived first, say) stays here, and the project's agents still get it.
  */
 export interface LocalMemory {
   id: string;
@@ -22,8 +22,6 @@ export interface LocalMemory {
   createdAt: number;
   updatedAt: number;
 }
-
-export type LocalChange = { add: Pick<LocalMemory, "name" | "content">[] } | { id: string; version: number; content: string };
 
 type Saved = Record<string, LocalMemory[]>;
 let made: ReturnType<typeof jsonFile<Saved>> | null = null;
@@ -46,38 +44,42 @@ export function shownMemory(memory: LocalMemory, me: { id: string; name: string 
   return { id, name, content, origin, sourceTaskId, version, createdAt, updatedAt, author: me?.name ?? "You", createdBy: me?.id ?? "", mine: true };
 }
 
-/** Saved from the session `source`: new ones, or one revised from the version read (not if it's changed since). Whether it was. */
-export async function saveLocalMemory(projectId: string, source: string, change: LocalChange): Promise<boolean> {
-  let saved = false;
+/** Serialize the name and version checks with the edit so simultaneous agents can't overwrite one another. */
+export async function saveLocalMemory(projectId: string, source: string, text: Pick<LocalMemory, "name" | "content">, previous?: ProjectMemory): Promise<LocalMemory | null> {
+  let saved: LocalMemory | null = null;
   await rewrite((all) => {
-    const now = Date.now();
     const list = [...(all[projectId] ?? [])];
-    if ("add" in change) {
-      list.push(...change.add.map(({ name, content }) => ({ id: `local-${randomUUID()}`, name, content, origin: "automatic" as const, sourceTaskId: source, version: 1, createdAt: now, updatedAt: now })));
-      saved = true;
-    } else {
-      const at = list.findIndex((m) => m.id === change.id && m.version === change.version && m.sourceTaskId === source);
+    if (list.some((m) => m.id !== previous?.id && m.name.toLowerCase() === text.name.toLowerCase())) return all;
+    const now = Date.now();
+    if (previous) {
+      const at = list.findIndex((m) => m.id === previous.id && m.version === previous.version);
       const before = list[at];
-      if (before) {
-        list[at] = { ...before, content: change.content, version: before.version + 1, updatedAt: now };
-        saved = true;
-      }
+      if (!before) return all;
+      saved = { ...before, ...text, version: before.version + 1, updatedAt: now };
+      list[at] = saved;
+    } else {
+      saved = { id: `local-${randomUUID()}`, ...text, origin: "manual", sourceTaskId: source, version: 1, createdAt: now, updatedAt: now };
+      list.push(saved);
     }
     return { ...all, [projectId]: list };
   });
   return saved;
 }
 
-/** Gone from here: up on the team's server now. */
-export async function dropLocalMemories(projectId: string, ids: ReadonlySet<string>): Promise<void> {
-  if (!ids.size) return;
+/** Removed by the agent or sent to the team. Keep any version edited while the request was in flight. */
+export async function dropLocalMemories(projectId: string, versions: ReadonlyMap<string, number>): Promise<boolean> {
+  if (!versions.size) return false;
+  let removed = false;
   await rewrite((all) => {
-    const kept = (all[projectId] ?? []).filter((m) => !ids.has(m.id));
+    const list = all[projectId] ?? [];
+    const kept = list.filter((m) => versions.get(m.id) !== m.version);
+    removed = kept.length !== list.length;
     const next = { ...all };
     if (kept.length) next[projectId] = kept;
     else delete next[projectId];
     return next;
   });
+  return removed;
 }
 
 const README = "Project memories · Kept on this computer by Void: your agents' memories in this project, one file each. Local edits are overwritten.\n";

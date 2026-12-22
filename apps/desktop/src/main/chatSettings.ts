@@ -1,5 +1,5 @@
 import type { SettingsChange, SettingsKind } from "../shared/chatSettings";
-import type { ChatDefaults, Effort, MemorySettings, ModelOption } from "../shared/types";
+import type { ChatDefaults, Effort, ModelOption } from "../shared/types";
 import { serialized } from "./layout";
 import { readJson, writeJson } from "./store";
 
@@ -12,7 +12,6 @@ type Saved = { model?: string; autoApprove?: boolean; efforts?: Record<string, E
 export type SavedSettings = Saved & {
   side?: Saved;
   before?: Saved;
-  memories?: { defaults?: MemorySettings; projects?: Record<string, MemorySettings> };
 };
 
 let file = "";

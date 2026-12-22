@@ -1,6 +1,6 @@
 import { ArrowLeft, Blocks, BookOpen, Brain, FolderArchive, FolderPlus, Info, KeyRound, MessageSquareX, ScrollText, Settings2, SlidersHorizontal, Trash2, Undo2, UserRound, UsersRound, Variable, type LucideIcon } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
-import { Fragment, Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
@@ -10,8 +10,7 @@ import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
 import { AppearanceSettings, BrowserSettings, CaffeinateSettings, CommitCreditSetting, PrivacySettings, ReviewSettings, TeammateSettings, UpdateSettings, WorktreeModeSetting } from "./settings/ConfigurationSettings";
-import { MemoryControls } from "./settings/MemorySettings";
-import { DeleteProject, knowledgeScope, memoryQuery, MemorySetting, ProjectGeneralSettings, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
+import { DeleteProject, knowledgeScope, MemorySetting, ProjectGeneralSettings, SettingScope, type ProjectListActions, type ProjectSettingsProps } from "./settings/ProjectSettings";
 import { ProjectSkills } from "./settings/ProjectSkills";
 import { ProjectsSettings } from "./settings/ProjectsSettings";
 import { ProjectKeys } from "./settings/SavedKeys";
@@ -50,7 +49,6 @@ const readLogos = (all: PluginIcons[]) =>
 export const readSettings = () =>
   Promise.allSettled([
     PluginsPage.preload(),
-    queryClient.prefetchQuery(memoryQuery(null)),
     queryClient.fetchQuery({ queryKey: ["plugins"], queryFn: api.plugins }).then(readLogos),
     queryClient.prefetchQuery({ queryKey: ["plugins-importable"], queryFn: api.importableServers }),
     queryClient
@@ -190,12 +188,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...prop
     },
     {
       id: "memories", label: "Memories", icon: Brain,
-      content: (
-        <Fragment key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"}>
-          <MemoryControls scope={scope} />
-          <MemorySetting scope={scope} />
-        </Fragment>
-      ),
+      content: <MemorySetting key={scope ? `${scope.teamId}/${scope.userId}/${project.id}` : "unavailable"} scope={scope} />,
     },
     // Its skills, every agent of it gets (docs/design.md, Skills): its team's, kept on its server as its memories are; or, on no
     // team's list, this computer's, said after its name as Environment variables' are.
@@ -281,7 +274,7 @@ function sectionsOf(state: AppState, actions: SettingsActions, providers: ReactN
     { id: "projects", label: "New projects", icon: FolderPlus, apart: true, content: <ProjectsSettings /> },
     { id: "providers", label: "Providers", icon: KeyRound, content: providers },
     { id: "plugins", label: "Plugins", icon: Blocks, bare: true, content: <Suspense fallback={null}><PluginsPage /></Suspense> },
-    { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><MemoryControls /><ReviewSettings /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
+    { id: "configurations", label: "Toggles", icon: SlidersHorizontal, content: <><AppearanceSettings /><ChatSettings /><WorktreeModeSetting /><ReviewSettings /><CommitCreditSetting /><CaffeinateSettings /><BrowserSettings /><PrivacySettings /></> },
     { id: "internal-prompts", label: "Internal prompts", icon: ScrollText, content: <InternalPromptsSettings /> },
     { id: "archived", label: "Closed chats", icon: MessageSquareX, apart: true, content: <ArchivedList empty="No closed chats" back={{ label: "Restore", icon: Undo2 }} items={chats} />, action: chats.length > 0 && <button type="button" className="button" onClick={() => actions.removeAll(archived.map((t) => t.id))}>Delete all</button> },
     { id: "worktrees", label: "Archived worktrees", icon: FolderArchive, content: <ArchivedList empty="No archived worktrees" back={{ label: "Restore", icon: Undo2 }} items={trees} />, action: trees.length > 0 && <button type="button" className="button" onClick={() => actions.deleteWorktrees(worktrees.map(({ project, worktree }) => ({ projectId: project.id, path: worktree.path })))}>Delete all</button> },

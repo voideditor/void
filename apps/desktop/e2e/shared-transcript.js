@@ -5,7 +5,7 @@ function stub(name, exports = {}) {
   const id = require.resolve("../dist/main/" + name);
   require.cache[id] = { id, filename: id, loaded: true, exports };
 }
-for (const name of ["analytics", "backgroundChats", "children", "data", "ipc", "memoryExtraction", "requests"]) stub(name);
+for (const name of ["analytics", "backgroundChats", "children", "data", "ipc", "requests"]) stub(name);
 stub("account", { ok: ({ data }) => data });
 
 const { messageRows } = require("../dist/main/cloudSync");
@@ -43,6 +43,8 @@ const hidden = [
   { ...text("PRIVATE migrated prose"), localOnly: true }, { ...tool("ask_user_text", { message: "PRIVATE question" }), localOnly: true },
   { type: "reasoning", text: "PRIVATE thinking" }, { type: "source-url", url: "PRIVATE" },
   { type: "dynamic-tool", toolName: "read_memory", input: { name: "PRIVATE" }, output: "PRIVATE" },
+  tool("create_memory", { name: "PRIVATE topic", content: "PRIVATE" }),
+  tool("update_memory", { id: "PRIVATE id", content: "PRIVATE" }), tool("delete_memory", { id: "PRIVATE id" }),
   { type: "steering-message", id: "PRIVATE", parts: [text("PRIVATE steer"), { type: "file", url: "PRIVATE" }] },
   { type: "data-compaction", data: { summary: "PRIVATE" } }, { type: "future-type", text: "PRIVATE" },
   tool("ask_user_text", { message: "PRIVATE partial" }, "input-streaming"),

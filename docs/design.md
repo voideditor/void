@@ -274,10 +274,10 @@ Cursor's, 32 by 18, its knob 14 sliding in 120ms; off, its track `--text` at 20%
 `--accent` (black, or white in dark) and its knob `--on-accent`. No hover; never dimmed: till it's read it's there but
 unseen. Interrupt review bots, Credit Void on commits and Analytics are switches, all on by default.
 While agents are running offers Caffeinate or Don’t caffeinate in a dropdown (`Picker`, a pill). The pill shows the
-current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default), or of
-three where a project can go by the global one (Automatic memories). Settings' dropdowns are words alone, no icon in the
-pill or its list, outlined on `--input` at the row's right, its list lined up with its right. When a setting depends on
-another that's off, its row stays in place at 40% opacity and its picker is disabled.
+current choice. The same goes for a choice of a few (New worktree mode offers Void's version or Git's default).
+Settings' dropdowns are words alone, no icon in the pill or its list, outlined on `--input` at the row's right,
+its list lined up with its right. When a setting depends on another that's off, its row stays in place at 40% opacity
+and its picker is disabled.
 
 ### Schedule — `ScheduleFields`, `SchedulePill`, `.schedule`
 
@@ -381,9 +381,11 @@ Share; the user's words, Dec 20). What gets shared? opens in Finder one folder o
 from this computer's files each time: its README, Sessions (each as Share sends its chats), Memories and Skills (each file
 named for its project too). Void keeps them in files of every team's (threads/, local/), so the folder is a copy. Share: its link there (Add a member's lit), and what's made in it goes up: its sessions
 (Just me's stay here; so do archived ones: Archive takes one down from the team, Restore sends it again, the user's call,
-Dec 21), its projects on its list, their skills, and each memory with its session (the server takes a memory
-only from a session it has; one whose session can't go, archived say, stays here and its project's agents still get it). A
-team joined elsewhere is asked nothing (from a server without the switch it was asked about the first time the app saw
+Dec 21), its projects on its list, their skills, and each memory with its session. Agents can create, revise and delete
+memories on this computer before sharing. Void uploads an agent-written memory as `manual` only when the task it came
+from is shared. If the task stays local (for example, it's archived), the memory stays here and the project's agents
+can still read it. Private (Just me) chats, reviewers and read-only helpers can't publish memories.
+A team joined elsewhere is asked nothing (from a server without the switch it was asked about the first time the app saw
 it: Not now or Share). Someone who isn't an owner inviting to a team that doesn't share is told only its owners can turn it
 on. New team asks nothing: a new team is its maker's alone.
 
@@ -1544,16 +1546,15 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each key on a team project indicates Local or Shared. Eligible keys have a scope picker and confirmation naming
   the team. Everyone on that team can use and copy a shared key. Any current member can change or revoke it. Shared variables stay with the team when someone leaves.
   Local keys take priority when names match. Removing a key cannot recall earlier copies or stop running commands.
-  A project not on the list of a team shared with (Sharing) has its memories on this computer: its controls work as a team project's do,
-  Memories with Only you after its name, View memories opening this computer's folder of them (a file each, and a README),
-  and Automatic memories saying it saves useful facts on this computer when you mark a session Done. A team's project out
-  of reach (another team shown, signed out) keeps all three visible and disabled. On team projects, **Automatic memories** and **Memory model** each start
-  on **Use global** with the current default in parentheses. Each can be overridden independently for this
-  account, team and project on this device. Both show **Only you**. When saving is off, Memory model stays
-  visible and disabled. **Memories**, a row as the others (Syncs across the team just after its name), has View memories at
-  its right, which opens the team’s synced folder even when saving is off: in it a folder for each
-  teammate, named for them, their agents' memories in this project in it, one file each, named for it (its name, its
-  author, how it was made and when, then what it says), and a README saying so (the user's call, Dec 19: "memory folder
+  **Memories** has one button, **View memories**, at the right. Agents write memories as they work (`create_memory`,
+  `update_memory`, `delete_memory`), not when the task is marked Done. The chat shows `Write a project memory: <name>`,
+  `Update a project memory` or `Delete a project memory`.
+  For a local project (Sharing), **Only you** follows the row's name. The button opens this computer's folder of
+  memories, one file each and a README. For No project or a team project out of reach (another team shown, signed out),
+  the button stays visible and disabled.
+  For a shared project, **Syncs across the team** follows the row's name. The button opens the team's synced folder:
+  a subfolder named for each teammate, one file per memory named for its topic (its name, its author, how it was made
+  and when, then what it says), and a README saying so (the user's call, Dec 19: "memory folder
   with a subfolder per person with that person's agent's memories which are writeonly by the person and readonly by
   all": the team's database lets each person change only their own and everyone read all; the folder is a copy, synced
   in place, its local edits overwritten).
@@ -1564,9 +1565,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   never undone); a teammate's change meanwhile, none saved over it, an error popup saying so, and the skill shown as it is
   now. New skill, an Add's row under them, makes one (new-skill), opened; Open skills folder, at the section's title's right
   (as Closed chats' Delete all), opens their synced folder. Read again as the
-  section's shown and as the app's come back to, so a teammate's change shows. A project not on the team's list (or
-  signed out) has none: None, greyed, as Environment variables' with none (a line saying skills are the team's till the
-  user's call, Dec 20: "a bit wordy").
+  section's shown and as the app's come back to, so a teammate's change shows. A project not on a shared team's list has
+  its own skills on this computer (**Only you** after the section's title). No project or a team project out of reach
+  shows None, greyed, as Environment variables' with none (the user's call, Dec 20: the longer line was "a bit wordy").
 - **Review bots** (`main/repoReviewers.ts`, `main/prReviews.ts`): a project's own reviewers, each with
   a name and what it checks, its instructions, each made in the box (its Makes, Review bot): a new project has none,
   however it's made (new, an added folder, No project). Earlier versions gave each three (Code quality, UI quality and
@@ -2043,18 +2044,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Toggles uses switches for on/off settings and dropdowns for other choices.
   **Default model** stays visible and disabled while no provider offers a model. Permissions shows the latest
   choice of Ask or Full access, as in the task box (A chat’s settings).
-  **Automatic memories** offers Save (at first) or Don’t save. **Memory model** offers Session model
-  (at first) and models grouped by provider. It’s disabled when saving is off. Both defaults apply on this
-  device. After the user marks the whole shared task Done and the final reply finishes
-  successfully, one background call can create or revise up to five memories.
-  Then Interrupt review bots, a switch, on at first (canceling old review bots), under its name “Should we cancel old
+  After New worktree mode comes Interrupt review bots, a switch, on by default. Under its name: “Should we cancel old
   review bots?”
   **Credit Void on commits** is on by default. Turn it off to stop adding `void-editor` as a
   co-author on agent commits and the first commit in new projects.
   Then While agents are running, Caffeinate (at first) or Don’t caffeinate: caffeinating, the
   computer doesn't sleep on its own while an agent's at work (its reply going and not waiting on the user, or a background
-  agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Theme, Search
-  engine, and Analytics, a switch, on (sharing) at first; off, its privacy mode.
+  agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
+  and Analytics, a switch, on (sharing) at first; off, its privacy mode.
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
   Update and the row shows the download status, then the version that's ready to install.

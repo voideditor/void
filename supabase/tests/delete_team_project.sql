@@ -36,7 +36,6 @@ begin
   insert into public.messages (id, chat_id, seq, role) values (chat::text, chat, 0, 'assistant');
   insert into public.pr_bots (org_id, project_id, name, color) values (team, project, 'Checks', 'green');
   insert into public.memories (org_id, project_id, created_by, name, content) values (team, project, owner_id, 'Example', 'Example');
-  insert into public.memory_preferences (org_id, project_id, user_id) values (team, project, owner_id);
 
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', owner_id::text, true);
@@ -67,7 +66,6 @@ begin
     or exists (select from public.task_chats where id = chat)
     or exists (select from public.messages where chat_id = chat)
     or exists (select from public.memories where project_id = project)
-    or exists (select from public.memory_preferences where project_id = project)
     or exists (select from public.pr_bots where project_id = project)
     or exists (select from void_access.project_keys where project_id = project)
     or exists (select from vault.secrets where id = any(secret_ids)) then

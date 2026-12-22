@@ -877,8 +877,8 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items, dense, 24
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
 better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
-alike: the item pointed at (or come to by the keys, or its submenu open) and the one picked, or on, both on `--selected`
-(the user's call, Dec 21: pointed at is never lighter than picked, as every standard menu), never a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
+alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
+stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
 of any length (history, branches, editors, people, projects, a select's or a pill's) as much as any; never sideways, nothing in it
 wider than it: an entry's words cut short instead (its label, for what's at its right, which is whole, but never more than

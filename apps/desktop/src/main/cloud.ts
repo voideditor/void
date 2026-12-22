@@ -111,6 +111,13 @@ export const remoteTasks = (): RemoteTask[] =>
     rank: row.rank,
   }));
 
+/**
+ * A project's repository as last known, kept between launches too, or by the row it was set up from: for the board, while git
+ * can't say (state.ts).
+ */
+export const lastRepoOf = (projectId: string): string | null =>
+  [...projectByRepo].reverse().find(([, id]) => id === projectId)?.[0] ?? teamProjects().find((r) => r.id === projectId)?.repo ?? null;
+
 const readTeams = async (client: Cloud): Promise<Team[]> => ok(await client.rpc("my_orgs"));
 
 /** The account's teams, every one, and which this computer shares with (sharing.ts): what's made in the others stays here. */

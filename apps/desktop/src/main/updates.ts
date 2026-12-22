@@ -33,6 +33,9 @@ function within<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
+/** Squirrel taking longer than it may to prepare one: given up on, it may still answer (AppUpdates.squirrelPrepared). */
+const TOO_SLOW = "Void took too long to prepare the update.";
+
 /** With autoInstallOnAppQuit off, electron-updater's Mac download only sets up the local ZIP server.
  * Wait for Squirrel itself to select and verify the matching signed bundle. Once it has, its installer waits for the app to quit. */
 function stageMac(native: Electron.AutoUpdater, ms: number): Promise<void> {
@@ -50,7 +53,7 @@ function stageMac(native: Electron.AutoUpdater, ms: number): Promise<void> {
     native.once("update-downloaded", ready);
     native.once("update-not-available", missing);
     native.once("error", failed);
-    timer = setTimeout(() => failed(new Error("Void took too long to prepare the update.")), ms);
+    timer = setTimeout(() => failed(new Error(TOO_SLOW)), ms);
     try {
       native.checkForUpdates();
     } catch (err) {
@@ -112,14 +115,38 @@ export class AppUpdates {
   private prompt: Promise<boolean> | null = null;
   private confirmed = false;
   private quitting = false;
-  /** The version a Mac has prepared: its installer waits for the app to quit to put it in. */
+  // A Mac's side (Squirrel's): the version that may go in; the one being prepared, till Squirrel answers, however late (one
+  // at a time); and the one its installer waits with, to put in as the app quits, however it quits.
+  private wanted: string | null = null;
+  private staging: string | null = null;
   private prepared: string | null = null;
+  /** How many Squirrel has prepared: one prepared as its installer's taken away is taken away again (takeBack). */
+  private arms = 0;
   private preparing: Promise<void> | null = null;
+  private removing: Promise<void> | null = null;
 
   constructor(private updater: AppUpdater, private native: Electron.AutoUpdater | null, private announce: (update: AppUpdate | null) => void, private actions: UpdateActions = { ask, flushReplies, installer: shipIt() }) {
     updater.autoDownload = false;
-    // Squirrel prepares a build only when asked (prepare). Once it has, it installs that build on exit, whatever ships later.
+    // Squirrel prepares a build only when asked (stage). Once it has, it installs that build on exit, whatever ships later.
     updater.autoInstallOnAppQuit = !native;
+    native?.on("update-downloaded", () => this.squirrelPrepared());
+    // Done with it, prepared or not.
+    native?.on("update-not-available", () => { this.staging = null; });
+    native?.on("error", () => { this.staging = null; });
+  }
+
+  /** Squirrel's answer, however late (to one given up on, too slow): kept while it's wanted, taken back if not. */
+  private squirrelPrepared(): void {
+    const version = this.staging;
+    this.staging = null;
+    this.prepared = version;
+    this.arms++;
+    if (version === null || version !== this.wanted) {
+      void this.takeBack().catch((err: unknown) => console.error("Couldn’t take back an update that’s no longer wanted:", err));
+    } else if (!this.preparing && !this.found && !this.quitting) {
+      // Given up on as too slow, then done after all: ready.
+      this.show({ version, downloaded: true });
+    }
   }
 
   /** Opening Void again can bring back an existing process. The network may still be coming up at login. */
@@ -155,15 +182,15 @@ export class AppUpdates {
   private async download(version: string | null): Promise<boolean> {
     if (this.quitting) return false;
     if (this.found?.downloaded && this.found.version === version) return false;
-    // Withdrawn, or replaced by a newer release: what was prepared mustn't go in, even as the app quits.
-    await this.withdraw();
-    if (!version) {
-      if (this.found) this.show(null);
-      return false;
-    }
-    this.show({ version, downloaded: false });
-    this.updater.autoInstallOnAppQuit = !this.native;
+    // Withdrawn, or replaced by a newer release: not ready from now (a quit meanwhile prepares nothing), then what was
+    // prepared taken back, so it can't go in as the app quits.
+    if (version) this.show({ version, downloaded: false });
+    else if (this.found) this.show(null);
     try {
+      // The one wanted again (its download or preparing failed): what Squirrel has of it, prepared or still preparing, kept.
+      if (version === null || version !== this.wanted) await this.withdraw();
+      if (!version) return false;
+      this.updater.autoInstallOnAppQuit = !this.native;
       await this.fetch(version);
       await this.prepare(version);
     } catch (err) {
@@ -195,23 +222,54 @@ export class AppUpdates {
    */
   private async prepare(version: string): Promise<void> {
     if (!this.native || this.quitting) return;
+    await this.stage(this.native, version, PREPARE_LIMIT);
+  }
+
+  /** Squirrel prepares `version`: one at a time, none while a build's taken back. Its installer then waits for the app to quit. */
+  private async stage(native: Electron.AutoUpdater, version: string, ms: number): Promise<void> {
+    await this.removing;
+    if (this.staging) throw new Error("Void is still preparing an earlier update.");
     this.show({ version, downloaded: false, preparing: true });
-    // Noted before it's done: given up on (too slow), Squirrel can still finish and set its installer going.
-    this.prepared = version;
-    this.preparing = stageMac(this.native, PREPARE_LIMIT);
+    this.wanted = version;
+    this.staging = version;
+    this.preparing = stageMac(native, ms);
     try {
       await this.preparing;
+    } catch (err) {
+      // Given up on as too slow, Squirrel's still at it: its answer, however late, is squirrelPrepared's.
+      if (!(err instanceof Error && err.message === TOO_SLOW)) this.staging = null;
+      throw err;
     } finally {
       this.preparing = null;
     }
   }
 
-  /** Forgotten only once its installer's gone: a look that couldn't take it away tries again. */
+  /** Nothing prepared may go in from now: what is, taken back. */
   private async withdraw(): Promise<void> {
     this.updater.autoInstallOnAppQuit = false;
-    if (!this.prepared) return;
-    await this.actions.installer.remove();
-    this.prepared = null;
+    this.wanted = null;
+    if (this.prepared !== null || this.removing) await this.takeBack();
+  }
+
+  /**
+   * Squirrel's installer taken away, so what it holds can't go in; again if Squirrel prepared one meanwhile (a late answer:
+   * nothing that's wanted is prepared while this goes on). Failing, it's tried again by the next look, and as the app quits.
+   */
+  private takeBack(): Promise<void> {
+    this.removing ??= (async () => {
+      let seen: number;
+      do {
+        seen = this.arms;
+        await this.actions.installer.remove();
+      } while (seen !== this.arms);
+      this.prepared = null;
+    })().finally(() => { this.removing = null; });
+    return this.removing;
+  }
+
+  /** Something prepared that mustn't go in, or being taken back. */
+  private unwanted(): boolean {
+    return this.removing !== null || (this.prepared !== null && this.prepared !== this.wanted);
   }
 
   check(): Promise<AppUpdate | null> {
@@ -263,9 +321,10 @@ export class AppUpdates {
       this.installing = null;
       return;
     }
-    // Prepared as it downloaded. Its installer gone since (taken away by hand), the Mac prepares it again.
+    // Prepared as it downloaded. Its installer gone since (taken away by hand, or with one that wasn't wanted), the Mac
+    // prepares it again, which replaces whatever its installer held.
     const { version } = this.found;
-    if (this.native && !(await this.actions.installer.armed())) {
+    if (this.native && (this.prepared !== version || this.unwanted() || !(await this.actions.installer.armed()))) {
       await this.prepare(version);
       this.show({ version, downloaded: true });
       // A session can start during signature verification on a previously idle machine.
@@ -299,16 +358,22 @@ export class AppUpdates {
     if (this.quitting) return;
     this.quitting = true;
     // A Mac still preparing a download gets a moment to finish, for it to go in as the app quits.
-    if (this.preparing) await within(this.preparing, QUIT_PREPARE_LIMIT, "Not prepared in time.").catch(() => {});
+    if (this.preparing) await within(this.preparing, QUIT_PREPARE_LIMIT, TOO_SLOW).catch(() => {});
+    // What mustn't go in (withdrawn, or replaced) is taken back before the app goes, and again if that fails.
+    if (this.native && this.unwanted()) {
+      await this.takeBack().catch(() => this.takeBack()).catch((err: unknown) => console.error("Couldn’t take back an update that’s no longer wanted: it may install as Void quits.", err));
+    }
     if (this.installing || !this.found?.downloaded) {
       // BaseUpdater can still point to the previous installer while a replacement downloads.
       this.updater.autoInstallOnAppQuit = false;
       return;
     }
-    // A Mac's prepared update goes in by itself. One whose installer was taken away is prepared again, as far as time allows.
-    if (!this.native || (await this.actions.installer.armed())) return;
+    // A Mac's prepared update goes in by itself. One whose installer's gone (taken away by hand), or that one that wasn't
+    // wanted still holds, is prepared again as far as time allows: that replaces whatever the installer held.
+    const { version } = this.found;
+    if (!this.native || (this.prepared === version && !this.unwanted() && (await this.actions.installer.armed()))) return;
     try {
-      await stageMac(this.native, QUIT_PREPARE_LIMIT);
+      await this.stage(this.native, version, QUIT_PREPARE_LIMIT);
     } catch (err) {
       console.warn("Couldn’t prepare the Mac update on quit", err);
     }

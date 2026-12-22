@@ -128,6 +128,8 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
     assert.ok(!done.messages[1].finished);
     assert.equal(done.messages[2].app, true);
     assert.equal(done.stopped, undefined);
+    // The resumed reply's own draft goes a moment after the chat's saved.
+    for (const until = Date.now() + 5000; fs.existsSync(draft) && Date.now() < until;) await delay(25);
     assert.equal(fs.existsSync(draft), false);
     assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false);
     const prompts = await next.evaluate((c) => c.prompts);
@@ -364,6 +366,24 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await page.locator(".interrupted-icon").first().waitFor({ state: "detached" });
   assert.equal(await resume.count(), 0);
   assert.deepEqual(errors, []);
+});
+
+test("a chat waiting on the user's answer as Void quits is theirs to go on with, not resumed by itself", async (t) => {
+  const first = await folderless(t);
+  await first.app.evaluate(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const { Providers } = load("./providers");
+    Providers.prototype.agentFor = async () => null;
+    Providers.prototype.languageModel = load("./providers/mock").mockModel;
+  });
+  const input = first.page.locator(".new-chat textarea");
+  await input.fill('/tool ask_user_text {"awaiting":"Tax rate","message":"What tax rate should I use?"}');
+  await input.press("Enter");
+  await first.page.locator(".messages .asks .reply-field").waitFor();
+  assert.equal((await first.page.evaluate(() => window.api.getState())).replying.length, 1);
+  await first.app.close();
+  assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false);
+  assert.deepEqual(first.errors, []);
 });
 
 test("Resume after the step limit continues the same reply with a pause icon, and never answers a question", async (t) => {

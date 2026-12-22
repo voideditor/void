@@ -6,6 +6,9 @@ const { setImmediate: turn } = require("node:timers/promises");
 const { replies } = require("../dist/main/replies");
 const { AppUpdates } = require("../dist/main/updates");
 
+// Squirrel's events: the app's own listeners alone (AppUpdates' constructor's), none of a preparation's left over.
+const ownListenersOnly = (native) => assert.deepEqual(["update-downloaded", "update-not-available", "error"].map((event) => native.listenerCount(event)), [1, 1, 1]);
+
 function activeChat(t, id = "chat") {
   replies.set(id, { state: "asked" });
   t.after(() => replies.delete(id));
@@ -54,6 +57,7 @@ function fixture(mac = true) {
     armed: async () => state.armed !== null,
     remove: async () => {
       if (state.removeError) throw new Error("launchctl failed");
+      await state.removing;
       state.removed.push(state.armed);
       state.armed = null;
     },
@@ -278,7 +282,7 @@ test("a failed launch download checks for a newer version before retrying", asyn
   assert.deepEqual(state.installs, []);
 });
 
-test("a stalled look or preparation gives up rather than spinning for good", async (t) => {
+test("a stalled look or preparation gives up rather than spinning for good, and Squirrel's late answer still counts", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
   const { state, updates, native } = fixture();
   state.look = () => new Promise(() => {});
@@ -293,10 +297,65 @@ test("a stalled look or preparation gives up rather than spinning for good", asy
   t.mock.timers.tick(5 * 60_000);
   await preparing;
   assert.equal(updates.found, null);
-  assert.deepEqual(native.eventNames(), []);
-  state.stage = null;
-  await updates.check();
+  ownListenersOnly(native);
+  // Squirrel still at it: nothing else is prepared meanwhile. Once it answers, the update's ready after all.
+  await assert.rejects(updates.check(), /still preparing/);
+  native.emit("update-downloaded");
   assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
+  assert.equal(state.armed, "0.2.44");
+  assert.deepEqual(state.removed, []);
+});
+
+test("a preparation given up on, finishing after its release was withdrawn, is taken back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { state, updates, native } = fixture();
+  state.stage = () => {};
+  const preparing = assert.rejects(updates.check(), /too long to prepare/);
+  await turn();
+  t.mock.timers.tick(5 * 60_000);
+  await preparing;
+  state.latest = null;
+  await updates.check();
+  native.emit("update-downloaded");
+  await turn();
+  assert.equal(updates.found, null);
+  assert.deepEqual(state.removed, ["0.2.44"]);
+  assert.equal(state.armed, null);
+});
+
+test("a quit while a withdrawn update's taken back waits for it, and prepares nothing again", async () => {
+  const { state, updates } = fixture();
+  await updates.check();
+  state.latest = null;
+  const gate = Promise.withResolvers();
+  state.removing = gate.promise;
+  const checking = updates.check();
+  await turn();
+  assert.equal(updates.found, null);
+  const quitting = updates.onQuit();
+  await turn();
+  gate.resolve();
+  await Promise.all([checking, quitting]);
+  assert.deepEqual(state.staged, ["0.2.44"]);
+  assert.deepEqual(state.removed, ["0.2.44"]);
+  assert.equal(state.armed, null);
+});
+
+test("a withdrawn update its removal failed for is taken back as the app quits, never taken for ready", async () => {
+  const { state, updates } = fixture();
+  await updates.check();
+  state.latest = null;
+  state.removeError = true;
+  await assert.rejects(updates.check(), /launchctl failed/);
+  assert.equal(updates.found, null);
+  assert.equal(state.armed, "0.2.44");
+  // Nothing's offered meanwhile: Update has nothing to put in.
+  await updates.install();
+  assert.deepEqual(state.installs, []);
+  state.removeError = false;
+  await updates.onQuit();
+  assert.equal(state.armed, null);
+  assert.deepEqual(state.staged, ["0.2.44"]);
 });
 
 test("a session that starts while the Mac prepares the update again gets a chance to cancel", async (t) => {
@@ -356,14 +415,14 @@ test("a Mac never offers a download it couldn't prepare, and prepares it cleanly
   state.stage = (receiver) => receiver.emit("update-not-available");
   await assert.rejects(updates.check(), /prepare/);
   assert.equal(updates.found, null);
-  assert.deepEqual(native.eventNames(), []);
+  ownListenersOnly(native);
   const started = Promise.withResolvers();
   state.stage = () => started.resolve();
   const checking = updates.check();
   await started.promise;
   native.emit("update-downloaded");
   await checking;
-  assert.deepEqual(native.eventNames(), []);
+  ownListenersOnly(native);
   assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
   await updates.install();
   assert.deepEqual(state.staged, ["0.2.44", "0.2.44", "0.2.44"]);

@@ -31,7 +31,7 @@ import { previewHandlers } from "./previews";
 import { onVerdict, prReviewEnded, prReviewHandlers, startPrReviews } from "./prReviews";
 import { look as lookAtReviewAsks, watchAsks } from "./reviewAsks";
 import { flushReplies, recoverReplies } from "./replyDrafts";
-import { stopRepliesOnQuit } from "./replies";
+import { resumableOnQuit, stopRepliesOnQuit } from "./replies";
 import { rememberCutOff, resumeCutOff, takeCutOff } from "./resumeAfterQuit";
 import { ensureNoProject, projectHandlers, projectWorktreeStatus } from "./projects";
 import * as recurring from "./recurring";
@@ -390,8 +390,8 @@ async function prepareQuit(): Promise<void> {
     quitting = false;
     return;
   }
-  // The chats this quit cuts off: they go on by themselves as the app next starts (resumeAfterQuit.ts).
-  const cutOff = replyingThreads();
+  // The chats this quit cuts off that go on by themselves as the app next starts (resumeAfterQuit.ts).
+  const cutOff = resumableOnQuit();
   stopRepliesOnQuit();
   stopAllTasks();
   await Promise.allSettled([closeTerminals(), flushAnalytics(), prepareUpdateOnQuit()]);

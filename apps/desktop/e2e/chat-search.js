@@ -89,13 +89,18 @@ chat("Another team's crossing", [user("A zebra crossing of another team's"), ai(
   const tall = await height();
   check(empty === "Search all Tasks" && (await page.locator(".chat-search-item").count()) === 0 && tall > 300, "till something's typed: “Search all Tasks”, the dialog as tall as with what it finds", { empty, tall });
   await page.fill(box, "zebra crossing");
+  const asked = await page.evaluate(() => ({ spinner: !!document.querySelector(".chat-search .command-search .chat-search-spinner"), empty: document.querySelector(".chat-search-empty")?.textContent }));
+  check(asked.spinner && asked.empty === "Searching…", "typed: a spinner in its search and “Searching…” at once, before it's searched", asked);
   await page.locator(".chat-search-item").nth(1).waitFor();
   await page.waitForFunction(() => !document.querySelector(".chat-search[aria-busy=true]"));
+  check((await page.locator(".chat-search-spinner").count()) === 0, "found: the spinner gone");
   const rows = await page.locator(".chat-search-item").evaluateAll((items) => items.map((i) => ({ title: i.querySelector(".chat-search-title")?.textContent, lit: [...i.querySelectorAll("mark")].map((m) => m.textContent.toLowerCase()) })));
   check(rows.length === 2 && rows[0].title === "Paint the crosswalks" && rows[1].title === "Map notes", "a row per chat on the boards found, its name, the words apart last; never an archived one, another team's, a review's or a removed project's", rows);
   check(rows.every((r) => r.lit.includes("zebra") && r.lit.includes("crossing")), "each word found lit in its words", rows);
   check((await height()) === tall, "as tall with what it finds as without", await height());
   await page.fill(box, "zebra crossing qqqq");
+  const again = await page.evaluate(() => ({ rows: document.querySelectorAll(".chat-search-item").length, spinner: !!document.querySelector(".chat-search-spinner"), empty: document.querySelector(".chat-search-empty")?.textContent }));
+  check(again.rows === 0 && again.spinner && again.empty === "Searching…", "typed in again: what was found goes at once, a spinner and “Searching…” in its place", again);
   await page.locator(".chat-search-empty", { hasText: "No results found" }).waitFor();
   check((await page.locator(".chat-search-item").count()) === 0 && (await height()) === tall, "none found: “No results found”, as tall", await height());
   await page.keyboard.press("Escape");

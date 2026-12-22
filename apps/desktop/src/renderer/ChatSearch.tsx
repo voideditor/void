@@ -1,5 +1,6 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
+import { LoaderCircle } from "lucide-react";
 import { Dialog, VisuallyHidden } from "radix-ui";
 import { useEffect, useMemo, useState } from "react";
 import type { ChatHit } from "../shared/chatSearch";
@@ -18,13 +19,13 @@ type Chats = ReadonlyMap<string, { title: string; project: string | undefined }>
 /**
  * ⌘K's search of the chats (docs/design.md, Search chats): what's typed, once it rests, looked for in what the user typed and
  * what the AI said in the chats on the boards of the team shown, not archived (main/chatSearch.ts); a row per chat found, its
- * message's words round what was found. What was found stays till the next search has its own, so nothing empties as it's
- * typed. Picked, it's `onOpen`'s.
+ * message's words round what was found. Typed in, what was found goes at once, a spinner and "Searching…" in its place till
+ * the new search is back. Picked, it's `onOpen`'s.
  */
 export function ChatSearch({ state, onOpen, onClose }: { state: AppState; onOpen: (hit: ChatHit) => void; onClose: () => void }) {
   const [typed, setTyped] = useState("");
   const chats = useMemo(() => boardChats(state), [state]);
-  const { shown, hits, busy } = useFound(typed, chats);
+  const { shown, hits, busy, searching } = useFound(typed, chats);
   const words = useMemo(() => (shown?.query ?? "").toLowerCase().split(" ").filter(Boolean), [shown?.query]);
   const [at, come] = useCome(hits, shown?.query);
   return (
@@ -36,7 +37,10 @@ export function ChatSearch({ state, onOpen, onClose }: { state: AppState; onOpen
             <Dialog.Title>Search chats</Dialog.Title>
           </VisuallyHidden.Root>
           <Command className="command" label="Search chats" shouldFilter={false} loop value={at} onValueChange={come}>
-            <Command.Input className="command-input" placeholder="Search" value={typed} onValueChange={setTyped} />
+            <div className="command-search">
+              <Command.Input className="command-input" placeholder="Search" value={typed} onValueChange={setTyped} />
+              {searching && <LoaderCircle size={14} className="spin chat-search-spinner" aria-label="Searching" />}
+            </div>
             {hits.length > 0 ? (
               <Command.List className="command-list chat-search-list">
                 {hits.map((hit) => (
@@ -52,7 +56,7 @@ export function ChatSearch({ state, onOpen, onClose }: { state: AppState; onOpen
               </Command.List>
             ) : (
               <p className="chat-search-empty" role="status">
-                {shown ? "No results found" : "Search all Tasks"}
+                {emptyWords(searching, shown !== undefined)}
               </p>
             )}
           </Command>
@@ -68,20 +72,28 @@ function boardChats(state: AppState): Chats {
   return new Map(state.threads.flatMap((t) => (!t.archivedAt && !t.making && t.projectId !== null && listed.has(t.projectId) ? [[t.id, { title: t.title, project: listed.get(t.projectId) }] as const] : [])));
 }
 
+/** What the list's place says with no rows: searching, none found, or nothing searched for yet. */
+function emptyWords(searching: boolean, searched: boolean): string {
+  if (searching) return "Searching…";
+  return searched ? "No results found" : "Search all Tasks";
+}
+
 /**
- * What's typed, searched for in `chats` once it rests: what it found, with what was searched for (what's shown till the next
- * is back is lit as it was found), and whether what's typed isn't answered yet (resting, or its search not back: `busy`, as
- * Plugins' search says it).
+ * What's typed, searched for in `chats` once it rests: what it found, with what was searched for, only once what's typed is
+ * answered; whether it isn't yet (resting, or its search not back: `busy`, as Plugins' search says it); and `searching`,
+ * busy with something to search for (2 letters or more), from its first key: the spinner's.
  */
 function useFound(typed: string, chats: Chats) {
   const now = typed.trim().replace(/\s+/g, " ");
   const query = useRested(now);
   const asked = query.length >= FEWEST;
-  const found = useQuery({ queryKey: ["chat-search", query], queryFn: async () => ({ query, hits: await api.searchChats(query, [...chats.keys()]) }), enabled: asked, placeholderData: keepPreviousData, staleTime: 0, gcTime: 0 });
-  const shown = asked ? found.data : undefined;
+  const found = useQuery({ queryKey: ["chat-search", query], queryFn: async () => ({ query, hits: await api.searchChats(query, [...chats.keys()]) }), enabled: asked, staleTime: 0, gcTime: 0 });
+  const busy = now !== query || (asked && found.isPending);
+  // What an earlier search found is never shown for what's typed now: it goes as a key's typed.
+  const shown = asked && !busy ? found.data : undefined;
   // Only chats the window can open: one it doesn't have (a project's taken out since) isn't listed.
   const hits = (shown?.hits ?? []).filter((hit) => chats.has(hit.threadId));
-  return { shown, hits, busy: now !== query || (asked && (found.isPending || found.isPlaceholderData)) };
+  return { shown, hits, busy, searching: busy && now.length >= FEWEST };
 }
 
 /**

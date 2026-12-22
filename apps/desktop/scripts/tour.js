@@ -798,6 +798,9 @@ async function teamScreens() {
     const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
+    // Skip goes on to the next question: both skipped, the reply ends.
+    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await chatAsks.getByText(questions[1].question).waitFor();
     await chatAsks.getByRole("button", { name: "Skip" }).click();
     await until(async () => !(await replying(CHAT)), 30000);
   }

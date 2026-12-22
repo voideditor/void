@@ -1,5 +1,5 @@
-// A no-folder chat in the built app. Hold the agent at startup to inspect the first paint, then accept input
-// without another tool call. Reject the last message and check the next turn picks up just that message.
+// A no-folder chat in the built app, with messages sent while its reply goes: the user's own interrupt it (docs/design.md,
+// Interrupting a reply), and the next turn answers them; the app's and agents' steer it, taken in as it goes.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test } = require("node:test");
@@ -43,21 +43,127 @@ async function capture(app, page, suffix = "") {
   }
 }
 
-test("steering during startup, thinking and turn completion", async (t) => {
+test("a message sent as the reply goes interrupts it: shown at once, on the same activity line, and the next turn answers it", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
-  // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact.
+  // Stub the agent: each turn works till it's stopped, as a real one does. The store, MCP bridge, reports, streaming and
+  // follow-up path are the app's own.
   const control = await app.evaluateHandle(({ app, BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0].setSize(1200, 860);
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
     const { deliver } = load("./agent/reports");
+    const { stateChanged } = load("./state");
+    const prompts = [];
+    const stopped = [];
+    const control = {
+      deliver, prompts, stopped,
+      running(threadId) {
+        load("./tasks").workOf = () => ({
+          [threadId]: [{ id: "helper", kind: "agent", title: "Check totals", toolCallId: "helper", background: true, startedAt: Date.now(), endedAt: null }],
+        });
+        stateChanged();
+      },
+    };
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      const say = (delta) => turn.emit({ type: "text", delta });
+      if (turn.ephemeral) return say("Example task");
+      prompts.push(turn.prompt);
+      const n = prompts.length;
+      turn.emit({ type: "session", id: "session" });
+      if (n === 1) {
+        const call = { name: "todo_write", arguments: { todos: [{ content: "Check totals", status: "in_progress" }] } };
+        await fetch(turn.mcp.url, {
+          method: "POST", headers: { authorization: "Bearer " + turn.mcp.token },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: call }),
+        });
+      }
+      say(`Working on turn ${n}`);
+      await new Promise((resolve) => (turn.signal.aborted ? resolve() : turn.signal.addEventListener("abort", resolve, { once: true })));
+      stopped.push(n);
+      // A moment to wind down, as an agent takes to stop.
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    };
+    return control;
+  });
+  const send = async (text) => {
+    const input = page.locator(".composer textarea:visible");
+    await input.fill(text);
+    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+    await input.press("Enter");
+  };
+  await send("Review checkout");
+  const log = page.locator(".messages:not([hidden])");
+  await log.getByText("Working on turn 1").waitFor();
+  await log.locator(".chat-plan").waitFor();
+  await log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille").waitFor();
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await control.evaluate((c, id) => c.running(id), id);
+  await log.getByRole("button", { name: "1 background agent running" }).waitFor();
+  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), "Interrupt");
+  // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
+  const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
+  const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
+  await control.evaluate((c, args) => c.deliver(...args), [id, report]);
+  await send("Also check refunds");
+  const sent = (text) => log.locator(".user-message", { hasText: text });
+  const first = sent("Also check refunds");
+  await first.waitFor();
+  const look = (el) => {
+    const bubble = el.querySelector(".message");
+    const css = getComputedStyle(bubble);
+    return [css.opacity, css.outlineStyle, css.backgroundColor, css.color, css.padding, css.borderRadius, el.getAnimations().length, bubble.getAnimations().length, !!el.querySelector('button[aria-label="Remove"]')];
+  };
+  assert.deepEqual(await first.evaluate(look), await sent("Review checkout").evaluate(look), "an ordinary message at once, nothing to take back");
+  assert.ok(await first.evaluate((q) => {
+    const pane = q.closest(".messages");
+    const { top, bottom } = q.getBoundingClientRect();
+    const gap = parseFloat(getComputedStyle(q.closest(".messages-inner")).rowGap);
+    const plan = pane.querySelector(".chat-plan").getBoundingClientRect();
+    const thinking = pane.querySelector(".reply-pending").getBoundingClientRect();
+    return Math.abs(top - plan.bottom - gap) < 1 && Math.abs(thinking.top - bottom - gap) < 1 && pane.querySelector(".reply-pending").innerText.trim() === "Thinking";
+  }), "the message sits between the plan and Thinking with normal spacing");
+  await capture(app, page, "-interrupt");
+  // The turn stops; the report and the message go as the next, on the same line, its cube never redrawn.
+  await log.getByText("Working on turn 2").waitFor();
+  assert.deepEqual(await control.evaluate((c) => c.stopped), [1]);
+  assert.ok(JSON.stringify(await control.evaluate((c) => c.prompts[1])).includes("Also check refunds"));
+  assert.ok(await cube.isVisible(), "the same cube from the send into the next turn");
+  assert.equal(await log.locator("canvas.void-braille").count(), 1);
+  assert.equal(await log.locator(".steers").count(), 0);
+  assert.equal(await sent("Also check refunds").count(), 1);
+  assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
+  assert.ok(await sent("Also check refunds").evaluate((node) => node.previousElementSibling?.matches(".chat-plan")), "the plan stays above the message sent after its reply");
+  // Stop as the reply stops for a message: the message stays, unanswered, and nothing follows it.
+  await send("Check shipping too");
+  await page.locator('.composer button[aria-label="Stop"]').click();
+  await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
+  await log.locator(".reply-pending").waitFor({ state: "detached" });
+  const saved = await savedChat(page, id);
+  assert.deepEqual(await control.evaluate((c) => ({ prompts: c.prompts.length, stopped: c.stopped })), { prompts: 2, stopped: [1, 2] });
+  assert.deepEqual(saved.messages.filter((m) => m.role === "user" && !m.app).map((m) => m.text), ["Review checkout", "Also check refunds", "Check shipping too"]);
+  assert.equal(saved.messages.at(-1).text, "Check shipping too");
+  assert.deepEqual(saved.messages.filter((m) => m.app).map((m) => m.text), [report]);
+  assert.equal(saved.steers, undefined);
+  await page.locator('.composer button[aria-label="Resume"]').waitFor();
+  assert.deepEqual(errors, []);
+});
+
+test("messages that steer a reply (the app's, agents'), taken in as it goes: its activity line, plan and reports", async (t) => {
+  const { app, page, errors } = await folderless(t, RETINA);
+  // Stub the agent and its work, leaving the store, MCP bridge, steering, streaming and follow-up path intact. The user's own
+  // messages interrupt a reply (the test above); these steer it, sent as the app sends its own (state.ts steered).
+  const control = await app.evaluateHandle(({ app, BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0].setSize(1200, 860);
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const { deliver } = load("./agent/reports");
+    const { steered, stateChanged } = load("./state");
     const ready = Promise.withResolvers();
     const accept = Promise.withResolvers();
     const end = Promise.withResolvers();
     const prompts = [];
     const received = [];
-    const { stateChanged } = load("./state");
     const control = {
       deliver, ready, accept, prompts, received,
+      steer: (threadId, text) => steered(threadId, text, [], {}),
       running(threadId) {
         load("./tasks").workOf = () => ({
           [threadId]: [{ id: "helper", kind: "agent", title: "Check totals", toolCallId: "helper", background: true, startedAt: Date.now(), endedAt: null }],
@@ -96,90 +202,41 @@ test("steering during startup, thinking and turn completion", async (t) => {
     };
     return control;
   });
-  const send = async (text) => {
-    const input = page.locator(".composer textarea:visible");
-    await input.fill(text);
-    await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
-    await input.press("Enter");
-  };
-  await send("Review checkout");
+  const input = page.locator(".composer textarea:visible");
+  await input.fill("Review checkout");
+  await page.locator('.composer button[aria-label="Send"]:enabled').waitFor();
+  await input.press("Enter");
   const log = page.locator(".messages:not([hidden])");
   await log.locator(".chat-plan").waitFor();
   const thinkingAfterPlan = log.locator(":is(.chat-plan, .reply:has(> .chat-plan:last-child)) + .reply-pending canvas.void-braille");
   await thinkingAfterPlan.waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const steer = (text) => control.evaluate((c, [id, text]) => c.steer(id, text), [id, text]);
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  const startupCube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
-  await send("Also check refunds");
+  const burst = "Also check refunds\nFirst burst\nSecond burst";
+  await steer(burst);
   const sent = (text) => log.locator(".user-message", { hasText: text });
-  const first = sent("Also check refunds");
-  await first.waitFor();
-  assert.equal(await first.count(), 1);
-  assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
-  assert.equal(await log.getByText("[agent report]", { exact: false }).count(), 0);
-  assert.equal(await log.locator(".steer-queue, [aria-label='Queued messages']").count(), 0);
+  await sent("Second burst").waitFor();
   const look = (el) => {
     const bubble = el.querySelector(".message");
     const css = getComputedStyle(bubble);
     return [css.opacity, css.outlineStyle, css.backgroundColor, css.color, css.padding, css.borderRadius, el.getAnimations().length, bubble.getAnimations().length];
   };
-  assert.deepEqual(await first.evaluate(look), await sent("Review checkout").evaluate(look));
+  assert.deepEqual(await sent("Second burst").evaluate(look), await sent("Review checkout").evaluate(look));
   const helper = log.getByText("Background agent Helper says", { exact: true });
   assert.equal(await helper.count(), 0);
-  assert.ok(await first.evaluate((q) => {
-    const pane = q.closest(".messages");
-    const { top, bottom } = q.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(q.closest(".messages-inner")).rowGap);
-    const plan = pane.querySelector(".chat-plan").getBoundingClientRect();
-    const thinking = pane.querySelector(".reply-pending").getBoundingClientRect();
-    const running = pane.querySelector(".running").getBoundingClientRect();
-    return Math.abs(top - plan.bottom - gap) < 1 && Math.abs(thinking.top - bottom - gap) < 1 && running.top > thinking.bottom;
-  }), "the interruption sits between the plan and Thinking with normal spacing");
-  assert.ok(await startupCube.isVisible(), "the same cube moves below an interruption during startup");
-  await capture(app, page, "-thinking");
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
   await card.getByText("Run the checkout tests").waitFor();
   assert.equal(await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count(), 0);
   await capture(app, page);
-  // Even a long interruption can be expanded, scrolled and taken back while waiting for delivery.
-  const long = Array.from({ length: 35 }, (_, i) => "Detail " + i).join("\n");
-  await send(long);
-  const last = sent("Detail 34");
-  await last.getByRole("button", { name: "Remove", disabled: false }).waitFor();
-  assert.deepEqual(await log.locator(".steer .message-text").allTextContents(), ["Also check refunds\n" + long]);
-  await last.getByRole("button", { name: "See more" }).click();
-  await page.waitForFunction(() => {
-    const pane = document.querySelector(".messages:not([hidden])");
-    const last = pane.querySelector(".messages-inner").lastElementChild;
-    return pane.scrollTop > 0 && last.getBoundingClientRect().bottom <= pane.getBoundingClientRect().bottom;
-  });
-  assert.ok(await log.evaluate((pane) => {
-    const top = (selector) => pane.closest(".thread").querySelector(selector).getBoundingClientRect().top;
-    const selectors = [".asks", ".running", ".steers"];
-    const before = selectors.map(top);
-    const input = top(".thread-composer");
-    const distance = pane.scrollTop;
-    pane.scrollTop = 0;
-    const moved = selectors.every((selector, i) => Math.abs(top(selector) - before[i] - distance) < 1);
-    const fixed = top(".thread-composer") === input;
-    pane.scrollTop = distance;
-    return moved && distance > 0 && fixed;
-  }), "the request, activity and messages scroll together while the input stays in place");
-  await last.getByRole("button", { name: "Remove" }).click();
-  await last.waitFor({ state: "detached" });
-  assert.equal(await first.count(), 0);
-  assert.equal(await page.locator(".composer textarea:visible").inputValue(), "Also check refunds\n" + long);
   await card.getByRole("button", { name: "Deny" }).click();
   assert.equal(await control.evaluate((c) => c.answer), false);
   await card.waitFor({ state: "detached" });
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
-  await send("Also check refunds");
-  await first.getByRole("button", { name: "Remove", disabled: false }).waitFor();
-  const burst = await burstDuringSave(app, page, log, id);
   const queued = await savedChat(page, id);
   assert.deepEqual(queued.steers.map((s) => s.text), [report, burst]);
   await control.evaluate((c) => c.ready.resolve());
@@ -188,7 +245,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", burst]);
   assert.ok(await sent("Second burst").evaluate((node) => node.nextElementSibling?.matches(".reply-pending")),
-    "Thinking stays below the last interruption after acceptance without waiting for new output");
+    "Thinking stays below the last message taken in, without waiting for new output");
   // A new canvas would restart the animation at each change of activity.
   assert.ok(await cube.isVisible(), "the same cube stays visible through saving and delivery");
   const emit = (event) => control.evaluate((c, event) => c.emit(event), event);
@@ -274,7 +331,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
   assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");
   await emit({ type: "compaction", state: "made" });
-  await send("Check shipping too");
+  await steer("Check shipping too");
   const shipping = sent("Check shipping too");
   await shipping.waitFor();
   await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.messages.some((m) => m.text === "Check shipping too")), id);
@@ -286,7 +343,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.equal(await shipping.count(), 1);
   assert.deepEqual(await shipping.evaluate(look), await sent("Review checkout").evaluate(look));
   assert.ok(before?.height && (await shipping.boundingBox())?.height === before.height);
-  await send("Next turn");
+  await steer("Next turn");
   await log.getByText("Follow-up complete").waitFor();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
@@ -303,43 +360,6 @@ test("steering during startup, thinking and turn completion", async (t) => {
   assert.deepEqual(saved.messages.filter((m) => m.role === "user" && !m.app).map((m) => m.text), ["Review checkout", burst, "Check shipping too", "Next turn"]);
   assert.deepEqual(errors, []);
 });
-
-// Block one save in the renderer IPC handler. Enter on the next draft must still work on the first frame.
-async function burstDuringSave(app, page, log, id) {
-  const block = await app.evaluateHandle(({ BrowserWindow }) => {
-    const save = Promise.withResolvers();
-    BrowserWindow.getAllWindows()[0].webContents.ipc.handleOnce("sendSteer", (_, args) => {
-      save.args = args;
-      return save.promise;
-    });
-    return save;
-  });
-  const box = page.locator(".composer textarea:visible");
-  let burst = "Also check refunds";
-  for (const text of ["First burst", "Second burst"]) {
-    await box.fill(text);
-    const frame = await box.evaluateHandle((input) => ({ first: new Promise((resolve) => {
-      input.addEventListener("keydown", () => requestAnimationFrame(() => {
-        const messages = [...document.querySelectorAll(".messages:not([hidden]) .user-message .message-text")];
-        const bubble = messages.at(-1)?.closest(".message");
-        const style = bubble && getComputedStyle(bubble);
-        const thinking = bubble?.closest(".messages").querySelector(".reply-pending");
-        const below = thinking && thinking.getBoundingClientRect().top >= bubble.getBoundingClientRect().bottom;
-        resolve([input.value, messages.map((el) => el.textContent), style?.opacity, style?.outlineStyle, bubble?.getAnimations().length, below]);
-      }), { once: true });
-    }) }));
-    await box.press("Enter");
-    burst += "\n" + text;
-    assert.deepEqual(await frame.evaluate((f) => f.first), ["", ["Review checkout", burst], "1", "none", 0, true]);
-  }
-  const args = await block.evaluate((save) => save.args);
-  const result = await page.evaluate((args) => window.api.sendSteer(...args), args);
-  await block.evaluate((save, result) => save.resolve(result), result);
-  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.at(-1)?.text.endsWith("Second burst")), id);
-  assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", burst]);
-  await block.dispose();
-  return burst;
-}
 
 test("before the first output, another send restarts one combined prompt and Edit takes it back", { timeout: 30000 }, async (t) => {
   const { app, page, errors } = await folderless(t);
@@ -464,7 +484,12 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   assert.equal(await input.inputValue(), "Held input\nAnother correction\nStill typing");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Check shipping"]);
   assert.deepEqual(await agent.evaluate((a) => a.received), []);
-  await enter(page, "Check the rate");
+  // Taken in just before the turn ends (a message that steers: the app's; the user's own interrupt it), it's still answered.
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  await app.evaluate(({ app }, id) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    return load("./state").steered(id, "Check the rate", [], {});
+  }, id);
   await log.getByText("Late input answered", { exact: true }).waitFor();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
@@ -570,7 +595,13 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   const rows = log.locator(".user-message .message-text, .reply");
   await enter(page, "Review checkout");
   await log.getByText("Done. **Git", { exact: true }).waitFor();
-  await enter(page, "Include shipping");
+  // Messages that steer the turn (the app's, as state.ts steered sends them; the user's own interrupt it), each to Codex.
+  const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
+  const steer = (text) => app.evaluate(({ app }, [id, text]) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    return load("./state").steered(id, text, [], {});
+  }, [id, text]);
+  await steer("Include shipping");
   await server.evaluate((s) => s.received[0].promise);
   await server.evaluate((s) => {
     s.user(s.ids[0]);
@@ -582,9 +613,9 @@ test("Codex places input at the user item and retracts only the abandoned draft,
   assert.deepEqual(await rows.allTextContents(), [...start, "Checking shipping"]);
   // Once handed to the CLI, a steer stays distinct even before its user item arrives. A genuine
   // completion after both RPCs still belongs before both inputs.
-  await enter(page, "And tax");
+  await steer("And tax");
   await server.evaluate((s) => s.received[1].promise);
-  await enter(page, "And refunds");
+  await steer("And refunds");
   await server.evaluate((s) => s.received[2].promise);
   await server.evaluate((s) => {
     s.message("next", "Checking shipping now.");

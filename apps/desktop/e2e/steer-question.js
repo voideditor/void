@@ -1,10 +1,10 @@
-// A steer and what its reply asks the user (ask_user_text; docs/design.md, Asks and Steering a reply), through the mock model
-// (--mock-ai), in the built desktop app, hidden. A steer is never the answer to a question its reply asked: saved right behind
-// one (as Claude Code takes a steer in with that call's result), it isn't titled with it. Waiting as the reply asks, it keeps
-// the question from being asked at all: nothing of it shows, the turn isn't ended, the agent's told the user wrote without
-// seeing it, and the same turn goes on to the steer. Asked with nothing waiting, the reply waits on it: answered on its card's
-// line, its answer shows under it and the reply goes on with it; a steer sent instead skips it, titled with nothing, and the
-// reply goes on to the steer. The input box says Steer while a reply goes (waiting on a question too), Reply otherwise.
+// A message sent while a reply goes and what the reply asks the user (ask_user_text; docs/design.md, Asks and Interrupting a
+// reply), through the mock model (--mock-ai), in the built desktop app, hidden. A steer is never the answer to a question its
+// reply asked: saved right behind one (as Claude Code takes a steer in with that call's result), it isn't titled with it. Sent
+// as the reply works, a message interrupts it before it asks: nothing of the question shows, and the next turn answers the
+// message. Asked with nothing waiting, the reply waits on it: answered on its card's line, its answer shows under it and the
+// reply goes on with it; a message sent instead interrupts the reply, its call ending stopped, titled with nothing, and the
+// next turn answers it. The input box says Interrupt while a reply goes (waiting on a question too), Reply otherwise.
 // Usage: node e2e/steer-question.js [shot-prefix]   (with a prefix, its screens light and dark in <scratch>/shots)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -125,26 +125,23 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   check((await placeholder()) === "Reply", "no reply going: the input box says Reply", await placeholder());
   await capture("saved");
 
-  // ---- a steer waiting as its reply asks: not asked; the same turn goes on to the steer
+  // ---- a message sent as its reply works: it interrupts the reply before it asks, and the next turn answers the message
   let had = saved().messages.length;
   // After the read, during the next step: before any output a send would extend the initial prompt instead.
   await send('/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
   await chat.locator(".tool-call-title", { hasText: "Read README.md" }).waitFor({ timeout: 10000 });
-  const steering = await until(async () => (await placeholder()) === "Steer", "Steer", 5000).then(() => true, () => false);
-  check(steering, "a reply going: the input box says Steer", await placeholder());
+  const interrupting = await until(async () => (await placeholder()) === "Interrupt", "Interrupt", 5000).then(() => true, () => false);
+  check(interrupting, "a reply going: the input box says Interrupt", await placeholder());
   await send("Make it bold");
-  await chat.locator(".steer", { hasText: "Make it bold" }).waitFor({ timeout: 5000 });
-  check((await placeholder()) === "Steer", "still Steer once a steer's sent", await placeholder());
-  await capture("steer");
-  await turnOver(had, 4, "the turn, gone on to the steer");
+  await capture("interrupt");
+  await turnOver(had, 4, "the next turn, answering the message");
   const turn = saved().messages.slice(had);
-  const asked = turn[1]?.parts?.find((p) => p.type === "tool-ask_user_text");
+  const asked = turn.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   check(
-    same(turn.map((m) => `${m.role}${m.steered ? " steered" : ""}`), ["user", "assistant", "user steered", "assistant"]) && turn[2].text === "Make it bold" && asked?.output?.shown === false && /before seeing this/.test(asked.output.note ?? ""),
-    "asked with the user's steer waiting, the question isn't: its agent's told the user wrote without seeing it",
-    { turn: turn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 50)}`), output: asked?.output },
+    same(turn.map((m) => m.role), ["user", "assistant", "user", "assistant"]) && turn[2].text === "Make it bold" && !asked && turn[3].text.includes("Make it bold"),
+    "sent as the reply works, a message interrupts it before it asks: the question's never asked, and the next turn answers the message",
+    { turn: turn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 50)}`), asked: asked?.state },
   );
-  check(turn[3].id === `${turn[1].id}-2` && turn[3].finished && turn[3].text.includes("Make it bold"), "and the same turn goes on to the steer: not ended by the question, no turn of its own after", { ids: turn.map((m) => m.id), finished: turn[3].finished });
   await chat.locator(".reply", { hasText: "Make it bold" }).last().waitFor({ timeout: 10000 });
   const shown = {
     title: await titleOf("Make it bold"),
@@ -162,7 +159,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   await send('/tool ask_user_text {"awaiting":"Pick a font"}');
   await waitingOn("Pick a font");
   const asking = { replying: await replying(), line: await line.getAttribute("placeholder"), box: await placeholder() };
-  check(!saved().steers?.length && same(asking, { replying: true, line: "Reply", box: "Steer" }), "the previous steer doesn't skip a new question: the reply waits on its card; the input box steers", asking);
+  check(!saved().steers?.length && same(asking, { replying: true, line: "Reply", box: "Interrupt" }), "the previous message doesn't skip a new question: the reply waits on its card; the input box interrupts", asking);
   await capture("asking");
   await line.fill("Serif");
   await line.press("Enter");
@@ -174,22 +171,23 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   check(under === "Pick a font\nSerif", "the answer shows under the question, in the reply", under);
   await capture("answered");
 
-  // ---- a steer sent while it waits skips it: no title over it, and the reply goes on to it
+  // ---- a message sent while it waits interrupts the reply: its call ends stopped, no title over the message, and the next turn
+  // answers it
   had = saved().messages.length;
   await send('/tool ask_user_text {"awaiting":"Pick a weight"}');
   await waitingOn("Pick a weight");
   await send("Make it all caps");
-  check(await until(async () => !(await chat.locator(".asks").count()), "the card gone", 5000).then(() => true, () => false), "a steer skips it: its card's gone");
-  await turnOver(had, 4, "the turn, gone on to the steer");
+  check(await until(async () => !(await chat.locator(".asks").count()), "the card gone", 5000).then(() => true, () => false), "a message ends it: its card's gone");
+  await turnOver(had, 4, "the next turn, answering the message");
   const skippedTurn = saved().messages.slice(had);
   const weight = skippedTurn.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   check(
-    weight?.output?.skipped === true && /wrote to you in the chat instead/.test(weight.output.note ?? "") && skippedTurn.some((m) => m.steered && m.text === "Make it all caps") && skippedTurn.at(-1).text.includes("Make it all caps"),
-    "its call returns skipped, its agent told the message that comes next is no answer, and the reply goes on to it",
-    { output: weight?.output, turn: skippedTurn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
+    weight?.state === "output-error" && weight.errorText === "The user stopped this." && skippedTurn.some((m) => m.role === "user" && m.text === "Make it all caps") && skippedTurn.at(-1).text.includes("Make it all caps"),
+    "its call ends stopped, and the next turn answers the message",
+    { state: weight?.state, error: weight?.errorText, turn: skippedTurn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
   );
   const over = await until(async () => (await placeholder()) === "Reply", "Reply", 5000).then(() => true, () => false);
-  check((await titleOf("Make it all caps")) === null && over, "the steer has no title over it; the reply over: Reply", { title: await titleOf("Make it all caps"), placeholder: await placeholder() });
+  check((await titleOf("Make it all caps")) === null && over, "the message has no title over it; the reply over: Reply", { title: await titleOf("Make it all caps"), placeholder: await placeholder() });
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

@@ -1,6 +1,6 @@
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { store } from "./data";
-import { createWorktree, git, hasCommit, renameBranch, worktreesOf } from "./git";
+import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
 import { branchName } from "./messages";
 import { liveProject, shownWorktrees } from "./state";
@@ -107,7 +107,7 @@ async function pastMerged(thread: Thread): Promise<void> {
   const moveOn = async (w: Worktree & { branch: string }, from: string) => {
     const name = await freeName(repo, w.branch);
     // What's not committed goes along, as switching branches takes it.
-    await git(w.path, "switch", "--quiet", "-c", name, from);
+    await slowGit(w.path, "switch", "--quiet", "-c", name, from);
     layout.pastBranches[w.path] = [...(layout.pastBranches[w.path] ?? []), w.branch];
     worktreeChanged(w.path);
     return name;

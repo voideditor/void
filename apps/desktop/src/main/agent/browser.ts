@@ -3,10 +3,11 @@ import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { agentTab, closeTab, listTabs, navigate, openPage, page, settle, type Tab } from "../browser";
-import type { Request } from "../browserCdp";
+import { answered, type Request } from "../browserCdp";
 import { modifierBits } from "../browserKeys";
 import { FILE_INPUT, FOCUS, HAS_TEXT, POINT, SELECT, SNAPSHOT } from "../browserScripts";
 import { emit } from "../ipc";
+import { MAX_PAGE_S, PAGE_S, timeLimited } from "../timeLimit";
 import { approve, tool, type ToolContext } from "./context";
 
 /**
@@ -32,6 +33,7 @@ const Scrolled = z.object({ scrollX: z.number(), scrollY: z.number() });
 const Selected = z.union([z.null(), z.object({ selected: z.array(z.string()) }), z.object({ checked: z.boolean() }), z.object({ options: z.array(z.string()) }), z.object({ kind: z.string() })]);
 
 const tab = z.string().optional().describe("Which tab (from browser_open or browser_tabs); the one you last used if not given");
+const timeout_seconds = z.number().int().min(1).max(MAX_PAGE_S).optional().describe(`Default ${PAGE_S}`);
 const ref = z.string().describe("Its ref from browser_snapshot or browser_find, like e3");
 /** An element, or a point in the last screenshot. */
 const target = {
@@ -51,8 +53,9 @@ function byRef(ref: string): string {
   return `document.querySelector('[data-agent-ref="${ref}"]')`;
 }
 
-const run = (tab: Tab, script: string, ...args: string[]): Promise<unknown> => tab.view.webContents.executeJavaScript(`(${script})(${args.join(", ")})`);
-const sizeOf = async (tab: Tab) => Size.parse(await tab.view.webContents.executeJavaScript("({ width: innerWidth, height: innerHeight })"));
+const evaluate = (tab: Tab, code: string): Promise<unknown> => answered(tab.view.webContents.executeJavaScript(code));
+const run = (tab: Tab, script: string, ...args: string[]) => evaluate(tab, `(${script})(${args.join(", ")})`);
+const sizeOf = async (tab: Tab) => Size.parse(await evaluate(tab, "({ width: innerWidth, height: innerHeight })"));
 
 /** Where to act: an element's middle (scrolled into view, unless `stay`), else a point in the last screenshot. */
 async function pointOf(tab: Tab, { ref, x, y }: Target, stay = false) {
@@ -73,19 +76,25 @@ export function browserTools(ctx: ToolContext) {
   return { ...pageTools(ctx), ...pointerTools(ctx), ...keyTools(ctx), ...devTools(ctx) };
 }
 
+/** A page the agent opens (`load`), for as long as it gives it: past that it's told, its tab left loading. Those the user opens have no limit. */
+const loaded = <T>(url: string, load: () => Promise<T>, seconds = PAGE_S): Promise<T> => {
+  const late = `${url} timed out after ${seconds} s. Its tab is still open, and may still be loading: look at it with browser_snapshot, or if it's just slow, go there again with browser_navigate and a longer timeout_seconds (${MAX_PAGE_S} at most).`;
+  return timeLimited(seconds * 1000, late, load);
+};
+
 /** Opening pages, reading them, and closing them. */
 function pageTools({ threadId }: ToolContext) {
   return {
     browser_open: tool({
       description:
         "Open a URL in a new browser tab beside this chat, e.g. a local dev server or a docs page; the user sees it and can use it too. Each page you open gets its own tab. Read it with browser_snapshot.",
-      inputSchema: z.object({ url: z.string() }),
-      execute: async ({ url }) => openPage(threadId, url),
+      inputSchema: z.object({ url: z.string(), timeout_seconds }),
+      execute: async ({ url, timeout_seconds }) => loaded(url, () => openPage(threadId, url), timeout_seconds),
     }),
     browser_navigate: tool({
       description: "Go to a URL in a browser tab that's open (the one you last used if not given), or in a new one if none is.",
-      inputSchema: z.object({ url: z.string(), tab }),
-      execute: async ({ url, tab }) => navigate(threadId, url, tab),
+      inputSchema: z.object({ url: z.string(), tab, timeout_seconds }),
+      execute: async ({ url, tab, timeout_seconds }) => loaded(url, () => navigate(threadId, url, tab), timeout_seconds),
     }),
     browser_tabs: tool({
       description: "The browser tabs opened beside this chat that are still open, with their URLs and titles.",
@@ -126,7 +135,7 @@ function pageTools({ threadId }: ToolContext) {
       // A JPEG in the page's pixels, at most 1280 wide: the agent's x and y are its own.
       execute: async ({ tab: id }) => {
         const tab = agentTab(threadId, id);
-        const image = await tab.view.webContents.capturePage();
+        const image = await answered(tab.view.webContents.capturePage());
         if (image.isEmpty()) throw new Error("The page hasn't drawn anything yet.");
         const size = await sizeOf(tab);
         const width = Math.min(size.width, SHOT_WIDTH);
@@ -201,7 +210,7 @@ function pointerTools({ threadId }: ToolContext) {
           await tab.cdp.wheel(at, across * amount * WHEEL_PX, down * amount * WHEEL_PX);
           await sleep(SCROLLED_MS);
         }
-        const scrolled = Scrolled.parse(await tab.view.webContents.executeJavaScript("({ scrollX: Math.round(scrollX), scrollY: Math.round(scrollY) })"));
+        const scrolled = Scrolled.parse(await evaluate(tab, "({ scrollX: Math.round(scrollX), scrollY: Math.round(scrollY) })"));
         return { ...page(tab), ...scrolled };
       },
     }),
@@ -228,7 +237,7 @@ function keyTools({ threadId, signal }: ToolContext) {
       execute: async ({ ref, text, submit, tab: id }) => {
         const tab = agentTab(threadId, id);
         if (ref !== undefined && (await run(tab, FOCUS, byRef(ref))) !== true) throw noRef(ref);
-        await tab.view.webContents.insertText(text);
+        await answered(tab.view.webContents.insertText(text));
         if (submit) {
           await tab.cdp.press("Enter");
           await settle(tab.view.webContents);

@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { TaskStatus } from "../shared/kanban";
-import { fromApp, userCall } from "../shared/spec";
-import { fieldsOf, savedLog, specOf } from "../shared/specState";
+import { appOutput, fieldsOf } from "../shared/messages";
 import type { Message, ProjectMemory, Thread, ThreadHead } from "../shared/types";
 import { store } from "./data";
 import { parseAs } from "./json";
@@ -35,15 +34,12 @@ function prose(text: string, secrets: string[]): string {
     .split(/\r?\n/).filter((line) => line.length <= 4096 && !COMMAND.test(line) && !SENSITIVE.test(line) && !secrets.some((s) => line.includes(s))).join("\n").trim();
 }
 
-/** A successfully finished reply, allowing a later compaction or user mark on a spec item. */
+/** A successfully finished reply, allowing a later compaction. */
 function outcome(thread: Thread): Message | null {
   for (let i = thread.messages.length - 1; i >= 0; i--) {
     const message = thread.messages[i];
     if (!message || message.summary) continue;
-    if (message.role === "user") {
-      if (thread.mode === "spec" && userCall(message.text).name === "done") continue;
-      return null;
-    }
+    if (message.role === "user") return null;
     if (message.parts?.length && message.parts.every((p) => p.type === "data-compaction")) continue;
     return message.finished && !message.ranOut && !message.app ? message : null;
   }
@@ -52,20 +48,19 @@ function outcome(thread: Thread): Message | null {
 
 type Part = NonNullable<Message["parts"]>[number];
 const toolName = (part: Part) => part.type === "dynamic-tool" ? part.toolName : part.type.replace(/^tool-/, "");
-const specCall = (part: Part) => /^(?:tell_user|item_status)$/.test(toolName(part));
 
 /** A manager may have marked the task Done just after giving the final answer (older chats: that tool's gone since Dec 18). */
 function markedDone(part: Part): boolean {
   return toolName(part) === "set_task_status" && "state" in part && part.state === "output-available" && fieldsOf(part.input).status === "done";
 }
 
-/** Discard commentary before tools, except for a trailing Done mark. */
+/** Only shared prose counts. Discard commentary before tools, except for a trailing Done mark. */
 function finalText(answer: Message): string {
   if (!answer.parts) return answer.text;
   let text = "";
   for (const part of answer.parts) {
     if ("toolCallId" in part && !markedDone(part)) text = "";
-    if (part.type === "text" && part.text.trim()) text = part.text;
+    if (part.type === "text" && !("localOnly" in part && part.localOnly === true) && part.text.trim()) text = part.text;
   }
   return text;
 }
@@ -74,56 +69,14 @@ function finalText(answer: Message): string {
 function discussion(thread: Thread, secrets: string[]): string[] {
   const requests: string[] = [];
   for (const message of thread.messages.slice(-80).reverse()) {
-    if (message.role !== "user" || message.app || message.summary) continue;
+    if (message.role !== "user" || message.app || message.summary || message.viaChat || message.fromAgent) continue;
     const raw = words(message);
-    if (fromApp(userCall(raw))) continue;
+    if (appOutput({ ...message, text: raw })) continue;
     const text = prose(raw, secrets);
     if (text) requests.push(text.slice(0, 1200));
     if (requests.length === 5) break;
   }
   return requests.reverse();
-}
-
-/** A finished turn can imply Done, but can't confirm a failed or pending note or status. A successful retry can. */
-function unconfirmedItems(log: ReturnType<typeof savedLog>) {
-  const notes = new Set<number | null>();
-  const statuses = new Set<number | null>();
-  for (const message of log) {
-    if (message.role !== "assistant") continue;
-    for (const part of message.parts) {
-      if (!("toolCallId" in part) || !specCall(part)) continue;
-      const { id } = fieldsOf(part.input);
-      const item = typeof id === "number" ? id : null;
-      const pending = toolName(part) === "tell_user" ? notes : statuses;
-      if (part.state === "output-available") pending.delete(item);
-      else pending.add(item);
-    }
-  }
-  return new Set([...notes, ...statuses]);
-}
-
-/** In Spec view the rendered notes are the answer. Keep pending asks in the state calculation, but only confirmed
- * notes and status changes count. Neither an ask, a tool result nor the assistant's hidden prose goes in the prompt. */
-function specDiscussion(thread: Thread, secrets: string[]) {
-  const log = savedLog(thread.messages.slice(-80).filter((m) => !m.app && !m.summary));
-  const unconfirmed = unconfirmedItems(log);
-  const pairs = [];
-  for (const item of specOf(log, false).reverse()) {
-    if (item.state !== "done" || item.awaiting.length || unconfirmed.has(item.id)) continue;
-    const latest = item.followups.reverse().find((f) => f.kind === "note" || f.kind === "reply");
-    if (latest?.kind !== "note") continue;
-    const request = prose(item.text, secrets).slice(0, 1200);
-    const result = prose(latest.text, secrets).slice(0, 1200);
-    if (request && result) pairs.push({ request, result });
-    if (pairs.length === MAX_NOTES) break;
-  }
-  pairs.reverse();
-  return { requests: pairs.map((p) => p.request), result: pairs.map((p) => p.result).join("\n\n") };
-}
-
-function evidence(thread: Thread, answer: Message, secrets: string[]) {
-  if (thread.mode === "spec") return specDiscussion(thread, secrets);
-  return { requests: discussion(thread, secrets), result: prose(finalText(answer), secrets).slice(-3600) };
 }
 
 /**
@@ -191,7 +144,8 @@ async function extract(thread: Thread, user: string, answer: Message): Promise<v
   if (prior.some((row) => !row.mine || row.createdBy !== user || row.origin !== "automatic")) return;
   const { projectEnv, quickAsk } = await import("./ai.js");
   const secrets = Object.values(await projectEnv(thread)).filter((value) => value.length >= 4);
-  const { requests, result } = evidence(thread, answer, secrets);
+  const requests = discussion(thread, secrets);
+  const result = prose(finalText(answer), secrets).slice(-3600);
   if (!requests.length || !result) return;
   if (prior.some((row) => !safeNote(row, secrets))) return;
   const prompt = JSON.stringify({ requests, outcome: result, prior: prior.map(({ name, content }) => ({ name, content })) });

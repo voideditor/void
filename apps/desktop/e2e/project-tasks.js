@@ -15,6 +15,7 @@ const { TMP } = require("./lib/scratch");
 const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const WORK = path.join(TMP, "project-tasks");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -39,17 +40,16 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-empty", name: "empty" }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const at = Date.now() - 3 * 3600_000;
 let n = 0;
 const thread = (title, extra = {}) => {
   n++;
   const id = `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, "0")}`;
-  const started = { messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
-  fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, mode: "legacy", ...started, ...extra }));
+  const started = { messages: [{ id: `m-${id}`, role: "user", text: title, createdAt: at }, { id: `r-${id}`, role: "assistant", text: "Done.", createdAt: at + 1 }], finishedAt: at + 1, seenAt: at + 1 };
+  fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({ id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at - n * 60_000, updatedAt: at - n * 60_000, readAt: at, ...started, ...extra }));
   return id;
 };
-// Each made a minute before the last. Sam's is first In progress on the board, but must not take one of the ten places
+// Each made a minute before the last. Sam's is newest but follows my sessions on the board and doesn't take a place
 // in the sidebar. Of my 22 in progress, the second has an unseen reply. Task 8, saved before its first run, is in Backlog.
 const creator = { id: "another-account", name: "Sam" };
 thread("Sam's session", { creator });
@@ -71,7 +71,7 @@ fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify([{ id: "r-wee
 thread("Weekly report", { recurringId: "r-weekly", createdAt: at, updatedAt: at });
 
 const launch = async () => {
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai", RETINA], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1200, 900));
   await page.waitForSelector(".sidebar");
@@ -134,8 +134,8 @@ const launch = async () => {
   check(looks.arrow === "pointer" && looks.more === "pointer" && looks.plus === "pointer", "the pointing hand over a project's arrow and ⋯, and over Projects' +", looks);
 
   // ---- opening the project shows my first ten tasks and See more
-  const top = await page.locator('.kanban-group[data-group="in_progress"] .task-row').first().getAttribute("data-title");
-  check(top === "Sam's session", "another account's local session still leads In progress on the board", top);
+  const inProgress = await page.locator('.kanban-group[data-group="in_progress"] .task-row').evaluateAll((rows) => rows.map((r) => r.dataset.title));
+  check(inProgress[0] === "Started one" && inProgress.at(-1) === "Sam's session", "another account's newest session follows mine in In progress on the board", inProgress);
   await arrow().click();
   await page.locator(".project-tasks").waitFor();
   const first = await listed();
@@ -293,10 +293,10 @@ const launch = async () => {
   await sideMenu("Task 20");
   check(await page.getByRole("menuitem", { name: "View on board" }).getAttribute("aria-keyshortcuts") === "V", "View on board advertises V");
   await page.keyboard.press("v");
-  const revealed = await until(
+  const revealOf = (title) => until(
     () =>
-      page.evaluate(() => {
-        const row = document.querySelector('.kanban .task-row[data-title="Task 20"]');
+      page.evaluate((name) => {
+        const row = document.querySelector(`.kanban .task-row[data-title="${name}"][data-linked]`);
         if (!row) return null;
         const scroller = row.closest(".kanban-scroll").getBoundingClientRect();
         const box = row.getBoundingClientRect();
@@ -306,11 +306,13 @@ const launch = async () => {
         const { duration, iterations } = ring.effect.getTiming();
         const overlay = animations.some((a) => a.effect?.pseudoElement === "::before");
         return { inView: box.top >= scroller.top + 4 && box.bottom <= scroller.bottom - 4, duration, iterations, overlay };
-      }),
+      }, title),
     3000,
   );
+  const flash = { inView: true, duration: 800, iterations: 2, overlay: false };
+  const revealed = await revealOf("Task 20");
   check(
-    same(revealed, { inView: true, duration: 800, iterations: 2, overlay: false }) && (await page.locator(".kanban").count()) === 1,
+    same(revealed, flash) && (await page.locator(".kanban").count()) === 1,
     "View on board shows the entire outline and flashes it twice without a background fade",
     revealed,
   );
@@ -372,9 +374,11 @@ const launch = async () => {
     "a task past the ten, opened from its board, its project closed: its project opened out, the list as far as it (twenty), it marked and scrolled into view",
     deep,
   );
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Control+ArrowLeft");
+  const returned = await revealOf("Task 17");
+  check(same(returned, flash), "Back scrolls the session into view and flashes the same outline as View on board", returned);
+
   // ---- and with its project open already: the list goes on as far as it, scrolled to it, marked
-  await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await page.locator(".kanban").waitFor();
   await page.locator('.kanban .task-row[data-title="Task 20"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Task 20");
   const further = await until(async () => {

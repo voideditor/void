@@ -63,9 +63,9 @@ test("project key suggestions, consent, movement and access", async (t) => {
   }
   keepTeamProjects(projects);
   signIn("me");
-  const reply = async (suggested, answer, replace = false, spec = false) => {
+  const reply = async (suggested, answer, replace = false) => {
     const call = userTools({
-      cwd: dir, env: await access(), spec, specItems: async () => [{ id: 1 }],
+      cwd: dir, env: await access(),
       ask: (id, request) => {
         assert.equal(request.scope, suggested);
         assert.equal(request.team, "Studio");
@@ -75,7 +75,7 @@ test("project key suggestions, consent, movement and access", async (t) => {
         return waiting;
       },
     }).ask_user_env_var;
-    const fields = { name: key, reason: "Tests", scope: suggested, replace, ...(spec ? { id: 1 } : {}) };
+    const fields = { name: key, reason: "Tests", scope: suggested, replace };
     return call.execute(call.inputSchema.parse(fields), { toolCallId: "request" });
   };
 
@@ -104,8 +104,8 @@ test("project key suggestions, consent, movement and access", async (t) => {
   assert.equal(await local.value("local", key), value);
   assert.deepEqual(fake.db.projectKeys, []);
 
-  // A shared spec answer overrides a Local suggestion. Each replacement pins its own version.
-  assert.deepEqual(await reply("local", { scope: "shared", value }, true, true), { name: key, set: true });
+  // A shared answer overrides a Local suggestion. Each replacement pins its own version.
+  assert.deepEqual(await reply("local", { scope: "shared", value }, true), { name: key, set: true });
   const old = await (await access()).request(key, "shared", true);
   await reply("shared", { scope: "shared", value: another }, true);
   await assert.rejects(old.save(value, "shared"));

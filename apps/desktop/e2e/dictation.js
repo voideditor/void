@@ -24,7 +24,7 @@ const id = randomUUID();
 const at = Date.now();
 const title = "Draft a release note";
 fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify({
-  id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, mode: "legacy", createdAt: at, updatedAt: at, readAt: at,
+  id, projectId: "p-demo", worktreePath: null, worktreeLabel: "", title, createdAt: at, updatedAt: at, readAt: at,
   messages: [{ id: randomUUID(), role: "user", text: title, createdAt: at }],
 }));
 
@@ -47,7 +47,7 @@ async function check(app) {
     });
     wc.ipc.handle("stopDictation", (_, [id, cancel]) => sessions.get(id).resolve(!!cancel));
     wc.ipc.handle("sendMessage", async (_, [chat, text]) => {
-      mock.sent.push([chat, text.replace(/^\[text \d+\] /, "")]);
+      mock.sent.push([chat, text]);
       await mock.save.promise;
       throw new Error("Could not save the dictated message");
     });

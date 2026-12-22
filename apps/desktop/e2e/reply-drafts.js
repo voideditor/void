@@ -18,7 +18,7 @@ async function fixture() {
   const store = new Store(dir);
   const id = randomUUID();
   const file = path.join(dir, "reply-drafts", id + ".json");
-  const thread = { id, projectId: "no-project", mode: "chat", messages: [user("Start")], agentSession: { agent: "codex", id: "previous" } };
+  const thread = { id, projectId: "no-project", messages: [user("Start")], agentSession: { agent: "codex", id: "previous" } };
   await store.saveThread(thread);
   const restart = async () => {
     const opened = new Store(dir);
@@ -47,6 +47,18 @@ test("recovery places steering once and keeps completed tool results only", asyn
   // Another crash between saving the transcript and removing the draft.
   await fs.writeFile(file, stale);
   assert.deepEqual(await restart(), recovered);
+});
+
+test("recovering an unversioned draft keeps its prose local", async () => {
+  const { store, thread, file, restart } = await fixture();
+  const draft = new ReplyDraft(store, thread);
+  draft.update({ id: "a", parts: [words("Unfinished")] }, false);
+  await draft.flush();
+  const snapshot = JSON.parse(await fs.readFile(file, "utf8"));
+  delete snapshot.format;
+  await fs.writeFile(file, JSON.stringify(snapshot));
+  const saved = await restart();
+  assert.deepEqual(saved.messages.at(-1).parts, [{ ...words("Unfinished"), localOnly: true }]);
 });
 
 test("a completed or retried turn wins over a stale snapshot with the same ID", async () => {

@@ -16,7 +16,7 @@
 //
 // What moves as it should isn't held to it: a CSS animation or transition's own (a spinner turning, a switch's thumb
 // sliding, an error popup sliding in: what it's on is looked at for whether it's there and what it says, not where it is or
-// its opacity); while one grows something (a spec's item opening), what's drawn may be between where it was and where it
+// its opacity); while one grows something (a tool call opening), what's drawn may be between where it was and where it
 // goes, nothing new in it, and what fades as it grows (the task box's title and choices, easing in from nothing) is what
 // before or after draws, however it looks. A view transition's frames are its snapshots, not the page: skipped. Tooltips (shown a while after
 // the pointer stops) and the macOS scrollbar aren't looked at.

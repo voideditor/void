@@ -1,7 +1,7 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, ReviewerTiming, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, ReviewerTiming, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
@@ -39,12 +39,10 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
-  /** Branch choices for Merge into, with the repository default first. */
+  /** Starting branches for a new session, with the repository default first. */
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
   /** Live branch names from origin, independent of the local picker list. */
   originBranches: (projectId: string) => Promise<string[]>;
-  /** Set the project's local comparison branch. Use null to restore the repository default. */
-  setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
   /**
    * Set up a team project or reconnect a local project. `path` is the existing checkout or the chosen parent for a clone.
    * `projectId`: the project here (null on cancellation or a wrong checkout).
@@ -245,12 +243,8 @@ export interface Api {
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
-  setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /**
-   * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
-   * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
-   */
-  sendSpec: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
+  /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
+  sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
   unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
   /** The chat's steers put in the order of `ids`. */

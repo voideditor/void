@@ -1,6 +1,5 @@
 import type { FileUIPart } from "ai";
 import { useMemo } from "react";
-import { userCall } from "../shared/spec";
 import { ownsSession, type AppState, type Message, type Thread } from "../shared/types";
 import { api } from "./api";
 import { useChoose } from "./ConfirmDialog";
@@ -17,15 +16,12 @@ export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
 }
 
 /** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */
-function typed(m: Message, spec: boolean): boolean {
-  if (m.role !== "user" || m.inboxId || m.viaChat) return false;
-  if (!spec && !m.app) return m.text.trim() !== "";
-  const call = userCall(m.text);
-  return (call.name === "text" || call.name === "message") && call.text.trim() !== "";
+function typed(m: Message): boolean {
+  return m.role === "user" && !m.inboxId && !m.viaChat && !m.fromAgent && !m.app && m.text.trim() !== "";
 }
 
 /**
- * A chat's messages edited (docs/design.md, Editing a message), in Chat and Spec mode: sent as edited, with the files
+ * A chat's messages edited (docs/design.md, Editing a message): sent as edited, with the files
  * its edit box left it (Attachments), asking first whether to put the worktree's files back where they've changed since; Undo
  * edit under the last one typed, if an edit made it. None for one only to read (archived).
  */
@@ -51,9 +47,9 @@ export function useChatEditing(thread: Thread, readOnly: boolean): Editing | nul
   const stable = useStableCallbacks({ send, undo });
   return useMemo(() => {
     if (readOnly) return null;
-    const mine = thread.messages.filter((message) => typed(message, thread.mode === "spec"));
+    const mine = thread.messages.filter(typed);
     const ids = new Set(mine.map((m) => m.id));
     const last = mine.at(-1);
     return { can: (id) => ids.has(id), send: stable.send, undoable: last?.edit ? last.id : null, undo: stable.undo, action: "Send", files: true };
-  }, [thread.messages, thread.mode, readOnly, stable]);
+  }, [thread.messages, readOnly, stable]);
 }

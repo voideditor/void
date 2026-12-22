@@ -61,13 +61,12 @@ fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["remote", "add", "origin", "git@github.com:acme/demo.git"]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 const at = Date.now() - 600_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${OWN}.json`),
   JSON.stringify({
-    id: OWN, projectId: "p-demo", worktreePath: MAIN, worktreeLabel: "main", title: "Write the notes", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+    id: OWN, projectId: "p-demo", worktreePath: MAIN, worktreeLabel: "main", title: "Write the notes", createdAt: at, updatedAt: at, readAt: at, visibility: "shared",
     messages: [{ id: "own-1", role: "user", text: "Write the notes", createdAt: at }, { id: "own-2", role: "assistant", text: "On it.", createdAt: at }],
   }),
 );

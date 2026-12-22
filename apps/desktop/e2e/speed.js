@@ -36,7 +36,6 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "speed");
@@ -224,7 +223,7 @@ fs.writeFileSync(path.join(P0.tasks[0], ".void", "test-state.json"), JSON.string
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([...projects.map(({ id, name, path }) => ({ id, name, path })), { id: "p-notes", name: "notes" }]));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: P0.tasks[0] } }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat", autoApprove: true }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 
 // proj0's task0: two long chats, two short ones, a closed one; its branch, one; task1: a long one, with the big diff; task5: a
 // short one, its first; proj1, a long one; every worktree, 3 chats of 30 exchanges or more. A project without a folder, and a
@@ -235,9 +234,8 @@ const lightA = chat("Light A", "p0", P0.tasks[0], 3);
 const lightB = chat("Light B", "p0", P0.tasks[0], 3);
 // A short chat that's a task's own (task5's first).
 const lightC = chat("Light C", "p0", P0.tasks[5], 3);
-// Dedicated Spec tasks for timing the transcript switch, separate from the Chat navigation benchmarks.
-const shortSpec = chat("Short Spec", "p7", projects[7].tasks[4], 3, 1, { mode: "spec" });
-const longSpec = chat("Long Spec", "p7", projects[7].tasks[5], 250, 2, { mode: "spec" });
+// A separate long task for timing the tool group's toggle.
+const longTools = chat("Long tools", "p7", projects[7].tasks[5], 250, 2);
 const closed = chat("Closed one", "p0", P0.tasks[0], 30, 1, { archivedAt: now - 1000 });
 const fixAgent = chat("Fix agent", "p0", FIX, 30);
 const heavyC = chat("Heavy C", "p0", P0.tasks[1], 250, 2);
@@ -616,7 +614,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const messages = document.querySelector(".messages:not([hidden])");
     return (
       !document.querySelector(".new-chat") &&
-      !document.querySelector(".messages:not([hidden]) :is(.spec-view, .tests-view)") &&
+      !document.querySelector(".messages:not([hidden]) .tests-view") &&
       document.querySelector(".page-title .bar-title")?.textContent === title &&
       document.querySelectorAll(".messages:not([hidden]) .messages-inner .message").length === count &&
       [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === last &&
@@ -767,24 +765,11 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("Back, on an agent's tab: its project's Kanban", returned, SWITCH);
   }
 
-  // ---- A Spec task's full transcript, then its items again. Switching views leaves the task and default modes intact.
+  // ---- A group of tool calls, opened and closed in a task of 500 messages.
   {
-    const transcript = async () => clickOn(await specMenuItem(page, "View hidden chat"));
-    const backToSpec = async () => clickOn(await specMenuItem(page, "Back to spec view"));
-    const spec = () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item");
-    for (const [thread, label, limit] of [[shortSpec, "a short task", SWITCH], [longSpec, "a task of 500 messages", LONG]]) {
-      await show(thread);
-      // Warm up the transcript once, as a Chat task's conversation would already be drawn.
-      await click(await specMenuItem(page, "View hidden chat"));
-      await page.waitForFunction(chatWhole, whole(thread));
-      await idle();
-      const [items, chat] = await rounds(3, [[backToSpec, spec], [transcript, chatWhole, whole(thread)]]);
-      within(`Spec, in ${label}`, items, SWITCH);
-      within(`Chat transcript, in ${label}`, chat, limit);
-      const taskMode = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${thread.id}.json`), "utf8")).mode;
-      const appMode = JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).mode;
-      check(taskMode === "spec" && appMode === "chat", "view changes keep the task in Spec and new tasks in Chat", { taskMode, appMode });
-    }
+    await show(longTools);
+    await page.waitForFunction(chatWhole, whole(longTools));
+    await idle();
     const head = page.locator(".messages-inner .tool-group-head").last();
     const state = (s) => [...document.querySelectorAll(".messages-inner .tool-group")].at(-1)?.dataset.state === s;
     const [c, d] = await rounds(4, [[() => clickOn(head), state, "open"], [() => clickOn(head), state, "closed"]]);
@@ -1361,7 +1346,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       const text = `/tool bash {"command":"echo new ${i}"}`;
       await page.fill(".new-chat .composer textarea", text);
       await sleep(100);
-      // As new chats start (a conversation; a spec in spec mode): the message last. Beside task0's chats, it's the task's agent:
+      // As new chats start: the message last. Beside task0's chats, it's the task's agent:
       // its page the task's, and its tab over the chat an agent's.
       created.push(
         await timed(

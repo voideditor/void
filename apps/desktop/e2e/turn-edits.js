@@ -56,7 +56,7 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 const git = (...args) => execFileSync("git", args, { cwd: REPO, env, encoding: "utf8" }).trim();
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 fs.writeFileSync(
   MODELS,
   JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", npm: "@ai-sdk/anthropic", env: ["ANTHROPIC_API_KEY"], models: { "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 1000000, output: 8000 } } } } }),
@@ -70,7 +70,7 @@ for (const [id, title, when] of [[CHAT, "Edits", at], [OTHER, "Other", at + 10]]
   fs.writeFileSync(
     path.join(DATA, "threads", `${id}.json`),
     JSON.stringify({
-      id, mode: "chat", projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, model: "claude-opus-5-5", createdAt: when, updatedAt: when, readAt: when,
+      id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, model: "claude-opus-5-5", createdAt: when, updatedAt: when, readAt: when,
       messages: [
         { id: randomUUID(), role: "user", text: "Hello (quiet)", createdAt: when },
         { id: randomUUID(), role: "assistant", text: "Noted.", parts: [{ type: "step-start" }, said("Noted.")], createdAt: when + 1 },
@@ -86,12 +86,12 @@ const turnEdits = (files) => ({ from: "0".repeat(40), to: "1".repeat(40), files,
 fs.writeFileSync(
   path.join(DATA, "threads", `${REPORTS}.json`),
   JSON.stringify({
-    id: REPORTS, mode: "chat", projectId: "p-demo", worktreePath: REPORTS_TREE, worktreeLabel: "reports", title: "Reports", model: "claude-opus-5-5", createdAt: at + 20, updatedAt: at + 20, readAt: at + 20,
+    id: REPORTS, projectId: "p-demo", worktreePath: REPORTS_TREE, worktreeLabel: "reports", title: "Reports", model: "claude-opus-5-5", createdAt: at + 20, updatedAt: at + 20, readAt: at + 20,
     messages: [
       { id: randomUUID(), role: "user", text: "Fix a (quiet)", createdAt: at + 20 },
       { id: PIECES.first, role: "assistant", text: "Fixed a.", parts: [{ type: "step-start" }, said("Fixed a.")], createdAt: at + 21, edits: turnEdits([{ path: "src/a.ts", status: "modified", added: 1, removed: 1 }]) },
       { id: PIECES.report, role: "user", text: '[agent report] Background command "npm test" finished (exit code 0)\nok', createdAt: at + 22 },
-      { id: PIECES.second, role: "assistant", text: "Fixed b.", parts: [{ type: "step-start" }, said("Fixed b.")], createdAt: at + 23, edits: turnEdits([{ path: "src/a.ts", status: "modified", added: 1, removed: 1 }, { path: "src/b.ts", status: "modified", added: 1, removed: 1 }]) },
+      { id: PIECES.second, role: "assistant", text: "Fixed b.", parts: [{ type: "step-start" }, said("Fixed b.")], createdAt: at + 23, edits: turnEdits(["a", "b", "c", "d", "e", "f"].map((name) => ({ path: `src/${name}.ts`, status: "modified", added: 1, removed: 1 }))) },
     ],
   }),
 );
@@ -173,8 +173,11 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const began = [...new Set(saved().messages.filter((m) => m.role === "user").slice(-2).map((m) => `refs/void/checkpoints/${CHAT}/${m.checkpoint}`))].sort();
   check(added.length > 0 && same(added, began), "and no checkpoint is kept as either ended (only as each began)", { added, began });
 
-  // ---- a file picked: Changes beside the chat, on the turn's diff, at that file
-  await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();
+  // The entire body, including the separator and padding, goes away. View changes is independent of disclosure.
+  const toggle = block(0).locator(".turn-edits-toggle");
+  await toggle.click();
+  check(await block(0).evaluate((el) => !el.querySelector(".turn-edits-files") && el.clientHeight === el.querySelector(".turn-edits-head").offsetHeight), "collapsed edits are exactly the header");
+  await block(0).getByRole("button", { name: "View changes" }).click();
   const opened = await until(() =>
     page.evaluate(() => {
       const bar = document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent;
@@ -182,7 +185,10 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
       return bar?.includes("This turn") && names.length === 3 ? { bar, names } : null;
     }),
   );
-  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "a file picked opens Changes beside the chat, on the turn's diff alone (This turn)", opened);
+  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "View changes opens just this turn", opened);
+  check((await toggle.getAttribute("aria-expanded")) === "false", "viewing the diff leaves the card collapsed");
+  await toggle.click();
+  await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();
   const atTop = await until(() =>
     page.evaluate(() => {
       const changes = document.querySelector(".side-body .changes");
@@ -250,6 +256,13 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await page.locator('.kanban .task-row[data-title="Reports"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
   await until(async () => (await blocks().count()) === 2, 5000);
+  const more = block(1).getByRole("button", { name: "2 more files" });
+  check((await rows(1)).length === 4 && await more.isVisible(), "only four rows at first, with the remaining count");
+  await more.click();
+  check((await rows(1)).length === 6 && !(await more.count()), "the remaining two files expand inline");
+  await block(1).locator(".turn-edits-toggle").click();
+  await block(1).locator(".turn-edits-toggle").click();
+  check((await rows(1)).length === 4, "reopening returns to the four-file preview");
   const placed = await shown().evaluate((list, ids) => [...list.querySelectorAll(".turn-edits")].map((block) => {
     const reply = block.closest(".reply");
     return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null, undo: !!block.querySelector('button[aria-label="Undo edits"]') };
@@ -257,7 +270,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   check(
     same(placed, [
       { reply: "first", last: true, title: "1 file changed", undo: true },
-      { reply: "report", last: true, title: "2 files changed", undo: true },
+      { reply: "report", last: true, title: "6 files changed", undo: true },
     ]),
     "a background report between two turns that changed files: each turn's edits under its own reply, with Undo, none lost under the first",
     placed,

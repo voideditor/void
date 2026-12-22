@@ -37,7 +37,7 @@ const ALONG = [restrictToVerticalAxis, restrictToParentElement];
 /** Where the rows are, measured as they're dragged over too: picked ones fold away as a drag starts, and the rest close up. */
 const MEASURE = { droppable: { strategy: MeasuringStrategy.Always } };
 
-const none: ReadonlySet<string> = new Set();
+const none: { selected: ReadonlySet<string>; anchor: string | null } = { selected: new Set(), anchor: null };
 
 /**
  * What drags a task's row: its row, which `drag` makes the handle. Not dnd-kit's attributes: the row has its own role, and
@@ -76,13 +76,12 @@ function save(ranks: { id: string; rank: string }[]) {
  * Esc, or a click on the board, lets them go.
  */
 export function useBoardOrder() {
-  const [selected, setSelected] = useState<ReadonlySet<string>>(none);
-  const [anchor, setAnchor] = useState<string | null>(null);
+  const [{ selected, anchor }, setSelection] = useState(none);
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   useEffect(() => {
     if (selected.size === 0) return;
-    const letGo = (e: KeyboardEvent) => e.key === "Escape" && setSelected(none);
+    const letGo = (e: KeyboardEvent) => e.key === "Escape" && setSelection(none);
     window.addEventListener("keydown", letGo);
     return () => window.removeEventListener("keydown", letGo);
   }, [selected]);
@@ -92,22 +91,23 @@ export function useBoardOrder() {
     const keys = inGroup.map((r) => r.key);
     const from = anchor === null ? -1 : keys.indexOf(anchor);
     if (e.metaKey || e.ctrlKey) {
-      setSelected((was) => {
-        const next = new Set(from === -1 ? [] : was);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      });
-      setAnchor(key);
+      const next = new Set(from === -1 ? [] : selected);
+      if (next.delete(key)) {
+        // Removing the anchor leaves the last pick still in the selection, or no anchor at all.
+        setSelection({ selected: next, anchor: anchor === key ? ([...next].at(-1) ?? null) : anchor });
+      } else {
+        next.add(key);
+        setSelection({ selected: next, anchor: key });
+      }
       return true;
     }
     if (e.shiftKey) {
       const to = keys.indexOf(key);
       const start = from === -1 ? to : from;
-      setSelected(new Set(keys.slice(Math.min(start, to), Math.max(start, to) + 1)));
-      if (from === -1) setAnchor(key);
+      setSelection({ selected: new Set(keys.slice(Math.min(start, to), Math.max(start, to) + 1)), anchor: from === -1 ? key : anchor });
       return true;
     }
-    setSelected(none);
+    setSelection(none);
     return false;
   };
 
@@ -146,7 +146,7 @@ export function useBoardOrder() {
       reorder(inGroup, [...rest.slice(0, at), ...moving, ...rest.slice(at)], moving);
     };
 
-  return { sensors, selected, dragging, pick, drop, start: (key: string) => setDragging(key), cancel: () => setDragging(null), letGo: () => setSelected(none) };
+  return { sensors, selected, dragging, pick, drop, start: (key: string) => setDragging(key), cancel: () => setDragging(null), letGo: () => setSelection(none) };
 }
 
 interface BoardTasksProps<R extends Ordered> {

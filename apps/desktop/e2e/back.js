@@ -39,12 +39,11 @@ git(REPO, "commit", "-qm", "init");
 for (const [dir, branch] of [[RECEIPT, "receipt"], [TOTALS, "totals"]]) git(REPO, "worktree", "add", "-qb", branch, dir);
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const at = Date.now() - 3 * 3600_000;
 const thread = (id, worktreePath, title, extra = {}) =>
   fs.writeFileSync(
     path.join(DATA, "threads", `${id}.json`),
-    JSON.stringify({ id, projectId: "p-demo", worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath) : "", title, createdAt: at, updatedAt: at, readAt: at, mode: "legacy", messages: [{ id: `m-${id}`, role: "user", text: `[text 1] ${title}`, createdAt: at }], ...extra }),
+    JSON.stringify({ id, projectId: "p-demo", worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath) : "", title, createdAt: at, updatedAt: at, readAt: at, messages: [{ id: `m-${id}`, role: "user", text: title, createdAt: at }], ...extra }),
   );
 thread("aaaaaaaa-0000-4000-8000-000000000001", RECEIPT, "Add the receipt");
 thread("aaaaaaaa-0000-4000-8000-000000000002", TOTALS, "Fix the totals");
@@ -63,7 +62,7 @@ fs.writeFileSync(
 thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-f0e1d2c"), "Tests · f0e1d2c", {
   reviewRun: "run-totals",
   messages: [
-    { id: "m-review", role: "user", text: "[text 1] Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
+    { id: "m-review", role: "user", text: "Review commit f0e1d2c (“Round totals to cents”) against your instructions.", createdAt: at },
     { id: "r-review", role: "assistant", text: "It fails: nothing tests the rounding (`README.md` says nothing of it).", createdAt: at + 1 },
   ],
 });

@@ -47,7 +47,7 @@ git("commit", "-qm", "init");
 git("worktree", "add", "-qb", "checkout", TASK);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 // Commands run without asking: a side chat's reply runs one, to say where it is.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 3_600_000;
 const MANAGER = {
   id: "aaaaaaaa-0000-4000-8000-000000000001",
@@ -58,7 +58,6 @@ const MANAGER = {
   createdAt: at,
   updatedAt: at,
   model: "claude-sonnet-5-5",
-  mode: "legacy",
   messages: [{ id: "m-1", role: "user", text: "Build the checkout page", createdAt: at }, { id: "r-1", role: "assistant", text: "Built.", createdAt: at }],
 };
 fs.writeFileSync(path.join(DATA, "threads", `${MANAGER.id}.json`), JSON.stringify(MANAGER));
@@ -269,9 +268,9 @@ function installRecorder() {
   const low = ai.models.find((m) => m.id === ai.side.model)?.efforts.includes("low") ? "low" : undefined;
   const latest = (chat) => chat.model === ai.side.model && chat.effort === low && chat.autoApprove === ai.side.autoApprove;
   check(
-    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1" && chat1.mode === "chat",
+    !!chat1 && chat1.role === "side" && chat1.sideOf === MANAGER.id && chat1.worktreePath === TASK && latest(chat1) && chat1.title === "Side Chat 1",
     "saved as a chat: a side chat beside the Main agent's, in its worktree, with a side chat's latest settings, Side Chat 1",
-    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title, mode: chat1.mode },
+    chat1 && { role: chat1.role, sideOf: chat1.sideOf, worktreePath: chat1.worktreePath, model: chat1.model, effort: chat1.effort, autoApprove: chat1.autoApprove, latest: ai.side, title: chat1.title },
   );
   check(same(await tabs(), ["Main agent", "Agent 1"]), "no tab in the task's bar: it's no agent", await tabs());
 

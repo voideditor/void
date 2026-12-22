@@ -13,10 +13,9 @@ declare
   item uuid;
   reply text := gen_random_uuid()::text;
   bad jsonb;
-  legacy jsonb := '[{"type":"text","text":"[text 1] Hello","voidMode":"spec"}]';
-  clean jsonb := '[{"type":"text","text":"[text 1] Hello"}]';
+  clean jsonb := '[{"type":"text","text":"Hello"}]';
   expected jsonb := '[
-    {"type":"text","text":"First","voidItem":12,"voidDisplay":"question","voidFinished":true},
+    {"type":"text","text":"First"},
     {"type":"text","text":"Second"},
     {"type":"text","text":"Third"},
     {"type":"text","text":"Fourth"}
@@ -35,9 +34,10 @@ begin
   if has_function_privilege('authenticated', 'void_chat_private.project_shared_parts()', 'execute')
     or has_function_privilege('anon', 'public.replace_shared_turn(uuid,jsonb,text[])', 'execute')
     or not has_function_privilege('authenticated', 'public.replace_shared_turn(uuid,jsonb,text[])', 'execute')
-    or has_column_privilege('anon', 'public.task_chats', 'mode', 'insert')
-    or has_column_privilege('anon', 'public.task_chats', 'mode', 'update')
+    or has_function_privilege('authenticated', 'void_chat_private.check_message_sender()', 'execute')
   then raise exception 'Unexpected transcript privileges'; end if;
+  if exists (select from information_schema.columns where table_schema = 'public' and table_name = 'task_chats' and column_name = 'mode')
+  then raise exception 'Obsolete chat mode column'; end if;
 
   insert into auth.users(id) values (host), (peer);
   select id into strict team from public.orgs where created_by = host;
@@ -48,27 +48,19 @@ begin
 
   set local role authenticated;
   perform set_config('request.jwt.claim.sub', host::text, true);
-  insert into public.task_chats(id, task_id, kind, mode) values (chat, task, 'manager', 'spec'), (fork, task, 'agent', null);
-  update public.task_chats set mode = 'chat' where id = fork;
-  begin
-    update public.task_chats set mode = 'other' where id = chat;
-    raise exception 'Unsupported chat mode accepted';
-  exception when check_violation then null; end;
+  insert into public.task_chats(id, task_id, kind) values (chat, task, 'manager'), (fork, task, 'agent');
   perform set_config('request.jwt.claim.sub', peer::text, true);
-  update public.task_chats set mode = 'chat' where id = chat;
-  if found then raise exception 'Teammate changed the mode'; end if;
-  if not exists (select from public.task_chats where id = chat and mode = 'spec')
-    or not exists (select from public.task_chats where id = fork and mode = 'chat')
-  then raise exception 'Mode unavailable before first message'; end if;
+  update public.task_chats set title = 'Changed' where id = chat;
+  if found then raise exception 'Teammate changed the chat'; end if;
   item := public.send_chat_message(chat, 'Hello', gen_random_uuid());
   perform set_config('request.jwt.claim.sub', host::text, true);
   perform public.respond_chat_message(item, device, 'accept');
 
   -- Never turn a modified or multi-part teammate prompt into an authorized one.
   for bad in select parts from (values
-    ('[{"type":"text","text":"Changed","voidMode":"spec"}]'::jsonb),
-    ('[{"type":"text","text":"Hello","voidMode":"other"}]'),
-    ('[{"type":"text","text":"Hello","voidMode":"spec","voidItem":1}]'),
+    ('[{"type":"text","text":"Changed"}]'::jsonb),
+    ('[{"type":"text","text":"[text 1] Hello"}]'),
+    ('[{"type":"text","text":"Hello","voidMode":"chat"}]'),
     ('[{"type":"text","text":"Hello"},{"type":"reasoning","text":"hidden"}]'),
     ('[{"type":"text","text":"Hello"},{"type":"text","text":"extra"}]'),
     ('[{"type":"text","text":{"nested":"Hello"}}]')
@@ -81,19 +73,13 @@ begin
   end loop;
   begin
     insert into public.messages(id, chat_id, seq, role, parts, sender_id, inbox_id)
-      values (item::text, chat, 1, 'user', legacy, peer, item);
-    raise exception 'Mode marker accepted outside first position';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into public.messages(id, chat_id, seq, role, parts, sender_id, inbox_id)
-      values (item::text, chat, 0, 'user', legacy, host, item);
+      values (item::text, chat, 0, 'user', clean, host, item);
     raise exception 'Wrong sender accepted';
   exception when insufficient_privilege then null; end;
   insert into public.messages(id, chat_id, seq, role, parts, sender_id, inbox_id)
-    values (item::text, chat, 0, 'user', legacy, peer, item);
+    values (item::text, chat, 0, 'user', clean, peer, item);
   perform public.respond_chat_message(item, device, 'deliver');
   update public.messages set parts = clean where id = item::text;
-  update public.messages set parts = legacy where id = item::text;
   if not exists (select from public.messages where id = item::text and parts = clean and sender_id = peer and inbox_id = item)
   then raise exception 'First-message attribution or canonical text lost'; end if;
   begin
@@ -112,6 +98,8 @@ begin
   insert into public.messages(id, chat_id, seq, role, parts, done)
     values (reply, chat, 1, 'assistant', '[
       {"type":"reasoning","text":"private"},
+      {"type":"text","text":"private","localOnly":true},
+      {"type":"tool-ask_user_text","state":"output-available","input":{"message":"private"},"localOnly":true},
       {"type":"tool-read","input":{"path":"private"},"output":"private"},
       {"type":"text","text":"First","providerMetadata":{"secret":true},"voidItem":12,"voidDisplay":"question","voidFinished":true},
       {"type":"file","url":"private"},
@@ -127,12 +115,10 @@ begin
   if not exists (select from public.messages where id = reply and parts = expected and done)
   then raise exception 'Final reply lost state, ordering or privacy'; end if;
 
-  -- An older host replays SDK calls on restart. Preserve the visible words and
-  -- item state without accepting arbitrary input, output, or metadata fields.
+  -- Older SDK calls keep only the question and option labels, not arbitrary
+  -- input, output, metadata or obsolete tools.
   update public.messages set parts = '[
-    {"type":"tool-tell_user","toolCallId":"private","state":"output-available","input":{"id":1,"text":"Ready","extra":"private"},"output":{"secret":"private"},"providerMetadata":{"token":"private"}},
-    {"type":"tool-item_status","state":"output-available","input":{"id":1,"status":"done"}},
-    {"type":"dynamic-tool","toolName":"item_status","state":"input-available","input":{"id":2,"status":"in_progress"}},
+    {"type":"tool-tell_user","state":"output-available","input":{"text":"private"}},
     {"type":"tool-ask_user_text","state":"output-available","input":{"id":2,"message":"Which version?","awaiting":"private"}},
     {"type":"tool-wait_for_user","state":"output-available","input":{"awaiting":"Pick a date"}},
     {"type":"dynamic-tool","toolName":"ask_user_text","state":"input-available","input":{"message":"   ","awaiting":"Select a region"}},
@@ -141,27 +127,21 @@ begin
       {"question":"Size?","options":[{"label":"Small"},{"label":"Large"}]}
     ]}},
     {"type":"dynamic-tool","toolName":"ask_user","state":"output-available","input":{"questions":[{"question":"Continue?","options":[{"label":"Yes"}]}]},"output":{"answers":"private"}},
-    {"type":"dynamic-tool","toolName":"tell_user","state":"output-available","input":{"text":"Last","id":"4"}},
-    {"type":"tool-tell_user","state":"input-streaming","input":{"text":"private"}},
+    {"type":"tool-ask_user_text","state":"input-streaming","input":{"message":"private"}},
     {"type":"tool-ask_user_text","state":"output-error","input":{"message":"private"}},
+    {"type":"tool-ask_user_text","state":"output-available","input":{"message":"private"},"output":{"shown":false}},
+    {"type":"tool-wait_for_user","state":"output-available","input":{"message":"private"},"output":{"skipped":true}},
+    {"type":"tool-ask_user_options","state":"output-available","input":{"questions":[{"question":"private"}]},"output":{"skipped":true}},
     {"type":"tool-ask_user_options","state":"output-available","input":{"questions":"private"}},
-    {"type":"tool-item_status","state":"output-available","input":{"status":"done"}},
-    {"type":"tool-item_status","state":"output-available","input":{"id":-2,"status":"working"}},
-    {"type":"tool-item_status","state":"output-available","input":{"id":1.5,"status":"done"}},
-    {"type":"tool-item_status","state":"output-available","input":{"id":1,"status":"unknown"}},
     {"type":"tool-show_widget","state":"output-available","input":{"html":"private"}},
     {"type":"dynamic-tool","toolName":"read_chat","state":"output-available","input":{"text":"private"},"output":"private"}
   ]' where id = reply returning parts into actual;
   if actual is distinct from '[
-    {"type":"text","text":"Ready","voidDisplay":"note","voidItem":1},
-    {"type":"text","text":"","voidDisplay":"done","voidItem":1},
-    {"type":"text","text":"","voidDisplay":"working","voidItem":2},
-    {"type":"text","text":"Which version?","voidDisplay":"question","voidItem":2},
-    {"type":"text","text":"Pick a date","voidDisplay":"question"},
-    {"type":"text","text":"Select a region","voidDisplay":"question"},
-    {"type":"text","text":"Color?\nGreen\nRed\n\nSize?\nSmall\nLarge","voidDisplay":"question","voidItem":3},
-    {"type":"text","text":"Continue?\nYes","voidDisplay":"question"},
-    {"type":"text","text":"Last","voidDisplay":"note"}
+    {"type":"text","text":"Which version?"},
+    {"type":"text","text":"Pick a date"},
+    {"type":"text","text":"Select a region"},
+    {"type":"text","text":"Color?\nGreen\nRed\n\nSize?\nSmall\nLarge"},
+    {"type":"text","text":"Continue?\nYes"}
   ]'::jsonb then raise exception 'Legacy display content or privacy changed: %', actual; end if;
   update public.messages set parts = actual where id = reply returning parts into expected;
   if expected is distinct from actual then raise exception 'Projected legacy reply changed on retry'; end if;
@@ -186,7 +166,7 @@ begin
     values (gen_random_uuid()::text, fork, 0, 'user',
       '[{"type":"text","text":"Prompt","voidMode":"chat","voidItem":1,"voidDisplay":"done","voidFinished":true,"sourceTitle":"private"}]', host, true)
     returning parts into actual;
-  if actual is distinct from '[{"type":"text","text":"Prompt","voidMode":"chat"}]'::jsonb
+  if actual is distinct from '[{"type":"text","text":"Prompt"}]'::jsonb
     or not exists (select from public.messages where chat_id = fork and via_chat and sender_id = host and inbox_id is null)
   then raise exception 'Unexpected visible user prompt: %', actual; end if;
   reset role;

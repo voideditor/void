@@ -5,7 +5,7 @@ export type TaskStatus = "needs_you" | "working" | "ready" | "in_pr" | "unassign
 
 /**
  * A task's status, from all its chats (its first one, its own, first): Unassigned until it's started; then Needs you while any
- * waits on the user (its last reply asked, or a spec's item: ThreadInfo), Working while any replies or has subagents at work,
+ * waits on the user (a request or a question in its last reply), Working while any replies or has subagents at work,
  * else Done once it's marked so (the user's Status menu, nothing else; never by its pull request, merged or not), In PR while
  * its pull request's open, and Ready.
  */
@@ -14,7 +14,7 @@ export function taskStatus(
   { replying, requests, subagents, merge }: { replying: ReadonlySet<string>; requests: UserRequest[]; subagents: Record<string, number>; merge?: MergeState | undefined },
 ): TaskStatus {
   if (chats[0]?.unassigned) return "unassigned";
-  if (chats.some((t) => requests.some((r) => r.threadId === t.id) || (!t.archivedAt && t.awaiting) || t.specWaits)) return "needs_you";
+  if (chats.some((t) => requests.some((r) => r.threadId === t.id) || (!t.archivedAt && t.awaiting))) return "needs_you";
   if (chats.some((t) => replying.has(t.id) || (subagents[t.id] ?? 0) > 0)) return "working";
   // Marked on its own chat (its Main agent's: its first with no role), as its row is.
   if ((chats.find((t) => !t.role) ?? chats[0])?.doneAt !== undefined) return "done";

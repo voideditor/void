@@ -4,7 +4,7 @@
 // or where it came from; any other file its name over where it came from: its folder, the home folder as ~, cut short at its
 // start; Local file for one that wasn't on disk); an image clicked opens over the window, grown from its
 // card and shrunk back into it (at once, with less motion asked for); a message's files in its edit box, taken off and added
-// to there and sent with the edit; Spec view's items show theirs; text dragged is left alone; and a file sent is the chat's
+// to there and sent with the edit; the first bubble shows its files; text dragged is left alone; and a file sent is the chat's
 // own copy: its original deleted and the app started again, it's still there, saved whole, where it came from kept only as
 // words. Drops are DragEvents carrying Files, as drop.js's: files on disk (as Finder gives them, the app able to ask where
 // each is), or made in the page (as one dragged from a page is). Usage: node e2e/attachments.js [shots-prefix]
@@ -17,6 +17,7 @@ const zlib = require("node:zlib");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const WORK = path.join(TMP, "attachments");
@@ -37,7 +38,6 @@ const near = (a, b, by = 1) => Math.abs(a - b) <= by;
 
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, MAIN, HOME, ORIGINALS, OUT]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
@@ -106,7 +106,7 @@ const JUNK = onDisk(path.join(PICKED, "junk.bin"), Buffer.from(BINARY.bytes)).di
 function launch() {
   return electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: Object.fromEntries(
       Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key)),
     ),
@@ -358,7 +358,8 @@ function launch() {
   );
   const cardShown = () => sentShot.locator("img").evaluate((img) => getComputedStyle(img).visibility);
   check((await cardShown()) === "hidden", "viewer: its card's image hidden while it's open, so it moves out of the card, never two of it");
-  await page.waitForFunction(() => document.querySelector(".image-viewer-image")?.getAnimations().every((a) => a.playState === "finished"), null, { timeout: 3000 }).catch(() => {});
+  const atRest = () => page.waitForFunction(() => document.querySelector(".image-viewer-image")?.getAnimations().every((a) => a.playState === "finished"), null, { timeout: 3000 });
+  await atRest();
   const open = await viewer();
   check(
     same(open.at, { left: Math.round(rest.left), top: Math.round(rest.top), width: 320, height: 200 }) && open.at.width > card.width && open.dim === "rgba(0, 0, 0, 0.32)",
@@ -366,16 +367,23 @@ function launch() {
     open,
   );
   await shot("viewer");
+  const image = page.locator(".image-viewer-image");
+  await image.click({ position: { x: 80, y: 50 } });
+  await atRest();
+  const zoomed = await viewer();
+  check(zoomed.at.width === 640 && near(zoomed.at.left, open.at.left - 80) && near(zoomed.at.top, open.at.top - 50), "viewer: click doubles the image around the pointer", zoomed);
+  const transform = await image.evaluate((img) => getComputedStyle(img).transform);
   await page.keyboard.press("Escape");
   const closing = await viewer();
   const to = closing?.frames.length === 2 ? drawn(closing.frames[1], open.at) : null;
-  check(!!closing && closing.running && !!to && near(to.x, card.x) && near(to.y, card.y) && near(to.width, card.width), "viewer: Escape shrinks it back into its card", { closing, card, to });
+  check(!!closing && closing.running && !!to && closing.frames[0].transform === transform && near(to.x, card.x) && near(to.y, card.y) && near(to.width, card.width), "viewer: Escape shrinks the zoomed image back into its card", { closing, card, to });
   await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 3000 });
   const focusBack = await sentShot.locator(".file-card-open").evaluate((el) => document.activeElement === el);
   check(focusBack && (await cardShown()) === "visible", "viewer: then it's gone, its card's image back, the focus on its card", { focusBack, card: await cardShown() });
   await sentShot.locator(".file-card-open").click();
-  await page.locator(".image-viewer-image").waitFor();
-  await sleep(400);
+  await image.waitFor();
+  await atRest();
+  check(same((await viewer()).at, open.at), "viewer: opening the same image again starts at fit");
   await page.mouse.click(12, 400);
   await page.locator(".image-viewer").waitFor({ state: "detached", timeout: 3000 }).then(() => check(true, "viewer: a click on the backdrop closes it too"), () => check(false, "viewer: a click on the backdrop closes it too"));
   // With less motion asked for: at once, both ways.
@@ -466,23 +474,19 @@ function launch() {
   check(same(await marked(), { boxes: [], edit: 0 }), "text dragged over the window marks no box", await marked());
   await drag(".sidebar", [], ["dragleave"]);
 
-  // ---- A new Spec task shows its three files inside its first bubble.
-  await page.evaluate(() => window.api.setChatMode("spec"));
+  // ---- A new task shows its three files inside its first bubble.
   await page.reload();
   await page.locator(".new-chat .composer textarea").waitFor();
   await drop(".sidebar", [SHOT, MORE, PLAN]);
-  check(same(await cards(".new-chat .composer-files", 3), ["shot.png", "more.md", "plan.md"]), "the Spec task starts with all three attachments");
+  check(same(await cards(".new-chat .composer-files", 3), ["shot.png", "more.md", "plan.md"]), "the task starts with all three attachments");
   await page.fill(".new-chat .composer textarea", "Review these files (quiet)");
   await page.press(".new-chat .composer textarea", "Enter");
-  const specRow = ".thread .messages:not([hidden]) .spec-item .message > .message-attachments";
-  await page.waitForFunction((row) => document.querySelector(row), specRow, { timeout: 5000 }).catch(() => {});
-  const spec = await page.evaluate((row) => {
-    const files = [...document.querySelectorAll(row)].at(-1);
-    const bubble = files?.closest(".message").getBoundingClientRect();
-    return files && { names: [...files.querySelectorAll(".file-card")].map((c) => c.dataset.name), left: Math.round(files.querySelector(".file-card").getBoundingClientRect().left - bubble.left), first: files.parentElement.firstElementChild === files };
-  }, specRow);
-  check(!!spec && same(spec.names, ["shot.png", "more.md", "plan.md"]) && spec.left === 14 && spec.first, "spec: an item's files atop it as cards, inside its bubble", spec);
-  await shot("spec-files");
+  const firstFiles = await page.locator(".thread .messages:not([hidden]) .message > .message-attachments").first().evaluate((files) => {
+    const bubble = files.closest(".message").getBoundingClientRect();
+    return { names: [...files.querySelectorAll(".file-card")].map((c) => c.dataset.name), left: Math.round(files.querySelector(".file-card").getBoundingClientRect().left - bubble.left), first: files.parentElement.firstElementChild === files };
+  });
+  check(same(firstFiles.names, ["shot.png", "more.md", "plan.md"]) && firstFiles.left === 14 && firstFiles.first, "the first message's files atop it as cards, inside its bubble", firstFiles);
+  await shot("first-files");
   await page.locator('.thread .send[aria-label="Send"]').waitFor({ timeout: 15000 });
 
   // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from

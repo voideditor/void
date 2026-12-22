@@ -164,8 +164,9 @@ async function run(page) {
   await sideTab("Changes").click();
   await back("Files again, after another tab", sideTab("Files"), filesPlace, filesWas);
 
-  // ---- Running: its Past (its task's reviews, ended, open at first), a run's page and Back; another tab and back
+  // ---- Background: open Past (the task's reviews), a run's page and Back; another tab and back
   await newTab("Background");
+  await page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading[aria-expanded="false"]').click();
   await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="run:"]').first().waitFor();
   const runningPlace = () => page.evaluate(() => ({ list: !!document.querySelector(".side-body .running-page"), bots: document.querySelector('.side-body .running-part[data-part="Past"] > .kanban-heading')?.getAttribute("aria-expanded") ?? null }));
   const runningWas = await runningPlace();

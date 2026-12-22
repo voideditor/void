@@ -2,13 +2,11 @@ import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
-import { forAgent, userCall } from "../shared/spec";
-import { open, savedLog, specOf } from "../shared/specState";
-import type { AiSettings, ChatMode, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { releaseAttachments } from "./agent/attachments";
-import { apiChunks, historyOf, howItEnded, modelSpec, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
+import { apiChunks, historyOf, howItEnded, nativeTools, NO_NATIVE, type Produced } from "./agent/loop";
 import { promptContext } from "./agent/promptContext";
 import { teamPrompt } from "./agent/team";
 import { providerOf, track, trackReply } from "./analytics";
@@ -84,25 +82,6 @@ export function replyTo(threadId: string): void {
   askPage(threadId, () => app().store.thread(threadId), () => emit("chat:reply", threadId), () => app().onChange());
 }
 
-/**
- * A message the user added (a spec's, or a chat's with no reply going: one going takes a chat's in as a steer, steering.ts):
- * steered into the reply going, between its steps; else, if it's for the agent, a reply of its own.
- */
-export async function specSent(threadId: string, message: Message): Promise<void> {
-  const call = (await app().store.need(threadId)).mode === "spec" ? userCall(message.text) : null;
-  const reply = going(threadId);
-  if (reply && !reply.over) return reply.onQueued?.();
-  if (!call || forAgent(call) || call.name === "message") replyTo(threadId);
-  // A revoke taken back: a reply, if what it brings back has work left (asked for before the page has the state it's in, so
-  // the page shows it started as it shows the item back).
-  else if (call.name === "unrevoke" && (await workLeftOn(threadId, call.id))) replyTo(threadId);
-}
-
-async function workLeftOn(threadId: string, id: number): Promise<boolean> {
-  const messages = (await app().store.thread(threadId))?.messages ?? [];
-  return specOf(savedLog(messages), false).some((item) => item.id === id && open(item));
-}
-
 /** Wait for any write that chose between a message and a steer before the reply changed state. */
 const afterPendingWrites = () => serialized(() => Promise.resolve());
 
@@ -129,16 +108,12 @@ export async function sendSteers(threadId: string): Promise<void> {
   if (!replies.has(threadId) && (await takeSteers(threadId)).length > 0) replyTo(threadId);
 }
 
-const modeOf = (mode: unknown): ChatMode => (mode === "spec" ? "spec" : "chat");
-/** Read once when a new task is made. A saved task never follows subsequent changes. */
-export const defaultChatMode = async (): Promise<ChatMode> => modeOf((await saved()).mode);
-
 export async function aiSettings(): Promise<AiSettings> {
   const [{ providers, models }, kept] = await Promise.all([app().providers.list(), saved()]);
   const first = { model: models.at(0)?.id ?? null, autoApprove: false };
   const latest = defaultsOf(kept, models, first);
   const own = { side: defaultsOf(kept.side ?? {}, models, latest), before: defaultsOf(kept.before ?? kept, models, first) };
-  return { providers, models, ...latest, ...own, mode: modeOf(kept.mode) };
+  return { providers, models, ...latest, ...own };
 }
 const settings = aiSettings;
 
@@ -244,10 +219,6 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
       if (!(await settings()).models.find((m) => m.id === model)?.fast) throw new Error("This model has no fast mode.");
       return andSettings(save((current) => ({ fast: { ...current.fast, [model]: on } })));
     },
-    setChatMode: (mode) => {
-      if (!["spec", "chat"].includes(mode)) throw new Error("Unknown task mode.");
-      return andSettings(save(() => ({ mode })));
-    },
     // What new tasks start with: a chat's own is its own (setChatSettings).
     setAutoApprove: (on) => andSettings(save(() => ({ autoApprove: on }))),
     answerRequest,
@@ -256,7 +227,7 @@ export async function registerAiIpc(store: Store, onChange: () => void) {
     stopReply: interrupt,
     compactChat,
     ownSystemPrompt: async () =>
-      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", spec: (await defaultChatMode()) === "spec", instructions: null, review: null, team: teamPrompt("<project>") }),
+      systemPrompt({ cwd: "<worktree>", worktreeLabel: "<branch>", instructions: null, review: null, team: teamPrompt("<project>") }),
   } satisfies Partial<Handlers>;
 }
 
@@ -385,12 +356,6 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     // The user's own, not the app's, a teammate's or another chat's.
     unread: async () => !!(await store.thread(id))?.steers?.some((s) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent),
     ...(await promptContext(store, thread, { model: option.id })),
-    // The chat as saved, with the reply going where it took in the messages added as it ran.
-    specItems: async () => {
-      if (thread.mode !== "spec") return [];
-      const kept = await store.thread(id);
-      return kept ? modelSpec(kept, going(id)?.message ?? null) : [];
-    },
     env: await projectKeys(thread, envVars, keysChanged),
     chatModels: modelChoices(listed.models),
   };

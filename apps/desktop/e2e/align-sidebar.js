@@ -144,8 +144,8 @@ write(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: ["p-demo", "p-
 // The task used to check inline renaming belongs to the signed-in account.
 write(path.join(DATA, "fake-account.json"), JSON.stringify({ user: { id: "u-ada", email: "ada@example.com" }, profile: {}, devices: [], github: "void-tester" }));
 let n = 0;
-/** A chat, Ada's (its task's row's avatar): waiting on the user (its last reply says so), closed, or its last reply finished (as its agent ended it). */
-const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility } = {}) => {
+/** A chat, Ada's unless a teammate made it: waiting on the user, closed, or its last reply finished. */
+const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, archived, finished, visibility, creator = { id: "u-ada", name: "Ada Lovelace" } } = {}) => {
   const id = `aaaaaaaa-0000-4000-8000-${String(++n).padStart(12, "0")}`;
   const at = Date.now() - minutesAgo * 60_000;
   const reply = waiting
@@ -159,7 +159,7 @@ const thread = (projectId, worktreePath, title, { minutesAgo = 30, waiting, arch
     title,
     createdAt: at,
     updatedAt: at + 1000,
-    creator: { id: "u-ada", name: "Ada Lovelace" },
+    creator,
     visibility,
     model: "claude-sonnet-5-5",
     messages: [
@@ -175,8 +175,7 @@ const T = {
   plan: thread("p-demo", TASK, "Plan the work", { minutesAgo: 90 }),
   tests: thread("p-demo", TASK, "Write the tests", { minutesAgo: 80 }),
   old: thread("p-demo", TASK, "An old idea", { minutesAgo: 70, archived: true }),
-  // Nothing in its task waits on the user (which would put it under Needs you, not Working, as its replies do): a message sent
-  // in a spec is an item of its own, which leaves another's question open.
+  // Nothing in its task waits on the user (which would put it under Needs you, not Working).
   api: thread("p-demo", API, "Build the API", { minutesAgo: 60 }),
   schema: thread("p-demo", API, "Check the schema", { minutesAgo: 55 }),
   // Its other branch's agent: a tab of the task's too, no row of its own.
@@ -186,7 +185,7 @@ const T = {
   dirty: thread("p-demo", DIRTY, "Big change", { minutesAgo: 35, visibility: "private" }),
   // Its reply finished, its work committed: its row's next step, Create PR.
   fresh: thread("p-demo", FRESH, "Fresh work", { minutesAgo: 34, finished: true }),
-  folderless: thread("p-demo", null, "From before the folder", { minutesAgo: 33 }),
+  folderless: thread("p-demo", null, "From before the folder", { minutesAgo: 33, visibility: "shared", creator: { id: "u-sam", name: "Sam" } }),
   notes: thread("p-notes", null, "Meeting notes", { minutesAgo: 32 }),
   ideas: thread("p-notes", null, "Ideas", { minutesAgo: 31 }),
   loose: thread(null, null, "A loose chat", { minutesAgo: 30, waiting: "Say which one" }),

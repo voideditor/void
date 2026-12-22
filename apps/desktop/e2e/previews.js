@@ -54,7 +54,6 @@ const served = (url) => fetch(url.replace("//localhost:", "//127.0.0.1:")).then(
 // ---- a scratch repository, a worktree of it where the chat is, and the servers its previews run
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [path.join(DATA, "threads"), MAIN, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
@@ -99,7 +98,7 @@ const saved = (id) => threads().find((t) => t.id === id);
     const before = threadId ? saved(threadId).messages.length : 0;
     await page.fill(".composer textarea", text);
     await page.press(".composer textarea", "Enter");
-    if (!threadId) threadId = (await until(() => threads().find((t) => [text, `[text 1] ${text}`].includes(t.messages[0]?.text)), "the new chat")).id;
+    if (!threadId) threadId = (await until(() => threads().find((t) => t.messages[0]?.text === text), "the new chat")).id;
     let asked = null;
     if (answer) {
       await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });

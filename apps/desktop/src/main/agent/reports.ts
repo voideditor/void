@@ -75,7 +75,7 @@ async function post(chat: string, text: string, wake: boolean, from?: Sender) {
         (thread.steers ??= []).push(entry);
         return "queued";
       }
-      thread.messages.push(from ? { ...entry, role: "user" } : appMessage(text, [], now, thread));
+      thread.messages.push(from ? { ...entry, role: "user" } : appMessage(text, [], now));
       return woken ? "wake" : "saved";
     })
     .catch((err: unknown) => {

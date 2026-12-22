@@ -123,16 +123,47 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");
   // Back goes to the project's Kanban; the worktree's new chat is its Worktree picker away.
   await page.locator(".page-title .crumb").click();
-  await page.locator(".kanban").waitFor({ timeout: 5000 });
+  await page.locator(`.kanban .task-row[data-title="beta's task"][data-linked]`).waitFor({ timeout: 5000 });
   await page.click('.new-chat button[aria-label="Worktree"]');
   await page.getByRole("option", { name: "beta", exact: true }).click();
   await showing("beta");
   check((await typed()) === "", "sent, it's gone from the box for its worktree", await typed());
 
-  // ---- the box's Worktree picker takes what's typed with it, not leaving it where it was
+  // ---- search branch names, not their paths; Escape leaves the draft and the picked worktree alone
   await openWorktree("alpha");
-  await page.click('.new-chat button[aria-label="Worktree"]');
-  await page.getByRole("option", { name: "main", exact: true }).click();
+  const picker = page.locator('.new-chat button[aria-label="Worktree"]');
+  const search = page.getByPlaceholder("Search branches");
+  const options = page.getByRole("option");
+  await box.focus();
+  await box.evaluate((el) => el.setSelectionRange(3, 3));
+  await picker.click();
+  await page.waitForFunction(() => document.activeElement?.placeholder === "Search branches");
+  await page.getByRole("option", { name: "local-only", exact: true }).waitFor();
+  await page.getByRole("option", { name: "team/preview", exact: true }).waitFor();
+  check((await options.allTextContents()).sort().join() === "alpha,beta,local-only,main,team/preview", "search includes worktrees, the checkout, local and unfetched branches once each");
+  await search.fill("PREVIEW");
+  await page.getByRole("option", { name: "team/preview", selected: true }).waitFor();
+  check((await options.count()) === 1 && !git(REPO, "for-each-ref", "refs/remotes/origin"), "searching origin by name doesn't fetch its branches");
+  await search.fill("new-chat-drafts"); // Part of both worktree paths, neither branch name.
+  await page.getByText("No branches found", { exact: true }).waitFor();
+  check(!(await options.count()), "the search ignores directory names");
+  await search.fill(" EtA ");
+  await page.getByRole("option", { name: "beta", exact: true }).waitFor();
+  check((await options.count()) === 1, "a case-insensitive substring matches only beta, ignoring surrounding spaces");
+  await search.press("Escape");
+  await search.waitFor({ state: "detached" });
+  await page.waitForFunction(() => document.activeElement?.matches(".new-chat textarea"));
+  check((await picker.textContent()) === "alpha" && (await typed()) === "alpha's task" && (await box.evaluate((el) => el.selectionStart === 3)), "Escape cancels the search and restores the draft and caret");
+
+  // ---- picking by keyboard takes what's typed along, not leaving it where it was
+  await picker.click();
+  await page.getByRole("option", { name: "team/preview", exact: true }).waitFor();
+  check((await search.inputValue()) === "" && (await options.count()) === 5, "reopening clears the filter");
+  await search.press("ArrowDown");
+  check((await page.getByRole("option", { selected: true }).textContent()) !== "alpha", "Down moves the highlight off the current worktree");
+  await search.fill("ain");
+  await page.getByRole("option", { name: "main", selected: true }).waitFor();
+  await search.press("Enter");
   await showing("main");
   check((await typed()) === "alpha's task" && (await page.locator(".kanban").count()) === 1, "a place picked in the box has what's typed: a new worktree's (main), on the project's Kanban", await typed());
   // Another page between: beta's task.

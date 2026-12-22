@@ -69,7 +69,6 @@ fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [path.join(DATA, "threads"), BIN, path.join(HOME, ".codex"), ELSEWHERE, OUT]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(DATA, "setup.json"), JSON.stringify({ email: "t@example.com", at: Date.now() }));
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-notes", name: "notes" }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 
@@ -522,6 +521,7 @@ async function browse(url) {
   const cancelled = new URL(await until(opened, "the browser opened for Tickets"));
   check(seen.register.length === 1 && cancelled.searchParams.get("client_id") === Object.keys(Object.fromEntries(registered))[0], "with no document taken, it registered (DCR) and signs in as that client", seen.register);
   check(seen.register[0]?.client_name === "Void" && same(seen.register[0]?.redirect_uris, CIMD.redirect_uris) && seen.register[0]?.token_endpoint_auth_method === "none", "registered as Void, a public client, with the document's redirects", seen.register[0]);
+  check(CIMD.logo_uri === "https://voideditor.com/oauth/cube.png" && seen.register[0]?.logo_uri === CIMD.logo_uri, "both sign-in paths use the transparent cube", seen.register[0]?.logo_uri);
   await button("tickets", "Cancel").click();
   await until(async () => (await detail("tickets")) === "Sign in needed", "Tickets' sign-in cancelled");
   check((await button("tickets", "Sign in").count()) === 1, "cancelled, it needs signing in, with Sign in");

@@ -56,24 +56,6 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   min-width: 0;
 }
 
-/* A run's line changing its icon (LineIcon): the old over the new, where it was, fading as their words do (WordsIn). */
-:is(.tool-call-head, .tool-group-head):has(> .icon-out) {
-  position: relative;
-}
-
-.icon-out {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  translate: 0 -50%;
-  pointer-events: none;
-  animation: name-out var(--name-fade) ease-in-out var(--since) both;
-}
-
-.icon-in {
-  animation: name-in var(--name-fade) ease-in-out var(--since) both;
-}
-
 .tool-call-warning {
   color: var(--warning);
 }
@@ -162,7 +144,7 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 }
 
 /* Leave room for the other calls above and below this result. */
-.tool-group-body :is(.tool-call-body, .agent-report-body, .todo-list) {
+.tool-group-body :is(.tool-call-body, .agent-report-body, .compacted-summary, .todo-list) {
   --result-height: min(160px, 25vh);
 }
 
@@ -203,23 +185,9 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
 }
 
 /* A background agent's report (check_background's): its words as a message's. */
-.tool-call-report {
+.tool-call-body > .tool-call-report {
   padding: 8px 10px;
   font-size: var(--text-md);
-}
-
-/* A command's preview after its line's words (Running command), which stay whole: in --font-mono, one line, cut short. */
-.tool-call-opens > .tool-call-title {
-  flex: none;
-}
-
-.tool-call-preview {
-  min-width: 0;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .tool-call-answers {

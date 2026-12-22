@@ -1,4 +1,3 @@
-import { isSpecTask } from "../../shared/newChat";
 import type { Thread } from "../../shared/types";
 import { leadOf } from "../lead";
 import * as reviewRuns from "../reviewRuns";
@@ -9,12 +8,12 @@ import { memoryPrompt } from "./memories";
 import { skillsPrompt } from "./skills";
 import { taskProject, teamPrompt } from "./team";
 
-/** Project and mode context for the shared prompt, plus capabilities for this reply's tools. */
+/** Project context for the shared prompt, plus capabilities for this reply's tools. */
 export async function promptContext(store: Store, thread: Thread, { model }: { model: string }): Promise<PromptContext & Capabilities> {
   const review = thread.reviewRun ? await reviewRuns.access(thread) : null;
   if (review) {
     const [instructions, skills] = await Promise.all([instructionsIn(review.cwd), skillsPrompt(thread, store)]);
-    return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: false, lead: null, branch: false, background: null, review, team: null, skills };
+    return { cwd: review.cwd, worktreeLabel: thread.worktreeLabel, instructions, lead: null, branch: false, background: null, review, team: null, skills };
   }
   const cwd = thread.worktreePath;
   const [team, memories, instructions, lead, skills] = await Promise.all([
@@ -25,5 +24,5 @@ export async function promptContext(store: Store, thread: Thread, { model }: { m
     skillsPrompt(thread, store),
   ]);
   const background = thread.role === "background" ? { readOnly: !!thread.readOnly } : null;
-  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, spec: isSpecTask(thread), review: null, team, memories, skills, lead, branch: thread.role === "agent", background };
+  return { cwd, worktreeLabel: thread.worktreeLabel, instructions, review: null, team, memories, skills, lead, branch: thread.role === "agent", background };
 }

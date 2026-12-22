@@ -4,12 +4,11 @@ import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/p
 import { homedir } from "node:os";
 import path from "node:path";
 import type { FileUIPart } from "ai";
-import { hasSpecTools, isSpecTask, plainChatMessage } from "../shared/newChat";
-import { callText, itemIds } from "../shared/spec";
+import { userMessage } from "../shared/newChat";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type ChatMessages, type FolderSetting, type Holding, type Thread, type ThreadInfo } from "../shared/types";
 import { defaultWorktreeMode, type WorktreeMode } from "../shared/worktreeMode";
-import { asAgentChat, asAgentInfo } from "./agent/plainChatHistory";
+import { migrateMessages } from "./migrateMessages";
 import { oneAtATime, serialized } from "./layout";
 
 export interface StoredProject {
@@ -26,7 +25,7 @@ export interface StoredProject {
    * list in the cloud (and on any list of a team that has its repository). None yet: not sorted into teams, it's in each.
    */
   teams?: string[];
-  /** Local comparison branch chosen in Merge into. Omit to use the repository default. */
+  /** A local merge target saved by earlier versions. Without one use the repository's default. */
   mergeInto?: string;
 }
 
@@ -46,11 +45,13 @@ export interface Layout {
 }
 
 /** A thread file as older versions wrote it. */
-type Earlier = Omit<Thread, "role" | "mode"> & {
-  mode?: Thread["mode"] | "legacy";
+type Earlier = Omit<Thread, "role"> & {
+  /** Versioned files store the user's literal text, including any leading brackets. */
+  format?: number;
+  mode?: string;
   /** Subtasks were taken out: one's an agent of its task's now. */
   role?: Thread["role"] | "subtask";
-  /** Spec items apart from the chat (those not started yet join it, numbered). */
+  /** Older versions saved pending requests separately. */
   spec?: { id: string; text: string; files?: FileUIPart[]; createdAt: number; started?: boolean }[];
   /** Teams were orgs. */
   orgId?: string;
@@ -58,32 +59,19 @@ type Earlier = Omit<Thread, "role" | "mode"> & {
   reviewer?: boolean;
 };
 
-/** Preserve the mode a task was created in, independently of the default for new tasks. */
-function restoreMode(rest: Omit<Thread, "mode" | "role">, mode: Earlier["mode"], spec: Earlier["spec"]): Thread {
-  if (mode === "spec" || (mode === undefined && (spec?.length || hasSpecTools(rest.messages)))) return { ...rest, mode: "spec" };
-  if (mode === "chat") return { ...rest, mode };
-  const messages = rest.messages.map(plainChatMessage);
-  const chat: Thread = { ...rest, mode: "chat", messages };
-  // Existing CLI sessions cache the old system prompt. Rebuild from the saved conversation if it was numbered.
-  if (chat.agentSession && messages.some((m, i) => m !== rest.messages[i])) delete chat.agentSession;
-  return chat;
-}
-
 function current(thread: Earlier): Thread {
-  const { spec, orgId, reviewer, role, mode, ...rest } = thread;
-  const now = restoreMode(rest, mode, spec);
-  let last = spec?.length ? Math.max(0, ...itemIds(now.messages)) : 0;
-  for (const item of spec?.filter((i) => !i.started) ?? []) {
-    const text = callText({ name: "text", id: ++last, text: item.text });
-    const files = item.files ?? [];
-    now.messages.push({ id: item.id, role: "user", text, ...(files.length > 0 && { parts: [...files, { type: "text", text }] }), createdAt: item.createdAt });
+  const { format, spec, orgId, reviewer, role, mode, ...rest } = thread;
+  const now: Thread = rest;
+  if (!format && mode !== "chat") migrateMessages(now, mode === "spec" || !!spec?.length);
+  for (const item of spec ?? []) {
+    if (!item.started) now.messages.push(userMessage({ id: item.id, typed: item.text, files: item.files ?? [], createdAt: item.createdAt }));
   }
   if (orgId) now.teamId ??= orgId;
   // Before No project was a project: a chat in none is in it.
   now.projectId ??= NO_PROJECT;
   const part = reviewer ? "reviewer" : role;
   if (part) now.role = part === "subtask" ? "agent" : part;
-  return isSpecTask(now) ? now : asAgentChat(now);
+  return now;
 }
 
 export const isThreadId = (id: string) => /^[0-9a-f-]{36}$/.test(id);
@@ -138,8 +126,6 @@ export class Store {
   /** Each info's version, new each time its file's read anew or saved: what the page has needn't be sent again. */
   private versions = new WeakMap<ThreadInfo, number>();
   private version = 0;
-  /** Chats read as agents' though they were saved as specs (restoreAgentModes), by file name: read whole so too. */
-  private asAgents = new Set<string>();
   /** Thread files being parsed, a few at a time (READ_AT_ONCE). */
   private parsing = atMost(READ_AT_ONCE);
   /** Each thread file's writes, one after another, so what's kept is what's on disk. */
@@ -286,37 +272,12 @@ export class Store {
     return { version: whole.version, messages: whole.thread.messages, ...(whole.thread.steers && { steers: whole.thread.steers }) };
   }
 
-  /** Older agent tabs had no role. Once repository layout is known, migrate them in memory just like current(). */
-  restoreAgentModes(threads: ThreadInfo[], repositories: ReadonlySet<string>, branches: Layout["branches"]): ThreadInfo[] {
-    const mains = new Set<string>();
-    // The page lists open chats oldest first. Only the first in each repository worktree is its main chat.
-    return threads.map((thread) => {
-      const worktree = thread.worktreePath;
-      if (!worktree || !thread.projectId || !repositories.has(thread.projectId) || thread.archivedAt || thread.role) return thread;
-      if (!branches[worktree] && !mains.has(worktree)) {
-        mains.add(worktree);
-        return thread;
-      }
-      if (thread.mode !== "spec") return thread;
-      const name = `${thread.id}.json`;
-      const kept = this.kept.get(name);
-      if (kept?.info.mode !== "spec") return asAgentInfo(thread);
-      // Kept so, and read whole so from now on (asAgentChat): what a page has of it, read again.
-      const chat = asAgentInfo(kept.info);
-      this.asAgents.add(name);
-      this.wholes.delete(name);
-      this.keep(name, chat, kept);
-      return kept.info === thread ? chat : asAgentInfo(thread);
-    });
-  }
-
   /** Saves the thread, which is then kept as it is: not to be changed after. */
-  saveThread(saved: Thread): Promise<void> {
-    const thread = isSpecTask(saved) ? saved : asAgentChat(saved);
+  saveThread(thread: Thread): Promise<void> {
     const name = `${thread.id}.json`;
     return this.writing(name, async () => {
       const file = this.file("threads", name);
-      await writeJson(file, thread);
+      await writeJson(file, { ...thread, format: 1 });
       const version = this.keep(name, listed(thread), await stat(file));
       this.keepWhole(name, thread, version);
     });
@@ -357,7 +318,6 @@ export class Store {
   private forget(name: string): void {
     this.kept.delete(name);
     this.wholes.delete(name);
-    this.asAgents.delete(name);
   }
 
   /** A chat read or saved whole, kept as the last used (with the few before it, and those held: `trim`). */
@@ -404,8 +364,7 @@ export class Store {
 
   /** A thread file as read (as it was at `stats`; `was`, what was kept as it was read), kept as `readFile` says. */
   private took(name: string, saved: Earlier, { stats, was }: { stats: { size: number; mtimeMs: number }; was: Kept | undefined }, keep: boolean): { thread: Thread; info: ThreadInfo } {
-    const read = current(saved);
-    const thread = this.asAgents.has(name) ? asAgentChat(read) : read;
+    const thread = current(saved);
     const now = this.kept.get(name);
     if (now && now !== was) {
       const whole = this.wholes.get(name);

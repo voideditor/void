@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
 
 function bridge() {
@@ -42,7 +43,7 @@ function bridge() {
   ];
   const projects = [{ id: "studio", name: "Studio", repo: null, path: null, git: false, archived: [], worktrees: [] }];
   // The chat as listed (its info), its messages read as it's opened (readChat, readChatNow), as the main process sends them.
-  const threads = [{ id: "chat", projectId: "studio", title: "Edits", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, specWaits: false, sentAt: now, lastAt: now, asked: "Then this.", steering: false }];
+  const threads = [{ id: "chat", projectId: "studio", title: "Edits", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, sentAt: now, lastAt: now, asked: "Then this.", steering: false }];
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
@@ -56,7 +57,7 @@ function bridge() {
       if (name === "getState" || name === "setSeen") return { ...state, messages: {}, delta: true };
       if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
-      if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
+      if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [] };
       if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];
       return null;
     },
@@ -147,7 +148,7 @@ if (process.versions.electron) {
   const { _electron } = require("playwright-core");
   const dir = fs.mkdtempSync(path.join(TMP, "tool-lines-"));
   (async () => {
-    const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
+    const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", RETINA, `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
     try {
       await check(await app.firstWindow({ timeout: 10000 }));
     } finally {

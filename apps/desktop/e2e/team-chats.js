@@ -12,7 +12,6 @@ const { fakeCloud } = require("./fakes/cloud");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "team-chats");
@@ -71,19 +70,21 @@ const CHATS = {
 let m = 0;
 const message = (c, role, parts, hours, sender_id = null) => ({ id: `m-${++m}`, chat_id: c.id, seq: 0, role, parts, sender_id, is_app: role === "app", done: true, created_at: ago(hours) });
 const MESSAGES = [
-  message(CHATS.dark, "user", [{ type: "text", voidMode: "spec", text: "Add a dark mode toggle to Settings, saved per user" }], 24, SAM),
+  message(CHATS.dark, "user", text("Add a dark mode toggle to Settings, saved per user"), 24, SAM),
   message(CHATS.dark, "assistant", [
-    { type: "tool-tell_user", state: "output-available", toolCallId: "local", input: { text: "I'll put a toggle in Settings and a theme provider behind it." }, output: "private result" },
+    ...text("I'll put a toggle in Settings and a theme provider behind it."),
+    { type: "tool-read_file", state: "output-available", toolCallId: "local", input: { path: "src/ui.ts" }, output: "private result" },
   ], 23),
   message(CHATS.darkAgent, "user", text("Wire the toggle to a ThemeProvider"), 3, PRIYA),
   message(CHATS.darkAgent, "assistant", [...text("Added the ThemeProvider."), { type: "tool-edit_file", toolCallId: "c1", state: "output-available", input: { path: "src/theme.tsx" }, output: "ok" }], 2),
-  message(CHATS.darkAgent, "app", text("[text 2] Run the scheduled review"), 1),
-  message(CHATS.login, "user", text("[text 1] Make the login page use the new logo"), 30),
-  message(CHATS.tokens, "user", text("[text 1] Move the colors into CSS variables in tokens.css"), 50),
-  message(CHATS.pricing, "user", text("[text 1] Add a pricing page with three plans"), 300),
-  message(CHATS.deleted, "user", text("[text 1] Dark mode, the old way"), 400),
-  message(CHATS.billing, "user", text("[text 1] A billing page, in dark mode too"), 20),
-  message(CHATS.secret, "user", text("[text 1] Dark mode for Other co"), 2),
+  message(CHATS.darkAgent, "app", text("Run the scheduled review"), 1),
+  message(CHATS.darkAgent, "user", text("[agent report] literal"), 1, PRIYA),
+  message(CHATS.login, "user", text("Make the login page use the new logo"), 30),
+  message(CHATS.tokens, "user", text("Move the colors into CSS variables in tokens.css"), 50),
+  message(CHATS.pricing, "user", text("Add a pricing page with three plans"), 300),
+  message(CHATS.deleted, "user", text("Dark mode, the old way"), 400),
+  message(CHATS.billing, "user", text("A billing page, in dark mode too"), 20),
+  message(CHATS.secret, "user", text("Dark mode for Other co"), 2),
 ].map((row) => ({ ...row, seq: 0 }));
 // Each chat's messages in order.
 for (const c of Object.values(CHATS)) MESSAGES.filter((row) => row.chat_id === c.id).forEach((row, seq) => (row.seq = seq));
@@ -131,14 +132,13 @@ for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "in
 }
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 // The user's own task here, on the same thing as Sam's: shared with the team, so it's in the cloud too, and never listed.
 const at = Date.now() - 600_000;
 fs.writeFileSync(
   path.join(DATA, "threads", `${OWN}.json`),
   JSON.stringify({
-    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+    id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, visibility: "shared",
     messages: [{ id: "own-1", role: "user", text: "Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "On it.", createdAt: at }],
   }),
 );
@@ -229,23 +229,18 @@ const threads = () =>
     check(same(names, ["Make a dark mode toggle", "Login page"]), what, names);
   };
   await checkSidebar("only the user's own sessions in progress, here and on another computer, in board order");
-  // The Main agent’s menu on someone else's Spec task works from an agent tab too. Both views are read-only.
+  // Both tabs of a task without a destination device are read-only.
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
   const shared = page.locator('.remote-task[data-title="Add dark mode"]');
-  const specItem = shared.locator(".messages:not([hidden]) .spec-item");
-  await specItem.waitFor();
-  const agentTab = shared.getByRole("tab", { name: "Agent 1", exact: true });
-  await agentTab.click();
+  await shared.locator(".message", { hasText: "Add a dark mode toggle" }).waitFor();
+  await shared.getByRole("tab", { name: "Agent 1", exact: true }).click();
   await shared.locator(".message", { hasText: "Wire the toggle" }).waitFor();
   check((await highlighted.count()) === 0, "Sam's agent leaves the sidebar unselected", await highlighted.allTextContents());
-  await checkNoSpecMenu(page, agentTab);
-  await pickSpecView(page, "View hidden chat");
+  check((await shared.locator(".thread-composer").count()) === 0, "the shared agent tab has no composer");
+  await shared.getByRole("tab", { name: "Main agent", exact: true }).click();
   await shared.locator(".reply", { hasText: "theme provider behind it" }).waitFor();
   check(!(await shared.innerText()).includes("private result"), "the teammate sees the update without the tool result");
-  check(!(await specItem.isVisible()) && (await shared.locator(".thread-composer").count()) === 0, "the shared Main agent transcript has no composer or switch");
-  await pickSpecView(page, "Back to spec view");
-  await specItem.waitFor();
-  check((await shared.locator(".thread-composer").count()) === 0, "the shared Spec returns with its items and no composer");
+  check((await shared.locator(".thread-composer").count()) === 0, "the shared Main agent transcript has no composer");
   await checkSidebar("opening Sam's session and agent doesn't add either to the sidebar");
   check((await highlighted.count()) === 0, "nothing highlighted in the sidebar while viewing Sam's session", await highlighted.allTextContents());
   await expand.click();
@@ -280,7 +275,6 @@ const threads = () =>
   await login.locator(".row-main").dblclick();
   check((await page.locator(".project-tasks .row-input").count()) === 0, "a session from another computer opens without renaming");
   check(same(await highlighted.allTextContents(), ["Login page"]), "the user's own remote session stays highlighted");
-  await checkNoSpecMenu(page, page.getByRole("tab", { name: "Main agent", exact: true }));
 
   // The user's own task here is shared once the app's up (its chat's messages too), as teammates see it.
   await until(() => cloud.db.tasks.some((t) => t.id === OWN) && cloud.db.messages.some((row) => row.chat_id === OWN && JSON.stringify(row.parts).includes("dark mode")), "the user's own task in the cloud");
@@ -365,7 +359,7 @@ const threads = () =>
   );
   check(got.line === "Read a chat", "its line in the chat", got.line);
   got = await call("read_chat", { id: CHATS.darkAgent.id });
-  check(got.output?.by === "Sam Rivera" && got.output.transcript.includes("Priya Shah: Wire the toggle") && !got.output.transcript.includes("scheduled review"), "teammate attribution survives while app instructions stay local", got.output ?? got.error);
+  check(got.output?.by === "Sam Rivera" && got.output.transcript.includes("Priya Shah: Wire the toggle") && got.output.transcript.includes("Priya Shah: [agent report] literal") && !got.output.transcript.includes("scheduled review"), "teammate attribution survives while app instructions stay local", got.output ?? got.error);
   check(got.output?.transcript.includes("Assistant: Added the ThemeProvider.") && !/edit_file|src\/theme|→ ok/.test(got.output.transcript) && got.output.task === "Add dark mode", "an agent's visible answer without the legacy tool call or result", got.output ?? got.error);
   got = await call("read_chat", { id: CHATS.dark.id, limit: 1 });
   const newest = got.output;

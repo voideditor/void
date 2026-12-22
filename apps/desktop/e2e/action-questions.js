@@ -11,10 +11,9 @@ const preview = action("Preview", "Should I open a preview of the new page?", "O
 const layout = action("Layout", "Use this layout for the other pages?", "Apply to all pages", "Only this page");
 const timing = action("Timing", "Should I schedule the announcement for Friday?", "Schedule", "Keep as draft");
 
-async function start(t, mode, prompts) {
+async function start(t, prompts) {
   const { app, page, errors, data } = await folderless(t);
-  await page.evaluate((mode) => window.api.setChatMode(mode), mode);
-  const results = await app.evaluateHandle(({ app, BrowserWindow }, { mode, prompts }) => {
+  const results = await app.evaluateHandle(({ app, BrowserWindow }, prompts) => {
     BrowserWindow.getAllWindows()[0].setSize(1200, 860);
     const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
     const replies = [];
@@ -23,7 +22,7 @@ async function start(t, mode, prompts) {
       if (turn.ephemeral) return say("Prepare launch");
       if (replies.length) return say("Answer received.");
       for (const prompt of prompts) {
-        const args = { layout: "actions", questions: [prompt], ...(mode === "spec" && { id: 1 }) };
+        const args = { layout: "actions", questions: [prompt] };
         const response = await fetch(turn.mcp.url, {
           method: "POST", headers: { authorization: "Bearer " + turn.mcp.token },
           body: JSON.stringify({ jsonrpc: "2.0", id: replies.length + 1, method: "tools/call", params: { name: "ask_user_options", arguments: args } }),
@@ -32,16 +31,16 @@ async function start(t, mode, prompts) {
         if (result.isError) throw new Error(result.content[0].text);
         replies.push(JSON.parse(result.content[0].text));
       }
-      if (mode === "chat") say("Answers received.");
+      say("Answers received.");
     };
     return replies;
-  }, { mode, prompts });
+  }, prompts);
 
   const input = page.locator(".new-chat textarea");
   await input.fill("Prepare the launch");
   await input.press("Enter");
   const transcript = page.locator(".messages:not([hidden])");
-  const card = transcript.locator(mode === "spec" ? '.spec-item[data-item="1"] > .asks' : ".messages-inner > .asks");
+  const card = transcript.locator(".messages-inner > .asks");
   const button = (name) => card.getByRole("button", { name, exact: true });
   async function show({ question, options }) {
     await card.getByText(question, { exact: true }).waitFor();
@@ -66,7 +65,7 @@ async function start(t, mode, prompts) {
 }
 
 test("each action answers immediately and a multiline reply is a third choice", async (t) => {
-  const { page, data, errors, results, transcript, card, button, show, capture, idle } = await start(t, "chat", [preview, layout, timing]);
+  const { page, data, errors, results, transcript, card, button, show, capture, idle } = await start(t, [preview, layout, timing]);
   await show(preview);
   await capture("");
   await button("Open preview").click();
@@ -108,20 +107,5 @@ test("each action answers immediately and a multiline reply is a third choice", 
   assert.deepEqual(saved.map((p) => p.output), expected);
   const bubbles = transcript.locator(".reply > .message-row .message-text");
   assert.deepEqual(await bubbles.allInnerTexts(), pairs.map(([question, answer]) => question + "\n" + answer));
-  assert.deepEqual(errors, []);
-});
-
-test("a Spec action sends a single answer about the item that asked", async (t) => {
-  const { data, errors, results, transcript, card, button, show, capture, idle } = await start(t, "spec", [preview]);
-  await show(preview);
-  await idle();
-  assert.equal((await results.jsonValue())[0].asked, true);
-  await capture("-spec");
-  await button("Not now").click();
-  await transcript.locator(".spec-followup.theirs").getByText("Not now", { exact: true }).waitFor();
-  await idle();
-  assert.equal(await card.count(), 0);
-  const messages = savedChats(data)[0].messages.filter((m) => m.role === "user").map((m) => m.text);
-  assert.deepEqual(messages, ["[text 1] Prepare the launch", "[text 1] " + preview.question + " Not now"]);
   assert.deepEqual(errors, []);
 });

@@ -1,4 +1,4 @@
-// The sweep e2e/jitter-*.js run, each over a part of the app: on every screen of it (each board, a task's chat and spec, its
+// The sweep e2e/jitter-*.js run, each over a part of the app: on every screen of it (each board, a task's chat, its
 // agents, each tab beside the chat, every section of Settings, a bot's page, the first run's Welcome), every control
 // (crawl.js finds them: whatever the app handles a click on) pointed at, clicked, clicked again to put it back,
 // right-clicked or double-clicked as it takes it, its menu's every item picked and its dialog cancelled, typed in; the
@@ -148,12 +148,12 @@ async function sweep(part, names, only = []) {
     screen("all projects", () => board("All projects"), boardHere("All projects"), [".kanban"], { group: "the boards" }),
     screen("a project without a folder", () => board("blog"), boardHere("blog"), [".kanban"], { group: "the boards" }),
     screen("no project", () => board("No project"), boardHere("No project"), [".kanban"], { group: "the boards" }),
-    // A task's page: its chat as a conversation, a spec, an agent's tab.
+    // A task's page: its main chat, another with answered questions, an agent's tab.
     screen("chat", async () => {
       await task("Add the checkout flow");
       await side(false);
     }, onTask("Add the checkout flow"), ["main"], { group: "a task's chats", afterClick: { "New agent": newAgent } }),
-    screen("spec", async () => {
+    screen("answered", async () => {
       await task("Fix totals");
       await side(false);
     }, onTask("Fix totals"), ["main"], { group: "a task's chats" }),

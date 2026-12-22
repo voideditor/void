@@ -11,7 +11,6 @@ import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateS
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openCommit, openRunning, shownTabs, tabsOf, TURN_CHANGES, unchooseChat } from "./sideTabs";
-import { agentsAtWork } from "./taskTabs";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
 
@@ -142,13 +141,12 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
       onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
       going={state.replying.includes(chat.id)}
-      working={agentsAtWork(state, chat.id)}
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}
       onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
-      onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id }))}
+      onSteer={(text, files, id) => updateState(() => api.sendSteer(chat.id, text, files, { id }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
 

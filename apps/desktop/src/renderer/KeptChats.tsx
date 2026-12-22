@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { KeptViews, useKept } from "./kept";
-import { InitialChatTop } from "./chatScroll";
+import { InitialChatTop, readingTop, type ChatPosition } from "./chatScroll";
 import { typingName } from "./NameInput";
 import { keepHeights, scrollQuietly } from "./scroll";
 
@@ -13,8 +13,8 @@ const KEPT_CHATS = 4;
  */
 export function useKeptChats(shown: string | readonly string[] | undefined, threads: readonly { id: string }[]) {
   const views = useKept(shown, (id) => threads.some((t) => t.id === id), KEPT_CHATS, "kept-chat");
-  // Keep just the offset when a chat leaves the four most recent. No offset means follow the bottom.
-  const [tops] = useState(() => new Map<string, number>());
+  // Keep the last reading position even when a chat leaves the four most recent.
+  const [tops] = useState(() => new Map<string, ChatPosition>());
   useEffect(() => {
     if (!tops.size) return;
     const live = new Set(threads.map((t) => t.id));
@@ -52,19 +52,19 @@ export function ChatPlace({ chats: { boxes, tops }, id, focus = true }: { chats:
     for (const child of Array.from(el.children)) if (child !== box) child.remove();
     if (!id || !box) return;
     if (box.parentNode !== el) el.appendChild(box);
-    // At its bottom, as it may have grown since; or where it was. Its input box takes the focus, as a chat shown does, but not
-    // from a name being typed in place (typingName).
-    const top = tops.get(id);
+    // At the bottom on the first visit, then where it was. Its input box takes the focus, but not from a name being typed.
+    const previous = tops.get(id);
     const scroll = scrollerOf(box);
-    if (scroll) scrollQuietly(scroll, top ?? scroll.scrollHeight - scroll.clientHeight);
+    if (scroll) scrollQuietly(scroll, readingTop(scroll, previous) ?? scroll.scrollHeight - scroll.clientHeight);
     if (focus && !typingName()) box.querySelector<HTMLTextAreaElement>(".thread-composer textarea")?.focus({ preventScroll: true });
     // Before the next chat shows (as it's being committed, before the chat going is hidden): where this one is scrolled, and
     // how tall its messages are, to be laid out as they were when it's back.
     return () => {
       const scroll = scrollerOf(box);
       if (scroll) {
-        if (scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop <= 1) tops.delete(id);
-        else tops.set(id, scroll.scrollTop);
+        const { scrollTop: top, scrollHeight: height, clientHeight } = scroll;
+        const idleEnd = height - clientHeight - top <= 1 && !scroll.closest("[data-replying]");
+        tops.set(id, { top, ...(idleEnd && { rows: scroll.querySelector(".messages-inner")?.childElementCount }) });
       }
       keepHeights(box);
     };

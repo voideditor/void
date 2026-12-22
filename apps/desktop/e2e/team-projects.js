@@ -88,7 +88,8 @@ git(WORK, "clone", "-q", "--bare", repo("tool-on-github", null), path.join(GITHU
 const gh = `#!/bin/sh\nif [ "$1" = repo ] && [ "$2" = clone ]; then\n  git clone -q "${GITHUB}/$(basename "$3").git" "$4" && git -C "$4" remote set-url origin "git@github.com:$3.git"\n  exit $?\nfi\necho '[]'\n`;
 fs.writeFileSync(path.join(BIN, "gh"), gh, { mode: 0o755 });
 const STORED = [["p-demo", "demo", DEMO], ["p-both", "both", BOTH], ["p-side", "side", SIDE_REPO], ["p-old", "old", OLD], ["p-scratch", "scratch", SCRATCH], ["p-notes", "notes", NOTES]];
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify(STORED.map(([pid, name, dir]) => ({ id: pid, name, path: dir }))));
+// The same checkout across teams has a local merge target saved by an earlier version.
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify(STORED.map(([pid, name, dir]) => ({ id: pid, name, path: dir, ...(dir === BOTH && { mergeInto: "release" }) }))));
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const chats = [["p-demo", ACME, "Demo in Acme"], ["p-both", ACME, "Both in Acme"], ["p-both", SIDE, "Both in Side project"], ["p-side", SIDE, "Side in Side project"], ["p-old", ACME, "Old in Acme"], ["p-notes", SIDE, "Notes in Side project"]];
@@ -168,7 +169,6 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   const projectSettings = page.locator(".page.project-settings");
   const teamScope = "Syncs across the team";
   const localScope = "Only you";
-  const mergeInto = projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true });
   const setting = (label) => projectSettings.locator(".setting", { has: page.locator(`.setting-name:text-is("${label}")`) });
   const shownProject = (id = "p-both") => page.evaluate((pid) => window.api.getState().then((s) => s.projects.find((p) => p.id === pid)), id);
   async function openBoth() {
@@ -176,7 +176,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
     await projectRow("both").getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: /^Project settings/ }).click();
     await followProjectLink(page, "both");
-    await mergeInto.waitFor({ timeout: 8000 });
+    await setting("Folder").waitFor({ timeout: 8000 });
     // Who each is for, an icon just after its name, every row alike (the user's call, Dec 20: "the person icon is on LHS in
     // first 2 rows why would u make it on RHS on last row"): its gap from the name's words.
     // Every setting's row (not Delete project, at the end: something done, no one it's for).
@@ -192,7 +192,7 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
       };
     }));
     const expected = [
-      ["Name", teamScope], ["Folder", localScope], ["Merge into", localScope],
+      ["Name", teamScope], ["Folder", localScope],
       ["Automatic memories", localScope], ["Memory model", localScope], ["Memories", teamScope],
     ];
     check(same(scopes.map(({ label, scope }) => [label, scope]), expected), "Each row shows who the setting affects", scopes);
@@ -210,11 +210,11 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   }
 
   await openBoth();
-  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope], ["Merge into", localScope]]) {
+  for (const [label, scope] of [["Name", teamScope], ["Folder", localScope], ["Memories", teamScope]]) {
     const marker = setting(label).getByRole("img", { name: scope });
     check((await tipOf(marker, scope)) === scope, `${label} identifies its scope on hover: ${scope}`);
   }
-  check(await mergeInto.isEnabled() && (await mergeInto.textContent()) === "main", "An owner sees the local repository's default branch");
+  check((await shownProject()).defaultBranch === "release", "An owner's checkout uses the saved local branch");
   await shot("team-owner");
   await closeSettings();
 
@@ -244,10 +244,8 @@ const teamsOf = () => Object.fromEntries(readProjects().map((p) => [p.id, p.team
   // ---- Side project: its own list, Lee's tool and lib (not on this computer) last, as new projects go
   check(await shows(SIDE_LIST), "Side project's sidebar: both, side and notes, and Lee's tool and lib", await names());
   await openBoth();
-  await mergeInto.click();
-  await page.getByRole("menuitem", { name: "release", exact: true }).click();
-  check(await within(async () => local().mergeInto === "release" && (await mergeInto.textContent()) === "release") &&
-    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "A member's branch is saved only on the local project");
+  check(local().mergeInto === "release" && (await shownProject()).defaultBranch === "release" &&
+    cloud.db.projects.every((p) => !Object.hasOwn(p, "mergeInto")), "The saved branch applies across teams but stays on the local project");
   await page.mouse.move(10, 10);
   await shot("team-member");
   await closeSettings();

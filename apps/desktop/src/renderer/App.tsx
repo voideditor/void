@@ -3,7 +3,6 @@ import { ArrowLeft, LoaderCircle } from "lucide-react";
 import { Suspense, useMemo, useState, type ReactNode } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { Group, Panel, Separator, useDefaultLayout, useGroupRef, type Layout } from "react-resizable-panels";
-import { isSpecTask } from "../shared/newChat";
 import { NO_PROJECT, ownsSession, type AppState, type ThreadInfo, type UserRequest, type WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
@@ -12,7 +11,7 @@ import { Find } from "./find/FindBar";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentsAtWork, agentTabs, linesOf, reachTab, tabAttention } from "./taskTabs";
+import { agentTabs, linesOf, reachTab, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, useHeldKept } from "./chatMessages";
@@ -172,21 +171,21 @@ function BoardPage({ scope, box, shell, actions }: PageProps & { scope: Scope; b
 }
 
 /** The arrow and first board name share a button. Each name opens its own board. */
-function Crumb({ shell: { back, allBoard, setView, showBoard } }: { shell: ShellModel }) {
+function Crumb({ shell: { back, allBoard, goBack } }: { shell: ShellModel }) {
   const arrow = <ArrowLeft size={16} className="crumb-arrow" aria-hidden />;
   return (
     back && (
       <>
         {allBoard && (
           <>
-            <button type="button" className="crumb" onClick={() => setView(allBoard)}>
+            <button type="button" className="crumb" onClick={() => goBack("all")}>
               {arrow}
               All projects
             </button>
             <CrumbSeparator />
           </>
         )}
-        <button type="button" className="crumb" onClick={() => showBoard(back.target)}>
+        <button type="button" className="crumb" onClick={() => goBack("project")}>
           {!allBoard && arrow}
           {back.name}
         </button>
@@ -341,20 +340,17 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   );
 }
 
-/** Selecting the main tab returns to the task's own chat. Its mode was fixed when the task was created. */
+/** Selecting the main tab returns to the task's own chat. */
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, taskRoot: chat, agentChats, agentThread } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
-  const spec = chat && isSpecTask(chat);
-  const tab = spec ? "spec" : "chat";
   const pickMain = () => { if (chat && shownAgent) shell.pickThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   return (
     <MainTabs
       manager={!!chat || !agentThread}
       attention={tabAttention(shell.state, chat)}
-      mode={tab}
-      view={shownAgent ? agentTabValue(shownAgent.key) : tab}
+      view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
@@ -362,7 +358,6 @@ function TaskTabs({ shell, actions }: PageProps) {
         onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
       })}
       onChange={pickMain}
-      menu={spec ? shell.transcripts.menu(chat.id, pickMain) : undefined}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
     />
   );
@@ -375,7 +370,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // Unlike a spec's agentsAtWork, don't count background agents or finished replies whose reports are held for the rest.
+  // Don't count background agents or finished replies whose reports are held for the rest.
   const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
   // Its task's bots reviewing, as its column's Background tab lists them (under Running, with the others).
   const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
@@ -392,7 +387,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
             <Suspense fallback={null}>
               <ThreadView
                 thread={chat}
-                transcript={shell.transcripts.shown.get(id)}
                 requests={shown ? requests : noRequests}
                 pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
                 runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
@@ -401,13 +395,12 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}
                 onOpenRunning={() => actions.openBesideChat(chat.id, (p) => openRunning(p, null))}
                 going={state.replying.includes(chat.id)}
-                working={agentsAtWork(state, chat.id)}
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
                 onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
                 onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
-                onSendSpec={(text, files, id) => updateState(() => api.sendSpec(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
+                onSteer={(text, files, id) => updateState(() => api.sendSteer(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
                 onOpenSettings={actions.openApiKeys}
                 restore={restoreOf(state, chat)}

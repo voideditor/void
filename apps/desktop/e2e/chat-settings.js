@@ -37,7 +37,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 (async () => {
   const { app, page, errors } = await launch(world);
   const api = (method, ...args) => page.evaluate(([m, a]) => window.api[m](...a), [method, args]);
-  const { checkout, spec } = world.ids;
+  const { checkout, totals } = world.ids;
   const pill = (label) => page.locator(`.thread-composer [aria-label="${label}"]:visible`);
   const pills = async () => ({ model: (await pill("Model").textContent()).trim(), access: (await pill("Permissions").textContent()).trim() });
   const open = async (title) => {
@@ -62,11 +62,11 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     { own: own(checkout), pills: await pills(), latest: latest() },
   );
   await open("Fix totals");
-  check(same(await pills(), { model: "Claude Opus 5.5 Medium", access: "Full access" }) && own(spec).autoApprove === undefined, "another chat: unchanged, Full access still", { pills: await pills(), own: own(spec) });
+  check(same(await pills(), { model: "Claude Opus 5.5 Medium", access: "Full access" }) && own(totals).autoApprove === undefined, "another chat: unchanged, Full access still", { pills: await pills(), own: own(totals) });
 
   // ---- its model and effort picked: for it alone, and the latest (an effort by its model)
   await api("setChatSettings", checkout, { model: "claude-sonnet-5-5" });
-  check(same(own(checkout), { model: "claude-sonnet-5-5", autoApprove: false }) && latest().model === "claude-sonnet-5-5" && own(spec).model === "claude-opus-5-5", "a chat's model picked: its own, and the latest; another's unchanged", { own: own(checkout), latest: latest().model, other: own(spec).model });
+  check(same(own(checkout), { model: "claude-sonnet-5-5", autoApprove: false }) && latest().model === "claude-sonnet-5-5" && own(totals).model === "claude-opus-5-5", "a chat's model picked: its own, and the latest; another's unchanged", { own: own(checkout), latest: latest().model, other: own(totals).model });
   await api("setChatSettings", checkout, { model: "claude-opus-5-5" });
   // Its Fast and Effort picked in its model menu, as a hand does: into the levels across the menu (a jump closes them).
   await open("Add the checkout flow");
@@ -92,7 +92,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   // ---- a new task, and a task's new agent: the latest a task's chats start with
   // Create named chats directly so these settings checks don't request a reply or a generated title.
-  const createTask = (title) => api("createThread", { projectId: "p-blog", worktreePath: null, title, text: title, spec: false });
+  const createTask = (title) => api("createThread", { projectId: "p-blog", worktreePath: null, title, text: title });
   const { threadId: task } = await createTask("Check the settings");
   check(same(own(task), { model: "claude-opus-5-5", effort: "high", fast: true, autoApprove: false }), "a new task: the latest a task's chats start with", own(task));
   const { threadId: agent } = await api("createAgent", world.CHECKOUT);

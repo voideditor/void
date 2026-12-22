@@ -173,7 +173,7 @@ function Entry({ account, form }: { account: Account; form: Form }) {
     else askForCode("signup");
   };
   return (
-    <Step title="Welcome to Void" words={`${shape.verb} to start working with specs, sessions, and Void agents.`}>
+    <Step title="Welcome to Void" words={`${shape.verb} to start working with sessions and Void agents.`}>
       <div className="welcome-column">
         <button type="button" className="button primary large" disabled={busy} onClick={google}><GoogleMark />Continue with Google</button>
         <div className="divider middle">or</div>

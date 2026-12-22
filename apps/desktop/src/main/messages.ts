@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import { randomBytes, randomUUID } from "node:crypto";
-import { isSpecTask, savedFiles, userMessage as saved } from "../shared/newChat";
-import type { Message, Thread } from "../shared/types";
+import { savedFiles, userMessage } from "../shared/newChat";
+import type { Message } from "../shared/types";
 
 /** e.g. "Fix the login bug" -> "fix-the-login-bug-3f9a". */
 export function branchName(text: string): string {
@@ -18,10 +18,5 @@ export function messageInput(value: string, given: FileUIPart[] = []) {
   return { text, files };
 }
 
-type Conversation = Pick<Thread, "messages"> & Parameters<typeof isSpecTask>[0];
-
-/** The user's message as saved, numbered only for Spec (shared/newChat.ts). */
-export const userMessage = (typed: string, files: FileUIPart[], createdAt: number, thread: Conversation): Message => saved({ id: randomUUID(), typed, files, createdAt }, thread.messages, isSpecTask(thread) ? "spec" : "chat");
-
 /** The app's own prompts and agent reports use the user role too. Keep them distinct from human messages. */
-export const appMessage = (typed: string, files: FileUIPart[], createdAt: number, thread: Conversation): Message => ({ ...userMessage(typed, files, createdAt, thread), app: true });
+export const appMessage = (typed: string, files: FileUIPart[], createdAt: number): Message => userMessage({ id: randomUUID(), typed, files, createdAt, app: true });

@@ -1,10 +1,10 @@
-import { Bot, Layers, SquareTerminal, type LucideIcon } from "lucide-react";
+import { Layers, Sparkles, SquareTerminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { WorkItem } from "../shared/types";
 import { useStableCallbacks } from "./queries";
 
 /** A background agent's icon, or a command's: their lines' and their cards' in the Background tab. */
-export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind === "agent" ? Bot : SquareTerminal);
+export const workIcon = (item: Pick<WorkItem, "kind">): LucideIcon => (item.kind === "agent" ? Sparkles : SquareTerminal);
 
 const counted = (n: number, one: string) => (n === 0 ? null : `${n} ${one}${n === 1 ? "" : "s"}`);
 
@@ -15,8 +15,8 @@ function runningWords(work: WorkItem[], bots: number): string {
 }
 
 /**
- * Activity in Chat and Spec (docs/design.md, Running). Task agents have their own tabs, so only the background count is a
- * link: the chat's background agents and commands, and its task's bots reviewing, all in the Background tab it opens.
+ * Activity at the end of the chat (docs/design.md, Running). Task agents have their own tabs, so only the background count
+ * is a link: the chat's background agents and commands, and its task's bots reviewing, all in the Background tab it opens.
  */
 export function Running({ agents = 0, bots = 0, work, onOpen }: { agents: number | undefined; bots: number | undefined; work: WorkItem[]; onOpen: () => void }) {
   const going = work.filter((w) => w.background && w.endedAt === null);

@@ -15,7 +15,7 @@ import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon, RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
-import { Picker } from "./Picker";
+import { Picker, SearchPicker } from "./Picker";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
@@ -326,8 +326,10 @@ function WorktreePicker({ target, project, session, onPick }: { target: Target; 
     onPick({ ...projectTarget(target.projectId), ...(baseBranch && { baseBranch }) });
   };
   return (
-    <Picker
+    <SearchPicker
       label="Worktree"
+      search="Search branches"
+      empty="No branches found"
       icon={<GitBranch size={14} />}
       value={target.worktreePath ?? NEW_WORKTREE + (base ?? "")}
       onOpenChange={onOpenChange}

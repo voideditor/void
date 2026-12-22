@@ -77,18 +77,31 @@ const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card,
  * clicking title or around it unfocuses it when it should focus the title or whatever is nearest of title/desc"). One on a
  * control, as it is.
  */
-function focusNearest(e: ReactMouseEvent, box: HTMLElement | null) {
-  const on = e.target instanceof Element ? e.target : null;
-  if (!box || e.button !== 0 || on?.closest(CONTROLS)) return;
+function focusNearest(e: ReactMouseEvent) {
+  if (e.button !== 0 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+  const control = e.target.closest(CONTROLS);
+  if (control && !(control instanceof HTMLTextAreaElement)) return;
+  const field = control ?? nearestField(e.currentTarget, e.clientY);
+  // Blank space below the draft, including its bottom padding, means “continue typing”. Leave text clicks native.
+  const below = field instanceof HTMLTextAreaElement && e.clientY >= field.getBoundingClientRect().bottom - parseFloat(getComputedStyle(field).paddingBottom);
+  if (control && !below) return;
   e.preventDefault();
+  field?.focus();
+  if (below) {
+    field.setSelectionRange(field.value.length, field.value.length);
+    field.scrollTop = field.scrollHeight;
+  }
+}
+
+function nearestField(box: Element, y: number) {
   let nearest: HTMLElement | null = null;
   let gap = Infinity;
   for (const field of box.querySelectorAll<HTMLElement>("input:not([type=file]), textarea")) {
     const { top, bottom, height } = field.getBoundingClientRect();
-    const off = Math.max(top - e.clientY, e.clientY - bottom, 0);
+    const off = Math.max(top - y, y - bottom, 0);
     if (height > 0 && off < gap) [nearest, gap] = [field, off];
   }
-  nearest?.focus();
+  return nearest;
 }
 
 /** Its form, .stacked while its words need more than a line beside its buttons (useStacked): every box's, the same way. */
@@ -131,8 +144,7 @@ export function Composer(composer: ComposerProps) {
       <div
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
-        // Clicking around its fields puts the cursor in the nearest (focusNearest).
-        onMouseDown={(e) => focusNearest(e, box.current)}
+        onMouseDown={focusNearest}
       >
         {head && <label className="composer-head">{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />

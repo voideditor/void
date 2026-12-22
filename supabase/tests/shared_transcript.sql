@@ -59,6 +59,8 @@ begin
     on conflict (id) do update set mode = excluded.mode;
   insert into public.task_chats(id, task_id, kind) values (chat, task, 'manager'), (fork, task, 'agent')
     on conflict (id) do update set kind = excluded.kind;
+  if (select count(*) from public.task_chats where id in (chat, fork) and mode = 'chat') <> 2
+  then raise exception 'Mode-less insert or upsert left a legacy reader guessing the mode'; end if;
   perform set_config('request.jwt.claim.sub', peer::text, true);
   update public.task_chats set title = 'Changed' where id = chat;
   if found then raise exception 'Teammate changed the chat'; end if;

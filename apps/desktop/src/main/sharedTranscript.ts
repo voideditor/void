@@ -27,12 +27,11 @@ function callName(part: Fields) {
 function visibleQuestion(part: Fields): string {
   if (part.state !== "input-available" && part.state !== "output-available") return "";
   const { shown, skipped } = fieldsOf(part.output);
-  if (skipped === true) return "";
+  if (shown === false || skipped === true) return "";
   const { message, awaiting, questions } = fieldsOf(part.input);
   switch (callName(part)) {
     case "ask_user_text":
     case "wait_for_user":
-      if (shown === false) return "";
       if (typeof message === "string" && message.trim()) return message;
       return typeof awaiting === "string" ? awaiting : "";
     case "ask_user_options":

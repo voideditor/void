@@ -51,6 +51,7 @@ const hidden = [
   tool("ask_user_text", { message: "PRIVATE failed" }, "output-error"),
   { ...tool("ask_user_text", { message: "PRIVATE not shown" }), output: { shown: false } },
   { ...tool("wait_for_user", { message: "PRIVATE skipped" }), output: { skipped: true } },
+  { ...tool("ask_user_options", { questions: [{ question: "PRIVATE not shown" }] }), output: { shown: false } },
   { ...tool("ask_user_options", { questions: [{ question: "PRIVATE skipped" }] }), output: { skipped: true } },
 ];
 

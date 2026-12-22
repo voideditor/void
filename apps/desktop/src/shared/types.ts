@@ -237,6 +237,7 @@ export type Approval = Extract<UserRequest, { kind: "approval" }>;
 /**
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
  * answer to each question (by question), their reply in their own words (a string), or the secret. null: skipped.
+ * false, to a question: they wrote in the chat instead (main/requests.ts questionsAtSend).
  */
 export type RequestAnswer = boolean | string | Record<string, string> | { value: string; scope?: KeyScope } | null;
 

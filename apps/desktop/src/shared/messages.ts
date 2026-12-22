@@ -41,6 +41,9 @@ const toolName = (part: ToolPart): string => {
   return RENAMED[name] ?? name;
 };
 
+/** Tools that put a question to the user in the chat. */
+const ASKS = new Set(["ask_user_options", "ask_user_text"]);
+
 /** A tool call's input or output, which the model wrote: each field unknown until it's checked. */
 export const fieldsOf = (value: unknown): Fields => (typeof value === "object" && value !== null ? { ...value } : {});
 
@@ -48,7 +51,7 @@ export const fieldsOf = (value: unknown): Fields => (typeof value === "object" &
 export function questionResult(part: ToolPart): "skipped" | Fields | null {
   const name = toolName(part);
   const commandReply = name === "bash" && part.state === "output-available" && fieldsOf(part.output).ran === false;
-  if (!commandReply && name !== "ask_user_options" && name !== "ask_user_text") return null;
+  if (!commandReply && !ASKS.has(name)) return null;
   if (part.state === "output-error" && saidNo(part.errorText) === "Skipped") return "skipped";
   if (part.state !== "output-available") return null;
   const { skipped, answers, answer } = fieldsOf(part.output);
@@ -87,7 +90,7 @@ export function withAnswers(messages: UIMessage[], given: ReadonlyMap<string, Fi
 
 export const chatAsk = (call: ToolPart): boolean => toolName(call) === "ask_user_text";
 /** The user wrote before seeing the question, so nothing was put to them. */
-export const unasked = (call: ToolPart): boolean => chatAsk(call) && call.state === "output-available" && fieldsOf(call.output).shown === false;
+export const unasked = (call: ToolPart): boolean => ASKS.has(toolName(call)) && call.state === "output-available" && fieldsOf(call.output).shown === false;
 
 /** An earlier version's text question ended its reply, answered by the next message. */
 export function textPrompt(call: ToolPart): string | null {

@@ -1278,9 +1278,9 @@ plan near the end of the conversation and scroll with it. Tool approvals, secret
 questions. Each submitted answer stays in a user bubble with the question above it, outside groups of tools, in its call's
 line's place from the frame its step goes (as its call will return it, before that's back).
 The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
-version's, above the user's next message; never above a steer, sent before its reply ended asking). One asked while the
-user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without seeing it and
-that their words come next, to answer, then ask again if it still needs to.
+version's, above the user's next message; never above a steer, sent before its reply ended asking). A text or choice
+question asked while the user's steers wait isn't asked at all (no card, no notification, no line left in the chat): its
+agent's told they wrote without seeing it and that their words come next, to answer, then ask again if it still needs to.
 Sending a regular message skips the choice and text questions, message drafts and plugin proposals waiting in that
 chat once the message is saved or queued. It never approves a tool or installs a plugin.
 Skipping the whole batch completes the call and leaves no question in the conversation.

@@ -1621,9 +1621,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Picking one attaches it to the box as Markdown. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a repeating session needs a project). Enter creates the selected kind and opens its page.
   ⌘Enter (Ctrl+Enter off a Mac), in its description or its Name, creates it too but stays on the board, its row there, the
-  box emptied for the next, its files too, the cursor in its description (the user's call, Dec 20: "cmd+enter to send
-  without going to the chat"; never said in the box: "dont mention this in the chatbar"; it made a review bot, whatever
-  was picked, till then). One that can't be made puts what was typed and its files back in the box. A repeating
+  box emptied for the next, a session's files too (a repeating one takes none), the cursor in its description (the user's
+  call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the chatbar";
+  it made a review bot, whatever was picked, till then). One that can't be made puts what was typed, its files and Just
+  me back in the box, unless something's been typed or attached there since. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it

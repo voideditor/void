@@ -94,6 +94,9 @@ export function useNewMark(thread: Pick<ThreadHead, "id" | "finishedAt" | "seenU
   const save = useCallback(() => {
     const upTo = endOf(shownNow.current.shown, shownNow.current.replying);
     if (!upTo) return;
+    // Left as far as it was last (the window left and come back to, nothing new): no save, which writes the whole chat again.
+    const was = lefts.get(id) ?? saved.current;
+    if (was?.message === upTo.message && was.parts === upTo.parts) return;
     lefts.set(id, upTo);
     void api.setSeen(id, upTo).catch(() => {});
   }, [id]);

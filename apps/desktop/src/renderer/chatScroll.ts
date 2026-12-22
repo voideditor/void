@@ -3,8 +3,10 @@ import { useStickToBottom, type StickToBottomInstance } from "use-stick-to-botto
 import { useShown } from "./kept";
 import { scrolledQuietly, scrollQuietly, stopsWith } from "./scroll";
 
-/** Only an idle chat left at its end tracks that end through layout changes. A live reply can grow within one row. */
-/** `end`: left at its bottom. */
+/**
+ * Where a chat was left (`end`: at its bottom). Only an idle chat left at its end tracks that end through layout changes. A
+ * live reply can grow within one row.
+ */
 export interface ChatPosition { top: number; rows?: number | undefined; end?: boolean }
 export const InitialChatTop = createContext<ChatPosition | undefined>(undefined);
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { isNewBot } from "../shared/instructions";
+import { asTyped, barelyWritten, isNewBot } from "../shared/instructions";
 import type { RepoReviewer, Review } from "../shared/types";
 import type { TaskLead } from "./agent/context";
 import { report } from "./agent/reports";
@@ -39,7 +39,7 @@ export async function writeInstructions(projectId: string, name: string, instruc
   await repoReviewers.setInstructions(bot.id, text);
   stateChanged();
   void nameNewBot(bot.id);
-  const renamed = isNewBot(bot.name) ? " It's being named from them: list_reviewers has its new name in a moment." : "";
+  const renamed = isNewBot(bot.name) && !barelyWritten(text) ? " It's being named from them: list_reviewers has its new name in a moment." : "";
   return { saved: bot.name, note: `Saved: its page shows them, and its reviews follow them from now on.${renamed}` };
 }
 
@@ -55,7 +55,7 @@ async function targets({ projectId, repo }: TaskLead) {
 }
 
 /** One with nothing to check yet (its board's Bots' + makes it, its instructions written after) isn't run till it has. */
-const isWritten = (bot: RepoReviewer) => bot.instructions.trim() !== "";
+const isWritten = (bot: RepoReviewer) => asTyped(bot.instructions).trim() !== "";
 
 export async function botsOf(lead: TaskLead) {
   return (await targets(lead)).filter(({ bot }) => isWritten(bot)).map(({ bot, branch }) => ({ name: bot.name, branch }));

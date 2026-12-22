@@ -106,7 +106,7 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's dot under its heading's icon (in progress, alone; else over its group's icon), its title under its heading's name,
- * then its review verdict and uncommitted lines. Line counts end at the same edge with or without reviews or history.
+ * then its uncommitted lines. Line counts end at the same edge with or without history.
  * Then its pull requests, priority, who made it (or Just me) and when it last changed. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, drag, onRenamed, onOpen, history, lines }: TaskRowProps) {

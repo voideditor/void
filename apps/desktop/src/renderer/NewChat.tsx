@@ -190,8 +190,9 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     try {
       await actions.makeTask(here, { text: typed, task: made, stay });
       if (how !== "run") shut();
-      // The board stays, so the files sent go from its box too (a session that can't be made puts them back: boxTasks.ts).
-      if (stay && files.length) actions.changeFiles((all) => all.filter((file) => !files.includes(file)));
+      // The board stays, so a session's files go from its box too (one that can't be made puts them back: boxTasks.ts). A
+      // repeating one takes none: they stay.
+      if (stay && how === "run" && files.length) actions.changeFiles((all) => all.filter((file) => !files.includes(file)));
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {

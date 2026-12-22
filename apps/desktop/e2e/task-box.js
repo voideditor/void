@@ -849,14 +849,18 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const named = await row("Documentation").waitFor({ timeout: 5000 }).then(() => true, () => false);
   const fromName = { made: named, ready: !!(await readyForNext()), folded: !!(await until(async () => (await props.count()) === 0, 3000)), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
   check(same(fromName, { made: true, ready: true, folded: true, makes: "Session", opened: false }), "⌘↩ in a session's Name: made with that name, its page not opened; the box folded, the cursor in its empty description", fromName);
-  // Repeats: scheduled and made now, not opened; the box back to Session.
+  // Repeats: scheduled and made now, not opened; the box back to Session, a file in it still there (a repeating session takes none).
   await pick("Makes", "Repeats");
   await page.fill(box, "Sweep stale branches");
+  const keptFile = await attach("kept.txt");
   await page.press(box, inPlace);
   const scheduled = !!(await until(() => titled("Sweep stale branches")?.recurringId, 15000));
   await row("Sweep stale branches").waitFor({ timeout: 5000 });
-  const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
-  check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session", repeats);
+  const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard(), file: await keptFile.count() };
+  check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false, file: 1 }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session, its file still in it", repeats);
+  await keptFile.hover();
+  await keptFile.locator(".file-card-remove").click();
+  await keptFile.waitFor({ state: "detached" });
   // One that fails (its worktree can't be made: the worktrees' folder chosen is gone), sent with Just me: the board still
   // shown, what was typed, the file sent and Just me back in its box together (none of it left to go with the next, shared),
   // its row gone.

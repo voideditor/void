@@ -444,12 +444,44 @@ function installPointer() {
     requestAnimationFrame(() => frame(w));
   };
   window.pointer = {
+    last: () => last,
     watch(targets) {
+      last = null;
       const w = (watched = { targets, frames: [] });
       requestAnimationFrame(() => frame(w));
     },
     frames: () => watched.frames,
   };
+}
+
+/**
+ * Time the sends on the driver's monotonic clock, even when the app is blocked. On CI its epoch, the page's and CDP's
+ * translation of a supplied timestamp can disagree. Measure both offsets before the switch, never from a timed move.
+ */
+async function pointerClock(page, cdp) {
+  const now = () => performance.timeOrigin + performance.now();
+  // One move in the gutter tells us exactly how a CDP timestamp comes through as event.timeStamp, not when it arrived.
+  const sent = now();
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 200, timestamp: sent / 1000 });
+  const sample = await page.waitForFunction(() => {
+    const move = pointer.last();
+    return move?.x === 1 && move.y === 200 && move.at;
+  }, null, { timeout: 5000 });
+  const stampOffset = (await sample.jsonValue()) - sent;
+  // Use the shortest round trip to put the send times on the same clock as the page's completed frames.
+  let best = Infinity;
+  let offset = 0;
+  for (let i = 0; i < 5; i++) {
+    const before = now();
+    const there = await page.evaluate(() => performance.timeOrigin + performance.now());
+    const after = now();
+    if (after - before < best) {
+      best = after - before;
+      offset = there - (before + after) / 2;
+    }
+  }
+  if (Math.abs(offset) > 5 || Math.abs(stampOffset) > 5) console.log(`Pointer clock offsets: page ${offset.toFixed(1)}ms, CDP ${stampOffset.toFixed(1)}ms (round trip ${best.toFixed(1)}ms)`);
+  return { clock: () => now() + offset, stamp: (at) => (at - stampOffset) / 1000 };
 }
 
 async function client(environment) {
@@ -1108,7 +1140,6 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   // passes the window's input on to the page). For each switch, the longest a move waited, in the second after it's drawn.
   {
     await page.evaluate(installPointer);
-    const clock = () => performance.timeOrigin + performance.now();
     const middle = async (locator) => {
       const box = await locator.boundingBox();
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -1119,8 +1150,9 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
      * it over one of `targets`, pointed at.
      */
     const pointing = async (act, targets, points, done, arg) => {
-      await page.evaluate((t) => pointer.watch(t), targets);
+      const { clock, stamp } = await pointerClock(page, cdp);
       const made = await act();
+      await page.evaluate((t) => pointer.watch(t), targets);
       if (done) await page.evaluate(`timer.watch([() => (${done})(${JSON.stringify(arg)})], false)`);
       const start = clock();
       const making = made();
@@ -1128,7 +1160,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       while (clock() < start + (done ? 1500 : 1000)) {
         const at = clock();
         const { x, y } = points[moves.length % 2];
-        void cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, timestamp: at / 1000 });
+        void cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, timestamp: stamp(at) });
         moves.push(at);
         await sleep(25);
       }

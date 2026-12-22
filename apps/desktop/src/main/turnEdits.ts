@@ -5,9 +5,10 @@ import path from "node:path";
 import { reportOnly } from "../shared/messages";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import type { Thread } from "../shared/types";
-import { checkpointSince, git } from "./checkpoints";
+import { fieldsOf, filesOf, git, kept, withFiles } from "./checkpoints";
 import { exec, ExecError } from "./children";
 import { store } from "./data";
+import { countedFrom } from "./gitMoves";
 import type { Handlers } from "./ipc";
 import { isGoing } from "./replies";
 import { loadState } from "./state";
@@ -15,11 +16,12 @@ import { worktreeChanged } from "./status";
 
 /**
  * What a turn changed (docs/design.md, A turn's edits): its chat's worktree's files as it began (its checkpoint,
- * checkpoints.ts) and as it ended, the second a checkpoint on the first, so the files that differ are the turn's, edited by
- * its tools or its commands alike, and Changes shows them as that commit's. Kept on its reply, listed under it. Undo puts
- * back what the turn changed and nothing else: its diff, applied the other way, where the lines it touched are as it left
- * them; any that aren't, nothing's put back. A turn that only reports set going (no one's words) goes on from the edits of
- * the reply before it: one card for what's changed since the message the user sent, under the last of it (carriedInto).
+ * checkpoints.ts), with what git brought in since (gitMoves.ts), and as it ended, the second a checkpoint on the first, so
+ * the files that differ are the turn's, edited by its tools or its commands alike, and Changes shows them as that commit's.
+ * Kept on its reply, listed under it. Undo puts back what the turn changed and nothing else: its diff, applied the other way,
+ * where the lines it touched are as it left them; any that aren't, nothing's put back. A turn that only reports set going (no
+ * one's words) goes on from the edits of the reply before it: one card for what's changed since the message the user sent,
+ * under the last of it (carriedInto).
  */
 
 /** At most so many of a turn's files are kept on it to list (all of them counted). */
@@ -89,10 +91,7 @@ function leaveTurn(turn: TurnStart | null): void {
 /** How git says a file was changed, where it isn't just modified (M; T, its type changed). */
 const STATUS: Record<string, TurnFile["status"]> = { A: "added", D: "deleted" };
 
-/** `git diff-tree -z`'s fields, NUL apart. */
-const fieldsOf = (out: string) => out.split("\0").filter(Boolean);
-
-/** The files changed from the commit `from` to `to`: how each was, and its lines added and removed. */
+/** The files changed from `from` to `to` (commits, or their trees): how each was, and its lines added and removed. */
 async function changedFiles(worktree: string, from: string, to: string): Promise<TurnFile[]> {
   const [names, counts] = await Promise.all([
     git(worktree, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", from, to]),
@@ -130,10 +129,29 @@ async function carriedOn(turn: TurnStart): Promise<Carried | null> {
 }
 
 /**
- * The turn ended (its chunks' types `seen`): its files as they are, a checkpoint on where it began (or where the edits it
- * carried on began), and what changed between, to keep on its reply; null where nothing did (or git failed). Only a turn that
- * called tools can have changed them: one that only answered ends as soon as it's said it, no checkpoint taken, any edits it
- * carried on moved to it as they were. Its worktree no longer has it going, either way.
+ * What's changed since `start` (where the turn began, or the edits it goes on from did), but by git: two checkpoints, what it
+ * counts from (countedFrom) and, on that, the files as they are; null where nothing has. A file no different from how it was
+ * at `start`, or left out only as it's ignored since, isn't an edit: what it counts from has it as it is.
+ */
+async function editsSince({ worktree, chat, from: began }: TurnStart, start: string): Promise<Pick<TurnEdits, "from" | "to" | "files"> | null> {
+  const counting = countedFrom(worktree, start, began);
+  const { tree, dropped } = await filesOf(worktree, counting.then((commit) => commit !== start));
+  const counted = await counting;
+  const [changed, since] = await Promise.all([changedFiles(worktree, counted, tree), counted === start ? null : changedFiles(worktree, start, tree)]);
+  const touched = since && new Set(since.map((f) => f.path));
+  const isEdit = (f: TurnFile) => !dropped.has(f.path) && (!touched || touched.has(f.path));
+  const files = changed.filter(isEdit);
+  if (files.length === 0) return null;
+  const others = changed.filter((f) => !isEdit(f)).map((f) => f.path);
+  const from = others.length > 0 ? await withFiles(worktree, counted, tree, others) : counted;
+  return { from, to: await kept(worktree, chat, tree, from), files };
+}
+
+/**
+ * The turn ended (its chunks' types `seen`): what it changed since it began (or since the edits it carried on did: editsSince),
+ * to keep on its reply; null where it changed nothing (or git failed). Only a turn that called tools can have changed files:
+ * one that only answered ends as soon as it's said it, no checkpoint taken, any edits it carried on moved to it as they were.
+ * Its worktree no longer has it going, either way.
  */
 export async function endTurn(turn: TurnStart | null, seen: ReadonlySet<string>): Promise<TurnEnd> {
   if (!turn) return UNCHANGED;
@@ -141,13 +159,12 @@ export async function endTurn(turn: TurnStart | null, seen: ReadonlySet<string>)
     const carried = await carriedOn(turn);
     const folded = carried?.id ?? null;
     if (![...seen].some((type) => type.startsWith("tool-"))) return carried ? { edits: carried.edits, folded } : UNCHANGED;
-    const from = carried?.edits.from ?? turn.from;
-    const to = await checkpointSince(turn.worktree, turn.chat, from);
-    const files = to ? await changedFiles(turn.worktree, from, to) : [];
-    if (!to || files.length === 0) return { edits: null, folded };
+    const edits = await editsSince(turn, carried?.edits.from ?? turn.from);
+    if (!edits) return { edits: null, folded };
+    const { files } = edits;
     const sum = (count: (f: TurnFile) => number) => files.reduce((n, f) => n + count(f), 0);
     const shared = turn.overlap.shared || !!carried?.edits.shared;
-    return { edits: { from, to, files: files.slice(0, MAX_LISTED), count: files.length, added: sum((f) => f.added), removed: sum((f) => f.removed), ...(shared && { shared: true }) }, folded };
+    return { edits: { ...edits, files: files.slice(0, MAX_LISTED), count: files.length, added: sum((f) => f.added), removed: sum((f) => f.removed), ...(shared && { shared: true }) }, folded };
   } catch {
     return UNCHANGED;
   } finally {

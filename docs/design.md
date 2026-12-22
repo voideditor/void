@@ -1866,7 +1866,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Its last frame fills its box until the overlay closes, then the same live tab takes over.
   Changes has nothing beside its changes, at any width, so they're never squeezed: over them one bar, 36 tall, its line
   under it (`ChangesBar`): at its left two pickers, pills as the task box's are: which changes show (Uncommitted,
-  what's changed since the latest commit, at first; All changes, the branch's since it left its base; then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
+  what's changed since the latest commit, at first; All changes, the branch's since it left its base; This turn,
+  the chat's latest turn to change files (or the one opened from its card, A turn's edits, till a newer one ends), always
+  listed, disabled (40%) till there's one; then under Pull requests the branch's, each its icon, title, number and when, one picked opening as a PR
   tab, "No pull requests" (Empty) with none; then under Commits each commit, its subject and its short hash and when), and its
   files ("4 files": each its icon, name, folder and lines; one picked, it's gone to, opened; none, "No changed files",
   Empty); at its right, 8 in, the lines
@@ -2202,6 +2204,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   worktree, show a card at the end of the reply the moment it finishes, never while it's running. Compare the turn's
   start and end checkpoints (Editing a message: tracked and untracked files, not ignored ones). Command edits count
   too; a file edited and then put back doesn't. A turn that called no tools takes no end checkpoint.
+  What git brings in as it goes isn't the turn's (`main/gitMoves.ts`): a merge, a pull, a rebase, a reset or another branch
+  checked out changes files too, to what's committed elsewhere. A turn that only merges has no card. What it resolves or fixes
+  by hand in a merge is its own. A file ignored since the turn began isn't listed, there or deleted.
   One card per message the user sends: a turn that only reports set going (a background command's, an agent's) goes on
   from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
   part; Undo puts all of it back. Not where files changed between them (no turn's), or that card was undone: a card each.
@@ -2209,7 +2214,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle with the same `--hover`
   as a tool line. Collapsing hides everything below the header, including the divider and the button for more files.
   **View changes** sits immediately after the chevron. It opens the Changes tab beside the chat on the whole turn's
-  diff (scope “This turn”, the end checkpoint with the start as its parent), without toggling the card. Undo (`Undo2`
+  diff (scope “This turn”, the end checkpoint with what the turn counts from as its parent), without toggling the card. Undo (`Undo2`
   14) stays at the header's right, 6 from the edge. Both are small ghost buttons and stay in place when folded.
   Below the divider, show the first four files. If any remain, a small ghost button at the left under them says
   “N more files” (“1 more file” for one). Clicking it reveals the full list in the card. If the saved summary was

@@ -7,7 +7,7 @@ import { useBackKeys } from "./backKeys";
 import { showSaved } from "./chat";
 import { openChatRequest } from "./ChatRequests";
 import { archivedActions, inviteActions, projectDeleteActions } from "./archivedActions";
-import { makeTask } from "./boxTasks";
+import { changeFiles as changeBoxFiles, makeTask } from "./boxTasks";
 import { WHY } from "./ConnectGitHub";
 import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
@@ -18,7 +18,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell } from "./shell";
+import { botPage, boxAt, showing, tabNames, type Box, type Shell } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { projectTarget, type Target } from "./target";
@@ -47,15 +47,7 @@ async function agentChatFile(agentThread: AgentThread): Promise<FileUIPart> {
 
 function boxActions(s: Shell) {
   /** The box's files changed (the box shown as it is). */
-  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) =>
-    s.setView((current) => {
-      const shown = current ?? s.view;
-      const box = boxOf(s.state, shown);
-      if (!box) return shown;
-      const files = change(box.files);
-      if (files === box.files) return shown;
-      return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, files);
-    });
+  const changeFiles = (change: (files: FileUIPart[]) => FileUIPart[]) => changeBoxFiles(s, change);
   return {
     changeFiles,
     attachAgentChat: (agentThread: AgentThread) =>

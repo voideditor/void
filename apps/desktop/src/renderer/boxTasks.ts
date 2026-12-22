@@ -1,3 +1,4 @@
+import type { FileUIPart } from "ai";
 import { flushSync } from "react-dom";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
@@ -9,7 +10,7 @@ import type { NewTask } from "./NewChat";
 import { draftKey, draftOf, setDraft } from "./newChatDrafts";
 import { openProject } from "./openProjects";
 import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
-import { botPage, taskRootOf, type Box, type Shell } from "./shell";
+import { botPage, boxAt, boxOf, taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -19,6 +20,18 @@ function some<K extends string, V>(key: K, value: V | null | undefined): Partial
   const prop: Partial<Record<K, V>> = {};
   if (value !== null && value !== undefined) prop[key] = value;
   return prop;
+}
+
+/** The box's files changed (the box shown as it is). */
+export function changeFiles(s: Shell, change: (files: FileUIPart[], box: Box) => FileUIPart[]) {
+  s.setView((current) => {
+    const shown = current ?? s.view;
+    const box = boxOf(s.state, shown);
+    if (!box) return shown;
+    const files = change(box.files, box);
+    if (files === box.files) return shown;
+    return shown.kind === "all" ? { ...shown, pick: box.target, files } : boxAt(box.target, files);
+  });
 }
 
 /**
@@ -33,8 +46,9 @@ function newTask(s: Shell, input: CreateThreadInput) {
 /**
  * A chat started from a box: its page at once, whole, as it'll be saved, its reply asked for at once and given once it's
  * made (its worktree's made meanwhile); the box emptied for the next. `stay` (⌘↩): the board stays, the chat's row on it, and
- * its column stays the board's. If it can't be made, back to its board as the app has it then, what was typed back in its
- * box (a project whose folder's gone: Folder disconnected in its box's place, what was typed kept for it).
+ * its column stays the board's. If it can't be made, back to its board as the app has it then, what was typed (and, after
+ * ⌘↩, the files sent) back in its box (a project whose folder's gone: Folder disconnected in its box's place, what was typed
+ * kept for it).
  */
 function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = false) {
   const from = s.view;
@@ -65,8 +79,11 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
     },
     (err: unknown) => {
-      // What was typed back in its box (unless something else has been typed there since), shown as the chat goes.
+      // What was typed back in its box (unless something else has been typed there since), shown as the chat goes; after
+      // ⌘↩, its board kept, the files sent too, its box showing none.
       if (!draftOf(draftKey(target))) setDraft(draftKey(target), input.text);
+      const sent = input.files ?? [];
+      if (stay && sent.length) changeFiles(s, (now, box) => (now.length === 0 && draftKey(box.target) === draftKey(target) ? sent : now));
       // The state read again first, and set with the board in one frame (its page reads it as it's drawn: useDrawnWithChanges),
       // so its board's drawn whole as the chat goes, as it now is: what failed may have changed it (a folder found gone asks
       // for its folder in its box's place), never its box a frame before that.

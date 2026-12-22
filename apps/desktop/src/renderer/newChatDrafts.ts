@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Target } from "./target";
 
 const STORAGE = "new-chat-drafts";
@@ -19,11 +20,22 @@ export const draftKey = (place: Target) => `${place.projectId ?? ""}\0${place.wo
 
 export const draftOf = (key: string): string => drafts[key] ?? "";
 
+/** The boxes showing drafts, told of each change: one put back while its board's still shown (a ⌘↩ that failed) shows at once. */
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+/** What's typed for a place, as it changes. */
+export const useDraft = (key: string) => useSyncExternalStore(subscribe, () => draftOf(key));
+
 /** "" keeps nothing. */
 export function setDraft(key: string, text: string): void {
   if (draftOf(key) === text) return;
   const { [key]: _, ...rest } = drafts;
   drafts = text ? { ...rest, [key]: text } : rest;
+  for (const listener of listeners) listener();
   try {
     localStorage.setItem(STORAGE, JSON.stringify(drafts));
   } catch {

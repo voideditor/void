@@ -78,8 +78,12 @@ async function takeEarlier(): Promise<void> {
   }
 }
 
+/** Main's answer, as kept there: a page drawn with no main process (some checks') has none. */
+const isDrafts = (value: unknown): value is Record<string, ComposerDraft> => typeof value === "object" && value !== null;
+
 /** Every box's, read before the window first draws (main.tsx). */
 export async function readDrafts(): Promise<void> {
-  drafts = new Map(Object.entries(await api.composerDrafts()));
+  const saved: unknown = await api.composerDrafts();
+  drafts = new Map(isDrafts(saved) ? Object.entries(saved) : []);
   await takeEarlier();
 }

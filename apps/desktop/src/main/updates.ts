@@ -1,33 +1,16 @@
 import { app, autoUpdater as nativeUpdater, dialog } from "electron";
 import type { AppUpdater, ProgressInfo } from "electron-updater";
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import type { AppUpdate } from "../shared/types";
-import { exec, ExecError } from "./children";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { replyingThreads } from "./replies";
 import { flushReplies } from "./replyDrafts";
+import { isNewer, shipIt, squirrelAnswered, stageMac, TOO_SLOW, within, type Installer } from "./squirrel";
 
 const HOURLY = 60 * 60 * 1000;
 /** A look at the releases taking longer is given up, for the next look to try again. */
 const LOOK_LIMIT = 30_000;
 /** Update clicked: GitHub's asked whether what's ready was withdrawn, for this long at most. */
 const CLICK_LOOK_LIMIT = 3000;
-
-/** Whether release `a` is newer than `b` ("0.2.53" than "0.2.52"): numbers part by part. */
-function isNewer(a: string, b: string): boolean {
-  const parts = (v: string) => v.split(/[.+-]/).map((part) => Number.parseInt(part, 10));
-  const x = parts(a);
-  const y = parts(b);
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    const p = x[i] ?? 0;
-    const q = y[i] ?? 0;
-    if (Number.isNaN(p) || Number.isNaN(q)) return false;
-    if (p !== q) return p > q;
-  }
-  return false;
-}
 /** Squirrel unpacks the app (1 GB) and checks its signature: half a minute on an M1. Given up after this. */
 const PREPARE_LIMIT = 5 * 60_000;
 /** Quitting while it prepares one: this long for it to finish, so it goes in as the app quits. */
@@ -40,87 +23,6 @@ export const updateHandlers = {
   checkForUpdate: async () => (await updates?.check()) ?? null,
   appVersion: () => app.getVersion(),
 } satisfies Partial<Handlers>;
-
-/** `work`, or `message` as an error once `ms` have gone by first: it's left to finish unwaited. */
-function within<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(message)), ms);
-  });
-  return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
-
-/** Squirrel taking longer than it may to prepare one: given up on, it may still answer (AppUpdates.squirrelPrepared). */
-const TOO_SLOW = "Void took too long to prepare the update.";
-
-/** With autoInstallOnAppQuit off, electron-updater's Mac download only sets up the local ZIP server.
- * Wait for Squirrel itself to select and verify the matching signed bundle. Once it has, its installer waits for the app to quit. */
-function stageMac(native: Electron.AutoUpdater, ms: number): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    let timer: NodeJS.Timeout | undefined;
-    const cleanup = () => {
-      clearTimeout(timer);
-      native.removeListener("update-downloaded", ready);
-      native.removeListener("update-not-available", missing);
-      native.removeListener("error", failed);
-    };
-    const ready = () => { cleanup(); resolve(); };
-    const failed = (err: unknown) => { cleanup(); reject(err instanceof Error ? err : new Error(String(err))); };
-    const missing = () => failed(new Error("Void couldn’t prepare the downloaded update."));
-    native.once("update-downloaded", ready);
-    native.once("update-not-available", missing);
-    native.once("error", failed);
-    timer = setTimeout(() => failed(new Error(TOO_SLOW)), ms);
-    try {
-      native.checkForUpdates();
-    } catch (err) {
-      failed(err);
-    }
-  });
-}
-
-/** What puts a prepared update in on a Mac, as the app quits, however it quits. */
-export interface Installer {
-  /** Waiting for the app to quit, with an update to put in. */
-  armed: () => Promise<boolean>;
-  /** Taken away: nothing goes in. */
-  remove: () => Promise<void>;
-  /** The same, at once, as the app goes (will-quit): nothing's waited on then. */
-  removeNow: () => void;
-}
-
-/** launchctl's exit for a job it doesn't have: nothing to take away. */
-const NO_SUCH_JOB = 3;
-
-/**
- * Squirrel's installer, ShipIt: a launchd job (`<bundle id>.ShipIt`) Squirrel sets going once it has prepared an update, which
- * waits for the app to quit and then puts the update in. With the job gone, nothing goes in.
- */
-function shipIt(): Installer {
-  let label: string | undefined;
-  // The app's Info.plist, beside the folder its executable is in (Contents/MacOS).
-  const labelOf = () => {
-    if (label) return label;
-    const plist = readFileSync(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8");
-    const id = /<key>CFBundleIdentifier<\/key>\s*<string>([^<]+)<\/string>/.exec(plist)?.[1];
-    if (!id) throw new Error("The app's Info.plist has no bundle identifier.");
-    return (label = `${id}.ShipIt`);
-  };
-  const launchctl = async (command: string) => exec("/bin/launchctl", [command, labelOf()]);
-  return {
-    armed: () => launchctl("list").then(() => true, () => false),
-    remove: () => launchctl("remove").then(() => {}, (err: unknown) => {
-      if (!(err instanceof ExecError && err.code === NO_SUCH_JOB)) throw err;
-    }),
-    removeNow: () => {
-      try {
-        execFileSync("/bin/launchctl", ["remove", labelOf()], { timeout: 2000, stdio: "ignore" });
-      } catch (err) {
-        if (!(err instanceof Error && "status" in err && err.status === NO_SUCH_JOB)) console.error("Couldn’t take back an update that’s no longer wanted:", err);
-      }
-    },
-  };
-}
 
 interface UpdateActions {
   ask: (options: Electron.MessageBoxOptions) => Promise<number>;
@@ -147,6 +49,8 @@ export class AppUpdates {
   /** Quitting (disarm's let it go ahead): nothing new starts. */
   private quitting = false;
   private quitStarted = false;
+  /** Handed to the installer (restart): what GitHub says now changes nothing. */
+  private restarting = false;
   // A Mac's side (Squirrel's): the version that may go in; the one being prepared, till Squirrel answers, however late (one
   // at a time); and the one its installer waits with, to put in as the app quits, however it quits.
   private wanted: string | null = null;
@@ -212,8 +116,13 @@ export class AppUpdates {
   }
 
   private async download(version: string | null): Promise<boolean> {
-    // Update clicked: what's ready goes in as it is, whatever a look under way finds (the next launch looks again).
-    if (this.quitting || this.installing) return false;
+    if (this.quitting) return false;
+    // Update clicked: what's ready goes in as it is, a newer release fetched after the restart. Withdrawn meanwhile, though,
+    // it's dropped, and the click puts nothing in (installReady looks again before it restarts).
+    if (this.installing) {
+      await this.heard(version);
+      return false;
+    }
     if (this.found?.downloaded && this.found.version === version) return false;
     // Withdrawn, or replaced by a newer release: not ready from now (a quit meanwhile prepares nothing), then what was
     // prepared taken back, so it can't go in as the app quits.
@@ -305,26 +214,9 @@ export class AppUpdates {
     return this.removing !== null || (this.prepared !== null && this.prepared !== this.wanted);
   }
 
-  /** A preparation given up on (too slow) whose release isn't wanted any more: Squirrel's late answer could still arm its installer. */
-  private lateUnwanted(): boolean {
-    return this.staging !== null && this.staging !== this.wanted && !this.preparing;
-  }
-
-  /** Till Squirrel answers what it's preparing, however late; `ms` at most. */
-  private squirrelAnswered(native: Electron.AutoUpdater, ms: number): Promise<void> {
-    return new Promise<void>((resolve) => {
-      const done = () => {
-        clearTimeout(timer);
-        native.removeListener("update-downloaded", done);
-        native.removeListener("update-not-available", done);
-        native.removeListener("error", done);
-        resolve();
-      };
-      const timer = setTimeout(done, ms);
-      native.once("update-downloaded", done);
-      native.once("update-not-available", done);
-      native.once("error", done);
-    });
+  /** A preparation going, or given up on (too slow), whose release isn't wanted any more: Squirrel's answer could still arm its installer. */
+  private stagingUnwanted(): boolean {
+    return this.staging !== null && this.staging !== this.wanted;
   }
 
   /**
@@ -335,10 +227,10 @@ export class AppUpdates {
   async disarm(): Promise<boolean> {
     if (this.quitting) return true;
     if (this.native) {
-      if (this.lateUnwanted()) await this.squirrelAnswered(this.native, QUIT_PREPARE_LIMIT);
+      if (this.stagingUnwanted()) await squirrelAnswered(this.native, QUIT_PREPARE_LIMIT);
       try {
         // Squirrel still at it, unanswered: it could arm the installer as the app goes, past calling the quit off.
-        if (this.lateUnwanted()) throw new Error("Squirrel is still preparing an update that was withdrawn.");
+        if (this.stagingUnwanted()) throw new Error("Squirrel is still preparing an update that was withdrawn.");
         if (this.unwanted()) await this.takeBack().catch(() => this.takeBack());
       } catch (err) {
         console.error("Couldn’t take back an update that’s no longer wanted:", err);
@@ -358,7 +250,7 @@ export class AppUpdates {
 
   /** As the app goes (will-quit): one prepared, or being prepared, that mustn't go in, taken back at once. */
   disarmNow(): void {
-    if (this.native && (this.unwanted() || this.lateUnwanted())) this.actions.installer.removeNow();
+    if (this.native && (this.unwanted() || this.stagingUnwanted())) this.actions.installer.removeNow();
   }
 
   check(): Promise<AppUpdate | null> {
@@ -404,23 +296,17 @@ export class AppUpdates {
    * quitting's does. A newer release is fetched after the restart. What's taken back meanwhile is looked for again behind it.
    */
   private async installReady(version: string): Promise<void> {
-    const latest = await within(this.updater.checkForUpdates(), CLICK_LOOK_LIMIT, "No answer in time.").then(
-      (result) => (result?.isUpdateAvailable ? result.updateInfo.version : null),
-      () => version,
-    );
+    const lookup = this.updater.checkForUpdates().then((result) => (result?.isUpdateAvailable ? result.updateInfo.version : null));
+    // Answered past the moment it's given, a withdrawal still counts, up to the restart.
+    void lookup.then((latest) => this.heard(latest), () => {}).catch(() => {});
+    await this.heard(await within(lookup, CLICK_LOOK_LIMIT, "No answer in time.").catch(() => version));
     if (this.quitting) return;
-    if (latest !== version && (latest === null || !isNewer(latest, version))) {
-      // Withdrawn since: taken back at once, before a quit could put it in; the release that's latest now, fetched behind.
-      this.installing = null;
-      this.show(latest ? { version: latest, downloaded: false } : null);
-      await this.withdraw();
-      if (latest) void this.check().catch(() => {});
-      throw new Error("This update is no longer available.");
-    }
+    this.stillReady(version);
     if (!(await this.confirmUpdate())) {
       this.installing = null;
       return;
     }
+    this.stillReady(version);
     // Prepared as it downloaded. Its installer gone since (taken away by hand), it's prepared again behind the scenes, offered
     // once it's ready: never a wait on a click.
     if (this.native && (this.prepared !== version || this.unwanted() || !(await this.actions.installer.armed()))) {
@@ -431,7 +317,30 @@ export class AppUpdates {
     }
     // Native installers can close windows before Electron runs the app's before-quit handlers.
     await this.actions.flushReplies();
+    // Withdrawn as the user was asked, or as the chats were saved: not put in after all.
+    this.stillReady(version);
     this.restart();
+  }
+
+  /**
+   * GitHub's latest, heard as Update's clicked: what's ready withdrawn since (none's latest now, or an earlier one is), it's
+   * offered no more and taken back at once, before a quit could put it in; one it fell back to is fetched behind (stillReady).
+   */
+  private async heard(latest: string | null): Promise<void> {
+    // Heard once it's restarting: the decision's made (taken back now, the installer gone, Void wouldn't open again).
+    if (this.restarting || this.quitting) return;
+    const ready = this.found?.downloaded ? this.found.version : null;
+    if (!ready || latest === ready || (latest !== null && isNewer(latest, ready))) return;
+    this.show(latest ? { version: latest, downloaded: false } : null);
+    await this.withdraw();
+  }
+
+  /** What's being put in still the one that's ready; else, withdrawn, nothing goes in. */
+  private stillReady(version: string): void {
+    if (this.found?.downloaded && this.found.version === version) return;
+    this.installing = null;
+    if (this.found) void this.check().catch(() => {});
+    throw new Error("This update is no longer available.");
   }
 
   /** A ready update whose installer's gone: prepared again, then offered again. */
@@ -448,6 +357,7 @@ export class AppUpdates {
   private restart() {
     // The user may have quit while the Mac was verifying the signature.
     if (this.quitting) return;
+    this.restarting = true;
     // Windows and Linux can report a failed installer launch synchronously via "error".
     let failure: Error | undefined;
     const failed = (err: Error) => { failure = err; };
@@ -455,6 +365,9 @@ export class AppUpdates {
     try {
       this.updater.quitAndInstall(true, true);
       if (failure) throw failure;
+    } catch (err) {
+      this.restarting = false;
+      throw err;
     } finally {
       this.updater.removeListener("error", failed);
     }

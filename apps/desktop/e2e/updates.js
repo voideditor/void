@@ -69,7 +69,7 @@ function fixture(mac = true) {
     },
   };
   const updates = new AppUpdates(updater, native, (next) => state.shown.push(next), {
-    ask: async (options) => { state.dialogs.push(options); return state.choice; },
+    ask: async (options) => { state.dialogs.push(options); await state.asking?.(); return state.choice; },
     flushReplies: async () => { state.flushes++; await state.flush?.(); },
     installer,
   });
@@ -459,6 +459,52 @@ test("a click GitHub's slow to answer puts in what's ready after 3 seconds at mo
   t.mock.timers.tick(3000);
   await installing;
   assert.deepEqual(state.installs, ["0.2.44"]);
+});
+
+test("a withdrawal GitHub reports late, as the user's asked about their sessions, stops the click: nothing goes in", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state } = fixture();
+  await updates.check();
+  activeChat(t);
+  const answer = Promise.withResolvers(), held = Promise.withResolvers(), asked = Promise.withResolvers();
+  state.look = () => answer.promise;
+  state.asking = () => { asked.resolve(); return held.promise; };
+  state.choice = 1;
+  const installing = assert.rejects(updates.install(), /no longer available/);
+  await turn();
+  t.mock.timers.tick(3000);
+  await asked.promise;
+  // Answered with the dialog open: withdrawn.
+  state.latest = null;
+  answer.resolve();
+  await turn();
+  assert.equal(updates.found, null);
+  assert.equal(state.armed, null);
+  held.resolve();
+  await installing;
+  assert.deepEqual(state.installs, []);
+});
+
+test("a quit while a withdrawn release is being prepared again waits for Squirrel, and is called off if it hasn't answered", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state, native } = fixture();
+  await updates.check();
+  state.armed = null;
+  state.stage = () => {};
+  await assert.rejects(updates.install(), /preparing this update again/);
+  state.latest = null;
+  await updates.check();
+  assert.equal(updates.found, null);
+  const quitting = updates.disarm();
+  await turn();
+  t.mock.timers.tick(15_000);
+  assert.equal(await quitting, false);
+  assert.match(state.dialogs.at(-1).message, /couldn’t cancel an update/);
+  // Squirrel answers: what it armed is taken back, and the next quit goes ahead.
+  native.emit("update-downloaded");
+  await turn();
+  assert.equal(state.armed, null);
+  assert.equal(await updates.disarm(), true);
 });
 
 test("a click finding its release withdrawn for an earlier one puts nothing in, and fetches that one behind", async () => {

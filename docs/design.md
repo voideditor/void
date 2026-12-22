@@ -613,7 +613,8 @@ then status", then back: "move priority back to where it was before"). The title
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it (staying where it is) or as its Status moves it
 to In progress. On the board and in the sidebar, the right-aligned details start with the review bots' result
-(`BotTally`, `.bot-tally`), before the `+N −M` line counts and history. Show it only when a bot has run: the robot,
+(`BotTally`, `.bot-tally`), before the `+N −M` line counts and history. Leave 12px from the result to the counts
+(8px in the sidebar), versus 3px between the two counts. Show the result only when a bot has run: the robot,
 then “2/3 passed” (“2/3” in the sidebar), `--text-sm` tabular. Count each bot's latest non-canceled verdict. The robot
 and text share one color: `--added` when all passed, `--removed` when any failed, `--muted` otherwise. While any bot
 is reviewing, show the robot and “Running” in `--muted`, no spinner. The tooltip lists each verdict. On All projects, the project

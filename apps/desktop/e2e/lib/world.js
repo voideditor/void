@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..", "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./scratch");
+const { RETINA } = require("./retina");
 
 /** Made in WORK (emptied first): the world's folders, its chats' ids, and the env its git and app run in. */
 function seed(name) {
@@ -236,12 +237,12 @@ const STUBS = ["openExternal", "openInEditor", "signIn", "signUp", "verifyCode",
  * The app on `world`, hidden, `width` by 800, its outside stubbed; `extra` env; `empty`, on a data folder of its own with nothing
  * in it (the first run: the Welcome screen). { app, page, errors }.
  */
-async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false } = {}) {
+async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false, retina = false } = {}) {
   const data = empty ? path.join(world.WORK, "empty") : world.DATA;
   fs.mkdirSync(data, { recursive: true });
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : [])],
     env: Object.fromEntries(
       Object.entries({ ...world.env, PATH: `${world.BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),

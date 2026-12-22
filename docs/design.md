@@ -845,6 +845,13 @@ The heading starts at the left edge in `--text-md`, regular, in `--text`. A cent
 starts 12px after the heading and runs to the right edge. `.divider.middle` centers a word such as “or” on
 the Welcome screen in `--muted` with a line on either side, 12px from the text.
 
+`.divider.new` is a chat's New line (New since you left): a 1px line in `--unread` and, 12px after it at the right end, New in
+`--text-sm`, `--unread`, a `--leading-sm` row. A chat is read as far as it showed when it was left (another chat put in front,
+or the window left for another app's), saved with it (`Thread.seenUpTo`: its message, and how many of that message's parts).
+Back to it, the line goes over the first thing come since: a message, or partway through a reply, a paragraph or a run of
+tool calls (split there). Nothing new, none. It stays where it is while the chat's watched, more coming under it, and goes
+as the chat's left again (moving on, if more came meanwhile) or the user sends something.
+
 ### Count — `.count`
 
 A number, or a word, after words (a tab's; a menu choice's tag, as Providers' Recommended), right after them: plain words,

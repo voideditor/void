@@ -1349,6 +1349,26 @@
   color: var(--muted);
 }
 
+/* A chat's New line (newMark.ts): over what's come since it was left, the line and its word at the right end in --unread. */
+.divider.new {
+  height: var(--leading-sm);
+  color: var(--unread);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.divider.new::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  margin-top: 1px;
+  background: currentColor;
+}
+
+.divider.new::after {
+  content: none;
+}
+
 /* A number (or a word) after a tab's or a row's words. */
 .count {
   /* Plain --faint words, never a bubble, which reads as a button (the redesign's, Dec 20). */

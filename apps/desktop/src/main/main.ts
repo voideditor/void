@@ -270,6 +270,9 @@ function createWindow(): BrowserWindow {
   // A press on a bar's empty room drags the window and never reaches the page (the window's drag area keeps it), so the
   // page is told: what's typed in is left, as a press anywhere else leaves it (will-move: as it's pressed, moved or not).
   win.on("will-move", () => emit("window:drag-pressed"));
+  // Where the user is: a chat left with the window (renderer/newMark.ts) has what comes meanwhile under a New line.
+  win.on("focus", () => emit("window:focus", true));
+  win.on("blur", () => emit("window:focus", false));
   handleShortcuts(win.webContents, false);
   registerAttachmentLinks(win);
   dictationWindow.watch(win);

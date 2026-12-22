@@ -353,7 +353,11 @@ export const threadHandlers = {
     return state;
   },
   // The chat shown, marked seen as it's shown, which may be as it's deleted: one gone meanwhile has nothing to mark.
-  setSeen: (threadId) => statedIfThere(threadId, store.update(threadId, (thread) => void (thread.seenAt = Date.now()))),
+  setSeen: (threadId, upTo) =>
+    statedIfThere(threadId, store.update(threadId, (thread) => {
+      thread.seenAt = Date.now();
+      if (upTo) thread.seenUpTo = { message: String(upTo.message), parts: Number(upTo.parts) || 0 };
+    })),
   setUnseen: (threadIds) =>
     stated(
       Promise.all(

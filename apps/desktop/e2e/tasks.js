@@ -380,8 +380,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check((await floating()).length === 0, "nothing over its input box: its branch's work is its Main agent's to ship", await floating());
   const sideAfter = await halves();
   check(
-    JSON.stringify(sideAfter) === JSON.stringify(sideBefore) && JSON.stringify(sideAfter) === JSON.stringify([["Changes*"]]),
-    "and nothing opened beside it: its changes alone in the column (its branch has a commit main hasn't)",
+    sideBefore.length === 0 && sideAfter.length === 0 && (await page.locator(".side").count()) === 0,
+    "a branch ahead of main with no uncommitted changes keeps the column closed, even when reopened",
     { sideBefore, sideAfter },
   );
   await shot("task-with-agent-changes");
@@ -394,7 +394,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await showChat("Plan the work");
   if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side").waitFor();
-  // Its changes, the column's only tab (a task with changes opens with them beside it, alone).
+  // Its work is committed: open Changes by hand as the column's only tab.
   if ((await page.locator(".side .side-tab", { hasText: "Changes" }).count()) === 0) {
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();

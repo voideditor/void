@@ -63,6 +63,8 @@ for (const branch of ["merged", "in-pr"]) {
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
 git(REPO, "worktree", "add", "-qb", "in-pr-agent", IN_PR_AGENT, "in-pr");
 fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\n");
+// A change made after merging should open Changes behind the PR picked in See history.
+fs.writeFileSync(path.join(MERGED, "follow-up.md"), "Remember me\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
 const later = new Date(Date.now() + 1000_000).toISOString();
 fs.writeFileSync(
@@ -348,19 +350,13 @@ const reviewers = () => {
   const popups = await page.locator(".error-popup").allInnerTexts();
   check(popups.length === 0, "no error said on the way", popups);
 
-  // ---- a ready task (its agent done, its branch's commit its own): its column opened, Changes in front, its lines all told
-  // over everything; nothing over its input box (what ships its work is its Main agent's), nothing in its header for it
+  // ---- a ready task with only committed work: no empty Changes tab or steps for shipping it
   await row("Add the receipt").click();
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
   await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
-  await until(async () => (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1, 5000);
-  // Its lines once they're read (its diff's, a moment after its tab's there).
-  const totalsOf = async () => (await page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null))?.replace(/\s+/g, " ");
-  await until(async () => !!(await totalsOf()), 10000);
-  const changesFirst = { shown: await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count(), totals: await totalsOf() };
+  check((await page.locator(".side").count()) === 0, "a committed change alone doesn't open a side column", await column());
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   const header = await page.locator(".main-header").innerText();
-  check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   check(floating.length === 0 && !/Create PR|Push|Merge/.test(header), "nothing over its input box, nor in its header: no step of the app's for its work", { floating, header });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
@@ -368,6 +364,9 @@ const reviewers = () => {
   // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
   // commit not counted; Agent 1's: its 2). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
+  const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
+  const changesFirst = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
+  check(same(changesFirst, { front: "Changes", totals: "+3 −0" }), "Changes opens in front with only the Main agent's uncommitted lines, not its commit or Agent 1's lines", changesFirst);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);

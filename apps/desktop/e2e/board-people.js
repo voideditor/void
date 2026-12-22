@@ -45,8 +45,9 @@ async function exercise(page) {
   assert.equal(await page.locator(".kanban-heading .avatar, .bot-row .avatar").count(), 0);
   console.log("ok   your sessions across devices, then teammates A–Z, with avatars on teammates only");
 
-  // A status's parts as drawn under its heading: each person's rows (how many), See more, the line.
-  const parts = (group) => group.evaluate((section) => [...section.children].slice(1).map((el) => (el.matches("hr.kanban-divider") ? "line" : el.matches(".kanban-more") ? "more" : el.querySelectorAll(".task-row").length)));
+  // A status's parts as drawn under its heading: each person's rows (how many), See more, the line. Not the hidden
+  // instructions and live region dnd-kit draws beside each person's rows (its DndContext's, with no container of their own).
+  const parts = (group) => group.evaluate((section) => [...section.querySelectorAll(":scope > :is(.kanban-rows, hr.kanban-divider, .kanban-more)")].map((el) => (el.matches("hr") ? "line" : el.matches(".kanban-more") ? "more" : el.querySelectorAll(".task-row").length)));
   assert.deepEqual(await parts(sessions), [2, "line", 2, 2]);
   const backlog = page.locator('.kanban-group[data-group="backlog"]');
   await backlog.locator(".task-row").nth(19).waitFor();

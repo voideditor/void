@@ -112,7 +112,7 @@ export function useNewLine(shown: readonly UIMessage[], mark: NewMark | undefine
 
 /** What's come since the chat was left, under it. */
 export function NewLine() {
-  return <div className="divider new" role="separator">New</div>;
+  return <div className="divider middle new" role="separator">New</div>;
 }
 
 /** A message, the New line over it all (`newFrom` 0). */

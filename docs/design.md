@@ -76,7 +76,7 @@ new, and GitHub's for pull requests.
 | `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
-| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved or gone to on a board, a bot's Onboard me as its onboarding closes (Moved rows) |
+| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved or gone to on a board, or come back to in the Background tab; a bot's Onboard me as its onboarding closes (Moved rows) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--border` | Every line and outline |
 | `--text` | Text |
@@ -329,7 +329,7 @@ board, on the row they show, the one come back from (`revealOnBoard`): it waits 
 flashes it, not ringed as a link into Settings is (Lit; the user's call, Dec 22: "for board we should do blue pang"). A
 newer reveal cancels the previous one, and puts out its flash. A bot's Onboard me, and Bots' + for a new bot's, flash the
 same as its onboarding's closed into them (A bot; "same for review bot onboarding close"), on the button itself: it has
-no row's film.
+no row's film. So does the Background tab's row come back to from its page (Running; "highlights the thing in a blue pang").
 
 ### Undo in text — `installTextUndo` (`textUndo.ts`)
 
@@ -498,7 +498,8 @@ dialog's or a list's are their own (`backKeys.ts`). ⌘← keeps the page it lef
 to it again, till another page or board is shown (as a browser's forward). The tab bar under it starts with the page's tabs, 2 in from its left (as far
 as from its top and bottom), then +, each 2 apart.
 
-A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its Background crumb returns to the list.
+A run opened from the Background tab has its own bar (`.sub-bar`, 32). Its first crumb, Back's arrow and Background (as a
+page's title bar has its project's), returns to the list.
 A chevron separates the breadcrumb from the run title.
 
 ### Just me — `.task-share-icon`
@@ -1253,9 +1254,12 @@ ended (“5m ago”), then Stop (`Square`, 12, a small icon button named by its 
 command goes, here only (none on its page). Stopped so, its agent's told nothing (it's the user's), and a branch's
 agent waiting only on it reports to its Main agent as its turn's end would.
 Nothing run at all, "Nothing has run yet" in its middle (Empty). A row
-clicked opens its page in the tab's place (A run), under a bar of its own: Background (one button: its tab's icon,
-`Layers`, 14, `--muted`, 6 before its word; clicked, the list again; no Back of its own: they did the same) › its name (a
-review's, its bot's robot and name one crumb: clicked, the bot's page on its Runs, ⌘← back; the user's calls, Dec 18). A task's agents (Agent 1…) aren't
+clicked opens its page in the tab's place (A run), under a bar of its own: ← Background (one button: Back's arrow,
+`ArrowLeft`, 16, `--muted`, 6 before its word, as a page's title bar has it, not the tab's icon; the user's call, Dec 22:
+"remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
+its name (a review's, its bot's robot and name, words alone: not a link to the bot's page, the user's call, Dec 22: "too
+confusing"). Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from flashing
+there as a moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang"). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
@@ -1976,9 +1980,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
-- **A run** (`RunView.tsx`): a read-only page in the Background tab (Running). Its bar shows Background › the run's
+- **A run** (`RunView.tsx`): a read-only page in the Background tab (Running). Its bar shows ← Background › the run's
   name. For a background agent (even one the parent's turn waited on), show what it's for. For a review, the bot's
-  robot and name open the bot's page on its Runs. A command's breadcrumb shows the same program name as in the
+  robot and name, not a link. A command's breadcrumb shows the same program name as in the
   list (`programOf`) in a `--font-mono` dropdown pill (`ChevronDown`, as in Picker). Click it to see the full,
   selectable command in a popover with Copy. Keep the original line breaks and wrap long lines anywhere (Code).
   The page stays in place. Escape or clicking outside closes the popover.

@@ -67,7 +67,7 @@ function boxActions(s: Shell) {
       s.markBox(target, true);
       s.setView(boxAt(target, box.send, box.files));
     },
-    makeTask: (box: Box, target: Target, text: string, task: NewTask) => makeTask(s, box, target, { text, task }),
+    makeTask: (box: Box, text: string, task: NewTask, inPlace: boolean) => makeTask(s, box, { text, task, inPlace }),
   };
 }
 

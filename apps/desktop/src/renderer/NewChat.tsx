@@ -8,7 +8,7 @@ import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
-import { draftKey, draftOf, moveDraft, setDraft } from "./newChatDrafts";
+import { draftKey, moveDraft, setDraft, useDraft } from "./newChatDrafts";
 import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { BotIcon } from "./stateIcons";
@@ -92,14 +92,14 @@ export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().
 /** The board keeps its draft by project and worktree. Showing the optional fields is independent of the draft. */
 function useEditor(target: Target, send: string | null, onMoved: () => void) {
   const key = send === null ? draftKey(target) : null;
-  const [text, setText] = useState(() => send ?? (key ? draftOf(key) : ""));
+  const [autoText, setAutoText] = useState(send ?? "");
+  const text = useDraft(key) ?? autoText;
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
-    setText(key ? draftOf(key) : "");
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
     setOpen(false);
     setClosing(false);
@@ -119,10 +119,7 @@ function useEditor(target: Target, send: string | null, onMoved: () => void) {
     setOpen(false);
   };
   /** What's in it, and its board's draft. */
-  const write = (typed: string) => {
-    setText(typed);
-    if (key) setDraft(key, typed);
-  };
+  const write = (typed: string) => key === null ? setAutoText(typed) : setDraft(key, typed);
   // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
   useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
@@ -164,12 +161,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
   // A project made or added from its picker: its page at once, then its board, with what's in the box.
   const here: Box = { target, send: null, files };
   /** Just me applies to one task and resets when the task is sent. */
-  const submit = async (typed: string) => {
+  const submit = async (typed: string, inPlace: boolean) => {
     setBusy(true);
     setError(null);
-    // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed put back if it fails); a
-    // review bot's or a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
-    // with its box emptied).
+    // Sessions start immediately. Keep the draft for bots and repeats until creation succeeds.
     const shut = () => {
       box.fold();
       box.write("");
@@ -179,8 +174,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: { target, send
     const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }) } as const;
     const made: NewTask = making === "recurring" ? { ...task, kind: making, schedule } : { ...task, kind: making };
     try {
-      await actions.makeTask({ target, send, files }, target, typed, made);
+      await actions.makeTask({ target, send, files }, typed, made, inPlace);
       if (making !== "run") shut();
+      if (inPlace && files.length) actions.changeFiles((all) => all.filter((file) => !files.includes(file)));
+      setSchedule(null);
       if (justMe.on) setIncognito(justMe.on, false);
       box.clear();
     } catch (err) {

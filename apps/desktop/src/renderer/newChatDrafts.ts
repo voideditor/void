@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import type { Target } from "./target";
 
 const STORAGE = "new-chat-drafts";
@@ -19,11 +20,20 @@ export const draftKey = (place: Target) => `${place.projectId ?? ""}\0${place.wo
 
 export const draftOf = (key: string): string => drafts[key] ?? "";
 
+/** A failed submission can put the draft back while its board is still open. */
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+export const useDraft = (key: string | null) => useSyncExternalStore(subscribe, () => key === null ? null : draftOf(key));
+
 /** "" keeps nothing. */
 export function setDraft(key: string, text: string): void {
   if (draftOf(key) === text) return;
   const { [key]: _, ...rest } = drafts;
   drafts = text ? { ...rest, [key]: text } : rest;
+  for (const listener of listeners) listener();
   try {
     localStorage.setItem(STORAGE, JSON.stringify(drafts));
   } catch {

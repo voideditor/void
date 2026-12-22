@@ -201,6 +201,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
 
   // Only the selected task type is submitted.
   const enterKey = process.platform === "darwin" ? "↩" : "Enter";
+  const submitInPlace = process.platform === "darwin" ? "Meta+Enter" : "Control+Enter";
+  const readyForNext = () => page.locator(box).evaluate((el) => document.activeElement === el && !el.readOnly && !el.value);
   const hint = await page.locator(box).getAttribute("placeholder");
   check(hint === `${enterKey} to run`, "Session shows only the Enter hint", hint);
   const drawnHint = await page.evaluate(() => {
@@ -307,10 +309,11 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   );
   await page.press(box, "Enter");
   await page.locator(".page-title .bar-title", { hasText: "Release notes" }).waitFor({ timeout: 15000 });
+  // The page opens optimistically; saving waits for the new worktree.
   const added = await until(() => {
     const task = titled("Release notes");
     return task?.messages[0] && task;
-  });
+  }, 30000);
   check(
     !!added && !added.unassigned && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
     "Enter starts and opens a Session with the chosen name, priority and multiline description",
@@ -409,7 +412,12 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     await panel.waitFor({ state: "detached" });
     await page.fill(box, title);
     await page.press(box, key);
-    const task = await until(() => titled(title), 15000);
+    const task = await until(() => titled(title), 30000);
+    if (key === submitInPlace) {
+      await row(title).waitFor({ timeout: 5000 });
+      check(!!task?.recurringId && await readyForNext() && (await makes.innerText()).trim() === "Session", "Cmd/Ctrl+Enter schedules Repeats and stays on the board with a fresh Session box");
+      return { task, opened: false };
+    }
     const opened = await until(async () => (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === title, 5000);
     await page.locator(".page-title .crumb").click();
     await row(title).waitFor({ timeout: 5000 });
@@ -457,8 +465,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "and made now, a task started and opened, as any is",
     weekly.task && { projectId: weekly.task.projectId, unassigned: weekly.task.unassigned, recurringId: weekly.task.recurringId, opened: weekly.opened },
   );
-  // Cmd/Ctrl cannot override the selected kind with Review bot.
-  await recur("Check the logs", "Daily", undefined, process.platform === "darwin" ? "Meta+Enter" : "Control+Enter");
+  await recur("Check the logs", "Daily", undefined, submitInPlace);
   // Scheduled tasks appear alongside regular sessions with a Repeats icon.
   const repeatingOf = () =>
     page.evaluate(() => {
@@ -672,7 +679,43 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const afterLeaving = { chip: await page.locator(".kanban .composer .just-me").count(), tinted: await page.locator(".app.incognito").count() };
   check(same(afterLeaving, { chip: 0, tinted: 0 }), "Just me off once its board's left (a session opened, then back)", afterLeaving);
 
-  check(logs.length === 0, "no errors", logs);
+  // The session must actually run without ever opening it, and its files mustn't carry over.
+  await page.fill(box, "Read the plan");
+  await page.locator(box).evaluate((el) => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["The plan"], "plan.txt", { type: "text/plain" }));
+    el.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+  });
+  const file = page.locator('.kanban .file-card[data-name="plan.txt"]');
+  await file.waitFor({ timeout: 5000 });
+  await page.press(box, submitInPlace);
+  await row("Read the plan").waitFor({ timeout: 5000 });
+  check(await readyForNext() && !(await file.count()), "Cmd/Ctrl+Enter leaves the empty box focused on the board without the attachment");
+  const replied = await until(() => {
+    const task = titled("Read the plan");
+    return task?.messages.at(-1)?.role === "assistant" && task.messages[0].parts?.some((p) => p.filename === "plan.txt");
+  }, 30000);
+  check(replied, "The session runs with its file without being opened");
+
+  await page.fill(box, "Check documentation for outdated instructions");
+  await toggle.click();
+  await pick("Makes", "Review bot");
+  await title.fill("Documentation");
+  await title.press(submitInPlace);
+  await bots.locator('.bot-row[data-bot="Documentation"]').waitFor({ timeout: 5000 });
+  await props.waitFor({ state: "detached", timeout: 3000 });
+  check(await readyForNext() && (await makes.innerText()).trim() === "Session", "Cmd/Ctrl+Enter from Name adds the bot without opening it and returns focus to the description");
+
+  // The board stays mounted, so a failed save must restore the draft without a round trip through the session page.
+  await page.fill(box, "Retry this session");
+  const missing = path.join(WORK, "missing");
+  fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: missing }));
+  await page.press(box, submitInPlace);
+  await page.locator(".error-popup", { hasText: missing }).waitFor({ timeout: 10000 });
+  check((await page.inputValue(box)) === "Retry this session" && !(await row("Retry this session").count()), "A failed in-place send restores the board draft and removes the unsaved row");
+
+  const unexpected = logs.filter((line) => !line.includes(`${missing} isn’t there any more.`));
+  check(unexpected.length === 0, "no unexpected errors", unexpected);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

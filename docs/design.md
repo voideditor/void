@@ -1109,7 +1109,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   model's effort and fast mode, as its own. Repeats defaults to every day at
   the current time. Both run on this computer.
   Just me is available from the board's ⋯ or by right-clicking the board. While enabled, its pill (`User`, "Just me", × to
-  turn it off) stays inside the input, folded or opened out. Sending folds the box and resets the title, priority and task type: a session's at once (its page shows at once); a review bot's or a recurring one's once it's made and its page shows, the box keeping what's typed till then (no frame of the board with its box emptied).
+  turn it off) stays inside the input, folded or opened out. Sending folds the box and resets the title, priority and task type:
+  immediately for a session, once created for a review bot or a repeating session.
   The Worktree picker lists its project's worktrees (each `GitBranch`, its branches'
   `CornerDownRight` under it), then a new one's, `Plus`, named by the branch it comes off (its project's own checkout's, the
   default branch as a rule; a plain folder's, its name; with no folder, or its folder gone, No folder): never "New worktree". With a worktree picked that other agents
@@ -1117,8 +1118,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   label), then the three newest of them (each a list item, its agent's logo, in `--muted` till pointed at), one picked
   attached to the box as Markdown; none, nothing there. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a review bot or a repeating session needs a project). Enter creates the selected kind and opens its page.
-  Cmd and Ctrl do not change the selected kind. A repeating
-  session runs immediately, then on its schedule while the app is open (one missed while it was
+  ⌘Enter (Ctrl+Enter off a Mac) creates the same item without opening it, leaving the empty description focused on the board.
+  A repeating session runs immediately, then on its schedule while the app is open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
   goes back, as ⌘← does.

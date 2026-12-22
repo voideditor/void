@@ -123,7 +123,8 @@ export class AppUpdates {
       await this.heard(version);
       return false;
     }
-    if (this.found?.downloaded && this.found.version === version) return false;
+    // Ready, or being prepared again (prepareAgain): left as it is.
+    if (this.found?.version === version && (this.found.downloaded || this.found.preparing)) return false;
     // Withdrawn, or replaced by a newer release: not ready from now (a quit meanwhile prepares nothing), then what was
     // prepared taken back, so it can't go in as the app quits.
     if (version) this.show({ version, downloaded: false });
@@ -308,8 +309,10 @@ export class AppUpdates {
     }
     this.stillReady(version);
     // Prepared as it downloaded. Its installer gone since (taken away by hand), it's prepared again behind the scenes, offered
-    // once it's ready: never a wait on a click.
-    if (this.native && (this.prepared !== version || this.unwanted() || !(await this.actions.installer.armed()))) {
+    // once it's ready: never a wait on a click. Withdrawn as the installer's asked about, it isn't.
+    const armed = !this.native || (this.prepared === version && !this.unwanted() && (await this.actions.installer.armed()));
+    this.stillReady(version);
+    if (!armed) {
       this.installing = null;
       this.show({ version, downloaded: false, preparing: true });
       void this.prepareAgain(version);
@@ -329,10 +332,12 @@ export class AppUpdates {
   private async heard(latest: string | null): Promise<void> {
     // Heard once it's restarting: the decision's made (taken back now, the installer gone, Void wouldn't open again).
     if (this.restarting || this.quitting) return;
-    const ready = this.found?.downloaded ? this.found.version : null;
-    if (!ready || latest === ready || (latest !== null && isNewer(latest, ready))) return;
+    // Ready, or being prepared again (prepareAgain): either way, it mustn't go in withdrawn.
+    const offered = this.found?.downloaded || this.found?.preparing ? this.found.version : null;
+    if (!offered || latest === offered || (latest !== null && isNewer(latest, offered))) return;
     this.show(latest ? { version: latest, downloaded: false } : null);
     await this.withdraw();
+    if (latest && !this.installing) void this.check().catch(() => {});
   }
 
   /** What's being put in still the one that's ready; else, withdrawn, nothing goes in. */
@@ -347,7 +352,8 @@ export class AppUpdates {
   private async prepareAgain(version: string): Promise<void> {
     try {
       await this.prepare(version);
-      if (this.found?.version === version && !this.quitting) this.show({ version, downloaded: true });
+      // Withdrawn meanwhile (heard), it's not offered: Squirrel's answer was taken back (squirrelPrepared).
+      if (this.found?.version === version && this.wanted === version && !this.quitting) this.show({ version, downloaded: true });
     } catch (err) {
       if (this.found?.version === version) this.show(null);
       console.error("Couldn’t prepare the update again:", err);

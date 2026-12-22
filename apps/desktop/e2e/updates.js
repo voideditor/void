@@ -60,7 +60,10 @@ function fixture(mac = true) {
       state.removed.push(state.armed);
       state.armed = null;
     },
-    armed: async () => state.armed !== null,
+    armed: async () => {
+      await state.asked?.();
+      return state.armed !== null;
+    },
     remove: async () => {
       if (state.removeError) throw new Error("launchctl failed");
       await state.removing;
@@ -505,6 +508,57 @@ test("a quit while a withdrawn release is being prepared again waits for Squirre
   await turn();
   assert.equal(state.armed, null);
   assert.equal(await updates.disarm(), true);
+});
+
+test("a withdrawal heard as a click asks after the installer stops it preparing the update again", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state } = fixture();
+  await updates.check();
+  state.armed = null;
+  const answer = Promise.withResolvers(), held = Promise.withResolvers(), asking = Promise.withResolvers();
+  state.look = () => answer.promise;
+  state.asked = () => { asking.resolve(); return held.promise; };
+  const installing = assert.rejects(updates.install(), /no longer available/);
+  await turn();
+  t.mock.timers.tick(3000);
+  await asking.promise;
+  state.latest = null;
+  answer.resolve();
+  await turn();
+  held.resolve();
+  await installing;
+  assert.equal(updates.found, null);
+  assert.deepEqual(state.staged, ["0.2.44"]);
+  assert.equal(state.armed, null);
+  assert.equal(await updates.disarm(), true);
+});
+
+test("a withdrawal heard as an update's prepared again leaves nothing armed: Squirrel's answer is taken back", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state, native } = fixture();
+  await updates.check();
+  state.armed = null;
+  const answer = Promise.withResolvers();
+  state.look = () => answer.promise;
+  state.stage = () => {};
+  const installing = assert.rejects(updates.install(), /preparing this update again/);
+  await turn();
+  t.mock.timers.tick(3000);
+  await installing;
+  assert.deepEqual(updates.found, { version: "0.2.44", downloaded: false, preparing: true });
+  // GitHub, late: withdrawn. Then Squirrel's done preparing it.
+  state.latest = null;
+  answer.resolve();
+  await turn();
+  assert.equal(updates.found, null);
+  native.emit("update-downloaded");
+  await turn();
+  await turn();
+  assert.equal(updates.found, null);
+  assert.equal(state.armed, null);
+  assert.equal(await updates.disarm(), true);
+  await updates.onQuit();
+  assert.equal(state.armed, null);
 });
 
 test("a click finding its release withdrawn for an earlier one puts nothing in, and fetches that one behind", async () => {

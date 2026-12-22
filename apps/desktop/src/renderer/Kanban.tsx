@@ -8,7 +8,7 @@ import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo, 
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { manyMenuOf, menuOf, openRow, rowDetails } from "./rowMenus";
-import { BoardSection, byCreator, sectionOf, sectionsOf, type Person, type SectionId, type SessionGroup } from "./BoardSections";
+import { BoardSection, byCreator, drawnOf, sectionOf, sectionsOf, SessionParts, usePages, useRevealed, type Person, type SectionId, type ShownList } from "./BoardSections";
 import { Find } from "./find/FindBar";
 import { useOpenAdded } from "./boardStatus";
 import { useSelection } from "./boardSelection";
@@ -18,7 +18,6 @@ import { labelOf, labelsOf, setLabel } from "./labels";
 import { NameInput } from "./NameInput";
 import { askBox, newEntries } from "./NewChat";
 import { usePopupBounds } from "./popups";
-import { useRevealing } from "./moved";
 import { renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
@@ -191,11 +190,12 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   const selection = useSelection();
   const unfold = (id: Fold) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   const creators = useMemo(() => byCreator(state, rows), [state, rows]);
-  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null) });
   const people = creators.flatMap((c) => c.person ? [c.person] : []);
   const groups = sectionsOf(creators, person);
-  // The rows as shown, top to bottom: what ⇧ picks along.
-  const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : g.lists.flatMap((l) => l.rows)));
+  const { pages, more, show } = usePages(scopeKey, groups);
+  useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null), show });
+  // The rows as drawn, top to bottom (none past a See more): what ⇧ picks along.
+  const shown = groups.flatMap((g) => (folded.has(g.id) ? [] : drawnOf(g, pages)));
   const keys = shown.map((r) => r.key);
   const picked = shown.filter((r) => selection.selected.has(r.key));
   const fold = (id: Fold) => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
@@ -203,16 +203,17 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // Its projects' review bots, first, while there are any, as a group of tasks is (one's made in the box: Review bot).
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
   const sectioned = useMemo(() => rows.map((r) => ({ key: r.key, kind: r.kind, group: sectionOf(r) })), [rows]);
-  useOpenAdded(scopeKey, sectioned, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))) });
+  useOpenAdded(scopeKey, sectioned, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))), show });
   const bots = reviewers.length > 0 && (
     <BoardBots key="bots" bots={reviewers} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
   );
   const many = picked.length > 1 ? manyMenuOf(picked, context) : null;
   // A row's label changed: one of several picked, all of them (yours); else its own.
   const relabelled = (id: string) => (many && selection.selected.has(id) ? picked.flatMap((r) => (r.kind === "local" && ownsSession(r.chat, state.accountId) ? [r.chat.id] : [])) : [id]);
-  const list = ({ rows: inGroup, person: creator, own }: SessionGroup) => (
+  // A person's list, its first `count` (its part's See more has the rest).
+  const list = ({ rows: inGroup, shown: count, person: creator, own }: ShownList) => (
     <div key={creator?.id ?? "local"} className="kanban-rows">
-      {inGroup.map((row) => (
+      {inGroup.slice(0, count).map((row) => (
         <TaskRow
           key={row.key}
           row={row}
@@ -237,7 +238,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   );
   const groupView = ({ id, label, count, lists }: (typeof groups)[number]) => (
     <BoardSection key={id} group={id} name={label} count={count} folded={folded.has(id)} onFold={fold(id)}>
-      {lists.map(list)}
+      <SessionParts group={id} lists={lists} pages={pages} onMore={(part) => more(id, part)} list={list} />
     </BoardSection>
   );
   return (
@@ -268,19 +269,6 @@ function useCreatorFilter(key: string) {
   const [filters, setFilters] = useState<Readonly<Record<string, Person | null>>>({});
   const onFilter = (next: Person | null) => setFilters((all) => ({ ...all, [key]: next }));
   return { person: filters[key] ?? null, onFilter };
-}
-
-/** View on board opens the task's group and reveals its row even when filtered out. */
-function useRevealed(creators: SessionGroup[], board: { folded: ReadonlySet<Fold>; person: Person | null; unfold: (id: Fold) => void; unfilter: () => void }) {
-  const revealing = useRevealing();
-  if (!revealing) return;
-  for (const { person, rows } of creators) {
-    const shown = rows.find((r) => r.key === revealing);
-    if (!shown) continue;
-    if (board.folded.has(sectionOf(shown))) board.unfold(sectionOf(shown));
-    if (board.person && person?.id !== board.person.id) board.unfilter();
-    return;
-  }
 }
 
 type BoardHeadProps = { project: Project | null; menu: MenuEntry[]; person: Person | null; people: Person[]; onFilter: (person: Person | null) => void };

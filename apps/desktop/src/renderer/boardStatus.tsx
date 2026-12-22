@@ -15,14 +15,15 @@ export const STATUS: Record<TaskStatus, Status> = { needs_you: "needs_you", work
 /**
  * A folded group something's added to, opened (`unfold`) so it shows there (the user's call, Dec 17: "if something gets added
  * to a category ... it should always do this"): a row new on the board or come from another group (its Status picked, Run, a
- * teammate's moved), a bot made. Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a
- * teammate's task first seen (synced in as the app opens).
+ * teammate's moved), a bot made; and, for one come from another group, its part's See more opened as far as it (`show`).
+ * Not as a board's first drawn, or another board's shown in its place (`scope`), nor for a teammate's task first seen
+ * (synced in as the app opens).
  */
 export function useOpenAdded<Fold extends string>(
   scope: string,
   rows: readonly { key: string; group: Fold; kind: "local" | "remote" }[],
   bots: readonly { id: string }[],
-  board: { folded: ReadonlySet<Fold | "bots">; unfold: (groups: ReadonlySet<Fold | "bots">) => void },
+  board: { folded: ReadonlySet<Fold | "bots">; unfold: (groups: ReadonlySet<Fold | "bots">) => void; show: (keys: ReadonlySet<string>) => void },
 ): void {
   const now = new Map<string, Fold | "bots">([...rows.map((r) => [r.key, r.group] as const), ...bots.map((b) => [`bot:${b.id}`, "bots"] as const)]);
   const sig = [scope, ...[...now].map(([key, group]) => `${key}:${group}`)].join("\n");
@@ -31,9 +32,13 @@ export function useOpenAdded<Fold extends string>(
   setSeen({ scope, sig, groups: now });
   if (seen.scope !== scope) return;
   const remote = new Set(rows.filter((r) => r.kind === "remote").map((r) => r.key));
-  const moved = ([key, group]: [string, Fold | "bots"]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key));
-  const added = new Set([...now].filter((entry) => moved(entry) && board.folded.has(entry[1])).map(([, group]) => group));
+  const moved = [...now].filter(([key, group]) => seen.groups.get(key) !== group && (seen.groups.has(key) || !remote.has(key)));
+  const added = new Set(moved.filter(([, group]) => board.folded.has(group)).map(([, group]) => group));
   if (added.size > 0) board.unfold(added);
+  // Only one come from another group: a new one's the newest, first in its list already, and every row's new as the app
+  // opens on a board before its tasks are read.
+  const across = moved.filter(([key]) => seen.groups.has(key)).map(([key]) => key);
+  if (across.length > 0) board.show(new Set(across));
 }
 /** Its group (shared/kanban.ts boardGroupOf, as the agents' tools have it too): Backlog, its Status's not started. */
 export const groupOf = (status: Status, chat?: ThreadInfo, repeats = false): BoardGroup => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);

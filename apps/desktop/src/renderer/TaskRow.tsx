@@ -93,7 +93,7 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Its review bots' verdicts (icon, N/M passed), once its Main agent's run them (BotTally). */
+  /** Its review bots' verdict (the robot alone, in its color), once its Main agent's run them (BotTally). */
   bots?: ReactNode;
   /** Yours: its label's dot a button, its picker changing it (`labels`, all of them). */
   relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;

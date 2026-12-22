@@ -1,13 +1,12 @@
 import type { RepoReviewer, Review, ReviewRun } from "../shared/types";
-import { Tip } from "./Tip";
 import { BotIcon } from "./ui/BotIcon";
 
-/** How a task's review bots stand: each bot's newest verdict on it, how many passed, and whether any's still reviewing. */
+/** How a task's review bots stand: of those that have run on it (`of`, each its newest verdict), how many passed and failed, and whether any's still reviewing. */
 export interface Tally {
   passed: number;
   failed: number;
   running: boolean;
-  verdicts: { name: string; review: Review }[];
+  of: number;
 }
 
 /**
@@ -25,55 +24,31 @@ export function tallyOf(task: string | null, projectId: string | null, runs: rea
   }
   const verdicts = bots.flatMap((b) => {
     const run = b.projectId === projectId ? newest.get(b.id) : undefined;
-    return run ? [{ name: b.name, review: run.review }] : [];
+    return run ? [run.review.state] : [];
   });
   if (!verdicts.length) return null;
-  const count = (state: Review["state"]) => verdicts.filter((v) => v.review.state === state).length;
-  return { passed: count("passed"), failed: count("failed"), running: count("running") > 0, verdicts };
+  const count = (state: Review["state"]) => verdicts.filter((v) => v === state).length;
+  return { passed: count("passed"), failed: count("failed"), running: verdicts.includes("running"), of: verdicts.length };
 }
 
-/** Its look: Running while one's reviewing, else red with a failure, green with every one passed, --muted otherwise. */
-function stateOf({ running, failed, passed, verdicts }: Tally): "running" | "failed" | "passed" | "none" {
+/** Its color: gray while one's reviewing, else red with a failure, green with every one passed, gray otherwise. */
+function stateOf({ running, failed, passed, of }: Tally): "running" | "failed" | "passed" | "none" {
   if (running) return "running";
   if (failed > 0) return "failed";
-  return passed === verdicts.length ? "passed" : "none";
+  return passed === of ? "passed" : "none";
 }
 
-const SAID: Record<Review["state"], string> = { passed: "passed", failed: "failed", running: "reviewing", none: "gave no verdict", canceled: "canceled" };
-
 /**
- * A task's review bots, once its Main agent's run them (the user's call, Dec 21: "after the ai runs the bots, we should on the
- * board and left sidebar, show the bot icon and N/M passed"): the bots' robot (Bot icon), then how many of them passed of those
- * that ran ("2/3 passed"; in the sidebar, narrower, "2/3"), in --added when all did, --removed when one failed; while one's
- * still reviewing, "Running" instead, no spinner (the user's call, Dec 21: "dont show a spinner for the bots just do bot icon
- * and Running"). Each one's verdict in its tooltip.
+ * A task's review bots, once its Main agent's run them, on its board row and its sidebar row: the bots' robot alone, no
+ * count, words or tooltip (the user's call, Dec 22: "just show literally just the bot icon in red or green or gray ... its
+ * just obvious based on context"; "2/3 passed" and Running beside it till then): --removed when one failed, --added when
+ * every one passed, --muted while one's still reviewing or one gave no verdict.
  */
 export function BotTally({ tally }: { tally: Tally | null }) {
   if (!tally) return null;
-  const of = tally.verdicts.length;
-  const state = stateOf(tally);
-  const tip = (
-    <span className="bot-tally-tip">
-      {tally.verdicts.map((v) => (
-        <span key={v.name}>
-          {v.name} {SAID[v.review.state]}
-        </span>
-      ))}
-    </span>
-  );
   return (
-    <Tip label={tip}>
-      <span className="bot-tally" data-state={state} role="img" aria-label={tally.running ? "Review bots: running" : `Review bots: ${tally.passed} of ${of} passed`}>
-        <BotIcon color={undefined} size={14} />
-        {tally.running ? (
-          <span className="label">Running</span>
-        ) : (
-          <span className="label">
-            {tally.passed}/{of}
-            <span className="bot-tally-word"> passed</span>
-          </span>
-        )}
-      </span>
-    </Tip>
+    <span className="bot-tally" data-state={stateOf(tally)} role="img" aria-label={tally.running ? "Review bots: running" : `Review bots: ${tally.passed} of ${tally.of} passed`}>
+      <BotIcon color={undefined} size={14} />
+    </span>
   );
 }

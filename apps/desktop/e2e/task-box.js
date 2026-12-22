@@ -14,7 +14,7 @@ const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
-const { flashed } = require("./lib/flashed");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "task-box");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -430,7 +430,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return { landed: near(d.left, b.left) && near(d.top, b.top) && near(d.width, b.width) && near(d.height, b.height), dialog: [d.left, d.top, d.width, d.height].map(Math.round), button: [b.left, b.top, b.width, b.height].map(Math.round) };
   });
   await page.locator(".onboard").waitFor({ state: "detached" });
-  const litAfter = await flashed(page, ".bot-onboard > .button").catch(() => null);
+  const litAfter = await flashOf(page, ".bot-onboard > .button").catch(() => null);
   check(
     !!intoButton?.landed && same(litAfter, { duration: 3200, on: "itself", ringed: false }),
     "its onboarding closed (Escape): drawn into its Onboard me, which flashes blue then, as a moved row does, no ring",

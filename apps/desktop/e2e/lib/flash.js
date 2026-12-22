@@ -6,7 +6,7 @@
  * Waits till the drawn element `selector` names (the first: a board kept hidden has its rows too) is flashing, and returns
  * the flash: its duration, what it's on ("::before", or "itself"), and whether it's ringed too.
  */
-async function flashed(page, selector, timeout = 5000) {
+async function flashOf(page, selector, timeout = 5000) {
   const handle = await page.waitForFunction(
     (s) => {
       const el = [...document.querySelectorAll(s)].find((e) => e.getClientRects().length > 0);
@@ -21,4 +21,4 @@ async function flashed(page, selector, timeout = 5000) {
   return handle.jsonValue();
 }
 
-module.exports = { flashed };
+module.exports = { flashOf };

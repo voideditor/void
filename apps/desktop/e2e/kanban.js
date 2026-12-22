@@ -222,7 +222,11 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   };
   const chore = await runAndReturn("Private chore");
   check(chore?.visibility === "private", "the task made in it isn't shared", chore?.visibility);
-  const rowFill = (title) => row(title).evaluate((r) => {
+  const rowFill = (title) => row(title).evaluate(async (r) => {
+    // Its flash as the board's come back to from it over first (docs/design.md, Moved rows): it's where --hover and
+    // --selected are drawn.
+    const mine = document.getAnimations().filter((a) => a.effect?.target === r && a.effect.getComputedTiming().endTime !== Infinity);
+    await Promise.all(mine.map((a) => a.finished.catch(() => {})));
     const fill = getComputedStyle(r, "::before");
     return [getComputedStyle(r).background, fill.background, fill.boxShadow].join(" ");
   });

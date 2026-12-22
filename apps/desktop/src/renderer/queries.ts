@@ -206,7 +206,24 @@ export const chatOriginQuery = queryOptions({ queryKey: ["chat-origin"], queryFn
  * of its worktrees. Read since, it's fresh: shown again meanwhile (another of a task's tabs, its board again), it isn't read again.
  */
 export const STATUS_EVERY = 5000;
-export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId), staleTime: STATUS_EVERY });
+export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId, statusFocus.get(projectId)), staleTime: STATUS_EVERY });
+
+/**
+ * The worktrees a task's page shows (its own, its agents' branches'), by project: read afresh each time its project's status
+ * is; the project's others as read in the last 30 s, unless a commit's moved (main/status.ts). Its board reads them all.
+ */
+const statusFocus = new Map<string, string[]>();
+
+export function useStatusFocus(projectId: string | null, worktrees: readonly (string | null)[]): void {
+  const key = worktrees.filter((w): w is string => !!w).join("\0");
+  useEffect(() => {
+    if (!projectId || !key) return;
+    statusFocus.set(projectId, key.split("\0"));
+    return () => {
+      if (statusFocus.get(projectId)?.join("\0") === key) statusFocus.delete(projectId);
+    };
+  }, [projectId, key]);
+}
 export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
   queryOptions({
     queryKey: ["agent-thread", thread.agent, thread.id],

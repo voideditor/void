@@ -157,6 +157,17 @@ export class Store {
     return thread && structuredClone(thread);
   }
 
+  /**
+   * A thread as kept, only to read: not a copy, so not to be changed (`thread` gives one to change). A long chat's copy is a
+   * deep one of every message, which paths asked often (each step of a reply, each tool call's approval, a preview's link)
+   * needn't make.
+   */
+  async peek(id: string): Promise<Readonly<Thread> | null> {
+    const making = this.making.get(id);
+    if (making) await making;
+    return isThreadId(id) ? this.read(`${id}.json`) : null;
+  }
+
   /** As `thread`, there or an error saying it isn't. */
   async need(id: string): Promise<Thread> {
     const thread = await this.thread(id);

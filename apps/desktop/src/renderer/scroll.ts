@@ -10,6 +10,9 @@ const LAID_OUT_NEAR = ".messages-inner > :is(.reply, .message-row, .user-message
 export function keepHeights(box: HTMLElement) {
   // Each kind's padding read once: they're all styled alike.
   const padding = new Map<string, number>();
+  // Every height read, then every one written: a write between reads had the next read lay the chat out again, each of a
+  // long chat's messages (a second and more for 500).
+  const kept: [HTMLElement, number][] = [];
   for (const el of box.querySelectorAll<HTMLElement>(LAID_OUT_NEAR)) {
     const { height } = el.getBoundingClientRect();
     if (height === 0) continue;
@@ -19,8 +22,9 @@ export function keepHeights(box: HTMLElement) {
       around = [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth].reduce((sum, size) => sum + parseFloat(size), 0);
       padding.set(el.className, around);
     }
-    el.style.containIntrinsicBlockSize = `auto ${height - around}px`;
+    kept.push([el, height - around]);
   }
+  for (const [el, height] of kept) el.style.containIntrinsicBlockSize = `auto ${height}px`;
 }
 
 /** Where the app last scrolled each box itself (scrollQuietly), down from its top. */

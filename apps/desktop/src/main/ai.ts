@@ -108,7 +108,7 @@ export async function specSent(threadId: string, message: Message): Promise<void
 }
 
 async function workLeftOn(threadId: string, id: number): Promise<boolean> {
-  const messages = (await app().store.thread(threadId))?.messages ?? [];
+  const messages = (await app().store.peek(threadId))?.messages ?? [];
   return specOf(savedLog(messages), false).some((item) => item.id === id && open(item));
 }
 
@@ -330,7 +330,7 @@ const approval =
   (ctx: ToolContext, always: boolean) =>
   async (toolCallId: string, tool: string, summary: string): Promise<boolean | "always"> => {
     // The chat its asks show in (a review's, its task's): its own Full access, as it is now. An unreadable file means asking.
-    if (autoApprovedIn(await app().store.thread(ctx.requestTarget.threadId), await saved().catch(() => ({})))) return true;
+    if (autoApprovedIn(await app().store.peek(ctx.requestTarget.threadId), await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
     return requestApproval({ ...requestAddress(ctx, toolCallId), tool, summary, ...(always && { always }) }, ctx.signal, app().onChange);
   };
@@ -365,7 +365,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     // The chat as saved, with the reply going where it took in the messages added as it ran.
     specItems: async () => {
       if (thread.mode !== "spec") return [];
-      const kept = await store.thread(id);
+      const kept = await store.peek(id);
       return kept ? specOf(logOf(kept, going(id)?.message ?? null), true) : [];
     },
     env: await projectKeys(thread, envVars, keysChanged),

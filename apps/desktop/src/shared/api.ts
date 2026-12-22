@@ -144,7 +144,8 @@ export interface Api {
   /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
   replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
-  getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
+  /** With `focus` (the worktrees a task's page shows), the others' as read in the last 30 s, unless a commit's moved since. */
+  getStatus: (projectId: string, focus?: string[]) => Promise<Record<string, WorktreeStatus>>;
   /** A worktree's changes as a unified diff: uncommitted ones, unless `scope` says otherwise. */
   getDiff: (worktreePath: string, scope?: ChangesScope) => Promise<string>;
   /** Commits on a worktree's branch since it left its base, newest first. */

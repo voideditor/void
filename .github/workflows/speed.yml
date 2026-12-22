@@ -1,7 +1,8 @@
 name: speed
 
 # How fast the app answers (apps/desktop/e2e/speed.js: switching, leaving and making things, timed in the page against its
-# limits), on a Mac with nothing else running: its limits are the clock's, so it can't share a computer with the other checks
+# limits), and how it holds up under load (load.js: a hundred chats, 26 of 500 messages, 28 previews; load-side.js: each tab
+# beside a chat with a great deal in it), each on a Mac of its own, at once, with nothing else running: its limits are the clock's, so it can't share a computer with the other checks
 # (e2e/run.js leaves it out of a full run). The runner's Mac (an M1, virtual, 3 cores) is slower than the one the limits were
 # set on: speed.js times a calibration first and makes each limit as many times as long. On a push to main or a pull request
 # that changes the app or the check, and by hand; each check's times in the run's summary. A newer push to the same branch
@@ -9,9 +10,9 @@ name: speed
 on:
   push:
     branches: [main]
-    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, pnpm-lock.yaml, .github/workflows/speed.yml]
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, apps/desktop/e2e/load.js, apps/desktop/e2e/load-side.js, apps/desktop/e2e/lib/**, pnpm-lock.yaml, .github/workflows/speed.yml]
   pull_request:
-    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, pnpm-lock.yaml, .github/workflows/speed.yml]
+    paths: [apps/desktop/src/**, apps/desktop/package.json, apps/desktop/e2e/speed.js, apps/desktop/e2e/load.js, apps/desktop/e2e/load-side.js, apps/desktop/e2e/lib/**, pnpm-lock.yaml, .github/workflows/speed.yml]
   workflow_dispatch:
 
 permissions:
@@ -76,4 +77,65 @@ jobs:
             status=${PIPESTATUS[0]}
           fi
           { echo '```'; cat "$RUNNER_TEMP/speed.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+  load:
+    name: ${{ matrix.check }}.js
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [load, load-side]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        # Only the desktop's native dependencies and its spawn-helper permission fix need install scripts.
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --filter @void/desktop rebuild electron node-pty
+          node apps/desktop/scripts/fix-node-pty.mjs
+
+      - name: Build
+        run: pnpm --filter @void/desktop build
+
+      # A runner just started is busy for its first minutes: Spotlight indexing its disk (the checkout and node_modules among
+      # it), the system's other daemons starting (load 30 on its 3 cores). Spotlight off, speed.js waits till the Mac's had
+      # nothing else to do for a while (3 looks of 3s each at 90% idle or more in a row; 4 minutes at most).
+      - name: Quiet
+        run: |
+          sudo mdutil -a -i off > /dev/null || true
+          quiet=0
+          for i in $(seq 1 60); do
+            idle=$(top -l 2 -s 3 -n 0 | awk '/CPU usage/ { v = $7 } END { print v + 0 }')
+            echo "$(date +%T) ${idle}% idle"
+            if awk -v i="$idle" 'BEGIN { exit !(i >= 90) }'; then quiet=$((quiet + 1)); else quiet=0; fi
+            [ "$quiet" -ge 3 ] && break
+          done
+
+      - name: ${{ matrix.check }}.js
+        working-directory: apps/desktop
+        # Failed, it's run once more, whole: a timing fails only if it's slow both times.
+        env:
+          CHECK: ${{ matrix.check }}
+        run: |
+          set +e
+          node "e2e/$CHECK.js" 2>&1 | tee "$RUNNER_TEMP/$CHECK.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            echo "--- again: a timing fails only if it's slow both times" | tee -a "$RUNNER_TEMP/$CHECK.log"
+            node "e2e/$CHECK.js" 2>&1 | tee -a "$RUNNER_TEMP/$CHECK.log"
+            status=${PIPESTATUS[0]}
+          fi
+          { echo '```'; cat "$RUNNER_TEMP/$CHECK.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"

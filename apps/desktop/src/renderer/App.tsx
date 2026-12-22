@@ -20,7 +20,7 @@ import { Kanban, TaskFacts, type Scope } from "./Kanban";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
-import { answer, changeSettings, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus } from "./queries";
+import { answer, changeSettings, renameProject, renameThread, setProjectFolder, setUpFolder, updateState, useAppState, useProjectStatus, useStatusFocus } from "./queries";
 import { RemoteTaskPage } from "./RemoteTask";
 import { OpeningRemote } from "./remoteReads";
 import { ChatRequests } from "./ChatRequests";
@@ -328,6 +328,11 @@ function SideColumn({ shell, toggles, actions, kept, tabs }: { shell: ShellModel
   );
 }
 
+/** A task's worktrees, its own and its agents' branches': its project's status reads them afresh (useStatusFocus). */
+function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) {
+  useStatusFocus(task?.projectId ?? null, [taskRoot?.worktreePath ?? null, ...(agentChats ?? []).map((a) => a.chat.worktreePath)]);
+}
+
 /** Selecting the main tab returns to the task's own chat. Its mode was fixed when the task was created. */
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, taskRoot: chat, agentChats, agentThread } = shell;
@@ -336,6 +341,7 @@ function TaskTabs({ shell, actions }: PageProps) {
   const tab = spec ? "spec" : "chat";
   const pickMain = () => { if (chat && shownAgent) shell.pickThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
+  useTaskStatusFocus(shell);
   return (
     <MainTabs
       manager={!!chat || !agentThread}

@@ -9,7 +9,7 @@ import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
-import { ChangedFile, diffFiles } from "./DiffView";
+import { boxStyle, ChangedFile, diffFiles, keyOf, startsOpen, useDrawn as useDrawnLines } from "./DiffView";
 import { Kept, useDrawn, useShown } from "./kept";
 import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
@@ -223,6 +223,8 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: FileData[]
   const [draft, setDraft] = useState<Spot | null>(null);
   const comments = useMemo(() => byPath(pr.reviewComments), [pr.reviewComments]);
   const pendingByPath = useMemo(() => byPath(pending), [pending]);
+  // Only the files near the view have their lines drawn, as in the Changes tab: a pull request of 100000 lines drew them all.
+  const { scroller, drawn, node, drawNow } = useDrawnLines(files, scrolledBy);
   return (
     <div className="pr-files">
       {pending.length > 0 && (
@@ -231,11 +233,12 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: FileData[]
           <button type="button" className="button primary" disabled={submit.isPending} onClick={() => submit.mutate()}>Submit review</button>
         </div>
       )}
-      <div className="changes">
+      <div className="changes" ref={scroller}>
         {files.map((file) => {
           const path = file.type === "delete" ? file.oldPath : file.newPath;
-          const props = { file, path, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null };
-          return <PullRequestFile key={`${file.oldPath}\0${file.newPath}`} {...props} comments={comments.get(path) ?? NO_REVIEW_COMMENTS} pending={pendingByPath.get(path) ?? NO_PENDING} />;
+          const key = keyOf(file);
+          const props = { file, path, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, node: node(key), lines: drawn(key), onToggled: drawNow };
+          return <PullRequestFile key={key} {...props} comments={comments.get(path) ?? NO_REVIEW_COMMENTS} pending={pendingByPath.get(path) ?? NO_PENDING} />;
         })}
       </div>
     </div>
@@ -251,9 +254,16 @@ interface PullRequestFileProps {
   /** A comment being written on one of its lines. */
   draft: Spot | null;
   onDraft: (spot: Spot | null) => void;
+  /** Its box, watched for coming near the view; whether its lines are drawn; and what's near drawn at once as it's opened or folded (useDrawn). */
+  node: (el: HTMLElement | null) => void;
+  lines: boolean;
+  onToggled: () => void;
 }
 
-const PullRequestFile = memo(function PullRequestFile({ file, path, url, comments, pending, draft, onDraft }: PullRequestFileProps) {
+/** What scrolls a pull request's files: its tab's content. */
+const scrolledBy = (box: HTMLElement) => box.closest<HTMLElement>(".pr-tab-content") ?? box;
+
+const PullRequestFile = memo(function PullRequestFile({ file, path, url, comments, pending, draft, onDraft, node, lines, onToggled }: PullRequestFileProps) {
   const lineClick = useCallback((change: ChangeData) => onDraft(spotOf(path, change)), [onDraft, path]);
   const { widgets, outdated } = useMemo(() => {
     const keys = lineKeys(file);
@@ -276,7 +286,11 @@ const PullRequestFile = memo(function PullRequestFile({ file, path, url, comment
       {outdated}
     </div>
   );
-  return <ChangedFile file={file} widgets={widgets} onLineClick={lineClick} footer={footer} />;
+  return (
+    <div ref={node} className="changed-file-box" style={boxStyle(file, startsOpen(file))}>
+      <ChangedFile file={file} widgets={widgets} onLineClick={lineClick} footer={footer} lines={lines} onToggled={onToggled} />
+    </div>
+  );
 });
 
 /** Changes the pull request's pending comments: once changed, those left. */

@@ -19,7 +19,18 @@ export interface Tab {
   cdp: Cdp;
   /** The page's pixels to one of its last screenshot's (wider than 1280, it's made smaller): the agent's x and y are the screenshot's. */
   scale: number;
+  /** Since when it's been out of sight and unused (by the user or an agent); null while it's shown. */
+  idleSince: number | null;
+  /** Its page let go, idle IDLE_MS: where it was, loaded again as it's shown or an agent uses it. */
+  dropped: { url: string; title: string } | null;
 }
+
+/**
+ * How long a tab out of sight and unused keeps its page. Then it's let go, as a browser discards a tab long in the background
+ * (its address and title kept, its history and what was on the page not): each page holds memory, its process's or a share of
+ * one, however long it's out of sight.
+ */
+const IDLE_MS = Number(process.env.VOID_BROWSER_IDLE_MS) || 10 * 60_000;
 
 const tabs = new Map<string, Tab>();
 let shown: { id: string; bounds: Rectangle } | null = null;
@@ -45,13 +56,13 @@ const state = (wc: WebContents): BrowserState => ({
   canGoForward: wc.navigationHistory.canGoForward(),
 });
 
-/** A new, empty tab, hidden until its tab in the app shows it. */
-function openTab(owner: string | null): Tab {
+/** A tab's page: hidden, laid out at the size tabs were last shown at, in the window. */
+function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   const win = theWindow();
   if (!watched.has(win)) {
     watched.add(win);
     win.once("closed", () => {
-      for (const tab of tabs.values()) tab.view.webContents.close();
+      for (const tab of tabs.values()) if (!tab.dropped) tab.view.webContents.close();
       tabs.clear();
       shown = null;
     });
@@ -64,20 +75,76 @@ function openTab(owner: string | null): Tab {
   win.contentView.addChildView(view);
   const wc = view.webContents;
   handleShortcuts(wc, true);
-  const tab: Tab = { id: `b${++opened}`, view, console: [], owner, cdp: new Cdp(wc), scale: 1 };
   wc.on("console-message", ({ level, message }) => {
+    const tab = tabs.get(id);
+    if (!tab) return;
     tab.console.push(`[${level}] ${message}`);
     if (tab.console.length > 200) tab.console.shift();
   });
-  const update = () => emit("browser:state", tab.id, state(wc));
+  const update = () => emit("browser:state", id, state(wc));
   wc.on("did-start-loading", update).on("did-stop-loading", update).on("did-navigate", update).on("did-navigate-in-page", update).on("page-title-updated", update);
   // Pop-ups and links to new tabs open in the same tab.
   wc.setWindowOpenHandler(({ url }) => {
     void load(wc, url).catch(() => {});
     return { action: "deny" };
   });
-  tabs.set(tab.id, tab);
+  return { view, cdp: new Cdp(wc) };
+}
+
+/** A new, empty tab, hidden until its tab in the app shows it. */
+function openTab(owner: string | null): Tab {
+  const id = `b${++opened}`;
+  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null };
+  tabs.set(id, tab);
+  letGoLater();
   return tab;
+}
+
+/** Its page let go: out of the window, closed; where it was kept. */
+function drop(tab: Tab): void {
+  const wc = tab.view.webContents;
+  tab.dropped = { url: wc.getURL(), title: wc.getTitle() };
+  theWindow().contentView.removeChildView(tab.view);
+  wc.close();
+}
+
+/** Its page again, if it was let go: loading where it was. */
+function restore(tab: Tab): void {
+  if (!tab.dropped) return;
+  const { url } = tab.dropped;
+  Object.assign(tab, newPage(tab.id), { dropped: null, console: [] });
+  if (url) void load(tab.view.webContents, url).catch(() => {});
+}
+
+/** Used now (an agent's tool), its page there: out of sight, idle from now. */
+function used(tab: Tab): void {
+  restore(tab);
+  if (tab.idleSince !== null) tab.idleSince = Date.now();
+}
+
+/** Shown where its tab's box is, its page back if it was let go; or hidden, idle from now, if it wasn't already. */
+function place(tab: Tab): void {
+  const visible = shown?.id === tab.id;
+  if (visible) restore(tab);
+  if (tab.dropped) return;
+  if (visible && shown) tab.view.setBounds(shown.bounds);
+  if (tab.view.getVisible() !== visible) tab.view.setVisible(visible);
+  tab.idleSince = visible ? null : (tab.idleSince ?? Date.now());
+}
+
+let sweeping: NodeJS.Timeout | null = null;
+/** Every so often while tabs are open: the pages out of sight and unused IDLE_MS let go. */
+function letGoLater(): void {
+  if (sweeping) return;
+  sweeping = setInterval(() => {
+    if (tabs.size === 0 && sweeping) {
+      clearInterval(sweeping);
+      sweeping = null;
+    }
+    const now = Date.now();
+    for (const tab of tabs.values()) if (!tab.dropped && tab.idleSince !== null && now - tab.idleSince >= IDLE_MS && !tab.view.webContents.isLoading()) drop(tab);
+  }, Math.min(60_000, IDLE_MS / 2));
+  sweeping.unref();
 }
 
 export function closeTab(id: string): void {
@@ -85,6 +152,7 @@ export function closeTab(id: string): void {
   if (!tab) return;
   tabs.delete(id);
   if (shown?.id === id) shown = null;
+  if (tab.dropped) return;
   theWindow().contentView.removeChildView(tab.view);
   tab.view.webContents.close();
 }
@@ -93,7 +161,10 @@ export function closeTab(id: string): void {
 export const hasTab = (id: string): boolean => tabs.has(id);
 
 /** The address of the page in a browser tab ("" if it's closed). */
-export const tabUrl = (id: string): string => tabs.get(id)?.view.webContents.getURL() ?? "";
+export const tabUrl = (id: string): string => {
+  const tab = tabs.get(id);
+  return tab?.dropped?.url ?? tab?.view.webContents.getURL() ?? "";
+};
 
 function tabOf(id: string): Tab {
   const tab = tabs.get(id);
@@ -147,10 +218,11 @@ export function agentTab(threadId: string, id: string | undefined): Tab {
   const tab = id ? tabOf(id) : defaultTab(threadId);
   if (!tab) throw new Error("No browser tab is open: open a page with browser_open.");
   lastUsed.set(threadId, tab.id);
+  used(tab);
   return tab;
 }
 
-export const page = (tab: Tab) => ({ tab: tab.id, url: tab.view.webContents.getURL(), title: tab.view.webContents.getTitle() });
+export const page = (tab: Tab) => ({ tab: tab.id, url: tab.dropped?.url ?? tab.view.webContents.getURL(), title: tab.dropped?.title ?? tab.view.webContents.getTitle() });
 
 /**
  * A new tab beside the chat, in front in its column, its page to come (a preview's, its server starting): loading, with
@@ -167,7 +239,7 @@ export function openLoading(threadId: string): string {
 /** A tab's page on its way (a preview's server starting): its address, loading, till it's loaded there. */
 export function pageComing(id: string, url: string): void {
   const tab = tabs.get(id);
-  if (tab) emit("browser:state", id, { ...state(tab.view.webContents), url, loading: true });
+  if (tab && !tab.dropped) emit("browser:state", id, { ...state(tab.view.webContents), url, loading: true });
 }
 
 export async function openPage(threadId: string, url: string) {
@@ -200,7 +272,10 @@ export async function browserHandlers(dir: string) {
   const file = path.join(dir, "browser.json");
   const saved = (await readJson<{ searchEngine?: unknown }>(file).catch(() => null))?.searchEngine;
   if (isEngine(saved)) engine = saved;
-  const history = (id: string) => tabs.get(id)?.view.webContents.navigationHistory;
+  const history = (id: string) => {
+    const tab = tabs.get(id);
+    return tab && !tab.dropped ? tab.view.webContents.navigationHistory : undefined;
+  };
   return {
     getSearchEngine: () => engine,
     setSearchEngine: async (next) => {
@@ -218,15 +293,25 @@ export async function browserHandlers(dir: string) {
         size = { width: at(r.x + r.width) - at(r.x), height: at(r.y + r.height) - at(r.y) };
         shown = { id, bounds: { x: at(r.x), y: at(r.y), ...size } };
       } else if (shown?.id === id) shown = null;
-      for (const tab of tabs.values()) {
-        if (shown?.id === tab.id) tab.view.setBounds(shown.bounds);
-        tab.view.setVisible(shown?.id === tab.id);
-      }
+      // Only the tab shown is laid out, and only those whose visibility changes are told: with many tabs open, showing or
+      // hiding each on every bounds change (a resize, a panel's edge dragged) held the main process.
+      for (const tab of tabs.values()) place(tab);
     },
-    browserState: (id) => state(tabOf(id).view.webContents),
-    browserNavigate: (id, url) => load(tabOf(id).view.webContents, addressUrl(url)),
+    browserState: (id) => {
+      const tab = tabOf(id);
+      return tab.dropped ? { url: tab.dropped.url, title: tab.dropped.title, loading: false, canGoBack: false, canGoForward: false } : state(tab.view.webContents);
+    },
+    browserNavigate: (id, url) => {
+      const tab = tabOf(id);
+      restore(tab);
+      return load(tab.view.webContents, addressUrl(url));
+    },
     browserBack: (id) => history(id)?.goBack(),
     browserForward: (id) => history(id)?.goForward(),
-    browserReload: (id) => tabs.get(id)?.view.webContents.reload(),
+    browserReload: (id) => {
+      const tab = tabs.get(id);
+      if (tab?.dropped) restore(tab);
+      else tab?.view.webContents.reload();
+    },
   } satisfies Partial<Handlers>;
 }

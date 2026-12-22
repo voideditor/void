@@ -81,7 +81,7 @@ export const reorder = (threadId: string, ids: string[]): Promise<void> =>
 /** All the chat's steers sent, in order: the messages they're saved as, the page told; none, with none (or no chat). */
 export async function takeSteers(threadId: string): Promise<Message[]> {
   // Asked as each of a reply's steps ends: written only with some to take.
-  if (!(await store.thread(threadId))?.steers) return [];
+  if (!(await store.peek(threadId))?.steers) return [];
   const sent = await store.update(threadId, (thread) => (thread.steers ? send(thread, thread.steers) : [])).catch(() => []);
   if (sent.length > 0) emit("state:changed");
   return sent;

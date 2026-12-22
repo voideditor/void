@@ -26,7 +26,10 @@ disable buttons and change labels only after the user selects a path. Cancel mus
   scratch folder of its own (`e2e/lib/scratch.js`): tests, and checkouts, never share one. A test waits on what it's
   checking, never a fixed sleep where a condition will do.
 - speed.js (how fast the app answers, against the clock) isn't in a full run: CI runs it on a Mac of its own
-  (`.github/workflows/speed.yml`), on each push to main that changes the app. Named (`run.js speed`), it runs alone.
+  (`.github/workflows/speed.yml`), on each push to main that changes the app. Named (`run.js speed`), it runs alone. So do
+  load.js (a hundred chats, long ones, many previews) and load-side.js (each tab beside a chat with a great deal in it):
+  each on a Mac of its own in CI, at once; locally only when a change is theirs to check (`--profile` on load.js prints
+  where the time goes). Besides times, they count what can't vary by computer: the processes started, each tab's rows drawn.
 - After a UI change, run the jitter sweep of the part it's in through run.js, its groups of screens at once (`node
   apps/desktop/e2e/run.js jitter-boards`, `-chat`, `-side`, `-settings`; `jitter-boards›the boards` for a group, or
   `node apps/desktop/e2e/jitter-boards.js board` for one screen): every control there clicked, its menus picked from, typed

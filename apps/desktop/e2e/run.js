@@ -16,7 +16,7 @@ const path = require("node:path");
 const { TMP } = require("./lib/scratch");
 
 /** Timed against the clock (how fast the app answers): only when named (CI runs them), and then alone, so other checks' load doesn't make them fail. */
-const ALONE = new Set(["speed"]);
+const ALONE = new Set(["speed", "load", "load-side"]);
 const TIMEOUT = 10 * 60_000;
 const TIMES = path.join(TMP, "times.json");
 const RUN = path.join(TMP, `run-${process.pid}`);

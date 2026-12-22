@@ -322,6 +322,10 @@ if (process.platform !== "darwin" && !hidden) {
 }
 // So Windows shows its notifications as the app's (its id: not the Void editor's, Void.Editor).
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
+// A site's browser tabs share a process (Chromium's process per site), as a site's pages are kept apart from other sites'
+// still: previews are all localhost's, and each had a renderer of its own, 80 MB or more (e2e/load.js: 28 previews took
+// 2.4 GB, 325 MB in one). The app's own page is a site of its own.
+app.commandLine.appendSwitch("process-per-site");
 
 void app.whenReady().then(async () => {
   // The NSIS installer registers file associations only.

@@ -53,6 +53,9 @@ const hidden = [
   { ...tool("wait_for_user", { message: "PRIVATE skipped" }), output: { skipped: true } },
   { ...tool("ask_user_options", { questions: [{ question: "PRIVATE not shown" }] }), output: { shown: false } },
   { ...tool("ask_user_options", { questions: [{ question: "PRIVATE skipped" }] }), output: { skipped: true } },
+  // Still deciding whether it's shown (the user may have written first): never shared till it has a result.
+  tool("ask_user_text", { message: "PRIVATE pending" }, "input-available"),
+  tool("ask_user_options", { questions: [{ question: "PRIVATE pending", options: [{ label: "PRIVATE label" }] }] }, "input-available"),
 ];
 
 test("live and saved replies share only fresh display fields, with no phantom rows or duplicate stream", async () => {

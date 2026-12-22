@@ -2156,6 +2156,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   worktree, show a card at the end of the reply the moment it finishes, never while it's running. Compare the turn's
   start and end checkpoints (Editing a message: tracked and untracked files, not ignored ones). Command edits count
   too; a file edited and then put back doesn't. A turn that called no tools takes no end checkpoint.
+  One card per message the user sends: a turn that only reports set going (a background command's, an agent's) goes on
+  from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
+  part; Undo puts all of it back. Not where files changed between them (no turn's), or that card was undone: a card each.
   The card (`--border`, `--radius-md`) starts open. Its header is 36 tall, its words 12 in. “3 files changed”
   (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle with the same `--hover`
   as a tool line. Collapsing hides everything below the header, including the divider and the button for more files.

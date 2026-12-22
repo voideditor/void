@@ -178,6 +178,11 @@ export class Cdp {
     for (let i = 0; i < repeat; i++) for (const c of combos) await this.combo(c);
   }
 
+  /** Its pinch undone, as Chrome's ⌘0 undoes it: the page's scale back to 1. */
+  async unpinch(): Promise<void> {
+    await this.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 }, Any);
+  }
+
   /** Run as the console runs it (top-level await too); its value, as JSON can have it. */
   async evaluate(code: string): Promise<unknown> {
     const { result, exceptionDetails } = await this.send("Runtime.evaluate", { expression: code, replMode: true, awaitPromise: true, returnByValue: true, userGesture: true }, Evaluated);

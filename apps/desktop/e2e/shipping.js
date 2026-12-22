@@ -104,11 +104,44 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   const main = page.getByRole("menuitem").filter({ has: page.locator('.label:text-is("main")') });
   assert.equal(await main.getAttribute("data-checked"), "true");
   assert.equal(await main.locator(".menu-value").innerText(), "Default");
-  await page.getByRole("menuitem", { name: "release", exact: true }).click();
+  // The comparison base may itself be checked out. Picking it doesn't switch either checkout.
+  const choice = (name) => page.getByRole("menuitem", { name, exact: true });
+  await choice("notes").click();
+  await target.getByText("notes", { exact: true }).waitFor();
+  assert.equal(git(REPO, "branch", "--show-current").toString().trim(), "main");
+  assert.equal(git(TASK, "branch", "--show-current").toString().trim(), "notes");
+
+  // A new branch on origin, outside our fetch refspec, shows up on reopen. Only the chosen branch is fetched.
+  const origin = path.join(WORK, "origin.git");
+  git(WORK, "clone", "-q", "--bare", REPO, origin);
+  git(REPO, "remote", "add", "-t", "main", "origin", origin);
+  git(origin, "branch", "team/preview", "main");
+  const fetched = () => git(REPO, "for-each-ref", "--format=%(refname)", "refs/remotes/origin").toString().trim();
+  await target.click();
+  await choice("team/preview").waitFor();
+  assert.equal(await choice("notes").count(), 1);
+  assert.equal(await choice("release").count(), 1);
+  assert.equal(fetched(), "");
+  await choice("team/preview").click();
+  await target.getByText("team/preview", { exact: true }).waitFor();
+  assert.equal(fetched(), "refs/remotes/origin/team/preview");
+
+  // A failed lookup or fetch doesn't replace the current choice or prevent local selections.
+  git(REPO, "remote", "set-url", "origin", path.join(WORK, "missing.git"));
+  assert.deepEqual(await page.evaluate(() => window.api.originBranches("p-demo")), []);
+  await assert.rejects(page.evaluate(() => window.api.setMergeInto("p-demo", "missing")), /Couldn’t fetch missing/);
+  assert.equal(await page.evaluate(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").defaultBranch), "team/preview");
+  await target.click();
+  await choice("release").click();
   await target.getByText("release", { exact: true }).waitFor();
   const local = JSON.parse(fs.readFileSync(projects, "utf8")).find((p) => p.id === "p-demo");
   assert.equal(local.mergeInto, "release");
   assert.ok(!("gitPermissions" in local));
+  // The fetched choice still works offline. Keep it as the base for all the turns below: a turn's PR check can outlive its reply.
+  await target.click();
+  await choice("team/preview").click();
+  await target.getByText("team/preview", { exact: true }).waitFor();
+  git(REPO, "remote", "set-url", "origin", origin);
   await page.keyboard.press("Escape");
   await closeSettingsAfterProject(page);
 
@@ -119,6 +152,7 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   assert.ok(prompt.includes(TASK), prompt.slice(0, 600));
   const retired = /user_git_(permissions|preferences)|propose_(commit|push|create_pr|merge_pr)/;
   assert.doesNotMatch(prompt, retired);
+  assert.ok(!prompt.includes("team/preview"));
   assert.doesNotMatch(prompt.replaceAll(TASK, ""), /\b(commits?|push|merge|PRs?|pull requests?|gh pr|release)\b|preferred base|list_reviewers|run_reviewers/i);
   const tools = await turn("/tools");
   assert.doesNotMatch(tools, retired);
@@ -138,6 +172,18 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   await done.click();
   await turn("One more thing");
   assert.equal(chat().doneAt, doneAt);
+
+  // The PR merges on origin after we picked its base. Continuing must refresh that ref even though this clone fetches only main.
+  const merged = git(origin, "commit-tree", "notes^{tree}", "-p", "team/preview", "-m", "Merge notes").toString().trim();
+  git(origin, "update-ref", "refs/heads/team/preview", merged);
+  const now = new Date().toISOString();
+  const pr = { number: 1, title: "Notes", url: "https://github.com/acme/demo/pull/1", state: "MERGED", isDraft: false, author: null, headRefName: "notes", createdAt: now, mergedAt: now, isCrossRepository: false };
+  fs.writeFileSync(path.join(BIN, "gh"), `#!/bin/sh\necho '${JSON.stringify([pr])}'\n`);
+  await turn("Continue after merge");
+  await page.waitForFunction(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").worktrees.some((w) => w.branch === "notes-2"));
+  const refs = git(REPO, "for-each-ref", "--format=%(refname) %(objectname)", "refs/heads", "refs/remotes").toString();
+  assert.equal(git(REPO, "rev-parse", "refs/remotes/origin/team/preview").toString().trim(), merged, `Did not refresh ${merged}:\n${refs}`);
+  assert.equal(git(TASK, "rev-parse", "HEAD").toString().trim(), merged, `Did not continue from ${merged}:\n${refs}`);
   assert.deepEqual(logs, []);
   await app.close();
   console.log("all ok");

@@ -1,11 +1,10 @@
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
-import { exec } from "./children";
 import { store } from "./data";
 import { git, renameBranch } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
 import { branchName } from "./messages";
 import { liveProject, shownWorktrees } from "./state";
-import { defaultBranchOf, worktreeChanged } from "./status";
+import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
 
 /**
  * A task's life once it's started: its branch named after it once the model's named it; when its agents last finished (its
@@ -88,8 +87,8 @@ async function pastMerged(thread: Thread): Promise<void> {
   const merged = await mergedTask(thread);
   if (!merged) return;
   const { repo, worktrees, task, base } = merged;
-  // The default branch as GitHub has it now (its merge in it): never asking for a password, never long.
-  await exec("git", ["fetch", "--quiet", "origin", base], { cwd: repo, timeout: 20_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }).catch(() => null);
+  // Include the merge on origin, falling back to the locally known base when offline.
+  await fetchMergeBranch(repo, base, "refresh").catch(() => null);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
   const layout = await store.layout();
   const moveOn = async (w: Worktree & { branch: string }, from: string) => {

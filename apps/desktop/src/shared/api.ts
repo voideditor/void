@@ -41,6 +41,8 @@ export interface Api {
   renameProject: (projectId: string, name: string) => Promise<AppState>;
   /** Branch choices for Merge into, with the repository default first. */
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
+  /** Live branch names from origin, independent of the local picker list. */
+  originBranches: (projectId: string) => Promise<string[]>;
   /** Set the project's local comparison branch. Use null to restore the repository default. */
   setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
   /**

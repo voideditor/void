@@ -46,6 +46,7 @@ function bridge() {
         case "setup": return { needed: false };
         case "getState": return structuredClone(state);
         case "intoBranches": return { branches: ["main", "release"], repoDefault: "main" };
+        case "originBranches": return [];
         case "setMergeInto":
           window.memories.mergeTarget = [scope, ...args];
           state.projects[0].defaultBranch = args[0] ?? "main";

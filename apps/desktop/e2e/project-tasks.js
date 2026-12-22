@@ -500,7 +500,7 @@ const launch = async () => {
   const firstRunning = await until(() => running.evaluateAll((dots) => dots.length === 1 && dots[0].getAnimations().some((a) => a.currentTime > 0)));
   await run(two);
   const synced = await until(() => running.evaluateAll((dots) => {
-    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === "beacon"));
+    const [a, b] = dots.map((dot) => dot.getAnimations().find((animation) => animation.animationName === "running-flow"));
     return dots.length === 2 && a?.startTime != null && a.startTime === b?.startTime;
   }));
   check(firstRunning && synced, "sidebar Beacon highlights orbit in sync even when their sessions start at different times");

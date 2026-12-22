@@ -1009,21 +1009,36 @@ svg {
   background: var(--dot-new);
 }
 
-/* Beacon (scripts/make-running-grain.mjs): one tile across at either dot size. Only the light and grain move. */
+/*
+ * At work: silver in a hue shift that flows through it, lit at its top left, a faint glow of its own breathing out (the
+ * user's call, Dec 21: "lit+glow for the in-progress"). Still, with reduced motion.
+ */
 .activity-dot[data-activity="running"] {
-  background: var(--running) url("./assets/running-grain.png") 0 0 / 100% auto no-repeat;
-  background-blend-mode: hard-light;
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%) 0 0 / 100% 100%,
+    linear-gradient(134deg, var(--running-from), var(--running-to), var(--running-from), var(--running-to)) 0 0 / 300% 300%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
-    animation: beacon 1.14s steps(68, jump-none) infinite;
+    animation: running-flow 2.4s linear infinite, running-glow 2.4s ease-in-out infinite;
   }
 }
 
-@keyframes beacon {
+@keyframes running-flow {
   to {
-    background-position: 0 100%;
+    background-position: 0 0, 100% 100%;
+  }
+}
+
+@keyframes running-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--running-glow);
+  }
+
+  50% {
+    box-shadow: 0 0 4px 1px var(--running-glow);
   }
 }
 

@@ -812,7 +812,7 @@ const litIn = (page, selector) =>
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
       dot: dot?.dataset.activity ?? null,
-      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && style.animationName === (reduced ? "none" : "beacon"),
+      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && (reduced ? style.animationName === "none" : style.animationName.startsWith("running-flow")),
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,

@@ -598,9 +598,10 @@ with no logo has. Its chat line uses the provider's name, not an MCP tool id: â€
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, Beacon, a bright spot circling clockwise through
-fine silver grain (`--running`) once every 1.14s. The dot never pulses or fades. For reduced motion the spot and grain stay
-still. Asking you, `--busy` (it wins over at work); done since you last looked, `--unread`; none once you've seen it.
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver in a hue shift (`--running-from` to
+`--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
+and back as it flows. For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at
+work); done since you last looked, `--dot-new`; none once you've seen it.
 In progress shows the dot alone. Other tasks show their group's icon, Todo's and Backlog's with the dot while there's
 something to see (6 across, in the middle of its ring: a task at work in Backlog still says so; the user's call, Dec 19:
 "todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats' with it over it only while it's for

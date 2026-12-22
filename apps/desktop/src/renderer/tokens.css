@@ -75,6 +75,10 @@
   --label-pink: linear-gradient(134deg, #f783ac, #e64980);
   --dot-asking: var(--label-orange);
   --dot-new: linear-gradient(134deg, #339af0, #15aabf);
+  /* At work (.activity-dot running): silver's two ends, and its glow. */
+  --running-from: #dee2e6;
+  --running-to: #868e96;
+  --running-glow: rgb(134 142 150 / 0.55);
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;

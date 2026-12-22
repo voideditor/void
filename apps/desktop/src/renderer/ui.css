@@ -229,12 +229,12 @@
   color: var(--faint);
 }
 
-/* The voice button's face while recording: a spinner opening and closing the microphone, a check to finish. */
+/* A check while listening, a spinner only while the final words come in. */
 .dictation:not(:disabled) .dictation-face {
   color: var(--text);
 }
 
-/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text; blue opening. */
+/* Drawn just after the words. No movement or active color until the microphone is ready. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -244,8 +244,9 @@
   pointer-events: none;
 }
 
-.dictation-meter[data-opening] {
-  color: var(--dictation-opening);
+.dictation-meter[data-opening],
+.dictation .dictation-opening {
+  color: var(--faint);
 }
 
 ::highlight(dictating) {
@@ -865,7 +866,7 @@
  * pointed at or clicked, it looks as it did (the user's call, Dec 19: "when i click on the status it shouldnt change
  * appearance unless there is nothing there"). Mid-drag, never.
  */
-.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, [aria-expanded="true"]) > .state-icon {
+.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, :focus-visible, [aria-expanded="true"]) > .state-icon {
   opacity: 1;
 }
 
@@ -1043,8 +1044,8 @@
   opacity: 1;
 }
 
-/* Only hovering the tab reveals its × and masks the content beneath it, both on the same frame. */
-:is(.side-tab, .main-tab-item, .file-tab):hover {
+/* Reveal the × and mask the content below it together, on hover or when tabbing to the × itself. */
+:is(.side-tab, .main-tab-item, .file-tab):is(:hover, :has(:is(.side-tab-close, .main-tab-close, .file-tab-close):focus-visible)) {
   --tab-close-opacity: 1;
   --tab-mask-position: right;
 }

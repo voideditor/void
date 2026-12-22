@@ -27,7 +27,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **Few words.** No labels that repeat what's visible, no descriptions nobody needs. Tooltips name icon buttons.
 - **A name as dark as what it names.** A heading over rows (a section's, a group's, a table's head) is never lighter than
   what's in them: rows in `--text`, their name in `--text`.
-- **No focus rings.**
+- **Keyboard focus.** Tab and Shift+Tab show a 2px solid `--accent` outline (near-black on light, near-white on dark),
+  separated from the control by 2px. In clipped lists and tab strips, draw it just inside the edge. Reveal a focused ×
+  as on hover. A pointer press clears the keyboard ring; neither focus nor selection moves the layout.
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled), at both
   ends alike, but for a list under a search (a searched list's top a hard edge, 4 under the search) and Changes' (its files'
   rows stuck at its top): those fade at their end alone; what's
@@ -504,8 +506,8 @@ and out as soon as the pointer leaves them (scrolled while not pointed at, a mom
 with a generous 64 of what's before it and 32 of what's after (the + after the last) in sight with it: picked, or as the
 bar narrows (the column beside the chat opening as it's clicked), it's scrolled no further than that needs, at once, only
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
-Agent, side panel and file tabs show their × only while the pointer is over the tab, including when closing is disabled.
-When the keyboard reaches the close button, a tooltip names the action and the tab. The label stays readable.
+Agent, side panel and file tabs show their × while the pointer is over the tab, including when closing is disabled.
+Tabbing to the close button also reveals it, with a focus ring and a tooltip naming the action and the tab.
 The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
 The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
 in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
@@ -698,7 +700,8 @@ says “Ran tools”.
 
 Tool labels use `--muted`. The icon, label and arrow share the center of the line. Hovering over a clickable line
 adds a `--hover` background extending 6px on each side and 1px above and below. The text and icons keep their color
-and position. The same rule applies to `+N`. Keyboard focus underlines the label.
+and position. The same rule applies to `+N`. Tool labels, results, errors, counts, plan steps and request text can
+be selected and copied. A drag to select text never opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
@@ -916,11 +919,10 @@ box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 ### Dictation — `Dictation`, `.dictation`
 
 On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥V) sits left of Send.
-Clicked, it's at once the Stop dictation button: a spinning `LoaderCircle` 16 in `--text` till the microphone is open (or
-while the speech model downloads, or while the last words come in as it finishes), and a `Check` 16 in `--text` while
-listening. Only a download puts words in the empty box (“Downloading the speech model…”); otherwise the meter below and
-the spinner say it. Till the microphone is open the meter is `--dictation-opening` (`--unread`'s blue), swaying on its own
-at about a third of its height.
+Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
+are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,
+the mic becomes a `Check` 16 in `--text` and the bars spring open once and settle into the voice level over 320ms
+(no bounce with reduced motion). A spinning `LoaderCircle` 16 appears only while finishing the last words.
 While listening, a small meter (`.dictation-meter`, a canvas in the words' place) sits 6 after the last word, on its
 line's middle, as the caret would; at the box's start in an empty box, which then has no placeholder. Never over the
 words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in
@@ -1157,7 +1159,7 @@ whose line opens its page.
 ### Asks — `Asks`, `.asks`
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
-(`ask_user_text`) or request a secret (`ask_user_env_var`). Void also asks for permission to run tools,
+(`ask_user_text`), request a secret (`ask_user_env_var`) or suggest a plugin (`propose_plugin`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
@@ -1172,7 +1174,8 @@ unpicking it, clears it. The entire Something else… row is clickable, includin
 `--control-lg` and the text wraps and grows up to 160px. An inset border surrounds the full row and its control,
 using `--accent` while focused and `--border` when selected without focus. Shift+Enter adds a line. Enter advances
 or submits the answers. A secret has its hidden field and access choices (below). A free reply uses `ReplyField`,
-with Enter to send. A plugin tool shows its input as given (Code). The footer uses the card's `--bg` and 12px inset.
+with Enter to send. The context and prompt are selectable so the user can copy instructions, URLs or commands.
+A plugin tool shows its input as given (Code). The footer uses the card's `--bg` and 12px inset.
 Actions sit on the left with the primary button first. Next visits the next unanswered question, wrapping around
 when the user jumps ahead. Submit replaces Next when the rest have been answered or skipped. Both require an answer.
 Skip affects only the current question. Its tab shows a minus until the user selects an answer. The last decision
@@ -1185,14 +1188,15 @@ reply to have a reply box so theres a distinction between replying to that tool 
 the tool)"). The input box doesn't answer it: what's sent there is a steer, which skips it, as it does a choice question, its
 agent told it was skipped and that their message comes next. An earlier version's, which ended its reply, has no line (8px
 above its label, 5px under its last line): the input box answers it. Choice and text questions appear together below the
-plan near the end of the conversation and scroll with it. Tool approvals and secrets scroll in a separate card after
+plan near the end of the conversation and scroll with it. Tool approvals, secrets and plugin proposals scroll in a separate card after
 questions. Each submitted answer stays in a user bubble with the question above it, outside groups of tools, in its call's
 line's place from the frame its step goes (as its call will return it, before that's back).
 The bubble lets the user copy the answer. A text prompt appears once, on the waiting card, then over its answer (an earlier
 version's, above the user's next message; never above a steer, sent before its reply ended asking). One asked while the
 user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without seeing it and
 that their words come next, to answer, then ask again if it still needs to.
-Sending a regular message skips any choice or text questions waiting in that chat once the message is saved or queued.
+Sending a regular message skips the choice and text questions, message drafts and plugin proposals waiting in that
+chat once the message is saved or queued. It never approves a tool or installs a plugin.
 Skipping the whole batch completes the call and leaves no question in the conversation.
 Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -1210,6 +1214,13 @@ The key prompt uses a password field. For eligible credentials, a segmented cont
 **Local** (`UserRound`) and **Shared** (`UsersRound`). Hover or focus the shared option for the team name.
 The agent suggests a choice and defaults to Local when unsure. The user can change it before saving.
 Sharing requires activating **Share**. **Skip** saves nothing. Without sharing, omit the control and save locally.
+
+A plugin proposal shows the registry's logo and title (“Add Linear?”), the kind of plugin and its full registry name
+(`--text-sm`, `--muted`), then the agent's reason (`--text-md`). **+ Add** and **Skip** apply only to that proposal.
+Add uses the Plugins setup flow, including confirmation of a package's command before it runs. Keys stay in the setup
+dialog, never in the chat. The card waits through sign-in and connection. Cancel or failure leaves it open to retry or
+skip. If the plugin was connected elsewhere, offer Continue instead of adding it again. The agent can use the plugin in
+that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
 
 ### Empty — `EmptyState`, `.empty`
 

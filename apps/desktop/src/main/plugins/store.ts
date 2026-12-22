@@ -35,6 +35,8 @@ export class PluginStore {
   add(plugin: Omit<SavedPlugin, "id" | "tools">, connection: Built, values?: Record<string, string>): Promise<SavedPlugin> {
     return serialized(async () => {
       const plugins = await this.list();
+      // Two Add buttons (the chat and Plugins) can race. Only registry adds supply values, even when empty.
+      if (values && plugins.some((p) => p.name === plugin.name)) throw new Error("This plugin is already added.");
       const base = plugin.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "plugin";
       let id = base;
       for (let n = 2; plugins.some((p) => p.id === id); n++) id = `${base}-${n}`;

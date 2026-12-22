@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { SAID_NO } from "../../shared/saidNo";
-import { isActionQuestion, type EnvRequest } from "../../shared/types";
+import { isActionQuestion, type EnvRequest, type PluginStatus } from "../../shared/types";
 import { ENV_NAME } from "../envVars";
+import { pluginState } from "../plugins";
+import { pluginProposal } from "../plugins/registry";
 import { envAnswer } from "../requests";
 import { tool, type ToolContext } from "./context";
 
@@ -21,6 +23,7 @@ export function userTools(ctx: ToolContext) {
   return {
     ...askTools(ctx),
     ...envTool(ctx),
+    ...(!ctx.review && !ctx.requestTarget.reviewer && { propose_plugin: proposePlugin(ctx) }),
     show_widget: tool({
       description:
         "Show the user a visual in the chat, when a picture says it better than words: a diagram, a chart, a mockup, options side by side. It's HTML or SVG, drawn in a sandboxed frame as tall as it is, where the call is.",
@@ -92,6 +95,43 @@ function askTools(ctx: ToolContext) {
       },
     }),
   };
+}
+
+/** The card uses Plugins' own Add flow. Neither Full access nor an answer to this call can install anything. */
+function proposePlugin(ctx: ToolContext) {
+  return tool({
+    description: "Offer a plugin from Void’s catalog when it would help with the user’s task. Waits for the user to add it and connect or skip. Never ask for credentials: Void handles setup. Don’t repeat a skipped proposal.",
+    inputSchema: z.strictObject({
+      name: z.string().trim().min(1).max(255).describe('Exact curated title (e.g. "Linear") or MCP registry ID (e.g. "app.linear/linear"). Never a URL or command.'),
+      reason: z.string().trim().min(1).max(500).describe("How this plugin helps with the task, in a sentence the user sees. No secrets."),
+    }),
+    execute: async ({ name, reason }, { toolCallId }) => {
+      const proposal = await pluginProposal(name).catch(() => null);
+      if (proposal === null) return { shown: false, note: "Couldn’t check the plugin registry. No plugin was proposed." };
+      if (!proposal) return { shown: false, note: "No exact match. Use a curated title such as Linear, or an exact MCP registry ID. The user can search Plugins for others." };
+      const { server } = proposal;
+      const plugin = { name: server.name, title: server.title };
+      try {
+        // The same card lets them finish setup of one already added, e.g. sign in or retry a failed connection.
+        const already = await pluginState(server.name);
+        if (already === "connected") return { ...plugin, alreadyAdded: true, status: already, note: pluginNote(already) };
+        if (ctx.signal.aborted || await ctx.unread?.()) return { shown: false, note: NOT_ASKED };
+        const answer = await ctx.ask(toolCallId, { kind: "plugin", server, reason });
+        const status = await pluginState(server.name);
+        if (answer !== true) return { ...plugin, skipped: true, ...(status && { added: true, status }), note: "The user skipped this. Don’t use the plugin unless they ask." };
+        if (!status) return { ...plugin, added: false, note: "The plugin isn’t installed." };
+        return { ...plugin, added: true, status, note: pluginNote(status) };
+      } finally {
+        proposal.release();
+      }
+    },
+  });
+}
+
+function pluginNote(status: PluginStatus["state"]): string {
+  return status === "connected"
+    ? "Call use_plugin with just name for the current tools in this turn."
+    : "Not connected yet. Setup may need attention in Plugins. Call use_plugin with just name to check for tools in this turn.";
 }
 
 /** A secret the project's commands need, for a chat with a folder in a project. */

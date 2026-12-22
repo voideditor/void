@@ -109,10 +109,19 @@ svg {
   flex-shrink: 0;
 }
 
-/* No focus rings, from the keyboard or otherwise. */
-:focus,
-:focus-visible {
+/* The keyboard ring follows the focused control, without moving it or replacing its border or shadow. */
+:focus {
   outline: none;
+}
+
+:root[data-tabbing] :focus-visible:not(:where(body, [role="dialog"], [role="alertdialog"], .xterm-helper-textarea)) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .composer-title, .tool-group-body .tool-call-head):focus-visible {
+  outline-offset: -2px;
 }
 
 /*
@@ -1685,9 +1694,10 @@ svg.interrupted-icon {
   cursor: pointer;
 }
 
+/* Extend the hit area behind the words so a drag can still select them. */
 .chat-message-toggle::after {
   position: absolute;
-  z-index: 1;
+  z-index: -1;
   inset: 0;
   content: "";
 }

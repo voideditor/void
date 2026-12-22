@@ -222,11 +222,14 @@ export interface AppUpdate {
   downloaded: boolean;
 }
 
-/** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
+/** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
+export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
+
+/** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean }
+  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
   | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest
+  | EnvRequest | PluginRequest
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
@@ -751,6 +754,8 @@ export type RegistryServer = {
   description: string;
   /** What it needs given before it's added. */
   inputs: PluginInput[];
+  /** On a chat proposal, identifies the exact registry listing shown for Add. */
+  listing?: string;
 } & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
 export interface RegistryPage {

@@ -29,7 +29,7 @@ export function dictationShortcut(event: KeyboardEvent) {
 
 type Phase = "starting" | "installing" | "listening" | "finishing";
 const hints: Record<Phase, string> = {
-  // The meter (blue till the microphone is open) and the button's spinner say these, in the words' place.
+  // The meter shows when the microphone is ready; only a download needs a label.
   starting: "",
   installing: "Downloading the speech model…",
   listening: "",
@@ -80,10 +80,12 @@ type MeterMode = "opening" | "listening" | "finishing";
 // Downloading the model, the box says so in its place instead.
 const modes: Record<Phase, MeterMode | null> = { starting: "opening", installing: null, listening: "listening", finishing: "finishing" };
 
-/**
- * A small meter right after the words, as the caret would be, swaying with the voice: quick to rise, slower to settle.
- * Opening, blue and swaying on its own till the microphone is open.
- */
+/** A single bounce as the mic opens: peak 80ms in, then ease back into the actual voice level. */
+function bounce(ms: number) {
+  return ms > 0 && ms < 320 ? 0.65 * Math.sin(Math.PI * Math.sqrt(ms / 320)) ** 2 : 0;
+}
+
+/** Still dots until listening; then the bars follow the voice, quick to rise and slower to settle. */
 function Meter({ input, level, mode }: { input: RefObject<HTMLTextAreaElement | null>; level: RefObject<number>; mode: MeterMode }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   // Kept across renders, so finishing eases it down from where it was.
@@ -95,11 +97,12 @@ function Meter({ input, level, mode }: { input: RefObject<HTMLTextAreaElement | 
     const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const s = state.current;
     let frame = 0;
-    let last = performance.now();
+    const started = performance.now();
+    let last = started;
     const draw = (now: number) => {
-      const steps = Math.min(4, (now - last) / 16.7);
+      const steps = Math.max(0, Math.min(4, (now - last) / 16.7));
       last = now;
-      const target = { opening: 0.35, listening: level.current, finishing: 0 }[mode];
+      const target = mode === "listening" ? level.current : 0;
       s.shown += (target - s.shown) * (1 - (1 - (target > s.shown ? 0.4 : 0.12)) ** steps);
       if (!still) s.phase += 0.1 * steps;
       const ratio = devicePixelRatio;
@@ -116,18 +119,30 @@ function Meter({ input, level, mode }: { input: RefObject<HTMLTextAreaElement | 
       if (from + 18 <= w) {
         // Quieter speech moves it more than its share. Silence leaves dots.
         const volume = still ? 0.5 : s.shown * (2 - s.shown);
+        const lift = mode === "listening" && !still ? bounce(now - started) : 0;
         ctx.fillStyle = getComputedStyle(el).color;
         ctx.beginPath();
         BARS.forEach((bar, i) => {
           const sway = still ? 1 : 0.7 + 0.3 * Math.sin(s.phase * bar.sway + i * 1.7);
-          const height = Math.max(2, bar.height * (0.12 + 0.88 * volume * sway));
+          const height = mode === "opening" ? 2 : 2 + (bar.height - 2) * Math.max(lift, volume * sway);
           ctx.roundRect(from + i * 4, mid - height / 2, 2, height, 1);
         });
         ctx.fill();
       }
-      frame = requestAnimationFrame(draw);
+      if (mode !== "opening") frame = requestAnimationFrame(draw);
     };
-    frame = requestAnimationFrame(draw);
+    if (mode === "opening") {
+      const redraw = () => draw(performance.now());
+      const resize = new ResizeObserver(redraw);
+      resize.observe(el);
+      const field = input.current;
+      field?.addEventListener("scroll", redraw);
+      return () => {
+        resize.disconnect();
+        field?.removeEventListener("scroll", redraw);
+      };
+    }
+    draw(started);
     return () => cancelAnimationFrame(frame);
   }, [input, level, mode]);
   return <canvas ref={canvas} className="dictation-meter" data-opening={mode === "opening" || undefined} aria-hidden="true" />;
@@ -141,9 +156,10 @@ interface DictationProps {
 
 function Dictation({ phase, toggle, busy }: DictationProps) {
   const finishing = phase === "finishing";
-  // Recording already: the button stops it. A spinner while the microphone opens and while the last words come in.
+  // Even while warming up, clicking the mic again stops it.
   const face = () => {
     if (!phase) return <Mic size={16} />;
+    if (phase === "starting" || phase === "installing") return <Mic size={16} className="dictation-opening" />;
     if (phase === "listening") return <Check size={16} className="dictation-face" />;
     return <LoaderCircle size={16} className="spin dictation-face" />;
   };
@@ -218,6 +234,7 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
     if (!el || !shown || draft.busy) return;
     el.focus();
     const session = crypto.randomUUID();
+    level.current = 0;
     setPhase("starting");
     const { selectionStart: start, selectionEnd: end } = el;
     const write = (words: string, final: boolean) => {
@@ -240,14 +257,11 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
     };
     const off = on("dictation:update", (owner, result) => {
       if (owner !== session) return;
-      if (result.type === "level") {
-        level.current = result.level;
-        return;
-      }
-      if (result.type === "error") return done(result.message);
-      if (result.type === "finished") return done();
-      if (result.type === "text") return write(result.text, result.isFinal);
-      setPhase((now) => now === "finishing" ? now : result.type);
+      if (result.type === "level") level.current = result.level;
+      else if (result.type === "error") done(result.message);
+      else if (result.type === "finished") done();
+      else if (result.type === "text") write(result.text, result.isFinal);
+      else setPhase((now) => now === "finishing" ? now : result.type);
     });
     const stop: Recording["stop"] = (reason) => {
       const cancel = reason !== "finish";

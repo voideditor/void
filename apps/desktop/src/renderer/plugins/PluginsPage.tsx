@@ -2,7 +2,7 @@ import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-qu
 import clsx from "clsx";
 import { Blocks, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type { ImportableServer, PluginInfo, PluginInput, PluginStatus, RegistryServer } from "../../shared/types";
 import { api } from "../api";
 import { useConfirm } from "../ConfirmDialog";
@@ -44,10 +44,10 @@ const RUNS_HERE = "The plugin will run on your computer using this command:";
 type Asking = { key: string; title: string; about: string; inputs: PluginInput[]; go: (values: Record<string, string>) => void } & ({ kind: "keys" | "connect" } | { kind: "install"; command: string });
 
 /** What's needed asked for first (and a package's command shown), then added; then signed in to, if its server asks, or keys asked for. */
-export function useAdding() {
+export function useAdding(onResult?: (plugin: PluginInfo) => void) {
   const [asking, setAsking] = useState<Asking | null>(null);
   const [busy, setBusy] = useState<string[]>([]);
-  const signIn = (plugin: PluginInfo) => void api.signInPlugin(plugin.id).catch(() => {});
+  const signIn = (plugin: PluginInfo) => void api.signInPlugin(plugin.id).then(onResult, () => {});
   const run = (key: string, title: string, task: () => Promise<PluginInfo | PluginInfo[]>) => {
     setBusy((all) => [...all, key]);
     void task()
@@ -59,9 +59,14 @@ export function useAdding() {
     const go = (values: Record<string, string>) => run(id, `Couldn’t connect ${title}`, () => api.setPluginKeys(id, values));
     setAsking({ kind: "keys", key: id, title, about: status.error ?? `${title} asks for a key to connect.`, inputs: status.inputs, go });
   };
-  const follow = (plugin: PluginInfo) => (plugin.status.state === "sign-in" ? signIn(plugin) : keys(plugin));
+  const follow = (plugin: PluginInfo) => {
+    if (plugin.status.state === "sign-in") return signIn(plugin);
+    if (plugin.status.state === "keys") return keys(plugin);
+    onResult?.(plugin);
+  };
+  const retry = ({ id, title }: PluginInfo) => run(id, `Couldn’t connect ${title}`, () => api.reconnectPlugin(id));
   const add = (server: RegistryServer) => {
-    const go = (values: Record<string, string>) => run(server.name, `Couldn’t add ${server.title}`, () => api.addPlugin(server.name, values));
+    const go = (values: Record<string, string>) => run(server.name, `Couldn’t add ${server.title}`, () => api.addPlugin(server.name, values, server.listing));
     const required = server.inputs.filter((input) => input.required).length;
     if (server.add === "remote" && required === 0) return go({});
     const asked = { key: server.name, title: server.title, inputs: server.inputs, go };
@@ -73,11 +78,13 @@ export function useAdding() {
     if (/^https?:\/\//.test(server.where)) return go();
     setAsking({ kind: "install", key: server.key, title: server.name, about: RUNS_HERE, command: server.where, inputs: [], go });
   };
-  return { busy, add, bringOver, signIn, keys, dialog: asking && <AddDialog key={asking.key} asking={asking} onClose={() => setAsking(null)} /> };
+  return { busy, add, bringOver, signIn, keys, retry, dialog: asking && <AddDialog key={asking.key} asking={asking} onClose={() => setAsking(null)} /> };
 }
 type Adding = ReturnType<typeof useAdding>;
 
 function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void }) {
+  // A key prompt can arrive in another chat while this one's open. Each Add submits only its own form.
+  const form = useId();
   const [values, setValues] = useState<Record<string, string>>({});
   const inputs = [...asking.inputs].sort((a, b) => Number(b.required) - Number(a.required));
   const given = (input: PluginInput) => !!values[input.id]?.trim();
@@ -91,7 +98,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
           <Dialog.Title className="alert-title">{install ? `Add ${asking.title}?` : `Add ${asking.title}`}</Dialog.Title>
           <Dialog.Description className="alert-description">{asking.about}</Dialog.Description>
           <form
-            id="plugin-add"
+            id={form}
             className="alert-body"
             onSubmit={(event) => {
               event.preventDefault();
@@ -123,7 +130,7 @@ function AddDialog({ asking, onClose }: { asking: Asking; onClose: () => void })
           </form>
           <div className="alert-buttons">
             {button("Cancel", onClose, "button")}
-            <button type="submit" form="plugin-add" className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>Add</button>
+            <button type="submit" form={form} className="button primary" disabled={!ready} autoFocus={inputs.length === 0}>Add</button>
           </div>
           <Dialog.Close asChild><DialogClose /></Dialog.Close>
         </Dialog.Content>

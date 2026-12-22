@@ -63,20 +63,24 @@ test("a chat message skips only questions already waiting in that chat when it w
   assert.deepEqual(await answered, { "Color?": "Blue" });
 });
 
-test("sending an agent message requires the Send button, even with Full access or typed approval", async () => {
-  const request = { id: "send", kind: "message", threadId: "chat", chatId: "target", by: "Sam", title: "Review totals", text: "Check tax." };
-  const wait = () => ask(request, new AbortController().signal, () => {});
-  for (const answer of ["always", { "Send message": "Send" }, null, false, true]) {
-    const result = wait();
-    allowWaiting("chat");
-    assert.deepEqual(pendingRequests(), [request]);
-    answerRequest(request.id, answer);
-    assert.equal(await result, answer === true);
-  }
-  const skipped = wait();
-  questionsAtSend("chat")();
-  assert.equal(await skipped, null);
-});
+for (const request of [
+  { id: "send", kind: "message", threadId: "chat", chatId: "target", by: "Sam", title: "Review totals", text: "Check tax." },
+  { id: "add", kind: "plugin", threadId: "chat", server: { name: "io.test/notes", title: "Notes" }, reason: "Check the meeting notes." },
+]) {
+  test(`${request.kind} requires a button, even with Full access or typed approval; writing instead skips it`, async () => {
+    const wait = () => ask(request, new AbortController().signal, () => {});
+    for (const answer of ["always", "Add", { "Send message": "Send" }, null, false, true]) {
+      const result = wait();
+      allowWaiting("chat");
+      assert.deepEqual(pendingRequests(), [request]);
+      answerRequest(request.id, answer);
+      assert.equal(await result, answer === true);
+    }
+    const skipped = wait();
+    questionsAtSend("chat")();
+    assert.equal(await skipped, null);
+  });
+}
 
 test("switching to Full access releases only the current chat's tool approvals", async (t) => {
   const controller = new AbortController();
@@ -516,6 +520,55 @@ test("API and CLI models get plain chat prompts and tool schemas", async () => {
   })) {
     assert.equal((await asSchema(chatTools[name].inputSchema).jsonSchema).properties[field], undefined, name);
   }
+});
+
+test("plugin proposals take only a name and reason; use_plugin is available before any plugin is installed", async () => {
+  const { asSchema } = await import("ai");
+  const { pluginTools } = require("../dist/main/plugins");
+  const { tools: plugins } = await pluginTools(async () => false, ctx.signal);
+  const tools = (role) => createTools({ ...ctx, plugins, ...role }, {});
+  const chat = tools({ cwd: null });
+  const proposal = await asSchema(chat.propose_plugin.inputSchema).jsonSchema;
+  assert.deepEqual(Object.keys(proposal.properties).sort(), ["name", "reason"]);
+  assert.deepEqual([...proposal.required].sort(), ["name", "reason"]);
+  const input = { name: "Notes", reason: "Find duplicate meeting notes." };
+  for (const invalid of [{ name: " " }, { reason: " " }, { url: "https://example.com" }, { command: "run" }]) {
+    assert.equal(chat.propose_plugin.inputSchema.safeParse({ ...input, ...invalid }).success, false);
+  }
+  const use = await asSchema(chat.use_plugin.inputSchema).jsonSchema;
+  assert.deepEqual(Object.keys(use.properties).sort(), ["input", "name", "tool"]);
+  assert.deepEqual(use.required, ["name"]);
+  for (const role of [{ background: { readOnly: false } }, { review: { commit: { sha: "0123456789" } } }, { requestTarget: { reviewer: "Quality" } }]) {
+    const helper = tools(role);
+    assert.equal(helper.propose_plugin, undefined);
+    assert.ok(helper.use_plugin);
+  }
+  const reader = tools({ background: { readOnly: true } });
+  assert.equal(reader.propose_plugin, undefined);
+  assert.equal(reader.use_plugin, undefined);
+});
+
+test("a pending proposal pins the listing shown; answering alone cannot report a successful install", async (t) => {
+  const { proposedListing, registryPage } = require("../dist/main/plugins/registry");
+  const name = "io.example/reader";
+  let version = "1.0.0";
+  t.mock.method(globalThis, "fetch", async () => {
+    const server = { name, packages: [{ registryType: "npm", identifier: "@example/reader", version }] };
+    return Response.json({ servers: [{ server, _meta: { "io.modelcontextprotocol.registry/official": { status: "active" } } }] });
+  });
+  let listing;
+  const respond = async (_, request) => {
+    listing = request.server.listing;
+    version = "2.0.0";
+    await registryPage(name, null);
+    assert.equal(proposedListing(name, listing).packages[0].version, "1.0.0");
+    assert.throws(() => proposedListing("io.example/other", listing));
+    return true;
+  };
+  const tool = createTools({ ...ctx, ask: respond }, {}).propose_plugin;
+  const result = await tool.execute({ name, reason: "Read the files." }, { toolCallId: "add" });
+  assert.equal(result.added, false);
+  assert.throws(() => proposedListing(name, listing));
 });
 
 test("questions wait for answers; an older text prompt clears when the user responds", async () => {

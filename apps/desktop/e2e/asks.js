@@ -68,7 +68,7 @@ const saved = (t) => JSON.parse(threadFile(t));
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", require("./lib/retina").RETINA],
     env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_NOTIFICATIONS: "1" },
   });
   const page = await app.firstWindow();
@@ -235,6 +235,21 @@ const saved = (t) => JSON.parse(threadFile(t));
   const asking = await notified();
   check(asking === "Answer questions · Plan the API", "a notification says it waits on the user: for what, and which chat", asking);
   await shot("light-questions");
+  // A drag on an option should select its words rather than clicking the associated radio.
+  const description = asks.locator(".question-option-description").first();
+  await description.scrollIntoViewIfNeeded();
+  const words = await description.evaluate((el) => {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const { left, right, top, height } = range.getBoundingClientRect();
+    return { left, right, y: top + height / 2 };
+  });
+  await page.mouse.move(words.left + 1, words.y);
+  await page.mouse.down();
+  await page.mouse.move(words.right - 1, words.y, { steps: 8 });
+  await page.mouse.up();
+  const selection = await page.evaluate(() => getSelection().toString());
+  check(selection.includes("production") && await next.isDisabled(), "dragging across the description selects text without answering", selection);
   const askedRow = await onKanban("Plan the API", "Plan the API");
   check(askedRow.why === null && askedRow.group === "needs_you", "its task's row on the project's Kanban says Needs you (its icon; no words after its title)", askedRow);
   check(
@@ -317,7 +332,9 @@ const saved = (t) => JSON.parse(threadFile(t));
   // A suggestion to share can't offer sharing in a local project.
   await send(`/tool ask_user_env_var ${JSON.stringify({ name: "DEMO_TOKEN", reason: "The tests call the demo API with it.", scope: "shared" })}`);
   await asks.locator(".secret-input").waitFor({ timeout: 8000 });
-  check((await asks.locator(".asks-title").innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
+  const reason = asks.locator(".asks-title");
+  check((await reason.innerText()) === "The tests call the demo API with it.", "the agent's reason shows");
+  check(await reason.evaluate((el) => getComputedStyle(el).userSelect === "text"), "the user can select and copy the agent's instructions");
   check((await asks.locator(".secret-input").getAttribute("type")) === "password" && (await asks.locator(".secret-input").getAttribute("placeholder")) === "DEMO_TOKEN", "in a hidden field named for the variable");
   check((await page.locator(".messages .tool-call-title", { hasText: "Asked for DEMO_TOKEN" }).count()) === 1, "the call's line in the chat says what it asked for");
   const token = await notified();

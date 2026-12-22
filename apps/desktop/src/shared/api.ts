@@ -376,7 +376,7 @@ export interface Api {
   /** The plugins added, each with how it is (connecting to list their tools). */
   plugins: () => Promise<PluginInfo[]>;
   /** Adds a registry entry with what it asked for (`values`, by input id), connected or not. */
-  addPlugin: (name: string, values: Record<string, string>) => Promise<PluginInfo>;
+  addPlugin: (name: string, values: Record<string, string>, listing?: string) => Promise<PluginInfo>;
   /** Signs in to the plugin's server in the browser; resolves once it's connected. */
   signInPlugin: (id: string) => Promise<PluginInfo>;
   /** signInPlugin rejects with an AbortError. */

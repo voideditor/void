@@ -10,7 +10,7 @@ import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
 import { Markdown } from "./Markdown";
-import { pluginCall } from "./plugins/toolName";
+import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
@@ -159,6 +159,10 @@ const TOOLS: [string, Describe][] = [
   ["ask_user_options ask_user", questions],
   ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
+  ["use_plugin", (i) => {
+    const provider = pluginProvider(str(i.name));
+    return step(Blocks, "Use", clip(provider), str(i.tool) ? `${provider}: ${str(i.tool)}` : provider);
+  }],
   ["show_widget", () => named(Shapes, "Visual")],
   // Its background commands and agents (an earlier version's names too: task_output, task_stop).
   ["check_background task_output", (i) => step(Timer, "Check", "terminal", str(i.id))],
@@ -215,10 +219,16 @@ const TOOLS: [string, Describe][] = [
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 
-function otherCall(name: string, title: string | undefined, whole: boolean): Step {
-  const plugin = pluginCall(name, title);
-  if (!plugin) return named(Blocks, title || name);
-  return whole ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
+function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"): Step {
+  if (name === "propose_plugin") {
+    const requested = str(inputOf(part).name);
+    if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
+    const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
+    return named(Blocks, proposalLabel(requested, result));
+  }
+  const plugin = pluginCall(name, part.title);
+  if (!plugin) return named(Blocks, part.title || name);
+  return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
 }
 
 /**
@@ -231,7 +241,7 @@ export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "
   const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
     ? { ...inputOf(part), command: approval.summary }
     : inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(input) ?? otherCall(name, part.title, view === "whole");
+  const { icon, verb, what, full } = tools.get(name)?.(input) ?? otherCall(name, part, view);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -254,6 +264,7 @@ export function showsToolCall(part: Part): boolean {
 
 // An ask can reach the transcript before its request arrives. Other tools wait only while the user is asked to allow them.
 export const PendingRequests = createContext<readonly UserRequest[]>([]);
+// propose_plugin checks the registry first and may never ask. Wait only once its card arrives.
 const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wait_for_user", "ask_user_env_var", "request_env_var"]);
 const needsInput = (part: Part, requests: readonly UserRequest[]) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));

@@ -1,23 +1,28 @@
 import type { UIMessage } from "ai";
-import { ArrowUpRight, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Blocks, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
-import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
+import { Suspense, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
+import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
-import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 import { SendMessage } from "./ChatMessage";
 import { Tip } from "./Tip";
 import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
 
+// Keep Plugins and its logos off the chat's loading path, as in SettingsModal.
+const PluginStep = lazyWithPreload(() => import("./plugins/PluginStep").then((m) => ({ default: m.PluginStep })));
+requestIdleCallback(() => void PluginStep.preload());
+
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | ((QuestionRequest | MessagePermission) & { answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission | PluginRequest) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; send?: (text: string) => void }
 );
 
-type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
+export type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
 /** A step of the sequence: an ask, or one of its questions (`question`, its index). */
 type Step = { key: string; ask: Ask; question: number };
@@ -54,6 +59,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       return [ArrowUpRight, clip(ask.title)];
     case "approval":
       return [ask.icon, clip(ask.title)];
+    case "plugin":
+      return [Blocks, clip(ask.server.title)];
     case "secret":
       return [KeyRound, ask.name];
     case "text":
@@ -117,6 +124,8 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
       return <SendMessage request={ask} answer={(send) => { ask.answer(send); onDone(); }} />;
     case "approval":
       return <ApprovalStep ask={ask} count={count} onDone={onDone} />;
+    case "plugin":
+      return <Suspense fallback={null}><PluginStep ask={ask} count={count} onDone={onDone} /></Suspense>;
     case "secret":
       return <SecretStep ask={ask} count={count} onDone={onDone} />;
     case "text":
@@ -135,7 +144,7 @@ interface ShellProps {
 }
 
 /** A step: what it's about, its question or line, what answers it; under it its buttons at its left (its main one first), how far along at its right. */
-function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
+export function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit?.();
@@ -383,12 +392,13 @@ function TextStep({ ask, count, onDone }: { ask: AskOf<"text">; count: string | 
   );
 }
 
-/** A request of main's as an ask: questions, a reply in their own words, a secret, or a tool call to allow, with all of what it does (a background agent's, in words). */
+/** A request of main's as an ask. For a plugin tool show the actual action and input from its server, even when called through use_plugin. */
 export function requestAsk(request: UserRequest, part: Part | undefined, onAnswer: OnAnswer): Ask {
   const answer = (value: RequestAnswer) => onAnswer(request.id, value);
   const { id: key } = request;
   switch (request.kind) {
     case "message":
+    case "plugin":
     case "questions":
       return { ...request, key, about: request.reviewer, answer };
     case "text":
@@ -397,9 +407,10 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
       const always = request.always === true;
-      if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.summary, always, answer };
+      if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.action ?? request.summary, input: request.input, always, answer };
       const [icon, title] = describeCall(part, "whole", request);
-      return { kind: "approval", key, icon, title, input: always ? inputText(part) : undefined, always, answer };
+      const input = request.input ?? (always ? inputText(part) : undefined);
+      return { kind: "approval", key, icon, title: request.action ?? title, input, always, answer };
     }
   }
 }

@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./lib/scratch");
+const { RETINA } = require("./lib/retina");
 const { describe, settle, watch } = require("./lib/frames");
 
 const WORK = fs.mkdtempSync(path.join(TMP, "dictation-"));
@@ -43,7 +44,8 @@ async function check(app) {
     wc.ipc.handle("startDictation", (_, [id]) => {
       sessions.set(id, Promise.withResolvers());
       mock.current = id;
-      mock.send(id, { type: "listening" });
+      // Hold the first opening until the test has inspected the idle meter.
+      if (sessions.size > 1) mock.send(id, { type: "listening" });
     });
     wc.ipc.handle("stopDictation", (_, [id, cancel]) => sessions.get(id).resolve(!!cancel));
     wc.ipc.handle("sendMessage", async (_, [chat, text]) => {
@@ -135,6 +137,18 @@ async function check(app) {
     await meter.waitFor();
     assert.equal(await input.getAttribute("placeholder"), "");
     if (box === "task") {
+      await page.waitForSelector('.dictation-meter[data-opening][data-level="0.00"]');
+      const dots = await meter.evaluate((el) => {
+        const color = el.getContext("2d").fillStyle;
+        return color === getComputedStyle(el).getPropertyValue("--faint").trim() ? el.toDataURL() : null;
+      });
+      assert.ok(dots, "the opening meter uses the dim gray token");
+      assert.equal(await stop.locator(".spin").count(), 0);
+      await settle(page);
+      assert.equal(await meter.evaluate((el) => el.toDataURL()), dots, "no movement before listening");
+      await update(session, { type: "listening" });
+      await stop.locator(".lucide-check").waitFor();
+      assert.equal(await meter.getAttribute("data-opening"), null);
       const kind = await page.locator('.new-chat .composer-actions [aria-label="Makes"]').boundingBox();
       const voice = await stop.boundingBox();
       assert.equal(voice.x - (kind.x + kind.width), 2);
@@ -293,7 +307,7 @@ async function check(app) {
 (async () => {
   const env = { ...process.env, HOME, VOID_DATA_DIR: DATA, PATH: `${BIN}${path.delimiter}${process.env.PATH}` };
   for (const key of ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "VOID_SUPABASE_URL", "VOID_REAL_AGENTS"]) delete env[key];
-  const app = await electron.launch({ executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai", "--mock-dictation"], env });
+  const app = await electron.launch({ executablePath: require("electron"), args: [path.join(__dirname, ".."), "--hidden", "--mock-ai", "--mock-dictation", RETINA], env });
   try {
     await check(app);
   } finally {

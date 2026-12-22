@@ -1367,14 +1367,20 @@ const savedThreads = () => savedChats(DATA);
   check(inPlain?.worktreePath === fs.realpathSync(plain), "a chat there works in the folder itself", inPlain && { worktreePath: inPlain.worktreePath, label: inPlain.worktreeLabel });
   check((await app.evaluate(() => globalThis.nativeBoxes)) === 0, "no native message boxes along the way");
 
-  // ---- no focus rings, even from the keyboard
-  await page.locator(".row-main").first().focus();
-  await page.keyboard.press("Tab");
-  const ring = await page.evaluate(() => {
-    const el = document.activeElement;
-    return { tag: el?.tagName, focusVisible: el?.matches(":focus-visible"), outline: el && getComputedStyle(el).outlineStyle };
-  });
-  check(ring.focusVisible === true && ring.outline === "none", "no focus ring, even from the keyboard", ring);
+  // ---- the keyboard ring follows Tab in both directions, but a click in a text field doesn't leave it showing
+  const firstRow = page.locator(".row-main").first();
+  await firstRow.focus();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement;
+      const style = getComputedStyle(el);
+      return { tag: el.tagName, visible: el.matches(":focus-visible"), outline: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, text: getComputedStyle(document.body).color };
+    });
+    check(ring.visible && ring.outline === "solid" && ring.width === "2px" && ring.color === ring.text, `${key} marks keyboard focus with a contrasting ring`, ring);
+  }
+  await page.locator(".thread:visible .thread-composer textarea").first().click();
+  check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle === "none"), "clicking the composer clears the keyboard ring");
 
   // ---- the sidebar resizes by dragging its edge, within limits, and keeps its width
   const sidebarWidth = async () => Math.round((await page.locator(".sidebar").boundingBox()).width);

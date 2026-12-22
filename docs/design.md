@@ -475,8 +475,9 @@ background agents and the affected tab in a task with several agents. An intenti
 A quit or an update (⌘Q, Quit, the last window closed, logging out: any quit Void sees) resumes the chats it cut off by
 itself, once Void has started again and its window is drawn (the user's call, Dec 22): as Resume would, “Continue from
 where you stopped.” (the app's words) for a reply cut off partway, the prompt asked again for one cut off before its first
-words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), nor one that was
-asking the user something. After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
+words. Agents too, each still owing its parent its report. Not a PR review's chat (its run settles it), one just stopped
+(its Stop not yet saved), nor one waiting on the user (an approval, an answer, a key): those keep Interrupted and Resume.
+After a crash or a Force Quit, nothing goes on by itself: Interrupted and Resume, as above.
 Stop ends every call the reply has going, at once (the user's call, Dec 20: "when the user cancels a running session, we
 need to stop all its running tools (but not bg tasks)"): a command killed with all it started, a wait given up (on a
 command, a page, a background agent it waited on, which stops too), whatever else it was doing let go. Each stays in the
@@ -2104,7 +2105,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   check or download fails, Void retries once after a minute. Choosing Update checks again. If a newer version shipped since,
   Void downloads and prepares it first, the button's spinner on and its tooltip saying how far it's got, and checks once more
   before handing it to the installer. A prepared update that a newer one replaces, or that's withdrawn, is taken back, so
-  it can't go in as Void quits. On a normal quit, Void installs a prepared update without waiting for the network. If sessions are running, Void asks before interrupting them to install
+  it can't go in as Void quits; one that can't be (its installer won't go, or it's still being prepared) calls a quit off,
+  before any session stops, with an error (“Void couldn’t cancel an update that was withdrawn”, “Quitting now could
+  install it. Try quitting again in a moment.”). On a normal quit, Void installs a prepared update without waiting for the
+  network. If sessions are running, Void asks before interrupting them to install
   the update. Cancel is the default and leaves them running. Interrupt and Update saves their progress before restarting,
   and they resume by themselves once Void has.
 - **Teams**: the word is always team, never org (the database's tables keep the name orgs). A new account starts as the

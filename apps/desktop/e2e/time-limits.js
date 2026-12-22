@@ -1,6 +1,6 @@
 // A tool's call that hangs ends by itself, saying how long it had: a web page that never ends, a plugin that never answers,
-// a browser page held up, or that never loads, git stuck, a stopped command's leftover with its output still open. And the board
-// doesn't wait for a project whose git is stuck.
+// a browser page held up, or that never loads, git stuck, a stopped command's leftover with its output still open. And neither the
+// board nor a chat's save waits for a project whose git is stuck.
 // Usage: node e2e/time-limits.js
 const { after, test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -52,6 +52,7 @@ mock("browser", {
   agentTab: () => ({ cdp: {}, view: { webContents: { executeJavaScript: never, capturePage: never } } }),
 });
 const { browserTools } = require("../dist/main/agent/browser");
+const { messageChatTool } = require("../dist/main/agent/messageChat");
 const { webTools } = require("../dist/main/agent/web");
 const { checkpoint } = require("../dist/main/checkpoints");
 const { git, hasCommit } = require("../dist/main/git");
@@ -59,6 +60,7 @@ const { repoOf } = require("../dist/main/gitHubRepos");
 const { serialized } = require("../dist/main/layout");
 const { PluginHub } = require("../dist/main/plugins/hub");
 const { makePreview } = require("../dist/main/previews");
+const { projectHandlers } = require("../dist/main/projects");
 const { loadState } = require("../dist/main/state");
 const { branchFor, defaultBranchOf, diffSince } = require("../dist/main/status");
 const { run } = require("../dist/main/tasks");
@@ -162,7 +164,6 @@ test("the board, with git stuck in one project", QUICK, async (t) => {
   }
   // Stuck in the first's folder till its drive is back, well before git's own limit is up.
   LIMITS.delete(120_000);
-  t.after(() => void LIMITS.add(120_000));
   const away = path.join(dir, "away");
   fs.writeFileSync(away, "");
   fakeGit(t)(`while [ "$(pwd -P)" = "${projects[0].path}" ] && [ -e "${away}" ]; do sleep 0.05; done\nPATH="\${PATH#*:}"; exec git "$@"`);
@@ -177,6 +178,21 @@ test("the board, with git stuck in one project", QUICK, async (t) => {
   const told = on(page, "state:changed");
   fs.rmSync(away);
   for await (const _ of told) if (isDeepStrictEqual(await board(), [gone, here])) break;
+
+  // Stuck again: what's done in it asks git before its turn in the queue chats are saved in, so a save doesn't wait with it.
+  LIMITS.add(120_000);
+  fs.writeFileSync(away, "");
+  const { path: repo } = projects[0];
+  const store = { projects: async () => projects, thread: async (id) => ({ id, projectId: "gone", teamId: "team" }) };
+  const acts = [
+    repoOf(repo, true), // asked again, as if it was stuck from the start
+    projectHandlers.archiveWorktree("gone", `${repo}-1`, true),
+    projectHandlers.setProjectFolder("gone", null),
+    messageChatTool({ threadId: "from", signal }, store).execute({ id: "to", message: "Hello" }, call),
+  ];
+  const save = promises.setImmediate().then(() => serialized(async () => "saved"));
+  assert.equal(await Promise.race([save, ...acts.map((act) => act.catch(() => "late"))]), "saved");
+  await Promise.all(acts.map((act) => assert.rejects(act, /git .* timed out after 120 s/)));
 });
 
 test("a stopped command's leftover, its output still open", QUICK, async () => {

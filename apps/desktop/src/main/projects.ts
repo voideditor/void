@@ -13,7 +13,7 @@ import { cloudSession, cloudState, projectsChanged } from "./cloud";
 import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
-import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
+import { archivedFrom, archiveFolder, deleteWorktree, failing, git, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
@@ -158,6 +158,13 @@ async function moveAll(repo: string, folderOf: (w: string) => string | undefined
     }
   }
 }
+
+/**
+ * An error once git's limit is up, if it's stuck in the repository: asked before joining the queue every chat's saved in
+ * (serialized), where they'd all wait with it. Asked each time, and git looks at every worktree's folder: worktreesOf may
+ * answer from memory. Calls made while it's asked go on in the order they came (archived, then brought back).
+ */
+const gitAnswers = sharePending((repo: string) => git(repo, "worktree", "list").then(() => null, failing(null)));
 
 /** Moves the worktree (and a task's branches) into .archived beside it, or back, as one change to the layout. */
 async function archive(projectId: string, worktreePath: string, archived: boolean): Promise<void> {
@@ -366,6 +373,9 @@ export const projectHandlers = {
   },
   setProjectFolder: async (projectId, dir) => {
     if (dir === null) {
+      // Before the queue, as gitAnswers: its repository's known from then on (repoOf).
+      const connected = await projectOf(projectId);
+      if (connected) await projectRepo(connected);
       const state = await changeProject(projectId, async (project) => {
         if (project.path) project.detachedRepo = await projectRepo(project);
         delete project.path;
@@ -418,7 +428,11 @@ export const projectHandlers = {
     const deleted = await deleteTask(projectId, where);
     return { state: await loadState(), deleted };
   },
-  archiveWorktree: (projectId, worktreePath, archived) => stated(serialized(() => archive(projectId, worktreePath, archived))),
+  archiveWorktree: async (projectId, worktreePath, archived) => {
+    const project = await projectOf(projectId);
+    if (project?.path) await gitAnswers(project.path);
+    return stated(serialized(() => archive(projectId, worktreePath, archived)));
+  },
   reorder: (kind, parent, ids) =>
     stated(
       editLayout((layout) => {

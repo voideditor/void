@@ -3,8 +3,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 const none: { selected: ReadonlySet<string>; anchor: string | null } = { selected: new Set(), anchor: null };
 
 /**
- * The board's picked sessions: each row's box (shown as it's pointed at, or while any's picked) picks it or lets it go, as ⌘
- * clicking it does; ⇧ picks all from the last picked. Esc, or a click on the board, lets them all go. Picked, they're what
+ * The board's picked sessions: ⌘ clicking a row picks it or lets it go; ⇧ picks all from the last picked. Esc, or a click on the board, lets them all go. Picked, they're what
  * right-clicking one of them acts on, all at once.
  */
 export function useSelection() {

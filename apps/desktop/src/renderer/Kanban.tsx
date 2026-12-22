@@ -170,7 +170,7 @@ type Fold = SectionId | "bots";
 /**
  * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its Bots, its Repeats, then its Sessions, newest written to first, those shared from
- * elsewhere too (to read); then the box that makes another. Each row's box picks it (⌘ and ⇧ clicks too); right-clicking
+ * elsewhere too (to read); then the box that makes another. ⌘ and ⇧ clicks pick rows (no boxes: the user's call, Dec 21); right-clicking
  * one of those picked acts on them all (manyMenuOf). Right-clicked anywhere but a row or the box, its own menu
  * (BoardMenu). Its ⋯ at its title bar's right; its filter under the bar, over its tasks. Never beside a task's chat: the
  * board is its page (docs/design.md, The board).
@@ -221,7 +221,6 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
           menu={many && selection.selected.has(row.key) ? many : menuOf(row, context, scope.kind)}
           renaming={row.kind === "local" && renaming === row.key}
           selected={selection.selected.has(row.key)}
-          onCheck={(e) => (e.shiftKey ? selection.pick(keys, row.key, e) : selection.toggle(row.key))}
           onRenamed={(title) => {
             setRenaming(null);
             renameThread(row.key, title);
@@ -246,7 +245,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
       <BoardHead project={project} menu={menu} person={person} people={people} onFilter={onFilter} />
       <Find id={`board:${scopeKey}`} region="main" />
       <BoardMenu menu={menu} project={project}>
-        <div className="kanban-scroll" data-picking={selection.selected.size > 0 ? "" : undefined} onClick={(e) => e.target === e.currentTarget && selection.letGo()}>
+        <div className="kanban-scroll" onClick={(e) => e.target === e.currentTarget && selection.letGo()}>
           <div className="kanban-tasks">
             {bots}
             {groups.filter((g) => g.id === "recurring").map(groupView)}

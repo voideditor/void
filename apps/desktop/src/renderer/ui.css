@@ -821,47 +821,9 @@
   pointer-events: none;
 }
 
-/*
- * A session's box, to pick it (boardSelection.ts): at its row's left, before its status, 12 across, rounded as a menu's
- * entries are; shown as its row's pointed at or focused, and while any's picked (then on every row, so more are picked in
- * a click). Picked, filled with --accent, a check in --on-accent.
- */
-.task-check {
-  grid-column: state;
-  justify-self: start;
-  display: grid;
-  place-items: center;
-  width: 12px;
-  height: 12px;
-  margin-left: -2px;
-  padding: 0;
-  border: 1px solid var(--faint);
-  border-radius: 3px;
-  background: var(--input);
-  color: var(--on-accent);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 100ms ease;
-}
-
 /* Picked, a row stays --selected pointed at or with its menu open (over --hover's rule, which is weightier). */
 .list-item.task-row[data-selected]:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
   background: var(--selected);
-}
-
-.task-check:hover {
-  border-color: var(--muted);
-}
-
-.task-check[aria-checked="true"] {
-  border-color: var(--accent);
-  background: var(--accent);
-}
-
-.task-row:is(:hover, :focus-visible, :focus-within, [data-state="open"]) > .task-check,
-[data-picking] .task-check,
-.task-check[aria-checked="true"] {
-  opacity: 1;
 }
 
 .task-history {

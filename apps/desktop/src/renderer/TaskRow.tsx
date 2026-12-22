@@ -1,4 +1,4 @@
-import { ArrowUp, Check, LoaderCircle } from "lucide-react";
+import { ArrowUp, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
@@ -84,10 +84,8 @@ interface TaskRowProps {
   person: string | null;
   menu: MenuEntry[];
   renaming: boolean;
-  /** Picked (its box, or ⌘ or ⇧ clicked), to act on with the others picked. */
+  /** Picked (⌘ or ⇧ clicked), to act on with the others picked. */
   selected: boolean;
-  /** Its box clicked (`e`, maybe with ⇧). */
-  onCheck: (e: MouseEvent) => void;
   onRenamed: (title: string | null) => void;
   /** Clicked (`e`, maybe with ⌘ or ⇧), or Enter. */
   onOpen: (e?: MouseEvent) => void;
@@ -109,12 +107,12 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's box to pick it (shown as it's pointed at, or while any's picked), its dot under its heading's icon, its title
+ * A task's dot under its heading's icon, its title
  * under its heading's name, then its review verdict and uncommitted lines. Line counts end at the same edge with or without
  * reviews or history. Then its pull requests, its label's dot, who made it (or Just me) and when you last wrote to it. The
  * ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
-export function TaskRow({ row, person, menu, renaming, selected, onCheck, onRenamed, onOpen, history, lines, bots, relabel }: TaskRowProps) {
+export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, bots, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
   const line = (
     <div
@@ -140,9 +138,6 @@ export function TaskRow({ row, person, menu, renaming, selected, onCheck, onRena
       }}
     >
       {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
-      <button type="button" className="task-check" role="checkbox" aria-checked={selected} aria-label="Select" onClick={onCheck}>
-        {selected && <Check size={10} strokeWidth={3} />}
-      </button>
       <span className="task-state">
         <RowState row={row} />
       </span>

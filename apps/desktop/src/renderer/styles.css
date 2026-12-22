@@ -1014,6 +1014,7 @@ svg {
  * user's call, Dec 21: "lit+glow for the in-progress"). Still, with reduced motion.
  */
 .activity-dot[data-activity="running"] {
+  box-shadow: 0 0 2px 0.5px var(--running-glow);
   background:
     radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%) 0 0 / 100% 100%,
     linear-gradient(134deg, var(--running-from), var(--running-to), var(--running-from), var(--running-to)) 0 0 / 300% 300%;
@@ -1031,10 +1032,11 @@ svg {
   }
 }
 
+/* Never gone: faint from its first frame (it took a second to show, from none), fullest halfway. */
 @keyframes running-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 0 var(--running-glow);
+    box-shadow: 0 0 2px 0.5px var(--running-glow);
   }
 
   50% {

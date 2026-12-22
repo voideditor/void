@@ -2344,11 +2344,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.
 - **The team's work, to an agent**: signed in to a team, a chat's agent reads its shared tasks' chats with the user's own
-  (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, status, kind, title, or since and
-  until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).
+  (`main/teamChats.ts`, `agent/history.ts`): the chats, by who, team, project, branch, group, status, kind, title, or since
+  and until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).
   Tool details are available only for local chats. The default scope is the current team. An explicit request
-  can include every team the user belongs to. The current chat is always excluded. Each session's `board` field reports the row's status
-  (In progress, Done, Canceled, Todo, Backlog or Repeats), as determined by `rowStateOf` in `shared/kanban.ts`. A removed project's chats are
+  can include every team the user belongs to. The current chat is always excluded. Each of this computer's sessions has a
+  `group` field, the group the user put it in, as its name then its color (`Bugs (red)`), for an agent chat, a background
+  agent or a side chat its session's (`agent/groups.ts`); the `group` filter takes a name or a color. Groups stay on the
+  computer, so the team's chats are in none. A session's own system prompt names its group too (none, nothing said), its
+  agents' theirs: no tool changes one. A removed project's chats are
   included only when archived chats are requested, with "removed" after the project name. These tools run without
   prompting. Their activity lines use `MessagesSquare` (Read the team's chats, Searched your chats, Read a chat).
   Before changing files for a task, the agent checks for overlapping work by teammates: Check for overlap, a paragraph

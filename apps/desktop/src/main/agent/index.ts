@@ -9,6 +9,7 @@ import { backgroundTools, familyTools, leadTools, parentTools } from "./agentToo
 import { attachmentTools } from "./attachments";
 import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
+import { groupLines } from "./groups";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
 import { skillLines, skillTools } from "./skills";
@@ -120,6 +121,8 @@ export function systemPrompt(ctx: PromptContext): string {
     "Use read_attachment with an attachment ID to read any file attached to this chat, even a linked file outside the worktree. This needs no command or approval and gives no access to neighboring files.",
     ...workLines(ctx),
     ...(ctx.team ? teamLines(ctx.team) : []),
+    // Its group, late with what else changes between replies: a change is a new system prompt (its conversation's cache too).
+    ...groupLines(ctx.group),
     ...botLines(ctx.bots),
     CHAT_MESSAGES,
     ...memoryLines(ctx),

@@ -1,6 +1,7 @@
 import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
+import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
 import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
@@ -23,6 +24,8 @@ export interface PromptContext {
    * into (reviewAsks.ts botsOf). Only told: nothing runs them but the Main agent (run_reviewers).
    */
   bots?: { name: string; branch: string | null }[] | null;
+  /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
+  group?: Label | null;
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */

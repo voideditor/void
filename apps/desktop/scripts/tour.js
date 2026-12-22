@@ -509,6 +509,9 @@ async function teamScreens() {
   await sleep(300);
   await shot("kanban-worktrees");
   await page.getByRole("option", { name: "checkout-flow", exact: true }).click();
+  // The same worktree when we come back from another project.
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("blog")') }).click();
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
   await page.locator('.kanban .new-chat button[aria-label="Worktree"]', { hasText: "checkout-flow" }).waitFor();
   await sleep(300);
   await shot("kanban-worktree");

@@ -3,8 +3,9 @@
 // (first_open), signed out, from a random ID kept in analytics.json, with no person profile; signed in (the stand-in
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
 // getting started done, a project added, a chat made in a new worktree, its reply, a message sent to it, a pane chosen from a
-// new tab; each with the app's version, the system and the chip. None says what was typed, a name or a
-// path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Toggles › Analytics, Share
+// new tab, then the board's box opened out, a status picked, a named session made, moved and reordered, and a repeating
+// one with no name given. None says what was typed, a name or a path, and only $identify the email. A pane or a status
+// that isn't one is sent nowhere. Settings › Toggles › Analytics, Share
 // till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
 // Share again, it does, and an install opened before sends first_open false.
 // Usage: node e2e/analytics.js [shots-prefix]
@@ -30,6 +31,9 @@ const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const PROMPT = "Rename the hidden-orchid module";
 const FOLLOWUP = "Then bring back the velvet-falcon tests";
+const TITLE = "Private marigold";
+const SECOND = "Check the copper-violet module";
+const REPEATED = "Check the indigo-sparrow tests";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -173,18 +177,48 @@ const openToggles = async (page) => {
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
-    // Not a pane: sent nowhere.
-    await page.evaluate((dir) => window.api.trackPane(dir), REPO);
-    check(logs.length === 0, "no errors", logs);
     await shot(app, "first-run");
+
+    // The arrows alone expand the box. Folding it keeps the name and picked status; sending doesn't count the pick twice.
+    await page.locator(".page-title .crumb").click();
+    await page.locator('.kanban .composer-more[aria-label="Expand"]').click();
+    await page.fill(".kanban .composer-title", TITLE);
+    await page.locator('.kanban .pill[aria-label="Status"]').click();
+    await page.locator(".select-menu .menu-item", { hasText: "Backlog" }).click();
+    await page.locator('.kanban .composer-more[aria-label="Collapse"]').click();
+    await page.locator(".kanban .composer-title").waitFor({ state: "detached" });
+    const box = page.locator(".kanban .composer textarea");
+    await box.fill(SECOND);
+    await box.press("Meta+Enter");
+    const named = await until(() => page.evaluate(async (title) => (await window.api.getState()).threads.find((t) => t.title === title)?.id, TITLE), 20000);
+    check(named && (await until(async () => (await page.evaluate(answers, named)) > 0, 30000)), "the named chat was made and answered");
+    await page.evaluate(async ({ first, named, dir }) => {
+      // A no-op, then two actual moves. The first drag ranks both rows at once.
+      await window.api.setStatus(named, "backlog");
+      await window.api.setStatus(named, "todo");
+      await window.api.setStatus(named, "in_progress");
+      await window.api.setTaskRanks([]);
+      await window.api.setTaskRanks([{ id: first, rank: "a0" }, { id: named, rank: "a1" }]);
+      // Never forward arbitrary values from the page, even when the other status is valid.
+      await window.api.trackPane(dir);
+      await window.api.trackComposerStatus(dir, "done");
+      await window.api.trackComposerStatus("todo", dir);
+    }, { first: threadId, named, dir: REPO });
+    const repeating = await page.evaluate(({ projectId, text }) => window.api.addRecurring({ projectId, text, title: "   ", visibility: "private", every: "day", interval: 7, hour: 9, minute: 0, days: [] }), { projectId, text: REPEATED });
+    check(repeating.threadId && (await until(async () => (await page.evaluate(answers, repeating.threadId)) > 0, 30000)), "the repeating chat was made and answered");
+    check(logs.length === 0, "no errors", logs);
     await app.close();
     id = saved().id;
     user = JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json"), "utf8")).user.id;
 
     check(typeof id === "string" && /^[0-9a-f-]{36}$/.test(id) && saved().privacy === false && saved().merged === user, "a random ID for the install, kept with sharing on (as it is unless turned off), merged into the account's person (analytics.json)", saved());
     check(
-      JSON.stringify(names(events)) === JSON.stringify(["app_opened", "$identify", "welcome_completed", "project_added", "chat_created", "reply_finished", "message_sent", "reply_finished", "pane_opened"]),
-      "each thing done, in order: opened, signed in (the account's person), getting started done, a project, a chat, its reply, a message, its reply, a pane",
+      JSON.stringify(names(events)) === JSON.stringify([
+        "app_opened", "$identify", "welcome_completed", "project_added", "chat_created", "reply_finished", "message_sent", "reply_finished", "pane_opened",
+        "composer_expanded", "board_status_changed", "chat_created", "reply_finished", "board_status_changed", "board_status_changed", "board_task_reordered",
+        "chat_created", "reply_finished",
+      ]),
+      "each action in order, with one expansion, just the three status changes and one reorder for two ranks",
       names(events),
     );
     const person = events.find((e) => e.event === "$identify");
@@ -193,7 +227,23 @@ const openToggles = async (page) => {
     check(JSON.stringify(props(by("app_opened"))) === JSON.stringify({ first_open: true }), "app_opened: a first open", props(by("app_opened")));
     check(JSON.stringify(props(by("welcome_completed"))) === "{}", "welcome_completed: nothing more (not the email)", props(by("welcome_completed")));
     check(JSON.stringify(props(by("project_added"))) === JSON.stringify({ how: "existing_folder" }), "project_added: an existing folder", props(by("project_added")));
-    check(JSON.stringify(props(by("chat_created"))) === JSON.stringify({ new_worktree: true, with_files: false }), "chat_created: a chat in a new worktree, no files", props(by("chat_created")));
+    const made = events.filter((e) => e.event === "chat_created").map(props);
+    check(
+      JSON.stringify(made) === JSON.stringify([false, true, false].map((has_custom_title) => ({ new_worktree: true, with_files: false, has_custom_title }))),
+      "chat_created: only a typed name counts, not an automatic name or a repeating session's first line",
+      made,
+    );
+    const changes = events.filter((e) => e.event === "board_status_changed").map(props);
+    check(
+      JSON.stringify(changes) === JSON.stringify([
+        { source: "composer", from_status: "in_progress", to_status: "backlog" },
+        { source: "board", from_status: "backlog", to_status: "todo" },
+        { source: "board", from_status: "todo", to_status: "in_progress" },
+      ]),
+      "board_status_changed: a draft pick and saved moves, not default status or choosing the same status",
+      changes,
+    );
+    for (const event of ["composer_expanded", "board_task_reordered"]) check(JSON.stringify(props(by(event))) === "{}", `${event}: no extra properties`, props(by(event)));
     const reply = props(by("reply_finished"));
     check(reply.provider === "anthropic" && typeof reply.model === "string" && reply.model.startsWith("claude-") && reply.outcome === "done" && reply.steps >= 1 && Number.isInteger(reply.seconds), "reply_finished: the provider and its listed model, done, its steps and seconds", reply);
     check(JSON.stringify(props(by("message_sent"))) === JSON.stringify({ kind: "message", with_files: false }), "message_sent: a follow-up, no files", props(by("message_sent")));
@@ -212,7 +262,7 @@ const openToggles = async (page) => {
     );
     check(bodies.length > 0 && bodies.every((b) => b.token.startsWith("phc_")), "sent with the project's public token", bodies.map((b) => b.token.slice(0, 4)));
     const all = bodies.map((b) => b.text).join("\n");
-    const leaks = [PROMPT, FOLLOWUP, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
+    const leaks = [PROMPT, FOLLOWUP, TITLE, SECOND, REPEATED, threadId, named, repeating.threadId, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
     const emailed = tracked.filter((e) => JSON.stringify(e).includes(EMAIL)).map((e) => e.event);
     check(leaks.length === 0 && emailed.length === 0, "nothing typed, no name or path in anything sent, and the email only on the account's person", { leaks, emailed });
   }
@@ -241,7 +291,13 @@ const openToggles = async (page) => {
     await page.keyboard.press("Escape");
     await page.evaluate(() => window.api.trackPane("files"));
     const [project] = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => p.id)));
-    await page.evaluate((projectId) => window.api.createThread({ projectId, worktreePath: null, text: "Quiet one" }), project);
+    await page.evaluate(async (projectId) => {
+      await window.api.trackComposerExpanded();
+      await window.api.trackComposerStatus("in_progress", "todo");
+      const { threadId } = await window.api.createThread({ projectId, worktreePath: null, text: "Quiet one", title: "Private title" });
+      await window.api.setStatus(threadId, "backlog");
+      await window.api.setTaskRanks([{ id: threadId, rank: "a2" }]);
+    }, project);
     check(logs.length === 0, "no errors", logs);
     await app.close();
     check(events.length === at, "after it, nothing: not a pane, a chat, nor the quit's flush", names(events.slice(at)));

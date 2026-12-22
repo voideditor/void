@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
-import { moveTo } from "../shared/kanban";
+import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
-import { track } from "./analytics";
+import { track, trackStatusChange } from "./analytics";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
@@ -83,8 +83,8 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
 }
 
 /** Save a new chat and return its ID. The caller starts its first reply. */
-export async function createThread(input: CreateThreadInput, automatic = false): Promise<string> {
-  const saving = saveChat(newId(input.id), input, automatic);
+export async function createThread(input: CreateThreadInput, repeat?: { automatic: boolean; hasCustomTitle: boolean }): Promise<string> {
+  const saving = saveChat(newId(input.id), input, repeat?.automatic ?? false);
   // Till it's saved, what's asked of it waits: the page shows it at once, and may ask.
   if (input.id !== undefined) store.makes(input.id, saving);
   const { thread, worktree, given, text, files, fresh } = await saving;
@@ -92,7 +92,7 @@ export async function createThread(input: CreateThreadInput, automatic = false):
   // worktree's branch too, unless it was given a name of its own.
   const branch = worktree?.isMain === false && !input.worktreeName?.trim() ? worktree : null;
   if (fresh && given === "" && text) void nameByModel(thread.id, thread.title, text, branch);
-  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0 });
+  track("chat_created", { new_worktree: fresh && worktree?.isMain === false, with_files: files.length > 0, has_custom_title: repeat?.hasCustomTitle ?? (given !== "") });
   return thread.id;
 }
 
@@ -123,13 +123,13 @@ async function nameBotByModel(id: string, was: string, instructions: string): Pr
 }
 
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
-export async function makeRecurring(r: Recurring): Promise<void> {
+export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
   // Asked again, where its Status put it (Repeats, or Done, Backlog or Todo meanwhile): nothing moves it (the user's call, Dec 18).
   if (task) return say(task.id, r.text);
   // Only the first ask (nextAt 0) is a person's message; later ones are the app's.
   const input = { projectId: r.projectId, worktreePath: null, text: r.text, title: r.title, visibility: r.visibility, recurringId: r.id, ...(r.priority && { priority: r.priority }), ...(r.status && { status: r.status }) };
-  const threadId = await createThread(input, r.nextAt !== 0);
+  const threadId = await createThread(input, { automatic: r.nextAt !== 0, hasCustomTitle });
   replyTo(threadId);
   stateChanged();
 }
@@ -334,15 +334,23 @@ export const threadHandlers = {
   setTaskRanks: async (ranks) => {
     const here = new Set((await store.threads()).map((t) => t.id));
     for (const { id, rank } of ranks) if (here.has(id)) await store.update(id, (thread) => void (thread.rank = rank));
-    return stated(setRanks(ranks));
+    await setRanks(ranks);
+    // One drop can assign ranks to the whole list.
+    if (ranks.length > 0) track("board_task_reordered");
+    return loadState();
   },
   setThreadVisibility: (threadId, visibility) => change(threadId, (thread) => void (thread.visibility = visibility)),
   setPriority: (threadId, priority) => change(threadId, (thread) => (priority ? void (thread.priority = priority) : delete thread.priority)),
   // Its Status, any to any: one not started moved to In progress is started besides, as a message sent to it starts it.
   setStatus: async (threadId, status) => {
-    const { unassigned } = await store.need(threadId);
-    if (status === "in_progress" && unassigned) return start(threadId, status);
-    return change(threadId, (thread) => moveTo(thread, status, Date.now()));
+    const thread = await store.need(threadId);
+    // As in the picker, Repeats is In progress. Read it before starting an unassigned task clears its Backlog flag.
+    const from = boardGroupOf(thread.unassigned ? "unassigned" : "ready", thread);
+    const state = status === "in_progress" && thread.unassigned
+      ? await start(threadId, status)
+      : await change(threadId, (t) => moveTo(t, status, Date.now()));
+    trackStatusChange("board", from, status);
+    return state;
   },
   // The chat shown, marked seen as it's shown, which may be as it's deleted: one gone meanwhile has nothing to mark.
   setSeen: (threadId) => statedIfThere(threadId, store.update(threadId, (thread) => void (thread.seenAt = Date.now()))),

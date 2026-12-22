@@ -294,6 +294,17 @@ function installRecorder() {
   const chat2 = await until(() => sideChatsOf(MANAGER.id).find((t) => t.id !== chat1.id), 10000);
   check(same((await side()).tabs, ["Terminal", "Changes", "Side Chat 1", "Side Chat 2*"]) && chat2?.title === "Side Chat 2", "another, Side Chat 2, after Side Chat 1", { side: await side(), title: chat2?.title });
 
+  // Background lists side chats' work, but it doesn't light up the main task in the sidebar.
+  await sayInSide(chat2.id, '/tool bash {"command":"sleep 60","run_in_background":true}');
+  const work = await until(() => page.evaluate(async (id) => (await window.api.getState()).work[id]?.find((w) => w.background && w.endedAt === null), chat2.id));
+  const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
+  if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
+  const parent = page.locator(".project-tasks .row.selected", { hasText: MANAGER.title });
+  await parent.waitFor();
+  check(!!work && !(await parent.locator('[data-activity="running"]').count()), "a side chat's background command doesn't light up its parent task");
+  if (work) await page.evaluate(([id, run]) => window.api.stopTask(id, run), [chat2.id, work.id]);
+  await arrow.click();
+
   // ---- Agent 1's own: Side Chat 1 in its column, replying in its branch
   const toAgentChat = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
   check(toAgentChat.between.length === 0 && toAgentChat.last.sideChat === null && toAgentChat.first.sideChat === chat2.id, "from a side chat in front, Agent 1's column as it was, in the frame it's clicked", toAgentChat);

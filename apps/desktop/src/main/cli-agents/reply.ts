@@ -90,13 +90,14 @@ async function mcpTools(tools: ToolSet, at: { write: (chunk: UIMessageChunk) => 
       call: async (args, signal) => {
         const toolCallId = randomUUID();
         at.closeText();
+        const call = { toolCallId, toolName: name, ...(tool.title && { title: tool.title }) };
         const checked = schema.validate ? await schema.validate(args) : { success: true as const, value: args };
         if (!checked.success) {
-          at.write({ type: "tool-input-error", toolCallId, toolName: name, input: args, errorText: checked.error.message });
+          at.write({ type: "tool-input-error", ...call, input: args, errorText: checked.error.message });
           throw new Error(`Invalid input for ${name}: ${checked.error.message}`);
         }
         const input: unknown = checked.value;
-        at.write({ type: "tool-input-available", toolCallId, toolName: name, input });
+        at.write({ type: "tool-input-available", ...call, input });
         try {
           let output: unknown = await execute(input, { toolCallId, messages: [], abortSignal: signal, context: {} });
           // A tool that streams its output gives its last.

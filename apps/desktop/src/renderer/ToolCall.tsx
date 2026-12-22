@@ -10,6 +10,7 @@ import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
 import { Markdown } from "./Markdown";
+import { pluginCall } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { ActivityDot, BotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
@@ -64,7 +65,7 @@ const VERBS = {
   Click: ["Clicking", "Clicked"], "Type into": ["Typing into", "Typed into"], Take: ["Taking", "Took"], Check: ["Checking", "Checked"],
   Stop: ["Stopping", "Stopped"], "Wait for": ["Waiting for", "Waited for"], Message: ["Messaging", "Messaged"], Update: ["Updating", "Updated"],
   "Hover over": ["Hovering over", "Hovered over"], Drag: ["Dragging", "Dragged"], Scroll: ["Scrolling", "Scrolled"], Press: ["Pressing", "Pressed"],
-  Type: ["Typing", "Typed"], Set: ["Setting", "Set"], Upload: ["Uploading", "Uploaded"], Close: ["Closing", "Closed"],
+  Type: ["Typing", "Typed"], Set: ["Setting", "Set"], Upload: ["Uploading", "Uploaded"], Close: ["Closing", "Closed"], Use: ["Using", "Used"],
 } as const;
 type Verb = keyof typeof VERBS;
 
@@ -214,6 +215,12 @@ const TOOLS: [string, Describe][] = [
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 
+function otherCall(name: string, title: string | undefined, whole: boolean): Step {
+  const plugin = pluginCall(name, title);
+  if (!plugin) return named(Blocks, title || name);
+  return whole ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
+}
+
 /**
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
@@ -224,7 +231,7 @@ export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "
   const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
     ? { ...inputOf(part), command: approval.summary }
     : inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(input) ?? named(Blocks, part.title || name);
+  const { icon, verb, what, full } = tools.get(name)?.(input) ?? otherCall(name, part.title, view === "whole");
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];

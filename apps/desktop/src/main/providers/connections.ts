@@ -386,25 +386,29 @@ export const kindOf = (id: string) => own(KINDS, id) ?? KEYED;
 /** Distinguish key-only providers from coding agents and clouds with their own sign-in. */
 export const providerName = (p: CatalogProvider) => kindOf(p.id) === KEYED && !/\bAPI$/i.test(p.name) ? `${p.name} API` : p.name;
 
-const compatible = (provider: string, modelId: string): Entry => ({ option: { id: `${provider}/${modelId}`, provider, label: modelId, efforts: [] }, modelId, npm: "@ai-sdk/openai-compatible" });
+const compatible = (provider: string, modelId: string, local: boolean): Entry => ({ option: { id: `${provider}/${modelId}`, provider, label: modelId, efforts: [], ...(local && { local: true }) }, modelId, npm: "@ai-sdk/openai-compatible" });
+
+/** This computer's own names, as an address has them. */
+const HERE = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
 
 /** Any OpenAI-compatible API the user connected. */
 export function custom(id: string, settings: Env, key: (() => Promise<string>) | null): Connected | null {
   const { baseURL, name, models = "" } = settings;
   if (!baseURL) return null;
+  const local = HERE.has(URL.parse(baseURL)?.hostname ?? "");
   return {
     status: { id, name: name || id, how: baseURL },
     models: models
       .split(/[\s,]+/)
       .filter(Boolean)
-      .map((modelId) => compatible(id, modelId)),
+      .map((modelId) => compatible(id, modelId, local)),
     settings: async () => ({ baseURL, ...(key && { apiKey: await key() }) }),
   };
 }
 
 export const fromLocal = (runtime: LocalRuntime): Connected => ({
   status: { id: runtime.id, name: runtime.name, how: "Running on this computer" },
-  models: runtime.models.map((modelId) => compatible(runtime.id, modelId)),
+  models: runtime.models.map((modelId) => compatible(runtime.id, modelId, true)),
   settings: async () => ({ baseURL: runtime.baseURL }),
 });
 

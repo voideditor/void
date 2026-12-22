@@ -55,9 +55,10 @@ test("steering during startup, thinking and turn completion", async (t) => {
     const end = Promise.withResolvers();
     const prompts = [];
     const received = [];
+    const asked = [];
     const { stateChanged } = load("./state");
     const control = {
-      deliver, ready, accept, prompts, received,
+      deliver, ready, accept, prompts, received, asked,
       running(threadId) {
         load("./tasks").workOf = () => ({
           [threadId]: [{ id: "helper", kind: "agent", title: "Check totals", toolCallId: "helper", background: true, startedAt: Date.now(), endedAt: null }],
@@ -71,6 +72,7 @@ test("steering during startup, thinking and turn completion", async (t) => {
     };
     load("./cli-agents/codex").codex.run = async (_, turn) => {
       const say = (delta) => turn.emit({ type: "text", delta });
+      asked.push(turn.ephemeral ? "name" : "reply");
       if (turn.ephemeral) return say("Example task");
       prompts.push(turn.prompt);
       turn.emit({ type: "session", id: "session" });
@@ -289,7 +291,8 @@ test("steering during startup, thinking and turn completion", async (t) => {
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
   assert.equal(await log.locator(".chat-plan").count(), 0, "the completed plan stays in history on the next turn");
-  const actual = await control.evaluate(({ prompts, received }) => ({ prompts, received }));
+  const actual = await control.evaluate(({ prompts, received, asked }) => ({ prompts, received, asked }));
+  assert.deepEqual(actual.asked, ["reply", "name", "reply"], "the chat's name is asked for as its first reply goes on, never ahead of it, which would slow it");
   assert.deepEqual(actual.prompts, ["Review checkout", "Next turn"]);
   assert.deepEqual(actual.received, [report, burst, ...updates, "Check shipping too", "[agent report] Helper finished", "Next turn"]);
   const saved = await savedChat(page, id);

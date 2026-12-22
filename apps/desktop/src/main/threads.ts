@@ -22,7 +22,7 @@ import { messageInput } from "./messages";
 import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
-import { going } from "./replies";
+import { going, replyBegun } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
@@ -97,11 +97,14 @@ export async function createThread(input: CreateThreadInput, repeat?: { automati
 }
 
 /**
- * A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. The new
- * worktree made for it, on a branch named after its first line, its branch named after the model's name then (nameBranch):
- * first, so the page's told of both at once, and draws them in one go.
+ * A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. Asked for once
+ * its first reply's under way, which it would slow (replies.ts replyBegun). The new worktree made for it, on a branch named
+ * after its first line, its branch named after the model's name then (nameBranch): first, so the page's told of both at once,
+ * and draws them in one go.
  */
 async function nameByModel(threadId: string, was: string, text: string, worktree: Worktree | null): Promise<void> {
+  await replyBegun(threadId);
+  if ((await store.info(threadId).catch(() => null))?.title !== was) return;
   const name = await nameTask(text);
   if (!name || name === was) return;
   const renamed = await store

@@ -100,6 +100,25 @@ export function saveStop(store: Store, id: string) {
   return store.update(id, (t) => void (t.stopped = stopped));
 }
 
+/** What waits on a chat's reply (replyBegun), by the chat's ID. */
+const waiting = new Map<string, () => void>();
+
+/**
+ * Resolves once a reply in the chat's under way: its agent's up, or its provider's answering. What else a new chat asks of a
+ * model (its name: threads.ts) waits for that, so it never makes the first reply slower. A model on this computer may answer
+ * one request at a time (Ollama's default), so with one it's once the reply's over: its next step would wait behind the other.
+ * A reply that fails before then leaves it to the next.
+ */
+export function replyBegun(threadId: string): Promise<void> {
+  return new Promise((resolve) => {
+    waiting.set(threadId, resolve);
+  });
+}
+export function begun(threadId: string): void {
+  waiting.get(threadId)?.();
+  waiting.delete(threadId);
+}
+
 /** How a reply ended: as the agent ended it (or out of steps), stopped by the user, or failed. */
 export type ReplyOutcome = "done" | "stopped" | "error";
 export const outcomeOf = (threadId: string, entry: Going): ReplyOutcome => {

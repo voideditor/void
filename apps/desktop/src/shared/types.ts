@@ -696,6 +696,8 @@ export interface ModelOption {
   defaultEffort?: Effort;
   /** It has a fast mode: its replies come faster, for more of the user's plan or money. Off unless turned on. */
   fast?: true;
+  /** It runs on this computer, where one request may wait for another (main/replies.ts replyBegun). */
+  local?: true;
 }
 
 /** The latest picked for a kind of chat (shared/chatSettings.ts), which a new one of its kind starts with. */

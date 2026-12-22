@@ -107,6 +107,8 @@ export type Steered = {
   /** An agent able to accept input at any time listens for new entries after their save. */
   onQueued?: () => void;
   undelivered: boolean;
+  /** Told as its agent's up, or its provider starts to answer (replies.ts replyBegun). */
+  begun?: () => void;
 };
 
 /** A reply being made: its chat as it began, its model and its window, its tools' context, and its steering. */
@@ -163,6 +165,7 @@ export async function apiChunks({ thread, option, window, ctx, store, reply }: A
       await steerIn(steering, reply);
     },
     signal: ctx.signal,
+    begun: reply.begun,
     ...(providerOptions && { providerOptions }),
     resumed,
     from: thread.messages.length,

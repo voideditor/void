@@ -2,7 +2,7 @@ import { realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
-import { ExecError } from "./children";
+import { exec, ExecError } from "./children";
 import { store } from "./data";
 import { readStart } from "./files";
 import { git, isMaking, listWorktrees, symbolicRef } from "./git";
@@ -229,17 +229,33 @@ export async function branchFor(repo: string, chosen: string | undefined): Promi
   return repoDefaultBranch(repo);
 }
 
-/** Merge into lists the repository default first, then local and origin branches outside other worktrees. */
+/** A comparison base doesn't have to be free to check out. Include branches in other worktrees too. */
 export async function intoBranches(repo: string): Promise<{ branches: string[]; repoDefault: string | null }> {
-  const [repoDefault, out, worktrees] = await Promise.all([
-    repoDefaultBranch(repo),
-    git(repo, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes/origin").catch(() => ""),
-    listWorktrees(repo).catch(() => []),
-  ]);
-  const taken = new Set(worktrees.filter((w) => !w.isMain).map((w) => w.branch));
-  const names = out.split("\n").map((ref) => ref.replace(/^refs\/(heads|remotes\/origin)\//, "")).filter((name) => name && name !== "HEAD" && !taken.has(name));
-  const rest = [...new Set(names)].filter((name) => name !== repoDefault).sort((a, b) => a.localeCompare(b));
+  const [repoDefault, refs] = await Promise.all([repoDefaultBranch(repo), branchRefs(repo)]);
+  const names = [...refs.keys()].map((ref) => ref.replace(/^refs\/(heads|remotes\/origin)\//, ""));
+  const rest = [...new Set(names)].filter((name) => name !== "HEAD" && name !== repoDefault).sort((a, b) => a.localeCompare(b));
   return { branches: repoDefault ? [repoDefault, ...rest] : rest, repoDefault };
+}
+
+const gitOrigin = (cwd: string, ...args: string[]) => exec("git", args, {
+  cwd, timeout: 20_000, maxBuffer: 256 * 1024 * 1024,
+  env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", GCM_INTERACTIVE: "never", SSH_ASKPASS_REQUIRE: "never" },
+});
+
+/** Ask for names only when the picker opens. No origin or offline: the local list already includes fetched branches. */
+export async function originBranches(repo: string): Promise<string[]> {
+  const out = await gitOrigin(repo, "ls-remote", "--heads", "origin").then(({ stdout }) => stdout, () => "");
+  return out.split("\n").map((line) => line.split("\trefs/heads/")[1]).filter((name): name is string => !!name && name !== "HEAD");
+}
+
+/** Only a newly picked, unfetched branch needs a fetch. Give it a tracking ref even in a single-branch clone. */
+export async function ensureMergeBranch(repo: string, branch: string): Promise<void> {
+  const ref = `refs/heads/${branch}`;
+  await git(repo, "check-ref-format", ref);
+  if (await hasBranch(repo, branch)) return;
+  await gitOrigin(repo, "fetch", "--no-tags", "--no-prune", "--no-recurse-submodules", "--no-write-fetch-head", "--refmap=", "origin", `${ref}:refs/remotes/origin/${branch}`).catch(() => {
+    throw new Error(`Couldn’t fetch ${branch} from origin. Check your connection and that the branch still exists.`);
+  });
 }
 
 export const isCommit = (scope: string): boolean => /^[0-9a-f]{7,64}$/i.test(scope);

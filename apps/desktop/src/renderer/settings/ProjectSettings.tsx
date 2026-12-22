@@ -257,13 +257,31 @@ function MergePicker({ project }: { project: Project }) {
     queryKey: ["into-branches", project.id, project.path],
     queryFn: () => api.intoBranches(project.id),
     staleTime: 0,
+    networkMode: "always",
   });
+  const { data: origin = [], refetch: readOrigin } = useQuery({
+    queryKey: ["origin-branches", project.id, project.path],
+    queryFn: () => api.originBranches(project.id),
+    enabled: false,
+    networkMode: "always",
+  });
+  const refresh = (open: boolean) => {
+    if (!open) return;
+    void refetch();
+    void readOrigin({ cancelRefetch: false });
+  };
   const picked = project.defaultBranch;
   const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
-  const pick = (branch: string) => () =>
-    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
-  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b) }));
-  return <PillMenu label="Merge into" align="end" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />;
+  // Keep the entries under the pointer in place when origin answers.
+  const known = new Set(branches);
+  const more = origin.filter((b) => !known.has(b)).sort((a, b) => a.localeCompare(b));
+  const pick = useMutation({
+    networkMode: "always",
+    mutationFn: (branch: string) => updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)),
+    onError: (err) => showError("Couldn’t change the merge branch", err),
+  });
+  const entries: MenuEntry[] = [...branches, ...more].map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: () => pick.mutate(b) }));
+  return <PillMenu label="Merge into" align="end" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} disabled={pick.isPending} onOpenChange={refresh} />;
 }
 
 export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {

@@ -19,7 +19,7 @@ import { arrange, inPlaces, serialized } from "./layout";
 import { forgetTask } from "./prReviews";
 import { stopRepeating } from "./recurring";
 import { editLayout, loadState, oneLine, ownWorktrees, projectOf, shownWorktrees, stated, statusWorktrees, stopChat } from "./state";
-import { branchCommits, defaultBranchOf, intoBranches, isCommit, projectStatus, reviewDiff } from "./status";
+import { branchCommits, defaultBranchOf, ensureMergeBranch, intoBranches, isCommit, originBranches, projectStatus, reviewDiff } from "./status";
 import type { Layout, StoredProject } from "./store";
 import { suggestProjects } from "./suggestions";
 import { attachFolder, checkoutFor, deleteFromTeam, joinTeam, listedIn, renameInTeam, setUpHere, type ProjectLocation } from "./teamProjects";
@@ -331,11 +331,21 @@ export const projectHandlers = {
     const repo = await projectPath(projectId);
     return repo ? intoBranches(repo) : { branches: [], repoDefault: null };
   },
-  setMergeInto: (projectId, branch) =>
-    changeProject(projectId, (project) => {
-      if (branch) project.mergeInto = oneLine(branch);
+  originBranches: async (projectId) => {
+    const repo = await projectPath(projectId);
+    return repo ? originBranches(repo) : [];
+  },
+  setMergeInto: async (projectId, branch) => {
+    // Don't hold the layout queue while fetching a branch the project hasn't seen before.
+    const repo = await projectPath(projectId);
+    if (!repo) throw new Error("Add a Git repository to choose a branch.");
+    if (branch) await ensureMergeBranch(repo, branch);
+    return changeProject(projectId, (project) => {
+      if (project.path !== repo) throw new Error("The project folder changed. Choose the branch again.");
+      if (branch) project.mergeInto = branch;
       else delete project.mergeInto;
-    }),
+    });
+  },
   setUpProject: async (projectId, how, dir, confirmed) => {
     const { currentTeam: team, me } = projectDestination(confirmed);
     const location = await setupLocation(how, dir);

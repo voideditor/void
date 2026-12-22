@@ -1506,7 +1506,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Removing the folder keeps the project's team association and saved merge target.
   **Merge into** is the last row in General and stays local to this checkout. It shows the saved branch
   or Repository default until a Git repository is attached. The selected branch is the comparison base for task changes and reviews. The menu lists
-  the repository default first, then branches available locally or on origin, excluding branches in other worktrees.
+  the repository default first, then local and fetched branches, including those checked out in other worktrees.
+  When the menu opens, Void asks origin for branch names and appends any missing ones. It fetches a new branch only if picked.
   Picking the default clears the override. If the selected branch disappears, Void uses the repository default until
   that branch is available again.
   Pushing a task branch leaves its changes visible until they reach the selected base.

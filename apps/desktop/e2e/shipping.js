@@ -104,7 +104,35 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   const main = page.getByRole("menuitem").filter({ has: page.locator('.label:text-is("main")') });
   assert.equal(await main.getAttribute("data-checked"), "true");
   assert.equal(await main.locator(".menu-value").innerText(), "Default");
-  await page.getByRole("menuitem", { name: "release", exact: true }).click();
+  // The comparison base may itself be checked out. Picking it doesn't switch either checkout.
+  const choice = (name) => page.getByRole("menuitem", { name, exact: true });
+  await choice("notes").click();
+  await target.getByText("notes", { exact: true }).waitFor();
+  assert.equal(git(REPO, "branch", "--show-current").toString().trim(), "main");
+  assert.equal(git(TASK, "branch", "--show-current").toString().trim(), "notes");
+
+  // A new branch on origin, outside our fetch refspec, shows up on reopen. Only the chosen branch is fetched.
+  const origin = path.join(WORK, "origin.git");
+  git(WORK, "clone", "-q", "--bare", REPO, origin);
+  git(REPO, "remote", "add", "-t", "main", "origin", origin);
+  git(origin, "branch", "team/preview", "main");
+  const fetched = () => git(REPO, "for-each-ref", "--format=%(refname)", "refs/remotes/origin").toString().trim();
+  await target.click();
+  await choice("team/preview").waitFor();
+  assert.equal(await choice("notes").count(), 1);
+  assert.equal(await choice("release").count(), 1);
+  assert.equal(fetched(), "");
+  await choice("team/preview").click();
+  await target.getByText("team/preview", { exact: true }).waitFor();
+  assert.equal(fetched(), "refs/remotes/origin/team/preview");
+
+  // A failed lookup or fetch doesn't replace the current choice or prevent local selections.
+  git(REPO, "remote", "set-url", "origin", path.join(WORK, "missing.git"));
+  assert.deepEqual(await page.evaluate(() => window.api.originBranches("p-demo")), []);
+  await assert.rejects(page.evaluate(() => window.api.setMergeInto("p-demo", "missing")), /Couldn’t fetch missing/);
+  assert.equal(await page.evaluate(async () => (await window.api.getState()).projects.find((p) => p.id === "p-demo").defaultBranch), "team/preview");
+  await target.click();
+  await choice("release").click();
   await target.getByText("release", { exact: true }).waitFor();
   const local = JSON.parse(fs.readFileSync(projects, "utf8")).find((p) => p.id === "p-demo");
   assert.equal(local.mergeInto, "release");

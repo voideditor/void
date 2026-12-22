@@ -5,7 +5,7 @@ import { Fragment, memo, startTransition, useCallback, useContext, useEffect, us
 import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, userCall, waitingFor, weave, withAnswers, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
-import { unansweredPrompt } from "../shared/newChat";
+import { localInput, unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
@@ -27,7 +27,7 @@ import { useStableCallbacks } from "./queries";
 import { Interruption, Paused, useResume } from "./Resume";
 import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
-import { useSteers, withActivity, withSent } from "./Steers";
+import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
 import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import { inputOf, isRecord, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
@@ -236,11 +236,13 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
     return new Map(savedLog([...queued, ...saved]).map((m) => [m.id, m]));
   }, [thread.messages, thread.steers]);
   const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
+  // The user's own message waiting is one the reply stops for (main/threads.ts interruptFor).
+  const interrupting = useMemo(() => waiting(thread.steers, messages).some(localInput), [thread.steers, messages]);
   const edited = useTurnEditsActions(thread.id, thread.worktreePath, going, onOpenEdits);
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
-        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} end={end} saved={thread.messages}>
+        <MessageList plan={plan && { part: plan, state: planState(working, going) }} messages={shown} incoming={incoming} edits={edits} onRun={onRun} planId={plan?.toolCallId ?? null} going={going} working={working} interrupting={interrupting} end={end} saved={thread.messages}>
           {!going && thread.stopped?.by !== "quit" && thread.messages.at(-1)?.ranOut && <Paused label="Ran out of steps" />}
           <GitHubWanted messages={messages} onConnected={onGitHub} />
           {children}
@@ -315,13 +317,15 @@ interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live
    * run's page, an agent's), it has none, and a run going in it has the cube itself.
    */
   working?: boolean | undefined;
+  /** Its reply stopping for the user's message (ChatLog): no longer live, and its line says Thinking, into the next. */
+  interrupting?: boolean;
   /** After all its messages, before the activity line: the messages waiting to be taken in (useSteers). */
   end?: ReactNode;
   children?: ReactNode;
 }
 
 /** `edits`: what each turn changed (Message.edits), by the ID of the reply they're kept on, shown after it once it's ended. */
-export function MessageList({ messages, incoming, edits, saved, working, end, children, planId = null, plan = null, going = false, ...props }: ListProps) {
+export function MessageList({ messages, incoming, edits, saved, working, interrupting = false, end, children, planId = null, plan = null, going = false, ...props }: ListProps) {
   const edited = useMemo(() => new Set(edits?.keys()), [edits]);
   const { shown, previous, editsOf } = useMemo(() => groupReports(messages.flatMap((m) => steered(m, incoming)), edited), [messages, incoming, edited]);
   const from = useDrawnFrom(shown.length);
@@ -330,13 +334,20 @@ export function MessageList({ messages, incoming, edits, saved, working, end, ch
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? inReply : null}
-      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} {...props} />
   ));
   const ending = <Fragment key="activity">{!after && card}{children}</Fragment>;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
   if (card && after) listed.splice(listed.findIndex((row) => row.key === after) + 1, 0, card);
   if (working === undefined) return listed;
-  return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going) : null}>{listed}</EndsWithActivity>;
+  return <EndsWithActivity end={end} activity={lineOf({ working, interrupting }, shown.at(-1), planId, going)}>{listed}</EndsWithActivity>;
+}
+
+/** The activity line: none once its reply's over or waits on the user; while the reply stops for their message, Thinking. */
+function lineOf(reply: { working: boolean; interrupting: boolean }, last: UIMessage | undefined, planId: string | null, going: boolean): Activity | null {
+  if (!reply.working) return null;
+  if (reply.interrupting) return { id: undefined, calls: [], words: "Thinking" };
+  return activityOf(last, planId, going);
 }
 
 /**

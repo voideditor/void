@@ -63,6 +63,8 @@ export const isModel = (id: unknown): id is string => typeof id === "string" && 
  */
 export async function interrupt(threadId: string, keepSteers = false): Promise<void> {
   const reply = replies.get(threadId);
+  // Stop as the reply ends for a message the user sent (interruptFor): the message stays, and nothing answers it.
+  if (reply?.state === "going" && reply.interrupted && !keepSteers) reply.halted = true;
   if (reply?.state !== "asked") return stopGoing(threadId, reply, keepSteers);
   replies.delete(threadId);
   if (!keepSteers) await saveStop(app().store, threadId);
@@ -100,7 +102,8 @@ async function settle(threadId: string, reply: Going, from: number): Promise<voi
   // Only now is it over: what was sent as it replied asked for at once, so its chat never reads as idle between the two (a
   // board's row of its task would flash Ready and back).
   if (replies.get(threadId) === reply) replies.delete(threadId);
-  if (again) replyTo(threadId);
+  // Checked last: a Stop can come as it settles.
+  if (again && !reply.halted) replyTo(threadId);
 }
 
 /** A chat's steers with no reply to take them in (an Undo edit's): sent, and replied to. */

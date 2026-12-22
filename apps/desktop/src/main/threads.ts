@@ -151,7 +151,12 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
  */
 function interruptFor(threadId: string): void {
   const reply = going(threadId);
-  if (reply && !reply.over) void stopGoing(threadId, reply, false);
+  if (!reply) return;
+  // A message after a Stop (ai.ts interrupt) is answered all the same.
+  reply.halted = false;
+  if (reply.over) return;
+  reply.interrupted = true;
+  void stopGoing(threadId, reply, false);
 }
 
 /** The page starts an idle chat's reply. If a steer misses the end of a reply, start the next one here. */

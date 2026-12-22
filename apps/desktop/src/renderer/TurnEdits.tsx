@@ -88,18 +88,16 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ id, edits }: { id: 
   );
 });
 
-/** Reopening starts with the short list again. For a turn larger than the stored summary, the rest are in Changes. */
+/** The turn's first four files; the rest, picked, in Changes on the whole turn's diff, as View changes opens it. */
 function EditedFiles({ edits, read, open }: { edits: TurnEdits; read: () => void; open: (file?: string) => void }) {
-  const [all, setAll] = useState(false);
-  const files = all ? edits.files : edits.files.slice(0, 4);
+  const files = edits.files.slice(0, 4);
   const more = edits.count - files.length;
-  const available = edits.files.length > files.length;
   return (
     <Collapsible.Content className="turn-edits-files">
       {files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
       {more > 0 && (
-        <button type="button" className="button small ghost turn-edits-more" onClick={() => available ? setAll(true) : open()}>
-          {`${more} more ${more === 1 ? "file" : "files"}${available ? "" : " in Changes"}`}
+        <button type="button" className="button small ghost turn-edits-more" onPointerEnter={read} onFocus={read} onClick={() => open()}>
+          {`${more} more ${more === 1 ? "file" : "files"}`}
         </button>
       )}
     </Collapsible.Content>

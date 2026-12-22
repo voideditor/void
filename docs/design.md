@@ -2200,12 +2200,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   diff (scope “This turn”, the end checkpoint with the start as its parent), without toggling the card. Undo (`Undo2`
   14) stays at the header's right, 6 from the edge. Both are small ghost buttons and stay in place when folded.
   Below the divider, show the first four files. If any remain, a small ghost button at the left under them says
-  “N more files” (“1 more file” for one). Clicking it reveals the full list in the card. If the saved summary was
-  truncated, “N more files in Changes” opens the whole diff. Reopening the card starts with four files again.
-  Long lists scroll at 360px or half the window height, whichever comes first. Each file gets a row (`--control-md`,
+  “N more files” (“1 more file” for one). Clicking it opens Changes on the whole turn's diff, as View changes does;
+  the card keeps its four. Each file gets a row (`--control-md`,
   2 apart, 4 in from the edges, words 8 in): `FileIcon` 14, its name, New or Deleted (a `.count`) if added or deleted,
-  its folder (`--muted`, `--text-sm`, cut short), and its line counts at the right. Hovering or focusing View changes
-  or a row preloads the turn's diff. Clicking a row opens Changes directly at that file.
+  its folder (`--muted`, `--text-sm`, cut short), and its line counts at the right. Hovering or focusing View changes,
+  a row or the button for more preloads the turn's diff. Clicking a row opens Changes directly at that file.
   Undo asks first (Dialog): "Undo 3 files?", "This will revert the files as they were before the change."
   (the user's words, Dec 21; "the file as it was" for one), Cancel, Undo. It applies the turn's diff in reverse,
   checking the whole diff first: where a line it touched has changed since, nothing's put back and

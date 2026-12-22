@@ -705,6 +705,13 @@ taken for your own face; while one's picked, their face first, the others faded 
 A page whose content is on its way, quietly: in its middle, `LoaderCircle` (14, spinning) in `--faint`, shown only once it's
 taken 0.4s (most don't), fading in over 0.3s; no words, and nothing else on the page or its tab says it's loading.
 
+### Skeleton — `.skeleton`
+
+Rows on their way, where they'll be (the user's call, Dec 21: ⌘K's search): each line of a row a bar in `--bubble`,
+`--radius-xs`, half its line's height, centered in it, as wide as its words might be (a few widths, so the rows don't read
+as one); the rows as tall and as far in as those they stand for. They pulse together (to 0.5 and back, 1.2s); still for
+reduced motion. No words: the list's place says it's busy (`role="status"`, its label).
+
 ### Internal tool calls
 
 Omit older task status updates from tool activity. Only visible calls count toward a group or supply the
@@ -1044,14 +1051,14 @@ searched list's most, min(360, 50vh)), so the dialog never grows or shrinks as i
 (`--muted`) till 2 letters are typed and rest (150ms), then a searched menu's list (Menu) of each chat with every word typed
 (any case) in what the user typed or what the AI said, never a reply's tool calls, nor the app's own words, an agent's report
 or a command's output; "No results found" in its middle for none. From the first key of a search (2 letters or more) till
-what it finds is back, a spinner (14, `--muted`) inside its search at its right, where a list's × sits, and "Searching…" in
-its middle in place of either words. Only the chats on the boards of the team shown (a task's,
+what it finds is back, a spinner (14, `--muted`) inside its search at its right, where a list's × sits, and in the list's
+place rows of bars (Skeleton) as its rows are, in place of either words. Only the chats on the boards of the team shown (a task's,
 its agents', its side chats'), never an archived one, another team's, or one whose project isn't on a board. There's no
 index: their files are read as it's asked (main/chatSearch.ts), as Claude Code's and Codex's are. A row per chat, two lines:
 its name, its project after it (`.list-detail`) and when its message was sent at its right end (`.list-time`); under them, on
 a line of their own, its message's words round what was found (`--text-sm`, `--muted`), each word searched for in them in
 `--text` and bold. Those with what was typed whole come first, then the newest; 50 at most. Typed in, what was found goes
-at once, Searching… in its place, so it's never taken for what's typed now (the user's call, Dec 21: it kept the last
+at once, the skeleton in its place, so it's never taken for what's typed now (the user's call, Dec 21: it kept the last
 search's rows and felt unresponsive). Picked (clicked, or ↩ on the row come to by the keys),
 it shuts and its chat opens as its board's row opens it (its project opened out in the sidebar, Back to its board) at that
 message: once it's drawn, the chat no longer kept at its bottom, it's in the chat's middle at once (no smooth scroll; as near

@@ -2611,7 +2611,30 @@ body[style*="pointer-events: none"]::before {
   animation: loading-in 0.3s ease-out 0.4s both;
 }
 
+/*
+ * Skeleton (docs/design.md, Skeleton): a line of a row on its way, a bar in --bubble half its line's height (its font's
+ * --leading-*, set by where it's used, as `--skeleton-line`), centered in it; its width where it's used. Pulsing, all at once.
+ */
+.skeleton {
+  display: block;
+  height: calc(var(--skeleton-line, var(--leading-md)) / 2);
+  margin-block: calc(var(--skeleton-line, var(--leading-md)) / 4);
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
   /* Let a title swap already underway finish if the preference changes mid-animation. */
   .name-out,
   .name-in {

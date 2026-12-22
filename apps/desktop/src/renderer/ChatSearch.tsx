@@ -55,9 +55,7 @@ export function ChatSearch({ state, onOpen, onClose }: { state: AppState; onOpen
                 ))}
               </Command.List>
             ) : (
-              <p className="chat-search-empty" role="status">
-                {emptyWords(searching, shown !== undefined)}
-              </p>
+              <Empty searching={searching} searched={shown !== undefined} />
             )}
           </Command>
         </Dialog.Content>
@@ -72,10 +70,36 @@ function boardChats(state: AppState): Chats {
   return new Map(state.threads.flatMap((t) => (!t.archivedAt && !t.making && t.projectId !== null && listed.has(t.projectId) ? [[t.id, { title: t.title, project: listed.get(t.projectId) }] as const] : [])));
 }
 
-/** What the list's place says with no rows: searching, none found, or nothing searched for yet. */
-function emptyWords(searching: boolean, searched: boolean): string {
-  if (searching) return "Searching…";
-  return searched ? "No results found" : "Search all Tasks";
+/** Its rows' bars' widths (a name, a project, its words), each a little apart, so the rows don't read as one; as many as fill it. */
+const BARS = ["38 16 82", "26 20 64", "44 12 74", "32 18 88", "22 14 58", "40 18 70", "30 12 84", "36 20 62"];
+
+/**
+ * In what it finds' place with nothing found to show: while it searches, rows of bars (docs/design.md, Skeleton), as many as
+ * fill it; else, in its middle, "No results found" for none, "Search all Tasks" till something's searched for.
+ */
+function Empty({ searching, searched }: { searching: boolean; searched: boolean }) {
+  if (!searching) {
+    return (
+      <p className="chat-search-empty" role="status">
+        {searched ? "No results found" : "Search all Tasks"}
+      </p>
+    );
+  }
+  return (
+    <div className="chat-search-list chat-search-skeleton" role="status" aria-label="Searching">
+      {BARS.map((bars) => {
+        const [title, project, words] = bars.split(" ").map((width) => `${width}%`);
+        return (
+          <div key={bars} className="chat-search-skeleton-row" aria-hidden>
+            <span className="skeleton" style={{ width: title }} />
+            <span className="skeleton" style={{ width: project }} />
+            <span className="skeleton chat-search-skeleton-time" />
+            <span className="skeleton chat-search-skeleton-words" style={{ width: words }} />
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 /**

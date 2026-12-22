@@ -566,7 +566,8 @@ page's title (after the crumb's chevron, 6 before its name), a run's row (after 
 Background tab, its project's Review bots. Only a bot has its own robot, this one (and the board's
 Bots heading). Use `Sparkles` in `--muted` for a background agent everywhere: its calls, messages and reports,
 its row and the filter in Background. A plugin's tool (or any the app doesn't know) has `Blocks`, as a plugin
-with no logo has.
+with no logo has. Its chat line uses the provider's name, not an MCP tool id: “Using PostHog” while it runs,
+“Used PostHog” when done. Approval still names the specific tool and shows its input.
 
 ### Task row — `.task-row`
 
@@ -582,6 +583,8 @@ something to see (6 across, in the middle of its ring: a task at work in Backlog
 you, asking you or new to you, not at work (the user's call, Dec 20: "repeats should be able to have a status (read/unread,
 orange) which showsup in middle as a dot if present overlayed over status symbol"); Done's and Canceled's alone, never a
 dot (the user's calls, Dec 18: "done and canceled shouldnt show status dot just the icon"; `RowState`, the sidebar's rows' too).
+On both board and sidebar, the task's background commands, agents and bot reviews count as work. The dot stays
+until the last one ends, even if the reply has finished. Past items and side chats' work don't light up the task.
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the icon and dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a group's heading. On
@@ -716,16 +719,17 @@ there's no plan at the bottom until the agent writes a new one.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
 “Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
 
-A file, screenshot or plugin image the agent saw gets a thumbnail beside its call. A run of calls shows its first
-three images in order, 8 after its caret, even when folded. Each thumbnail is a small control (24 square, 4 apart,
+Keep the label and caret together on the left. Right-align line counts and thumbnails together at the row's end,
+wrapping them below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
+A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
 `--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
-Opening the run shows each call's own thumbnails beside its words. A call that returns an image has no extra
+Opening the run shows each call's own thumbnails on the right. A call that returns an image has no extra
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
-agent's) shows the lines it changed beside its call, where thumbnails go: `LineCounts` (+N −M, `--text-sm`, `--added` and
-`--removed`, its digits tabular, as a task's row has them), 8 after its caret, before any thumbnails. A write counts all its
+agent's) shows the lines it changed on the right: `LineCounts` (+N −M, `--text-sm`, `--added` and
+`--removed`, its digits tabular, as a task's row has them), 8 before any thumbnails. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own

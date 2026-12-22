@@ -66,10 +66,24 @@ function bridge() {
 
 /** What's beside each of `rows`: [added, removed] as it reads, or null. */
 const countsOf = (rows) => rows.evaluateAll((els) => els.map((el) => {
-  const counts = el.querySelector(":scope > .line-counts");
+  const counts = el.querySelector(":scope > .tool-aside > .line-counts");
   if (!counts) return null;
   return [".added", ".removed"].map((side) => Number(counts.querySelector(side).textContent.replace(/^[+−]/, "")));
 }));
+
+async function aligned(rows) {
+  const offsets = await rows.locator(":scope > .tool-aside > .line-counts").evaluateAll((counts) => counts.map((el) => {
+    const row = el.closest(".tool-group, .tool-call");
+    const head = row.querySelector(".tool-group-head, .tool-call-head").getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return {
+      right: row.getBoundingClientRect().right - box.right,
+      gap: box.left - head.right,
+      middle: box.top + box.height / 2 - head.top - head.height / 2,
+    };
+  }));
+  assert.ok(offsets.length && offsets.every(({ right, gap, middle }) => Math.abs(right) <= 0.5 && gap >= 8 && Math.abs(middle) <= 0.5), JSON.stringify(offsets));
+}
 
 async function check(page) {
   const errors = [];
@@ -92,11 +106,11 @@ async function check(page) {
   };
   await toggle.waitFor();
 
-  // Folded, the run's lines added up, beside its line: 8 after it, in its middle, its digits in --added and --removed.
+  // Folded, the run's lines added up, centered at the right, its digits in --added and --removed.
   const expected = await page.evaluate(() => window.expected);
   const total = expected.reduce(([a, r], lines) => (lines ? [a + lines[0], r + lines[1]] : [a, r]), [0, 0]);
   assert.deepEqual(await countsOf(group), [total]);
-  const counts = group.locator(":scope > .line-counts");
+  const counts = group.locator(":scope > .tool-aside > .line-counts");
   assert.equal(await counts.getAttribute("aria-label"), `Changes: ${total[0]} lines added, ${total[1]} removed`);
   const look = await counts.evaluate((el) => {
     const color = (name) => {
@@ -107,18 +121,14 @@ async function check(page) {
       probe.remove();
       return said;
     };
-    const head = el.parentElement.querySelector(".tool-group-head").getBoundingClientRect();
-    const box = el.getBoundingClientRect();
     return {
       added: getComputedStyle(el.querySelector(".added")).color === color("--added"),
       removed: getComputedStyle(el.querySelector(".removed")).color === color("--removed"),
       tabular: getComputedStyle(el).fontVariantNumeric === "tabular-nums",
-      gap: Math.round(box.left - head.right),
-      middle: Math.abs(box.top + box.height / 2 - head.top - head.height / 2),
     };
   });
-  assert.deepEqual(look, { added: true, removed: true, tabular: true, gap: 8, middle: look.middle });
-  assert.ok(look.middle <= 0.5, JSON.stringify(look));
+  assert.deepEqual(look, { added: true, removed: true, tabular: true });
+  await aligned(group);
   await page.mouse.move(0, 0);
   await capture("folded");
 
@@ -127,6 +137,7 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
+  await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");
 

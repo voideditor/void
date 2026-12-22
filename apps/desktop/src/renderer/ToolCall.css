@@ -60,15 +60,18 @@ button:is(.tool-call-head, .tool-group-head):hover::before,
   color: var(--warning);
 }
 
-/*
- * What's beside a line, 8 after its caret: the lines it changed (LineCounts), then its pictures, buttons beside the fold,
- * so opening one never folds or unfolds the call.
- */
-.with-aside {
+/* Keep the counts and pictures together at the right, below the label if need be, outside the fold button. */
+.with-aside,
+.tool-aside {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   column-gap: 8px;
+}
+
+.tool-aside {
+  margin-left: auto;
+  justify-content: flex-end;
 }
 
 .with-aside > :is(.tool-group-body, .tool-call-body) {

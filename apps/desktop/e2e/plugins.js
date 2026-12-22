@@ -616,6 +616,9 @@ async function browse(url) {
   let result = await ask("/tool mcp__notes__list_notes {}");
   check(result.call?.toolName === "mcp__notes__list_notes" && result.call.state === "output-available" && output(result.call) === "3 notes", "the agent calls a plugin's read-only tool, without asking", result.call ?? result.reply);
   check(result.call?.title === "Notes: List notes", "the call's named by its plugin and its title", result.call?.title);
+  const label = page.locator(".messages .tool-call-title").last();
+  await label.waitFor();
+  check((await label.innerText()) === "Used Notes", "the chat line shows just the provider while the saved call keeps the action", await label.innerText());
   result = await ask('/tool mcp__notes__delete_note {"id":3}', "Always allow");
   check(result.card?.title === "Notes: Delete a note" && same(JSON.parse(result.card.input), { id: 3 }), "a destructive tool asks first, showing what it's to be given", result.card);
   check(same(result.card?.buttons.map((b) => b.trim()), ["Allow", "Always allow", "Deny"]), "Allow, Always allow or Deny (its main one first)", result.card?.buttons);

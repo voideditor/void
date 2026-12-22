@@ -95,6 +95,17 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const script = "printf 'tick-1\\n'; for i in $(seq 2 20); do echo tick-$i; sleep 0.2; done\n  sleep 60.4471";
   await ask(tool("bash", { command: script, run_in_background: true }));
   const command = resultOf("bash")?.id;
+  // No model turn or agent is active. The command alone keeps the task working in both lists.
+  const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
+  if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
+  const sidebarTask = page.locator(".project-tasks .row", { hasText: "Work" });
+  const dot = '[data-activity="running"]';
+  const busy = () => sidebarTask.locator(dot).isVisible();
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
+  const task = page.locator('.kanban .task-row[data-title="Work"]');
+  await task.waitFor();
+  check(!(await replying()) && await until(async () => (await busy()) && task.locator(dot).isVisible()), "a background command alone shows Working in the sidebar and on the board");
+  await task.click();
   await ask(tool("start_background_agent", { title: "Look around", prompt: [view("README.md"), tool("bash", { command: "sleep 60.4472" })].join("\n") }));
   const agent = resultOf("start_background_agent")?.id;
   const said = await until(async () => ((await stripSays()) === "1 background agent and 1 command running" ? stripSays() : null), 8000);
@@ -300,6 +311,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const head = page.locator(".side-body .running-item .run-head");
   const stoppedHead = await until(() => head.getByRole("img", { name: "Stopped" }).isVisible(), 6000);
   const stillTurning = await page.locator(".side-body .running-item .run-view .spin").count();
+  check(await busy(), "stopping one of two background items keeps the task working");
   check(stoppedHead && !(await head.innerText()).includes("Stopped") && stillTurning === 0 && left === "1 command running",
     "Stop leaves only the command running and the agent's state icon is labeled Stopped", { stoppedHead, stillTurning, left });
 
@@ -321,6 +333,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   );
   await page.locator(`.side-body .running-row[data-running="work:${command}"] button[aria-label="Stop"]`).click();
   const none = await until(async () => (await strip.count()) === 0 && (await cards("Running")).length === 0, 6000);
+  check(await until(async () => (await sidebarTask.isVisible()) && !(await busy())), "Past items don't keep the task working");
   const stopped = await page.evaluate((id) => window.api.getState().then((s) => s.work[id]?.map((w) => ({ id: w.id, ended: w.endedAt !== null, stopped: w.stopped }))), CHAT);
   const ended = await cards("Past");
   check(
@@ -409,6 +422,7 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await ask(tool("run_reviewers", {}));
   const says = (text) => until(async () => ((await stripSays().catch(() => null)) === text ? text : null), 20000);
   const oneBot = await says("1 bot running");
+  check(!(await replying()) && await until(busy), "a bot reviewing alone keeps the task working");
   const botLine = await strip.evaluate((s) => ({ lines: s.querySelectorAll(".tool-call-head").length, link: !!s.querySelector("button.running-line > .lucide-layers") }));
   check(!!oneBot && botLine.lines === 1 && botLine.link, "a bot reviewing: the Background link, 1 bot running, with its static Layers icon", { said: await stripSays(), botLine });
   await ask(tool("bash", { command: "sleep 60.4474", run_in_background: true }));

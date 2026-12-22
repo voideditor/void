@@ -3,7 +3,7 @@ import { api } from "./api";
 import { draftKey, moveDraft } from "./newChatDrafts";
 import { addProject, queryClient, stateKey } from "./queries";
 import type { Box, Shell } from "./shell";
-import { projectTarget } from "./target";
+import { boardTarget } from "./target";
 import { report } from "./ui/ErrorPopups";
 
 /**
@@ -21,7 +21,7 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
     const shown = s.viewNow.current;
     if (shown.kind !== "making-project" || shown.key !== key) return;
     if (projectId === null) return s.setView(before);
-    const to = projectTarget(projectId);
+    const to = boardTarget(queryClient.getQueryData<AppState>(stateKey)?.projects ?? s.state.projects, projectId);
     if (from) {
       moveDraft(draftKey(from.target), draftKey(to));
       s.markBox(from.target, false);

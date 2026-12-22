@@ -22,7 +22,7 @@ import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
-import { projectTarget, type Target } from "./target";
+import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
 
@@ -167,6 +167,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const justMe = useJustMe(making === "reviewer" ? null : justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
   const move = (moved: Target, via: "project" | "worktree") => {
+    if (via === "worktree" && project) rememberBoardTarget(project, moved);
     box.move(moved);
     actions.moveBox(moved, via);
   };
@@ -231,7 +232,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
         >
           <Expander open={box.open} onToggle={box.toggle} />
           <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
-          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(projectTarget(id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
+          {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(boardTarget(state.projects, id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
     </div>

@@ -1540,7 +1540,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Detached HEAD if it isn't on a branch; a plain folder's name; No folder if absent): never "New worktree". For sessions,
   other local and origin branches without a row of their own follow. Picking one keeps the draft and starts a new worktree
   from that branch when sent, without switching an existing checkout. The picker asks origin for names on open and
-  fetches a missing or stale branch only when needed to start a session.
+  fetches a missing or stale branch only when needed to start a session. Each project remembers the last worktree or
+  starting branch picked on this computer, including on All projects, after sending and after a restart. Picking the
+  project’s checkout follows its HEAD again. If a picked worktree is gone or on another branch, use the checkout.
   With a choice of branches, the list opens with **Search branches** focused. Match any part of the displayed name,
   ignoring case. Keep the search still as results change: the menu uses its full width (360 at most) and keeps the
   unfiltered list's height up to the usual searched list limit. Enter or a click picks a result; Escape cancels.

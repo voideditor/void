@@ -20,7 +20,7 @@ import { readSettings, whenSettingsRead, type SettingsSection } from "./Settings
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst, type Nav } from "./readFirst";
 import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes } from "./sideTabs";
-import { chatsIn, isPlace, projectTarget, type Target } from "./target";
+import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
 /** The board's task destination and attached files. */
@@ -160,22 +160,19 @@ function lastProject({ threads, projects }: AppState): Target {
   for (const thread of threads) {
     if (thread.sentAt > last.at && ready.some((p) => p.id === thread.projectId)) last = { at: thread.sentAt, projectId: thread.projectId };
   }
-  return projectTarget(last.projectId);
+  return boardTarget(ready, last.projectId);
 }
 
 /** A board's box: on every project's board, in the project picked in it, at first the one last written to. */
 export function boxOf(state: AppState, view: View): Box | null {
-  if (view.kind === "new") return view;
-  if (view.kind !== "all") return null;
+  if (view.kind !== "all") return view.kind === "new" ? view : null;
   // Keep attachments with their target only while it belongs to the team shown.
   const { pick } = view;
-  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: pick, files: view.files ?? [] };
+  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) {
+    const target = boardTarget(state.projects, pick.projectId);
+    return { target, files: target.worktreePath === pick.worktreePath ? view.files ?? [] : [] };
+  }
   return { target: lastProject(state), files: [] };
-}
-
-/** A page's board: its project's. Its name in the title bar leads to it. The All projects crumb returns to the board the page opened from. */
-function backOf(view: View, project: Project | undefined) {
-  return view.kind === "new" || !project ? null : { name: project.name, target: projectTarget(project.id) };
 }
 
 /** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
@@ -199,7 +196,7 @@ function locate(state: AppState, view: View) {
   const here: Scope | null = board ?? (project ? { kind: "project", project } : null);
   const box = boxOf(state, view);
   return {
-    thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: backOf(view, project),
+    thread, at, task, taskRoot, board, here, box, justMeFor: board?.kind === "project" ? board.project.id : board?.kind ?? null, back: view.kind === "new" ? null : project,
     agentChats: taskRoot ? agentsOf(state.threads, task, taskRoot) : null,
     ...reviewsOf(state, task),
     // A bot's page is in its project, at no place with chats: ⌃Tab goes from it to its board's box, not into a chat there.
@@ -305,9 +302,14 @@ function behindOf(state: AppState, view: View, trail: View[]): { at: number; nam
  * What's shown of the view picked: none picked, the first project's board (with no projects, every project's); a bot's page
  * once the bot's gone, its project's board.
  */
-function shownView(chosen: View | null, gone: { bot: boolean; project: boolean }, firstProject: string | undefined): View {
-  if (chosen?.kind === "bot" && gone.bot) return boxAt(projectTarget(chosen.projectId));
-  return (!gone.project && chosen) || (firstProject ? boxAt(projectTarget(firstProject)) : { kind: "all" });
+function useShownView(chosen: View | null, state: AppState, listed: Project[]): View {
+  const botGone = chosen?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosen.botId);
+  const projectGone = chosen?.kind === "new" && chosen.target.projectId !== null && !state.projects.some((p) => p.id === chosen.target.projectId);
+  const shown = botGone || projectGone ? null : chosen;
+  const fallback = botGone ? chosen.projectId : listed.at(0)?.id;
+  // Keep the same view through state refreshes: a review bot opens only if its board is still showing.
+  const { projectId, worktreePath, baseBranch } = !shown && fallback ? boardTarget(state.projects, fallback) : projectTarget(null);
+  return useMemo((): View => shown ?? (projectId ? boxAt({ projectId, worktreePath, ...(baseBranch && { baseBranch }) }) : { kind: "all" }), [shown, projectId, worktreePath, baseBranch]);
 }
 
 function useShellState(state: AppState) {
@@ -334,11 +336,7 @@ function useShellState(state: AppState) {
   const [boxPlaces, setBoxPlaces] = useState<ReadonlySet<string>>(() => new Set());
   // Start at the first visible project. An empty sidebar opens All projects with its project picker.
   const listedProjects = useMemo(() => sidebarProjects(state), [state]);
-  const firstProject = listedProjects.at(0)?.id;
-  const botGone = chosenView?.kind === "bot" && !state.repoReviewers.some((r) => r.id === chosenView.botId);
-  // A board of a project not in the team shown (one picked before switching teams): the first project's then.
-  const projectGone = chosenView?.kind === "new" && chosenView.target.projectId !== null && !state.projects.some((p) => p.id === chosenView.target.projectId);
-  const view = useMemo((): View => shownView(chosenView, { bot: botGone, project: projectGone }, firstProject), [chosenView, botGone, projectGone, firstProject]);
+  const view = useShownView(chosenView, state, listedProjects);
   // Track the last drawn view and chats for sessions being made and side columns changed later.
   const viewNow = useRef(view);
   const threadsNow = useRef(state.threads);
@@ -442,7 +440,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     askBox(kind, projectId);
     // Keep the current board's worktree and attachments when focusing its own composer.
     if (s.board?.kind === "project" && s.board.project.id === projectId) return;
-    if (projectId) showBoard(projectTarget(projectId));
+    if (projectId) showBoard(boardTarget(s.state.projects, projectId));
     else s.setView({ kind: "all" });
     requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>(".kanban .new-chat textarea")?.focus());
   };
@@ -456,7 +454,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   const goBack = (crumb?: Scope["kind"]) => {
     if (!crumb && s.behind) return s.backTo(s.behind.at);
     if (!s.back) return;
-    const { target } = s.back;
+    const target = boardTarget(s.state.projects, s.back.id);
     returnToBoard(s.view, s.taskRoot?.id, () => crumb !== "project" && s.allBoard ? s.setView(s.allBoard) : showBoard(target));
     if (!crumb) s.setAhead(s.view);
   };
@@ -485,7 +483,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       const before = [...s.shownBefore.current].reverse().find((key) => rest.some((t) => t.key === key));
       const next = rest.find((t) => t.key === before) ?? rest.at(i) ?? rest.at(i - 1);
       if (next?.chat) openThread(next.chat.id);
-      else startNew(projectTarget(s.at.projectId));
+      else startNew(boardTarget(s.state.projects, s.at.projectId));
     },
     /**
      * ⌃Tab and ⌃⇧Tab: the task's tab after or before the one shown, as its header has them, around: past its last, its first

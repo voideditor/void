@@ -748,7 +748,8 @@ each marked with `Sparkles`. Open a plan for its steps or a report for its full 
 call opens its chat in the Background tab. User messages, prose, answers and messages between regular agents or
 sessions break the group.
 
-While a reply works, the run of calls it ends with is on its activity line (Waiting for a reply), below the current plan:
+While a reply works, the run of calls it ends with is on its activity line (Waiting for a reply), below the current plan
+(from the chat's New line, should that split the run: the calls over it stay in the reply, each call shown once):
 “Running tools” with the spinning cube as its icon, even for a single call, and through the pauses between its calls (the
 user's call, Dec 22: Thinking “separates from the currently running tool group and then rejoins it frequently which is not
 what i want at all”). Opening the line shows each call's own icon and label. Once prose, a message, an answer or a visual

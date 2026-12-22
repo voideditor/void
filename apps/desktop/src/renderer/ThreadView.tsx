@@ -352,18 +352,23 @@ export function MessageList({ messages, incoming, edits, saved, working, end, ma
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
   if (card && after) listed.splice(listed.findIndex((row) => row.key === after) + 1, 0, card);
   if (working === undefined) return listed;
-  return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going) : null}>{listed}</EndsWithActivity>;
+  return <EndsWithActivity end={end} activity={working ? activityOf(shown.at(-1), planId, going, line?.at === lastAt ? line.part : undefined) : null}>{listed}</EndsWithActivity>;
 }
 
 /**
- * The working reply's activity line: the run of calls it ends with, as MessageItem lays it out (collect), till something
- * follows it (prose, a message sent, an answer, a visual) or its reply ends, then in its reply; and what it's doing.
+ * The working reply's activity line: the run of calls it ends with, as MessageItem lays it out (collect, split by the New line
+ * `newFrom`), till something follows it (prose, a message sent, an answer, a visual) or its reply ends, then in its reply; and
+ * what it's doing.
  */
-function activityOf(last: UIMessage | undefined, planId: string | null, going: boolean): Activity {
+function activityOf(last: UIMessage | undefined, planId: string | null, going: boolean, newFrom: number | undefined): Activity {
   const reply = last?.role === "assistant" ? last : null;
   const props = reply && { message: reply, planId: planOf(reply) ? planId : null, going, live: true };
   let calls: GroupItem[] = [];
-  if (props) for (const [i, part] of props.message.parts.entries()) if (collect(calls, part, i, props)) calls = [];
+  if (props) for (const [i, part] of props.message.parts.entries()) {
+    // The New line partway through the run splits it here as in its reply (MessageItem): the calls over it are the reply's.
+    if (newFrom && i === newFrom) calls = [];
+    if (collect(calls, part, i, props)) calls = [];
+  }
   const run = props ? runOf(calls, props.planId) : [];
   // Its run's ID is its first call's, a plan's too, as its reply keys it: opened here, it's open there.
   return { id: run.length ? calls[0]?.toolCallId : undefined, calls: run, words: activityWords(reply, run) };

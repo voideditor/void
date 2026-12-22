@@ -370,8 +370,13 @@ function launch() {
   const image = page.locator(".image-viewer-image");
   await image.click({ position: { x: 80, y: 50 } });
   await atRest();
+  const clicked = await viewer();
+  const cursor = await image.evaluate((img) => getComputedStyle(img).cursor);
+  check(same(clicked.at, open.at) && cursor === "default", "viewer: a click on the image zooms nothing, under the plain arrow (no zoom-in cursor)", { clicked, cursor });
+  await page.keyboard.press("=");
+  await atRest();
   const zoomed = await viewer();
-  check(zoomed.at.width === 640 && near(zoomed.at.left, open.at.left - 80) && near(zoomed.at.top, open.at.top - 50), "viewer: click doubles the image around the pointer", zoomed);
+  check(zoomed.at.width === 400 && near(zoomed.at.left, open.at.left - 40) && near(zoomed.at.top, open.at.top - 25), "viewer: + zooms it at its middle", zoomed);
   const transform = await image.evaluate((img) => getComputedStyle(img).transform);
   await page.keyboard.press("Escape");
   const closing = await viewer();

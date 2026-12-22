@@ -155,9 +155,9 @@ export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { ki
 export const TURN_CHANGES = "This turn";
 
 /**
- * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
- * from a bot's Runs; a turn's (its edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked
- * under its reply (A turn's edits). `at` tells it's asked for again, the same commit too (DiffView).
+ * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): a turn's (its
+ * edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked under its reply (A turn's
+ * edits). `at` tells it's asked for again, the same commit too (DiffView).
  */
 export function openCommit(panes: Panes, hash: string, file?: string, label?: string): Panes {
   const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...(file && { file }), ...(label && { label }) };

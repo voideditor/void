@@ -6,7 +6,7 @@ import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { ArrowUpRight, House, UsersRound } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
-import { BoardBots } from "./BoardBots";
+import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
 import { BoardSection, byCreator, sectionsOf, SessionParts, usePages, useRevealed, type Person, type ShownList } from "./BoardSections";
 import { Find } from "./find/FindBar";
 import { FOLDED, ON_TOP, useOpenAdded, type GroupId } from "./boardStatus";
@@ -137,7 +137,7 @@ export function TaskFacts({ state, task }: { state: AppState; task: ThreadInfo }
 /** Side chats aren't rows and their work never lights up the owner's row on the board or in the sidebar. */
 export const boardState = (state: AppState): AppState => (state.threads.some(isSideChat) ? { ...state, threads: state.threads.filter((t) => !isSideChat(t)) } : state);
 
-export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
+export type BoardActions = Pick<ShellActions, "openChat" | "openBesideChat" | "openRemote" | "openBot" | "newBot" | "removeBot" | "renameBot" | "openSettings" | "showProjectInSettings" | "openKanban" | "archiveWorktree" | "deleteWorktree" | "remove">;
 
 export type LocalRow = Extract<Row, { kind: "local" }>;
 
@@ -281,12 +281,12 @@ function useBoardMenu(project: Project | null, justMeFor: string | null, actions
 }
 
 /**
- * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes;
- * one picked, its box asked for it (askBox). Remote boards offer settings without the New submenu.
+ * The board's own right-click menu (docs/design.md, The board), on its tasks' scroll (`children`): New ›, what its box makes,
+ * one picked, its box asked for it (askBox); and a Review bot (`bot`), as its Bots' + makes one. Remote boards offer settings
+ * without the New submenu.
  */
-function BoardMenu({ project, menu, children }: { menu: MenuEntry[]; project: Project | null; children: ReactNode }) {
-  // New › on the board: its box making that, opened out, as every New opens it.
-  const kinds = newEntries((kind) => askBox(kind));
+function BoardMenu({ project, menu, bot, children }: { menu: MenuEntry[]; project: Project | null; bot: MenuEntry[]; children: ReactNode }) {
+  const kinds = [...newEntries((kind) => askBox(kind)), ...bot];
   return (
     <RightClickMenu entries={project?.needsSetup ? menu : [{ label: "New", submenu: kinds }, "separator", ...menu]}>
       {children}
@@ -325,12 +325,11 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   useRevealed(creators, { folded, person, unfold, unfilter: () => onFilter(null), show });
   const fold = (id: GroupId | "bots") => () => setFolded((was) => new Set(was.has(id) ? [...was].filter((g) => g !== id) : [...was, id]));
   const placeOf = (projectId: string) => (scope.kind === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
-  // Its projects' review bots, first, while there are any, as a group of tasks is (one's made in the box: Review bot).
+  // Its projects' review bots, first, as a group of tasks is: with none yet too, its + making the first, where one can be.
   const reviewers = state.repoReviewers.filter((r) => projects.some((p) => p.id === r.projectId));
+  const places = botPlaces(projects, actions.newBot);
   useOpenAdded(scopeKey, rows, reviewers, { folded, unfold: (added) => setFolded((was) => new Set([...was].filter((g) => !added.has(g)))), show });
-  const bots = reviewers.length > 0 && (
-    <BoardBots key="bots" bots={reviewers} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />
-  );
+  const bots = (reviewers.length > 0 || places.length > 0) && <BoardBots key="bots" bots={reviewers} places={places} placeOf={placeOf} folded={folded.has("bots")} onFold={fold("bots")} renaming={renaming} setRenaming={setRenaming} actions={actions} />;
   const list = ({ rows: inGroup, shown, person: creator, own }: ShownList) => (
     <BoardTasks
       key={creator?.id ?? "local"}
@@ -369,7 +368,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
     <div ref={root} className={clsx("kanban", incognito && "incognito")}>
       <BoardHead project={project} menu={menu} />
       <Find id={`board:${scopeKey}`} region="main" />
-      <BoardMenu menu={menu} project={project}>
+      <BoardMenu menu={menu} project={project} bot={newBotEntry(places)}>
         <div ref={scroll.ref} className="kanban-scroll" data-dragging={order.dragging === null ? undefined : ""} onScroll={scroll.onScroll} onClick={(e) => e.target === e.currentTarget && order.letGo()}>
           <Filters person={person} people={creators.flatMap((c) => (c.person ? [c.person] : []))} onChange={onFilter} />
           <div className="kanban-tasks">

@@ -976,6 +976,21 @@ svg {
 }
 
 /*
+ * A heading's +, that adds to its group (Bots'): a small icon button over its right end, always shown, as far in from its
+ * background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Beside the heading's own button, not
+ * in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ */
+.kanban-group:has(> .new-bot) {
+  position: relative;
+}
+
+.kanban-group > .new-bot {
+  position: absolute;
+  top: calc((36px - var(--control-sm)) / 2);
+  right: calc((34px - var(--control-sm)) / 2);
+}
+
+/*
  * A board state's icon (StateIcon), on a row where its status goes (a task's not in progress: its group's) and in a Status
  * menu, never on a group's heading (the user's call, Dec 17): 14, lucide's (Bots' our own), in --muted. Done's
  * check uses --added. In progress and Recurring have a dot in their ring. In progress rows use .activity-dot instead.
@@ -1396,7 +1411,7 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* The box's pills in it (Session, Review bot or Repeats; opened out, its Status, Priority and the rest), as quiet as those
+/* The box's pills in it (Session or Repeats; opened out, its Status, Priority and the rest), as quiet as those
    under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
    pronounced"). */
 .composer-actions .pill,

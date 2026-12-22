@@ -50,9 +50,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // What isn't done anywhere: what can't be undone, or starts an agent's work (a task's Status picked In progress, its key after
 // it: an unstarted one's agent starts). And a menu's Session (New › Session, Makes' Session): its
 // words are the box's pill's once it's picked, so the menu shutting as the box eases open reads as the words gone a moment
-// (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one. A chat's
-// branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|undo edits|switch to)\\b";
+// (the same opening as Repeats', which is swept); and the projects' Existing folder and New folder, which make one. Nor New
+// review bot (Bots' +, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling
+// as it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it.
+// A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
+const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|undo edits|switch to)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 
@@ -219,14 +221,15 @@ async function sweep(part, names, only = []) {
     // The first run's Welcome screen (on a data folder with nothing in it): its account step, signing up and logging in, a
     // password forgotten; nothing's sent (the account's calls are stubbed), Google's sign-in isn't started.
     { ...screen("welcome", async () => {}, [() => !!document.querySelector(".welcome"), null], [".welcome"]), empty: true, deny: `${DENY.slice(0, -3)}|continue with google|send code|continue)\\b` },
-    // A bot's page: its instructions, its runs.
+    // A bot's page: its tabs, its runs (its Instructions picked, Runs again after: left there, the runs would never be done).
     screen("a bot's page", async () => {
       await board("shop");
       await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();
-      await page.locator(".bot-page").waitFor();
-    }, [() => !!document.querySelector(".bot-page") && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
-    // A run's Transcript, open at a bot's page's right (its × before Go to: done on the page above, it closes it there): Go to
-    // its task, what it shows of the run. Come back to, the page is as it was left, the Transcript open; closed, opened again.
+      await page.locator(".bot-page .main-header .main-tab", { hasText: "Runs" }).click();
+    }, [() => document.querySelector(".bot-page .main-header .main-tab-item.selected .label")?.textContent === "Runs" && !document.querySelector(".page.settings"), null], [".bot-page"], { group: "a bot" }),
+    // A run's Transcript, open at a bot's page's right (its × before Jump to session: done on the page above, it closes it
+    // there): Jump to session, what it shows of the run. Come back to, the page is as it was left, the Transcript open; closed,
+    // opened again.
     screen("a bot's run", async () => {
       await board("shop");
       await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();

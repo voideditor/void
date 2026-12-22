@@ -8,6 +8,7 @@ import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
 import { aiSettings, nameTask, replyTo } from "./ai";
 import { track, trackStatusChange } from "./analytics";
+import { nameBotByModel, nameNewBot } from "./botNames";
 import { keepLatest } from "./chatSettings";
 import { forgetBackgroundChat, noteBackgroundChat } from "./backgroundChats";
 import { handOver } from "./checkpoints";
@@ -114,12 +115,6 @@ async function nameByModel(threadId: string, was: string, text: string, worktree
   if (!renamed) return;
   if (worktree) await nameBranch(worktree, name).catch((err: unknown) => console.error("couldn't name a task's branch after it:", err));
   stateChanged();
-}
-
-/** A review bot named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. */
-async function nameBotByModel(id: string, was: string, instructions: string): Promise<void> {
-  const name = await nameTask(instructions, true);
-  if (name && name !== was && (await repoReviewers.renameIf(id, was, name).catch(() => false))) stateChanged();
 }
 
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
@@ -476,9 +471,9 @@ export const threadHandlers = {
   },
   // One that runs here, whatever it's asked to run as: the cloud's off for now.
   addRepoReviewer: async ({ projectId, name, instructions, model, effort, fast, priority }) => {
-    if (!instructions.trim()) throw new Error("A review bot needs a project and what it checks.");
-    // The box's model it was made with, and that model's effort and fast mode, its reviews' (none: its session's); its Priority
-    // picked in the box (a task's; its row's ⋯ changes it after).
+    // Nothing written yet, it has a name (New bot): its instructions are written on its page, or by the session that builds it.
+    if (!name.trim() && !instructions.trim()) throw new Error("A review bot needs a name, or what it checks.");
+    // The model a new session starts with, and that model's effort and fast mode, its reviews' (none: its session's).
     const [bot] = await repoReviewers.add({ projectId, name, instructions: instructions.trim(), ...(model && { model, ...(effort && { effort }), ...(fast && { fast: true as const }) }), ...(priority && { priority }) });
     // No name given: its first line's till the model names it, as a session's is (the user's call, Dec 18), unless it's
     // renamed meanwhile.
@@ -486,6 +481,7 @@ export const threadHandlers = {
     return loadState();
   },
   setRepoReviewerInstructions: (id, instructions) => stated(repoReviewers.setInstructions(id, instructions.trim())),
+  nameRepoReviewer: (id) => void nameNewBot(id),
   deleteRepoReviewer: (id) => stated(repoReviewers.remove(id)),
   renameRepoReviewer: (id, name) => stated(repoReviewers.rename(id, name)),
   setRepoReviewerPriority: (id, priority) => stated(repoReviewers.setPriority(id, priority)),

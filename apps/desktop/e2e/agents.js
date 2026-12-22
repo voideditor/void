@@ -403,7 +403,8 @@ chatFile("s3.jsonl", JSON.stringify({ kind: 0, v: { version: 3, sessionId: "copi
       const kanban = document.querySelector(".kanban").getBoundingClientRect();
       const box = document.querySelector(".kanban .new-chat .composer-box").getBoundingClientRect();
       const list = document.querySelector(".kanban-scroll .kanban-tasks > .new-chat-agents");
-      const sessions = document.querySelector(".kanban-scroll .kanban-group").getBoundingClientRect();
+      // Its last group, under Bots.
+      const sessions = [...document.querySelectorAll(".kanban-scroll .kanban-group")].at(-1).getBoundingClientRect();
       const rows = [...document.querySelectorAll(".kanban .new-chat-agent")].map((r) => r.getBoundingClientRect());
       return {
         bottom: Math.round(box.bottom),

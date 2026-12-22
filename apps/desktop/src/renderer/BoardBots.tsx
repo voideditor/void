@@ -1,20 +1,65 @@
-import type { RepoReviewer } from "../shared/types";
+import { Plus } from "lucide-react";
+import type { Project, RepoReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
 import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { botPriorityMenu } from "./priorityMenu";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { BoardSection } from "./BoardSections";
+import { BotIcon as Robot } from "./stateIcons";
+import { Tip } from "./Tip";
 import { BotIcon, botColor } from "./ui/BotIcon";
+
+/** Whether a project can have a review bot: a repository's, here (it reviews commits). */
+export const takesBots = (project: Project) => project.git && !project.needsSetup;
+
+/** The projects a new review bot can go in, each an entry that starts its onboarding there. */
+export type BotPlace = { label: string; id: string; run: () => void };
+export const botPlaces = (projects: Project[], newBot: (projectId: string) => void): BotPlace[] =>
+  projects.filter(takesBots).map((p) => ({ label: p.name, id: p.id, run: () => newBot(p.id) }));
+
+/** New ›'s Review bot: its onboarding, in the board's project; on every project's board, in the one picked. */
+export function newBotEntry(places: BotPlace[]): MenuEntry[] {
+  const [only] = places;
+  if (!only) return [];
+  const bot = { label: "Review bot", icon: <Robot size={14} /> };
+  return [places.length === 1 ? { ...bot, run: only.run } : { ...bot, submenu: places }];
+}
+
+/**
+ * Bots' +, at its heading's right end (the user's call, Dec 22, tried: "the bot thing has a + icon which starts the
+ * onboarding"): a new review bot's onboarding (NewBotOnboard, drawn back into this as it's closed); on every project's
+ * board, a menu of the projects it can go in first, where there are several.
+ */
+function NewBot({ places }: { places: BotPlace[] }) {
+  const [only] = places;
+  if (!only) return null;
+  const label = "New review bot";
+  if (places.length > 1) {
+    return (
+      <MoreMenu className="icon-button small new-bot" label={label} entries={places}>
+        <Plus size={14} />
+      </MoreMenu>
+    );
+  }
+  return (
+    <Tip label={label}>
+      <button type="button" className="icon-button small new-bot" aria-label={label} onClick={only.run}>
+        <Plus size={14} />
+      </button>
+    </Tip>
+  );
+}
 
 /**
  * A board's Bots (docs/design.md, Bots): its projects' PR reviewers, each the team's (shared), reviewing every commit in a
- * task here. Its heading as a group's, its arrow over its rows' robots (one's made in the box, its Makes a Review bot); each
+ * task here. Its heading as a group's, its arrow over its rows' robots, a + at its end that makes one (`places`); each
  * bot's row its own robot, in its color, where a task's dot is, and its ⋯ (`menuOf`) where a task's is. A bot, clicked, its
  * page (BotPage).
  */
-export function BoardBots({ bots, placeOf, folded, onFold, renaming, setRenaming, actions }: {
+export function BoardBots({ bots, places, placeOf, folded, onFold, renaming, setRenaming, actions }: {
   bots: RepoReviewer[];
+  places: BotPlace[];
   /** Its project's name, on every project's board. */
   placeOf: (projectId: string) => string | null;
   folded: boolean;
@@ -37,7 +82,7 @@ export function BoardBots({ bots, placeOf, folded, onFold, renaming, setRenaming
     if (name && name !== bot.name) actions.renameBot(bot.id, name);
   };
   return (
-    <BoardSection group="bots" name="Bots" count={bots.length} folded={folded} onFold={onFold}>
+    <BoardSection group="bots" name="Bots" count={bots.length} folded={folded} onFold={onFold} add={<NewBot places={places} />}>
       <div className="kanban-rows">
         {bots.map((bot) => (
           <BotRow key={bot.id} bot={bot} color={botColor(bot.id, bots)} place={placeOf(bot.projectId)} menu={menuOf(bot)} renaming={renaming === bot.id} onRenamed={renamed(bot)} onOpen={() => actions.openBot(bot)} />

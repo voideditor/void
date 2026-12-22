@@ -467,43 +467,31 @@ const launch = async () => {
   const session = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);
   check(projectMenu[0] === "New session" && session === "demo", "a project's ⋯: New session first, which opens its board, its box focused", { projectMenu, session });
 
-  // ---- a project's New review bot (under New session): its board's box making a Review bot, its description focused, what
-  // was typed kept, never opened out (the user's call, Dec 17: "just focus the chat and choose the correct setting"); from a
-  // task's page, its board, the same
-  const box = page.locator(".kanban .new-chat textarea");
-  await box.fill("Check the API");
-  const askBot = async () => {
+  // ---- a project's New review bot (under New session): its onboarding, over whatever page is shown (a task's here), as its
+  // board's Bots' + opens it (bot-page.js has the rest); closed, that page still, no bot made. The board's box, left
+  // making Repeats first, for what New session does with it after.
+  const pickFromMenu = async (label) => {
     await project().locator(":scope > .row").hover();
     await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-    await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New review bot")') }).click();
-    return until(
-      () =>
-        page.evaluate(() => {
-          const kanban = document.querySelector(".kanban");
-          const makes = kanban?.querySelector('.composer button[aria-label="Makes"] .pill-label')?.textContent ?? null;
-          const focused = !!document.activeElement?.matches(".kanban .new-chat textarea");
-          const folded = !!kanban && !kanban.querySelector(".composer-props");
-          return makes === "Review bot" && focused && folded ? { makes, text: document.activeElement.value, board: kanban.querySelector(".board-title")?.textContent ?? null } : null;
-        }),
-      3000,
-    );
+    await page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${label}")`) }).click();
   };
-  const onBoard = await askBot();
-  check(!!onBoard && onBoard.text === "Check the API" && onBoard.board === "demo", "New review bot, its board shown: its box making a Review bot, folded (never opened out), its description focused, what was typed kept", onBoard);
-  await box.fill("");
+  await page.locator('.kanban .composer-actions > [aria-label="Makes"]').click();
+  await page.locator(".select-menu .menu-item", { hasText: "Repeats" }).click();
+  await page.locator(".select-menu").waitFor({ state: "detached" });
   await page.locator('.kanban .task-row[data-title="Started one"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Started one");
-  const fromPage = await askBot();
-  check(!!fromPage && fromPage.board === "demo", "New review bot from a task's page: its board, its box making a Review bot, folded, focused", fromPage);
-  // From All projects (its box on this project, or on none): this project's board, its box the same.
+  await pickFromMenu("New review bot");
+  await page.locator(".onboard").waitFor();
+  const under = await page.locator(".page-title .bar-title").textContent();
+  await page.keyboard.press("Escape");
+  await page.locator(".onboard").waitFor({ state: "detached" });
+  const unmade = { under, after: await page.locator(".page-title .bar-title").textContent(), bots: (await page.evaluate(() => window.api.getState())).repoReviewers.length };
+  check(same(unmade, { under: "Started one", after: "Started one", bots: 0 }), "New review bot from a task's page: its onboarding over it; closed, that page still, no bot made", unmade);
+  // New session from All projects, this project's box left making Repeats: its board, its box making a Session again, folded,
+  // its description focused.
   await page.locator(".sidebar-head-label").click();
   await page.waitForFunction(() => document.querySelector(".sidebar-head-label")?.getAttribute("aria-pressed") === "true");
-  const fromAll = await askBot();
-  check(!!fromAll && fromAll.board === "demo", "New review bot from All projects: this project's board, its box making a Review bot, folded, focused", fromAll);
-  // New session then, the box still making a Review bot: a Session again, folded, its description focused.
-  await project().locator(":scope > .row").hover();
-  await project().locator(':scope > .row .row-buttons button[aria-label="More"]').click();
-  await page.locator(".menu .menu-item", { has: page.locator('.label:text-is("New session")') }).click();
+  await pickFromMenu("New session");
   const sessionAgain = await until(
     () =>
       page.evaluate(() => {
@@ -515,7 +503,7 @@ const launch = async () => {
       }),
     3000,
   );
-  check(!!sessionAgain && sessionAgain.board === "demo", "New session after New review bot: its board's box making a Session again, folded, focused", sessionAgain);
+  check(!!sessionAgain && sessionAgain.board === "demo", "New session from All projects, its box left on Repeats: its board's box making a Session again, folded, focused", sessionAgain);
   // + New: the current project's board, its box focused (Andrew's).
   await page.locator('.sidebar-top .row-main .label:text-is("New")').click();
   const fromNew = await until(() => page.evaluate(() => (document.activeElement?.matches(".kanban .new-chat textarea") ? document.querySelector(".kanban .board-title")?.textContent : null)), 3000);

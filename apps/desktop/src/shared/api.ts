@@ -155,10 +155,12 @@ export interface Api {
    * the AI said, each by its message that has them.
    */
   searchChats: (query: string, chats: string[]) => Promise<ChatHit[]>;
-  /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
+  /** A PR reviewer (its board's Bots' +), named, what it checks written or not yet: one that runs here, whatever `runs` asks (the cloud's off for now). */
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean; priority?: Priority }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
+  /** One still called New bot, its instructions left: named by the model from them, once there's enough. */
+  nameRepoReviewer: (id: string) => Promise<void>;
   /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */

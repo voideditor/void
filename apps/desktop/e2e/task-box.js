@@ -884,7 +884,67 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const afterLeaving = { chip: await page.locator(".kanban .composer .just-me").count(), tinted: await page.locator(".app.incognito").count() };
   check(same(afterLeaving, { chip: 0, tinted: 0 }), "Just me off once its board's left (a session opened, then back)", afterLeaving);
 
-  check(logs.length === 0, "no errors", logs);
+  // ---- ⌘↩ (Ctrl+Enter off a Mac), whatever's picked: made and never opened, the box ready for the next at once, empty and
+  // focused, nothing of what was sent left in it (the user's call, Dec 21: "if the user presses cmd+enter on the board it just
+  // submits the item without opening it")
+  const inPlace = process.platform === "darwin" ? "Meta+Enter" : "Control+Enter";
+  const readyForNext = () => until(() => page.locator(box).evaluate((el) => document.activeElement === el && !el.readOnly && !el.value), 3000);
+  const leftBoard = async () => (await page.locator(".kanban").count()) === 0 || (await page.locator(".bot-page").count()) > 0;
+  /** A text file dropped on the box, its card shown. */
+  const attach = async (name) => {
+    await page.locator(box).evaluate((el, name) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([`The ${name}`], name, { type: "text/plain" }));
+      el.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }));
+    }, name);
+    const card = page.locator(`.kanban .file-card[data-name="${name}"]`);
+    await card.waitFor({ timeout: 5000 });
+    return card;
+  };
+  // A session with a file: it runs with it, unopened; the file isn't the next one's.
+  await page.fill(box, "Read the plan");
+  const planFile = await attach("plan.txt");
+  await page.press(box, inPlace);
+  await row("Read the plan").waitFor({ timeout: 5000 });
+  const withFile = { ready: !!(await readyForNext()), file: await planFile.count(), opened: await leftBoard() };
+  check(same(withFile, { ready: true, file: 0, opened: false }), "⌘↩ with a file: its row on the board, never opened; the box empty and focused, the file gone from it", withFile);
+  const ranWithFile = await until(() => {
+    const task = titled("Read the plan");
+    return task?.messages.at(-1)?.role === "assistant" && task.messages[0].parts?.some((p) => p.filename === "plan.txt");
+  }, 30000);
+  check(!!ranWithFile, "and it runs, with its file, never opened", titled("Read the plan")?.messages.map((m) => m.role) ?? null);
+  // A review bot, ⌘↩ in its Name: made, its page not opened; the box folded and back to Session, the cursor in its description.
+  await page.fill(box, "Check documentation for outdated instructions");
+  await toggle.click();
+  await props.waitFor();
+  await pick("Makes", "Review bot");
+  await title.fill("Documentation");
+  await title.press(inPlace);
+  const botMade = await page.locator('.kanban .bot-row[data-bot="Documentation"]').waitFor({ timeout: 5000 }).then(() => true, () => false);
+  const fromName = { made: botMade, ready: !!(await readyForNext()), folded: !!(await until(async () => (await props.count()) === 0, 3000)), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
+  check(same(fromName, { made: true, ready: true, folded: true, makes: "Session", opened: false }), "⌘↩ in a review bot's Name: the bot made, its page not opened; the box folded, back to Session, the cursor in its empty description", fromName);
+  // Repeats: scheduled and made now, not opened; the box back to Session.
+  await pick("Makes", "Repeats");
+  await page.fill(box, "Sweep stale branches");
+  await page.press(box, inPlace);
+  const scheduled = !!(await until(() => titled("Sweep stale branches")?.recurringId, 15000));
+  await row("Sweep stale branches").waitFor({ timeout: 5000 });
+  const repeats = { scheduled, ready: !!(await readyForNext()), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
+  check(same(repeats, { scheduled: true, ready: true, makes: "Session", opened: false }), "⌘↩ with Repeats: scheduled and made now, not opened; the box empty and focused, back to Session", repeats);
+  // One that fails (its worktree can't be made: the worktrees' folder chosen is gone): the board still shown, what was typed
+  // and the file sent back in its box, its row gone.
+  const missing = path.join(WORK, "missing");
+  fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: missing }));
+  await page.fill(box, "Retry this session");
+  const retryFile = await attach("retry.txt");
+  await page.press(box, inPlace);
+  await page.locator(".error-popup", { hasText: missing }).waitFor({ timeout: 10000 });
+  const restored = await until(async () => (await page.inputValue(box)) === "Retry this session" && (await retryFile.count()) === 1 && (await row("Retry this session").count()) === 0, 5000);
+  check(!!restored, "⌘↩ that fails: the board still shown, what was typed and its file back in its box, its row gone", { typed: await page.inputValue(box), file: await retryFile.count(), row: await row("Retry this session").count() });
+  fs.rmSync(path.join(DATA, "worktrees.json"));
+
+  const unexpected = logs.filter((line) => !line.includes(`${missing} isn’t there any more.`));
+  check(unexpected.length === 0, "no errors (but the one made to fail)", unexpected);
   await app.close();
   console.log(failures === 0 ? "\nall passed" : `\n${failures} failed`);
   process.exit(failures === 0 ? 0 : 1);

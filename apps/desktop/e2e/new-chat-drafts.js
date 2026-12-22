@@ -41,7 +41,9 @@ git(origin, "branch", "team/preview", preview);
 const local = git(REPO, "commit-tree", "main^{tree}", "-p", "main", "-m", "Local");
 git(REPO, "branch", "local-only", local);
 for (const branch of ["alpha", "beta"]) git(REPO, "worktree", "add", "-q", "-b", branch, path.join(WORK, branch));
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
+const other = path.join(WORK, "other");
+git(WORK, "clone", "-q", REPO, other);
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-other", name: "other", path: other }]));
 
 (async () => {
   const app = await electron.launch({
@@ -70,17 +72,12 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   /** The Kanban's box is for `label`'s place (a worktree, or main: a new worktree off it), as its Worktree picker says. */
   const showing = (label) =>
     page.waitForFunction((label) => document.querySelector('.new-chat button[aria-label="Worktree"]')?.textContent === label, label, { timeout: 10000 });
-  /** The project's Kanban, from its row in the sidebar: its box, for a new worktree. */
-  const openNewWorktree = async (checkout = "main") => {
+  /** Going back to the board restores the last pick without moving any draft. */
+  const openBoard = async (expected) => {
     await project.locator(".row-main").click();
-    await showing(checkout);
+    await showing(expected);
   };
-  /**
-   * The Kanban's box for a worktree (it has no chat yet, so no task on the Kanban): picked in its Worktree picker, from a new
-   * worktree's, with nothing typed there (what's typed would go along).
-   */
-  const openWorktree = async (label) => {
-    await openNewWorktree();
+  const pick = async (label) => {
     await page.click('.kanban .new-chat button[aria-label="Worktree"]');
     await page.getByRole("option", { name: label, exact: true }).click();
     await showing(label);
@@ -93,44 +90,48 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
     await page.waitForSelector('.composer button[aria-label="Send"]', { timeout: 20000 });
   };
 
-  // ---- the box has what's typed for each worktree picked in it
-  await openWorktree("alpha");
+  // ---- the pick and draft are the project's, including on All projects and after a restart
+  await openBoard("main");
+  await pick("alpha");
   check((await typed()) === "", "a worktree picked, the box starts empty", await typed());
   await box.fill("alpha's task");
-  await openWorktree("beta");
+  await page.locator(".tree .row-main", { has: page.locator('.label:text-is("other")') }).click();
+  await showing("main");
+  check((await typed()) === "", "another project has its own checkout and draft", await typed());
+  await openBoard("alpha");
+  await page.locator(".sidebar-head-label", { hasText: "Projects" }).click();
+  await page.locator('.kanban button[aria-label="Project"]').waitFor();
+  await showing("alpha");
+  check((await typed()) === "alpha's task", "All projects shares the project's pick and draft", await typed());
+  await page.reload();
+  await showing("alpha");
+  check((await typed()) === "alpha's task", "after a reload, both are still there", await typed());
+
+  // A missing worktree falls back to the checkout without moving its draft. Put it back after picking another.
+  const alpha = path.join(WORK, "alpha");
+  git(REPO, "worktree", "remove", alpha);
+  await page.reload();
+  await showing("main");
+  await pick("beta");
   check((await typed()) === "", "another worktree's doesn't have what was typed in the first", await typed());
   await box.fill("beta's task");
-  await openWorktree("alpha");
-  check((await typed()) === "alpha's task", "back in the first, what was typed there is there again", await typed());
-  await openWorktree("beta");
-  check((await typed()) === "beta's task", "and in the other, its own", await typed());
-
-  // ---- after a reload, as after a restart
+  git(REPO, "worktree", "add", "-q", alpha, "alpha");
   await page.reload();
-  await page.waitForSelector(".sidebar .row");
-  await openWorktree("alpha");
-  check((await typed()) === "alpha's task", "after a reload, it's still there", await typed());
-  await openWorktree("beta");
-  check((await typed()) === "beta's task", "in each worktree", await typed());
-
-  // ---- sent: the chat shows; the first's is still there after it; the box is empty for where it was sent from
+  await showing("beta");
+  check((await typed()) === "beta's task", "the most recent pick wins, with its own draft", await typed());
   await send("beta's task");
-  await openWorktree("alpha");
-  check((await typed()) === "alpha's task", "with a chat shown in between, it's still there", await typed());
-  // Its task, on the Kanban, named for its chat now.
-  await project.locator(".row-main").click();
+  await openBoard("beta");
+  check((await typed()) === "", "sending clears the draft, not the pick", await typed());
+  await pick("alpha");
+  check((await typed()) === "alpha's task", "with a chat shown in between, the first draft is still there", await typed());
   await page.locator(`.kanban .task-row[data-title="beta's task"]`).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");
-  // Back goes to the project's Kanban; the worktree's new chat is its Worktree picker away.
   await page.locator(".page-title .crumb").click();
   await page.locator(`.kanban .task-row[data-title="beta's task"][data-linked]`).waitFor({ timeout: 5000 });
-  await page.click('.new-chat button[aria-label="Worktree"]');
-  await page.getByRole("option", { name: "beta", exact: true }).click();
-  await showing("beta");
-  check((await typed()) === "", "sent, it's gone from the box for its worktree", await typed());
+  await showing("alpha");
+  check((await typed()) === "alpha's task", "opening another task doesn't change the pick", await typed());
 
   // ---- search branch names, not their paths; Escape leaves the draft and the picked worktree alone
-  await openWorktree("alpha");
   const picker = page.locator('.new-chat button[aria-label="Worktree"]');
   const search = page.getByPlaceholder("Search branches");
   const options = page.getByRole("option");
@@ -169,22 +170,20 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   // Another page between: beta's task.
   await page.locator(`.kanban .task-row[data-title="beta's task"]`).click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "beta's task");
-  await openNewWorktree();
+  await openBoard("main");
   check((await typed()) === "alpha's task", "the place picked keeps it", await typed());
   await send("alpha's task");
-  await openNewWorktree();
+  await openBoard("main");
   check((await typed()) === "", "sent from there, the box for a new worktree is empty again", await typed());
-  await openWorktree("alpha");
+  await pick("alpha");
   check((await typed()) === "", "and the worktree it was typed in doesn't have it: it went with the box", await typed());
 
   // ---- a branch without a worktree: keep the draft, start a new task branch from that commit
-  const startFrom = async (base, draft, tip, checkout = "main") => {
-    await openNewWorktree(checkout);
+  const startFrom = async (previous, base, draft, tip) => {
+    await openBoard(previous);
     const before = git(REPO, "branch", "--format=%(refname:short)").split("\n");
     await box.fill(draft);
-    await page.click('.kanban .new-chat button[aria-label="Worktree"]');
-    await page.getByRole("option", { name: base, exact: true }).click();
-    await showing(base);
+    if (base !== previous) await pick(base);
     check((await typed()) === draft, `picking ${base} keeps what's typed`, await typed());
     await send(draft);
     const folder = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === draft)?.worktreePath;
@@ -192,12 +191,14 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
     const head = folder && git(folder, "rev-parse", "HEAD");
     check(branch && !before.includes(branch) && branch !== base && head === tip, `the task is on a new branch at the tip of ${base}`, { folder, branch, head, tip });
   };
-  await startFrom("team/preview", "Check the preview", preview);
-  // A second task must not start from the cached tip when origin has moved.
+  await startFrom("alpha", "team/preview", "Check the preview", preview);
+  // Remember the branch, not its old tip. Send again without opening the picker.
   const next = git(origin, "commit-tree", "main^{tree}", "-p", preview, "-m", "Next");
   git(origin, "update-ref", "refs/heads/team/preview", next);
-  await startFrom("team/preview", "Check the update", next);
-  await startFrom("local-only", "Check local edits", local);
+  await page.reload();
+  await showing("team/preview");
+  await startFrom("team/preview", "team/preview", "Check the update", next);
+  await startFrom("team/preview", "local-only", "Check local edits", local);
   check(git(REPO, "branch", "--show-current") === "main" && git(REPO, "rev-parse", "HEAD") === git(origin, "rev-parse", "main"), "the project's checkout stays on main at its original commit");
 
   // A detached checkout and a branch named after its folder must offer two different starting commits.
@@ -206,8 +207,10 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
   git(REPO, "branch", folder, local);
   git(REPO, "switch", "-q", "--detach", original);
   await page.reload();
-  await startFrom(folder, "Use the named branch", local, "Detached HEAD");
-  await startFrom("Detached HEAD", "Use the checkout", original, "Detached HEAD");
+  await startFrom("local-only", folder, "Use the named branch", local);
+  await startFrom(folder, "Detached HEAD", "Use the checkout", original);
+  await page.reload();
+  await showing("Detached HEAD");
   check(git(REPO, "branch", "--show-current") === "" && git(REPO, "rev-parse", "HEAD") === original, "the checkout stays detached at its original commit");
 
   const saved = await page.evaluate(() => localStorage.getItem("new-chat-drafts"));

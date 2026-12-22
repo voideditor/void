@@ -600,8 +600,9 @@ group's heading, every row's columns the same, 8 apart, each cell in its own col
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver in a hue shift (`--running-from` to
 `--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
-and back as it flows. For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at
-work); done since you last looked, `--dot-new`; none once you've seen it.
+and back as it flows. Every dot at work flows and breathes in step across boards and the sidebar, a dot's first frame too.
+For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at work); done since you
+last looked, `--dot-new`; none once you've seen it.
 In progress shows the dot alone. Other tasks show their group's icon, Todo's and Backlog's with the dot while there's
 something to see (6 across, in the middle of its ring: a task at work in Backlog still says so; the user's call, Dec 19:
 "todo/backlog should show the dot overlayed on the status symbol keep that"); Repeats' with it over it only while it's for
@@ -1546,7 +1547,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Detached HEAD if it isn't on a branch; a plain folder's name; No folder if absent): never "New worktree". For sessions,
   other local and origin branches without a row of their own follow. Picking one keeps the draft and starts a new worktree
   from that branch when sent, without switching an existing checkout. The picker asks origin for names on open and
-  fetches a missing or stale branch only when needed to start a session.
+  fetches a missing or stale branch only when needed to start a session. Each project remembers the last worktree or
+  starting branch picked on this computer, including on All projects, after sending and after a restart. Picking the
+  project’s checkout follows its HEAD again. If a picked worktree is gone or on another branch, use the checkout.
   With a choice of branches, the list opens with **Search branches** focused. Match any part of the displayed name,
   ignoring case. Keep the search still as results change: the menu uses its full width (360 at most) and keeps the
   unfiltered list's height up to the usual searched list limit. Enter or a click picks a result; Escape cancels.
@@ -1555,9 +1558,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each show their agent's logo in `--muted` until hovered.
   Picking one attaches it to the box as Markdown. Every board has the same box, every choice in it (where one can't be made, sending says why:
   a review bot or a repeating session needs a project). Enter creates the selected kind and opens its page.
-  ⌘Enter (Ctrl+Enter off a Mac) creates it too but stays on the board, its row there, the box emptied for the next (the
-  user's call, Dec 20: "cmd+enter to send without going to the chat"; never said in the box: "dont mention this in the
-  chatbar"; it made a review bot, whatever was picked, till then). A repeating
+  ⌘Enter (Ctrl+Enter off a Mac), in its description or its Name, creates it too but stays on the board, its row there, the
+  box emptied for the next, its files too, the cursor in its description (the user's call, Dec 20: "cmd+enter to send
+  without going to the chat"; never said in the box: "dont mention this in the chatbar"; it made a review bot, whatever
+  was picked, till then). One that can't be made puts what was typed and its files back in the box. A repeating
   session runs immediately, then on its schedule while the app is open (one missed while it was
   closed, once, within a minute of it opening). ⌘W on a task's page closes the tab in front as its × does, asking first,
   its dialog as the ×'s (an agent's; the Main agent's, Close Main agent?); on a page with no tab, it
@@ -2271,8 +2275,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   you still waiting for delivery join in the queue instead. Both show one bubble, one newline between sends, files
   in order. Never join across reports, other senders or messages the agent has already taken in during its turn.
   If a save fails, the unsent text and files return ahead of your draft.
-  Until the app starts delivery, hover to Remove a local message (`X` in place of Edit) and restore it to the focused draft,
-  or drag to reorder messages. Agent reports share the delivery order and appear as agent activity only.
+  Until delivery starts, hover for the same Copy and Edit buttons as on a sent message. The pencil returns your
+  message and files to the focused input box, ahead of any draft. Drag to reorder messages. Agent reports share
+  the delivery order and appear as agent activity only.
   Codex accepts input as soon as its turn starts, including while thinking. The transcript places it where Codex
   reports the user message, keeping completed output before it and dropping any draft Codex abandoned.
   Claude Code takes it with its next tool

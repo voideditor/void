@@ -140,7 +140,7 @@ export class AppUpdates {
     this.prompt = this.actions.ask({
       type: "warning",
       message: `Interrupt ${count} active ${count === 1 ? "session" : "sessions"} and update Void?`,
-      detail: `Void will save progress before installing ${this.found.version}. You can resume interrupted chats after restarting.`,
+      detail: "You can easily resume your sessions after updating.",
       buttons: ["Cancel", "Interrupt and Update"],
       defaultId: 0,
       cancelId: 0,

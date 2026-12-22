@@ -15,7 +15,9 @@
 // chat doesn't move for it. A chat keeping to its bottom does so in every frame, without macOS's
 // scrollbar showing, as it does for a script's scroll. In light and dark, at a few widths, with the
 // column beside the chat open and closed (each tab's own, and each chat's outside one: opened in each task's own chat's and
-// one agent's, the other agents' kept closed, so tabs shown one after another have theirs open and closed).
+// one agent's, the other agents' kept closed, so tabs shown one after another have theirs open and closed). A browser tab's page,
+// a native view drawn over the window, beside a chat of 400 messages: shown only once the frame with its box is drawn, hidden
+// only once the one without it is, as chats, the Kanban, the column's tabs and the column itself are shown and hidden.
 // Its parts, in turn: PARTS. Run alone, it goes through all of them in one app; given one (e2e/run.js runs each apart, at
 // once: --parts lists them), just that one, on a world and app of its own, first left as the parts before it leave what it
 // relies on (its size and theme, the column beside the chat, a terminal started at another width).
@@ -56,6 +58,7 @@ const PARTS = [
   "900, dark: the column's tabs",
   "1600, light, no side column",
   "1600, light, no side column: long chats",
+  "the browser's page",
   "what's made",
 ];
 if (process.argv[2] === "--parts") {
@@ -246,6 +249,8 @@ function installRecorder() {
       // Whether it shows no words at all; a terminal, whether it's drawn to the width it's shown at.
       sideBlank: view ? !view.textContent.trim() : null,
       sideFits: view?.classList.contains("terminal-view") ? view.querySelector(".xterm-screen").getBoundingClientRect().width <= view.getBoundingClientRect().width : null,
+      // The box a browser tab's page is drawn over (a native view, not the page's: the browser's part checks it against each frame).
+      web: rect(document.querySelector(".browser-viewport[data-page]")),
       // The Kanban's box, what's typed and the other agents' chats on the board.
       page: page ? `${[...page.querySelectorAll(".pill .pill-label")].map((p) => p.textContent).join(" · ")} "${page.querySelector("textarea")?.value}" ${kanban?.querySelectorAll(".new-chat-agent").length ?? 0}` : null,
       // What's being made's page (a project's), there at once, quiet until it's made: its title.
@@ -266,11 +271,15 @@ function installRecorder() {
   document.body.appendChild(probe);
   let on = false;
   let frames = [];
+  /** When each frame was laid out, on the clock the main process keeps too. */
+  let times = [];
   const tick = () => {
     if (!on) return;
     const observer = new ResizeObserver(() => {
       observer.disconnect();
-      if (on) frames.push(sample());
+      if (!on) return;
+      frames.push(sample());
+      times.push(performance.timeOrigin + performance.now());
     });
     observer.observe(probe);
     requestAnimationFrame(tick);
@@ -278,6 +287,7 @@ function installRecorder() {
   window.flicker = {
     start() {
       frames = [];
+      times = [];
       on = true;
       requestAnimationFrame(tick);
     },
@@ -286,6 +296,7 @@ function installRecorder() {
       return frames.map((f) => JSON.parse(f));
     },
     last: () => frames.length ? JSON.parse(frames.at(-1)) : null,
+    times: () => times,
     /**
      * An app's chat is shown: its task's page, titled `task` (its first chat's title), and over it its tab `view` (an agent's:
      * `agent:` and its key), or with none given, no agent's (its task's own chat's).
@@ -864,6 +875,91 @@ function installRecorder() {
   if (part("1600, light, no side column: long chats")) {
     if (ONLY) await at1600();
     await heavy("1600, light, no side column");
+  }
+
+  // ---- a browser tab's page beside a chat of 400 messages. It's a native view, drawn over the window the moment it's told,
+  // while the window's frames take as long as they take to lay out and paint: so each change to it is checked against them.
+  if (part("the browser's page")) {
+    await resize(1200);
+    await open("Heavy two");
+    const column = page.locator('.panel-toggles button[aria-label="Side panel"]');
+    if ((await column.getAttribute("aria-pressed")) !== "true") await column.click();
+    await openByHand(page);
+    await page.locator('.side-new-option:has-text("Browser")').click();
+    const file = path.join(WORK, "page.html");
+    fs.writeFileSync(file, '<!doctype html><title>Green page</title><body style="background:#00cf60">');
+    await page.fill(".browser-address", `file://${file}`);
+    await page.press(".browser-address", "Enter");
+    await page.locator(".side-tab", { hasText: "Green page" }).waitFor();
+    // Its view, each time it's shown, moved or hidden: when, on the clock the window's frames are timed by, and how it's left.
+    const view = () => app.evaluate(({ BrowserWindow }) => {
+      const child = BrowserWindow.getAllWindows()[0].contentView.children.find((c) => c.webContents);
+      const b = child.getBounds();
+      return { visible: child.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") };
+    });
+    await app.evaluate(({ WebContentsView }) => {
+      globalThis.nativeLog = [];
+      for (const name of ["setVisible", "setBounds"]) {
+        const original = WebContentsView.prototype[name];
+        WebContentsView.prototype[name] = function (...args) {
+          const result = original.apply(this, args);
+          const b = this.getBounds();
+          globalThis.nativeLog.push({ at: performance.timeOrigin + performance.now(), visible: this.getVisible(), bounds: [b.x, b.y, b.width, b.height].join(" ") });
+          return result;
+        };
+      }
+    });
+    for (const end = Date.now() + 5000; !(await view()).visible && Date.now() < end; ) await sleep(25);
+    /** How long after its frame the page may follow: three frames at 60 Hz (it waits for the next to start). */
+    const LATE = 50;
+    /** A frame's box and the view's bounds are the same, but for rounding. */
+    const near = (box, bounds) => !!box && !!bounds && box.split(" ").every((v, i) => Math.abs(Number(v) - Number(bounds.split(" ")[i])) <= 1);
+    /**
+     * `act`, checked as `show` checks it; and each change to the page's view against the window's frames, the last laid out
+     * before it: shown, or moved, only over one drawn with its box there; hidden only once one's drawn without it; either within
+     * LATE of the first such frame, or three frames on a slow computer (a long frame laid out again at once not counted). Left
+     * shown over the last frame's box, or hidden with none.
+     */
+    const browserPage = async (what, act, isShown) => {
+      let was = await view();
+      await app.evaluate(() => (globalThis.nativeLog.length = 0));
+      const frames = await show(what, act, isShown);
+      const times = await page.evaluate(() => window.flicker.times());
+      const log = await app.evaluate(() => globalThis.nativeLog);
+      const bad = [];
+      for (const now of log) {
+        if (now.visible === was.visible && (!now.visible || now.bounds === was.bounds)) continue;
+        const at = times.findLastIndex((t) => t < now.at);
+        const first = now.visible ? frames.findIndex((f) => near(f.web, now.bounds)) : frames.findIndex((f) => !near(f.web, was.bounds));
+        const drawn = at >= 0 && first >= 0 && at >= first && (now.visible ? near(frames[at].web, now.bounds) : !near(frames[at].web, was.bounds));
+        const late = first >= 0 ? Math.round(now.at - times[first]) : null;
+        // Frames drawn since: those laid out apart (a long frame's laid out again within a millisecond or two).
+        const since = times.slice(first + 1, at + 1).filter((t, i, all) => t - (all[i - 1] ?? times[first]) > 4).length;
+        if (!drawn || (late > LATE && since > 3)) bad.push({ [now.visible ? `shown at ${now.bounds}` : "hidden"]: `${at < 0 ? "before any frame" : `after frame ${at} (${frames[at].web ?? "no box"})`}, its box ${now.visible ? "first drawn" : "first gone"} in frame ${first}, ${late} ms and ${since} frames after it` });
+        was = now;
+      }
+      check(bad.length === 0, `${what}: the page shows over its box once it's drawn, and goes as it does`, bad);
+      const last = frames.at(-1), end = await view();
+      check(last.web ? end.visible && near(last.web, end.bounds) : !end.visible, `${what}: the page ends ${last.web ? "over its box" : "hidden"}`, { box: last.web, view: end });
+    };
+    const shownWith = (kind) => [([row, view, kind]) => window.flicker.shows(row, view) && !!document.querySelector(`.side-tab.selected[data-side-tab="${kind}"]`), [...AGENTS["Heavy two"], kind]];
+    const withPage = shownWith("browser");
+    await browserPage("the browser's page: its task's own chat of 400 messages (Main agent), from the agent's beside it", await click(tabButton("Main agent")), shown("Heavy one"));
+    await browserPage("the browser's page: the agent's tab again, its chat of 400 messages", await click(agentTab("Heavy two")), withPage);
+    await browserPage("the browser's page: Back, from the chat beside it: its project's Kanban", await click(back), kanban());
+    await browserPage("the browser's page: its task's row, from the Kanban", await click(row("Heavy one")), shown("Heavy one"));
+    await browserPage("the browser's page: its agent's tab, from its task's chat", await click(agentTab("Heavy two")), withPage);
+    await browserPage("the browser's page: a new tab beside it (+)", await click(page.locator('.side-tabs button[aria-label="New tab"]')), shownWith("new"));
+    await browserPage("the browser's page: its tab again", await click(page.locator('.side-tab[data-side-tab="browser"] .side-tab-main')), withPage);
+    await browserPage("the browser's page: the column hidden", await click(column), () => !document.querySelector(".side"));
+    await browserPage("the browser's page: the column shown again", await click(column), withPage);
+    // Left as it was: its tab closed, the column hidden.
+    await page.locator('.side-tab[data-side-tab="browser"]').hover();
+    await page.locator('.side-tab[data-side-tab="browser"] .side-tab-close').click();
+    await page.waitForFunction(() => !document.querySelector('.side-tab[data-side-tab="browser"]'));
+    await column.click();
+    await page.waitForFunction(() => !document.querySelector(".side"));
+    await resize(1600);
   }
 
   // ---- the column beside the chat open again: Refresh, what's made, the worktree shown archived and deleted

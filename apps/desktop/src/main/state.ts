@@ -75,11 +75,14 @@ async function projectWorktrees(project: StoredProject, threads: ThreadInfo[], l
     const past = layout.pastBranches[w.path];
     if (past?.length) w.past = past;
   }
-  return { git, branch: ownBranch(project.path, found.worktrees), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
+  return { git, ...checkoutOf(project.path, found.worktrees), worktrees: listed, archived: (w: Worktree) => away.has(w.path) || (marked.has(w.path) && !taken.has(w.path)) };
 }
 
-/** The branch its own checkout's on, as a worktree's label has it (Project.branch); none with no folder, or its folder gone. */
-const ownBranch = (dir: string | undefined, worktrees: Worktree[]): string | null => (dir && existsSync(dir) ? (worktrees.find((w) => w.isMain)?.label ?? null) : null);
+/** Keep the label separate from the ref: a detached checkout has a folder name but isn't on a branch. */
+function checkoutOf(dir: string | undefined, worktrees: Worktree[]) {
+  const own = dir && existsSync(dir) ? worktrees.find((w) => w.isMain) : undefined;
+  return { branch: own?.label ?? null, checkoutBranch: own?.branch ?? null };
+}
 
 let readingThreads: Promise<ThreadInfo[]> | undefined;
 
@@ -114,7 +117,7 @@ export async function ownWorktrees(): Promise<(worktreePath: string) => boolean>
  * its worktrees in their saved order (anything new on top) and that order kept in `layout`.
  */
 async function shownProject({ project, name, remote, teamScope }: Listed, threads: ThreadInfo[], layout: Layout, own: (worktreePath: string) => boolean): Promise<Project> {
-  const [{ git, branch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
+  const [{ git, branch, checkoutBranch, worktrees, archived }, defaultBranch, repo] = await Promise.all([
     projectWorktrees(project, threads, layout),
     project.path ? branchFor(project.path, project.mergeInto) : null,
     projectRepo(project),
@@ -127,7 +130,7 @@ async function shownProject({ project, name, remote, teamScope }: Listed, thread
   // A project created without a folder still supports text-only sessions. A disconnected one needs its folder back.
   const needsSetup = project.id !== NO_PROJECT && branch === null && (remote !== null || detachedRepo !== undefined || !!project.path);
   // Archived ones keep their place in the order, for when they're back.
-  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...(teamScope && { teamScope }), branch, repo: remote ?? repo, needsSetup, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
+  const listed = { ...shown, name, path: project.path ?? null, git, defaultBranch, ...(teamScope && { teamScope }), branch, checkoutBranch, repo: remote ?? repo, needsSetup, worktrees: arranged.items.filter((w) => !archived(w)), archived: arranged.items.filter(archived) };
   return remote === null ? listed : { ...listed, remote: true };
 }
 

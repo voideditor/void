@@ -49,7 +49,7 @@ function seed() {
   for (const kind of ["long", "short"]) {
     fs.mkdirSync(path.join(WORK, kind, "threads"), { recursive: true });
     fs.writeFileSync(path.join(WORK, kind, "projects.json"), JSON.stringify([{ id: "p-big", name: "big" }]));
-    fs.writeFileSync(path.join(WORK, kind, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
+    fs.writeFileSync(path.join(WORK, kind, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
   }
   for (let i = 0; i < CHATS; i++) {
     const id = randomUUID();
@@ -57,7 +57,7 @@ function seed() {
       { id: randomUUID(), role: "user", text: `Chat ${i}, turn ${turn}`, createdAt: at + i * 10 + turn * 2 },
       { id: randomUUID(), role: "assistant", text: `Done with turn ${turn}.`, parts: reply(turn), createdAt: at + i * 10 + turn * 2 + 1, finished: true },
     ]);
-    const chat = { id, projectId: "p-big", worktreePath: null, worktreeLabel: "", title: `Chat ${i}`, createdAt: at + i * 10, updatedAt: at + i * 10 + 5, model: "claude-opus-5-5", mode: "chat", messages };
+    const chat = { id, projectId: "p-big", worktreePath: null, worktreeLabel: "", title: `Chat ${i}`, createdAt: at + i * 10, updatedAt: at + i * 10 + 5, model: "claude-opus-5-5", messages };
     const short = { ...chat, messages: messages.map((m) => (m.parts ? { ...m, parts: [{ type: "text", text: m.text, state: "done" }] } : m)) };
     fs.writeFileSync(path.join(WORK, "long", "threads", `${id}.json`), JSON.stringify(chat, null, 2));
     fs.writeFileSync(path.join(WORK, "short", "threads", `${id}.json`), JSON.stringify(short, null, 2));

@@ -141,8 +141,25 @@ img.viewed {
   margin: auto;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  cursor: default;
+  cursor: zoom-in;
+  touch-action: none;
   will-change: transform, clip-path;
+}
+
+.image-viewer-image.zoomed {
+  cursor: grab;
+  will-change: auto;
+}
+
+.image-viewer-image.zoomed:active {
+  cursor: grabbing;
+}
+
+/* Only discrete steps ease. A drag, pinch or scroll always follows the pointer directly. */
+@media (prefers-reduced-motion: no-preference) {
+  .image-viewer-image.eased {
+    transition: transform 160ms cubic-bezier(0.2, 0, 0, 1);
+  }
 }
 
 /* The image's right-click menu is portalled beside the viewer, above its dimmed backdrop. */
@@ -169,8 +186,14 @@ body:has(> .image-viewer) .menu {
   cursor: default;
 }
 
-.image-viewer-nav .icon-button:focus-visible {
+.image-viewer-nav button:focus-visible {
   background: var(--hover);
+}
+
+.image-viewer-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border);
 }
 
 /* As in a dialog's header, on its own surface so the dimmed window can't obscure the X. */

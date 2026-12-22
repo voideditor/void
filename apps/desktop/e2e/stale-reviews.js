@@ -75,7 +75,6 @@ else {
 );
 // Data used before (site, made elsewhere), so the app opens on itself; site wasn't made here, so it has no reviewers.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-site", name: "site", path: SITE }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const readJson = (file, empty) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : empty);
 const runs = () => readJson(path.join(DATA, "review-runs.json"), []);
 const thread = (id) => readJson(path.join(DATA, "threads", `${id}.json`), null);
@@ -189,7 +188,7 @@ const callsIn = (chat) => (chat?.messages ?? []).flatMap((m) => (m.parts ?? []).
   await until(async () => (await shown()) === "on", 5000);
   check((await shown()) === "on", "Settings › Toggles › Interrupt review bots: a switch, on");
   const labels = await page.locator('.settings-page [data-section="configurations"] .setting > .setting-label > .setting-name').allInnerTexts();
-  check(labels.indexOf("Interrupt review bots") === labels.indexOf("Memory model") + 1, "its row right after Memory model", labels);
+  check(labels.includes("New worktree mode") && labels.indexOf("Interrupt review bots") === labels.indexOf("New worktree mode") + 1, "its row right after New worktree mode", labels);
   const about = await row.locator(".setting-label > .setting-about").textContent();
   check(about === TOOLTIP, `What it does under its label: "${TOOLTIP}"`, about);
   await shot("settings");

@@ -1,8 +1,8 @@
 import { Chat } from "@ai-sdk/react";
 import type { ChatStatus, ChatTransport, UIMessage, UIMessageChunk } from "ai";
-import { savedLog } from "../shared/specState";
+import { savedLog } from "../shared/messages";
 import type { AppState, Thread } from "../shared/types";
-import { api, errorMessage, on } from "./api";
+import { api, errorMessage, held, on } from "./api";
 import { chatIn, letGo, readChat } from "./chatMessages";
 import { whenMade } from "./making";
 import { queryClient, stateKey } from "./queries";
@@ -94,7 +94,7 @@ function asSaved(thread: Thread): Chat<UIMessage> | null {
  * Whether a reply's going in the chat: streaming here (its AI SDK Chat's `status`), or going as the app has it (`going`,
  * AppState.replying: asked for, which the main process does before it answers with what's sent; or its stream here over but
  * not saved and over there yet). So it starts in the frame the chat shows what's sent in, and ends in the frame it's shown
- * saved in, as the rest of the app (its task's row) does. No flash of a paused Spec or Resume between replies.
+ * saved in, as the rest of the app (its task's row) does. No flash of Resume between replies.
  */
 export const isReplying = (status: ChatStatus, going: boolean): boolean => status === "submitted" || status === "streaming" || going;
 
@@ -108,14 +108,17 @@ async function savedNow(threadId: string): Promise<Thread | null> {
  * messages held while it goes (chatMessages.ts), whether it's drawn or not.
  */
 export async function replyToSaved(threadId: string): Promise<void> {
-  // The last reply may still be closing (a spec's next one asked for as it ends, say): this one waits for it.
+  // The last reply may still be closing: this one waits for it.
   for (let waited = 0; replyGoing(threadId) && waited < 10_000; waited += 50) await new Promise((r) => setTimeout(r, 50));
   const saved = (await readChat(threadId, "reply")) ? await savedNow(threadId) : null;
   const to = saved?.messages.at(-1);
   if (!saved || to?.role !== "user") return sweep(threadId);
   // Once the page's state has what it's to (and has it going: AppState.replying), so it starts in the frame that shows it,
-  // never its Working first: this read can be ahead of the page's (a spec's message, before its send's answer).
+  // never its Working first: this read can be ahead of the page's.
   await inState(threadId, to.id);
+  // Another send may have replaced this prompt (or Edit withdrawn it) while the previous stream closed.
+  const latest = held.get(threadId);
+  if (latest && !latest.messages.some((m) => m.id === to.id)) return sweep(threadId);
   const chat = asSaved(saved);
   if (chat) void chat.regenerate({ metadata: "chat:reply" });
   else sweep(threadId);

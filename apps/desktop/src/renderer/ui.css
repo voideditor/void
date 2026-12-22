@@ -236,12 +236,12 @@
   color: var(--faint);
 }
 
-/* The voice button's face while recording: a spinner opening and closing the microphone, a check to finish. */
+/* A check while listening, a spinner only while the final words come in. */
 .dictation:not(:disabled) .dictation-face {
   color: var(--text);
 }
 
-/* Dictation's meter (Dictation's Meter): drawn on a canvas in the box's words' place, after them, in --text; blue opening. */
+/* Drawn just after the words. No movement or active color until the microphone is ready. */
 .dictation-meter {
   /* As big as where it's put, never making it bigger. */
   contain: strict;
@@ -251,8 +251,9 @@
   pointer-events: none;
 }
 
-.dictation-meter[data-opening] {
-  color: var(--dictation-opening);
+.dictation-meter[data-opening],
+.dictation .dictation-opening {
+  color: var(--faint);
 }
 
 ::highlight(dictating) {
@@ -872,7 +873,7 @@
  * pointed at or clicked, it looks as it did (the user's call, Dec 19: "when i click on the status it shouldnt change
  * appearance unless there is nothing there"). Mid-drag, never.
  */
-.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, [aria-expanded="true"]) > .state-icon {
+.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, :focus-visible, [aria-expanded="true"]) > .state-icon {
   opacity: 1;
 }
 
@@ -923,13 +924,52 @@
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Its counts at its right, before the project name (Just me's in who's column). */
-.task-title > :nth-child(1 of .line-counts, .task-place) {
+/* Right-align the details together: verdict, line counts, then project name. */
+.task-title > :nth-child(1 of .bot-tally, .line-counts, .task-place) {
   margin-left: auto;
 }
 
 .task-title > .line-counts {
   justify-content: flex-end;
+}
+
+/* Separate the verdict from the pair of counts: 12px on the board, 8px in the sidebar. */
+.bot-tally + .line-counts {
+  margin-left: 4px;
+}
+
+/* The robot and its tally share the verdict color. Running and no verdict stay muted. */
+.bot-tally {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bot-tally > .bot-icon {
+  color: inherit;
+}
+
+.bot-tally[data-state="passed"] {
+  color: var(--added);
+}
+
+.bot-tally[data-state="failed"] {
+  color: var(--removed);
+}
+
+.bot-tally-tip {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The sidebar's narrower: its count alone (2/3), the word in its tooltip's place. */
+.sidebar .bot-tally-word {
+  display: none;
 }
 
 /* Keep room for the name and its changes on a narrow All projects board. */
@@ -1050,8 +1090,8 @@
   opacity: 1;
 }
 
-/* Only hovering the tab reveals its × and masks the content beneath it, both on the same frame. */
-:is(.side-tab, .main-tab-item, .file-tab):hover {
+/* Reveal the × and mask the content below it together, on hover or when tabbing to the × itself. */
+:is(.side-tab, .main-tab-item, .file-tab):is(:hover, :has(:is(.side-tab-close, .main-tab-close, .file-tab-close):focus-visible)) {
   --tab-close-opacity: 1;
   --tab-mask-position: right;
 }
@@ -1351,8 +1391,8 @@
   animation-name: linked-in;
 }
 
-/* Keep the outline inside the visible part of the board when scrolling to a session. */
-.task-row[data-linked] {
+/* Keep the outline inside the visible part of the board when scrolling to a session or bot. */
+.kanban-scroll [data-linked] {
   scroll-margin-block: 4px;
 }
 
@@ -1735,6 +1775,26 @@
   min-width: var(--radix-select-trigger-width);
   max-width: min(360px, var(--radix-select-content-available-width));
   max-height: min(420px, var(--radix-select-content-available-height));
+}
+
+/* A searched picker opens above the box. Keep its field in place as results change; scroll just the list. */
+.select-menu.command {
+  width: min(360px, var(--radix-popover-content-available-width));
+  max-height: var(--radix-popover-content-available-height);
+  padding-bottom: 0;
+}
+
+/* cmdk's accessible label is a clipped one-pixel box, not part of the scrollable list. */
+.select-menu [cmdk-label] {
+  clip-path: inset(50%);
+}
+
+.select-menu .command-input {
+  flex: none;
+}
+
+.select-menu .command-list {
+  box-sizing: content-box;
 }
 
 /* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */
@@ -2557,7 +2617,30 @@ body[style*="pointer-events: none"]::before {
   animation: loading-in 0.3s ease-out 0.4s both;
 }
 
+/*
+ * Skeleton (docs/design.md, Skeleton): a line of a row on its way, a bar in --bubble half its line's height (its font's
+ * --leading-*, set by where it's used, as `--skeleton-line`), centered in it; its width where it's used. Pulsing, all at once.
+ */
+.skeleton {
+  display: block;
+  height: calc(var(--skeleton-line, var(--leading-md)) / 2);
+  margin-block: calc(var(--skeleton-line, var(--leading-md)) / 4);
+  border-radius: var(--radius-xs);
+  background: var(--bubble);
+  animation: skeleton-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes skeleton-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+
   /* Let a title swap already underway finish if the preference changes mid-animation. */
   .name-out,
   .name-in {

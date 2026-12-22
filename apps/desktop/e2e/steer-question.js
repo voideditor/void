@@ -72,7 +72,7 @@ const history = [
 ];
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
-  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", mode: "chat", createdAt: at, updatedAt: at, readAt: at, messages: history }),
+  JSON.stringify({ id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Work", createdAt: at, updatedAt: at, readAt: at, messages: history }),
 );
 const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHAT}.json`), "utf8"));
 
@@ -127,7 +127,9 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
 
   // ---- a steer waiting as its reply asks: not asked; the same turn goes on to the steer
   let had = saved().messages.length;
-  await send('/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
+  // After the read, during the next step: before any output a send would extend the initial prompt instead.
+  await send('/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
+  await chat.locator(".tool-call-title", { hasText: "Read README.md" }).waitFor({ timeout: 10000 });
   const steering = await until(async () => (await placeholder()) === "Steer", "Steer", 5000).then(() => true, () => false);
   check(steering, "a reply going: the input box says Steer", await placeholder());
   await send("Make it bold");
@@ -160,7 +162,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   await send('/tool ask_user_text {"awaiting":"Pick a font"}');
   await waitingOn("Pick a font");
   const asking = { replying: await replying(), line: await line.getAttribute("placeholder"), box: await placeholder() };
-  check(same(asking, { replying: true, line: "Reply", box: "Steer" }), "asked with nothing waiting, the reply waits on it: a line to reply on in its card; the input box steers", asking);
+  check(!saved().steers?.length && same(asking, { replying: true, line: "Reply", box: "Steer" }), "the previous steer doesn't skip a new question: the reply waits on its card; the input box steers", asking);
   await capture("asking");
   await line.fill("Serif");
   await line.press("Enter");

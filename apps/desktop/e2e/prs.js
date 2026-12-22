@@ -43,8 +43,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [DATA, path.join(DATA, "threads"), REPO, BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString();
 fs.mkdirSync(path.join(REPO, "src"));
@@ -320,8 +318,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
-  // Its column, hidden at first, opens on its changes (its branch has some): they're the column, as these checks have it.
-  await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 10000 });
+  // Its column stays hidden: its branch's changes are committed, none since its latest commit (pastPrs opens Changes).
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
   const prRows = await pastRows.evaluateAll((els) =>
@@ -575,11 +572,11 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   check(
     JSON.stringify(ci) ===
       JSON.stringify([
-        { text: "Build and test GitHub Actions · .github/workflows/ci.yml", href: "https://github.com/acme/demo/actions/workflows/ci.yml?query=branch%3Afeature" },
-        { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml?query=branch%3Afeature" },
+        { text: "Build and test GitHub Actions · .github/workflows/ci.yml", href: "https://github.com/acme/demo/actions/workflows/ci.yml" },
+        { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml" },
         { text: ".gitlab-ci.yml GitLab CI · .gitlab-ci.yml", href: null },
       ]),
-    "it lists each CI file: a workflow by its name (or its file's), with a link to its runs on this branch; GitLab's has none, the repository being on GitHub",
+    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub",
     ci,
   );
   const ciPlace = await page.evaluate(() => {
@@ -591,7 +588,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   // As every web link in the app: clicked, beside the chat (a browser tab); ⌘-clicked, in the system's browser.
   await page.locator(".ci-item").first().click({ modifiers: ["Meta"] });
   const opened = await until(() => app.evaluate(() => globalThis.opened.slice()), 3000);
-  check(JSON.stringify(opened) === JSON.stringify(["https://github.com/acme/demo/actions/workflows/ci.yml?query=branch%3Afeature"]), "⌘-clicking one opens its runs in the system's browser", opened);
+  check(JSON.stringify(opened) === JSON.stringify(["https://github.com/acme/demo/actions/workflows/ci.yml"]), "⌘-clicking one opens its runs in the system's browser", opened);
   await shot("light-ci");
 
   await page.click('.side-tabs button[aria-label="New tab"]');
@@ -601,11 +598,13 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side-tabs .side-tab", { hasText: "Changes" }).locator(".side-tab-main").click();
   await until(async () => (await shownSideTab()) === "Changes");
   check(
-    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "All changes",
-    "clicking a tab shows it: Changes again, all the worktree's changes shown",
+    JSON.stringify(await sideTabs()) === JSON.stringify(["Changes", "PR 7", "CI"]) && (await shownSideTab()) === "Changes" && (await page.locator('.side-body .review-bar button[aria-label="Changes shown"] .pill-label').innerText()) === "Uncommitted",
+    "clicking a tab shows it: Changes again, what's changed since the latest commit shown",
     await sideTabs(),
   );
-  // Changes' lines take no comment: pointed at, no + (Add a comment).
+  // Changes' lines take no comment: pointed at, no + (Add a comment). All changes, the branch's (none's uncommitted).
+  await page.locator('.side .review-bar button[aria-label="Changes shown"]').click();
+  await page.locator(".menu .menu-item", { hasText: "All changes" }).click();
   const changedLine = page.locator(".side .review .changes tr.diff-line").first();
   await changedLine.locator("td.diff-code").hover();
   check(

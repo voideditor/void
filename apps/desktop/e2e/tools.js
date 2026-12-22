@@ -46,8 +46,6 @@ fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 fs.mkdirSync(path.join(MAIN, "src"), { recursive: true });
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.mkdirSync(BIN, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -256,7 +254,10 @@ const mutedNow = (page) => page.evaluate(() => {
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
-      // The sleep, running: its line says so, with its own icon (docs/design.md, Tool activity).
+      // Even just one live call has the cube. Its own line inside still says what's running.
+      const active = page.locator(".tool-group-head", { hasText: "Running tools" });
+      await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
+      await active.click();
       await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });
       await pickAccess("Ask");
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
@@ -286,8 +287,7 @@ const mutedNow = (page) => page.evaluate(() => {
   // checks the reports)
   ({ reply } = await ask(tool("bash", { command: "sleep 4; echo bg-done", run_in_background: true })));
   check((await replyText(reply)).includes("bg-1"), "a background command starts and gets an id", await replyText(reply));
-  const preview = await reply.locator(".tool-call-preview").first().textContent().catch(() => null);
-  check((await toolTitle(reply)) === "Running command" && preview === "sleep 4; echo bg-done", "shown as Running command, then a short preview of it", { title: await toolTitle(reply), preview });
+  check((await toolTitle(reply)) === "Running sleep", "a background command also shows only its program", await toolTitle(reply));
   ({ reply } = await ask(tool("check_background", { id: "bg-1", wait_seconds: 10 })));
   check((await toolTitle(reply)) === "Checked terminal", "check_background names the terminal without its internal ID", await toolTitle(reply));
   const taskText = await replyText(reply);

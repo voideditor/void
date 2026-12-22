@@ -1,16 +1,16 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, ChatMode, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, ReviewerTiming, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
-import type { BillingTeam, MemorySettings, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
+import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
-type SendOptions = { id?: string | undefined; pastMerge?: boolean };
+type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined };
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -39,10 +39,10 @@ export interface Api {
   /** A new project: with a private repository on the user's GitHub, or local. `error`: made, but its first push failed. */
   createProject: (name: string, how: NewProjectKind) => Promise<{ state: AppState; projectId: string; error?: string }>;
   renameProject: (projectId: string, name: string) => Promise<AppState>;
-  /** Branch choices for Merge into, with the repository default first. */
+  /** Starting branches for a new session, with the repository default first. */
   intoBranches: (projectId: string) => Promise<{ branches: string[]; repoDefault: string | null }>;
-  /** Set the project's local comparison branch. Use null to restore the repository default. */
-  setMergeInto: (projectId: string, branch: string | null) => Promise<AppState>;
+  /** Live branch names from origin, independent of the local picker list. */
+  originBranches: (projectId: string) => Promise<string[]>;
   /**
    * Set up a team project or reconnect a local project. `path` is the existing checkout or the chosen parent for a clone.
    * `projectId`: the project here (null on cancellation or a wrong checkout).
@@ -127,9 +127,7 @@ export interface Api {
   setTeammateMessages: (value: TeammateMessages, direction?: MessageDirection) => Promise<TeammateMessages>;
   /** Follows the shared task shown (null: none), its changes sent as "cloud:task-changed". */
   watchRemoteTask: (taskId: string | null, chatIds: string[]) => Promise<void>;
-  /** Null scope selects the app defaults. A project's settings include only its overrides. */
-  getMemorySettings: (scope: MemoryScope | null) => Promise<MemorySettings>;
-  setMemorySettings: (scope: MemoryScope | null, settings: MemorySettings) => Promise<MemorySettings>;
+  /** Open the project's memory folder in Finder. */
   viewMemories: (scope: MemoryScope) => Promise<void>;
   /** A team project's skills (Project settings › Skills), read again from its server, by name. */
   projectSkills: (scope: MemoryScope) => Promise<ProjectSkill[]>;
@@ -166,8 +164,8 @@ export interface Api {
   setRepoReviewerPriority: (id: string, priority: Priority | null) => Promise<AppState>;
   /** The model its reviews reply with, and that model's effort and fast mode (none given, the model's own): its page's picker. */
   setRepoReviewerSettings: (id: string, settings: { model: string; effort?: Effort | undefined; fast?: boolean | undefined }) => Promise<AppState>;
-  /** When a review bot's to run (its page's picker): the Main agent's suggestion (list_reviewers). */
-  setRepoReviewerTiming: (id: string, timing: ReviewerTiming) => Promise<AppState>;
+  /** Run the bot before merging into this branch; null follows the project's default branch. */
+  setRepoReviewerMergeInto: (id: string, branch: string | null) => Promise<AppState>;
   /** A PR reviewer's review's chat, by its run, only to read (its run's page). */
   reviewChat: (runId: string) => Promise<Message[]>;
   /** Whether a PR review is canceled once its branch has a newer commit than the one it reviews (Settings › Toggles): on at first. */
@@ -189,7 +187,8 @@ export interface Api {
   /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
   replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
-  getStatus: (projectId: string) => Promise<Record<string, WorktreeStatus>>;
+  /** With `focus` (the worktrees a task's page shows), the others' as read in the last 30 s, unless a commit's moved since. */
+  getStatus: (projectId: string, focus?: string[]) => Promise<Record<string, WorktreeStatus>>;
   /** A worktree's changes as a unified diff: uncommitted ones, unless `scope` says otherwise. */
   getDiff: (worktreePath: string, scope?: ChangesScope) => Promise<string>;
   /** Commits on a worktree's branch since it left its base, newest first. */
@@ -241,6 +240,8 @@ export interface Api {
   editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
   /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
+  /** Stop and return the latest prompt to the composer only if its reply is still untouched. */
+  recallMessage: (threadId: string, messageId: string) => Promise<AppState | null>;
   /** A turn's edits (its reply's, Message.edits) put back, where the lines it touched are as it left them; else it says which file isn't. */
   undoTurnEdits: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
@@ -248,12 +249,8 @@ export interface Api {
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
   /** Turns a model's fast mode on or off (`ModelOption.fast`). */
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
-  setChatMode: (mode: ChatMode) => Promise<AiSettings>;
-  /**
-   * Spec mode: an item, more text on one, or an action ("[text 3] …", "[revoke 3]", "[done 3]"); the agent gets it as soon as it
-   * can. A chat's message while its reply goes: one of its steers (`Thread.steers`), till the reply takes it in.
-   */
-  sendSpec: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
+  /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
+  sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
   unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
   /** The chat's steers put in the order of `ids`. */
@@ -367,6 +364,8 @@ export interface Api {
   getPrivacyMode: () => Promise<boolean>;
   setPrivacyMode: (on: boolean) => Promise<boolean>;
   trackPane: (pane: Pane) => Promise<void>;
+  trackComposerExpanded: () => Promise<void>;
+  trackComposerStatus: (from: WorkState, to: WorkState) => Promise<void>;
   getWorktreesFolder: () => Promise<WorktreesFolder>;
   /** Asks for a folder with no path; null goes back to the default. */
   setWorktreesFolder: (path?: string | null) => Promise<WorktreesFolder>;
@@ -387,7 +386,7 @@ export interface Api {
   /** The plugins added, each with how it is (connecting to list their tools). */
   plugins: () => Promise<PluginInfo[]>;
   /** Adds a registry entry with what it asked for (`values`, by input id), connected or not. */
-  addPlugin: (name: string, values: Record<string, string>) => Promise<PluginInfo>;
+  addPlugin: (name: string, values: Record<string, string>, listing?: string) => Promise<PluginInfo>;
   /** Signs in to the plugin's server in the browser; resolves once it's connected. */
   signInPlugin: (id: string) => Promise<PluginInfo>;
   /** signInPlugin rejects with an AbortError. */

@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
-import { useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
@@ -41,6 +41,8 @@ interface ComposerProps {
   onSubmitAlt?: ((text: string) => Promise<void>) | undefined;
   /** Takes the focus as it's drawn (unless told not to). */
   autoFocus?: boolean | undefined;
+  /** Changes once per message put back in this composer, not when typing or switching chats. */
+  focusEnd?: number;
   busy: boolean;
   /** An earlier save is in flight. A local chat can still take follow-ups in order, even before the reply starts. */
   saving?: boolean;
@@ -77,18 +79,43 @@ const CONTROLS = "button, input, textarea, select, a, [role=button], .file-card,
  * clicking title or around it unfocuses it when it should focus the title or whatever is nearest of title/desc"). One on a
  * control, as it is.
  */
-function focusNearest(e: ReactMouseEvent, box: HTMLElement | null) {
-  const on = e.target instanceof Element ? e.target : null;
-  if (!box || e.button !== 0 || on?.closest(CONTROLS)) return;
+function focusNearest(e: ReactMouseEvent) {
+  if (e.button !== 0 || !(e.target instanceof Element) || !e.currentTarget.contains(e.target)) return;
+  const control = e.target.closest(CONTROLS);
+  if (control && !(control instanceof HTMLTextAreaElement)) return;
+  const field = control ?? nearestField(e.currentTarget, e.clientY);
+  // Blank space below the draft, including its bottom padding, means “continue typing”. Leave text clicks native.
+  const below = field instanceof HTMLTextAreaElement && e.clientY >= field.getBoundingClientRect().bottom - parseFloat(getComputedStyle(field).paddingBottom);
+  if (control && !below) return;
   e.preventDefault();
+  if (below) focusEnd(field);
+  else field?.focus();
+}
+
+function focusEnd(field: HTMLTextAreaElement) {
+  field.focus({ preventScroll: true });
+  field.setSelectionRange(field.value.length, field.value.length);
+  field.scrollTop = field.scrollHeight;
+}
+
+function useRestoredInput(input: React.RefObject<HTMLTextAreaElement | null>, request: number | undefined) {
+  const focused = useRef(request);
+  useLayoutEffect(() => {
+    if (focused.current === request) return;
+    focused.current = request;
+    if (input.current?.getClientRects().length) focusEnd(input.current);
+  }, [input, request]);
+}
+
+function nearestField(box: Element, y: number) {
   let nearest: HTMLElement | null = null;
   let gap = Infinity;
   for (const field of box.querySelectorAll<HTMLElement>("input:not([type=file]), textarea")) {
     const { top, bottom, height } = field.getBoundingClientRect();
-    const off = Math.max(top - e.clientY, e.clientY - bottom, 0);
+    const off = Math.max(top - y, y - bottom, 0);
     if (height > 0 && off < gap) [nearest, gap] = [field, off];
   }
-  nearest?.focus();
+  return nearest;
 }
 
 /** Its form, .stacked while its words need more than a line beside its buttons (useStacked): every box's, the same way. */
@@ -109,6 +136,7 @@ export function Composer(composer: ComposerProps) {
   const placeholder = voice.hint ?? composer.placeholder;
   const box = useRef<HTMLDivElement>(null);
   const form = useStackedForm(text);
+  useRestoredInput(input, composer.focusEnd);
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
   const readOnly = busy || voice.active;
   const filled = text.trim().length > 0 || files.length > 0;
@@ -131,8 +159,7 @@ export function Composer(composer: ComposerProps) {
       <div
         ref={box}
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
-        // Clicking around its fields puts the cursor in the nearest (focusNearest).
-        onMouseDown={(e) => focusNearest(e, box.current)}
+        onMouseDown={focusNearest}
       >
         {head && <label className="composer-head">{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />

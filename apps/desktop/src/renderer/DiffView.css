@@ -64,7 +64,7 @@
   font-size: var(--text-md);
 }
 
-.changed-file-header:is(:hover, :has([aria-haspopup][aria-expanded="true"])) {
+.changed-file-header:is(:hover:not([data-fold-hover="off"]), [data-fold-hover="on"], :has([aria-haspopup][aria-expanded="true"])) {
   background: linear-gradient(var(--hover) 0 0) var(--sidebar);
 }
 
@@ -73,7 +73,7 @@
   opacity: 0;
 }
 
-.changed-file-header:is(:hover, :has(:focus-visible)) .row-button,
+.changed-file-header:is(:hover:not([data-fold-hover="off"]), [data-fold-hover="on"], :has(:focus-visible)) .row-button,
 .changed-file-header .row-button[aria-expanded="true"] {
   opacity: 1;
 }
@@ -229,6 +229,12 @@
   padding: 2px 12px;
   background: var(--bubble);
   color: var(--muted);
+}
+
+/* Skip layout for a PR file or a Changes file not yet drawn. Once Changes draws a file, keep the sticky header
+   available to hit testing even before the browser updates :hover. Long bodies still defer the chunks below. */
+.changed-file-box {
+  content-visibility: auto;
 }
 
 /* A piece of a long file's lines: laid out and drawn only near the view; until then, as tall as it'd be unwrapped. */

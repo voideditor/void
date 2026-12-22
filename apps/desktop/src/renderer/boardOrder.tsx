@@ -9,9 +9,7 @@ import { createPortal } from "react-dom";
 import { api } from "./api";
 import { updateState } from "./queries";
 import { DRAG, dropClick } from "./sortableTabs";
-import { Caret } from "./ui/Caret";
 import { showError } from "./ui/ErrorPopups";
-
 
 /**
  * A board's task as far as its order goes: its key (its chat's id, or a shared task's), when it was made or started (`since`,
@@ -39,7 +37,7 @@ const ALONG = [restrictToVerticalAxis, restrictToParentElement];
 /** Where the rows are, measured as they're dragged over too: picked ones fold away as a drag starts, and the rest close up. */
 const MEASURE = { droppable: { strategy: MeasuringStrategy.Always } };
 
-const none: ReadonlySet<string> = new Set();
+const none: { selected: ReadonlySet<string>; anchor: string | null } = { selected: new Set(), anchor: null };
 
 /**
  * What drags a task's row: its row, which `drag` makes the handle. Not dnd-kit's attributes: the row has its own role, and
@@ -74,17 +72,16 @@ function save(ranks: { id: string; rank: string }[]) {
 }
 
 /**
- * A board's tasks dragged into order (docs/design.md, The board), `rows` all of its own (sorted byOrder): one, or those picked
- * with ⌘ (one more, or one less) or ⇧ (all from the last picked) in its group. Esc, or a click on the board, lets them go.
+ * Drag one task, or those picked with ⌘ (one more, or one less) or ⇧ (all from the last picked) in its creator's group.
+ * Esc, or a click on the board, lets them go.
  */
-export function useBoardOrder(rows: Ordered[]) {
-  const [selected, setSelected] = useState<ReadonlySet<string>>(none);
-  const [anchor, setAnchor] = useState<string | null>(null);
+export function useBoardOrder() {
+  const [{ selected, anchor }, setSelection] = useState(none);
   const [dragging, setDragging] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, DRAG));
   useEffect(() => {
     if (selected.size === 0) return;
-    const letGo = (e: KeyboardEvent) => e.key === "Escape" && setSelected(none);
+    const letGo = (e: KeyboardEvent) => e.key === "Escape" && setSelection(none);
     window.addEventListener("keydown", letGo);
     return () => window.removeEventListener("keydown", letGo);
   }, [selected]);
@@ -94,30 +91,31 @@ export function useBoardOrder(rows: Ordered[]) {
     const keys = inGroup.map((r) => r.key);
     const from = anchor === null ? -1 : keys.indexOf(anchor);
     if (e.metaKey || e.ctrlKey) {
-      setSelected((was) => {
-        const next = new Set(from === -1 ? [] : was);
-        if (!next.delete(key)) next.add(key);
-        return next;
-      });
-      setAnchor(key);
+      const next = new Set(from === -1 ? [] : selected);
+      if (next.delete(key)) {
+        // Removing the anchor leaves the last pick still in the selection, or no anchor at all.
+        setSelection({ selected: next, anchor: anchor === key ? ([...next].at(-1) ?? null) : anchor });
+      } else {
+        next.add(key);
+        setSelection({ selected: next, anchor: key });
+      }
       return true;
     }
     if (e.shiftKey) {
       const to = keys.indexOf(key);
       const start = from === -1 ? to : from;
-      setSelected(new Set(keys.slice(Math.min(start, to), Math.max(start, to) + 1)));
-      if (from === -1) setAnchor(key);
+      setSelection({ selected: new Set(keys.slice(Math.min(start, to), Math.max(start, to) + 1)), anchor: from === -1 ? key : anchor });
       return true;
     }
-    setSelected(none);
+    setSelection(none);
     return false;
   };
 
   /**
    * `moving` dropped where they are in `order` (their group's, as it now goes): ranked between the rows either side of them.
-   * With some on the board not dragged yet (or two the same), the whole board's ranked, as it'll show.
+   * With some not dragged yet (or two the same), rank only this creator's sessions, never anyone else's.
    */
-  const reorder = (order: string[], moving: string[]) => {
+  const reorder = (rows: Ordered[], order: string[], moving: string[]) => {
     const ranks = new Map(rows.map((r) => [r.key, r.rank]));
     const at = order.indexOf(moving[0] ?? "");
     const before = ranks.get(order[at - 1] ?? "") ?? null;
@@ -127,9 +125,7 @@ export function useBoardOrder(rows: Ordered[]) {
       if (rows.some((r) => r.rank === null)) throw new Error("Some aren't ranked yet.");
       save(ranked(moving, generateNKeysBetween(before, after, moving.length)));
     } catch {
-      const queue = [...order];
-      const all = rows.map((r) => (order.includes(r.key) ? (queue.shift() ?? r.key) : r.key));
-      save(ranked(all, generateNKeysBetween(null, null, all.length)));
+      save(ranked(order, generateNKeysBetween(null, null, order.length)));
     }
   };
 
@@ -147,71 +143,51 @@ export function useBoardOrder(rows: Ordered[]) {
       if (moving.includes(onto)) return;
       const rest = keys.filter((k) => !moving.includes(k));
       const at = rest.indexOf(onto) + (keys.indexOf(key) < keys.indexOf(onto) ? 1 : 0);
-      reorder([...rest.slice(0, at), ...moving, ...rest.slice(at)], moving);
+      reorder(inGroup, [...rest.slice(0, at), ...moving, ...rest.slice(at)], moving);
     };
 
-  return { sensors, selected, dragging, pick, drop, start: (key: string) => setDragging(key), cancel: () => setDragging(null), letGo: () => setSelected(none) };
+  return { sensors, selected, dragging, pick, drop, start: (key: string) => setDragging(key), cancel: () => setDragging(null), letGo: () => setSelection(none) };
 }
 
-
-interface GroupProps<R extends Ordered> {
-  /** Its status (Kanban.tsx, Linear's). */
-  id: string;
-  label: string;
+interface BoardTasksProps<R extends Ordered> {
   rows: R[];
-  folded: boolean;
   order: ReturnType<typeof useBoardOrder>;
   renaming: string | null;
   /** Its board's element, where a drag's copy goes (over the board's scroll, in the board, so it's laid out as its rows are). */
   layer: HTMLElement | null;
   /** A row of it (`drag` its handle). */
   row: (row: R, drag?: Drag) => ReactNode;
-  onFold: () => void;
 }
 
-/**
- * A group of the board: its heading, a row as its tasks' are (its caret, which folds it, where an icon would be: no icon, the
- * user's call, Dec 17; its name and count), its caret over its rows' icons, its name over their titles; its tasks, dragged
- * into order in it.
- */
-export function Group<R extends Ordered>({ id, label, rows, folded, order, renaming, layer, row, onFold }: GroupProps<R>) {
+/** One sortable list, bounded by its own rows even when other people are on the board. */
+export function BoardTasks<R extends Ordered>({ rows, order, renaming, layer, row }: BoardTasksProps<R>) {
   // What's dragged: the task held; it picked, those picked with it too, folded into it (out of the list till it's let go), so
   // only the rest make way as it goes, and they land together, in their order, where it does.
   const held = rows.find((r) => r.key === order.dragging);
   const along = held && order.selected.has(held.key) ? rows.filter((r) => r !== held && order.selected.has(r.key)) : [];
   const shown = along.length > 0 ? rows.filter((r) => !along.includes(r)) : rows;
   return (
-    <section className="kanban-group" data-group={id}>
-      <button type="button" className="kanban-heading" aria-expanded={!folded} onClick={onFold}>
-        <Caret open={!folded} />
-        <span className="label">{label}</span>
-        <span className="kanban-count">{rows.length}</span>
-      </button>
-      {!folded && (
-        <DndContext
-          sensors={order.sensors}
-          collisionDetection={closestCenter}
-          measuring={MEASURE}
-          modifiers={ALONG}
-          onDragStart={({ active }) => order.start(String(active.id))}
-          onDragCancel={order.cancel}
-          onDragEnd={order.drop(rows)}
-        >
-          <SortableContext items={shown.map((r) => r.key)} strategy={verticalListSortingStrategy}>
-            <div className="kanban-rows">
-              {shown.map((task) => (
-                <SortableTask key={task.key} id={task.key} disabled={renaming === task.key}>
-                  {(drag) => row(task, drag)}
-                </SortableTask>
-              ))}
-            </div>
-          </SortableContext>
-          {/* In its board, over its scroll (which clips nothing of it), so it's laid out as its rows are there (the board
-              panel's fewer columns too): it goes with the pointer, what it's over making way. */}
-          {layer && createPortal(<DragOverlay dropAnimation={null}>{held && <DragRow task={held} count={1 + along.length} row={row} />}</DragOverlay>, layer)}
-        </DndContext>
-      )}
-    </section>
+    <DndContext
+      sensors={order.sensors}
+      collisionDetection={closestCenter}
+      measuring={MEASURE}
+      modifiers={ALONG}
+      onDragStart={({ active }) => order.start(String(active.id))}
+      onDragCancel={order.cancel}
+      onDragEnd={order.drop(rows)}
+    >
+      <SortableContext items={shown.map((r) => r.key)} strategy={verticalListSortingStrategy}>
+        <div className="kanban-rows">
+          {shown.map((task) => (
+            <SortableTask key={task.key} id={task.key} disabled={renaming === task.key}>
+              {(drag) => row(task, drag)}
+            </SortableTask>
+          ))}
+        </div>
+      </SortableContext>
+      {/* In its board, over its scroll (which clips nothing of it), laid out as its rows are there. */}
+      {layer && createPortal(<DragOverlay dropAnimation={null}>{held && <DragRow task={held} count={1 + along.length} row={row} />}</DragOverlay>, layer)}
+    </DndContext>
   );
 }
 

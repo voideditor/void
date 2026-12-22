@@ -1,4 +1,4 @@
-// Run after a desktop build with node e2e/agent-modes.js. No model or Electron window needed.
+// Agent prompts, input and tools. No model or Electron window needed.
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { appendFile, mkdir, mkdtemp, readFile, rename, rm, stat, symlink, truncate, writeFile } = require("node:fs/promises");
@@ -18,19 +18,17 @@ const { firstMessages } = require("../dist/main/agent/agentTools");
 const { releaseAttachments } = require("../dist/main/agent/attachments");
 const { linkFile } = require("../dist/main/attachmentLinks");
 const { historyOf } = require("../dist/main/agent/loop");
-const { plainChatHistory, sharedChatHistory } = require("../dist/main/agent/plainChatHistory");
 const { promptContext } = require("../dist/main/agent/promptContext");
-const { userMessage } = require("../dist/main/messages");
 const { allowWaiting, answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
 const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
-const { questionResult } = require("../dist/shared/specState");
+const { logOf, questionResult, savedLog, userCall, waitingFor } = require("../dist/shared/messages");
+const { userMessage } = require("../dist/shared/newChat");
 const { isActionQuestion } = require("../dist/shared/types");
 
 const ctx = {
   cwd: "/tmp/project",
   worktreeLabel: "main",
-  spec: false,
   requestTarget: { threadId: "main" },
   lead: { repo: "/tmp/project", task: "/tmp/project", projectId: "project", model: "model" },
   branch: false,
@@ -65,20 +63,24 @@ test("a chat message skips only questions already waiting in that chat when it w
   assert.deepEqual(await answered, { "Color?": "Blue" });
 });
 
-test("sending an agent message requires the Send button, even with Full access or typed approval", async () => {
-  const request = { id: "send", kind: "message", threadId: "chat", chatId: "target", by: "Sam", title: "Review totals", text: "Check tax." };
-  const wait = () => ask(request, new AbortController().signal, () => {});
-  for (const answer of ["always", { "Send message": "Send" }, null, false, true]) {
-    const result = wait();
-    allowWaiting("chat");
-    assert.deepEqual(pendingRequests(), [request]);
-    answerRequest(request.id, answer);
-    assert.equal(await result, answer === true);
-  }
-  const skipped = wait();
-  questionsAtSend("chat")();
-  assert.equal(await skipped, null);
-});
+for (const request of [
+  { id: "send", kind: "message", threadId: "chat", chatId: "target", by: "Sam", title: "Review totals", text: "Check tax." },
+  { id: "add", kind: "plugin", threadId: "chat", server: { name: "io.test/notes", title: "Notes" }, reason: "Check the meeting notes." },
+]) {
+  test(`${request.kind} requires a button, even with Full access or typed approval; writing instead skips it`, async () => {
+    const wait = () => ask(request, new AbortController().signal, () => {});
+    for (const answer of ["always", "Add", { "Send message": "Send" }, null, false, true]) {
+      const result = wait();
+      allowWaiting("chat");
+      assert.deepEqual(pendingRequests(), [request]);
+      answerRequest(request.id, answer);
+      assert.equal(await result, answer === true);
+    }
+    const skipped = wait();
+    questionsAtSend("chat")();
+    assert.equal(await skipped, null);
+  });
+}
 
 test("switching to Full access releases only the current chat's tool approvals", async (t) => {
   const controller = new AbortController();
@@ -113,7 +115,7 @@ test("questions accept text answers and ignore tool approval values in either la
   }
 });
 
-test("Chat and Spec expose actions as an optional layout for one simple decision", async () => {
+test("actions are an optional layout for one simple decision", async () => {
   const { asSchema } = await import("ai");
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
   const pair = (label) => ({ ...question, options: [question.options[0], { label }] });
@@ -125,23 +127,19 @@ test("Chat and Spec expose actions as an optional layout for one simple decision
     [{ ...question, options: [question.options[0], { label: "Wait", description: "More context" }] }],
     [pair(" use PLAN ")], [pair(" ")], [pair("Two\nlines")],
   ];
-  for (const spec of [false, true]) {
-    const context = { ...ctx, spec, notify() {}, specItems: async () => [{ id: 1 }] };
-    const tool = createTools(context, {}).ask_user_options;
-    const schema = asSchema(tool.inputSchema);
-    const json = await schema.jsonSchema;
-    assert.equal(json.type, "object");
-    assert.deepEqual(json.properties.layout.enum, ["actions"]);
-    assert.ok(!json.required.includes("layout"));
-    assert.match(systemPrompt(context), /ask_user_options with layout "actions"/);
-    const input = { ...(spec && { id: 1 }), layout: "actions", questions: [question] };
-    assert.deepEqual((await schema.validate(input)).value, input);
-    assert.equal((await schema.validate({ ...input, questions: [pair("Revise the proposed timeline first")] })).success, true);
-    for (const questions of invalid) assert.equal((await schema.validate({ ...input, questions })).success, false);
-    assert.ok(!isActionQuestion({ questions: [question] }));
-    assert.ok(tool.inputSchema.safeParse({ ...input, layout: undefined, questions: [{ ...question, multiSelect: true }] }).success);
-    if (spec) assert.equal((await tool.execute(input, { toolCallId: "plan" })).asked, true);
-  }
+  const tool = createTools(ctx, {}).ask_user_options;
+  const schema = asSchema(tool.inputSchema);
+  const json = await schema.jsonSchema;
+  assert.equal(json.type, "object");
+  assert.deepEqual(json.properties.layout.enum, ["actions"]);
+  assert.ok(!json.required.includes("layout"));
+  assert.match(systemPrompt(ctx), /ask_user_options with layout "actions"/);
+  const input = { layout: "actions", questions: [question] };
+  assert.deepEqual((await schema.validate(input)).value, input);
+  assert.equal((await schema.validate({ ...input, questions: [pair("Revise the proposed timeline first")] })).success, true);
+  for (const questions of invalid) assert.equal((await schema.validate({ ...input, questions })).success, false);
+  assert.ok(!isActionQuestion({ questions: [question] }));
+  assert.ok(tool.inputSchema.safeParse({ ...input, layout: undefined, questions: [{ ...question, multiSelect: true }] }).success);
 });
 
 test("an ordinary action button or typed reply is an answer, never a command approval", async () => {
@@ -242,69 +240,44 @@ test("list_agents gives the full background answer without progress or a recap",
   assert.equal((await result()).finalMessage, "");
 });
 
-test("only a Spec thread enables the item protocol", async () => {
-  const store = { projects: async () => [] };
-  for (const mode of ["chat", undefined, "spec"]) {
-    const context = await promptContext(store, { mode, worktreePath: null }, { model: "model" });
-    assert.equal(context.spec, mode === "spec");
-  }
-});
+const user = (typed, files = []) => userMessage({ id: randomUUID(), typed, files, createdAt: 1 });
 
-test("agents and subagents never inherit Spec prompts or numbered input", async () => {
-  const store = { projects: async () => [] };
-  for (const child of [{ role: "agent" }, { role: "background" }, { role: "side" }, { role: "reviewer" }, { parentId: "parent" }, { taskId: "main" }, { sideOf: "beside" }]) {
-    const thread = { mode: "spec", worktreePath: null, messages: [], ...child };
-    const context = await promptContext(store, thread, { model: "model" });
-    assert.equal(context.spec, false);
-    assert.equal(userMessage("Check this", [], 1, thread).text, "Check this");
-  }
-});
-
-test("old agent tabs reopen in Chat with their conversation intact", async (t) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "void-agent-modes-"));
+test("old subtask tabs reopen as agents with their conversation intact", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "void-agent-input-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
   await mkdir(path.join(dir, "threads"));
-  const messages = [userMessage("Review", [], 1, { mode: "spec", messages: [] })];
-  const main = { id: randomUUID(), projectId: "repo", worktreePath: "/task", mode: "spec", messages };
-  const agent = { ...main, id: randomUUID(), role: "subtask", agentSession: { agent: "cli", id: "old" }, spec: [{ id: "pending", text: "Finish", createdAt: 2 }] };
+  const agent = { id: randomUUID(), projectId: "repo", worktreePath: "/task", role: "subtask", messages: [user("Review")] };
   await writeFile(path.join(dir, "threads", agent.id + ".json"), JSON.stringify(agent));
   const restored = await store.need(agent.id);
   assert.equal(restored.role, "agent");
-  assert.equal(restored.mode, "chat");
-  assert.equal(restored.agentSession, undefined);
-  assert.deepEqual(restored.messages.map((m) => [m.id, m.text]), [[messages[0].id, "Review"], ["pending", "Finish"]]);
-
-  const sibling = { ...main, id: randomUUID() };
-  const branch = { ...main, id: randomUUID(), worktreePath: "/branch" };
-  const folder = { ...main, projectId: "plain", worktreePath: "/folder" };
-  await store.saveThread(sibling);
-  const chats = store.restoreAgentModes([main, sibling, branch, folder, { ...folder, id: randomUUID() }], new Set(["repo"]), { "/branch": "/task" });
-  assert.deepEqual(chats.map((chat) => chat.mode), ["spec", "chat", "chat", "spec", "spec"]);
-  assert.equal((await store.need(sibling.id)).messages[0].text, "Review");
-  assert.equal(main.messages[0].text, "[text 1] Review");
+  assert.deepEqual(restored.messages, agent.messages);
 });
 
-test("shared agents ignore inherited Spec mode and keep literal Chat input", () => {
-  const messages = [{ role: "user", text: "[text 1] Review", parts: [{ type: "text", text: "[text 1] Review", voidMode: "spec" }] }];
-  assert.equal(sharedChatHistory("manager", messages).mode, "spec");
-  const child = sharedChatHistory("agent", messages);
-  assert.equal(child.mode, "chat");
-  assert.equal(child.messages[0].text, "Review");
-  messages[0].parts[0].voidMode = "chat";
-  assert.equal(sharedChatHistory("agent", messages).messages[0].text, "[text 1] Review");
-});
-
-test("the model sees Chat input as typed and only Spec items get numbers", () => {
-  const history = (mode, words) => {
-    const thread = { mode, messages: [] };
-    for (const text of words) thread.messages.push(userMessage(text, [], 1, thread));
-    return historyOf(thread).map((message) => message.parts[0].text);
-  };
+test("the model sees chat input as typed, including literal bracketed text", () => {
   const typed = ["Check this", "[text 7] keep this prefix", "[keep going]", "[done 3]"];
-  assert.deepEqual(history("chat", typed), typed);
-  const terminal = "[terminal] Ran tests";
-  assert.deepEqual(history("spec", ["Check this", terminal, "Fix it"]), ["[text 1] Check this", terminal, "[text 2] Fix it"]);
+  const messages = typed.map((text) => user(text));
+  assert.deepEqual(historyOf({ messages }).map((message) => message.parts[0].text), typed);
+  const ran = "Ran npm test in the terminal (exit code 1)\n\n```\nfail\n```";
+  assert.deepEqual(userCall(`[terminal] ${ran}`), { name: "terminal", text: ran });
+});
+
+test("a live reply shows steers where taken and is not duplicated when saved or resumed", () => {
+  const request = user("Start");
+  const steer = user("Also this");
+  const later = user("And that");
+  const live = {
+    id: "answer", role: "assistant", metadata: { from: 1 },
+    parts: [{ type: "text", text: "First" }, { type: "steering-message", id: steer.id }, { type: "text", text: "Second" }],
+  };
+  const texts = (log) => log.map((m) => m.parts[0].text);
+  const expected = ["Start", "First", "Also this", "Second", "And that"];
+  const log = logOf({ messages: [request, steer, later] }, live);
+  assert.deepEqual(texts(log), expected);
+  assert.deepEqual(texts(logOf({ messages: log }, live)), expected);
+  const previous = { id: live.id, role: "assistant", text: "First" };
+  const resumed = { ...live, metadata: { from: 2, resumes: true } };
+  assert.deepEqual(texts(logOf({ messages: [request, previous, steer, later] }, resumed)), expected);
 });
 
 test("read_attachment keeps same-name files separate and only reads this chat", async (t) => {
@@ -355,14 +328,14 @@ test("read_attachment keeps same-name files separate and only reads this chat", 
 
 test("oversized screenshots are sent by attachment ID", () => {
   const image = { type: "file", filename: "screen.png", mediaType: "image/png", url: "data:image/png;base64," + Buffer.alloc(5 * 1024 * 1024 + 1).toString("base64") };
-  const thread = { mode: "chat", messages: [{ id: "screen", role: "user", text: "", parts: [image] }] };
+  const thread = { messages: [{ id: "screen", role: "user", text: "", parts: [image] }] };
   assert.match(historyOf(thread)[0].parts[0].text, /read_attachment.*screen\/0/);
 });
 
 test("a long text attachment stays out of the prompt and is readable by ID", async () => {
   const text = "row,42\n".repeat(10_000);
   const part = { type: "file", filename: "table.csv", mediaType: "text/csv", url: "data:text/csv;base64," + Buffer.from(text).toString("base64") };
-  const thread = { mode: "chat", messages: [{ id: "sent", role: "user", text: "", parts: [part] }] };
+  const thread = { messages: [{ id: "sent", role: "user", text: "", parts: [part] }] };
   const prompt = historyOf(thread)[0].parts[0].text;
   assert.ok(prompt.includes("read_attachment") && prompt.includes("sent/0") && !prompt.includes("row,42"));
   const tool = createTools({ ...ctx, cwd: null }, { need: async () => thread }).read_attachment;
@@ -405,7 +378,7 @@ test("read_attachment reads only the selected external file, with no command or 
   assert.deepEqual(await read({}), [{ id, linked: true, filename: part.filename }]);
   await assert.rejects(reader({ threadId: "elsewhere" }).execute({ id }), /No such attachment/);
   await assert.rejects(read({ id: sibling }), /No such attachment/);
-  assert.ok(!JSON.stringify(historyOf({ mode: "chat", messages: messages.slice(0, 1) })).includes(url));
+  assert.ok(!JSON.stringify(historyOf({ messages: messages.slice(0, 1) })).includes(url));
   for (const changes of [{}, { cwd: null }, { background: { readOnly: true, branch: null } }]) {
     const tool = reader(changes);
     const start = await tool.execute({ id });
@@ -439,15 +412,16 @@ test("read_attachment reads only the selected external file, with no command or 
 test("the model can reply by id to same-named helpers on different branches without changing the visible message", () => {
   const ids = [randomUUID(), randomUUID()];
   const messages = ids.map((id) => ({ id: randomUUID(), role: "user", text: "Ready", app: true, fromAgent: { id, name: "Tests", background: true } }));
-  const history = historyOf({ mode: "chat", messages });
+  const history = historyOf({ messages });
   assert.deepEqual(history.map((m) => m.parts[0].text), ids.map((id) => `[Agent message from "Tests"; id="${id}"]\nReady`));
   assert.deepEqual(messages.map((m) => m.text), ["Ready", "Ready"]);
 });
 
 test("forks keep inherited context locally without creating another shared send", () => {
-  const parent = { id: "main", mode: "spec", messages: [
-    { id: "request", role: "user", text: "[text 1] Review", sender: { id: "owner", name: "Sam" } },
-    { id: "update", role: "user", text: "[text 2] Check totals", inboxId: "inbox" },
+  const file = { type: "file", mediaType: "text/plain", url: "data:text/plain,Test" };
+  const parent = { id: "main", messages: [
+    { ...user("Review", [file]), sender: { id: "owner", name: "Sam" } },
+    { id: "update", role: "user", text: "Check totals", inboxId: "inbox" },
     { id: "reply", role: "assistant", text: "", parts: [
       { type: "steering-message", id: "update", parts: [{ type: "text", text: "Check totals" }] },
       { type: "tool-read_file", toolCallId: "r", state: "output-available", input: { path: "cart" }, output: "cart" },
@@ -458,11 +432,12 @@ test("forks keep inherited context locally without creating another shared send"
   assert.match(JSON.stringify(historyOf({ messages: child })), /You are Agent 1, started by Main\. Your final response goes to Main automatically/);
   assert.deepEqual(child.map((m) => m.text), ["Review", "Check totals", "", "Check refunds"]);
   assert.deepEqual(child.map((m) => m.inheritedFromFork), [true, true, true, undefined]);
+  assert.deepEqual(child[0].parts, [file, { type: "text", text: "Review" }]);
   assert.equal(child[2].parts[0].id, child[1].id);
   assert.deepEqual(child[2].parts[1], parent.messages[2].parts[1]);
   assert.equal(parent.messages[2].parts[0].id, "update");
   assert.ok(parent.messages.every((m) => !m.inheritedFromFork));
-  const next = firstMessages({ id: "branch", mode: "chat", messages: child }, "Check taxes", true, { now: 6, name: "Tax helper", parent: who.name });
+  const next = firstMessages({ id: "branch", messages: child }, "Check taxes", true, { now: 6, name: "Tax helper", parent: who.name });
   const history = JSON.stringify(historyOf({ messages: next }));
   assert.match(history, /You are Tax helper, started by Agent 1/);
   assert.doesNotMatch(history, /You are Agent 1/);
@@ -473,35 +448,7 @@ test("forks keep inherited context locally without creating another shared send"
   assert.equal(firstMessages(parent, "New branch", false, who).length, 1);
 });
 
-test("a Chat fork keeps the conversation and ordinary tool calls without Spec controls", () => {
-  const tool = (name, input, output) => ({ type: "tool-" + name, toolCallId: name, state: "output-available", input, output });
-  const file = { type: "file", mediaType: "text/plain", url: "data:text/plain,Test" };
-  const request = userMessage("Which color?", [file], 1, { mode: "spec", messages: [] });
-  const contents = tool("read_file", { path: "config" }, "colors");
-  const messages = [
-    request,
-    { id: "a", role: "assistant", text: "", parts: [
-      contents,
-      tool("item_status", { id: 1, status: "in_progress" }, "shown"),
-      tool("tell_user", { id: 1, text: "Blue matches." }, "shown"),
-      tool("ask_user_options", { id: 1, questions: [{ question: "Which?", options: [{ label: "Blue" }] }] }, { note: "Reply with [text 1]" }),
-      tool("ask_user_text", { id: 1, message: "Review the color." }, { shown: true }),
-      tool("message_agent", { items: [1], agent: "A", message: "Try blue" }, { sent: true }),
-      { type: "data-compaction", data: { summary: "Obsolete [text 1]" } },
-    ] },
-    { id: "b", role: "user", text: "[keep going]" },
-  ];
-  const chat = plainChatHistory(messages);
-  assert.deepEqual(chat.map((m) => m.id), messages.map((m) => m.id));
-  assert.deepEqual(chat[0].parts, [file, { type: "text", text: "Which color?" }]);
-  assert.deepEqual(chat[1].parts[0], contents);
-  assert.match(chat[1].text, /Blue matches\.[\s\S]*Which\?[\s\S]*Review the color\./);
-  assert.deepEqual(chat[1].parts.at(-1).input, { agent: "A", message: "Try blue" });
-  assert.doesNotMatch(JSON.stringify(historyOf({ messages: chat })), /\[text |\[keep going\]|item_status|tell_user|ask_user/);
-  assert.equal(messages[0].text, "[text 1] Which color?");
-});
-
-test("Chat, Spec and helpers get worktree context without a built-in Git workflow", async () => {
+test("chats and helpers get worktree context without a built-in Git workflow", async () => {
   const { asSchema } = await import("ai");
   const retired = ["user_git_permissions", "user_git_preferences", "propose_commit", "propose_push", "propose_create_pr", "propose_merge_pr", "set_task_status"];
   const workflow = /\b(commit|commits|push|pushes|merge|merged|PRs?|pull requests?|gh pr)\b|preferred base|run_reviewers|list_reviewers|passing checks|Co-Authored-By|Made with \[Void\]/i;
@@ -511,7 +458,7 @@ test("Chat, Spec and helpers get worktree context without a built-in Git workflo
     { background: { readOnly: false, branch: "child" } },
     { background: { readOnly: true, branch: null } },
   ];
-  for (const context of [ctx, { ...ctx, spec: true }, ...others.map((child) => ({ ...ctx, lead: null, ...child }))]) {
+  for (const context of [ctx, ...others.map((child) => ({ ...ctx, lead: null, ...child }))]) {
     const prompt = systemPrompt(context);
     const tools = createTools(context, {});
     if (context.cwd) assert.ok(prompt.includes(context.cwd));
@@ -540,7 +487,7 @@ test("a legacy project keeps its local merge target and repository instructions 
   await writeFile(path.join(dir, "CLAUDE.md"), "Use the existing PR.");
   t.mock.method(require("../dist/main/git"), "isRepository", async () => true);
   t.mock.method(require("../dist/main/agent/team"), "taskProject", async () => "Demo");
-  const thread = { mode: "chat", projectId: "project", worktreePath: dir, worktreeLabel: "feature" };
+  const thread = { projectId: "project", worktreePath: dir, worktreeLabel: "feature" };
   const prompt = systemPrompt(await promptContext(store, thread, { model: "model" }));
   assert.equal((await store.projects())[0].mergeInto, "release");
   assert.doesNotMatch(prompt, /preferred base|release/);
@@ -550,22 +497,17 @@ test("a legacy project keeps its local merge target and repository instructions 
   assert.equal(Object.hasOwn((await store.projects())[0], "gitPermissions"), false);
 });
 
-test("Chat and Spec expose their own prompts and tool schemas to API and CLI models", async () => {
+test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const { asSchema } = await import("ai");
-  const spec = { ...ctx, spec: true };
   const chatTools = createTools(ctx, {});
-  const specTools = createTools(spec, {});
-  const specOnly = /\bspec\b|\[text |\[keep going\]|tell_user|item_status|list_items/i;
-  assert.doesNotMatch(systemPrompt(ctx), specOnly);
-  assert.match(systemPrompt(spec), /\[text 3\]/);
-  assert.match(systemPrompt(spec), /item_status/);
-  assert.deepEqual(Object.keys(specTools).filter((name) => !chatTools[name]).sort(), ["item_status", "list_items", "tell_user"]);
+  const itemProtocol = /\[text |\[keep going\]|tell_user|item_status|list_items/i;
+  assert.doesNotMatch(systemPrompt(ctx), itemProtocol);
   for (const [name, tool] of Object.entries(chatTools)) {
     const schema = await asSchema(tool.inputSchema).jsonSchema;
-    assert.doesNotMatch(JSON.stringify([tool.description, schema]), specOnly, name);
+    assert.doesNotMatch(JSON.stringify([name, tool.description, schema]), itemProtocol, name);
   }
   for (const name of ["bash", "read_file", "todo_write", "show_widget", "ask_user_text", "ask_user_options", "ask_user_env_var", "message_chat"]) {
-    assert.ok(chatTools[name] && specTools[name], name);
+    assert.ok(chatTools[name], name);
   }
   for (const restricted of [{ background: { readOnly: true } }, { review: { commit: { sha: "0123456789" } } }, { requestTarget: { reviewer: "Code quality" } }]) {
     const tools = createTools({ ...ctx, ...restricted }, {});
@@ -577,22 +519,72 @@ test("Chat and Spec expose their own prompts and tool schemas to API and CLI mod
     ask_user_text: "id", ask_user_options: "id", ask_user_env_var: "id", show_widget: "id",
   })) {
     assert.equal((await asSchema(chatTools[name].inputSchema).jsonSchema).properties[field], undefined, name);
-    assert.ok((await asSchema(specTools[name].inputSchema).jsonSchema).properties[field], name);
   }
 });
 
-test("Chat questions wait for answers without item IDs, Spec questions attach to an item", async () => {
+test("plugin proposals take only a name and reason; use_plugin is available before any plugin is installed", async () => {
+  const { asSchema } = await import("ai");
+  const { pluginTools } = require("../dist/main/plugins");
+  const { tools: plugins } = await pluginTools(async () => false, ctx.signal);
+  const tools = (role) => createTools({ ...ctx, plugins, ...role }, {});
+  const chat = tools({ cwd: null });
+  const proposal = await asSchema(chat.propose_plugin.inputSchema).jsonSchema;
+  assert.deepEqual(Object.keys(proposal.properties).sort(), ["name", "reason"]);
+  assert.deepEqual([...proposal.required].sort(), ["name", "reason"]);
+  const input = { name: "Notes", reason: "Find duplicate meeting notes." };
+  for (const invalid of [{ name: " " }, { reason: " " }, { url: "https://example.com" }, { command: "run" }]) {
+    assert.equal(chat.propose_plugin.inputSchema.safeParse({ ...input, ...invalid }).success, false);
+  }
+  const use = await asSchema(chat.use_plugin.inputSchema).jsonSchema;
+  assert.deepEqual(Object.keys(use.properties).sort(), ["input", "name", "tool"]);
+  assert.deepEqual(use.required, ["name"]);
+  for (const role of [{ background: { readOnly: false } }, { review: { commit: { sha: "0123456789" } } }, { requestTarget: { reviewer: "Quality" } }]) {
+    const helper = tools(role);
+    assert.equal(helper.propose_plugin, undefined);
+    assert.ok(helper.use_plugin);
+  }
+  const reader = tools({ background: { readOnly: true } });
+  assert.equal(reader.propose_plugin, undefined);
+  assert.equal(reader.use_plugin, undefined);
+});
+
+test("a pending proposal pins the listing shown; answering alone cannot report a successful install", async (t) => {
+  const { proposedListing, registryPage } = require("../dist/main/plugins/registry");
+  const name = "io.example/reader";
+  let version = "1.0.0";
+  t.mock.method(globalThis, "fetch", async () => {
+    const server = { name, packages: [{ registryType: "npm", identifier: "@example/reader", version }] };
+    return Response.json({ servers: [{ server, _meta: { "io.modelcontextprotocol.registry/official": { status: "active" } } }] });
+  });
+  let listing;
+  const respond = async (_, request) => {
+    listing = request.server.listing;
+    version = "2.0.0";
+    await registryPage(name, null);
+    assert.equal(proposedListing(name, listing).packages[0].version, "1.0.0");
+    assert.throws(() => proposedListing("io.example/other", listing));
+    return true;
+  };
+  const tool = createTools({ ...ctx, ask: respond }, {}).propose_plugin;
+  const result = await tool.execute({ name, reason: "Read the files." }, { toolCallId: "add" });
+  assert.equal(result.added, false);
+  assert.throws(() => proposedListing(name, listing));
+});
+
+test("questions wait for answers; an older text prompt clears when the user responds", async () => {
   const questions = [{ question: "Where?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }];
-  // A text question waits for a reply in the user's own words; a question with options, for answers by question.
   const chat = createTools({ ...ctx, ask: async (_, request) => (request.kind === "text" ? "Looks good" : { "Where?": "Local" }), notify() {} }, {});
-  const spec = createTools({ ...ctx, spec: true, specItems: async () => [{ id: 3 }], notify() {} }, {});
   const call = { toolCallId: "ask" };
-  assert.deepEqual(chat.ask_user_text.inputSchema.parse({ awaiting: "Review the plan" }), { awaiting: "Review the plan" });
+  const input = chat.ask_user_text.inputSchema.parse({ awaiting: "Review the plan" });
+  assert.deepEqual(input, { awaiting: "Review the plan" });
   assert.deepEqual(chat.ask_user_options.inputSchema.parse({ questions }), { questions });
-  assert.deepEqual(await chat.ask_user_text.execute({ awaiting: "Review the plan" }, call), { answer: "Looks good" });
-  assert.equal(spec.ask_user_text.inputSchema.safeParse({ awaiting: "Review the plan" }).success, false);
-  assert.equal(spec.ask_user_options.inputSchema.safeParse({ questions }).success, false);
+  const output = await chat.ask_user_text.execute(input, call);
+  assert.deepEqual(output, { answer: "Looks good" });
   assert.deepEqual(await chat.ask_user_options.execute({ questions }, call), { answers: { "Where?": "Local" } });
-  assert.equal((await spec.ask_user_options.execute({ id: 3, questions }, call)).asked, true);
-  await assert.rejects(spec.ask_user_options.execute({ id: 4, questions }, call), /no item 4/);
+  const reply = (result) => ({ id: "reply", role: "assistant", text: "", parts: [{ ...call, type: "tool-ask_user_text", state: "output-available", input, output: result }] });
+  assert.equal(waitingFor(savedLog([reply(output)])), null);
+  const older = reply({ shown: true });
+  assert.deepEqual(waitingFor(savedLog([user("Plan it"), older])), { key: "ask", what: "Review the plan" });
+  assert.equal(waitingFor(savedLog([older, user("Looks good")])), null);
+  assert.equal(waitingFor(savedLog([{ ...older, parts: [] }])), null);
 });

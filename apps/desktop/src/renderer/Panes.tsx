@@ -185,9 +185,9 @@ function Choice({ icon: Icon, label, lines, read, onChoose }: { icon: LucideIcon
  * PR and CI (with no folder, Browser and PR alone). While the worktree is being made, its choices are already available.
  */
 function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actions }: { column: string; tabKey: string; cwd: string | null; projectId: string | null; canRun: boolean; canChat: boolean; coming: boolean; actions: SideActions }) {
-  // Changes says how many lines its worktree's branch has changed since it left its base, as its All changes counts them.
+  // Changes says how many lines its worktree has changed since its latest commit, as Uncommitted (what it shows first) counts them.
   const statuses = useProjectStatus(projectId);
-  const total = cwd ? statuses?.[cwd]?.total : undefined;
+  const lines = cwd ? statuses?.[cwd] : undefined;
   const read = (kind: Kind) => KINDS[kind].read?.(cwd, projectId);
   const choose = (kind: Kind) => {
     void api.trackPane(KINDS[kind].pane);
@@ -199,7 +199,7 @@ function NewTab({ column, tabKey, cwd, projectId, canRun, canChat, coming, actio
     // long for a slow read (a big diff), which then comes in after.
     void Promise.race([reading, new Promise((wait) => setTimeout(wait, 150))]).finally(() => flushSync(chosen));
   };
-  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? total : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
+  const choice = (kind: Kind) => <Choice key={kind} icon={KINDS[kind].icon} label={KINDS[kind].label} lines={kind === "changes" ? lines : undefined} read={() => void read(kind)?.catch(() => {})} onChoose={() => choose(kind)} />;
   const can = (kind: Kind) => cwd !== null || coming || kind === "browser" || kind === "pr";
   const groups = NEW_TAB_GROUPS.map((group) => group.filter(can)).filter((group) => group.length > 0);
   const running = () => {

@@ -52,7 +52,6 @@ function fixture(t) {
   replace("children", {});
   replace("data", { store });
   replace("ipc", { emit: (name, data) => events.push([name, data.team.id, data.seats]) });
-  replace("memoryExtraction", { rememberCompletedTask() {} });
   replace("memories", { moveUp: async () => {} });
   replace("requests", { pendingRequests: () => [] });
   const { sendShared, forgetSent } = require("../dist/main/cloudSync");
@@ -134,7 +133,7 @@ function fixture(t) {
   const deps = { replying: () => [...live.keys()], liveReply: (id) => live.get(id), status: async () => ({}) };
   function task(id, teamId = "one") {
     const row = { id, teamId, projectId: "local", creator: me, deviceId: "install", title: id, createdAt: ++now,
-      visibility: "shared", mode: "chat", worktreePath: null, messages: [] };
+      visibility: "shared", worktreePath: null, messages: [] };
     threads.push(row);
     return row;
   }

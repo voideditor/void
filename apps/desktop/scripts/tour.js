@@ -12,7 +12,6 @@ const APP = path.join(__dirname, "..");
 const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
-const { specMenuItem } = require("../e2e/lib/specMenu");
 const ONLY = process.argv.slice(3);
 // Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
 const WORK = path.join(require("../e2e/lib/scratch").TMP, "tour");
@@ -52,6 +51,7 @@ git(MAIN, "commit", "-qm", "init");
 git(MAIN, "remote", "add", "origin", "git@github.com:acme/shop.git");
 git(MAIN, "worktree", "add", "-q", "-b", "checkout-flow", WT);
 git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
+git(MAIN, "branch", "release/next", "main");
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
 // A local push beside Fix totals' PR. Date it after the worktree's creation (the reflog rounds to seconds).
@@ -69,7 +69,7 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
 const MODELS = path.join(WORK, "models.json");
 const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
@@ -81,30 +81,32 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
     JSON.stringify({ id, projectId: "p-shop", worktreePath, worktreeLabel, title, createdAt: at, updatedAt: at, readAt: at, messages: [], ...extra }),
   );
 const CHAT = randomUUID();
-const SPEC = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
 thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
-// A spec as a chat: its first message's followups (a question its agent asked, the user's answer, what it told them), and a
-// question it asks about its second.
-let calls = 0;
-const said = (type, id, input, output = "Shown to the user.") => ({ type: `tool-${type}`, toolCallId: `call-${type}-${++calls}`, state: "output-available", input: { id, ...input }, output });
-thread(SPEC, WT2, "fix-totals", "Fix totals", {
-  mode: "spec",
+// An unfinished checklist, paused between steps.
+const todos = [
+  { content: "Round totals to cents", status: "completed" },
+  { content: "Round refunds the same way", status: "in_progress" },
+  { content: "Test half-cent amounts", status: "pending" },
+];
+thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
   messages: [
-    { id: randomUUID(), role: "user", text: "[text 1] Totals should round to cents, half up.", createdAt: at },
-    { id: randomUUID(), role: "user", text: "[text 2] Round refunds the same way", createdAt: at + 1 },
+    { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
+    { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
+    { id: randomUUID(), role: "user", text: "Checkout uses the same rounding rule for returns.", viaChat: { id: CHAT, title: "Add the checkout flow" }, createdAt: at + 2 },
     {
-      id: randomUUID(), role: "assistant", text: "", createdAt: at + 2, finished: true,
-      parts: [
-        said("item_status", 1, { status: "in_progress" }),
-        said("ask_user_options", 1, { questions: [{ question: "Should totals already saved round too?", header: "Saved", options: [{ label: "Only new ones" }, { label: "Round them all" }] }] }, { asked: true }),
-        said("ask_user_options", 2, { questions: [{ question: "How should refunds round?", header: "Refunds", options: [{ label: "Half up", description: "As totals do" }, { label: "Banker's", description: "Half to even" }] }] }, { asked: true }),
-      ],
+      id: randomUUID(), role: "user", text: "Round refunds the same way", createdAt: at + 2,
+      edit: { previous: [{ id: randomUUID(), role: "user", text: "Round refunds", createdAt: at + 2 }] },
     },
-    { id: randomUUID(), role: "user", text: "[text 1] Should totals already saved round too? Only new ones", createdAt: at + 3 },
     {
-      id: randomUUID(), role: "assistant", text: "", createdAt: at + 4, finished: true,
-      parts: [said("tell_user", 1, { text: "Totals round half up to cents now: **$10.005** is **$10.01**." }), said("item_status", 1, { status: "done" })],
+      id: randomUUID(), role: "assistant", text: "", createdAt: at + 3,
+      parts: [
+        { type: "tool-todo_write", toolCallId: "plan", state: "output-available", input: { todos }, output: { done: 1, of: 3 } },
+        { type: "tool-read_file", toolCallId: "cart", state: "output-available", input: { path: "src/cart.ts" }, output: {} },
+        { type: "data-compaction", id: "checkpoint", data: { summary: "Totals now round half up. Reuse the same rounding rule for **refunds**, then test half-cent amounts.", recent: "", kept: 0 } },
+        { type: "tool-read_file", toolCallId: "refunds", state: "output-available", input: { path: "src/refunds.ts" }, output: {} },
+        { type: "tool-mcp__posthog__exec", toolCallId: "analytics", state: "output-available", input: {}, output: {} },
+      ],
     },
   ],
 });
@@ -128,7 +130,7 @@ const RECEIPT_DIFF = git(WT, "diff", `${RECEIPT}^1`, RECEIPT);
 const RECEIPT_FILES = git(WT, "show", "--format=", "--stat=1000", "--stat-graph-width=20", RECEIPT).trimEnd();
 /** A review chat's first message, as prReviews.ts writes it: the commit, and the files it changed (`files`, as git show --stat lists them). */
 const reviewAsked = (sha, subject, files) =>
-  `[text 1] Review commit ${sha.slice(0, 7)} (“${subject}”) against your instructions: your worktree is checked out at it. The files it changed:\n\n${files}\n\ncommit_diff shows its changes. End with finish_review.`;
+  `Review commit ${sha.slice(0, 7)} (“${subject}”) against your instructions: your worktree is checked out at it. The files it changed:\n\n${files}\n\ncommit_diff shows its changes. End with finish_review.`;
 /** Its first step: the commit's changes, read. */
 const readChanges = (id, diff) => ({ type: "tool-commit_diff", toolCallId: `call-${id}-diff`, state: "output-available", input: {}, output: diff });
 const REVIEWS = [
@@ -399,6 +401,16 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
+  // The same verdicts in both places: the robot and tally before the checkout's line counts.
+  if (!ONLY.length || ONLY.includes("kanban-verdicts")) {
+    const expand = page.locator('.tree .row-expand[aria-description="shop"]');
+    const closed = (await expand.getAttribute("aria-expanded")) !== "true";
+    if (closed) await expand.click();
+    await page.locator('.project-tasks .row .bot-tally[data-state="failed"] + .line-counts').waitFor();
+    await page.mouse.move(0, 400);
+    await shot("kanban-verdicts");
+    if (closed) await expand.click();
+  }
   // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to drag together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
     await page.locator(".kanban .task-row").first().hover();
@@ -492,8 +504,8 @@ async function teamScreens() {
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
   await page.click('.kanban .new-chat button[aria-label="Worktree"]');
-  // Its list: the worktrees, then a new one's, named by the branch it comes off.
-  await page.getByRole("option", { name: "checkout-flow", exact: true }).waitFor();
+  // Existing worktrees, the checkout and another branch to start a new worktree from.
+  await page.getByRole("option", { name: "release/next", exact: true }).waitFor();
   await sleep(300);
   await shot("kanban-worktrees");
   await page.getByRole("option", { name: "checkout-flow", exact: true }).click();
@@ -556,23 +568,28 @@ async function teamScreens() {
     const created = { command: "create", path: "src/discount.ts", file_text: "export const discount = (cents: number, percent: number) =>\n  Math.round(cents * (1 - percent / 100));\n" };
     await send(CHAT, [edit, created].map((input) => `/tool str_replace_based_edit_tool ${JSON.stringify(input)}`).join("\n"));
     const run = page.locator(".messages:not([hidden]) .tool-group").last();
-    await run.locator(":scope > .line-counts").waitFor();
+    await run.locator(":scope > .tool-aside > .line-counts").waitFor();
     await run.locator(".tool-group-head").click();
     await run.locator(".tool-group-body .line-counts").nth(1).waitFor();
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits (A turn's edits): a reply whose command changed two files and added one, the block under it; a file in it
-  // picked, Changes beside the chat on the turn's diff, gone to it; Undo, asked first, then the block undone. The Changes tab
+  // A turn's edits: preview four of six files, expand the rest, collapse the whole block and open This turn beside the chat.
+  // Undo, asked first, then the block undone. The Changes tab
   // closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
-    await send(CHAT, `/tool bash ${JSON.stringify({ command })}`);
+    await send(CHAT, `/tool bash ${JSON.stringify({ command: `${command} && touch src/fees.ts src/total.ts test/tax.test.js` })}`);
     const edits = page.locator(".messages:not([hidden]) .turn-edits").last();
-    await edits.waitFor();
+    await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator('.turn-edits-file[data-path="src/cart.ts"]').click();
+    await edits.locator(".turn-edits-more").click();
+    await shot("turn-edits-all");
+    await edits.locator(".turn-edits-toggle").click();
+    await shot("turn-edits-closed");
+    await edits.locator(".turn-edits-toggle").click();
+    await edits.getByRole("button", { name: "View changes" }).click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");
@@ -583,6 +600,8 @@ async function teamScreens() {
     await edits.locator(".turn-edits-undone").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits-undone");
+    // The next message carries the Undo reminder, so make it a question before sending another mock /tool command.
+    await send(CHAT, "What changed? (quiet)");
     await page.locator('.side-tab[data-side-tab="changes"]').hover();
     await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
     await closeColumn();
@@ -592,6 +611,19 @@ async function teamScreens() {
   // come; the command's, its terminal; both stopped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("running"))) {
     await send(CHAT, '/tool bash {"command":"for i in 1 2 3; do echo built $i; sleep 1; done; sleep 90","run_in_background":true}');
+    if (!ONLY.length || ONLY.includes("running-board")) {
+      // No reply or agent: the command alone keeps both of the task's rows active.
+      const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
+      if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
+      await page.locator('.project-tasks .row.selected [data-activity="running"]').waitFor();
+      await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
+      const row = page.locator('.kanban .task-row[data-title="Add the checkout flow"]');
+      await row.locator('[data-activity="running"]').waitFor();
+      await page.mouse.move(0, 0);
+      await shot("running-board");
+      await row.click();
+      await arrow.click();
+    }
     await send(CHAT, `/tool start_background_agent ${JSON.stringify({ title: "Check the cart's totals", prompt: '/tool str_replace_based_edit_tool {"command":"view","path":"src/cart.ts"}\n/tool bash {"command":"sleep 90"}' })}`);
     await page.locator(".messages:not([hidden]) .messages-inner > .running .running-line").waitFor();
     await shot("running");
@@ -599,6 +631,9 @@ async function teamScreens() {
     await page.locator('.side-body .running-part[data-part="Running"] .running-row').nth(1).waitFor();
     await sleep(400);
     await shot("running-tab");
+    // Past starts folded. Open it for the reviews in the filter shots and the stopped items below.
+    const past = page.locator('.side-body .running-part[data-part="Past"] > .kanban-heading');
+    if ((await past.getAttribute("aria-expanded")) === "false") await past.click();
     // Its filter by type: Background agents alone (its tooltip showing), then Bots alone, then All again.
     for (const [type, name] of [["Background agents", "agents"], ["Bots", "bots"]]) {
       await page.locator(`.side-body .running-filter [role="radio"][aria-label="${type}"]`).click();
@@ -614,9 +649,14 @@ async function teamScreens() {
     await shot("running-agent");
     await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
     await page.locator('.side-body .running-row[data-running^="work:"]').nth(1).click();
-    await page.locator(".side-body .running-item .run-terminal .xterm-rows").waitFor();
-    await sleep(2500);
+    await page.locator(".side-body .running-item .run-terminal .xterm-rows", { hasText: "built 3" }).waitFor();
     await shot("running-command");
+    await page.locator(".side-body .running-item .running-command").click();
+    const full = page.getByRole("dialog", { name: "Full command" });
+    await full.waitFor();
+    await shot("running-command-open");
+    await page.keyboard.press("Escape");
+    await full.waitFor({ state: "hidden" });
     await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
     // Each stopped: its Stop goes with it as it's stopped, so always the first one left.
     const stops = page.locator('.side-body .running-row button[aria-label="Stop"]');
@@ -626,7 +666,7 @@ async function teamScreens() {
     }
     await page.locator(".messages:not([hidden]) .messages-inner > .running").waitFor({ state: "detached", timeout: 10000 });
     // All ended: Past, every kind together, the latest to end first.
-    await sleep(300);
+    await page.locator('.side-body .running-part[data-part="Past"] .running-row[data-running^="work:"]').nth(1).waitFor();
     await shot("running-past");
     await closeColumn();
   }
@@ -680,7 +720,11 @@ async function teamScreens() {
     // Files from the new tab, then Changes shown again.
     await page.locator(".side-new-option", { hasText: "Files" }).click();
     await page.locator('.side .side-tab.selected[data-side-tab="files"]').waitFor();
-    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-main').click();
+    // The turn-edits shots above close their Changes tab. The task can also have opened one automatically.
+    const changes = page.locator('.side-tab[data-side-tab="changes"] .side-tab-main');
+    if (await changes.count()) await changes.click();
+    else await open("Changes");
+    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
     await sleep(1200);
     await shot("side-changes");
     // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
@@ -765,11 +809,12 @@ async function teamScreens() {
     await page.locator(".thread-composer textarea").waitFor();
     await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer textarea", "Enter");
-    await page.locator(".messages:not([hidden]) .tool-call-title", { hasText: "Running sleep" }).last().waitFor();
+    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running tools" }).locator("canvas.void-braille").waitFor();
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
-    const stopped = page.locator(".messages:not([hidden]) .tool-call").last();
-    await stopped.locator(".tool-call-head").click();
+    // The stopped reply replaces its running group after the last saved message reaches the page.
+    const stopped = page.locator(".messages:not([hidden]) .tool-call").filter({ has: page.getByText("Run sleep", { exact: true }) }).last();
+    await stopped.locator("button.tool-call-head").click();
     await stopped.locator(".tool-call-note", { hasText: "Stopped" }).waitFor();
     await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
     await sleep(300);
@@ -793,18 +838,25 @@ async function teamScreens() {
 
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
-  await page.locator(".messages:not([hidden]) .spec-view .asks").waitFor();
-  await shot("spec");
-  await page.locator(".messages:not([hidden]) .spec-followup").first().waitFor();
-  const showTranscript = await specMenuItem(page, "View hidden chat");
-  await shot("spec-menu");
-  await showTranscript.click();
-  await page.locator(".messages:not([hidden]) .messages-inner > .user-message").first().waitFor();
-  await shot("spec-transcript");
-  const returnToSpec = await specMenuItem(page, "Back to spec view");
-  await shot("spec-transcript-menu");
-  await returnToSpec.click();
-  await page.locator(".messages:not([hidden]) .spec-view").waitFor();
+  await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
+  await shot("chat-plan-paused");
+  if (!ONLY.length || ONLY.includes("chat-disclosures")) {
+    await page.locator(".messages:not([hidden]) .incoming .chat-message-toggle").hover();
+    await shot("chat-disclosures");
+    await page.mouse.move(0, 0);
+  }
+  if (!ONLY.length || ONLY.includes("chat-undo-edit")) {
+    await page.locator(".messages:not([hidden]) .undo-edit").hover();
+    await shot("chat-undo-edit");
+    await page.mouse.move(0, 0);
+  }
+  if (!ONLY.length || ONLY.includes("chat-compacted")) {
+    const group = page.locator(".messages:not([hidden]) .tool-group");
+    await group.locator(".tool-group-head").click();
+    await group.locator(".compacted .tool-call-head").click();
+    await group.locator(".compacted-summary").waitFor();
+    await shot("chat-compacted");
+  }
 
   await openTask("Add the checkout flow", { button: "right" });
   await page.getByRole("menu").waitFor();
@@ -843,7 +895,7 @@ async function teamScreens() {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
-    await projectSettings.locator('[data-section="general"]').getByRole("button", { name: "Merge into", exact: true }).waitFor();
+    await projectSettings.locator('[data-section="general"] .project-folder-row').waitFor();
     await shot("project-settings-git");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();

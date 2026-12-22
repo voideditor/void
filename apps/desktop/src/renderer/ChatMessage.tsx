@@ -1,8 +1,8 @@
 import type { UIMessage } from "ai";
 import clsx from "clsx";
 import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
-import { use, useId, useState, type ReactNode } from "react";
-import { senderLabel } from "../shared/specState";
+import { use, useId, useState } from "react";
+import { senderLabel } from "../shared/messages";
 import type { Message, MessagePermission } from "../shared/types";
 import { ChatButton, CopyButton } from "./Markdown";
 import { useMessageReceipt } from "./messageReceipts";
@@ -33,14 +33,13 @@ interface IncomingProps {
   viaChat: Source;
   sender?: string | undefined;
   text: string;
-  mark?: ReactNode;
   /** Show the pending request before the recipient decides, not a later copy in the transcript. */
   defaultOpen?: boolean;
   /** Permission cards and pending outbox rows have their own actions below the message. */
   hideCopy?: boolean;
 }
 
-/** The recipient, from a queued steer or request through to the saved transcript and its Spec item. */
+/** The recipient, from a queued steer or request through to the saved transcript. */
 export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
   if (viaChat !== true && "id" in viaChat) return <ChatMessage {...props} {...viaChat} />;
   const sharedId = viaChat === true ? undefined : viaChat.sharedId;
@@ -112,7 +111,7 @@ interface ChatMessageProps extends Omit<IncomingProps, "viaChat"> {
   status?: keyof typeof LABEL;
 }
 
-type RouteProps = ChatMessageProps & { markId: string | undefined; open: boolean; toggle: () => void };
+type RouteProps = ChatMessageProps & { open: boolean; toggle: () => void };
 
 /** Local links use the tab name. Only shared links need a cloud lookup. */
 function MessageRoute(props: RouteProps) {
@@ -134,9 +133,9 @@ function SharedRoute(props: RouteProps & { sharedId: string }) {
   return <RouteLabel {...props} {...shared} />;
 }
 
-/** The disclosure and chat link are separate controls. Only the disclosure extends to the edges of the row. */
+/** The name opens the chat. The rest of the header, through the caret, toggles the message. */
 function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"]["detail"] }) {
-  const { sender, title, chat, status, text, markId, open, toggle } = props;
+  const { sender, title, chat, status, text, open, toggle } = props;
   const name = sender ? title : title || "another chat";
   const labelId = useId();
   const link = status !== "waiting" && chat;
@@ -151,7 +150,7 @@ function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"
     <span className="chat-message-route" id={labelId} aria-live={status ? "polite" : undefined}>
       {text ? (
         <Tip cut label={sender ? label : <bdi>{name}</bdi>}>
-          <button type="button" className="chat-message-toggle label" aria-labelledby={labelId} aria-describedby={markId} aria-expanded={open} onClick={toggle}>
+          <button type="button" className="chat-message-toggle label" aria-labelledby={labelId} aria-expanded={open} onClick={toggle}>
             {label}
           </button>
         </Tip>
@@ -162,18 +161,15 @@ function RouteLabel(props: RouteProps & { chat?: WindowEventMap["void:open-chat"
 }
 
 function ChatMessage(props: ChatMessageProps) {
-  const { text, sender, mark, defaultOpen, hideCopy = false, call, status } = props;
+  const { text, sender, defaultOpen, hideCopy = false, call, status } = props;
   const [open, setOpen] = useState(!!defaultOpen);
-  const id = useId();
-  const markId = mark ? id : undefined;
   const row = (
-    <div className={clsx("chat-message", status ? "outgoing" : "incoming", mark && "spec-message")} data-status={status}>
+    <div className={clsx("chat-message", status ? "outgoing" : "incoming")} data-status={status}>
       <div className="chat-message-head">
         {status ? <CallIcon icon={ArrowUpRight} failed={status === "failed"} busy={status === "sending"} waiting={status === "waiting"} /> : <ArrowDownLeft size={13} aria-hidden />}
         {sender && <MessageSender name={sender} />}
-        <MessageRoute {...props} markId={markId} open={open} toggle={() => setOpen(!open)} />
+        <MessageRoute {...props} open={open} toggle={() => setOpen(!open)} />
         {text && <Caret open={open} />}
-        {mark && <span id={markId} className="chat-message-mark">{mark}</span>}
       </div>
       {open && text && <MessageDetails text={text} hideCopy={hideCopy} />}
       {status === "failed" && call?.state === "output-error" && <p className="tool-call-error">{call.errorText}</p>}

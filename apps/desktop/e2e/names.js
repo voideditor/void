@@ -29,7 +29,7 @@ const NAMED = "Tidy the footer links";
 const LONG = "Add the checkout flow, with a receipt page after it and the totals rounded to cents";
 /** The shown task's row in the sidebar (its project opened out), and one of its project's by name. */
 const ROW = ".project-tasks .row.selected";
-const sideRow = (page, title) => page.locator(".project-tasks .row", { has: page.locator(`.label:text-is("${title}")`) });
+const sideRow = (page, title) => page.locator(".project-tasks .row", { has: page.locator(`.row-main > .label:text-is("${title}")`) });
 /** The page's title, and what's around it that mustn't move. */
 const TITLE = { name: ".page-title .bar-title", still: [".page-title", ".page-title > .crumb", ".page-title > .crumb-sep", ".page-title .task-facts"] };
 const PLACES = { title: TITLE };
@@ -38,7 +38,7 @@ async function run(page) {
   // Its name at rest there, nothing swapping.
   const named = (selector, name, timeout = 15000) => page.waitForFunction(([s, n]) => document.querySelector(s)?.textContent === n && !document.querySelector(s)?.classList.contains("name-crossfade"), [selector, name], { timeout });
   // The shown task's row in the sidebar named so.
-  const rowNamed = (name) => page.waitForFunction(([s, n]) => document.querySelector(`${s} .label`)?.textContent === n, [ROW, name], { timeout: 15000 });
+  const rowNamed = (name) => page.waitForFunction(([s, n]) => document.querySelector(`${s} .row-main > .label`)?.textContent === n, [ROW, name], { timeout: 15000 });
   /**
    * Renamed in its row in the sidebar (its menu's Rename, typed, ↩): what `places` showed from as its name's typed, and
    * every frame of the rest of the page from then (lib/frames.js). The title itself is checked by swapProblems,
@@ -144,7 +144,26 @@ async function run(page) {
   // it picked, never scrolled on to its end), every frame; its chat, opened by the first click and shown once it's read, doesn't
   // take the focus from it
   const long = sideRow(page, LONG);
-  const shown = await long.locator(".label").evaluate((label) => {
+  // Both rows have a long name, changes and a failed review. The verdict must stay before the counts, not the name.
+  for (const row of [page.locator(`.kanban .task-row[data-title="${LONG}"]`), long]) {
+    await row.locator(".line-counts").waitFor();
+    const verdict = await row.evaluate((r) => {
+      const tally = r.querySelector('.bot-tally[data-state="failed"]');
+      const counts = r.querySelector(".line-counts");
+      const color = (node) => getComputedStyle(node).color;
+      const added = counts.querySelector(".added").getBoundingClientRect();
+      const removed = counts.querySelector(".removed");
+      return tally && {
+        gap: added.left - tally.getBoundingClientRect().right,
+        between: removed.getBoundingClientRect().left - added.right,
+        icon: color(tally.querySelector(".bot-icon")), text: color(tally.querySelector(".label")), red: color(removed),
+      };
+    });
+    const where = row === long ? "sidebar" : "board";
+    check(verdict?.gap >= (row === long ? 8 : 12) && verdict.gap > 2 * verdict.between, `${where}: verdict separated from the +N −M pair`, verdict);
+    check(verdict && verdict.icon === verdict.red && verdict.text === verdict.red, `${where}: red robot and verdict`, verdict);
+  }
+  const shown = await long.locator(".row-main > .label").evaluate((label) => {
     const words = document.createRange();
     words.selectNodeContents(label);
     return words.getClientRects()[0].left;
@@ -192,7 +211,7 @@ async function run(page) {
   const world = seed("names");
   const checkout = path.join(world.DATA, "threads", `${world.ids.checkout}.json`);
   fs.writeFileSync(checkout, JSON.stringify({ ...JSON.parse(fs.readFileSync(checkout, "utf8")), title: LONG }));
-  const { app, page, errors } = await launch(world);
+  const { app, page, errors } = await launch(world, { retina: true });
   try {
     await run(page);
   } catch (err) {

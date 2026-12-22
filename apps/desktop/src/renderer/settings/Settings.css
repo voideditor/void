@@ -33,8 +33,7 @@
   color: var(--faint);
 }
 
-/* A row with no label of its own (its section's heading names it: View memories; Environment variables): its control at
-   its left, its scope at its right, in the column every row's scope is in. */
+/* A row with no label of its own (its section's heading names it): its control at its left, its scope at its right. */
 .setting:not(:has(> .setting-label)) > .setting-scope {
   margin-left: auto;
 }
@@ -48,15 +47,6 @@
 .list-setting > .setting-scope {
   height: 36px;
   align-items: center;
-}
-
-/* Merge into with no checkout: its branch where its picker is, rightmost, in --muted as what's read only is. */
-.saved-merge-target {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--muted);
 }
 
 .folder-name {

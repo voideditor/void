@@ -39,7 +39,7 @@ async function chat(t, extra = {}) {
     assert.deepEqual(metered, []);
   });
   data.store = new Store(dir);
-  await data.store.saveThread({ id, mode: "chat", role: "background", messages: [], ...extra });
+  await data.store.saveThread({ id, role: "background", messages: [], ...extra });
   return { id, saved: () => new Store(dir).need(id) };
 }
 
@@ -138,7 +138,7 @@ for (const wait of [false, true]) {
       parentId, title: "Reader", owed: true,
       messages: [{ id: "reply", role: "assistant", text: "Checking\n\n" + result, parts }],
     });
-    await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
+    await data.store.saveThread({ id: parentId, messages: [] });
     const heard = wait && waitFor(id, new AbortController().signal);
     await agentTurnEnded(id, "done");
     const parent = await data.store.need(parentId);
@@ -153,8 +153,8 @@ test("stopping the last helper preserves the branch's answer to Main, but never 
   const parentId = randomUUID(), helper = randomUUID();
   const answer = { id: "reply", role: "assistant", text: "Branch ready for merge" };
   const { id, saved } = await chat(t, { parentId, role: "agent", title: "Branch", owed: true, messages: [answer] });
-  await data.store.saveThread({ id: parentId, mode: "chat", messages: [] });
-  await data.store.saveThread({ id: helper, parentId: id, role: "background", title: "Tests", mode: "chat", owed: true, messages: [], stopped: { by: "you", at: 1 } });
+  await data.store.saveThread({ id: parentId, messages: [] });
+  await data.store.saveThread({ id: helper, parentId: id, role: "background", title: "Tests", owed: true, messages: [], stopped: { by: "you", at: 1 } });
   await agentTurnEnded(helper, "stopped");
   const branch = await saved();
   const status = branch.messages.at(-1);
@@ -168,10 +168,10 @@ test("stopping the last helper preserves the branch's answer to Main, but never 
   assert.equal(next.finalMessage, "");
 });
 
-test("direct messages steer Main without waiting, reparenting it or creating a Spec item", async (t) => {
-  const { id, saved } = await chat(t, { role: undefined, mode: "spec" });
+test("direct messages steer Main without waiting or reparenting it", async (t) => {
+  const { id, saved } = await chat(t, { role: undefined });
   const fromAgent = { id: randomUUID(), name: "Reader", background: true };
-  await data.store.saveThread({ id: fromAgent.id, role: "background", mode: "chat", parentId: id, owed: true, messages: [] });
+  await data.store.saveThread({ id: fromAgent.id, role: "background", parentId: id, owed: true, messages: [] });
   replies.set(id, { state: "going" });
   assert.equal(await deliver(id, "Which color?", { fromAgent }), "queued");
   const [sent] = await takeSteers(id);
@@ -188,7 +188,7 @@ test("siblings can address each other, not control each other or reach another t
   const page = randomUUID(), api = randomUUID(), tests = randomUUID(), other = randomUUID();
   let createdAt = 0;
   for (const [key, title, parentId, role] of [[page, "Page", id, "agent"], [api, "API", id, "agent"], [randomUUID(), "Tests", page, "background"], [tests, "Tests", api, "background"], [other, "Another", randomUUID(), "agent"]]) {
-    await store.saveThread({ id: key, title, parentId, role, createdAt: ++createdAt, mode: "chat", messages: [] });
+    await store.saveThread({ id: key, title, parentId, role, createdAt: ++createdAt, messages: [] });
   }
   const a = await store.need(page);
   const family = await familyOf(store, a);

@@ -57,7 +57,6 @@ const thread = (n, title, worktreePath, said, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "legacy",
   messages: [{ id: `u${n}`, role: "user", text: title, createdAt: at + n }, { id: `r${n}`, role: "assistant", text: said, createdAt: at + n }],
   ...extra,
 });
@@ -90,8 +89,8 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await checkTabOverlay(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), check);
   await manager.getByRole("tab").press("Tab");
   await page.getByRole("tooltip", { name: "Close Main agent" }).waitFor();
-  check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "0"),
-    "keyboard focus names the close action with a tooltip and keeps the × hidden");
+  check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "1" && getComputedStyle(el).outlineStyle === "solid"),
+    "keyboard focus reveals the × and gives it a ring and a tooltip");
   const close = async () => {
     await manager.hover();
     await manager.locator(".main-tab-close").click();

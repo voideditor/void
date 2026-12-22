@@ -4,13 +4,11 @@ import { taskStatus } from "../shared/kanban";
 import { isAside, isHiddenChat, type Team, type Thread, type ThreadHead, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { ok, type Cloud } from "./account";
 import { installId } from "./analytics";
-import { asAgentChat, asAgentInfo } from "./agent/plainChatHistory";
 import { runningSubagents } from "./backgroundChats";
 import { rateDelay, sharingBatches, SharingLimits } from "./cloudLimits";
 import { sharedParts, trimmed } from "./sharedTranscript";
 import { store } from "./data";
 import { gitHubProjects } from "./gitHubRepos";
-import { rememberCompletedTask } from "./memoryExtraction";
 import { pendingRequests } from "./requests";
 import { acknowledgeSends, checkTeamSync, prepareAdmitted, syncRefused, type SyncPlan } from "./teamSync";
 import type { Layout } from "./store";
@@ -331,13 +329,11 @@ function sentAsIs(chat: ThreadInfo, replying: ReadonlySet<string>): boolean {
 async function snapshotOf(tasks: LocalTask[], deps: Deps, replying: ReadonlySet<string>): Promise<Map<string, Read>> {
   const read = new Map<string, Read>();
   for (const { root, agents } of tasks) {
-    for (const [i, chat] of [root, ...agents].entries()) {
+    for (const chat of [root, ...agents]) {
       const waiting = (chat.pendingTeamSends?.length ?? 0) > 0;
       if (!waiting && sentMessages.has(chat.id) && sentAsIs(chat, replying)) continue;
-      const saved = await store.whole(chat.id, { keep: false });
-      if (!saved) continue;
-      // Its agents' as agents' chats are (asAgentChat).
-      const whole = i > 0 ? asAgentChat(saved) : saved;
+      const whole = await store.whole(chat.id, { keep: false });
+      if (!whole) continue;
       read.set(chat.id, { version: store.versionOf(chat), rows: messageRows(whole, deps, replying), whole: waiting ? whole : null });
     }
   }
@@ -413,7 +409,7 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   await bindLegacyTask(root, team);
   const status = root.worktreePath === null ? undefined : (await statusOf(deps, project.id))[root.worktreePath];
   checkSession();
-  const chats = [root, ...agents.map(asAgentInfo)];
+  const chats = [root, ...agents];
   const progress = taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: status?.merge ?? "none" });
   const task = {
     id: root.id,
@@ -433,8 +429,6 @@ async function sendTask(s: Session, { root, agents, project, repo }: LocalTask, 
   await sendChats(client, chats, root, upload);
   checkSession();
   if (plan.seats) return;
-  // Only after the shared chat itself made it to the cloud. Neither sharing nor the task waits for extraction.
-  if (team === s.current) void rememberCompletedTask(root, task.status, s.me.id);
   if (team === s.current) memoriesUp(s, team, task.project_id, root);
   // Last, so nothing else waits on it.
   await sendRank(s, root);
@@ -450,7 +444,7 @@ function memoriesUp(s: Session, team: string, id: string, root: ThreadHead): voi
 
 async function sendChats(client: Cloud, chats: ThreadInfo[], root: ThreadInfo, { deps, read, plan }: Upload) {
   const chatRows = chats.map((chat, i) => ({
-    id: chat.id, task_id: root.id, mode: chat.mode ?? "chat", conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
+    id: chat.id, task_id: root.id, conversation_id: chat.conversationId ?? null, kind: i === 0 ? ("manager" as const) : ("agent" as const), ordinal: i, title: chat.title, branch: branch(chat),
   }));
   const keptChats = await keptOf(sentChats, root.id, (from, to) => client.from("task_chats").select("id").eq("task_id", root.id).order("id").range(from, to));
   // Ordinary batches omit via_chat (including before the migration). Mixed batches default it to false, not null.
@@ -494,10 +488,9 @@ async function sendRank({ client }: Session, { id, rank }: ThreadHead): Promise<
 }
 
 export function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<string>) {
-  const mode = chat.mode ?? "chat";
   let seq = 0;
   const rows = chat.messages.flatMap((m) => {
-    const parts = sharedParts(m, mode);
+    const parts = sharedParts(m);
     if (!parts.length) return [];
     return [{
       id: m.id, chat_id: chat.id, seq: seq++, role: m.role, parts, done: true, created_at: iso(m.createdAt),
@@ -507,7 +500,7 @@ export function messageRows(chat: Thread, deps: Deps, replying: ReadonlySet<stri
     }];
   });
   const going = replying.has(chat.id) ? deps.liveReply(chat.id) : null;
-  const parts = going ? trimmed(going.parts, "assistant", mode) : [];
+  const parts = going ? trimmed(going.parts) : [];
   if (!going || !parts.length || chat.messages.some((m) => m.id === going.id || m.id.startsWith(going.id + "-"))) {
     goingSince.delete(chat.id);
     return rows;

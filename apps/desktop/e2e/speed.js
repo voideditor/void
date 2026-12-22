@@ -36,7 +36,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { specMenuItem } = require("./lib/specMenu");
+const { installTimer, calibration } = require("./lib/timing");
 const { TMP } = require("./lib/scratch");
 const { quiet } = require("./lib/quiet");
 const WORK = path.join(TMP, "speed");
@@ -224,7 +224,7 @@ fs.writeFileSync(path.join(P0.tasks[0], ".void", "test-state.json"), JSON.string
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([...projects.map(({ id, name, path }) => ({ id, name, path })), { id: "p-notes", name: "notes" }]));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: P0.tasks[0] } }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat", autoApprove: true }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 
 // proj0's task0: two long chats, two short ones, a closed one; its branch, one; task1: a long one, with the big diff; task5: a
 // short one, its first; proj1, a long one; every worktree, 3 chats of 30 exchanges or more. A project without a folder, and a
@@ -235,9 +235,8 @@ const lightA = chat("Light A", "p0", P0.tasks[0], 3);
 const lightB = chat("Light B", "p0", P0.tasks[0], 3);
 // A short chat that's a task's own (task5's first).
 const lightC = chat("Light C", "p0", P0.tasks[5], 3);
-// Dedicated Spec tasks for timing the transcript switch, separate from the Chat navigation benchmarks.
-const shortSpec = chat("Short Spec", "p7", projects[7].tasks[4], 3, 1, { mode: "spec" });
-const longSpec = chat("Long Spec", "p7", projects[7].tasks[5], 250, 2, { mode: "spec" });
+// A separate long task for timing the tool group's toggle.
+const longTools = chat("Long tools", "p7", projects[7].tasks[5], 250, 2);
 const closed = chat("Closed one", "p0", P0.tasks[0], 30, 1, { archivedAt: now - 1000 });
 const fixAgent = chat("Fix agent", "p0", FIX, 30);
 const heavyC = chat("Heavy C", "p0", P0.tasks[1], 250, 2);
@@ -326,104 +325,6 @@ const total = fs.readdirSync(path.join(DATA, "threads")).reduce((sum, f) => sum 
 console.log(`${threads.length} chats, ${(total / 1e6).toFixed(1)} MB of them`);
 
 /**
- * In the page: times an interaction, from its input (the gesture's first event, a press or a key;
- * or the time given, for a shortcut the main process takes) to the first frame drawn once each of
- * `dones` holds (checked as the page changes, and at each frame): that frame made, the task after it.
- */
-function installTimer() {
-  let watch = null;
-  const now = () => performance.timeOrigin + performance.now();
-  const noted = (event) => {
-    if (watch && watch.start === null && !watch.given) watch.start = performance.timeOrigin + event.timeStamp;
-  };
-  for (const type of ["pointerdown", "mousedown", "keydown"]) addEventListener(type, noted, true);
-  const look = () => {
-    if (watch) watch.dones.forEach((done, i) => !watch.seen[i] && done() && (watch.seen[i] = true));
-  };
-  new MutationObserver(look).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-  window.timer = {
-    watch(dones, given) {
-      if (dones.some((done) => done())) throw new Error("It shows already.");
-      const w = (watch = { dones, given, start: null, seen: dones.map(() => false), ends: dones.map(() => null) });
-      const frame = () => {
-        if (watch !== w) return;
-        look();
-        for (const [i, seen] of w.seen.entries()) {
-          if (!seen || w.ends[i] !== null) continue;
-          w.ends[i] = 0;
-          const channel = new MessageChannel();
-          channel.port1.onmessage = () => (w.ends[i] = now());
-          channel.port2.postMessage(null);
-        }
-        if (w.ends.some((end) => end === null)) requestAnimationFrame(frame);
-      };
-      requestAnimationFrame(frame);
-    },
-    from(start) {
-      watch.start = start;
-    },
-    result: () => (watch && watch.start !== null && watch.ends.every((end) => end) ? watch.ends.map((end) => end - watch.start) : null),
-    /** When the last of the frames showing what was asked for was made. */
-    drawn: () => (watch && watch.ends.every((end) => end) ? Math.max(...watch.ends) : null),
-  };
-}
-
-/**
- * In the page: how long this computer takes for a fixed piece of what an interaction does, timed as `timer` times one (its
- * work, then the frame it's drawn in): 20000 records made, sorted, filtered and copied, then 1500 rows of their text laid out
- * over the page and drawn. In a shadow root, fixed and contained, so the app's styles and layout have no part in it. Done
- * `rounds` times, the page idle before each: the median.
- */
-async function calibration(rounds) {
-  const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-  const drawn = () =>
-    new Promise((r) => {
-      const channel = new MessageChannel();
-      channel.port1.onmessage = () => r();
-      channel.port2.postMessage(null);
-    });
-  const idle = () => new Promise((r) => setTimeout(() => requestIdleCallback(r, { timeout: 1000 }), 50));
-  const WORDS = "the a of to and in is it that was for on are with as be at one have this from or had by word but what some we can out".split(" ");
-  const once = async () => {
-    let seed = 7;
-    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
-    await frame();
-    const start = performance.now();
-    const records = Array.from({ length: 20000 }, (_, i) => ({ id: i, name: `${WORDS[Math.floor(random() * WORDS.length)]} ${Math.floor(random() * 1e6)}`, size: random() * 100, tags: [i % 7, i % 11] }));
-    records.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : a.id - b.id));
-    const rows = JSON.parse(JSON.stringify(records.filter((r) => r.size > 25).map((r) => ({ ...r, label: `${r.name} · ${r.size.toFixed(1)}` }))));
-    const host = document.createElement("div");
-    host.style.cssText = "position: fixed; inset: 0; z-index: 2147483647; contain: strict";
-    const box = document.createElement("div");
-    box.style.cssText = "position: absolute; inset: 0; overflow: hidden; background: #fff; font: 13px/18px system-ui";
-    for (const record of rows.slice(0, 1500)) {
-      const row = document.createElement("div");
-      row.style.cssText = "display: flex; gap: 6px; padding: 2px 8px; border-bottom: 1px solid rgba(128, 128, 128, 0.2)";
-      const parts = [["span", record.label], ["b", record.tags.join(", ")], ["i", `#${record.id}`]];
-      row.append(...parts.map(([tag, text]) => Object.assign(document.createElement(tag), { textContent: text })));
-      box.append(row);
-    }
-    host.attachShadow({ mode: "open" }).append(box);
-    document.body.append(host);
-    box.getBoundingClientRect();
-    const laid = performance.now();
-    await frame();
-    const framed = performance.now();
-    await drawn();
-    const time = laid - start + (performance.now() - framed);
-    host.remove();
-    await frame();
-    return time;
-  };
-  const times = [];
-  for (let i = 0; i < rounds; i++) {
-    await idle();
-    times.push(await once());
-  }
-  return Math.round(times.sort((a, b) => a - b)[Math.floor(rounds / 2)] * 10) / 10;
-}
-
-/**
  * In the page: each frame once the pointer's moved, the last move it's had (when it was made: the test sends each with its
  * time) and whether the row or tab under it (one of `targets`) is drawn pointed at, its background there; that frame made,
  * the task after it.
@@ -446,12 +347,44 @@ function installPointer() {
     requestAnimationFrame(() => frame(w));
   };
   window.pointer = {
+    last: () => last,
     watch(targets) {
+      last = null;
       const w = (watched = { targets, frames: [] });
       requestAnimationFrame(() => frame(w));
     },
     frames: () => watched.frames,
   };
+}
+
+/**
+ * Time the sends on the driver's monotonic clock, even when the app is blocked. On CI its epoch, the page's and CDP's
+ * translation of a supplied timestamp can disagree. Measure both offsets before the switch, never from a timed move.
+ */
+async function pointerClock(page, cdp) {
+  const now = () => performance.timeOrigin + performance.now();
+  // One move in the gutter tells us exactly how a CDP timestamp comes through as event.timeStamp, not when it arrived.
+  const sent = now();
+  await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 1, y: 200, timestamp: sent / 1000 });
+  const sample = await page.waitForFunction(() => {
+    const move = pointer.last();
+    return move?.x === 1 && move.y === 200 && move.at;
+  }, null, { timeout: 5000 });
+  const stampOffset = (await sample.jsonValue()) - sent;
+  // Use the shortest round trip to put the send times on the same clock as the page's completed frames.
+  let best = Infinity;
+  let offset = 0;
+  for (let i = 0; i < 5; i++) {
+    const before = now();
+    const there = await page.evaluate(() => performance.timeOrigin + performance.now());
+    const after = now();
+    if (after - before < best) {
+      best = after - before;
+      offset = there - (before + after) / 2;
+    }
+  }
+  if (Math.abs(offset) > 5 || Math.abs(stampOffset) > 5) console.log(`Pointer clock offsets: page ${offset.toFixed(1)}ms, CDP ${stampOffset.toFixed(1)}ms (round trip ${best.toFixed(1)}ms)`);
+  return { clock: () => now() + offset, stamp: (at) => (at - stampOffset) / 1000 };
 }
 
 async function client(environment) {
@@ -616,7 +549,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const messages = document.querySelector(".messages:not([hidden])");
     return (
       !document.querySelector(".new-chat") &&
-      !document.querySelector(".messages:not([hidden]) :is(.spec-view, .tests-view)") &&
+      !document.querySelector(".messages:not([hidden]) .tests-view") &&
       document.querySelector(".page-title .bar-title")?.textContent === title &&
       document.querySelectorAll(".messages:not([hidden]) .messages-inner .message").length === count &&
       [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === last &&
@@ -767,24 +700,11 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("Back, on an agent's tab: its project's Kanban", returned, SWITCH);
   }
 
-  // ---- A Spec task's full transcript, then its items again. Switching views leaves the task and default modes intact.
+  // ---- A group of tool calls, opened and closed in a task of 500 messages.
   {
-    const transcript = async () => clickOn(await specMenuItem(page, "View hidden chat"));
-    const backToSpec = async () => clickOn(await specMenuItem(page, "Back to spec view"));
-    const spec = () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item");
-    for (const [thread, label, limit] of [[shortSpec, "a short task", SWITCH], [longSpec, "a task of 500 messages", LONG]]) {
-      await show(thread);
-      // Warm up the transcript once, as a Chat task's conversation would already be drawn.
-      await click(await specMenuItem(page, "View hidden chat"));
-      await page.waitForFunction(chatWhole, whole(thread));
-      await idle();
-      const [items, chat] = await rounds(3, [[backToSpec, spec], [transcript, chatWhole, whole(thread)]]);
-      within(`Spec, in ${label}`, items, SWITCH);
-      within(`Chat transcript, in ${label}`, chat, limit);
-      const taskMode = JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${thread.id}.json`), "utf8")).mode;
-      const appMode = JSON.parse(fs.readFileSync(path.join(DATA, "chat-settings.json"), "utf8")).mode;
-      check(taskMode === "spec" && appMode === "chat", "view changes keep the task in Spec and new tasks in Chat", { taskMode, appMode });
-    }
+    await show(longTools);
+    await page.waitForFunction(chatWhole, whole(longTools));
+    await idle();
     const head = page.locator(".messages-inner .tool-group-head").last();
     const state = (s) => [...document.querySelectorAll(".messages-inner .tool-group")].at(-1)?.dataset.state === s;
     const [c, d] = await rounds(4, [[() => clickOn(head), state, "open"], [() => clickOn(head), state, "closed"]]);
@@ -836,9 +756,12 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   }
   // ---- the changes: a diff of 6000 lines shown again, a file in its list, its scopes
   {
-    const diffShown = () => [...document.querySelectorAll(".side-tab.selected")].some((t) => t.dataset.sideTab === "changes") && document.querySelectorAll(".side-body .changed-file").length === 31 && !!document.querySelector(".side-body .changed-file .diff");
+    // All 30 working files, plus the committed extra.ts only in All changes. Wait for the diff as well as the label.
+    const diffShown = (scope) => document.querySelector('.side-tab.selected[data-side-tab="changes"]') &&
+      document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === scope &&
+      document.querySelectorAll(".side-body .changed-file").length === (scope === "Uncommitted" ? 30 : 31) && !!document.querySelector(".side-body .changed-file .diff");
     await click(sideTab("changes"));
-    await page.waitForFunction(diffShown);
+    await page.waitForFunction(diffShown, "Uncommitted");
     await idle();
     /** The file named so is at the top of the changes, its lines drawn. */
     const atTop = (name) => {
@@ -855,8 +778,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const file = (name) => [() => inPicker("Files", name), atTop, name];
     const [b, c] = await rounds(3, [file("file25.ts"), file("file7.ts")]);
     within("a file picked in the Changes tab's files", [...b, ...c], PICKED);
-    const scope = (label) => [() => inPicker("Changes shown", label), (l) => document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === l, label];
-    const [d, e] = await rounds(3, [scope("Uncommitted"), scope("All changes")]);
+    const scope = (label) => [() => inPicker("Changes shown", label), diffShown, label];
+    const [d, e] = await rounds(3, [scope("All changes"), scope("Uncommitted")]);
     // Its 6000 lines' diff, drawn again (as far as it's in view) each time.
     within("the Changes tab's scope, picked", [...d, ...e], LONG);
   }
@@ -1123,7 +1046,6 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
   // passes the window's input on to the page). For each switch, the longest a move waited, in the second after it's drawn.
   {
     await page.evaluate(installPointer);
-    const clock = () => performance.timeOrigin + performance.now();
     const middle = async (locator) => {
       const box = await locator.boundingBox();
       return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -1134,8 +1056,9 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
      * it over one of `targets`, pointed at.
      */
     const pointing = async (act, targets, points, done, arg) => {
-      await page.evaluate((t) => pointer.watch(t), targets);
+      const { clock, stamp } = await pointerClock(page, cdp);
       const made = await act();
+      await page.evaluate((t) => pointer.watch(t), targets);
       if (done) await page.evaluate(`timer.watch([() => (${done})(${JSON.stringify(arg)})], false)`);
       const start = clock();
       const making = made();
@@ -1143,7 +1066,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       while (clock() < start + (done ? 1500 : 1000)) {
         const at = clock();
         const { x, y } = points[moves.length % 2];
-        void cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, timestamp: at / 1000 });
+        void cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, timestamp: stamp(at) });
         moves.push(at);
         await sleep(25);
       }
@@ -1361,7 +1284,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       const text = `/tool bash {"command":"echo new ${i}"}`;
       await page.fill(".new-chat .composer textarea", text);
       await sleep(100);
-      // As new chats start (a conversation; a spec in spec mode): the message last. Beside task0's chats, it's the task's agent:
+      // As new chats start: the message last. Beside task0's chats, it's the task's agent:
       // its page the task's, and its tab over the chat an agent's.
       created.push(
         await timed(

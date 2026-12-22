@@ -63,6 +63,8 @@ for (const branch of ["merged", "in-pr"]) {
 fs.writeFileSync(path.join(IN_PR, "notes.md"), "one\ntwo\nthree\n");
 git(REPO, "worktree", "add", "-qb", "in-pr-agent", IN_PR_AGENT, "in-pr");
 fs.writeFileSync(path.join(IN_PR_AGENT, "agent.md"), "four\nfive\n");
+// A change made after merging should open Changes behind the PR picked in See history.
+fs.writeFileSync(path.join(MERGED, "follow-up.md"), "Remember me\n");
 // Its pull request on GitHub, made after the worktree so it's its; and signed in to gh.
 const later = new Date(Date.now() + 1000_000).toISOString();
 fs.writeFileSync(
@@ -101,8 +103,7 @@ const chat = (n, title, extra) => ({
   createdAt: at + n,
   updatedAt: at + n,
   readAt: at + n,
-  mode: "legacy",
-  messages: [{ id: `m-${n}`, role: "user", text: `[text 1] ${title}`, createdAt: at }, { id: `r-${n}`, role: "assistant", text: "Done.", createdAt: at + n }],
+  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at }, { id: `r-${n}`, role: "assistant", text: "Done.", createdAt: at + n }],
   ...extra,
 });
 // Changed a minute ago, the oldest started task (its place stays its own); made first of all but started last, the newest.
@@ -112,7 +113,7 @@ const TASKS = [
   // Its agent finished a minute ago, and it's not been shown since: new to you (blue).
   chat(1, "Add the receipt", { worktreePath: READY, worktreeLabel: "ready", updatedAt: changed, readAt: changed, finishedAt: changed, seenAt: changed - 60_000 }),
   chat(2, "Fix the totals", { worktreePath: IN_PR, worktreeLabel: "in-pr" }),
-  chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "[text 1] Write the docs", createdAt: at }] }),
+  chat(3, "Write the docs", { unassigned: true, messages: [{ id: "m-3", role: "user", text: "Write the docs", createdAt: at }] }),
   chat(4, "Tidy the logs", { createdAt: at - 60 * 60_000, startedAt: started, updatedAt: started, readAt: started }),
   chat(6, "Ship the login", { worktreePath: MERGED, worktreeLabel: "merged" }),
 ];
@@ -349,19 +350,13 @@ const reviewers = () => {
   const popups = await page.locator(".error-popup").allInnerTexts();
   check(popups.length === 0, "no error said on the way", popups);
 
-  // ---- a ready task (its agent done, its branch's commit its own): its column opened, Changes in front, its lines all told
-  // over everything; nothing over its input box (what ships its work is its Main agent's), nothing in its header for it
+  // ---- a ready task with only committed work: no empty Changes tab or steps for shipping it
   await row("Add the receipt").click();
   await page.locator(".page-title .bar-title", { hasText: "Add the receipt" }).waitFor({ timeout: 5000 });
   await page.locator(".thread-composer textarea").first().waitFor({ timeout: 5000 });
-  await until(async () => (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1, 5000);
-  // Its lines once they're read (its diff's, a moment after its tab's there).
-  const totalsOf = async () => (await page.locator(".side .review-totals").innerText({ timeout: 5000 }).catch(() => null))?.replace(/\s+/g, " ");
-  await until(async () => !!(await totalsOf()), 10000);
-  const changesFirst = { shown: await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count(), totals: await totalsOf() };
+  check((await page.locator(".side").count()) === 0, "a committed change alone doesn't open a side column", await column());
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").evaluateAll((all) => all.map((el) => el.className));
   const header = await page.locator(".main-header").innerText();
-  check(same(changesFirst, { shown: 1, totals: "+1 −0" }), "a task with changes opens with them beside it: Changes in front, its lines all told over everything (+1 −0)", changesFirst);
   check(floating.length === 0 && !/Create PR|Push|Merge/.test(header), "nothing over its input box, nor in its header: no step of the app's for its work", { floating, header });
   await page.locator(".page-title .crumb").click();
   await page.locator(".kanban .task-row").first().waitFor({ timeout: 5000 });
@@ -369,6 +364,9 @@ const reviewers = () => {
   // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
   // commit not counted; Agent 1's: its 2). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
+  const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
+  const changesFirst = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
+  check(same(changesFirst, { front: "Changes", totals: "+3 −0" }), "Changes opens in front with only the Main agent's uncommitted lines, not its commit or Agent 1's lines", changesFirst);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
@@ -640,13 +638,13 @@ const reviewers = () => {
       columns: r ? [...r.children].map((c) => c.className) : null,
       // Where it runs, where a task's priority is: what it does, "Runs locally" (a verb's -s form, not a command).
       where: r?.querySelector(".task-priority .bot-where")?.getAttribute("aria-label") ?? null,
-      timeGap: r && r.querySelector(".task-time").getBoundingClientRect().left - r.querySelector(".task-person").getBoundingClientRect().right,
+      person: !!r?.querySelector(".avatar, .task-person, .task-share-icon"),
       count: document.querySelector('.kanban-group[data-group="bots"] .kanban-count')?.textContent,
     };
   });
   check(
-    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-person", "task-time", "row-buttons task-more"], where: null, timeGap: 8, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
-    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, and who made it; its ⋯ at its right end), GitHub not asked for",
+    made?.runs?.kind === "local" && itsPage === "Bot: Check every change has a test" && same(bot, { name: "Check every change has a test", shared: "Shared with team", columns: ["task-state", "task-title", "task-priority", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    "sent: a local review bot of the project's, its page opened (its first line its name); back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );
   const withOne = await botsGroup();

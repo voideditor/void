@@ -144,6 +144,7 @@ export default function PreviewsDemo() {
     end: END,
     steps: script,
     copy,
+    firstPlayFrom: (frame) => frame.message !== "none",
     keepHeight: true,
     before: (next, shown) => {
       if (next.message !== "none" && shown.message === "none") from.current = typedRef.current?.querySelector(".aw-said")?.getBoundingClientRect() ?? null;

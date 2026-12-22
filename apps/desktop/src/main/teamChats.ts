@@ -1,12 +1,10 @@
 import { boardGroupName, boardGroupOf, type TaskStatus } from "../shared/kanban";
-import { syncedChatMode } from "../shared/newChat";
-import { fromApp, userCall } from "../shared/spec";
-import { trimmed } from "./sharedTranscript";
-import type { ChatMode, Message, ThreadInfo } from "../shared/types";
-import { ok, type Cloud } from "./account";
+import type { Message, ThreadInfo } from "../shared/types";
+import { ok } from "./account";
 import { cloudSession } from "./cloud";
 import type { Session } from "./cloudSync";
 import { store } from "./data";
+import { receivedParts, type DisplayRow } from "./sharedTranscript";
 import { linesOf, textOf } from "./transcript";
 
 // The team's shared tasks' chats, as an agent reads them (agent/history.ts's tools, with this computer's own): listed,
@@ -93,13 +91,6 @@ const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const KINDS = { manager: "task", agent: "agent" } as const satisfies Record<string, ChatKind>;
 const CLOUD_KINDS = ["manager", "agent"] as const;
-type DisplayRow = { role: string; is_app: boolean; parts: unknown; sender_id: string | null; via_chat?: boolean };
-function partsOf(row: DisplayRow, mode: ChatMode | null) {
-  if (row.is_app) return [];
-  const parts = trimmed(row.parts, row.role, mode ?? "chat");
-  if (row.role === "user" && !row.sender_id && !row.via_chat && fromApp(userCall(textOf(parts)))) return [];
-  return parts;
-}
 const NO_CHAT = "No chat here or in your teams has that id: list_chats and search_chats give them.";
 
 /** How long ago, as a person says it ("5 minutes ago", "3 days ago"); a month or more, the date. */
@@ -250,14 +241,10 @@ export async function teamChats(threadId: string, filters: ChatFilters, here: Re
   const tasks = narrowed(client.from("tasks").select(TASK).in("org_id", [...scope.teams.keys()]).is("deleted_at", null), scope, filters, { at: "", when: "updated_at" });
   const rows: TaskRow[] = ok(await tasks.order("updated_at", { ascending: false }).limit(filters.title ? MOST_TASKS : TASKS));
   if (rows.length === 0) return { teams, chats: [] };
-  const chats = ok(await client.from("task_chats").select("id, task_id, kind, ordinal, title, mode").in("task_id", rows.map((r) => r.id)).in("kind", kinds).order("ordinal"));
+  const chats = ok(await client.from("task_chats").select("id, task_id, kind, ordinal, title").in("task_id", rows.map((r) => r.id)).in("kind", kinds).order("ordinal"));
   const firsts = chats.filter((c) => c.kind === "manager").map((c) => c.id);
   const opening = firsts.length === 0 ? [] : ok(await client.from("messages").select("*").in("chat_id", firsts).eq("seq", 0));
-  const asked = new Map(opening.map((m) => {
-    const mode = chats.find((c) => c.id === m.chat_id)?.mode ?? syncedChatMode(Array.isArray(m.parts) ? m.parts[0] : null);
-    const text = m.role === "user" ? textOf(partsOf(m, mode ?? null)) : "";
-    return [m.chat_id, cut(mode === "chat" ? text : text.replace(/^\[text \d+\] /, ""), ASKED)];
-  }));
+  const asked = new Map(opening.filter((m) => m.role === "user").map((m) => [m.chat_id, cut(textOf(receivedParts(m)), ASKED)]));
   const entries = rows.flatMap((task) =>
     chats.filter((c) => c.task_id === task.id && !here.has(c.id) && titled(filters, c.title, task.title)).map((c) => entryOf(scope, task, c, asked.get(c.id))),
   );
@@ -275,41 +262,21 @@ export function snippet(text: string, words: string): string {
   return `${start > 0 ? "…" : ""}${around}${start + 240 < text.length ? "…" : ""}`;
 }
 
-/** Before task_chats.mode, the first part named the mode. Look up only
- * untagged manager chats, in one query even for many search results. */
-async function legacyModes(client: Cloud, ids: string[]) {
-  const modes = new Map<string, ChatMode>();
-  if (!ids.length) return modes;
-  const heads = ok(await client.from("messages").select("chat_id, parts").in("chat_id", [...new Set(ids)]).eq("seq", 0));
-  for (const row of heads) {
-    const mode = syncedChatMode(Array.isArray(row.parts) ? row.parts[0] : null);
-    if (mode) modes.set(row.chat_id, mode);
-  }
-  return modes;
-}
-
-async function modeOfChat(client: Cloud, chat: { mode: ChatMode | null; id: string; kind: string }) {
-  if (chat.kind !== "manager") return "chat";
-  return chat.mode ?? (await legacyModes(client, [chat.id])).get(chat.id) ?? null;
-}
-
-/** A message from the cloud, as the app has one: its words are its text parts. */
-function messageOf(row: DisplayRow & { id: string; created_at: string }, mode: ChatMode | null): Message | null {
-  const parts = partsOf(row, mode);
+/** Each human turn can be from a different teammate. The task's creator does not identify a legacy message's author. */
+function messageOf(scope: Scope, row: DisplayRow & { id: string; created_at: string }): Message | null {
+  const parts = receivedParts(row);
   const text = textOf(parts);
   if (!text.trim()) return null;
+  const id = row.sender_id;
+  const sender = id && { id, name: id === scope.s.me.id ? "User" : byOf(scope, id).replace(/\s+/g, " ") };
   return {
     id: row.id, role: row.role === "user" ? "user" : "assistant", text, parts, createdAt: Date.parse(row.created_at),
+    ...(sender && { sender }),
     ...(row.role === "user" && row.via_chat && { viaChat: true }),
   };
 }
 
-/** Each human turn can be from a different teammate. The task's creator does not identify a legacy message's author. */
-function userOf(scope: Scope, row: { sender_id: string | null; is_app: boolean }): string {
-  if (row.is_app) return "Void";
-  if (!row.sender_id) return "Unknown sender";
-  return row.sender_id === scope.s.me.id ? "User" : byOf(scope, row.sender_id).replace(/\s+/g, " ");
-}
+const wordsOf = (message: Message, going = false) => linesOf(message, { user: message.sender?.name ?? "Unknown sender", going }).join("\n");
 
 /**
  * The team's chats with every word of `words` in a message (as a web search takes them), newest first, one hit a chat (its
@@ -322,23 +289,22 @@ export async function teamHits(threadId: string, words: string, filters: ChatFil
   if (kinds.length === 0) return [];
   const query = scope.s.client
     .from("messages")
-    .select(`*, task_chats!inner(task_id, kind, title, mode, tasks!inner(${TASK}))`)
+    .select(`*, task_chats!inner(task_id, kind, title, tasks!inner(${TASK}))`)
     .textSearch("parts", words, { type: "websearch", config: "english" })
     .in("task_chats.tasks.org_id", [...scope.teams.keys()])
     .is("task_chats.tasks.deleted_at", null)
     .in("task_chats.kind", kinds);
   const rows = ok(await narrowed(query, scope, filters, { at: "task_chats.tasks.", when: "created_at" }).order("created_at", { ascending: false }).limit(SEARCHED));
-  const legacy = await legacyModes(scope.s.client, rows.filter((r) => !r.task_chats.mode && r.task_chats.kind === "manager").map((r) => r.chat_id));
   const terms = words.toLowerCase().split(/\s+/).filter(Boolean);
   const hits = new Map<string, ChatEntry & { through: string; snippet: string; text: string }>();
   for (const row of rows) {
     const chat = row.task_chats;
     if (hits.has(row.chat_id) || here.has(row.chat_id) || !titled(filters, chat.title, chat.tasks.title)) continue;
-    const message = messageOf(row, chat.mode ?? legacy.get(row.chat_id) ?? null);
+    const message = messageOf(scope, row);
     // Older rows were indexed with private tool results. A match on hidden
     // fields alone must not reveal which chat contains those words.
     if (!message || !terms.every((term) => message.text.toLowerCase().includes(term))) continue;
-    const text = linesOf(message, { user: userOf(scope, row) }).join("\n");
+    const text = wordsOf(message);
     const entry = entryOf(scope, chat.tasks, { id: row.chat_id, kind: chat.kind, title: chat.title });
     hits.set(row.chat_id, { ...entry, at: Date.parse(row.created_at), through: row.id, snippet: snippet(text, words), text });
   }
@@ -385,10 +351,9 @@ export async function readTeamChat(threadId: string, chatId: string, { limit, be
   const scope = UUID.test(chatId) ? await scopeOf(threadId, "all") : null;
   if (!scope) throw new Error(NO_CHAT);
   const { client } = scope.s;
-  const chat = ok(await client.from("task_chats").select("id, task_id, kind, title, mode").eq("id", chatId).maybeSingle());
+  const chat = ok(await client.from("task_chats").select("id, task_id, kind, title").eq("id", chatId).maybeSingle());
   const task: TaskRow | null = chat && ok(await client.from("tasks").select(TASK).eq("id", chat.task_id).is("deleted_at", null).maybeSingle());
   if (!chat || !task) throw new Error(NO_CHAT);
-  const mode = await modeOfChat(client, chat);
   const cursor = before ?? through;
   let messages = client.from("messages").select("*").eq("chat_id", chatId);
   if (cursor !== undefined) {
@@ -403,8 +368,8 @@ export async function readTeamChat(threadId: string, chatId: string, { limit, be
   for (let start = 0; rows.length <= limit; start += size) {
     const page = ok(await ordered.range(start, start + size - 1));
     for (const row of page) {
-      const m = messageOf(row, mode);
-      if (m) rows.push({ id: m.id, words: linesOf(m, { user: userOf(scope, row), going: !row.done }).join("\n") });
+      const m = messageOf(scope, row);
+      if (m) rows.push({ id: m.id, words: wordsOf(m, !row.done) });
     }
     if (page.length < size) break;
   }

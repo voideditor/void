@@ -23,6 +23,22 @@
 }
 
 /*
+ * Searching (from the first key of a search till what it finds is back): a spinner (14, --muted) inside its search at its
+ * right, where a list's × sits, what's typed stopping short of it.
+ */
+.chat-search-spinner {
+  position: absolute;
+  top: calc((var(--control-md) - 14px) / 2);
+  right: calc((var(--control-md) - 14px) / 2);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.chat-search .command-search > .command-input {
+  padding-right: var(--control-md);
+}
+
+/*
  * Under its search, one height whatever's in it, a searched list's most: what it finds, scrolled if need be; or, in its
  * middle, "Search all Tasks" till something's searched for, and "No results found" for none.
  */
@@ -36,6 +52,32 @@
   place-items: center;
   margin: 0;
   color: var(--muted);
+}
+
+/*
+ * Searching: rows of bars (docs/design.md, Skeleton) as tall and as far in as its rows, their lines as theirs: a name, a
+ * project and a time on one, at its right; its words on the next. Nothing to scroll.
+ */
+.chat-search-skeleton {
+  overflow: hidden;
+}
+
+.chat-search-skeleton-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 6px var(--inset-row);
+}
+
+.chat-search-skeleton-time {
+  width: 3em;
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+.chat-search-skeleton-words {
+  --skeleton-line: var(--leading-sm);
 }
 
 .chat-search-item {

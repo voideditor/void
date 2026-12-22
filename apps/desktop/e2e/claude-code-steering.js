@@ -161,9 +161,10 @@ function carried(requests, texts) {
   check(one.requests.length === 2, "and no request after the turn's answer: the steer was taken in, not left for later", one.requests.length);
   console.log(`     (as the model got it: ${JSON.stringify(oneIn.said?.slice(0, 400))})`);
 
-  // ---- two numbered Spec messages, in the order given
-  const two = await turn(port, ["[text 2] First this.", "[text 3] Then that."]);
-  const twoIn = carried(two.requests, ["[text 2] First this.", "[text 3] Then that."]);
+  // ---- two steers, in the order given
+  const steers = ["First this.", "Then that."];
+  const two = await turn(port, steers);
+  const twoIn = carried(two.requests, steers);
   check(!two.error && two.results.length === 1 && twoIn.at === 1 && twoIn.inOrder, "two steers: both in that request, in the order given, in the one turn", { twoIn, results: two.results, error: two.error });
 
   // ---- once the turn's over, nothing's written

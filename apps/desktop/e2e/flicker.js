@@ -1,15 +1,15 @@
 // Nothing flickers: opening or closing a chat's lines (a group of tool calls, a call's results, the
 // instructions), in a finished reply or while one streams, and showing another page or chat (a project's
-// Kanban, from its row in the sidebar, by Back or by ⌘W; a task's row there, a spec's; an agent's tab over its task's chat (in
+// Kanban, from its row in the sidebar, by Back or by ⌘W; a task's row there; an agent's tab over its task's chat (in
 // its worktree, or on a branch); a project without a folder's Kanban and its chats, the chats in no project's and one; ⌃Tab
 // from a Kanban whose box is on a worktree, Past chats) draw nothing
 // in between: each frame, once laid out, shows the panels, the sidebar's rows (and the one selected), the page's title, the
 // Kanban's tasks, the header's tabs, the chat, its
 // content and where it's scrolled, the board panel at its left and the column beside it, as they were before or as they are
-// after. So do a chat's Chat and Tests tabs (another agent's too, and Refresh, which goes to the
-// spec with its item in it), a Spec task and its transcript, deleting the chat shown (an agent's tab's ×), each kind of tab
+// after. So do switching between agents, deleting the chat shown (an agent's tab's ×), each kind of tab
 // beside the chat (a side chat too) chosen, shown, and closed (its × and ⌘W), a file's tab closed, chats of hundreds of
-// messages, and what's made: a new worktree's page, its chat sent and the worktree made, a worktree picked in
+// messages, a running plan as calls finish and output streams, and what's made: a new worktree's page, its chat
+// sent and the worktree made, a worktree picked in
 // the Kanban's box, a project, one from its
 // folder; and archiving or deleting a task from its row's ⋯ on the Kanban. What the user opens opens where it is: the
 // chat doesn't move for it. A chat keeping to its bottom does so in every frame, without macOS's
@@ -21,13 +21,13 @@
 // relies on (its size and theme, the column beside the chat, a terminal started at another width).
 // Usage: node e2e/flicker.js [part]; --parts lists them.
 const { _electron: electron } = require("playwright-core");
+const { RETINA } = require("./lib/retina");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { specMenuItem } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { savedChats } = require("./lib/saved");
 const { quiet } = require("./lib/quiet");
@@ -41,8 +41,7 @@ const BETA = path.join(WORK, "demo-beta");
 const FIX = path.join(WORK, "demo-alpha-fix");
 const GAMMA = path.join(WORK, "demo-gamma");
 const DELTA = path.join(WORK, "demo-delta");
-// The spec's: a task of its own, its mode its own (an agent's, another chat in a task's worktree, is its task's).
-const SPECS = path.join(WORK, "demo-specs");
+const DOCS = path.join(WORK, "demo-docs");
 const ADDED = path.join(WORK, "added");
 // A project whose folder goes before a task's sent in it: its task can't be made.
 const LOST = path.join(WORK, "lost");
@@ -51,7 +50,8 @@ const PARTS = [
   "1200, light",
   "1200, light: the column's tabs",
   "1200, light: long chats",
-  "a reply streaming, a spec",
+  "a running tab with a plan",
+  "a reply streaming",
   "900, dark",
   "900, dark: the column's tabs",
   "1600, light, no side column",
@@ -105,7 +105,7 @@ git(REPO, "worktree", "add", "-qb", "alpha-fix", FIX);
 // Gamma's chats are long ones; delta's are closed and deleted.
 git(REPO, "worktree", "add", "-qb", "gamma", GAMMA);
 git(REPO, "worktree", "add", "-qb", "delta", DELTA);
-git(REPO, "worktree", "add", "-qb", "specs", SPECS);
+git(REPO, "worktree", "add", "-qb", "docs", DOCS);
 // Alpha's tests, as its agent recorded them, a group among them: its chats' Tests tab; and gamma's, which git leaves out of its changes.
 for (const tree of [ALPHA, GAMMA]) {
   fs.mkdirSync(path.join(tree, ".void"));
@@ -128,9 +128,9 @@ fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [], worktrees: {}, agentTabs: {}, archivedWorktrees: [], branches: { [FIX]: ALPHA } }));
+if (process.env.WORKTREE_MODE === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode: "git" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-// Spec mode, the app's: these passes are about specs as much as chats (chat mode is the default otherwise).
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "spec" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const now = Date.now();
 const id = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 /** What the chats in no project go by: their row in the sidebar, their Kanban's title. */
@@ -156,12 +156,11 @@ const chat = (n, title, projectId, worktreePath, exchanges, extra = {}) => {
     messages.push({ id: `${n}-a${i}`, role: "assistant", text: "", parts: reply(i), createdAt: now - 1e6 + n * 1000 + i });
   }
   const at = now - 1e6 + n * 1000;
-  // Fixtures default to Chat. New tasks created below start in Spec mode.
-  const thread = { id: id(n), projectId, worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath).replace("demo-", "") : "", title, createdAt: at, updatedAt: at, readAt: now, model: "claude-sonnet-5-5", mode: "chat", messages, ...extra };
+  const thread = { id: id(n), projectId, worktreePath, worktreeLabel: worktreePath ? path.basename(worktreePath).replace("demo-", "") : "", title, createdAt: at, updatedAt: at, readAt: now, model: "claude-sonnet-5-5", messages, ...extra };
   fs.writeFileSync(path.join(DATA, "threads", `${thread.id}.json`), JSON.stringify(thread));
 };
 chat(1, "Alpha one", "p-demo", ALPHA, 8);
-// A task's agents (in its worktree, or on a branch of their own): plain chats, no spec.
+// A task's agents (in its worktree, or on a branch of their own).
 chat(2, "Alpha two", "p-demo", ALPHA, 2, { role: "agent" });
 chat(3, "Alpha old", "p-demo", ALPHA, 1, { archivedAt: now - 1000 });
 chat(4, "Beta chat", "p-demo", BETA, 5);
@@ -170,18 +169,9 @@ chat(6, "Fix agent", "p-demo", FIX, 3, { role: "agent" });
 chat(7, "Notes chat", "p-notes", null, 1);
 chat(17, "Notes two", "p-notes", null, 1);
 chat(8, "Loose chat", null, null, 1);
-// Spec mode's: two items, and what the agent did for them.
-const status = (item, state) => call("item_status", { id: item, status: state }, "Shown to the user.");
-chat(9, "Spec chat", "p-demo", SPECS, 0, {
-  mode: "spec",
-  messages: [
-    { id: "s-u1", role: "user", text: "[text 1] Add a settings page", createdAt: now },
-    { id: "s-u2", role: "user", text: "[text 2] Write the README", createdAt: now + 1 },
-    { id: "s-a", role: "assistant", text: "", createdAt: now + 2, parts: [status(1, "in_progress"), ...reply(1), status(1, "done"), status(2, "in_progress"), ...reply(2), ...reply(3), status(2, "done")] },
-  ],
-});
+chat(9, "Docs chat", "p-demo", DOCS, 2);
 // Chats of 400 messages; chats to close (and open again), and one to delete in each pass.
-chat(10, "Heavy one", "p-demo", GAMMA, 200, { mode: "spec" });
+chat(10, "Heavy one", "p-demo", GAMMA, 200);
 chat(11, "Heavy two", "p-demo", GAMMA, 200, { role: "agent" });
 chat(12, "Delta one", "p-demo", DELTA, 2);
 chat(13, "Delta two", "p-demo", DELTA, 2, { role: "agent" });
@@ -220,6 +210,7 @@ function installRecorder() {
     // The project whose row is selected: what's shown is in it.
     const selected = document.querySelector(".tree .row.selected");
     const said = inner ? [...inner.querySelectorAll(".message")].at(-1) : null;
+    const plan = inner?.querySelector(".chat-plan .todo-list");
     // The column beside the chat: its tabs, the one in front starred, and its view: what it is, how many elements make it (colors are spans), its words.
     // A tab kept as it was left is in its place's box (kept.tsx): its view, the box's first.
     const view = document.querySelector(".side-body > .kept-place > .kept-view > *, .side-body > :not(.kept-place)");
@@ -238,12 +229,14 @@ function installRecorder() {
       view: kanban ? "kanban" : page ? "new chat" : (document.querySelector(".thread")?.dataset.title ?? (document.querySelector(".thread") ? "chat" : null)),
       first: inner?.querySelector(".message")?.textContent ?? null,
       said: said?.textContent ?? null,
-      count: inner?.querySelectorAll(".message, .reply, .spec-item, .test-suite, .tests-refresh, .tests-summary").length ?? 0,
+      count: inner?.querySelectorAll(".message, .reply, .test-suite, .tests-refresh, .tests-summary").length ?? 0,
       tab: document.querySelector(".main-tab[data-state=active], .main-tab[aria-selected=true]")?.textContent ?? null,
       // The header's tabs over the chat: a task's agents', which have no rows, among them.
       heads: [...document.querySelectorAll(".main-header .main-tab .label")].map((l) => l.textContent).join(" "),
-      card: !!inner?.querySelector(".spec-note"),
       open: inner?.querySelectorAll('[aria-expanded="true"]').length ?? 0,
+      plan: rect(plan),
+      tool: plan ? [...inner.querySelectorAll(".tool-group-title")].at(-1)?.textContent : null,
+      thinking: !!plan && !!inner.querySelector('[aria-label="Thinking"]'),
       content: rect(inner),
       clicked: rect(document.querySelector("[data-clicked]")),
       top: messages ? Math.round(messages.scrollTop) : null,
@@ -292,6 +285,7 @@ function installRecorder() {
       on = false;
       return frames.map((f) => JSON.parse(f));
     },
+    last: () => frames.length ? JSON.parse(frames.at(-1)) : null,
     /**
      * An app's chat is shown: its task's page, titled `task` (its first chat's title), and over it its tab `view` (an agent's:
      * `agent:` and its key), or with none given, no agent's (its task's own chat's).
@@ -306,7 +300,7 @@ function installRecorder() {
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: Object.fromEntries(
       Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(
         ([name]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(name),
@@ -370,17 +364,18 @@ function installRecorder() {
   };
 
   /**
-   * Each frame's state from before `act` until `done` holds (given `arg`, or a [done, arg] pair: the
-   * page's rules evaluate no strings), and a little after; and whether the scrollbar showed just
+   * Each frame's state from before `act` until `done` holds (given `arg`, or the arguments to
+   * waitForFunction as a tuple), and a little after; and whether the scrollbar showed just
    * after `act` or a little later.
    */
   const record = async (act, done, arg = null) => {
-    if (Array.isArray(done)) [done, arg] = done;
+    let options;
+    if (Array.isArray(done)) [done, arg, options] = done;
     await page.evaluate(() => window.flicker.start());
     await sleep(120);
     await act();
     const bars = [await sleep(60).then(scrollbar)];
-    await page.waitForFunction(done, arg, { timeout: 15000 }).catch(async (err) => {
+    await page.waitForFunction(done, arg, { timeout: 15000, ...options }).catch(async (err) => {
       // What the window showed instead.
       const png = await app.evaluate(async ({ BrowserWindow }) => (await BrowserWindow.getAllWindows()[0].webContents.capturePage()).toPNG().toString("base64"));
       fs.writeFileSync(path.join(TMP, "flicker-timeout.png"), Buffer.from(png, "base64"));
@@ -391,16 +386,17 @@ function installRecorder() {
     await sleep(150);
     return { frames: await page.evaluate(() => window.flicker.stop()), bars };
   };
-  /** Frames that are neither the first nor the last: drawn in between. */
+  /** A switch can wait, but once it starts even one frame of the old view coming back is a flash. */
   const between = (frames) => {
     const first = JSON.stringify(frames[0]);
     const last = JSON.stringify(frames.at(-1));
-    return frames.filter((f) => JSON.stringify(f) !== first && JSON.stringify(f) !== last);
+    const at = frames.findIndex((f) => JSON.stringify(f) !== first);
+    return at < 0 ? [] : frames.slice(at).filter((f) => JSON.stringify(f) !== last);
   };
   const short = (frames) =>
     frames.map(
       (f) =>
-        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} ${f.card ? "card " : ""}open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""}${f.notice ? ` notice ${f.notice}` : ""} rows …${f.rows.slice(-60)}`,
+        `${f.view}/${f.row} "${f.title}" ${f.tab} {${f.heads}}${f.add ? " +" : ""} [${f.buttons}]${f.tasks === null ? "" : ` tasks ${f.tasks ? f.tasks.split("|").length : 0}`}: ${f.count} open ${f.open} said ${f.said?.slice(0, 24)} content ${f.content}${f.plan ? ` plan ${f.plan} ${f.tool}${f.thinking ? " Thinking" : ""}` : ""} clicked ${f.clicked} top ${f.top} gap ${f.gap} side ${f.side} [${f.tabs}] ${f.sideView}${f.sideBlank ? " (blank)" : ""}${f.sideFits === false ? " (too wide)" : ""}${f.page ? ` page ${f.page}` : ""}${f.notice ? ` notice ${f.notice}` : ""} rows …${f.rows.slice(-60)}`,
     );
   const noBar = (bars) => bars.every((b) => !b);
 
@@ -451,8 +447,8 @@ function installRecorder() {
       const odd = between(frames);
       const first = frames[0], last = frames.at(-1);
       check(odd.length === 0, `${action} ${what}: no frame in between`, short(odd.length ? [first, ...odd, last] : []));
-      // It opens or closes where it is: above it, nothing moves.
-      check(last.clicked === first.clicked, `${action} ${what}: it stays where it is`, short([first, last]));
+      if (where === "bottom") check(frames.every((f) => f.gap <= 1), `${action} ${what}: it follows the bottom`, short([first, last]));
+      else check(last.clicked === first.clicked, `${action} ${what}: it stays where it is`, short([first, last]));
       check(noBar(bars), `${action} ${what}: no scrollbar shows`, bars);
     }
   };
@@ -536,14 +532,6 @@ function installRecorder() {
     await sleep(300);
   };
 
-  /** Open the menu before measuring the view change. */
-  const viewAction = (spec) => specMenuItem(page, spec ? "Back to spec view" : "View hidden chat");
-  const showSpec = async (spec) => {
-    if ((await page.locator(".messages:not([hidden]) .spec-view").count() > 0) === spec) return;
-    await (await viewAction(spec)).click();
-    await page.waitForFunction((spec) => !!document.querySelector(".messages:not([hidden]) .spec-view") === spec, spec);
-    await sleep(300);
-  };
   const testsShown = (count) => [(n) => document.querySelectorAll(".tests-view .test-suite").length === n && !!document.querySelector(".tests-view .tests-refresh"), count];
 
   // What each kind of tab beside the chat shows, once it's drawn: a terminal, its shell's lines.
@@ -604,7 +592,7 @@ function installRecorder() {
     await show(`${label}: reopening the column on a new tab`, await click(page.locator('button[aria-label="Side panel"]')), () => document.querySelectorAll(".side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   };
 
-  /** Chats of 400 messages: shown from the Kanban and from one another, the Kanban from them, their Chat and Tests tabs (scrolled up too), a Spec task and its transcript. */
+  /** Chats of 400 messages: shown from the Kanban and from one another, the Kanban from them. */
   const heavy = async (label) => {
     await open("Alpha one");
     await sleep(300);
@@ -625,10 +613,8 @@ function installRecorder() {
     // Its task's own chat again: over an agent's, the Chat tab (Main agent) is the task's first chat's, so a chat's own Chat and
     // Tests tabs are a task's first chat's.
     await show(`${label}: ⌃⇧Tab, back to its task's own chat of 400 messages`, () => shortcut("Tab", "control", "shift"), shown("Heavy one"));
-    await showSpec(false);
-    const whole = () => document.querySelectorAll(".messages:not([hidden]) .messages-inner .message").length === 200 && !document.querySelector(".messages:not([hidden]) .spec-view");
-    await show(`${label}: Spec, over a chat of 400 messages`, await click(await viewAction(true)), () => !!document.querySelector(".messages:not([hidden]) .spec-view .spec-item"));
-    await show(`${label}: the transcript again`, await click(await viewAction(false)), whole);
+    const messages = await page.locator(".messages:not([hidden]) .messages-inner .message").count();
+    check(messages === 200, `${label}: back to the whole conversation`, messages);
   };
 
   /** The chats' lines at their bottom, scrolled up and at the top; showing other chats. */
@@ -681,13 +667,6 @@ function installRecorder() {
     await toggle(`${label}: a group of tool calls, in a chat`, ".tool-group-head", -1, "bottom");
     await show(`${label}: Back, the Kanban of Alpha's project`, await click(back), kanban());
 
-    // A Spec task and its transcript, each drawn whole in the frame it shows.
-    await open("Spec chat");
-    await showSpec(false);
-    await sleep(300);
-    await show(`${label}: Spec, over a chat`, await click(await viewAction(true)), () => document.querySelectorAll(".messages:not([hidden]) .spec-item").length === 2 && !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.message-row, .user-message)"));
-    await show(`${label}: the transcript again`, await click(await viewAction(false)), () => document.querySelectorAll(".messages:not([hidden]) .message").length === 2 && !document.querySelector(".messages:not([hidden]) .spec-view"));
-
     // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Deleting the chat shown,
     // an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
     /** The chat `shown` shows (its task's own), and the agent's tab `gone` (its key), if given, is no longer there. */
@@ -715,7 +694,7 @@ function installRecorder() {
   const columns = async (opened) => {
     const button = page.locator('.panel-toggles button[aria-label="Side panel"]');
     const pressed = async () => (await button.getAttribute("aria-pressed")) === "true";
-    for (const title of ["Alpha one", "Alpha two", "Beta chat", "Spec chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
+    for (const title of ["Alpha one", "Alpha two", "Beta chat", "Docs chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
       // Shown by its button first, unless its changes have opened it already: once it's been changed, its changes don't open it
       // after (changesFirst.ts), whenever they're read. Clicked again if they opened it just as it was clicked (hiding it).
@@ -758,8 +737,54 @@ function installRecorder() {
     await heavy("1200, light");
   }
 
+  if (part("a running tab with a plan")) {
+    await resize(1200, 650);
+    await open("Beta chat");
+    const todos = ["Read the docs", "Update the app", "Run the tests"].map((content, i) => ({ content, status: ["completed", "in_progress", "pending"][i] }));
+    // Keep a group of calls running until the tab is back, then let it advance without adding any lines.
+    const hold = (name) => `bash {"command":"for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
+    // The plan comes after the quick command, so the first Running tools we see with it is the held one.
+    // Give the mock a thinking interval between the two held calls (providers/mock.ts).
+    const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
+    await page.fill(".composer textarea", prompt.join("\n"));
+    await page.press(".composer textarea", "Enter");
+    await page.locator(".chat-plan .todo-step.in_progress").waitFor();
+    await page.locator('.tool-group-title:text-is("Running tools")').waitFor();
+    const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
+    // Replay the switch with one old frame planted after the new tab painted.
+    const reversal = between([away[0], away.at(-1), away[0], away.at(-1)]);
+    check(reversal.length === 1 && reversal[0] === away[0], "the watcher catches a one-frame return to the previous tab");
+    const backToMain = await click(tabButton("Main agent"));
+    const tools = await arrive("back to a running tab with a plan", async () => {
+      await backToMain();
+      // Release the first call only once its frame was recorded, even on a busy Mac.
+      const recorded = (tool) => page.waitForFunction((name) => window.flicker.last()?.tool === name, tool);
+      await recorded("Running tools");
+      fs.writeFileSync(path.join(WORK, "next"), "");
+      await recorded("Ran tools");
+      await recorded("Running tools");
+    }, shown("Beta chat"), ["tool", "thinking"]);
+    const states = tools.map((f) => `${f.tool}${f.thinking ? " Thinking" : ""}`).filter((s, i, all) => s !== all[i - 1]);
+    check(states.join(" / ") === "Running tools / Ran tools Thinking / Running tools", "Thinking shows between grouped calls, not while a tool runs", states);
+    fs.writeFileSync(path.join(WORK, "finish"), "");
+    await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
+    await agentTab("Beta short").click();
+    // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
+    await resize(1200);
+    await page.waitForFunction(() => window.innerHeight === 800);
+    const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
+      await shortcut("Tab", "control");
+      await page.waitForFunction(...shown("Beta chat"));
+      const height = await page.locator(".messages:not([hidden])").evaluate((el) => el.scrollHeight);
+      await page.waitForFunction((h) => document.querySelector(".messages:not([hidden])").scrollHeight > h, height);
+    }, shown("Beta chat"), ["content", "top", "gap"]);
+    check([...tools, ...stream].every((f) => f.plan && f.buttons.includes("Stop")), "the open plan and Stop show from the first frame");
+    await page.click('.composer button[aria-label="Stop"]');
+    await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'));
+  }
+
   // ---- while a reply streams: what's opened stays where it is, and the chat keeps to its bottom otherwise
-  if (part("a reply streaming, a spec")) {
+  if (part("a reply streaming")) {
     if (ONLY) await columns(true);
     await open("Alpha two");
     const words = Array.from({ length: 300 }, (_, i) => `w${i}`).join(" ");
@@ -782,23 +807,17 @@ function installRecorder() {
       const at = opening.frames.findIndex((f) => f.open !== opening.frames[0].open);
       const after = opening.frames.slice(at);
       check(at > 0 && after.every((f) => f.open === after[0].open), "opening a group of tool calls while a reply streams: it opens once", short(opening.frames));
-      check(after.every((f) => f.clicked === opening.frames[at - 1].clicked), "opening a group of tool calls while a reply streams: it stays where it is", short(opening.frames.slice(at - 1)));
+      check(after.every((f) => f.gap <= 1), "opening a group of tool calls while a reply streams: the chat stays at the bottom", short(opening.frames.slice(at - 1)));
       check(noBar(opening.bars), "opening a group of tool calls while a reply streams: no scrollbar shows", opening.bars);
   }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
 
-  // ---- Spec mode: a Spec task's row on the Kanban, Back from it, and another
-  // chat's row, a conversation
-  await open("Spec chat");
-  await showSpec(true);
-  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-view .spec-item").length === 2);
-  await open("Alpha one");
-  await back.click();
-  await page.waitForFunction(...kanban());
-  await sleep(300);
-  await show("a spec's row", await click(row("Spec chat")), () => document.querySelectorAll(".messages:not([hidden]) .spec-view .spec-item").length === 2);
-  await show("Back, from a spec: its project's Kanban", await click(back), kanban());
-  await show("another chat's row, after a spec", await click(row("Alpha one")), shown("Alpha one"));
+    // Back from a completed reply, open a second chat, then return to the first.
+    await back.click();
+    await page.waitForFunction(...kanban());
+    await show("a task's row, after the reply", await click(row("Docs chat")), shown("Docs chat"));
+    await show("Back to its project's Kanban", await click(back), kanban());
+    await show("the first task's row again", await click(row("Alpha one")), shown("Alpha one"));
   }
 
   // ---- 900 wide, dark, the column beside the chat open: its pass, the column's tabs (a shell shown at a width it wasn't at)
@@ -853,21 +872,22 @@ function installRecorder() {
     if (ONLY) await resize(1600);
     await columns(true);
     await sleep(400);
-    /** The chat shows, the last message from the user in it `text`; sent from the Kanban's box, none's left. */
-    const going = (text) => [
-      (text) => !document.querySelector(".tests-view, .new-chat") && [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent === text,
+    // A joined prompt shows optimistically. Stop briefly disappears as its old reply is canceled, before the new
+    // one starts. Wait for the mock to echo the last line of the new prompt and finish replying.
+    const answered = (text) => [
+      (text) => {
+        const chat = document.querySelector(".messages:not([hidden])");
+        return !document.querySelector(".tests-view, .new-chat") && chat?.querySelector(".message-text")?.textContent === text &&
+          chat.querySelector(".reply .markdown")?.textContent.includes(text.split("\n").at(-1)) && !document.querySelector('.chat-place button[aria-label="Stop"]');
+      },
       text,
-    ];
-    /** A spec shows, `text` its first item, its reply done. */
-    const specReplied = (text) => [
-      (text) => !document.querySelector(".tests-view, .new-chat") && document.querySelector(".messages:not([hidden]) .spec-item .spec-message .message-text")?.textContent === text && !document.querySelector('.chat-place button[aria-label="Stop"]'),
-      text,
+      { timeout: 60000 }, // The reply waits for the worktree; still check every frame from Enter.
     ];
     // What changes as a reply streams in.
     const streaming = ["count", "content", "top", "gap", "open"];
 
     // A new worktree's page, from its project's row, clicked (its Kanban); its chat, sent: its page at once, whole, as it's made
-    // (its worktree's made meanwhile), a spec with the message its first item; then its reply.
+    // (its worktree's made meanwhile), the message first; then its reply.
     const project = projectRow("demo");
     /** The Kanban shows, its box's pickers settled: on `worktree`, if given; the Kanban of `project`, if given, whose row's there. */
     const newPage = (worktree, project) => [
@@ -887,8 +907,13 @@ function installRecorder() {
       const after = await arrive(
         "a new worktree's chat, sent: its page whole at once, as it's made, then its reply",
         () => page.press(".new-chat .composer textarea", "Enter"),
-        specReplied("Make the first page"),
-        [...streaming, "said", "buttons"],
+        answered("Make the first page"),
+        [...streaming, "said", "buttons", "placeholder"],
+      );
+      check(
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
+        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;
       check(
@@ -903,8 +928,7 @@ function installRecorder() {
   }
   await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'), null, { timeout: 60000 });
 
-  // A message sent in a chat as it's made (its worktree still being made): it waits, and goes in once the chat's saved, the
-  // spec's second item; no error.
+  // A message sent in a chat as it's made (its worktree still being made): it waits, and goes in once the chat's saved.
   await (await click(projectRow("demo")))();
   await page.waitForFunction(...newPage("main", null));
   await page.fill(".new-chat .composer textarea", "Make the second page");
@@ -913,21 +937,22 @@ function installRecorder() {
   const early = !saved().some((t) => t.title === "Make the second page");
   await page.fill(".chat-place .thread-composer textarea", "Add a footer");
   await page.press(".chat-place .thread-composer textarea", "Enter");
-  await page.waitForFunction(() => document.querySelectorAll(".messages:not([hidden]) .spec-item").length >= 2, null, { timeout: 30000 });
-  await page.waitForFunction(() => !document.querySelector('.chat-place button[aria-label="Stop"]'), null, { timeout: 60000 });
+  // Both sends precede the first reply. They now share one bubble, with exactly one newline between them.
+  const joined = "Make the second page\nAdd a footer";
+  await page.waitForFunction(...answered(joined));
   {
-    const told = saved().find((t) => t.title === "Make the second page")?.messages.filter((m) => m.role === "user").map((m) => m.text);
+    const messages = saved().find((t) => t.title === "Make the second page")?.messages ?? [];
+    const told = messages.filter((m) => m.role === "user").map((m) => m.text);
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(
-      early && told?.join(" | ") === "[text 1] Make the second page | [text 2] Add a footer" && errors.length === 0,
-      "a message sent in a chat as it's made: it waits, and goes in once the chat's saved (the spec's second item), no error",
+      early && told.length === 1 && told[0] === joined && messages.some((m) => m.role === "assistant") && errors.length === 0,
+      "a message sent while making the chat joins its unanswered prompt and gets a reply, with no error",
       { sentBeforeSaved: early, told, errors },
     );
   }
 
   // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
   const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
-  await sleep(300);
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));
   await show("⌘T, on a task: another agent's tab and chat at once", () => shortcut("T", "meta"), agentShown(2));
 
@@ -1015,8 +1040,9 @@ function installRecorder() {
   await page.locator('.alert button:has-text("Delete")').waitFor();
   await show("a task deleted, from its row's ⋯ on the Kanban: its row goes", await click(page.locator('.alert button:has-text("Delete")')), () => !!document.querySelector(".kanban .new-chat") && !document.querySelector('.kanban .task-row[data-title="Delta one"]'));
 
-  // A task sent in a project whose folder's gone: its page at once; then, as it can't be made, its board again, which knows
-  // now that its folder's gone; one error (why), and nothing left of it.
+  // Move the project's folder just before sending. The task can't be made: back to its board with Folder disconnected,
+  // one error (why), and the draft back in its box once the folder's reconnected.
+  const moved = path.join(WORK, "moved");
   await (await click(projectRow("lost")))();
   await page.waitForFunction(...kanban("lost"));
   await page.fill(".new-chat .composer textarea", "Make it anyway");
@@ -1026,7 +1052,7 @@ function installRecorder() {
       // Its folder gone as it's sent: till then its board has its box (the app reads the state again whenever it's told
       // something changed, and then asks for the folder in its place: docs/design.md, Folder disconnected).
       () => {
-        fs.rmSync(LOST, { recursive: true, force: true });
+        fs.renameSync(LOST, moved);
         return page.press(".new-chat .composer textarea", "Enter");
       },
       () => !!document.querySelector(".error-popup") && document.querySelector(".kanban .new-chat .notice-title")?.textContent === "Folder disconnected",
@@ -1037,7 +1063,7 @@ function installRecorder() {
     const kind = (f) => {
       if (JSON.stringify(f) === JSON.stringify(frames[0])) return "board";
       if (f.title === "Make it anyway" && f.view !== "kanban") return `chat ${JSON.stringify(f)}`;
-      return board(f) === board(frames[0]) && f.notice === "Folder disconnected" ? "asks" : "other";
+      return board(f) === board(frames[0]) && f.notice === "Folder disconnected" && f.placeholder === null ? "asks" : "other";
     };
     const kinds = frames.map(kind);
     const order = kinds.filter((k, i) => k !== kinds[i - 1]).map((k) => k.split(" ")[0]);
@@ -1049,6 +1075,12 @@ function installRecorder() {
     );
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(errors.length === 1 && errors[0].includes("isn’t there any more") && !saved().some((t) => t.title === "Make it anyway"), "a task that can't be made: one error, saying why, and no chat left of it", { errors });
+    await app.evaluate(({ dialog }, dir) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
+    }, moved);
+    await page.locator(".new-chat.set-up").getByRole("button", { name: "Choose folder…" }).click();
+    const draft = await page.locator(".new-chat .composer textarea").inputValue();
+    check(draft === "Make it anyway", "reconnecting the folder restores the unsent draft", draft);
   }
   }
 

@@ -31,7 +31,7 @@ function seed() {
   const user = { id: creator.id, email: "Alex@example.com" };
   fs.writeFileSync(path.join(DATA, "fake-account.json"), JSON.stringify({ user, profile: {}, devices: [], github: "void-tester" }));
   const at = Date.now() - 60_000;
-  const base = { projectId: "atlas", worktreePath: null, worktreeLabel: "", creator, mode: "chat", autoApprove: false, createdAt: at, updatedAt: at };
+  const base = { projectId: "atlas", worktreePath: null, worktreeLabel: "", creator, autoApprove: false, createdAt: at, updatedAt: at };
   const exchange = (user, assistant) => [
     { id: randomUUID(), role: "user", text: user, createdAt: at },
     { id: randomUUID(), role: "assistant", text: assistant, createdAt: at + 1, finished: true },
@@ -145,7 +145,8 @@ async function openMessage(page, row, name, chat, takeShots) {
   const label = (name === "sent" ? "Sent a message to " : "Received a message from ") + chat.title;
   const toggle = row.getByRole("button", { name: label, exact: true });
   const text = row.locator(".chat-message-body");
-  const link = row.locator(".chat-message-head .chat-link");
+  const head = row.locator(".chat-message-head");
+  const link = head.locator(".chat-link");
   assert.equal(await row.locator(".chat-message-route").textContent(), label);
   assert.equal(await link.innerText(), chat.title);
   assert.equal(await link.evaluate((el) => getComputedStyle(el).textDecorationLine), "underline");
@@ -154,9 +155,16 @@ async function openMessage(page, row, name, chat, takeShots) {
   assert.equal(await row.locator(".chat-message-body:visible, .message-copy:visible").count(), 0);
   if (takeShots) await capture(page, name, false);
 
-  // Click the far end of the row, not the title or just its icon.
+  // Blank space beyond the caret neither highlights nor opens the message. The leading arrow does both.
   const { width, height } = await row.boundingBox();
   await row.click({ position: { x: width - 8, y: height / 2 } });
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+  const fill = () => head.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
+  const rest = await fill();
+  const arrow = { position: { x: 6, y: height / 2 } };
+  await head.hover(arrow);
+  assert.notEqual(await fill(), rest);
+  await head.click(arrow);
   await text.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   assert.equal(await text.innerText(), body);

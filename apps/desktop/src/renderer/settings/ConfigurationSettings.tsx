@@ -158,7 +158,7 @@ export const ReviewSettings = () => (
 export const CommitCreditSetting = () => (
   <SwitchSetting
     label="Credit Void on commits"
-    tip="Add void-swarm[bot] as a co-author on agent commits and the first commit in new projects."
+    tip="Add void-editor as a co-author on agent commits and the first commit in new projects."
     query="commit-credit"
     get={api.getCommitCredit}
     set={api.setCommitCredit}

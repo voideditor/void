@@ -2,12 +2,13 @@ import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query"
 import clsx from "clsx";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { Decoration, Diff, Hunk, parseDiff, type ChangeData, type EventMap, type FileData, type HunkData, type HunkTokens } from "react-diff-view";
 import "react-diff-view/style/index.css";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
+import { hoverAfterFold, useFileToggle } from "./changedFileToggle";
 import { isCommit, useAskedFile, useScope, type Asked } from "./changesScope";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
@@ -32,7 +33,7 @@ const CHUNK = 200;
 
 const pathOf = (file: FileData) => (file.type === "delete" ? file.oldPath : file.newPath);
 const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-const keyOf = (file: FileData) => `${file.oldPath}\0${file.newPath}`;
+export const keyOf = (file: FileData) => `${file.oldPath}\0${file.newPath}`;
 /** A hunk after the top of its file, shown under its @@ line. */
 const decorated = (hunk: HunkData) => hunk.oldStart > 1 || hunk.newStart > 1;
 
@@ -50,7 +51,7 @@ function statsOf(file: FileData) {
 }
 
 /** A file's lines show at first unless it has none, or too many to show quickly. */
-const startsOpen = (file: FileData) => (file.hunks.length > 0 || !!file.isBinary) && statsOf(file).added + statsOf(file).removed <= LARGE;
+export const startsOpen = (file: FileData) => (file.hunks.length > 0 || !!file.isBinary) && statsOf(file).added + statsOf(file).removed <= LARGE;
 
 /** The last few diffs parsed (a worktree's changes, a commit's, a pull request's): one shown again has the same files, whose colors are worked out. */
 const parsed = new Map<string, FileData[]>();
@@ -115,17 +116,19 @@ function firstOf(files: FileData[]): FileData[] {
   return first;
 }
 
+/** A file's box (.changed-file-box), laid out only near the view: till it has been, as tall as its row and, open, its lines. */
+export const boxStyle = (file: FileData, open: boolean): CSSProperties => ({ containIntrinsicBlockSize: `auto ${HEADER + (open ? statsOf(file).height : 0)}px` });
+
 /**
  * Which files' lines are drawn: those near the view (a view's height either way), so a long diff shows at once; to start with,
- * those of the files in the first two window heights, as far as that's told before they're drawn.
- */
-function useDrawn(files: FileData[] | undefined) {
+ * those of the files in the first two window heights. Scrolled by `scroller`, or what `rootOf` gives (a pull request's tab). */
+export function useDrawn(files: FileData[] | undefined, rootOf?: (box: HTMLElement) => HTMLElement) {
   const nodes = useRef(new Map<string, HTMLElement>());
   const scroller = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState<ReadonlySet<string>>(() => new Set());
   const first = useMemo(() => new Set(firstOf(files ?? []).map(keyOf)), [files]);
   useEffect(() => {
-    const root = scroller.current;
+    const root = scroller.current && (rootOf?.(scroller.current) ?? scroller.current);
     if (!root) return;
     const keys = new Map([...nodes.current].map(([key, el]): [Element, string] => [el, key]));
     const observer = new IntersectionObserver(
@@ -137,10 +140,10 @@ function useDrawn(files: FileData[] | undefined) {
     );
     for (const el of keys.keys()) observer.observe(el);
     return () => observer.disconnect();
-  }, [files]);
+  }, [files, rootOf]);
   /** The files near the view now (a view's height either way), `also` with them, as drawn. */
   const withNear = useCallback((also: string[] = []) => {
-    const root = scroller.current;
+    const root = scroller.current && (rootOf?.(scroller.current) ?? scroller.current);
     if (!root) return;
     const view = root.getBoundingClientRect();
     const seen = [...also, ...[...nodes.current].flatMap(([key, el]) => {
@@ -148,7 +151,7 @@ function useDrawn(files: FileData[] | undefined) {
       return at.bottom >= view.top - view.height && at.top <= view.bottom + view.height ? [key] : [];
     })];
     setNear((now) => (seen.every((key) => now.has(key)) ? now : new Set([...now, ...seen])));
-  }, []);
+  }, [rootOf]);
   /**
    * The files near the view now (a view's height either way) drawn in this frame: those a file folded, or one gone to, brings
    * in sight, there with their lines at once, not blank till the observer says so (a frame after).
@@ -298,6 +301,8 @@ const FileChanges = memo(function FileChanges({ fileKey, file, cwd, path, fileMe
     <RightClickMenu entries={menu(clicked)}>
       <div
         ref={node}
+        // A drawn file's sticky header must be hit-testable immediately when folding a file brings it back in view.
+        className={shown.lines ? undefined : "changed-file-box"} style={shown.lines ? undefined : boxStyle(file, open)}
         onContextMenu={(e) => {
           // The new side's number, in the row's second gutter; a removed line has none.
           const row = e.target instanceof Element ? e.target.closest("tr") : null;
@@ -360,40 +365,16 @@ interface ChangedFileProps {
   onToggled?: () => void;
 }
 
-/** The nearest box round `el` that scrolls: what its row sticks to the top of. */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let at = el.parentElement; at; at = at.parentElement) if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
-  return null;
-}
-
-/**
- * A file opened or folded (`change`), in any view of changes (a worktree's, a commit's, a pull request's). Folded with its row
- * stuck at the view's top (its lines scrolled past under it), the view's put back on it: its row at the top, right under
- * what the view has over it, never left as far down as it was, in some file after it.
- */
-function useToggle(box: RefObject<HTMLDivElement | null>, change: (open: boolean) => void, after: (() => void) | undefined) {
-  return (open: boolean) => {
-    const el = box.current;
-    const scroller = el && scrollerOf(el);
-    const header = el?.querySelector<HTMLElement>(".changed-file-header");
-    const top = () => (scroller?.getBoundingClientRect().top ?? 0) + (header ? parseFloat(getComputedStyle(header).top) || 0 : 0);
-    const stuck = !open && !!el && !!scroller && el.getBoundingClientRect().top < top();
-    flushSync(() => change(open));
-    if (stuck) scroller.scrollTop += el.getBoundingClientRect().top - top();
-    after?.();
-  };
-}
-
 /** A changed file: a row with its label and buttons, over its lines, colored by their syntax. */
 export const ChangedFile = memo(function ChangedFile({ file, widgets, onLineClick, footer, actions, control, lines = true, onToggled }: ChangedFileProps) {
   // Nothing to show under it: an empty file added or deleted.
   const empty = file.hunks.length === 0 && !file.isBinary && !footer;
   const [own, setOwn] = useState(() => !empty && startsOpen(file));
   const box = useRef<HTMLDivElement>(null);
-  const toggle = useToggle(box, control?.onOpenChange ?? setOwn, onToggled);
+  const toggle = useFileToggle(box, control?.onOpenChange ?? setOwn, onToggled);
   return (
     <Collapsible.Root ref={box} className="changed-file" data-type={file.type} disabled={empty} open={control ? control.open && !empty : own} onOpenChange={toggle}>
-      <div className="changed-file-header">
+      <div className="changed-file-header" onClick={hoverAfterFold}>
         <Collapsible.Trigger className="changed-file-toggle">
           <ChevronRight size={14} className="changed-file-chevron" />
           <FileLabel file={file} />

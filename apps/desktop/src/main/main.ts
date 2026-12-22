@@ -41,6 +41,7 @@ import { saveImage } from "./saveImage";
 import { takeScreenshot } from "./screenshot";
 import { handleShortcuts } from "./shortcuts";
 import { liveProject, stateChanged } from "./state";
+import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, turnEnded } from "./taskLife";
@@ -340,6 +341,11 @@ if (process.platform !== "darwin" && !hidden) {
 }
 // So Windows shows its notifications as the app's (its id: not the Void editor's, Void.Editor).
 if (process.platform === "win32") app.setAppUserModelId("com.void.desktop");
+// A site's browser tabs share a process (Chromium's process per site), as a site's pages are kept apart from other sites'
+// still: previews are all localhost's, and each had a renderer of its own, 80 MB or more (e2e/load.js: 28 previews took
+// 2.4 GB, 325 MB in one). The app's own page is a site of its own.
+app.commandLine.appendSwitch("process-per-site");
+app.on("browser-window-focus", clearStatusCache);
 
 void app.whenReady().then(async () => {
   // Let the download run alongside account setup and the first window's load.

@@ -44,6 +44,8 @@ interface Options<F> {
   end: F;
   steps: () => Step<F>[];
   copy: (frame: F) => F;
+  /** The first visit opens on this frame. Replay still shows the steps leading up to it. */
+  firstPlayFrom: (frame: F) => boolean;
   /** Each new frame, before it's shown, with the one shown (to note where something was, to move it from there). */
   before?: (next: F, shown: F) => void;
   /** On a phone, kept as tall as at its end while it plays, so the page doesn't move as it fills. */
@@ -51,10 +53,9 @@ interface Options<F> {
 }
 
 /**
- * A walkthrough of `ref`'s element: its end before it plays, with reduced motion and without scripts; else its start, then
- * each step at its time, once a tenth of it's in view, paused while it's out of view (or its tab hidden). Once it's played to
- * its end, `ended`, and `replay` plays it again from its start. `live` once it's drawn at its start, two frames on, so
- * going there from its end isn't animated.
+ * Render the end for reduced motion and without scripts. Otherwise hold the opening frame until a tenth of the
+ * walkthrough is in view, then play, pausing while out of view. `live` enables transitions two frames after the
+ * reset so the jump from the end to the opening frame isn't animated.
  */
 export function useWalkthrough<F>(ref: RefObject<HTMLElement | null>, options: Options<F>) {
   const [frame, setFrame] = useState(options.end);
@@ -67,21 +68,30 @@ export function useWalkthrough<F>(ref: RefObject<HTMLElement | null>, options: O
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const { start, steps: script, copy, keepHeight } = latest.current;
+    const { start, steps: script, copy, firstPlayFrom, keepHeight } = latest.current;
     const steps = script();
     const phone = keepHeight && matchMedia("(max-width: 680px)").matches;
     if (phone) el.style.height = `${el.offsetHeight}px`;
-    let shown = start;
+    let shown = copy(start);
     let next = 0;
     let clock = 0;
+    // Seek before paint, without capturing a composer position or animating the skipped send.
+    if (run === 0) {
+      for (const step of steps) {
+        step.apply(shown);
+        clock = step.at;
+        next++;
+        if (firstPlayFrom(shown)) break;
+      }
+    }
     let last = 0;
     let raf = 0;
     let running = false;
     // Played again: at once, as it's in view (its button was just pressed).
     let started = run > 0;
-    setEnded(false);
+    setEnded(next === steps.length);
     setLive(false);
-    setFrame(start);
+    setFrame(shown);
     let begin = requestAnimationFrame(() => (begin = requestAnimationFrame(() => setLive(true))));
 
     const tick = (now: number) => {

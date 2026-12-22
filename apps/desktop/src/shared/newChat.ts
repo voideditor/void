@@ -1,9 +1,36 @@
-import type { FileUIPart } from "ai";
+import type { FileUIPart, UIMessage } from "ai";
 import { placedAt } from "./kanban";
-import { sentText } from "./spec";
-import type { Attachment, ChatMode, CreateThreadInput, Message, Steer, Thread, ThreadHead } from "./types";
+import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
+
+/** Only adjacent inputs typed here can be one message. Never fold an incoming message or report into the user's words. */
+export const localInput = (m: Steer | Message) => !m.app && !m.inboxId && !m.viaChat && !m.fromAgent;
+
+export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
+
+/** Use the newest ID so the save acknowledges the last preview. Keep the files in the order they were sent. */
+export function queueSteer(queue: Steer[], next: Steer): Steer[] {
+  const last = queue.at(-1);
+  if (!last || !localInput(last) || !localInput(next) || last.sender?.id !== next.sender?.id) return [...queue, next];
+  const files = [...(last.files ?? []), ...(next.files ?? [])];
+  return [...queue.slice(0, -1), { ...next, text: joinedText(last.text, next.text), ...(files.length && { files }) }];
+}
+
+/** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */
+export function unansweredPrompt(thread: Thread, live?: UIMessage | null): Message | undefined {
+  const last = thread.messages.at(-1);
+  if (last?.role !== "user" || !localInput(last) || last.inheritedFromFork || last.summary || thread.steers?.length) return;
+  if (live?.role === "assistant" && live.parts.some((p) => p.type !== "step-start" && p.type !== "reasoning" && !(p.type === "text" && !p.text))) return;
+  return last;
+}
+
+/** Preserve the prompt's title, checkpoint and any Undo edit history. */
+export function extendPrompt(first: Message, next: Steer): Message {
+  const { parts, ...original } = first;
+  const files = [...(parts ?? []).filter((p) => p.type === "file"), ...(next.files ?? [])];
+  return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
+}
 
 /** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
 export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
@@ -14,14 +41,13 @@ export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
   return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
 }
 
-/** Only a task's own chat can run the Spec protocol, even if an older agent inherited its parent's mode. */
-export function isSpecTask(thread: Pick<Thread, "mode" | "role" | "parentId" | "taskId" | "sideOf" | "reviewRun" | "reviewFor">): boolean {
-  return thread.mode === "spec" && !thread.role && !thread.parentId && !thread.taskId && !thread.sideOf && !thread.reviewRun && !thread.reviewFor;
-}
-
-/** A repository worktree's first open chat is its task. Further chats and chats on its branches are agent tabs. */
-export function isAgentTab(threads: readonly ThreadHead[], worktree: string, task: string | undefined): boolean {
-  return !!task || threads.some((t) => t.worktreePath === worktree && !t.archivedAt && !t.role && !t.reviewRun);
+/** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
+ * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
+export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
+  const ids = new Set([threadId, ...threads.filter((t) => t.taskId === threadId).map((t) => t.id)]);
+  // Iteration also reaches children added along the way, including agents called from a side chat.
+  for (const id of ids) for (const t of threads) if (t.parentId === id || t.sideOf === id) ids.add(t.id);
+  return [...ids];
 }
 
 /** A file's name without its folder or extension: "notes" for "docs/notes.md". */
@@ -50,50 +76,17 @@ export function savedFiles(given: Attachment[] = []): Attachment[] {
   return given.map(({ mediaType, filename, url, from }): Attachment => ({ type: "file", mediaType, url, ...(filename !== undefined && { filename }), ...(typeof from === "string" && from && { from }) }));
 }
 
-/** The user's message as saved, numbered only for Spec (see sentText); with files, its parts as the AI SDK sends them: the files, then the text. */
-export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app"> & { typed: string; files: FileUIPart[] }, messages: { role: string; text: string }[], mode: ChatMode | undefined): Message {
-  const { typed, files, ...source } = sent;
-  // Incoming messages can add a new item, never act on an existing one or impersonate an app report.
-  const text = mode === "spec" && !source.fromAgent ? sentText(typed, messages, !!source.inboxId || !!source.viaChat) : typed;
+/** With files, keep the parts as the AI SDK sends them: the files, then the text. */
+export function userMessage(sent: Pick<Message, "id" | "createdAt" | "sender" | "inboxId" | "viaChat" | "fromAgent" | "app"> & { typed: string; files: FileUIPart[] }): Message {
+  const { typed: text, files, ...source } = sent;
   const parts = [...files, ...(text ? [{ type: "text" as const, text }] : [])];
   return { ...source, role: "user", text, ...(files.length > 0 && { parts }) };
-}
-
-/** Legacy hosts stored the mode on the first synced part, before task_chats.mode. */
-export function syncedChatMode(first: unknown): ChatMode | undefined {
-  if (!first || typeof first !== "object" || !("voidMode" in first)) return;
-  const mode = first.voidMode;
-  return mode === "spec" || mode === "chat" ? mode : undefined;
-}
-
-/** Old shared tasks have no mode marker. A numbered message alone also occurred in ordinary Chat. */
-export const hasSpecTools = (messages: Message[]) => messages.some((m) =>
-  m.parts?.some((p) => {
-    if (["tool-item_status", "tool-tell_user", "tool-list_items"].includes(p.type)) return true;
-    // Older hosts can now send display-only updates without a task_chats.mode field.
-    if (p.type !== "text" || !("voidDisplay" in p)) return false;
-    return p.voidDisplay === "note" || p.voidDisplay === "working" || p.voidDisplay === "done"
-      || (p.voidDisplay === "question" && "voidItem" in p && typeof p.voidItem === "number");
-  }),
-);
-
-/** Earlier versions numbered both kinds of chat. Strip the old wrapper only at migration or when forking a Spec into Chat. */
-export function plainChatMessage(message: Message): Message {
-  if (message.role !== "user") return message;
-  const text = message.text.replace(/^\[(?:text )?\d+\](?: |$)/, "");
-  if (text === message.text) return message;
-  const parts = message.parts?.map((part) => part.type === "text" && part.text === message.text ? { ...part, text } : part);
-  return { ...message, text, ...(parts && { parts }) };
 }
 
 /** A model ID a chat can keep (main/ai.ts isModel). */
 const isModel = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length < 300;
 
-/**
- * Settings shared by the optimistic and saved versions of a new chat: what it has only if it's given it: its model, its team
- * (a project's), priority, where it starts on its board (its Status: started all the same, shelved in Backlog or Todo) and
- * recurring task. Its mode (Chat or Spec) is the main process's to pick (threads.ts worktreeFor).
- */
+/** The optimistic and saved versions of a new chat share its model settings, visibility, priority, status and recurring task. */
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,

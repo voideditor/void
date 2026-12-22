@@ -2,9 +2,10 @@
 // itself): VOID_ANALYTICS=1 makes a run from source send, to VOID_ANALYTICS_HOST. The first run sends app_opened
 // (first_open), signed out, from a random ID kept in analytics.json, with no person profile; signed in (the stand-in
 // account), the account's person ($identify: its email, and the install's ID merged in), then the rest by the account's ID:
-// getting started done, a project added, a spec made in a new worktree, its reply, an item sent to it, a pane chosen from a
-// new tab; each with the app's version, the system and the chip. None says what was typed, a name or a
-// path, and only $identify the email. A pane that isn't one is sent nowhere. Settings › Toggles › Analytics, Share
+// getting started done, a project added, a chat made in a new worktree, its reply, a message sent to it, a pane chosen from a
+// new tab, then the board's box opened out, a status picked, a named session made, moved and reordered, and a repeating
+// one with no name given. None says what was typed, a name or a path, and only $identify the email. A pane or a status
+// that isn't one is sent nowhere. Settings › Toggles › Analytics, Share
 // till it's set to Don’t share, then sends nothing more, then or the next time the app opens (not even app_opened); at
 // Share again, it does, and an install opened before sends first_open false.
 // Usage: node e2e/analytics.js [shots-prefix]
@@ -29,7 +30,10 @@ const REPO = path.join(WORK, "secret-repo");
 const OUT = path.join(TMP, "shots");
 const EMAIL = "someone@example.com";
 const PROMPT = "Rename the hidden-orchid module";
-const ITEM = "Then bring back the velvet-falcon tests";
+const FOLLOWUP = "Then bring back the velvet-falcon tests";
+const TITLE = "Private marigold";
+const SECOND = "Check the copper-violet module";
+const REPEATED = "Check the indigo-sparrow tests";
 
 let failures = 0;
 function check(ok, what, got) {
@@ -59,7 +63,7 @@ fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [DATA, BIN, REPO, OUT]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "spec" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 fs.writeFileSync(path.join(REPO, "README.md"), "# Secret\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"]]) execFileSync("git", args, { cwd: REPO, env });
@@ -153,35 +157,68 @@ const openToggles = async (page) => {
     await pastConnections(page);
     await page.waitForSelector(".sidebar");
     const { projectId } = await page.evaluate((dir) => window.api.addProject(dir), REPO);
-    const { threadId } = await page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text, spec: true }), { projectId, text: PROMPT });
-    // Its reply, which the window asks for, ends.
-    const replied = await until(() => page.evaluate((id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => !s.replying.includes(id) && chat?.messages.some((m) => m.role === "assistant")), threadId), 30000);
-    check(!!replied, "the spec's first reply came and ended");
-    // An item sent to it, and the reply to that ending: a second answer, and nothing replying.
-    const answers = (id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) => (s.replying.includes(id) ? -1 : chat.messages.filter((m) => m.role === "assistant").length));
+    const { threadId } = await page.evaluate(({ projectId, text }) => window.api.createThread({ projectId, worktreePath: null, text }), { projectId, text: PROMPT });
+    // These calls bypass the composer, so request each reply as the window would.
+    await page.evaluate((id) => window.api.reply(id), threadId);
+    const answers = (id) => Promise.all([window.api.getState(), window.api.readChat(id)]).then(([s, chat]) =>
+      s.replying.includes(id) || !chat ? -1 : chat.messages.filter((m) => m.role === "assistant").length,
+    );
+    check(!!(await until(async () => (await page.evaluate(answers, threadId)) > 0, 30000)), "the chat's first reply came and ended");
+    // A message sent to it, and the reply to that ending: a second answer, and nothing replying.
     const first = await page.evaluate(answers, threadId);
-    await page.evaluate(({ threadId, text }) => window.api.sendSpec(threadId, text, []), { threadId, text: ITEM });
-    check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the item's reply came and ended");
+    await page.evaluate(({ threadId, text }) => window.api.sendMessage(threadId, text, []), { threadId, text: FOLLOWUP });
+    await page.evaluate((id) => window.api.reply(id), threadId);
+    check(!!(await until(async () => (await page.evaluate(answers, threadId)) > first, 30000)), "the follow-up's reply came and ended");
     // A pane, from a new tab beside the chat (its task's, opened from the project's Kanban, which its row in the sidebar
     // opens).
-    await page.locator(".tree .row-main", { hasText: "secret-repo" }).click().catch(() => {});
-    await page.locator(".kanban .task-row", { hasText: PROMPT.split(" ")[0] }).first().click().catch(() => {});
-    await page.locator(".thread-composer textarea, .spec-composer textarea, .composer textarea").first().waitFor({ timeout: 10000 }).catch(() => {});
+    await page.locator(".tree .row-main", { hasText: "secret-repo" }).click();
+    await page.locator(".kanban .task-row").click();
+    await page.locator(".thread-composer textarea").waitFor();
     if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
     await openByHand(page);
     await page.locator(".side-new-option", { hasText: "Changes" }).click();
-    // Not a pane: sent nowhere.
-    await page.evaluate((dir) => window.api.trackPane(dir), REPO);
-    check(logs.length === 0, "no errors", logs);
     await shot(app, "first-run");
+
+    // The arrows alone expand the box. Folding it keeps the name and picked status; sending doesn't count the pick twice.
+    await page.locator(".page-title .crumb").click();
+    await page.locator('.kanban .composer-more[aria-label="Expand"]').click();
+    await page.fill(".kanban .composer-title", TITLE);
+    await page.locator('.kanban .pill[aria-label="Status"]').click();
+    await page.locator(".select-menu .menu-item", { hasText: "Backlog" }).click();
+    await page.locator('.kanban .composer-more[aria-label="Collapse"]').click();
+    await page.locator(".kanban .composer-title").waitFor({ state: "detached" });
+    const box = page.locator(".kanban .composer textarea");
+    await box.fill(SECOND);
+    await box.press("Meta+Enter");
+    const named = await until(() => page.evaluate(async (title) => (await window.api.getState()).threads.find((t) => t.title === title)?.id, TITLE), 20000);
+    check(named && (await until(async () => (await page.evaluate(answers, named)) > 0, 30000)), "the named chat was made and answered");
+    await page.evaluate(async ({ first, named, dir }) => {
+      // A no-op, then two actual moves. The first drag ranks both rows at once.
+      await window.api.setStatus(named, "backlog");
+      await window.api.setStatus(named, "todo");
+      await window.api.setStatus(named, "in_progress");
+      await window.api.setTaskRanks([]);
+      await window.api.setTaskRanks([{ id: first, rank: "a0" }, { id: named, rank: "a1" }]);
+      // Never forward arbitrary values from the page, even when the other status is valid.
+      await window.api.trackPane(dir);
+      await window.api.trackComposerStatus(dir, "done");
+      await window.api.trackComposerStatus("todo", dir);
+    }, { first: threadId, named, dir: REPO });
+    const repeating = await page.evaluate(({ projectId, text }) => window.api.addRecurring({ projectId, text, title: "   ", visibility: "private", every: "day", interval: 7, hour: 9, minute: 0, days: [] }), { projectId, text: REPEATED });
+    check(repeating.threadId && (await until(async () => (await page.evaluate(answers, repeating.threadId)) > 0, 30000)), "the repeating chat was made and answered");
+    check(logs.length === 0, "no errors", logs);
     await app.close();
     id = saved().id;
     user = JSON.parse(fs.readFileSync(path.join(DATA, "fake-account.json"), "utf8")).user.id;
 
     check(typeof id === "string" && /^[0-9a-f-]{36}$/.test(id) && saved().privacy === false && saved().merged === user, "a random ID for the install, kept with sharing on (as it is unless turned off), merged into the account's person (analytics.json)", saved());
     check(
-      JSON.stringify(names(events)) === JSON.stringify(["app_opened", "$identify", "welcome_completed", "project_added", "chat_created", "reply_finished", "message_sent", "reply_finished", "pane_opened"]),
-      "each thing done, in order: opened, signed in (the account's person), getting started done, a project, a spec, its reply, an item, its reply, a pane",
+      JSON.stringify(names(events)) === JSON.stringify([
+        "app_opened", "$identify", "welcome_completed", "project_added", "chat_created", "reply_finished", "message_sent", "reply_finished", "pane_opened",
+        "composer_expanded", "board_status_changed", "chat_created", "reply_finished", "board_status_changed", "board_status_changed", "board_task_reordered",
+        "chat_created", "reply_finished",
+      ]),
+      "each action in order, with one expansion, just the three status changes and one reorder for two ranks",
       names(events),
     );
     const person = events.find((e) => e.event === "$identify");
@@ -190,10 +227,26 @@ const openToggles = async (page) => {
     check(JSON.stringify(props(by("app_opened"))) === JSON.stringify({ first_open: true }), "app_opened: a first open", props(by("app_opened")));
     check(JSON.stringify(props(by("welcome_completed"))) === "{}", "welcome_completed: nothing more (not the email)", props(by("welcome_completed")));
     check(JSON.stringify(props(by("project_added"))) === JSON.stringify({ how: "existing_folder" }), "project_added: an existing folder", props(by("project_added")));
-    check(JSON.stringify(props(by("chat_created"))) === JSON.stringify({ mode: "spec", new_worktree: true, with_files: false }), "chat_created: a spec, in a new worktree, no files", props(by("chat_created")));
+    const made = events.filter((e) => e.event === "chat_created").map(props);
+    check(
+      JSON.stringify(made) === JSON.stringify([false, true, false].map((has_custom_title) => ({ new_worktree: true, with_files: false, has_custom_title }))),
+      "chat_created: only a typed name counts, not an automatic name or a repeating session's first line",
+      made,
+    );
+    const changes = events.filter((e) => e.event === "board_status_changed").map(props);
+    check(
+      JSON.stringify(changes) === JSON.stringify([
+        { source: "composer", from_status: "in_progress", to_status: "backlog" },
+        { source: "board", from_status: "backlog", to_status: "todo" },
+        { source: "board", from_status: "todo", to_status: "in_progress" },
+      ]),
+      "board_status_changed: a draft pick and saved moves, not default status or choosing the same status",
+      changes,
+    );
+    for (const event of ["composer_expanded", "board_task_reordered"]) check(JSON.stringify(props(by(event))) === "{}", `${event}: no extra properties`, props(by(event)));
     const reply = props(by("reply_finished"));
     check(reply.provider === "anthropic" && typeof reply.model === "string" && reply.model.startsWith("claude-") && reply.outcome === "done" && reply.steps >= 1 && Number.isInteger(reply.seconds), "reply_finished: the provider and its listed model, done, its steps and seconds", reply);
-    check(JSON.stringify(props(by("message_sent"))) === JSON.stringify({ mode: "spec", kind: "item", with_files: false }), "message_sent: a spec's new item, no files", props(by("message_sent")));
+    check(JSON.stringify(props(by("message_sent"))) === JSON.stringify({ kind: "message", with_files: false }), "message_sent: a follow-up, no files", props(by("message_sent")));
     check(JSON.stringify(events.filter((e) => e.event === "pane_opened").map((e) => e.properties.pane)) === JSON.stringify(["changes"]), "pane_opened: Changes from a new tab", events.filter((e) => e.event === "pane_opened").map(props));
     const tracked = events.filter((e) => e.event !== "$identify");
     const [opened, ...theirs] = tracked;
@@ -209,7 +262,7 @@ const openToggles = async (page) => {
     );
     check(bodies.length > 0 && bodies.every((b) => b.token.startsWith("phc_")), "sent with the project's public token", bodies.map((b) => b.token.slice(0, 4)));
     const all = bodies.map((b) => b.text).join("\n");
-    const leaks = [PROMPT, ITEM, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
+    const leaks = [PROMPT, FOLLOWUP, TITLE, SECOND, REPEATED, threadId, named, repeating.threadId, "hidden-orchid", "velvet-falcon", "secret-repo", WORK, os.homedir(), os.userInfo().username].filter((s) => all.includes(s));
     const emailed = tracked.filter((e) => JSON.stringify(e).includes(EMAIL)).map((e) => e.event);
     check(leaks.length === 0 && emailed.length === 0, "nothing typed, no name or path in anything sent, and the email only on the account's person", { leaks, emailed });
   }
@@ -238,7 +291,13 @@ const openToggles = async (page) => {
     await page.keyboard.press("Escape");
     await page.evaluate(() => window.api.trackPane("files"));
     const [project] = await page.evaluate(() => window.api.getState().then((s) => s.projects.map((p) => p.id)));
-    await page.evaluate((projectId) => window.api.createThread({ projectId, worktreePath: null, text: "Quiet one", spec: false }), project);
+    await page.evaluate(async (projectId) => {
+      await window.api.trackComposerExpanded();
+      await window.api.trackComposerStatus("in_progress", "todo");
+      const { threadId } = await window.api.createThread({ projectId, worktreePath: null, text: "Quiet one", title: "Private title" });
+      await window.api.setStatus(threadId, "backlog");
+      await window.api.setTaskRanks([{ id: threadId, rank: "a2" }]);
+    }, project);
     check(logs.length === 0, "no errors", logs);
     await app.close();
     check(events.length === at, "after it, nothing: not a pane, a chat, nor the quit's flush", names(events.slice(at)));

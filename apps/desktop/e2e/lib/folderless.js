@@ -5,7 +5,7 @@ const path = require("node:path");
 const { _electron: electron } = require("playwright-core");
 const { TMP } = require("./scratch");
 
-async function folderless(t) {
+async function folderless(t, ...flags) {
   const work = fs.mkdtempSync(path.join(TMP, "folderless-"));
   const home = path.join(work, "home");
   const data = path.join(work, "data");
@@ -18,13 +18,13 @@ async function folderless(t) {
   save("api", {});
   save("cli-agents", { codex: { found: { path: path.join(bin, "stand-in"), how: "Test" }, models: [{ id: "test", label: "Test" }] } });
   fs.writeFileSync(path.join(bin, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
-  return launch(t, home, data, bin);
+  return launch(t, home, data, bin, flags);
 }
 
 // A relaunch uses exactly what the previous process left on disk.
-async function launch(t, home, data, bin) {
+async function launch(t, home, data, bin, flags) {
   const app = await electron.launch({
-    executablePath: require("electron"), args: [path.join(__dirname, "../.."), "--hidden", "--mock-ai"],
+    executablePath: require("electron"), args: [path.join(__dirname, "../.."), "--hidden", "--mock-ai", ...flags],
     env: { ...process.env, HOME: home, PATH: bin, SHELL: "/bin/sh", VOID_AGENT_BIN: bin, VOID_DATA_DIR: data, VOID_MODELS_PATH: path.join(data, "api.json"), VOID_PROVIDER_ENV: "{}" },
   });
   t.after(() => app.close());
@@ -34,7 +34,7 @@ async function launch(t, home, data, bin) {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.locator(".new-chat").waitFor();
   assert.equal(await page.evaluate(async () => (await window.api.getState()).projects.some((p) => p.path)), false);
-  return { app, page, errors, data, relaunch: () => launch(t, home, data, bin) };
+  return { app, page, errors, data, relaunch: () => launch(t, home, data, bin, flags) };
 }
 
 module.exports = { folderless };

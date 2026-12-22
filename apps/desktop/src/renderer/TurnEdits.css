@@ -41,6 +41,9 @@
 }
 
 .turn-edits-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: var(--weight-medium);
   white-space: nowrap;
 }
@@ -118,7 +121,6 @@
 }
 
 .turn-edits-more {
-  padding: 4px var(--inset-row);
-  color: var(--muted);
-  font-size: var(--text-sm);
+  align-self: flex-start;
+  flex: none;
 }

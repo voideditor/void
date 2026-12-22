@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
+const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
 
 function bridge() {
@@ -42,7 +43,7 @@ function bridge() {
   ];
   const projects = [{ id: "studio", name: "Studio", repo: null, path: null, git: false, archived: [], worktrees: [] }];
   // The chat as listed (its info), its messages read as it's opened (readChat, readChatNow), as the main process sends them.
-  const threads = [{ id: "chat", projectId: "studio", title: "Edits", mode: "chat", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, specWaits: false, sentAt: now, lastAt: now, asked: "Then this.", steering: false }];
+  const threads = [{ id: "chat", projectId: "studio", title: "Edits", worktreePath: null, worktreeLabel: "", createdAt: now, updatedAt: now, awaiting: false, sentAt: now, lastAt: now, asked: "Then this.", steering: false }];
   const read = (id) => (id === "chat" ? { version: 1, messages } : null);
   const defaults = { model: null, autoApprove: false, efforts: {}, fast: {} };
   const cloud = { available: false, currentTeam: null, me: null, teams: [] };
@@ -51,10 +52,12 @@ function bridge() {
     platform: "darwin", home: "/tmp", on: () => () => {}, readChatNow: read,
     invoke: async (name, args) => {
       if (name === "setup") return { needed: false };
-      if (name === "getState") return { ...state, messages: {}, delta: true };
+      // The state, as the main process answers a change with it, the chat seen as it's opened (useSeen) too. With null, the
+      // page's state would be null: the app would stop at its error page (React's #185) a moment after the click.
+      if (name === "getState" || name === "setSeen") return { ...state, messages: {}, delta: true };
       if (name === "readChat") return read(args[0]);
       if (name === "getStatus") return {};
-      if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [], mode: "chat" };
+      if (name === "getAiSettings") return { ...defaults, side: defaults, before: defaults, providers: [], models: [] };
       if (["getAgentThreads", "providerChoices", "suggestProjects", "plugins"].includes(name)) return [];
       return null;
     },
@@ -63,14 +66,30 @@ function bridge() {
 
 /** What's beside each of `rows`: [added, removed] as it reads, or null. */
 const countsOf = (rows) => rows.evaluateAll((els) => els.map((el) => {
-  const counts = el.querySelector(":scope > .line-counts");
+  const counts = el.querySelector(":scope > .tool-aside > .line-counts");
   if (!counts) return null;
   return [".added", ".removed"].map((side) => Number(counts.querySelector(side).textContent.replace(/^[+−]/, "")));
 }));
 
+async function aligned(rows) {
+  const offsets = await rows.locator(":scope > .tool-aside > .line-counts").evaluateAll((counts) => counts.map((el) => {
+    const row = el.closest(".tool-group, .tool-call");
+    const head = row.querySelector(".tool-group-head, .tool-call-head").getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    return {
+      right: row.getBoundingClientRect().right - box.right,
+      gap: box.left - head.right,
+      middle: box.top + box.height / 2 - head.top - head.height / 2,
+    };
+  }));
+  assert.ok(offsets.length && offsets.every(({ right, gap, middle }) => Math.abs(right) <= 0.5 && gap >= 8 && Math.abs(middle) <= 0.5), JSON.stringify(offsets));
+}
+
 async function check(page) {
   const errors = [];
   page.on("pageerror", (err) => { errors.push(err); console.error(err); });
+  // What the app's error page catches, React says in the console (as e2e/lib/world.js counts them).
+  page.on("console", (msg) => { if (msg.type() === "error") { errors.push(msg.text()); console.error(msg.text()); } });
   page.setDefaultTimeout(6000);
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
@@ -87,11 +106,11 @@ async function check(page) {
   };
   await toggle.waitFor();
 
-  // Folded, the run's lines added up, beside its line: 8 after it, in its middle, its digits in --added and --removed.
+  // Folded, the run's lines added up, centered at the right, its digits in --added and --removed.
   const expected = await page.evaluate(() => window.expected);
   const total = expected.reduce(([a, r], lines) => (lines ? [a + lines[0], r + lines[1]] : [a, r]), [0, 0]);
   assert.deepEqual(await countsOf(group), [total]);
-  const counts = group.locator(":scope > .line-counts");
+  const counts = group.locator(":scope > .tool-aside > .line-counts");
   assert.equal(await counts.getAttribute("aria-label"), `Changes: ${total[0]} lines added, ${total[1]} removed`);
   const look = await counts.evaluate((el) => {
     const color = (name) => {
@@ -102,18 +121,14 @@ async function check(page) {
       probe.remove();
       return said;
     };
-    const head = el.parentElement.querySelector(".tool-group-head").getBoundingClientRect();
-    const box = el.getBoundingClientRect();
     return {
       added: getComputedStyle(el.querySelector(".added")).color === color("--added"),
       removed: getComputedStyle(el.querySelector(".removed")).color === color("--removed"),
       tabular: getComputedStyle(el).fontVariantNumeric === "tabular-nums",
-      gap: Math.round(box.left - head.right),
-      middle: Math.abs(box.top + box.height / 2 - head.top - head.height / 2),
     };
   });
-  assert.deepEqual(look, { added: true, removed: true, tabular: true, gap: 8, middle: look.middle });
-  assert.ok(look.middle <= 0.5, JSON.stringify(look));
+  assert.deepEqual(look, { added: true, removed: true, tabular: true });
+  await aligned(group);
   await page.mouse.move(0, 0);
   await capture("folded");
 
@@ -122,6 +137,7 @@ async function check(page) {
   const calls = group.locator(".tool-group-body > .tool-call");
   await calls.nth(expected.length - 1).waitFor();
   assert.deepEqual(await countsOf(calls), expected);
+  await aligned(replies.locator(".tool-call"));
   await page.mouse.move(0, 0);
   await capture("opened");
 
@@ -143,7 +159,7 @@ if (process.versions.electron) {
   const { _electron } = require("playwright-core");
   const dir = fs.mkdtempSync(path.join(TMP, "tool-lines-"));
   (async () => {
-    const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
+    const app = await _electron.launch({ executablePath: require("electron"), args: [__filename, "--hidden", "--mock-ai", RETINA, `--user-data-dir=${dir}`], env: { ...process.env, HOME: dir } });
     try {
       await check(await app.firstWindow({ timeout: 10000 }));
     } finally {

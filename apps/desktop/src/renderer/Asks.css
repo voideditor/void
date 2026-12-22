@@ -60,6 +60,18 @@
   padding-block: 8px 5px;
 }
 
+.asks-about,
+.asks-title {
+  cursor: auto;
+  user-select: text;
+}
+
+.asks-step-label,
+.asks .question-option-text,
+.question-actions > .button {
+  user-select: text;
+}
+
 .asks-about {
   margin: 0 0 -4px;
   overflow: hidden;
@@ -83,11 +95,6 @@
 /* Only a send alongside other decisions sits inside a tabbed group. */
 .asks > .chat-request {
   margin: 12px;
-}
-
-.asks-body > .markdown {
-  font-size: var(--text-md);
-  line-height: var(--leading-md);
 }
 
 /* A plugin's tool: its input, as it's to be given. */
@@ -138,11 +145,6 @@
   height: auto;
   white-space: normal;
   overflow-wrap: anywhere;
-}
-
-.question-actions > .button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
 .question-actions + .question-option-other {
@@ -250,4 +252,29 @@
   field-sizing: content;
   resize: none;
   user-select: text;
+}
+
+/* A proposed plugin: its logo and registry title, its full registry name, then why the agent asked. */
+.asks-plugin-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.asks-plugin {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: auto;
+  user-select: text;
+}
+
+.asks-plugin-source {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }

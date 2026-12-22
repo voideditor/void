@@ -10,7 +10,7 @@ import { Avatar } from "../ui/Avatar";
 import { CopyField } from "../ui/CopyField";
 import { stateKey } from "../queries";
 import { teammateSettingsQuery } from "./ConfigurationSettings";
-import { IconAction, NameSetting, ProjectLinks, Setting, type ProjectListActions } from "./ProjectSettings";
+import { IconAction, NameSetting, ProjectLinks, readProjectSettings, Setting, type ProjectListActions } from "./ProjectSettings";
 import { billingKey, billingQuery, TeamBilling, useBilling } from "./TeamBilling";
 import { InactiveKeys } from "./SavedKeys";
 import "./Settings.css";
@@ -42,8 +42,14 @@ const teamProjectsQuery = (account: string | undefined, teamId: string) => query
  * made or joined), this one's list is there in that frame, not a frame after.
  */
 function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & { teamId: string | null }) {
+  const client = useQueryClient();
   const current = teamId === cloud.currentTeam;
   const listed = useQuery({ ...teamProjectsQuery(cloud.me?.id, teamId ?? ""), enabled: !!teamId });
+  // Only the current team's links have local IDs. Read keys and skills together so both are there on the first frame.
+  const read = (id: string) => {
+    const project = current && projects.find((p) => p.id === id);
+    return project ? readProjectSettings(client, project, cloud) : Promise.resolve();
+  };
   // Keep the team's project order and ignore stale links during a team or account switch.
   const links = (current ? projects : listed.data ?? []).filter((p) =>
     p.teamScope ? p.teamScope.teamId === teamId && p.teamScope.userId === cloud.me?.id : !("remote" in p && p.remote),
@@ -54,7 +60,7 @@ function TeamProjects({ cloud, projects, actions, teamId }: TeamProjectProps & {
       {links.length > 0 && (
         <div className="team-project-list" role="group" aria-label={teamId ? "Team projects" : "Projects"}>
           <div className="team-project-label">{teamId ? "Team projects" : "Projects"}</div>
-          <ProjectLinks projects={links} teamId={teamId} actions={actions} current={current} />
+          <ProjectLinks projects={links} teamId={teamId} actions={actions} read={read} />
         </div>
       )}
       {current && <InactiveKeys cloud={cloud} />}
@@ -159,12 +165,10 @@ const inviteLockQuery = (teamId: string) => queryOptions({ queryKey: ["invite-lo
 /** Every team's members and invite link (one each, made once), read as the teams are known: their settings open whole. */
 export function useTeamsRead(cloud: CloudState) {
   const client = useQueryClient();
+  // Keep both choices ready even without a cloud profile. A prefetch alone discards them before Settings opens.
   const account = cloud.me?.id;
-  // Team's two message choices, signed in to the cloud or not (Settings shows them either way): there as it opens.
-  useEffect(() => {
-    void client.prefetchQuery(teammateSettingsQuery(account, "outgoing"));
-    void client.prefetchQuery(teammateSettingsQuery(account, "incoming"));
-  }, [account, client]);
+  useQuery({ ...teammateSettingsQuery(account, "outgoing"), notifyOnChangeProps: [] });
+  useQuery({ ...teammateSettingsQuery(account, "incoming"), notifyOnChangeProps: [] });
   const ids = cloud.available ? cloud.teams.map((t) => t.id).join(" ") : "";
   // Invite links only for teams shared with: one that isn't asks first (TeamSettings), and has none made till then.
   const shared = cloud.shared?.join(" ") ?? "";

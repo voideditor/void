@@ -29,6 +29,7 @@ begin
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   team := public.create_team('Design');
+  perform public.set_team_sharing(team, true);
   link := public.invite_link(team);
   perform set_config('request.jwt.claim.sub','',true);
   set local role anon;

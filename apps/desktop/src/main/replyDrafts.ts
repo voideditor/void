@@ -2,14 +2,15 @@ import type { UIMessage } from "ai";
 import { readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { savedPart } from "../shared/compacting";
-import { weave } from "../shared/spec";
-import type { TurnEdits } from "../shared/turnEdits";
+import { weave } from "../shared/messages";
 import type { Message, Thread } from "../shared/types";
 import { store } from "./data";
 import { anotherInstance } from "./instances";
 import { oneAtATime, serialized } from "./layout";
+import { migrateDraft } from "./migrateMessages";
 import { replies } from "./replies";
 import { isThreadId, readJson, writeJson, type Store } from "./store";
+import type { TurnEnd } from "./turnEdits";
 
 // Keep the live message separate. Inserting it into thread.messages during the turn would hide subsequent
 // streaming updates and move the boundary between the original conversation and messages sent meanwhile.
@@ -18,6 +19,8 @@ const fileOf = (target: Store, id: string) => path.join(folder(target), id + ".j
 const report = (error: unknown) => console.error("Couldn't save a reply in progress:", error);
 
 interface Snapshot {
+  /** Older snapshots have no marker distinguishing public replies from local commentary. */
+  format?: number;
   pid: number;
   conversation: string;
   from: number;
@@ -30,7 +33,7 @@ interface Snapshot {
 function snapshot(thread: Thread): Snapshot {
   const last = thread.messages.at(-1);
   return {
-    pid: process.pid, conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
+    format: 1, pid: process.pid, conversation: thread.conversationId ?? thread.id, from: thread.messages.length, after: last?.id ?? "",
     createdAt: last?.createdAt ?? 0, resumes: false, message: null,
   };
 }
@@ -43,8 +46,18 @@ function stillCurrent(thread: Thread, draft: Snapshot): boolean {
     last?.id === draft.after && last.createdAt === draft.createdAt && !thread.messages.slice(draft.from).some((m) => m.role === "assistant");
 }
 
-/** How it ended, on its last piece: and what its turn changed in its worktree (turnEdits.ts), if anything. */
-type End = { finished: boolean; ranOut: boolean; usage: number | undefined; edits?: TurnEdits | null };
+/**
+ * How it ended, on its last piece: and what its turn changed in its worktree (turnEdits.ts), if anything; `folded`, the reply
+ * before whose edits it carried on, which no longer has them.
+ */
+type End = { finished: boolean; ranOut: boolean; usage: number | undefined } & Partial<TurnEnd>;
+
+/** The turn's edits on its newest piece; any it carried on (End.folded) off the reply `before` that had them. */
+function keepEdits(before: Message[], newest: Message, { edits, folded }: Partial<TurnEnd>): void {
+  const carried = folded ? before.find((m) => m.id === folded) : undefined;
+  if (carried) delete carried.edits;
+  if (edits) newest.edits = edits;
+}
 
 /** Save a reply once, splitting it around the messages it took in. Only the last piece has the outcome. */
 function applyReply(thread: Thread, draft: Snapshot, end?: End): string | null {
@@ -64,8 +77,9 @@ function applyReply(thread: Thread, draft: Snapshot, end?: End): string | null {
   if (end?.usage) newest.usage = end.usage;
   if (end?.finished) newest.finished = true;
   if (end?.ranOut) newest.ranOut = true;
-  if (end?.edits) newest.edits = end.edits;
-  thread.messages = [...thread.messages.slice(0, resumes ? from - 1 : from), ...woven];
+  const before = thread.messages.slice(0, resumes ? from - 1 : from);
+  if (end) keepEdits(before, newest, end);
+  thread.messages = [...before, ...woven];
   thread.updatedAt = now;
   return newest.id;
 }
@@ -84,6 +98,11 @@ export class ReplyDraft {
     this.draft = snapshot(thread);
     this.file = fileOf(target, thread.id);
     void this.flush().catch(report);
+  }
+
+  /** The original prompt, never a later message taken in during this turn. */
+  get promptId(): string {
+    return this.draft.after;
   }
 
   update(message: UIMessage, resumes: boolean): void {
@@ -151,6 +170,7 @@ async function recover(target: Store, id: string): Promise<void> {
   if (draft && anotherInstance(draft.pid)) return;
   const thread = await target.thread(id);
   if (draft && thread && stillCurrent(thread, draft)) {
+    if (!draft.format && draft.message) draft.message.parts = migrateDraft(draft.message.parts);
     applyReply(thread, draft);
     if (!thread.archivedAt) thread.stopped = { at: Date.now(), by: "quit" };
     // The CLI may have persisted a different prefix of the turn. Rebuild from the recovered transcript.

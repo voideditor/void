@@ -1,6 +1,6 @@
 // Alignment in the chat and the column beside it, to the pixel, light and dark: each icon (chevron,
-// dot, chip, radio) centered on the label line for tools and on lowercase letters elsewhere; a spec's messages
-// at the column's right as a chat's, what's under them at its left; a run of tool
+// dot, chip, radio) centered on the lowercase letters beside it; short messages
+// at the column's right with their controls below; a run of tool
 // calls' lines under its title; a background around what it holds, with as much room each side;
 // buttons in a bar the same size, on one line. Where words sit is read from layout (a zero-size box
 // on their baseline) and the font's x-height, on the device's pixels as they're drawn; within 0.5px.
@@ -39,7 +39,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Within half a pixel, each of them. */
 const near = (values) => values.length > 0 && values.every((v) => typeof v === "number" && Math.abs(v) <= 0.5);
 
-// ---- a conversation in a worktree with changes and a separate Spec task on main
+// ---- a conversation in a worktree with changes and a separate task on main
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), BIN, REPO, OUT]) fs.mkdirSync(dir, { recursive: true });
@@ -65,7 +65,7 @@ write(WT, "README.md", "# Demo\n\nHow to run it: npm start.\n");
 write(WT, "notes.txt", "a new file\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "chat" }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 const at = Date.now() - 60 * 60_000;
 let n = 0;
 const call = (name, input, extra = {}) => ({ type: `tool-${name}`, toolCallId: `c-${++n}`, state: "output-available", input, output: "ok", ...extra });
@@ -76,6 +76,7 @@ const thread = (id, title, messages, minutes, extra = {}) =>
   );
 const plan = { type: "file", mediaType: "text/plain", filename: "plan.md", url: `data:text/plain;base64,${Buffer.from("# Plan\n").toString("base64")}` };
 thread("aaaaaaaa-0000-4000-8000-000000000001", "Conversation", [
+  { role: "user", viaChat: { id: "bbbbbbbb-0000-4000-8000-000000000002", title: "Short messages" }, text: "Ready to plan." },
   { role: "user", text: "Plan it", parts: [plan, { type: "text", text: "Plan it" }] },
   {
     role: "assistant",
@@ -91,25 +92,11 @@ thread("aaaaaaaa-0000-4000-8000-000000000001", "Conversation", [
     ],
   },
 ], 1);
-const status = (id, s) => call("item_status", { id, status: s }, { output: "Shown to the user." });
-const told = (id, text) => call("tell_user", { id, text }, { output: "Shown to the user." });
-const spec = [
+thread("bbbbbbbb-0000-4000-8000-000000000002", "Short messages", [
   { role: "user", text: "Plan the app" },
-  { role: "assistant", text: "Here is a plan.", parts: [{ type: "text", text: "Here is a plan.", state: "done" }] },
-  ...Array.from({ length: 10 }, (_, i) => ({ role: "user", text: `[text ${i + 1}] Item ${i + 1}` })),
-  {
-    role: "assistant",
-    text: "",
-    parts: [
-      status(1, "in_progress"), call("bash", { command: "npm test" }), told(1, "Should it use **SQLite**?"), status(1, "done"),
-      status(2, "in_progress"), call("ask_user_options", { id: 2, questions: [{ question: "Which database?", header: "Database", options: [{ label: "SQLite", description: "A file" }, { label: "Postgres" }] }] }, { output: "Shown to the user." }),
-      status(3, "in_progress"), call("ask_user_text", { id: 3, awaiting: "Review the plan" }, { output: { shown: true } }),
-      status(4, "in_progress"), call("ask_user_options", { id: 4, questions: [{ question: "Tabs or spaces?", header: "Style", options: [{ label: "Tabs" }, { label: "Spaces" }] }] }, { output: "Shown to the user." }),
-    ],
-  },
-  { role: "user", text: "[text 4] Tabs or spaces? Tabs" },
-];
-thread("bbbbbbbb-0000-4000-8000-000000000002", "Spec", spec, 2, { mode: "spec", worktreePath: REPO, worktreeLabel: "main" });
+  { role: "assistant", text: "Here is a plan." },
+  ...Array.from({ length: 10 }, (_, i) => ({ role: "user", text: `Item ${i + 1}` })),
+], 2, { worktreePath: REPO, worktreeLabel: "main" });
 thread("cccccccc-0000-4000-8000-000000000003", "Asks", [{ role: "user", text: "Asks" }], 3);
 
 /** In the page: where words and icons sit, as drawn. */
@@ -192,7 +179,7 @@ const HELPERS = () => {
   };
   // The project's row in the sidebar opens its Kanban.
   const projectRow = page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') });
-  // Conversation and Spec each have a board row. Asks is an agent on Conversation.
+  // Conversation and Short messages each have a board row. Asks is an agent on Conversation.
   const open = async (title) => {
     const task = title === "Asks" ? "Conversation" : title;
     const tab = title === "Asks" ? "Agent 1" : "Main agent";
@@ -212,11 +199,19 @@ const HELPERS = () => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
-      const heads = [...document.querySelectorAll(".messages .tool-call-head, .messages .tool-group-head")];
+      const heads = [...document.querySelectorAll(".messages :is(.tool-call-head, .tool-group-head, .chat-message-head)")];
       const group = q(".messages .tool-group");
+      const row = q(".messages .chat-message.incoming");
+      const message = q(".chat-message-head", row), link = q(".chat-link", message), caret = q(".caret", message);
+      row.style.width = "180px";
+      const narrow = link.clientWidth > 0 && link.scrollWidth > link.clientWidth && getComputedStyle(link).textOverflow === "ellipsis" && a.box(caret).right <= a.box(row).right;
+      row.style.removeProperty("width");
+      const label = (h) => q(".tool-call-title, .tool-group-title, .chat-message-route", h);
       return {
-        icons: heads.map((h) => a.centered(q(".tool-call-title, .tool-group-title", h), q(":scope > svg", h))),
-        chevrons: heads.filter((h) => q(".tool-call-chevron", h)).map((h) => a.centered(q(".tool-call-title, .tool-group-title", h), q(".tool-call-chevron", h))),
+        icons: heads.map((h) => a.off(q(":scope > svg", h), label(h))),
+        chevrons: heads.flatMap((h) => [...h.querySelectorAll(".tool-call-chevron, .caret")].map((c) => a.off(c, label(h)))),
+        narrow,
+        disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
         // A run's lines' icons under its title's words; its rule under its icon's middle.
         runLines: [...group.querySelectorAll(".tool-group-body .tool-call-head > svg:first-child")].map((svg) => a.round(a.box(svg).left - a.words(q(".tool-group-title", group)).left)),
         rule: a.round(q(".tool-group-body", group).getBoundingClientRect().left + 0.5 - a.box(q(".tool-group-head > svg", group)).center),
@@ -245,7 +240,9 @@ const HELPERS = () => {
       // ↵ on the line's lowercase letters' middle; its circle as far in from the box's right as from its top and bottom.
       return { off: a.round(a.box(document.querySelector(".thread-composer .send svg")).mid - xMid), inset: [send.top - box.top, box.bottom - send.bottom, box.right - send.right] };
     });
-    check(near(got.icons) && near(got.chevrons), `${theme}: tool icons and chevrons centered on the label line`, { icons: got.icons, chevrons: got.chevrons });
+    check(near(got.icons) && near(got.chevrons), `${theme}: tool and message icons and carets centered on lowercase letters`, { icons: got.icons, chevrons: got.chevrons });
+    check(near(got.disclosure), `${theme}: a received message's header stops at the caret and is as tall as a tool group's`, got.disclosure);
+    check(got.narrow, `${theme}: the chat name truncates before the caret in a narrow chat`);
     check(near(got.runLines) && near([got.rule]), `${theme}: a run's lines' icons under its title's words, along a rule under its icon`, { runLines: got.runLines, rule: got.rule });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
@@ -284,37 +281,29 @@ const HELPERS = () => {
   });
   await page.locator('.asks button:text-is("Skip")').click();
 
-  // ---- Spec uses Chat's bubbles, with each mark at the left of its bubble. Questions and followups start at the column's left.
-  await open("Spec");
-  await page.locator(".messages:not([hidden]) .spec-view > .spec-item").nth(10).waitFor({ timeout: 10000 });
-  await themes("spec", async (theme) => {
+  // ---- short messages, with Copy and Edit below their right edge
+  await open("Short messages");
+  await page.locator(".messages:not([hidden]) .messages-inner > .user-message").nth(10).waitFor({ timeout: 10000 });
+  await themes("short-messages", async (theme) => {
     const got = await page.evaluate(() => {
       const a = window.__align;
-      const q = (s, root = document) => root.querySelector(s);
-      const column = a.box(q(".messages:not([hidden]) .messages-inner"));
-      const out = { right: [], widths: [], left: [], lines: [], marks: [], controls: [] };
-      for (const item of document.querySelectorAll(".messages:not([hidden]) .spec-view > .spec-item")) {
-        const [mark, bubble, pencil, copy] = [".spec-mark", ".message", ".message-edit", ".message-copy"].map((s) => a.box(q(`.spec-message > ${s}`, item)));
+      const inner = document.querySelector(".messages:not([hidden]) .messages-inner");
+      const column = a.box(inner);
+      const out = { right: [], widths: [], controls: [] };
+      for (const item of inner.querySelectorAll(":scope > .user-message")) {
+        const [bubble, pencil, copy] = [".message", ".message-edit", ".message-copy"].map((s) => a.box(item.querySelector(s)));
         out.right.push(a.round(bubble.right - column.right));
-        // Each short message as wide as its words, however few (the user's call, Dec 19): its padding and words, nothing more.
-        const message = q(".spec-message > .message", item);
+        // Each short message as wide as its words, however few: its padding and words, nothing more.
+        const message = item.querySelector(".message");
         const words = document.createRange();
-        words.selectNodeContents(q(".message-text", message));
+        words.selectNodeContents(message.querySelector(".message-text"));
         const pad = getComputedStyle(message);
         out.widths.push(a.round(bubble.right - bubble.left - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - words.getBoundingClientRect().width));
-        out.marks.push(a.round(bubble.left - mark.right - 8), a.round(mark.mid - bubble.mid));
         out.controls.push(a.round(pencil.right - bubble.right), a.round(pencil.top - bubble.bottom - 4), a.round(pencil.left - copy.right - 4), a.round(pencil.mid - copy.mid));
-        for (const el of item.querySelectorAll(":scope > :is(.spec-followups, .asks)")) out.left.push(a.round(a.box(el).left - column.left));
-        for (const line of item.querySelectorAll(":scope > .spec-followups > .spec-followup")) {
-          out.lines.push(a.off(q(":scope > svg", line), q(".spec-followup-body", line)));
-        }
       }
       return out;
     });
-    check(got.right.length === 11 && near(got.right) && got.widths.every((spare) => Math.abs(spare) <= 1), `${theme}: short Spec bubbles fit their words, at the right edge`, got);
-    check(got.left.length === 4 && near(got.left), `${theme}: followups and pending questions start at the left of the column`, got.left);
-    check(got.lines.length === 3 && near(got.lines), `${theme}: every followup's icon aligns with its first line of text`, got.lines);
-    check(near(got.marks), `${theme}: each status is centered 8px to the left of its bubble`, got.marks);
+    check(got.right.length === 11 && near(got.right) && got.widths.every((spare) => Math.abs(spare) <= 1), `${theme}: short bubbles fit their words, at the right edge`, got);
     check(near(got.controls), `${theme}: Copy and Edit sit 4px apart, 4px below the right edge of each bubble`, got.controls);
   });
 

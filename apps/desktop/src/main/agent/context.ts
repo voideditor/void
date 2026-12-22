@@ -2,8 +2,7 @@ import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
-import type { Item } from "../../shared/specState";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -12,8 +11,6 @@ export interface PromptContext {
   cwd: string | null;
   worktreeLabel: string;
   instructions: string | null;
-  /** Spec mode: the user reads only what the tools show under each item. */
-  spec: boolean;
   review: ReviewAccess | null;
   /** Its team, signed in to one (its shared tasks the agent's to read), and a task's own chat's Check for overlap. */
   team: TeamPrompt | null;
@@ -21,6 +18,11 @@ export interface PromptContext {
   memories?: MemoryPrompt | null;
   /** Its project's skills (agent/skills.ts): its folder, and the list of them the system prompt has. */
   skills?: SkillsPrompt | null;
+  /**
+   * A task's Main agent's: its project's review bots, each with the branch the user would have it run before work's merged
+   * into (reviewAsks.ts botsOf). Only told: nothing runs them but the Main agent (run_reviewers).
+   */
+  bots?: { name: string; branch: string | null }[] | null;
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */
@@ -33,6 +35,7 @@ export interface SkillsPrompt {
 export interface MemoryPrompt {
   accountId: string | null;
   teamId: string | null;
+  writable: boolean;
   index: string;
 }
 
@@ -60,8 +63,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   signal: AbortSignal;
   /** Asks the user before something that changes their machine; false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
-  /** A message, questions, a reply in their own words or a secret, waited for. Skipping or stopping the reply returns null. */
-  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | EnvRequest) => Promise<RequestAnswer>;
+  /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
+  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
@@ -69,7 +72,6 @@ export interface ToolContext extends PromptContext, Capabilities {
   notify: (what: string) => void;
   /** Whether the user's sent the chat messages its reply hasn't taken in yet (steers waiting): written without seeing what it's said since. */
   unread?: () => Promise<boolean>;
-  specItems: () => Promise<Item[]>;
   /** The models a chat can be on, every one the user has (start_agent's and start_background_agent's model). */
   chatModels: ModelChoice[];
 }

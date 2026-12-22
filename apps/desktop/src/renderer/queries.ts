@@ -2,7 +2,7 @@ import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMut
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
-import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, ChatMode, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, ReviewerTiming, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { useMaking, withMaking } from "./making";
@@ -113,14 +113,6 @@ const aiSetting =
 export const setDefaultModel = aiSetting(api.setModel, (s, model: string) => ({ ...s, model }));
 export const setEffort = aiSetting(api.setEffort, (s, model: string, effort: Effort) => ({ ...s, efforts: { ...s.efforts, [model]: effort } }));
 export const setFast = aiSetting(api.setFast, (s, model: string, on: boolean) => ({ ...s, fast: { ...s.fast, [model]: on } }));
-export const setChatMode = aiSetting(
-  async (mode: ChatMode) => {
-    const next = await api.setChatMode(mode);
-    void queryClient.invalidateQueries({ queryKey: ["own-system-prompt"] });
-    return next;
-  },
-  (s, mode) => ({ ...s, mode }),
-);
 export const setAutoApprove = aiSetting(api.setAutoApprove, (s, autoApprove: boolean) => ({ ...s, autoApprove }));
 /**
  * A provider removed (Settings › Providers): gone at once, and its models, the defaults as the answer will have them
@@ -243,7 +235,24 @@ export const chatOriginQuery = queryOptions({ queryKey: ["chat-origin"], queryFn
  * of its worktrees. Read since, it's fresh: shown again meanwhile (another of a task's tabs, its board again), it isn't read again.
  */
 export const STATUS_EVERY = 5000;
-export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId), staleTime: STATUS_EVERY });
+export const statusQuery = (projectId: string) => queryOptions({ queryKey: ["status", projectId], queryFn: () => api.getStatus(projectId, statusFocus.get(projectId)), staleTime: STATUS_EVERY });
+
+/**
+ * The worktrees a task's page shows (its own, its agents' branches'), by project: read afresh each time its project's status
+ * is; the project's others as read in the last 30 s, unless a commit's moved (main/status.ts). Its board reads them all.
+ */
+const statusFocus = new Map<string, string[]>();
+
+export function useStatusFocus(projectId: string | null, worktrees: readonly (string | null)[]): void {
+  const key = worktrees.filter((w): w is string => !!w).join("\0");
+  useLayoutEffect(() => {
+    if (!projectId || !key) return;
+    statusFocus.set(projectId, key.split("\0"));
+    return () => {
+      if (statusFocus.get(projectId)?.join("\0") === key) statusFocus.delete(projectId);
+    };
+  }, [projectId, key]);
+}
 export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
   queryOptions({
     queryKey: ["agent-thread", thread.agent, thread.id],
@@ -397,16 +406,16 @@ export const setReviewerSettings = (id: string, settings: { model: string; effor
     }),
   );
 
-/** When a review bot's to run, picked on its page: saved, shown as it's picked (none kept for the default, on each pull request or major change). */
-export const setReviewerTiming = (id: string, timing: ReviewerTiming) =>
+/** Show the selected target immediately. Null follows the project's default branch. */
+export const setReviewerMergeInto = (id: string, branch: string | null) =>
   save(
-    () => api.setRepoReviewerTiming(id, timing),
+    () => api.setRepoReviewerMergeInto(id, branch),
     (s) => ({
       ...s,
       repoReviewers: s.repoReviewers.map((r) => {
         if (r.id !== id) return r;
-        const { timing: _, ...rest } = r;
-        return timing === "finish" ? { ...rest, timing } : rest;
+        const { mergeInto: _, ...rest } = r;
+        return branch ? { ...rest, mergeInto: branch } : rest;
       }),
     }),
   );

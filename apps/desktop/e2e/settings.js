@@ -5,7 +5,7 @@
 // (Update once one's known). Internal prompts'
 // read-only System prompt, the app's own part of each agent's. The lists of closed chats and archived worktrees naming
 // their projects only when there's more than one. Each setting a click changes shown changed by the click itself, not a
-// task later or once it's saved. And no system prompt atop a spec or a chat: Settings has it; the model still gets the
+// task later or once it's saved. And no system prompt atop a chat: Settings has it; the model still gets the
 // whole of it.
 // Usage: node e2e/settings.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -47,7 +47,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 fs.rmSync(WORK, { recursive: true, force: true });
 fs.mkdirSync(HOME, { recursive: true });
 for (const dir of [path.join(DATA, "threads"), BIN, OUT]) fs.mkdirSync(dir, { recursive: true });
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "spec", autoApprove: true }));
+fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
@@ -78,26 +78,26 @@ fs.writeFileSync(path.join(DATA, "sidebar.json"), JSON.stringify({ projects: [],
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 const at = Date.now() - 3_600_000;
-const thread = (id, title, projectId, worktreePath, worktreeLabel, mode, messages, extra = {}) =>
+const thread = (id, title, projectId, worktreePath, worktreeLabel, messages, extra = {}) =>
   fs.writeFileSync(
     path.join(DATA, "threads", `${id}.json`),
-    JSON.stringify({ id, projectId, worktreePath, worktreeLabel, title, mode, createdAt: at, updatedAt: at, readAt: at, messages, ...extra }),
+    JSON.stringify({ id, projectId, worktreePath, worktreeLabel, title, createdAt: at, updatedAt: at, readAt: at, messages, ...extra }),
   );
-const spec = (id) => [
-  { id: `${id}-1`, role: "user", text: "[text 1] Plan the store", createdAt: at },
-  { id: `${id}-2`, role: "assistant", text: "", parts: [{ type: "tool-item_status", toolCallId: `${id}-t`, state: "output-available", input: { id: 1, status: "done" }, output: "Shown to the user." }], createdAt: at + 1, finished: true },
+const conversation = (id) => [
+  { id: `${id}-1`, role: "user", text: "Plan the store", createdAt: at },
+  { id: `${id}-2`, role: "assistant", text: "Done.", createdAt: at + 1, finished: true },
 ];
-thread("aaaaaaaa-0000-4000-8000-000000000001", "Plan", "p-shop", SHOP, "main", "spec", spec("s"));
+thread("aaaaaaaa-0000-4000-8000-000000000001", "Plan", "p-shop", SHOP, "main", conversation("s"));
 // Plan's task's agent, after it: a tab over its chat, with no row of its own.
-thread("aaaaaaaa-0000-4000-8000-000000000002", "Talk", "p-shop", SHOP, "main", "legacy", [
+thread("aaaaaaaa-0000-4000-8000-000000000002", "Talk", "p-shop", SHOP, "main", [
   { id: "c-1", role: "user", text: "Hi", createdAt: at },
   { id: "c-2", role: "assistant", text: "Hello.", parts: [{ type: "text", text: "Hello." }], createdAt: at + 1, finished: true },
 ], { createdAt: at + 1 });
-thread("aaaaaaaa-0000-4000-8000-000000000003", "Posts", "p-blog", BLOG, "main", "spec", spec("b"));
-thread("aaaaaaaa-0000-4000-8000-000000000004", "Old idea", "p-shop", SHOP_WT[0], "storefront", "spec", [], { archivedAt: at + 10 });
-thread("aaaaaaaa-0000-4000-8000-000000000005", "Older idea", "p-shop", SHOP, "main", "spec", [], { archivedAt: at + 5 });
+thread("aaaaaaaa-0000-4000-8000-000000000003", "Posts", "p-blog", BLOG, "main", conversation("b"));
+thread("aaaaaaaa-0000-4000-8000-000000000004", "Old idea", "p-shop", SHOP_WT[0], "storefront", [], { archivedAt: at + 10 });
+thread("aaaaaaaa-0000-4000-8000-000000000005", "Older idea", "p-shop", SHOP, "main", [], { archivedAt: at + 5 });
 // The blog's drafts worktree's chat: a task on the blog's Kanban, whose menu archives the worktree.
-thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, "drafts", "spec", []);
+thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, "drafts", []);
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -281,7 +281,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   check(
     same(switches, [["Interrupt review bots", "checked", true], ["Credit Void on commits", "checked", true], ["Analytics", "checked", true]]) &&
       // Theme first, at the top of the block (the user's call, Dec 21: "toggle for light mode should go at top of that block").
-      same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New Task Mode", "New worktree mode", "Automatic memories", "Memory model", "While agents are running", "Search engine"]) &&
+      same(pickers.map(([label]) => label), ["Theme", "Default model", "Permissions", "New worktree mode", "While agents are running", "Search engine"]) &&
       same([setTo.Permissions, setTo["While agents are running"]], ["Full access", "Caffeinate"]),
     "Review interruption, commit credit and analytics default on with switches at the right of their rows",
     { switches, pickers },
@@ -389,8 +389,8 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await field.waitFor({ timeout: 5000 });
   const prompt = await field.inputValue();
   check(
-    prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.includes("The user works from a spec.") && prompt.trimEnd().endsWith("Be concise."),
-    "Internal prompts has the System prompt: the app's own part, a spec's, its worktree as placeholders",
+    prompt.includes("You are a coding agent in Void") && prompt.includes("You work in the git worktree at <worktree> (<branch>).") && prompt.trimEnd().endsWith("Be concise."),
+    "Internal prompts has the System prompt: the app's own part, its worktree as placeholders",
     prompt.slice(0, 300),
   );
   // Check for overlap in it, in a team or not (the user's call, Dec 19: "check for overlap should just go in the system
@@ -445,7 +445,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
     await back();
     return { was, now, back: await shown() };
   };
-  const PICKERS = ["Default model", "Permissions", "New Task Mode", "Automatic memories", "Memory model", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
+  const PICKERS = ["Default model", "Permissions", "My AI can message teammates", "Teammates can message my AI", "While agents are running", "Theme", "Search engine", "New worktree mode"];
   // Each switch, clicked: off at once and saved so; clicked again, on.
   for (const [label, read, on] of [["Interrupt review bots", "getCancelStaleReviews", true], ["Credit Void on commits", "getCommitCredit", true], ["Analytics", "getPrivacyMode", false]]) {
     const toggle = page.locator(`.page.settings button.switch[aria-label="${label}"]`);
@@ -483,21 +483,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   }
   check(Object.keys(icons).length === PICKERS.length && Object.values(icons).every((n) => n === 0), "no icon in any of Settings' dropdowns, in its pill or its list: words alone", icons);
   check(!marked.length, "Settings menus have no default indicators", marked);
-  // Permissions and New Task Mode were saved in this fixture.
-  const DEFAULTS = { "New Task Mode": "Spec mode (experimental)", "Automatic memories": "Save", "Memory model": "Session model", "My AI can message teammates": "Ask", "Teammates can message my AI": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
+  // Permissions were saved in this fixture.
+  const DEFAULTS = { "My AI can message teammates": "Ask", "Teammates can message my AI": "Ask", "While agents are running": "Caffeinate", Theme: "Dark", "Search engine": "Google", "New worktree mode": process.platform === "win32" ? "Git's default (fast)" : "Void's version (fast)" };
   check(Object.entries(DEFAULTS).every(([label, value]) => atFirst[label] === value), "Toggles and project defaults reflect saved choices", atFirst);
   await page.keyboard.press("Escape");
   await modal.waitFor({ state: "detached" });
 
-  // ---- no system prompt atop a spec or a chat (it's in Settings › Internal prompts); the model still gets the whole of it
+  // ---- no system prompt atop a chat (it's in Settings › Internal prompts); the model still gets the whole of it
   await openTask("shop", "Plan");
-  await page.locator(".spec-view .spec-item").first().waitFor({ timeout: 10000 });
-  await sleep(500);
-  check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a spec: no system prompt, no instruction files");
-  await shot("spec");
+  await page.locator(".messages:not([hidden]) .message-text", { hasText: "Plan the store" }).waitFor();
+  check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a task: no system prompt, no instruction files");
+  await shot("chat");
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
-  await sleep(500);
-  check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a chat: none either");
+  await page.locator(".messages:not([hidden]) .message-text", { hasText: "Hi" }).waitFor();
+  check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop an agent's chat: none either");
   check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button').count()) === 0, "a Chat task has no mode control");
   const TALK = "aaaaaaaa-0000-4000-8000-000000000002";
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), TALK);
@@ -508,7 +507,6 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await until(async () => !(await replying()) && talk().messages.at(-1).role === "assistant", 20000);
   const modelGot = talk().messages.at(-1).text;
   check(modelGot.includes("coding agent in Void") && modelGot.includes("Keep the cart fast."), "the model gets the whole: the app's and the worktree's", modelGot.slice(-200));
-  check(!/item_status|list_items|tell_user|The user works from a spec/.test(modelGot), "a Chat agent receives no Spec instructions even when new tasks use Spec", modelGot.slice(-1000));
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

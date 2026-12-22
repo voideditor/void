@@ -24,6 +24,11 @@ import { VoidBraille } from "./ui/VoidBraille";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
+// Chromium also matches :focus-visible on clicked and auto-focused text fields. Show the ring on Tab navigation only.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Tab") document.documentElement.toggleAttribute("data-tabbing", true);
+}, true);
+document.addEventListener("pointerdown", () => document.documentElement.removeAttribute("data-tabbing"), true);
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
 installScrollbars();

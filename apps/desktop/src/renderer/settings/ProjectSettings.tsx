@@ -1,12 +1,11 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { queryOptions, useMutation, type QueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
-import { ChevronRight, Folder, FolderMinus, FolderPlus, GitBranch, Settings, UserRound, UsersRound } from "lucide-react";
+import { ChevronRight, Folder, FolderMinus, FolderPlus, Settings, UserRound, UsersRound } from "lucide-react";
 import { useRef, useState, type DragEvent, type ReactNode } from "react";
 import { NO_PROJECT, type CloudState, type MemoryScope, type Project, type TeamProjectLink } from "../../shared/types";
 import { api, pathOf } from "../api";
 import { useOwnEscape } from "../NameInput";
-import { updateState, useReadChoice } from "../queries";
-import { PillMenu, type MenuEntry } from "../RightClickMenu";
+import { useReadChoice } from "../queries";
 import { Tip } from "../Tip";
 import { showError, useErrorPopup } from "../ui/ErrorPopups";
 import { folderName } from "../target";
@@ -102,9 +101,7 @@ export interface ProjectListActions {
 
 export const envVarsQuery = (id: string) => queryOptions({ queryKey: ["env-vars", id], queryFn: () => api.envVarNames(id), networkMode: "always" });
 
-// The preferences are read locally. The memory API needs the checkout's ID even if its team entry has a different ID.
-export const memoryQuery = (scope: MemoryScope | null) =>
-  queryOptions({ queryKey: ["memory-settings", scope], queryFn: () => api.getMemorySettings(scope), networkMode: "always" });
+// The memory API needs the checkout's ID even if its team entry has a different ID.
 export const projectMemoryScope = (project: TeamProjectLink): MemoryScope | null =>
   project.repo && project.teamScope ? { ...project.teamScope, projectId: project.id } : null;
 /** A project on no team's list: its memories and skills this computer's (main/sharing.ts). */
@@ -114,6 +111,8 @@ export const skillsQuery = (scope: MemoryScope) =>
   queryOptions({
     queryKey: ["project-skills", scope.teamId, scope.userId, scope.projectId],
     queryFn: () => api.projectSkills(scope),
+    // Opening the project waits on this IPC read, even offline (a local project's skills are on disk).
+    networkMode: "always",
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: "always",
@@ -133,22 +132,13 @@ export function readProjectSettings(client: QueryClient, project: Project, cloud
   const scope = knowledgeScope(project, cloud);
   return Promise.allSettled([
     client.prefetchQuery(envVarsQuery(project.id)),
-    scope && client.prefetchQuery(memoryQuery(scope)),
     scope && client.ensureQueryData(skillsQuery(scope)),
   ]);
 }
 
-/** The whole row opens the project's settings. */
-export function ProjectLinks({ teamId, projects, actions, current }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; current: boolean }) {
-  const client = useQueryClient();
+/** The whole row opens the project's settings. A quick click joins the read started on hover or focus. */
+export function ProjectLinks({ teamId, projects, actions, read }: { teamId: string | null; projects: TeamProjectLink[]; actions: ProjectListActions; read: (id: string) => Promise<unknown> }) {
   const choice = useReadChoice();
-  // Only the active team's links have their local IDs. A quick click joins the hover read so both memory choices
-  // have their actual values on the project's first frame.
-  const read = async (project: TeamProjectLink) => {
-    if (!current) return;
-    const scope = projectMemoryScope(project) ?? (project.teamScope || project.id === NO_PROJECT ? null : localScope(project.id));
-    await Promise.all([client.prefetchQuery(envVarsQuery(project.id)), scope && client.prefetchQuery(memoryQuery(scope))]);
-  };
   return projects.map((project) => (
     <div key={project.id} className="team-project-row">
       <button
@@ -157,10 +147,10 @@ export function ProjectLinks({ teamId, projects, actions, current }: { teamId: s
         data-project-id={project.id}
         aria-label={`Open ${project.name} settings`}
         aria-busy={choice.loading === project.id || undefined}
-        onPointerEnter={() => void read(project)}
-        onFocus={() => void read(project)}
+        onPointerEnter={() => void read(project.id)}
+        onFocus={() => void read(project.id)}
         onBlur={choice.cancel}
-        onClick={() => choice.pick(project.id, read(project), () => actions.openProjectSettings(teamId, project))}
+        onClick={() => choice.pick(project.id, read(project.id), () => actions.openProjectSettings(teamId, project))}
       >
         <Settings size={14} />
         <Tip label={project.name} cut><span className="label">{project.name}</span></Tip>
@@ -251,26 +241,10 @@ export function FolderPicker({ path, choose, disabled = false }: { path?: string
   );
 }
 
-/** The local base for task changes and reviews. */
-function MergePicker({ project }: { project: Project }) {
-  const { data, refetch } = useQuery({
-    queryKey: ["into-branches", project.id, project.path],
-    queryFn: () => api.intoBranches(project.id),
-    staleTime: 0,
-  });
-  const picked = project.defaultBranch;
-  const { branches, repoDefault } = data ?? { branches: picked ? [picked] : [], repoDefault: null };
-  const pick = (branch: string) => () =>
-    void updateState(() => api.setMergeInto(project.id, branch === repoDefault ? null : branch)).catch((err: unknown) => showError("Couldn’t change the merge branch", err));
-  const entries: MenuEntry[] = branches.map((b) => ({ label: b, id: b, checked: b === picked, ...(b === repoDefault && { detail: "Default" }), run: pick(b) }));
-  return <PillMenu label="Merge into" align="end" icon={<GitBranch size={14} />} text={picked ?? "None"} entries={entries} onOpenChange={(open) => open && void refetch()} />;
-}
-
 export function ProjectGeneralSettings({ project, onRename, onSetFolder }: ProjectSettingsProps) {
   const scope = project.teamScope || project.remote ? "shared" : "local";
   // A folder moved or deleted on disk still has its saved path, but no longer has a checkout or folder label.
   const folder = project.branch === null ? null : project.path;
-  const attached = !project.remote && !!folder && project.git;
   const setFolder = (path?: string | null) =>
     void onSetFolder(path).then(
       (why) => why && showError("Couldn’t use that folder", why),
@@ -285,14 +259,6 @@ export function ProjectGeneralSettings({ project, onRename, onSetFolder }: Proje
         {folder && <IconAction label="Disconnect folder" onClick={() => setFolder(null)}><FolderMinus size={14} /></IconAction>}
         <FolderPicker path={folder ?? undefined} choose={setFolder} />
       </Setting>
-      <Setting label="Merge into" scope="local" tip={attached ? undefined : "Add a Git repository to choose a branch."} disabled={!attached}>
-        {attached ? <MergePicker project={project} /> : (
-          <span className="saved-merge-target">
-            <GitBranch size={14} />
-            <span className="label">{project.mergeInto ?? project.defaultBranch ?? "Repository default"}</span>
-          </span>
-        )}
-      </Setting>
     </>
   );
 }
@@ -306,10 +272,7 @@ export function DeleteProject({ onDelete }: { onDelete: () => void }) {
   );
 }
 
-/**
- * A team's project, even before it's set up here: only this account's completed shared tasks can contribute. One on no team's
- * list: this computer's, its sessions'.
- */
+/** Agents write memories as they work. View the project's folder on this computer or its synced copy for a shared team. */
 export function MemorySetting({ scope }: { scope: MemoryScope | null }) {
   const view = useMutation({ mutationFn: (target: MemoryScope) => api.viewMemories(target) });
   useErrorPopup(view.error, "Couldn’t open the memories folder");

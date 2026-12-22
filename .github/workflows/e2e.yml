@@ -10,6 +10,12 @@ name: e2e
 # the run before it.
 on:
   pull_request:
+  workflow_call:
+    inputs:
+      checks:
+        description: Desktop checks to run, using the same names as workflow_dispatch
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
       checks:

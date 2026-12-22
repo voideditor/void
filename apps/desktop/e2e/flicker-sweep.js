@@ -11,6 +11,7 @@
 // straight from the one before; a file opened replaces the last one at once.
 // Usage: node e2e/flicker-sweep.js
 const { _electron: electron } = require("playwright-core");
+const { RETINA } = require("./lib/retina");
 const { execFileSync } = require("node:child_process");
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
@@ -44,8 +45,6 @@ const NONE = "No project";
 // ---- scratch repos: "demo" with two tasks, and two more projects
 fs.rmSync(WORK, { recursive: true, force: true });
 for (const dir of [DATA, BIN, HOME, REPO, path.join(DATA, "threads")]) fs.mkdirSync(dir, { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // A stand-in GitHub CLI: nothing to say, but a new project's repository made (a bare one, here) for it to push to.
 fs.writeFileSync(
   path.join(BIN, "gh"),
@@ -121,7 +120,7 @@ const RECORDER = `(() => {
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: Object.fromEntries(
       Object.entries({ ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),
@@ -294,7 +293,7 @@ const RECORDER = `(() => {
   }
 
   // ---- sending from the Kanban's box, a worktree picked in it (the Kanban staying): the chat shows with its reply started, its
-  // Thinking line staying put until text arrives, then following the reply
+  // Thinking line staying put until text arrives, then disappearing
   await page.click(".kanban .composer-footer .pill[aria-label=Worktree]");
   await page.locator('[role=option]:has-text("feature")').click();
   await page.fill(".new-chat .composer textarea", "Make the first page");
@@ -323,7 +322,7 @@ const RECORDER = `(() => {
     const order = which.filter((w, i) => w !== which[i - 1]).join(" ");
     check(values(log).every(one) && order === "page chat", "a chat sent from the Kanban's box shows the chat at once, nothing between", values(log).map((v) => ({ page: v.page, thread: v.thread })));
     check(shown.length > 0 && shown[0].stop && shown[0].thinking !== null, "a chat sent from the Kanban's box shows with its reply started", shown.slice(0, 3));
-    check(positions.size === 1 && shown.some((v) => v.text && v.stop) && shown.every((v) => v.stop === (v.thinking !== null)), "Thinking stays put until text arrives and remains visible throughout the reply", values(log));
+    check(positions.size === 1 && shown.some((v) => v.text && v.stop) && shown.every((v) => (v.stop && !v.text) === (v.thinking !== null)), "Thinking stays put until text arrives, then disappears as it streams", values(log));
   }
   await replied();
 

@@ -12,7 +12,7 @@ begin
   if cardinality(users) < 2 then raise exception 'Two accounts required'; end if;
   if has_function_privilege('anon', 'public.lock_invite(uuid,boolean)', 'execute') then raise exception 'Anon can lock'; end if;
   begin
-    insert into public.orgs (id, name, created_by) values (team, 'Lock test', users[1]);
+    insert into public.orgs (id, name, created_by, sharing) values (team, 'Lock test', users[1], true);
     insert into public.org_members (org_id, user_id, role) values (team, users[1], 'owner');
     insert into public.org_invites (org_id, token, created_by) values (team, token, users[1]);
     perform set_config('role', 'authenticated', true);

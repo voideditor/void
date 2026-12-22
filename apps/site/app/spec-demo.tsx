@@ -71,8 +71,8 @@ const START: Frame = { typed: "", pressed: false, items: [], agents: 0, reviews:
 const copy = (frame: Frame): Frame => ({ ...frame, items: frame.items.map((item) => ({ ...item })), files: [...frame.files] });
 
 /**
- * The walkthrough, in milliseconds from its start. The user sends 1 (in the input box at once, as it comes into view), and a
- * few seconds on, 2, as the Swarm Manager starts an agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile;
+ * The walkthrough, in milliseconds from its start. On the first play, item 1 is already sent. A few seconds on, the user
+ * sends 2 as the Swarm Manager starts an agent; 2 is done, and they send 3, 4 and 5 (3 asks something meanwhile;
  * another agent starts); their pointer comes in and answers 3's question, 5 (a quick question) is answered, and they send 6;
  * they send 7, 4 is done, and they send 8 and 9. A while on, 9 is done, then the rest, out of order (7, 1, 8, 3, 6), one
  * each 1.8s; beside it, its PR reviewers review its last commit (the column's Background tab) and pass it, and Create PR
@@ -166,6 +166,7 @@ export default function SpecDemo() {
     end: END,
     steps: script,
     copy,
+    firstPlayFrom: (frame) => frame.items.length > 0,
     keepHeight: true,
     before: (next, shown) => {
       if (next.items.length > shown.items.length) from.current = typedRef.current?.querySelector(".aw-said")?.getBoundingClientRect() ?? null;

@@ -109,10 +109,19 @@ svg {
   flex-shrink: 0;
 }
 
-/* No focus rings, from the keyboard or otherwise. */
-:focus,
-:focus-visible {
+/* The keyboard ring follows the focused control, without moving it or replacing its border or shadow. */
+:focus {
   outline: none;
+}
+
+:root[data-tabbing] :focus-visible:not(:where(body, [role="dialog"], [role="alertdialog"], .xterm-helper-textarea)) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .composer-title, .tool-group-body .tool-call-head):focus-visible {
+  outline-offset: -2px;
 }
 
 /*
@@ -424,6 +433,7 @@ svg {
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
+.bot-tally > .label,
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -587,7 +597,7 @@ svg {
 }
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
-.project-tasks .row > .line-counts {
+.project-tasks .row > :is(.line-counts, .bot-tally) {
   margin-right: 4px;
 }
 
@@ -780,6 +790,7 @@ svg {
 .kanban {
   --kanban-width: var(--bar-width);
   --kanban-inset: 32px;
+  --kanban-edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
 }
 
 .kanban-scroll {
@@ -789,8 +800,7 @@ svg {
   min-height: 0;
   overflow-y: auto;
   /* Count the gutter as part of the inset so the rows line up with the task box. */
-  --edge: max(var(--kanban-inset), round(down, (100% - var(--kanban-width)) / 2, 1px));
-  padding: 12px calc(var(--edge) - var(--scrollbar-size)) 16px var(--edge);
+  padding: 4px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
 }
 
 .kanban-scroll > * {
@@ -798,11 +808,17 @@ svg {
 }
 
 /*
- * Its title bar, a task's (.page-title): its name where a task's has its project's, as big; double-clicked (so it doesn't
- * move the window), typed in place. Where nothing else is, it moves the window.
+ * Under a board's title bar (its line under it, as every page's), over its tasks: its filter, at the column's right, where
+ * its rows end; it stays as they scroll under it.
  */
-.bar.board-bar {
-  border-bottom-color: transparent;
+.board-filter-bar {
+  display: flex;
+  flex: none;
+  justify-content: flex-end;
+  /* Match the rows' width cap, too: rounded-down insets can leave an extra pixel at the right. */
+  margin-inline: var(--kanban-edge);
+  max-width: var(--kanban-width);
+  padding-top: 8px;
 }
 
 /* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */
@@ -842,7 +858,7 @@ svg {
   user-select: text;
 }
 
-/* Every board's filters, then its ⋯, at its title bar's right (which moves the window: not they). */
+/* Every board's ⋯, at its title bar's right (which moves the window: not it). */
 .board-tools {
   display: flex;
   flex: none;
@@ -978,7 +994,7 @@ svg {
   height: 6px;
 }
 
-/* A row's dot uses --busy for a question, --unread for a new result and pulsing static over --running while at work. */
+/* A row's dot uses --busy for a question, --unread for a new result and Beacon over --running while at work. */
 .activity-dot {
   width: var(--dot);
   height: var(--dot);
@@ -993,51 +1009,31 @@ svg {
   background: var(--unread);
 }
 
+/* Beacon (scripts/make-running-grain.mjs): one tile across at either dot size. Only the light and grain move. */
 .activity-dot[data-activity="running"] {
-  background-color: var(--running);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.4 -0.3'/%3E%3C/filter%3E%3Crect width='16' height='16' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 12px 12px;
-  animation: void-static 0.45s steps(1) infinite, void-breathe 2.4s ease-in-out infinite;
+  background: var(--running) url("./assets/running-grain.png") 0 0 / 100% auto no-repeat;
+  background-blend-mode: hard-light;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .activity-dot[data-activity="running"] {
+    animation: beacon 1.14s steps(68, jump-none) infinite;
+  }
+}
+
+@keyframes beacon {
+  to {
+    background-position: 0 100%;
+  }
 }
 
 /*
  * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides
  * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
- * leaves the time hidden with nothing over it.
+ * leaves the time hidden with nothing over it. :where() lets the board's [data-dragging] rule keep the time visible.
  */
-:is(.task-row, .bot-row):is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
   visibility: hidden;
-}
-
-@keyframes void-static {
-  0% {
-    background-position: 0 0;
-  }
-  25% {
-    background-position: 5px 3px;
-  }
-  50% {
-    background-position: 2px 8px;
-  }
-  75% {
-    background-position: 9px 1px;
-  }
-}
-
-@keyframes void-breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-  50% {
-    opacity: 1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .activity-dot[data-activity="running"] {
-    animation: none;
-  }
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
@@ -1380,11 +1376,6 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* Keep the Spec view switch visible in a narrow chat. The model's label truncates first. */
-.thread-composer .composer-options {
-  min-width: max-content;
-}
-
 /* The box's pills in it (Session, Review bot or Repeats; opened out, its Status, Priority and the rest), as quiet as those
    under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
    pronounced"). */
@@ -1470,15 +1461,9 @@ svg.interrupted-icon {
   display: contents;
 }
 
-.thread .messages[hidden] {
-  display: block;
-  flex: none;
-  height: 0;
-  padding-block: 0;
-  visibility: hidden;
-}
-
 .messages-inner {
+  position: relative;
+  anchor-scope: --plan-heading;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1487,7 +1472,7 @@ svg.interrupted-icon {
 }
 
 /*
- * A chat's messages and replies (a spec's items: SpecView.css) styled, laid out and drawn only near where it's scrolled, as a
+ * A chat's messages and replies styled, laid out and drawn only near where it's scrolled, as a
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's
  * drawn, it's as tall as it was last drawn, or less than any is (a line, a message's bubble), so those drawn first, near its
  * bottom, are all it needs once they're as tall as they are: it's whole from that frame, nothing more drawn the next. Not its
@@ -1500,15 +1485,8 @@ svg.interrupted-icon {
   contain-intrinsic-block-size: auto 60px;
 }
 
-.messages-inner > .reply {
-  contain-intrinsic-block-size: auto 20px;
-}
-
-.messages-inner > .chat-message {
-  contain-intrinsic-block-size: auto var(--control-lg);
-}
-
 .messages-inner > :is(.reply, .chat-message) {
+  contain-intrinsic-block-size: auto var(--leading-md);
   margin: -1px -6px;
   padding: 1px 6px;
 }
@@ -1672,22 +1650,25 @@ svg.interrupted-icon {
   user-select: none;
 }
 
-/* A message between sessions has the same line in both chats, aligned with calls (ToolCall.css) but a full row of its own. */
+/* The row stays full width. Only its disclosure, from the arrow to the caret, takes hover and clicks. */
 .chat-message-head {
-  width: 100%;
-  height: var(--control-lg);
+  width: fit-content;
+}
+
+/* Let hits on either icon reach the toggle's ::after behind it. */
+.chat-message-head > svg {
+  pointer-events: none;
 }
 
 .chat-message-route {
   display: flex;
   align-items: baseline;
-  min-width: 0;
   gap: 4px;
 }
 
+/* Shorten the name first. Reserve room for it in a narrow chat without chopping the prefix for a short name. */
 .chat-message-route > .label:has(+ .chat-link) {
-  flex-shrink: 0;
-  max-width: calc(100% - var(--control-lg));
+  min-width: calc-size(max-content, min(size, 100% - var(--control-lg)));
 }
 
 .chat-message-route > .label:not(.chat-link) bdi {
@@ -1698,9 +1679,10 @@ svg.interrupted-icon {
   cursor: pointer;
 }
 
+/* Extend the hit area behind the words so a drag can still select them. */
 .chat-message-toggle::after {
   position: absolute;
-  z-index: 1;
+  z-index: -1;
   inset: 0;
   content: "";
 }
@@ -1719,15 +1701,6 @@ svg.interrupted-icon {
   position: static;
   flex: none;
   align-self: center;
-}
-
-.chat-message-mark {
-  display: flex;
-  flex: none;
-}
-
-.chat-message-mark > .spec-mark {
-  position: static;
 }
 
 /* As in a run of calls, a rule under the icon and the words lined up with their heading. */
@@ -1794,11 +1767,10 @@ svg.interrupted-icon {
 /*
  * The user's message sits at the column's right, at most 85% of the column.
  * Reserve the row below it for Copy and Edit (a steer's × in place of Edit), even when hidden.
- * Spec view shows the message's state at its left (SpecView.css).
  */
 .message-row {
   display: grid;
-  grid-template: "message message message message" auto "actions . copy edit" var(--control-sm) / auto 1fr auto auto;
+  grid-template: "message message message message message" auto "actions . copy edit undo" var(--control-sm) / auto 1fr auto auto auto;
   align-items: center;
   row-gap: 4px;
   width: fit-content;
@@ -1830,10 +1802,13 @@ svg.interrupted-icon {
   min-width: 0;
 }
 
-/* An editable message can have Undo edit below its row. */
-.user-message {
-  display: flex;
-  flex-direction: column;
+/* Undo stays visible in the same row as the hover buttons, without widening the bubble. */
+.undo-edit {
+  grid-area: undo;
+  align-self: stretch;
+  margin-left: 8px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 /* Its Copy and pencil, their Copy and Pencil 12: shown as the message is pointed at, their space kept; Copy, once it's copied, a check in --muted for 1.5s, shown as it is (never on its own, so it never goes while something else is done). */
@@ -1906,12 +1881,6 @@ svg.interrupted-icon {
 .message.editing > .message-edit-buttons {
   justify-content: flex-end;
   margin-top: 4px;
-}
-
-.undo-edit {
-  align-self: flex-end;
-  margin-top: 4px;
-  font-size: var(--text-sm);
 }
 
 /* While a message is edited, what sending it takes away (all after it but what waits to be steered in): dimmed. By a class
@@ -1987,8 +1956,7 @@ svg.interrupted-icon {
 
 /*
  * Files sent alone, with no words (FileCards.css, their cards; with words, they're atop the message, in its bubble): at the
- * column's right as a message is, 8 apart; in Spec view, at the column's left. Over the text in the composer, room above them
- * for their ×s.
+ * column's right as a message is, 8 apart. Over the text in the composer, room above them for their ×s.
  */
 .message-files {
   display: flex;
@@ -1998,12 +1966,6 @@ svg.interrupted-icon {
   align-self: flex-end;
   gap: 8px;
   max-width: 85%;
-}
-
-.spec-item .message-files {
-  justify-content: flex-start;
-  align-self: stretch;
-  max-width: none;
 }
 
 .composer-files {
@@ -2033,8 +1995,19 @@ svg.interrupted-icon {
 
 .reply-pending {
   display: flex;
+  align-items: center;
   align-self: flex-start;
+  gap: 7px;
+  line-height: var(--leading-md);
   color: var(--muted);
+}
+
+/* Between calls below the plan, don't add a row. A steer between them puts the same cube back below it. */
+.reply:has(> .chat-plan:not(:last-child)) + .reply-pending {
+  position: absolute;
+  position-anchor: --plan-heading;
+  left: calc(anchor(right) + var(--inset-row));
+  align-self: anchor-center;
 }
 
 .thread-composer {

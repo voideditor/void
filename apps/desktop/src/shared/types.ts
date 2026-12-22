@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
+import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
-import type { Review, ReviewerTiming, ReviewRun } from "./reviewRuns";
+import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
@@ -14,12 +15,12 @@ import type { ChatMessages, ThreadInfo } from "./threadInfo";
 export type { Api, Bridge, Events, Holding, PageCall, StateDelta } from "./api";
 /** A chat as the app lists it, and a chat's messages as a page holds them (shared/threadInfo.ts). */
 export type { ChatMessages, ThreadInfo } from "./threadInfo";
-/** A PR reviewer's review of a commit, its verdict, and when a review bot's to run (shared/reviewRuns.ts). */
-export type { Review, ReviewerTiming, ReviewRun } from "./reviewRuns";
+/** A PR reviewer's review of a commit, and its verdict (shared/reviewRuns.ts). */
+export type { Review, ReviewRun } from "./reviewRuns";
 /** A chat's background agents and commands, and what one did (shared/work.ts). */
 export type { WorkItem, WorkLog } from "./work";
 /** The account's teams, their members, and the one picked (shared/teams.ts). */
-export type { CloudState, MemoryScope, MemorySettings, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
+export type { CloudState, MemoryScope, MessagePermission, OutgoingMessage, ProjectMemory, RemoteChat, RemoteTask, Team, TeamMember, TeammateMessages, TeammateRequest } from "./teams";
 
 export interface Worktree {
   path: string;
@@ -110,16 +111,14 @@ export interface Project {
   git: boolean;
   /** Current base for comparisons. Null if no base is available. */
   defaultBranch: string | null;
-  /** Local Merge into override, retained even while its branch is unavailable. */
+  /** A local merge target saved by earlier versions. */
   mergeInto?: string;
   /** The linked project on the team shown. A local checkout can belong to several teams. */
   teamScope?: TeamProjectScope;
-  /**
-   * The branch its own checkout's on, which a new worktree's comes off (git.ts createWorktree): the box's Worktree picker names
-   * a new one by it. Its folder's name in a plain folder or on a detached HEAD, as a worktree's label is; null without a folder
-   * (or with its folder gone).
-   */
+  /** Its checkout's label: branch or folder name; null with no folder or its folder gone. */
   branch: string | null;
+  /** The actual Git branch, never a folder name. Null on detached HEAD or without a repository. */
+  checkoutBranch: string | null;
   /**
    * Its repository on GitHub (github.com/owner/name, as its folder's origin says): only a project with one has its tasks
    * sent to its team (cloud.ts). null: none, so its tasks are never shared.
@@ -152,8 +151,7 @@ export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope"
 export type ProjectDestination = { userId: string | null; teamId: string | null };
 
 /**
- * A chat's message. A user's is their call to the agent (a `UserCall`, see shared/spec.ts), the
- * other way round from a tool call, the agent's to the app; an assistant's is the reply to it.
+ * A chat's message: the user's words, app output, or an assistant reply.
  */
 export interface Message {
   id: string;
@@ -216,9 +214,6 @@ export interface Steer {
   createdAt: number;
 }
 
-/** Chosen at task creation. A Spec task can also display its conversation without changing its mode. */
-export type ChatMode = "chat" | "spec";
-
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
   version: string;
@@ -226,11 +221,14 @@ export interface AppUpdate {
   downloaded: boolean;
 }
 
-/** A tool call waiting for the user to approve it, answer questions or provide a secret for project commands. */
+/** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
+export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
+
+/** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean }
+  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
   | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest
+  | EnvRequest | PluginRequest
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
@@ -347,8 +345,6 @@ export interface ThreadHead {
    * each had its own, going by the app's settings as they were then (AiSettings.before), till one of its own is picked.
    */
   autoApprove?: boolean;
-  /** Fixed when the task is created. Older chats without a mode are normalized on read. */
-  mode?: ChatMode;
   /** Saved by an older version before the task was started. No worktree or reply until the user starts it. */
   unassigned?: true;
   /** In the Kanban's Todo, not its Backlog: one not started, or one started and moved back (`shelved`), by its Status. */
@@ -516,8 +512,8 @@ export interface RepoReviewer {
   /** That model's effort and fast mode for its reviews; none, the model's own. */
   effort?: Effort;
   fast?: true;
-  /** When it's to run (its page's picker): on each pull request or major change (none: the default), or when sessions finish. */
-  timing?: ReviewerTiming;
+  /** The Main agent is asked to run this bot before merging into this branch (unset: the project default). Not an automatic trigger. */
+  mergeInto?: string;
 }
 
 /** A PR reviewer's color: its robot's, its badges', and its comments' tag ("[red-bot]: …"), one bot to a color in a project. */
@@ -568,11 +564,6 @@ export interface AppState {
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
   subagents: Record<string, number>;
-  /**
-   * Chats owing their parent a report (main/agent/agents.ts): on a turn it began, or done with it, their report not in its chat
-   * yet. At work, as their parent sees them: what it handed them (a spec's items, start_agent's) shows in progress till then.
-   */
-  owing: string[];
   /** Each chat's background agents and background commands since the app started, oldest first (main/tasks.ts). */
   work: Record<string, WorkItem[]>;
   /** Tool calls waiting for the user, oldest first. */
@@ -610,7 +601,8 @@ export type SortableKind = "project" | "worktree";
 /** A repo the user has used with another coding agent, offered as a project: its main worktree (`path`), and its name. */
 export interface Suggestion { path: string; label: string }
 
-export interface CreateThreadInput {
+/** Its own settings as the task box shows them; not given, the latest new tasks start with. */
+export interface CreateThreadInput extends OwnSettings {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */
@@ -622,11 +614,8 @@ export interface CreateThreadInput {
   text: string;
   /** What a new worktree's branch is named after; not given, the message, till the model names the task (main/taskLife.ts nameBranch). */
   worktreeName?: string;
-  /** The model for its replies, and how (as the task box shows them); not given, the latest new tasks start with. */
-  model?: string;
-  effort?: Effort;
-  fast?: true;
-  autoApprove?: boolean;
+  /** For a new worktree only: start its own branch at this branch's tip (local, else origin), instead of the checkout's HEAD. */
+  baseBranch?: string;
   /** Files sent with the message, as data URLs; with one, the text can be empty. */
   files?: FileUIPart[];
   /** Shared with the team, or kept on this Mac: the eye by the input box, as it was when it was sent. */
@@ -734,8 +723,6 @@ export interface AiSettings extends ChatDefaults {
   side: ChatDefaults;
   /** The app's as they were before each chat had its own settings: what a chat from then goes by till one's picked for it. */
   before: ChatDefaults;
-  /** The global default for new tasks only. */
-  mode: ChatMode;
 }
 
 /** Something a plugin's server needs given before it's added: a key, or part of its address or command. */
@@ -764,6 +751,8 @@ export type RegistryServer = {
   description: string;
   /** What it needs given before it's added. */
   inputs: PluginInput[];
+  /** On a chat proposal, identifies the exact registry listing shown for Add. */
+  listing?: string;
 } & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
 export interface RegistryPage {

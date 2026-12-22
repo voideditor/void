@@ -11,6 +11,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
+const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { askDeleteProject } = require("./lib/projectSettings");
@@ -100,8 +101,6 @@ fs.mkdirSync(plain, { recursive: true });
 
 // ---- scratch data dir
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
-// Its chats show as conversations (Chat), not specs.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 // Its worktrees are where Void makes them (they're its own, so they can be archived).
 fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: WORK }));
 fs.writeFileSync(
@@ -154,7 +153,7 @@ const savedThreads = () => savedChats(DATA);
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...gitEnv, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA },
     timeout: 30000,
   });
@@ -526,16 +525,31 @@ const savedThreads = () => savedChats(DATA);
   );
   const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
   const header = page.locator(".page-title .session-title");
+  const planSaved = (title) => savedSoon(() => savedThreads().some((t) => t.id === ids["Plan the shop"] && t.title === title));
+  await header.click();
+  check(
+    !(await titleField.count()) && (await header.evaluate((el) => getComputedStyle(el).webkitAppRegion === "no-drag" && getComputedStyle(el.parentElement).webkitAppRegion === "drag")),
+    "one click leaves the title alone; the surrounding bar, not the title, drags the window",
+  );
   await header.dblclick();
-  await titleField.waitFor({ timeout: 5000 });
-  check((await titleField.inputValue()) === "Plan the shop", "double-clicking a session title in an agent tab edits the session");
-  await titleField.fill("Planning");
+  await page.waitForFunction(() => document.activeElement.matches(".page-title input"), null, { timeout: 5000 });
+  check(
+    await titleField.evaluate((el) => el.value === "Plan the shop" && el.selectionStart === 0 && el.selectionEnd === el.value.length && getComputedStyle(el).webkitAppRegion === "no-drag"),
+    "double-clicking the title in an agent tab selects the whole session name for editing",
+  );
+  const longName = "Planning the shop from the landing page through checkout";
+  await titleField.fill(longName);
   await titleField.press("Enter");
-  check((await titleIs("Planning")) && same(await selected(), ["Planning"]), "renaming from the title updates the sidebar");
+  check((await shows(longName, "Agent 1")) && same(await selected(), [longName]) && (await planSaved(longName)), "Enter saves the session name and updates the sidebar without switching tabs");
+  const clipped = page.locator(".project-tasks .row.selected .row-main > .label", { hasText: longName });
+  await clipped.hover();
+  // Watch past the 400ms tooltip delay; a native title on the label or an ancestor would also show on hover.
+  const nameTip = await page.getByRole("tooltip").filter({ hasText: longName }).waitFor({ timeout: 800 }).then(() => true, () => false);
+  check(!nameTip && (await clipped.evaluate((el) => el.scrollWidth > el.clientWidth && !el.closest("[title]"))), "an overflowing sidebar session name has no tooltip");
   await header.dblclick();
   await titleField.fill("Plan the shop");
-  await titleField.press("Enter");
-  await titleIs("Plan the shop");
+  await page.locator(".thread-composer textarea:visible").click();
+  check((await titleIs("Plan the shop")) && same(await selected(), ["Plan the shop"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
   const boxReady = () => page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -590,6 +604,10 @@ const savedThreads = () => savedChats(DATA);
     "a chat in no project, opened there: No project opened out here, its row the selected one (its title says No project, the way back)",
     { looseShown, looseBack, selected: await selected() },
   );
+  await header.dblclick();
+  await titleField.fill("Discard this");
+  await titleField.press("Escape");
+  check((await shows("Sketch an idea")) && same(await selected(), ["Sketch an idea"]), "Escape cancels a header rename on the main tab, including in No project");
   await page.locator(".page-title .crumb").click();
   const backToLoose = await page
     .waitForFunction(() => document.querySelector(".kanban .board-title")?.textContent === "No project", null, { timeout: 5000 })
@@ -681,7 +699,7 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.waitForTimeout(300);
+  await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').waitFor({ timeout: 5000 });
   check(
     (await shows(DOCS_TASK)) && (await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').count()) === 1,
     "clicking a task's row opens it: its chat, its changes beside it",
@@ -827,7 +845,7 @@ const savedThreads = () => savedChats(DATA);
     "each of the task's tabs has its own: its agent's hidden, with no tabs, though its Main agent's is open; switching between them shows each one's as it was left there",
     { otherChat, backToFirst, backToSecond },
   );
-  check(JSON.stringify(otherTask) === '{"panes":["changes"],"pressed":"true"}', "another task's column is its own: not this one's terminal, but its own changes (its branch has some: they open beside it)", otherTask);
+  check(JSON.stringify(otherTask) === '{"panes":[],"pressed":"false"}', "another task's column is its own: not this one's terminal, and hidden (its branch's changes are committed, none since its latest commit)", otherTask);
   await openKanban("shop");
   await pickWorktree("storefront");
   await page.waitForTimeout(200);
@@ -843,12 +861,12 @@ const savedThreads = () => savedChats(DATA);
   const whileElsewhere = await openPanes();
   await showTab("Add login", "Agent 1");
   await page.locator('.side [data-side-tab="terminal"]').waitFor({ timeout: 5000 }).catch(() => {});
-  // Its column, opened there with the terminal's tab, then its changes (its branch has some: shown, they open beside it).
-  const opened = '["terminal","changes"]';
+  // Its column, opened there with the terminal's tab alone (its branch's changes are committed: none open beside it).
+  const opened = '["terminal"]';
   for (const end = Date.now() + 5000; Date.now() < end && JSON.stringify(await columnTabs()) !== opened; ) await page.waitForTimeout(100);
   check(
     JSON.stringify(whileElsewhere) === "[]" && JSON.stringify(await columnTabs()) === opened,
-    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column: the terminal's, then its changes as it's shown), not the one shown",
+    "a chat's agent opening the terminal opens its tab beside that chat (its own tab's column: the terminal's), not the one shown",
     { whileElsewhere, then: await columnTabs() },
   );
   // Hidden, for what follows: the columns shown here (⌥⌘B).
@@ -985,29 +1003,28 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .empty-state").waitFor({ timeout: 10000 }).catch(() => {});
   check(
-    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No changes" && (await page.locator(".side .changed-file").count()) === 0,
-    "with nothing changed since it left main, the Changes tab says so, with no empty file in it",
+    (await page.locator(".side .empty-state p").textContent().catch(() => null)) === "No uncommitted changes" && (await page.locator(".side .changed-file").count()) === 0,
+    "with nothing changed since its latest commit, the Changes tab says so, with no empty file in it",
   );
   await shortcut("B", "meta", "alt");
   await page.locator(".side").waitFor({ state: "detached" });
 
   // ---- a task's row clicked: its page, nothing over its input box (its branch has work of its own and no pull request: what
-  // ships it is its Main agent's); its branch's changes beside it (a branch with changes opens with them)
+  // ships it is its Main agent's); no column beside it (its branch's changes are committed: none since its latest commit)
   const loginBefore = JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length));
   await openKanban("shop");
   await loginRow.click();
   const openedByAction = await titleIs("Add login");
   const drawn = await page.locator(".thread-composer textarea").first().waitFor({ timeout: 10000 }).then(() => true, () => false);
-  await page.locator(".side .side-tab.selected", { hasText: "Changes" }).waitFor({ timeout: 10000 }).catch(() => {});
   await page.waitForTimeout(500);
   const floating = await page.locator(".thread[data-chat] > :not(.messages, .thread-composer)").count();
   check(
     openedByAction &&
       drawn &&
       floating === 0 &&
-      (await page.locator(".side .side-tab.selected", { hasText: "Changes" }).count()) === 1 &&
+      (await page.locator(".side").count()) === 0 &&
       JSON.stringify(savedThreads().filter((t) => t.worktreeLabel === "login-feature").map((t) => t.messages.length)) === loginBefore,
-    "clicking its row opens that worktree: nothing over its input box, its Changes beside it; it sends nothing",
+    "clicking its row opens that worktree: nothing over its input box, nothing beside it; it sends nothing",
     { openedByAction, drawn, floating, side: await page.locator(".side-tab.selected .label").textContent().catch(() => null) },
   );
 
@@ -1349,14 +1366,20 @@ const savedThreads = () => savedChats(DATA);
   check(inPlain?.worktreePath === fs.realpathSync(plain), "a chat there works in the folder itself", inPlain && { worktreePath: inPlain.worktreePath, label: inPlain.worktreeLabel });
   check((await app.evaluate(() => globalThis.nativeBoxes)) === 0, "no native message boxes along the way");
 
-  // ---- no focus rings, even from the keyboard
-  await page.locator(".row-main").first().focus();
-  await page.keyboard.press("Tab");
-  const ring = await page.evaluate(() => {
-    const el = document.activeElement;
-    return { tag: el?.tagName, focusVisible: el?.matches(":focus-visible"), outline: el && getComputedStyle(el).outlineStyle };
-  });
-  check(ring.focusVisible === true && ring.outline === "none", "no focus ring, even from the keyboard", ring);
+  // ---- the keyboard ring follows Tab in both directions, but a click in a text field doesn't leave it showing
+  const firstRow = page.locator(".row-main").first();
+  await firstRow.focus();
+  for (const key of ["Tab", "Shift+Tab"]) {
+    await page.keyboard.press(key);
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement;
+      const style = getComputedStyle(el);
+      return { tag: el.tagName, visible: el.matches(":focus-visible"), outline: style.outlineStyle, width: style.outlineWidth, color: style.outlineColor, text: getComputedStyle(document.body).color };
+    });
+    check(ring.visible && ring.outline === "solid" && ring.width === "2px" && ring.color === ring.text, `${key} marks keyboard focus with a contrasting ring`, ring);
+  }
+  await page.locator(".thread:visible .thread-composer textarea").first().click();
+  check(await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle === "none"), "clicking the composer clears the keyboard ring");
 
   // ---- the sidebar resizes by dragging its edge, within limits, and keeps its width
   const sidebarWidth = async () => Math.round((await page.locator(".sidebar").boundingBox()).width);

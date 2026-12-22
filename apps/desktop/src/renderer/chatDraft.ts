@@ -1,12 +1,13 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { useMemo, useRef, useState } from "react";
-import { userMessage } from "../shared/newChat";
-import { savedLog } from "../shared/specState";
-import type { Message, Steer, Thread } from "../shared/types";
+import { savedLog } from "../shared/messages";
+import { extendPrompt, joinedText, queueSteer, unansweredPrompt, userMessage } from "../shared/newChat";
+import type { AppState, Message, Steer, Thread } from "../shared/types";
 import { errorMessage } from "./api";
+import { queryClient, stateKey } from "./queries";
 import { shownIds } from "./Steers";
 
-type Outgoing = { kind: "chat" | "spec"; message: Message } | { kind: "steer"; message: Steer };
+type Outgoing = { kind: "chat"; message: Message } | { kind: "steer"; message: Steer; appendTo: string | undefined };
 type Write = { id: string; text: string; files: FileUIPart[]; done: Promise<void> };
 
 /** A steer can arrive in the live reply before its save has reached the renderer. Hand off each preview by ID. */
@@ -15,41 +16,55 @@ function unseen(outgoing: Outgoing[], thread: Thread, messages: UIMessage[]) {
   const shown = shownIds(messages);
   const saved = new Set(thread.messages.map((m) => m.id));
   for (const steer of thread.steers ?? []) saved.add(steer.id);
-  return outgoing.filter(({ kind, message }) => {
-    if (kind === "chat") return !shown.has(message.id);
-    if (saved.has(message.id)) return false;
-    // Spec builds items from the thread, even after receiving an SDK steering part.
-    return kind === "spec" || !shown.has(message.id);
-  });
+  // Writes run in order. A combined save has only the newest ID, but acknowledges every earlier write too.
+  let through = 0;
+  for (const [i, { kind, message }] of outgoing.entries()) {
+    if (shown.has(message.id) || (kind === "steer" && saved.has(message.id))) through = i + 1;
+  }
+  return outgoing.slice(through);
 }
 
-/** Only the view gets the pending messages. The agent still gets its input from the saved thread. */
-function preview(thread: Thread, messages: UIMessage[], pending: Outgoing[]) {
-  if (!pending.length) return { thread, messages };
-  const steers: Steer[] = [];
-  const sent: Message[] = [];
-  const chat: Message[] = [];
-  for (const { kind, message } of pending) {
-    if (kind === "steer") steers.push(message);
-    else {
-      if (!thread.messages.some((m) => m.id === message.id)) sent.push(message);
-      if (kind === "chat") chat.push(message);
+/** Only the view gets the pending messages. Mirror the same joins as the store, even while an earlier save is pending. */
+function preview(saved: Thread, received: UIMessage[], pending: Outgoing[]) {
+  if (!pending.length) return { thread: saved, messages: received };
+  const thread = { ...saved, messages: saved.messages.slice() };
+  const messages = received.slice();
+  for (const item of pending) {
+    if (item.kind === "chat") {
+      const { message } = item;
+      if (!thread.messages.some((m) => m.id === message.id)) thread.messages.push(message);
+      messages.push(...savedLog([message]));
+      continue;
+    }
+    const prompt = item.appendTo && unansweredPrompt(thread, messages.at(-1));
+    if (prompt && prompt.id === item.appendTo && (thread.making || prompt.sender?.id === item.message.sender?.id)) {
+      const combined = extendPrompt(prompt, item.message);
+      thread.messages[thread.messages.length - 1] = combined;
+      const at = messages.findIndex((m) => m.id === prompt.id);
+      if (at >= 0) messages.length = at;
+      messages.push(...savedLog([combined]));
+    } else {
+      thread.steers = queueSteer(thread.steers ?? [], item.message);
     }
   }
-  return {
-    thread: {
-      ...thread,
-      ...(steers.length > 0 && { steers: [...(thread.steers ?? []), ...steers] }),
-      ...(sent.length > 0 && { messages: [...thread.messages, ...sent] }),
-    },
-    messages: chat.length ? [...messages, ...savedLog(chat)] : messages,
-  };
+  return { thread, messages };
 }
 
 /** Show each submission immediately. Serialize just the saves so a follow-up cannot overtake the message before it. */
-export function useDraft(thread: Thread, messages: UIMessage[]) {
+export function useDraft(thread: Thread, received: UIMessage[]) {
+  // A prompt replaced or recalled in main can outlive its save briefly in the old SDK stream.
+  const last = received.at(-1);
+  const prompt = last?.role === "assistant" ? received.at(-2) : last;
+  const removed = useMemo(() => prompt?.role === "user" && !thread.messages.some((m) => m.id === prompt.id), [thread.messages, prompt]);
+  const messages = useMemo(() => removed ? savedLog(thread.messages) : received, [received, removed, thread.messages]);
   const [text, setText] = useState("");
   const [files, setFiles] = useState<FileUIPart[]>([]);
+  const [focusEnd, setFocusEnd] = useState(0);
+  const restoreInput = (words: string, attached: FileUIPart[] = []) => {
+    setText((current) => joinedText(words, current));
+    setFiles((current) => [...attached, ...current]);
+    setFocusEnd((n) => n + 1);
+  };
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -59,13 +74,13 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
   if (pending.length !== outgoing.length) setOutgoing(pending);
   const shown = useMemo(() => preview(thread, messages, pending), [thread, messages, pending]);
 
-  const sending = async (send: () => Promise<void>) => {
+  const sending = async <T>(send: () => Promise<T>): Promise<T> => {
     setBusy(true);
     setError(null);
     try {
       const previous = writes.current.at(-1);
       if (previous) await previous.done;
-      await send();
+      return await send();
     } catch (err) {
       setError(errorMessage(err));
       throw err;
@@ -73,19 +88,14 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
       setBusy(false);
     }
   };
-  const submit = async (typed: string, kind: Outgoing["kind"], save: (id: string, sent: string) => Promise<void>) => {
+  const submit = async (typed: string, kind: Outgoing["kind"], save: (id: string, sent: string) => Promise<void>, appendTo?: string) => {
     const id = crypto.randomUUID();
-    const createdAt = Date.now();
-    let next: Outgoing;
-    try {
-      next = kind === "steer"
-        ? { kind, message: { id, text: typed, files, createdAt } }
-        : { kind, message: userMessage({ id, typed, files, createdAt }, shown.thread.messages, thread.mode) };
-    } catch (err) {
-      // Spec can reject an action before there's a write to roll back. Keep the draft intact.
-      setError(errorMessage(err));
-      throw err;
-    }
+    const state = queryClient.getQueryData<AppState>(stateKey);
+    const sender = state?.cloud.me ?? (state?.accountId === thread.creator?.id ? thread.creator : undefined);
+    const source = { id, files, createdAt: Date.now(), ...(sender && { sender }) };
+    const next: Outgoing = kind === "steer"
+      ? { kind, appendTo, message: { ...source, text: typed } }
+      : { kind, message: userMessage({ ...source, typed }) };
     setOutgoing((all) => [...all, next]);
     setSaving(true);
     setError(null);
@@ -95,7 +105,7 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
     // If one write fails, its successors never start. Restore that entire suffix in the original order.
     const waiting = writes.current;
     const previous = waiting.at(-1)?.done ?? Promise.resolve();
-    const done = previous.then(() => save(id, kind === "chat" ? next.message.text : typed));
+    const done = previous.then(() => save(id, typed));
     waiting.push({ id, text: text || typed, files, done });
     try {
       await done;
@@ -117,8 +127,8 @@ export function useDraft(thread: Thread, messages: UIMessage[]) {
 
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
-  const composer = { text, onTextChange: setText, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
+  const composer = { text, onTextChange: setText, focusEnd, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
   const savingSteer: ReadonlySet<string> = useMemo(() => new Set(pending.filter((o) => o.kind === "steer").map((o) => o.message.id)), [pending]);
-  const sendingMessage = pending.some((o) => o.kind !== "steer");
-  return { composer, busy: busy || saving, files, setText, setFiles, sending, submit, shown, savingSteer, sendingMessage };
+  const sendingMessage = pending.some((o) => o.kind === "chat" || o.appendTo);
+  return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, shown, savingSteer, sendingMessage };
 }

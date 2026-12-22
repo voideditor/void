@@ -1,25 +1,28 @@
 import type { UIMessage } from "ai";
-import { ArrowUpRight, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Blocks, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
-import { useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
-import { waitingFor, type Item } from "../shared/specState";
-import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { Suspense, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
+import { lazyWithPreload } from "react-lazy-with-preload";
+import { waitingFor } from "../shared/messages";
+import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 import { SendMessage } from "./ChatMessage";
-import { Markdown } from "./Markdown";
-import { ReplyField, type Reply } from "./Requests";
 import { Tip } from "./Tip";
-import { backgroundCall, describeCall, inputText, isRecord, type OnAnswer, type Part } from "./ToolCall";
+import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
+
+// Keep Plugins and its logos off the chat's loading path, as in SettingsModal.
+const PluginStep = lazyWithPreload(() => import("./plugins/PluginStep").then((m) => ({ default: m.PluginStep })));
+requestIdleCallback(() => void PluginStep.preload());
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | ((QuestionRequest | MessagePermission) & { answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission | PluginRequest) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
-  | { kind: "text"; what: string; message?: string | undefined; send?: Reply | undefined }
+  | { kind: "text"; what: string; send?: (text: string) => void }
 );
 
-type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
+export type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
 
 /** A step of the sequence: an ask, or one of its questions (`question`, its index). */
 type Step = { key: string; ask: Ask; question: number };
@@ -56,6 +59,8 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       return [ArrowUpRight, clip(ask.title)];
     case "approval":
       return [ask.icon, clip(ask.title)];
+    case "plugin":
+      return [Blocks, clip(ask.server.title)];
     case "secret":
       return [KeyRound, ask.name];
     case "text":
@@ -119,6 +124,8 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
       return <SendMessage request={ask} answer={(send) => { ask.answer(send); onDone(); }} />;
     case "approval":
       return <ApprovalStep ask={ask} count={count} onDone={onDone} />;
+    case "plugin":
+      return <Suspense fallback={null}><PluginStep ask={ask} count={count} onDone={onDone} /></Suspense>;
     case "secret":
       return <SecretStep ask={ask} count={count} onDone={onDone} />;
     case "text":
@@ -137,7 +144,7 @@ interface ShellProps {
 }
 
 /** A step: what it's about, its question or line, what answers it; under it its buttons at its left (its main one first), how far along at its right. */
-function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
+export function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     onSubmit?.();
@@ -360,62 +367,56 @@ function SecretStep({ ask, count, onDone }: { ask: AskOf<"secret">; count: strin
   );
 }
 
-/**
- * What it waits for, in their own words: its few words, all of it (a spec's), and a line to reply on, whose reply is its answer
- * (the input box's skips it); none on an earlier version's, which the input box answered.
- */
+/** Answer here with Enter. An earlier version's question has no line of its own: the chat's input box answers it. */
 function TextStep({ ask, count, onDone }: { ask: AskOf<"text">; count: string | null; onDone: () => void }) {
   const { send } = ask;
   return (
     <Shell about={ask.about} title={ask.what} count={count}>
-      {ask.message && <Markdown text={ask.message} />}
-      {send && <ReplyField onSend={(text) => send(text).then(onDone)} />}
+      {send && (
+        <textarea
+          className="reply-field"
+          aria-label="Reply"
+          placeholder="Reply"
+          rows={1}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            const typed = e.currentTarget.value.trim();
+            if (!typed) return;
+            send(typed);
+            onDone();
+          }}
+        />
+      )}
     </Shell>
   );
 }
 
-/** A request of main's as an ask: questions, a reply in their own words, a secret, or a tool call to allow, with all of what it does (a background agent's, in words). */
+/** A request of main's as an ask. For a plugin tool show the actual action and input from its server, even when called through use_plugin. */
 export function requestAsk(request: UserRequest, part: Part | undefined, onAnswer: OnAnswer): Ask {
   const answer = (value: RequestAnswer) => onAnswer(request.id, value);
   const { id: key } = request;
   switch (request.kind) {
     case "message":
+    case "plugin":
     case "questions":
       return { ...request, key, about: request.reviewer, answer };
     case "text":
-      return { kind: "text", key, about: request.reviewer ?? "Waiting for you", what: request.what, send: async (text) => answer(text) };
+      return { kind: "text", key, about: request.reviewer ?? "Waiting for you", what: request.what, send: answer };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
       const always = request.always === true;
-      if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.summary, always, answer };
+      if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.action ?? request.summary, input: request.input, always, answer };
       const [icon, title] = describeCall(part, "whole", request);
-      return { kind: "approval", key, icon, title, input: always ? inputText(part) : undefined, always, answer };
+      const input = request.input ?? (always ? inputText(part) : undefined);
+      return { kind: "approval", key, icon, title: request.action ?? title, input, always, answer };
     }
   }
 }
 
-/** What a spec's agent asked about an item and waits on (ask_user_options, ask_user_text), answered with a message about it (`send`). */
-export function specAsks(item: Item, send: Reply, about?: string): Ask[] {
-  return item.awaiting.flatMap((f): Ask[] => {
-    if (f.kind === "options") {
-      const said = (value: RequestAnswer) => {
-        if (!isRecord(value)) return "Skipped.";
-        const given: Record<string, string> = value;
-        return f.questions.map(({ question }) => `${question} ${given[question] ?? "[skipped]"}`).join("\n");
-      };
-      return [{ kind: "questions", key: f.key, about, layout: f.layout, questions: f.questions, answer: (value) => void send(said(value)).catch(() => {}) }];
-    }
-    return f.kind === "ask" ? [{ kind: "text", key: f.key, about, what: f.what, message: f.message, send }] : [];
-  });
-}
-
-/**
- * Chat mode's Waiting for you: what the last reply ended with (ask_user_text), while nothing's been said since; the input box
- * answers it. A spec's is its item's (`items`), as is an earlier version's, which named none but its newest message.
- */
-export function waitingAsk(log: UIMessage[], replying: boolean, items: Item[]): Ask[] {
+/** Waiting for you: an earlier version's last reply ended with ask_user_text and nothing has been said since. */
+export function waitingAsk(log: UIMessage[], replying: boolean): Ask[] {
   const waiting = replying ? null : waitingFor(log);
-  if (!waiting || items.some((item) => item.awaiting.some((f) => f.key === waiting.key))) return [];
-  return [{ kind: "text", key: waiting.key, about: "Waiting for you", what: waiting.what }];
+  return waiting ? [{ kind: "text", about: "Waiting for you", ...waiting }] : [];
 }

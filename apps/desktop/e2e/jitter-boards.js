@@ -4,7 +4,7 @@
 // Usage: node e2e/jitter-boards.js [screen ...]; --parts lists them (e2e/run.js runs each apart).
 const { sweep } = require("./lib/jitter");
 
-sweep("boards", ["sidebar", "board", "all projects", "a project without a folder", "no project", "a bot's page", "a bot's run", "welcome", "shortcuts", "board drags"], process.argv.slice(2)).then(
+sweep("boards", ["sidebar", "signed-in sidebar", "board", "all projects", "a project without a folder", "no project", "a bot's page", "a bot's run", "welcome", "shortcuts", "board drags"], process.argv.slice(2)).then(
   (failed) => process.exit(failed ? 1 : 0),
   (err) => {
     console.error(err);

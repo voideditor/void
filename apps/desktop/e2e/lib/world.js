@@ -1,5 +1,5 @@
 // A world with something on every screen, for the checks that go over all of them (e2e/jitter*.js), as scripts/tour.js's:
-// a repository on GitHub (shop) with two tasks' worktrees, one with commits, changes, tests and CI, the other a spec, its
+// a repository on GitHub (shop) with two tasks' worktrees, one with commits, changes, tests and CI, the other with
 // pull requests (a stand-in gh); a project without a folder (blog), a chat in no project; active, done and archived tasks,
 // including saved unstarted tasks and priorities; a task's agents; its Claude Code chat; PR reviewers and their runs; a
 // model with effort levels; plugins' registry and curated list, here. And the app launched on it, hidden, with what reaches
@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..", "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./scratch");
+const { RETINA } = require("./retina");
 
 /** Made in WORK (emptied first): the world's folders, its chats' ids, and the env its git and app run in. */
 function seed(name) {
@@ -81,7 +82,7 @@ function seed(name) {
   fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
   fs.writeFileSync(path.join(DATA, "worktrees.json"), JSON.stringify({ path: path.join(WORK, "worktrees") }));
   fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-  fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true, mode: "legacy" }));
+  fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
   // Anthropic's models as models.dev has them: Opus with its effort levels and its fast mode.
   const MODELS = path.join(WORK, "models.json");
   const opus = { name: "Claude Opus 5.5", tool_call: true, reasoning_options: [{ type: "effort", values: ["low", "medium", "high", "xhigh", "max"] }], experimental: { modes: { fast: { provider: { body: { speed: "fast" } } } } } };
@@ -113,33 +114,30 @@ function seed(name) {
   const thread = (key, fields) => {
     const id = randomUUID();
     ids[key] = id;
-    const t = { id, projectId: "p-shop", worktreePath: null, worktreeLabel: "", createdAt: at, updatedAt: at, readAt: now, model: "claude-opus-5-5", mode: "legacy", messages: [], ...fields };
+    const t = { id, projectId: "p-shop", worktreePath: null, worktreeLabel: "", createdAt: at, updatedAt: at, readAt: now, model: "claude-opus-5-5", messages: [], ...fields };
     fs.writeFileSync(path.join(DATA, "threads", `${id}.json`), JSON.stringify(t));
   };
   const checkout = conversation("The checkout", 6);
   checkout.at(-1).edits = edits;
   thread("checkout", { worktreePath: CHECKOUT, worktreeLabel: "checkout-flow", title: "Add the checkout flow", messages: checkout, priority: "high" });
   thread("checkoutAgent", { worktreePath: CHECKOUT, worktreeLabel: "checkout-flow", title: "Style the cart", role: "agent", createdAt: at + 10, messages: conversation("The cart", 2) });
-  const status = (item, state) => call("item_status", { id: item, status: state }, "Shown to the user.");
-  thread("spec", {
+  thread("totals", {
     worktreePath: TOTALS,
     worktreeLabel: "fix-totals",
     title: "Fix totals",
-    mode: "spec",
     finishedAt: at + 60_000,
     seenAt: at,
     messages: [
-      { id: randomUUID(), role: "user", text: "[text 1] Round totals to cents", createdAt: at },
-      { id: randomUUID(), role: "user", text: "[text 2] Show the tax on its own line\n\nand the total under it", createdAt: at + 1 },
-      { id: randomUUID(), role: "user", text: "[text 3] Keep the old totals for refunds", createdAt: at + 2 },
-      // Item 2's followups: a question, its answer, and a note.
-      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 3, parts: [status(1, "in_progress"), ...reply(1), status(1, "done"), status(2, "in_progress"), call("ask_user_options", { id: 2, questions: [{ question: "Where should the tax line go?", header: "Tax", options: [{ label: "Above the total" }, { label: "Below it" }] }] }, { asked: true })] },
-      { id: randomUUID(), role: "user", text: "[text 2] Where should the tax line go? Above the total", createdAt: at + 4 },
-      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 5, parts: [...reply(2), call("tell_user", { id: 2, text: "The tax shows on its own line now." }, "Shown to the user."), status(2, "done")] },
-      { id: randomUUID(), role: "user", text: "[revoke 3]", createdAt: at + 6 },
+      { id: randomUUID(), role: "user", text: "Round totals to cents", createdAt: at },
+      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 1, parts: reply(1) },
+      { id: randomUUID(), role: "user", text: "Show the tax on its own line\n\nand the total under it", createdAt: at + 2 },
+      { id: randomUUID(), role: "assistant", text: "", createdAt: at + 3, parts: [
+        call("ask_user_options", { questions: [{ question: "Where should the tax line go?", header: "Tax", options: [{ label: "Above the total" }, { label: "Below it" }] }] }, { answers: { "Where should the tax line go?": "Above the total" } }),
+        ...reply(2),
+      ] },
     ],
   });
-  thread("specAgent", { worktreePath: TOTALS, worktreeLabel: "fix-totals", title: "Round to cents", role: "agent", createdAt: at + 5, messages: conversation("Cents", 1) });
+  thread("totalsAgent", { worktreePath: TOTALS, worktreeLabel: "fix-totals", title: "Round to cents", role: "agent", createdAt: at + 5, messages: conversation("Cents", 1) });
   // Tasks saved by older versions stay unstarted until explicitly run.
   thread("receipt", { title: "Add a receipt page", unassigned: true, messages: [{ id: randomUUID(), role: "user", text: "Add a receipt page", createdAt: at }] });
   thread("docs", { title: "Write the docs", unassigned: true, priority: "low", messages: [{ id: randomUUID(), role: "user", text: "Write the docs", createdAt: at }] });
@@ -175,7 +173,7 @@ function seed(name) {
       path.join(DATA, "threads", `${chat}.json`),
       JSON.stringify({
         id: chat, projectId: "p-shop", worktreePath: tree, worktreeLabel: path.basename(tree), title: `${bot.name} · ${sha.slice(0, 7)}`, createdAt: at, updatedAt: at, reviewRun: `run-${i}`,
-        messages: [{ id: randomUUID(), role: "user", text: `[text 1] Review commit ${sha.slice(0, 7)}.`, createdAt: at }, { id: randomUUID(), role: "assistant", text: said, parts: [{ type: "step-start" }, { type: "text", text: said }], createdAt: at + 1 }],
+        messages: [{ id: randomUUID(), role: "user", text: `Review commit ${sha.slice(0, 7)}.`, createdAt: at }, { id: randomUUID(), role: "assistant", text: said, parts: [{ type: "step-start" }, { type: "text", text: said }], createdAt: at + 1 }],
       }),
     );
     return { id: `run-${i}`, reviewerId: bot.id, reviewer: bot.name, projectId: "p-shop", task: CHECKOUT, commit: { sha, subject: "Checkout returns a receipt" }, review, at: at + 60_000 * (i + 1), chat };
@@ -239,12 +237,12 @@ const STUBS = ["openExternal", "openInEditor", "signIn", "signUp", "verifyCode",
  * The app on `world`, hidden, `width` by 800, its outside stubbed; `extra` env; `empty`, on a data folder of its own with nothing
  * in it (the first run: the Welcome screen). { app, page, errors }.
  */
-async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false } = {}) {
+async function launch(world, { width = 1280, height = 800, registryUrl = null, extra = {}, empty = false, retina = false } = {}) {
   const data = empty ? path.join(world.WORK, "empty") : world.DATA;
   fs.mkdirSync(data, { recursive: true });
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", ...(retina ? [RETINA] : [])],
     env: Object.fromEntries(
       Object.entries({ ...world.env, PATH: `${world.BIN}:${process.env.PATH}`, VOID_DATA_DIR: data, VOID_MODELS_PATH: world.MODELS, VOID_PLUGIN_HOME: world.HOME, ...(registryUrl && { VOID_MCP_REGISTRY: registryUrl, VOID_CURATED_PLUGINS: curated(world, registryUrl) }), ...extra }).filter(
         ([key]) => !["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"].includes(key),

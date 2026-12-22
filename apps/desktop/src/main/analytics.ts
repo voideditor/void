@@ -2,7 +2,7 @@ import { app } from "electron";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PostHog } from "posthog-node";
-import { userCall } from "../shared/spec";
+import { BOARD_GROUPS, type BoardGroup, type WorkState } from "../shared/kanban";
 import type { ConnectMethod, ModelOption, Pane } from "../shared/types";
 import type { Tokens } from "./agent/loop";
 import type { Handlers } from "./ipc";
@@ -11,16 +11,17 @@ import { readJson, writeJson } from "./store";
 /** The PostHog project's (US Cloud). It's public: it can only send events. */
 const TOKEN = "phc_o3UHwx4BQsSnYWnQiKaoynfBZaGtgAo448XjwxpuGWXh";
 
-type MessageKind = "item" | "reply" | "message" | "revoke" | "unrevoke" | "done" | "undone" | "keep_going" | "report" | "terminal";
-
 /** All each event says: kinds, counts, the app's own names for things. Never what the user wrote, a name they gave, or a path. */
 interface Events {
   app_opened: { first_open: boolean };
   welcome_completed: Record<string, never>;
   provider_connected: { provider: string; method: ConnectMethod };
   project_added: { how: "existing_folder" | "new_project" | "team_set_up" };
-  chat_created: { mode: "spec" | "chat"; new_worktree: boolean; with_files: boolean };
-  message_sent: { mode: "spec" | "chat"; kind: MessageKind; with_files: boolean };
+  composer_expanded: Record<string, never>;
+  chat_created: { new_worktree: boolean; with_files: boolean; has_custom_title: boolean };
+  board_status_changed: { source: "composer" | "board"; from_status: WorkState; to_status: WorkState };
+  board_task_reordered: Record<string, never>;
+  message_sent: { kind: "message"; with_files: boolean };
   /** Its input tokens over all its calls, and of those, read from its provider's cache and written to it (not a coding agent's, which keeps its own). */
   reply_finished: { provider: string; model?: string; outcome: "done" | "stopped" | "error"; steps: number; seconds: number; input_tokens?: number; cache_read_tokens?: number; cache_write_tokens?: number };
   branch_started: Record<string, never>;
@@ -29,6 +30,12 @@ interface Events {
 
 const PANES: readonly string[] = ["changes", "files", "terminal", "browser", "pull_request", "ci", "tests", "side_chat", "running"] satisfies Pane[];
 const isPane = (value: string): value is Pane => PANES.includes(value);
+const isStatus = (value: string): value is WorkState => BOARD_GROUPS.some(([id]) => id !== "recurring" && id === value);
+
+/** A draft's pick or a saved row's move. Only the Status menu's own values, never arbitrary strings from the page. */
+export function trackStatusChange(source: "composer" | "board", from: BoardGroup, to: WorkState): void {
+  if (from !== to && isStatus(from) && isStatus(to)) track("board_status_changed", { source, from_status: from, to_status: to });
+}
 
 /** Runtimes on this computer (providers/local.ts): their models are whatever the user has, so unnamed. */
 const LOCAL = new Set(["ollama", "lmstudio", "vllm"]);
@@ -68,13 +75,6 @@ export function modelOf(option: Pick<ModelOption, "id" | "provider">): { provide
 export function trackReply(option: ModelOption, { outcome, steps, began, used }: { outcome: Events["reply_finished"]["outcome"]; steps: number; began: number; used: Tokens | undefined }): void {
   const cache = used && { input_tokens: used.input, cache_read_tokens: used.cacheRead, cache_write_tokens: used.cacheWrite };
   track("reply_finished", { ...modelOf(option), outcome, steps, seconds: Math.round((Date.now() - began) / 1000), ...cache });
-}
-
-/** By its text as saved (numbered): `items`, the spec's item numbers before it. */
-export function messageKind(text: string, items: number[]): MessageKind {
-  const call = userCall(text);
-  if (call.name === "text") return items.includes(call.id) ? "reply" : "item";
-  return call.name === "keep going" ? "keep_going" : call.name;
 }
 
 export const providerOf = (id: string): string => (id === "custom" || id.startsWith("custom-") ? "custom" : id);
@@ -161,6 +161,8 @@ export async function registerAnalytics(dir: string) {
     getPrivacyMode: () => saved.privacy,
     // Off, what was captured before it goes, and nothing after.
     setPrivacyMode: (on) => setPrivacy(on),
+    trackComposerExpanded: () => track("composer_expanded"),
+    trackComposerStatus: (from, to) => trackStatusChange("composer", from, to),
     // Only a pane's name: never anything else the page sends (a path, say).
     trackPane: (pane) => {
       if (isPane(pane)) track("pane_opened", { pane });

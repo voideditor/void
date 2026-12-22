@@ -1,5 +1,5 @@
 import type { TaskStatus } from "./kanban";
-import type { ChatMode, Message } from "./types";
+import type { Message } from "./types";
 
 /** A team (a team, to the database): everyone starts as the owner of their own, and an invite link joins someone else's. */
 export type Team = { id: string; name: string; role: "owner" | "member" };
@@ -58,12 +58,6 @@ export interface CloudState {
  */
 export type MemoryScope = { projectId: string; teamId: string; userId: string } | { projectId: string; teamId: null; userId: null };
 
-/** Local preferences. Missing project fields inherit their global values. A null model follows the task. */
-export interface MemorySettings {
-  enabled?: boolean;
-  model?: string | null;
-}
-
 /** Shared project knowledge. The database assigns the author, timestamps and revision. */
 export interface ProjectMemory {
   id: string;
@@ -120,6 +114,7 @@ export interface RemoteTask {
   repo: string;
   title: string;
   status: TaskStatus;
+  creatorId: string;
   creatorName: string;
   /** The current account, working on another computer. */
   own?: boolean;
@@ -134,7 +129,6 @@ export interface RemoteTask {
 
 /** One of a shared task's chats, as the team's cloud has it now. */
 export interface RemoteChat {
-  mode?: ChatMode;
   id: string;
   /** The host has shared an unfinished reply in this particular chat. */
   streaming: boolean;

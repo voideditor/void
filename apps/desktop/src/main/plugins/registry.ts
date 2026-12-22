@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import { z } from "zod";
 import type { PluginIcons, PluginInfo, PluginInput, RegistryPage, RegistryServer } from "../../shared/types";
@@ -144,6 +145,13 @@ export async function registryPage(search: string, cursor: string | null): Promi
   const matches = (server: ServerJson) => [server.name, server.title ?? "", server.description ?? ""].some((text) => text.toLowerCase().includes(words));
   const picked = cursor === null ? curated().filter(matches) : [];
   if (!words) return { servers: picked.flatMap(shown), next: null };
+  const { found, next } = await searched(search, cursor);
+  // Cache a page search here, not in searched: looking up a proposal must not change what another Add button will install.
+  for (const server of found) listed.set(server.name, server);
+  return { servers: [...picked, ...found].flatMap(shown), next };
+}
+
+async function searched(search: string, cursor: string | null, exact = false) {
   const page = await get(`/v0.1/servers?${new URLSearchParams({ limit: "30", search: search.trim(), ...(cursor && { cursor }) })}`, ListingSchema);
   const urls = new Set(curated().flatMap((s) => (s.remotes ?? []).map((r) => r.url)));
   const addable = (server: ServerJson | undefined, status?: string): server is ServerJson =>
@@ -151,11 +159,37 @@ export async function registryPage(search: string, cursor: string | null): Promi
   const found: ServerJson[] = [];
   for (const { server, _meta } of page.servers) {
     const parsed = ServerJsonSchema.safeParse(server).data;
-    if (!addable(parsed, _meta?.[OFFICIAL]?.status) || found.some((s) => s.name === parsed.name)) continue;
+    const status = _meta?.[OFFICIAL]?.status;
+    if (exact && (parsed?.name !== search || (status && status !== "active"))) continue;
+    if (!addable(parsed, status) || found.some((s) => s.name === parsed.name)) continue;
     found.push(parsed);
-    listed.set(parsed.name, parsed);
   }
-  return { servers: [...picked, ...found].flatMap(shown), next: page.metadata?.nextCursor || null };
+  return { found, next: page.metadata?.nextCursor || null };
+}
+
+/** An agent can name a curated plugin, or supply a registry id. Never search for its free text, URLs or commands. */
+const REGISTRY_ID = /^[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+\/[a-zA-Z0-9_][a-zA-Z0-9._-]*$/;
+const proposals = new Map<string, ServerJson>();
+
+export async function pluginProposal(name: string) {
+  const picked = curatedNamed(name) ?? curated().find((s) => s.title?.trim().toLowerCase() === name.toLowerCase());
+  if (!picked && !REGISTRY_ID.test(name)) return;
+  const server = picked ?? (await searched(name, null, true)).found[0];
+  if (!server) return;
+  const item = shown(server)[0];
+  if (!item) return;
+  // A new search can replace the cached listing while the user reads the card or confirms a package's command.
+  const listing = randomUUID();
+  proposals.set(listing, server);
+  return { server: { ...item, listing }, release: () => proposals.delete(listing) };
+}
+
+/** Add from a chat uses only the listing that pending card showed. */
+export function proposedListing(name: string, listing: string): ServerJson {
+  const server = proposals.get(listing);
+  if (server?.name !== name) throw new Error("This plugin proposal is no longer available.");
+  if (!curatedNamed(name)) listed.set(name, server);
+  return server;
 }
 
 function shown(server: ServerJson): RegistryServer[] {

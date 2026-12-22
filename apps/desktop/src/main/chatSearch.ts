@@ -1,6 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
-import { userCall } from "../shared/spec";
+import { appOutput } from "../shared/messages";
 import type { ChatHit } from "../shared/chatSearch";
 import type { Message, Thread } from "../shared/types";
 import { store } from "./data";
@@ -77,9 +77,8 @@ function hitIn(chat: Thread | null, phrase: string, words: string[]): (ChatHit &
 function wordsOf(message: Message): string {
   if (message.app || message.summary || message.inheritedFromFork || message.fromAgent || message.viaChat) return "";
   if (message.role === "assistant" || message.inboxId) return message.text;
-  const call = userCall(message.text);
-  const typed = call.name === "text" || call.name === "message" || call.name === "reply" ? call.text : "";
-  return [message.title, typed].filter(Boolean).join("\n");
+  if (appOutput(message)) return "";
+  return [message.title, message.text].filter(Boolean).join("\n");
 }
 
 /** Its words on one line, a space between each. */

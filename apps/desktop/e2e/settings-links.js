@@ -104,8 +104,7 @@ async function litAt(page, what, { text, section, chosen }) {
 
 /** Its ring on twice, then out (1.6 s), its background its own throughout. */
 async function litFor(page, what) {
-  // Off the page's controls, so what it goes back to is its own background, not a hover's.
-  await page.mouse.move(1, 1);
+  // Leave the pointer where it clicked: a hover change during the watch would paint a third frame.
   const times = await page.evaluate(lightTimes);
   check(!!times && times.flashes === 2 && times.out >= 1500 && times.out <= 2600 && times.backgrounds.length === 1, `${what}: its ring flashes twice, then it's out (1.6 s), its background its own throughout`, times);
 }
@@ -113,12 +112,20 @@ async function litFor(page, what) {
 const settingsShut = (page) => page.locator(".page.settings").waitFor({ state: "detached", timeout: 5000 });
 
 /**
- * `link` followed: pointed at first, as a hand would (Settings read meanwhile), then clicked (`before` just before), every
- * frame on the way the one before or the one after it: nothing flashing, blank, late or jumping.
+ * `link` followed: pointed at first, as a hand would (Settings read meanwhile), then clicked, every frame on the way the
+ * one before or the one after it: nothing flashing, blank, late or jumping. Check the light inside the watch: by the time
+ * it settles, every finite animation has ended and the app has removed data-linked.
  */
-async function follow(page, what, link, before = async () => {}) {
+async function follow(page, what, link, lit) {
   await link.hover();
-  const frames = await watch(page, async () => (await before(), await link.click()), { hoverLag: true, timeout: 8000 });
+  const frames = await watch(page, async () => {
+    await lit?.before?.();
+    await link.click();
+    if (!lit) return;
+    await litAt(page, what, lit);
+    await lit.during?.();
+    await litFor(page, what);
+  }, { hoverLag: true, timeout: 8000 });
   check(frames.ok && frames.settled, `${what}: Settings shown at once, whole, nothing flashing or jumping`, frames.ok && frames.settled ? undefined : describe(frames));
 }
 
@@ -191,9 +198,9 @@ async function connected(world, options) {
   // ---- the model menu's + › Add provider: Providers' Add a provider, every frame on the way the one before or after
   await page.locator('.thread-composer button[aria-label="Model"]').click();
   await page.locator('.model-menu-rail button[aria-label="Add provider"]').click();
-  await follow(page, "the model menu's Add provider", page.locator(".menu .menu-item", { hasText: "Add provider" }));
-  await litAt(page, "the model menu's Add provider", { text: "Add a provider", section: "providers", chosen: "Providers" });
-  await litFor(page, "the model menu's Add provider");
+  await follow(page, "the model menu's Add provider", page.locator(".menu .menu-item", { hasText: "Add provider" }), {
+    text: "Add a provider", section: "providers", chosen: "Providers",
+  });
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
@@ -204,9 +211,7 @@ async function connected(world, options) {
     await page.waitForFunction(() => document.querySelector(".alert.invite .copy-field input")?.value.includes("/join/invite-"), null, { timeout: 10000 });
     return page.locator(".alert.invite .alert-aside");
   };
-  await follow(page, "Invite people…'s New team", await invite());
-  await litAt(page, "Invite people…'s New team", { text: "New team", section: "share", chosen: "Team" });
-  await litFor(page, "Invite people…'s New team");
+  await follow(page, "Invite people…'s New team", await invite(), { text: "New team", section: "share", chosen: "Team" });
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
@@ -218,15 +223,18 @@ async function connected(world, options) {
   // Held lit (its light's 1.6 s, maybe less than following the next link takes), so it's lit as that's followed.
   await newTeam.evaluate((el) => el.getAnimations().forEach((a) => a.pause()));
   let wasLit = null;
-  await follow(page, "the popup's Settings › Providers, over Settings", popup.locator(".error-popup-message button.link"), async () => {
-    wasLit = await newTeam.evaluate((el) => el.hasAttribute("data-linked"));
+  await follow(page, "the popup's Settings › Providers, over Settings", popup.locator(".error-popup-message button.link"), {
+    text: "Sign in", section: "providers", chosen: "Providers",
+    before: async () => {
+      wasLit = await newTeam.evaluate((el) => el.hasAttribute("data-linked"));
+    },
+    during: async () => {
+      const out = await newTeam.evaluate((el) => ({ lit: el.hasAttribute("data-linked"), animations: el.getAnimations().length }));
+      check(wasLit === true && !out.lit && out.animations === 0, "the light moved: New team, lit as the link was followed, out at once", { wasLit, ...out });
+      check((await page.locator('.page.settings form[aria-label="Connect Claude Code"] .button.primary[data-linked]').count()) === 1, "Claude Code's form opens with its primary Sign in button lit");
+    },
   });
-  await litAt(page, "the popup's Settings › Providers", { text: "Sign in", section: "providers", chosen: "Providers" });
-  const out = await newTeam.evaluate((el) => ({ lit: el.hasAttribute("data-linked"), animations: el.getAnimations().length }));
-  check(wasLit === true && !out.lit && out.animations === 0, "the light moved: New team, lit as the link was followed, out at once", { wasLit, ...out });
-  check((await page.locator('.page.settings form[aria-label="Connect Claude Code"] .button.primary[data-linked]').count()) === 1, "Claude Code's form opens with its primary Sign in button lit");
   check((await popup.count()) === 1, "the popup stays, for Retry once signed in");
-  await litFor(page, "the popup's Settings › Providers");
   await page.locator(".page-back").click();
   await settingsShut(page);
   await app.close();
@@ -238,18 +246,15 @@ async function noProvider(world, options) {
   fs.rmSync(path.join(world.DATA, "api-keys.json"));
   const { app, page, errors } = await launch(world, options);
   await openChat(page);
-  await follow(page, "none connected, the input box's Add provider", page.locator('.thread-composer button.pill:has-text("Add provider")'));
-  await litAt(page, "none connected, the input box's Add provider", { text: "Search providers", section: "providers", chosen: "Providers" });
-  await litFor(page, "none connected, the input box's Add provider");
+  const search = { text: "Search providers", section: "providers", chosen: "Providers" };
+  await follow(page, "none connected, the input box's Add provider", page.locator('.thread-composer button.pill:has-text("Add provider")'), search);
   await page.keyboard.press("Escape");
   await settingsShut(page);
 
   const popup = await failedReply(page, "Hello there", "Add a provider");
   const words = await said(popup);
   check(words.message === "Add a provider in Settings to get replies." && JSON.stringify(words.links) === JSON.stringify(["Settings"]), "no provider: the popup says to add one in Settings, Settings a link", words);
-  await follow(page, "the popup's Settings, none connected", popup.locator(".error-popup-message button.link"));
-  await litAt(page, "the popup's Settings, none connected", { text: "Search providers", section: "providers", chosen: "Providers" });
-  await litFor(page, "the popup's Settings, none connected");
+  await follow(page, "the popup's Settings, none connected", popup.locator(".error-popup-message button.link"), search);
   await app.close();
   return errors;
 }

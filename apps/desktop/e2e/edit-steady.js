@@ -1,8 +1,8 @@
 // Editing a message keeps its row height (docs/design.md, Editing a message): the message becomes its edit box in
 // place, its files, its name and its words just where they were in it. The bubble extends into the space used by Copy
-// and Edit and widens only if needed for Cancel and Send. In Spec view the status remains beside the bubble.
+// and Edit and widens only if needed for Cancel and Send.
 // The box grows with the draft up to its usual limit, then wraps, and never shrinks below its original width;
-// Escape or Cancel, all as it was. In Chat view and Spec view alike, for a task's first message (its name over two lines), a
+// Escape or Cancel, all as it was. For a task's first message (its name over two lines), a
 // one-line message, one with two files, one of three lines with a file, and a long one over two lines (its words wrapped just
 // as they were). Measured against the chat's column, so a scroll (or its scrollbar coming, the column moved over by half
 // of it) isn't taken for a move. Usage: node e2e/edit-steady.js
@@ -14,7 +14,7 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { pickSpecView } = require("./lib/specMenu");
+const { RETINA } = require("./lib/retina");
 const { TMP } = require("./lib/scratch");
 const WORK = path.join(TMP, "edit-steady");
 const DATA = path.join(WORK, "data");
@@ -42,7 +42,6 @@ git(MAIN, "commit", "-qm", "init");
 fs.mkdirSync(path.dirname(TREE), { recursive: true });
 git(MAIN, "worktree", "add", "-q", "-b", "shelves", TREE);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }]));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "chat" }));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 
 // The chat: a task's first message (its name, then two lines), a one-line message, one with two files, one of three lines with
@@ -55,24 +54,24 @@ let n = 0;
 const user = (text, files = [], extra = {}) => ({ id: randomUUID(), role: "user", text, ...(files.length > 0 && { parts: [...files, { type: "text", text }] }), createdAt: at + ++n * 1000, ...extra });
 const reply = (text) => ({ id: randomUUID(), role: "assistant", text, parts: [{ type: "step-start" }, { type: "text", text }], createdAt: at + ++n * 1000 });
 const MESSAGES = [
-  user("[text 1] By the door\nand by the window", [], { title: "Plan the shelves" }),
+  user("By the door\nand by the window", [], { title: "Plan the shelves" }),
   reply("Noted."),
-  user("[text 2] One line"),
+  user("One line"),
   reply("Noted."),
-  user("[text 3] With files", [shot, notes]),
+  user("With files", [shot, notes]),
   reply("Noted."),
-  user("[text 4] Line one\nLine two\nLine three", [notes]),
+  user("Line one\nLine two\nLine three", [notes]),
   reply("Noted."),
   // 649 wide: over two lines at 85% of the column (584 for its words).
-  user("[text 5] Put the long shelf along the north wall, under the window, with the books on its two top rows."),
+  user("Put the long shelf along the north wall, under the window, with the books on its two top rows."),
   reply("Noted."),
 ];
 const CHAT = randomUUID();
 fs.writeFileSync(
   path.join(DATA, "threads", `${CHAT}.json`),
-  JSON.stringify({ id: CHAT, projectId: "p-shop", worktreePath: TREE, worktreeLabel: "shop-shelves", title: "Plan the shelves", createdAt: at, updatedAt: at + n * 1000, readAt: Date.now(), model: "claude-opus-5-5", mode: "spec", messages: MESSAGES }),
+  JSON.stringify({ id: CHAT, projectId: "p-shop", worktreePath: TREE, worktreeLabel: "shop-shelves", title: "Plan the shelves", createdAt: at, updatedAt: at + n * 1000, readAt: Date.now(), model: "claude-opus-5-5", messages: MESSAGES }),
 );
-// Each message by words of its own: its name's words for the first, whose name shows only in Chat view.
+// Each message by words of its own.
 const CASES = [
   { name: "a task's first message (its name, two lines)", words: "By the door", title: true },
   { name: "a one-line message", words: "One line" },
@@ -84,7 +83,7 @@ const CASES = [
 (async () => {
   const app = await electron.launch({
     executablePath: ELECTRON,
-    args: [APP, "--hidden", "--mock-ai"],
+    args: [APP, "--hidden", "--mock-ai", RETINA],
     env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA },
     timeout: 30000,
   });
@@ -93,7 +92,6 @@ const CASES = [
   page.on("pageerror", (err) => check(false, "no page errors", err.message));
   await page.waitForSelector(".sidebar .row");
   await page.locator('.kanban .task-row[data-title="Plan the shelves"]').click();
-  await pickSpecView(page, "View hidden chat");
   await page.locator(".thread .messages:not([hidden]) .messages-inner > .user-message").nth(4).waitFor({ timeout: 15000 });
   // Hide both panels to measure the message at the full chat width.
   if ((await page.locator(".board-pane").count()) > 0) await page.click('button[aria-label="Board panel"]');
@@ -103,18 +101,18 @@ const CASES = [
   await page.mouse.move(5, 500);
 
   /**
-   * One message as it's drawn, `spec` in Spec view: against the chat's column (so a scroll, or its scrollbar, isn't a move),
+   * One message as it's drawn: against the chat's column (so a scroll, or its scrollbar, isn't a move),
    * where its box is and how big, where its files, its name and its words are in it (and the room under its words), its
    * cards, its row under it, and the top of what's under it; and whether it's being edited, its row's buttons, its pencil and
-   * Copy, its state shown.
+   * Copy.
    */
-  const measure = (words, spec) =>
+  const measure = (words) =>
     page.evaluate(
-      ({ words, spec }) => {
+      ({ words }) => {
         const r = (v) => Math.round(v * 2) / 2;
         const inner = document.querySelector(".thread .messages:not([hidden]) .messages-inner");
         const { top: base, left: side, width: column } = inner.getBoundingClientRect();
-        const holders = [...inner.querySelectorAll(spec ? ".spec-view > .spec-item" : ":scope > .user-message")];
+        const holders = [...inner.querySelectorAll(":scope > .user-message")];
         const holder = holders.find((el) => el.textContent.includes(words) || [...el.querySelectorAll("textarea")].some((t) => t.value.includes(words)));
         if (!holder) return null;
         const box = holder.querySelector(".message-row > .message");
@@ -124,8 +122,6 @@ const CASES = [
         const files = box.querySelector(editing ? ".message-edit-files" : ".message-attachments");
         const row = holder.querySelector(".message-row").getBoundingClientRect();
         const next = holder.nextElementSibling?.getBoundingClientRect();
-        const mark = holder.querySelector(".spec-mark");
-        const status = mark?.getBoundingClientRect();
         const buttons = [...box.querySelectorAll(".message-edit-buttons button")];
         return {
           editing,
@@ -142,69 +138,59 @@ const CASES = [
           buttonsAt: buttons.length && r(b.right - buttons.at(-1).getBoundingClientRect().right),
           controls: buttons.length && r(buttons.at(-1).getBoundingClientRect().right - buttons[0].getBoundingClientRect().left + 28),
           others: holder.querySelectorAll(".message-edit, .message-copy").length,
-          state: mark ? getComputedStyle(mark).visibility : null,
-          statusY: status && r(status.top + status.height / 2 - b.top),
         };
       },
-      { words, spec },
+      { words },
     );
   /** Compare the full row, including the space below the bubble that the editor takes over. */
   const steady = (a, b) => {
-    const keep = ({ box, below, words, title, files, cards, next, statusY }) =>
-      ({ top: box.top, right: box.right, height: box.height + below, words, title, files, cards, next, statusY });
+    const keep = ({ box, below, words, title, files, cards, next }) =>
+      ({ top: box.top, right: box.right, height: box.height + below, words, title, files, cards, next });
     return a.below === 28 && b.below === 0 && Math.abs(b.box.width - Math.max(a.box.width, b.controls)) <= 0.5 && same(keep(a), keep(b));
   };
-  const lineHeight = (words, spec) =>
+  const lineHeight = (words) =>
     page.evaluate(
-      ({ words, spec }) => {
+      ({ words }) => {
         const inner = document.querySelector(".thread .messages:not([hidden]) .messages-inner");
-        const holder = [...inner.querySelectorAll(spec ? ".spec-view > .spec-item" : ":scope > .user-message")].find((el) => [...el.querySelectorAll("textarea")].some((t) => t.value.includes(words)));
+        const holder = [...inner.querySelectorAll(":scope > .user-message")].find((el) => [...el.querySelectorAll("textarea")].some((t) => t.value.includes(words)));
         return parseFloat(getComputedStyle(holder.querySelector("textarea")).lineHeight);
       },
-      { words, spec },
+      { words },
     );
-  const item = (words, spec) =>
-    page.locator(spec ? ".thread .messages:not([hidden]) .spec-view > .spec-item" : ".thread .messages:not([hidden]) .messages-inner > .user-message", { hasText: words }).first();
+  const item = (words) => page.locator(".thread .messages:not([hidden]) .messages-inner > .user-message", { hasText: words }).first();
 
-  for (const spec of [false, true]) {
-    const view = spec ? "Spec view" : "Chat view";
-    if (spec) {
-      await pickSpecView(page, "Back to spec view");
-      await page.locator(".thread .messages:not([hidden]) .spec-view > .spec-item").nth(3).waitFor({ timeout: 10000 });
-      await page.mouse.move(5, 500);
-      await sleep(300);
-    }
-    for (const [i, c] of CASES.entries()) {
-      const what = `${view}, ${c.name}`;
-      const before = await measure(c.words, spec);
+  for (const leave of ["Escape", "Cancel"]) {
+    for (const c of CASES) {
+      const what = `${leave}, ${c.name}`;
+      const before = await measure(c.words);
       if (!before) {
         check(false, `${what}: it's drawn`);
         continue;
       }
       check(
-        before.files === null ? !c.files : before.cards.length === c.files && (!c.title || !spec || before.title === null),
+        (before.files === null ? !c.files : before.cards.length === c.files) && !!before.title === !!c.title,
         `${what}: drawn with its ${c.files ? `${c.files} file${c.files > 1 ? "s" : ""} atop it, in its bubble` : "words alone"}`,
         before,
       );
-      await item(c.words, spec).locator(".message").first().hover();
-      await item(c.words, spec).locator(".message-edit").click();
+      await item(c.words).locator(".message").first().hover();
+      await item(c.words).locator(".message-edit").click();
       await page.locator(".thread .messages:not([hidden]) .message.editing textarea").waitFor({ timeout: 5000 });
-      const editing = await measure(c.words, spec);
+      const editing = await measure(c.words);
       check(
         !!editing && editing.editing && steady(before, editing),
         `${what}: editing keeps the content, row height and following messages in place`,
         { before, editing },
       );
       check(
-        !!editing && same(editing.buttons, ["Cancel", "Send"]) && editing.buttonsAt === 14 && editing.others === 0 && editing.state === (spec ? "visible" : null),
+        !!editing && same(editing.buttons, ["Cancel", "Send"]) && editing.buttonsAt === 14 && editing.others === 0,
         `${what}: Cancel and Send inside the bubble at the right, with Copy and Edit hidden`,
-        editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others, state: editing.state },
+        editing && { buttons: editing.buttons, at: editing.buttonsAt, others: editing.others },
       );
       const field = page.locator(".thread .messages:not([hidden]) .message.editing textarea");
       if (c.words === "One line") {
         const original = await field.inputValue();
         await field.fill(original + " with several more words");
-        const wider = await measure(c.words, spec);
+        const wider = await measure(c.words);
         check(
           !!wider && wider.box.width > before.box.width && wider.box.width < wider.limit && wider.box.height === editing.box.height && wider.box.right === before.box.right,
           `${what}: a longer line grows to the left before it wraps`,
@@ -214,11 +200,11 @@ const CASES = [
       }
       // A line typed at its end, shorter than its first (a bubble's as wide as its words, so a longer one widens it): the box a
       // line taller, nothing atop its words moved.
-      const line = await lineHeight(c.words, spec);
+      const line = await lineHeight(c.words);
       await page.keyboard.press("Shift+Enter");
       await page.keyboard.type("ok");
       await sleep(100);
-      const grown = await measure(c.words, spec);
+      const grown = await measure(c.words);
       const atop = (a, b) => same(a.words, b.words) && same(a.files, b.files) && same(a.title, b.title) && a.below === b.below;
       check(
         !!grown && grown.box.top === editing.box.top && grown.box.left === editing.box.left && grown.box.width === editing.box.width && Math.abs(grown.box.height - editing.box.height - line) <= 0.5 && atop(grown, editing),
@@ -227,27 +213,25 @@ const CASES = [
       );
       // At the width limit the box wraps, growing down instead of out.
       await page.keyboard.type(", and then a good many more words besides, typed on and on past the edge of the box, till at last they wrap onto a line of their own");
-      const wrapped = await measure(c.words, spec);
+      const wrapped = await measure(c.words);
       check(
         !!wrapped && wrapped.box.top === grown.box.top && wrapped.box.right === grown.box.right && Math.abs(wrapped.box.width - wrapped.limit) <= 0.5 && wrapped.box.height > grown.box.height && atop(wrapped, grown),
         `${what}: wraps at the width limit, keeping its right edge in place`,
         { grown: grown?.box, wrapped: wrapped?.box },
       );
       await field.fill(c.words);
-      const shorter = await measure(c.words, spec);
+      const shorter = await measure(c.words);
       check(
         !!shorter && shorter.box.width === editing.box.width && shorter.box.right === before.box.right,
         `${what}: a shorter draft returns to the initial edit width`,
         { before: before.box, shorter: shorter?.box },
       );
-      // Left by Escape or by Cancel, in turn.
-      const leave = i % 2 === 0 ? "Escape" : "Cancel";
       if (leave === "Escape") await page.keyboard.press("Escape");
       else await page.locator(".thread .messages:not([hidden]) .message-edit-buttons button", { hasText: "Cancel" }).click();
       await page.waitForFunction(() => !document.querySelector(".thread .messages:not([hidden]) .message.editing"), null, { timeout: 5000 });
       await page.mouse.move(5, 500);
       await sleep(150);
-      const after = await measure(c.words, spec);
+      const after = await measure(c.words);
       check(!!after && same(after, before), `${what}: ${leave}, all as it was`, { before, after });
     }
   }

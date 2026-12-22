@@ -1,13 +1,11 @@
 import { CirclePause, TriangleAlert } from "lucide-react";
 import { useMemo } from "react";
-import { callText } from "../shared/spec";
-import { interrupted, open as workLeft, savedLog, specOf, waitingFor } from "../shared/specState";
+import { savedLog, waitingFor } from "../shared/messages";
 import type { Thread } from "../shared/types";
 import { retryReply } from "./chat";
 import type { useDraft } from "./chatDraft";
 
 interface ResumeOptions {
-  spec: boolean;
   replying: boolean;
   draft: Pick<ReturnType<typeof useDraft>, "busy" | "sending">;
   reply: (said: string) => Promise<void>;
@@ -18,22 +16,19 @@ interface ResumeOptions {
  * An interrupted chat continues with its saved partial reply in context. Before the first output,
  * ask for the outstanding reply directly so we don't send the user's prompt twice.
  */
-export function useResume(thread: Thread, { spec, replying, draft, reply, scroll }: ResumeOptions) {
+export function useResume(thread: Thread, { replying, draft, reply, scroll }: ResumeOptions) {
   const last = thread.messages.at(-1);
   const busy = replying || draft.busy;
   const stopped = thread.stopped?.by === "quit" || thread.stopped?.by === "you";
   const resumable = useMemo(() => {
-    if (busy || !last || (!spec && !stopped && !last.ranOut)) return false;
-    const log = savedLog(thread.messages);
-    if (waitingFor(log)) return false;
-    return !spec || (interrupted(thread.messages) && specOf(log, false).some(workLeft));
-  }, [spec, busy, stopped, last, thread.messages]);
+    if (busy || !last || (!stopped && !last.ranOut)) return false;
+    return !waitingFor(savedLog(thread.messages));
+  }, [busy, stopped, last, thread.messages]);
   if (!resumable) return;
   return () => {
     scroll();
-    if (!spec && (!stopped || last?.role !== "assistant")) return retryReply(thread);
-    const prompt = spec ? callText({ name: "keep going" }) : "Continue from where you stopped.";
-    void draft.sending(() => reply(prompt)).catch(() => {});
+    if (!stopped || last?.role !== "assistant") return retryReply(thread);
+    void draft.sending(() => reply("Continue from where you stopped.")).catch(() => {});
   };
 }
 

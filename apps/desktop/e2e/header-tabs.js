@@ -1,4 +1,4 @@
-// A task's tabs start at the left edge of the header under its breadcrumbs. A Spec task can also show its conversation.
+// A task's tabs start at the left edge of the header under its breadcrumbs.
 // The side panel has its own tabs, which can be dragged. The mock model supplies replies (--mock-ai).
 // Usage: node e2e/header-tabs.js
 const { _electron: electron } = require("playwright-core");
@@ -8,7 +8,6 @@ const path = require("node:path");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
-const { pickSpecView, checkNoSpecMenu } = require("./lib/specMenu");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
 const WORK = path.join(TMP, "header-tabs");
@@ -41,22 +40,9 @@ git(REPO, "add", ".");
 git(REPO, "commit", "-qm", "init");
 // And a project from before projects had folders, with a chat: a task of its own, with no agents.
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-notes", name: "notes" }]));
-// Start a Spec task and switch between its items and its transcript.
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "spec" }));
 fs.mkdirSync(path.join(DATA, "threads"), { recursive: true });
 const NOTE = { id: "aaaaaaaa-0000-4000-8000-000000000001", projectId: "p-notes", worktreePath: null, worktreeLabel: "", title: "Jot it down", createdAt: 1, updatedAt: 1, messages: [{ id: "m-1", role: "user", text: "Jot it down", createdAt: 1 }] };
 fs.writeFileSync(path.join(DATA, "threads", `${NOTE.id}.json`), JSON.stringify(NOTE));
-const readJson = (file) => {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(DATA, file), "utf8"));
-  } catch {
-    return null;
-  }
-};
-/** The task's chat's mode (the one it starts, in demo), as saved, and the default for new tasks. */
-const chatMode = () =>
-  fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).map((f) => readJson(path.join("threads", f))).find((t) => t?.projectId === "p-demo")?.mode;
-const appMode = () => readJson("chat-settings.json")?.mode;
 
 (async () => {
   const app = await electron.launch({
@@ -118,44 +104,39 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   await page.locator(".new-chat textarea").press("Enter");
   await page.waitForSelector(".messages:not([hidden]) .message", { timeout: 20000 });
   // Shown at once, as it's made; saved once its worktree's made.
-  await until(async () => chatMode() !== undefined, 20000);
-  check(same(await header(), ["Main agent*×"]) && chatMode() === "spec" && appMode() === "spec", "a new Spec task starts on its Main agent tab", {
-    header: await header(),
-    chat: chatMode(),
-    app: appMode(),
-  });
+  await page.waitForFunction(() => window.api.getState().then((s) => s.threads.some((t) => t.projectId === "p-demo" && !t.making)), null, { timeout: 20000 });
+  check(same(await header(), ["Main agent*×"]), "a new task starts on its Main agent tab", await header());
   const placed = await page.evaluate(() => {
     const box = (el) => el.getBoundingClientRect();
     const header = box(document.querySelector(".main-header"));
     const titleBar = document.querySelector(".page-title");
-    const [spec] = [...document.querySelectorAll(".main-header .main-tab-item")].map(box);
+    const tab = box(document.querySelector(".main-header .main-tab-item"));
     const add = box(document.querySelector('.main-header button[aria-label="New agent"]'));
     return {
       // Its project's name (Back's arrow before it, in it), a chevron, its title, its facts; no Back under it: its tabs first there.
       title: [...titleBar.children].map((el) => (el.matches(".bar-back") ? "back" : el.matches(".crumb") ? `project ${el.textContent}` : el.matches(".crumb-sep") ? "›" : el.matches(".bar-title") ? "title" : el.className)),
       backs: document.querySelectorAll(".main-header .bar-back").length,
-      specIn: Math.round(spec.left - header.left),
+      tabIn: Math.round(tab.left - header.left),
       tabsApart: getComputedStyle(document.querySelector(".main-tab-list")).columnGap,
-      addAfterSpec: Math.round(add.left - spec.right),
+      addAfterTab: Math.round(add.left - tab.right),
       // The room between the tab and its +, pointed at: the tab's half, then the +'s.
       betweenIs: (() => {
-        const el = document.elementFromPoint(spec.right + 0.5, spec.top + spec.height / 2);
+        const el = document.elementFromPoint(tab.right + 0.5, tab.top + tab.height / 2);
         return el?.closest(".main-tab-item") ? "tab" : el?.closest(".main-tab-add") ? "add" : el?.className ?? null;
       })(),
       beforeAddIs: (() => {
-        const el = document.elementFromPoint(add.left - 0.5, spec.top + spec.height / 2);
+        const el = document.elementFromPoint(add.left - 0.5, tab.top + tab.height / 2);
         return el?.closest(".main-tab-item") ? "tab" : el?.closest(".main-tab-add") ? "add" : el?.className ?? null;
       })(),
       spaceAfter: Math.round(header.right - add.right),
     };
   });
   check(
-    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.specIn === 2 && placed.tabsApart === "2px" && placed.addAfterSpec === 2 && placed.spaceAfter > 200 && placed.betweenIs === "tab" && placed.beforeAddIs === "add",
+    JSON.stringify(placed.title) === JSON.stringify(["project demo", "›", "title", "task-facts"]) && placed.backs === 0 && placed.tabIn === 2 && placed.tabsApart === "2px" && placed.addAfterTab === 2 && placed.spaceAfter > 200 && placed.betweenIs === "tab" && placed.beforeAddIs === "add",
     "the title bar: ← its project's name, ›, its title, its facts; under it, no Back: Main agent first (2 in), then +, the very last, 2 apart; the room between them pointed at, the nearer of the two (halfway each)",
     placed,
   );
 
-  // Only the Main agent tab of a Spec task opens a menu for its transcript.
   const newAgent = await page.locator('.main-header button[aria-label="New agent"]').boundingBox();
   await page.mouse.click(newAgent.x + newAgent.width + 120, newAgent.y + newAgent.height / 2, { button: "right" });
   await page.waitForTimeout(200);
@@ -164,25 +145,14 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   check(elsewhere === 0, "right-clicking the header's space: no menu", { elsewhere });
   const main = page.getByRole("tab", { name: "Main agent", exact: true });
   const switchView = page.locator(".thread-composer .composer-options > .pill:visible");
-  const spec = page.locator(".messages:not([hidden]) .spec-item");
   const transcript = page.locator(".messages:not([hidden]) .messages-inner > .user-message");
-  check((await switchView.count()) === 0 && (await spec.count()) === 1, "a Spec task starts with its first item and no composer switch");
-  await pickSpecView(page, "View hidden chat");
-  await transcript.first().waitFor();
-  check(
-    (await spec.count()) === 0 && (await switchView.count()) === 0 && same(await header(), ["Main agent*×"]) && chatMode() === "spec" && appMode() === "spec",
-    "Main agent’s menu shows the transcript on the same tab and keeps the task and default modes",
-    { header: await header(), chat: chatMode(), app: appMode() },
-  );
-  await pickSpecView(page, "Back to spec view");
-  await spec.first().waitFor();
-  check(same(await header(), ["Main agent*×"]) && (await transcript.count()) === 0, "Back to spec view restores the items on Main agent");
+  check((await switchView.count()) === 0 && (await transcript.count()) === 1, "a task starts with its first message and no composer switch");
   // Typing while the tab is focused sends the character to the input box.
   await main.focus();
   await page.keyboard.type("c");
   const replyBox = page.locator(".thread-composer textarea:visible");
   const typed = await replyBox.inputValue();
-  check(typed === "c" && (await spec.count()) === 1, "a key typed on the Main agent tab goes to the input box without changing the view", typed);
+  check(typed === "c" && (await transcript.count()) === 1, "a key typed on the Main agent tab goes to the input box without changing the view", typed);
   await replyBox.fill("");
 
   // ---- the column's +: the task tabs' own (a small icon button, Plus 14): as big, its icon as big, the same gray behind it
@@ -243,14 +213,8 @@ const appMode = () => readJson("chat-settings.json")?.mode;
   const tabTop = () => page.locator(".main-header .main-tab-item").first().evaluate((el) => Math.round(el.getBoundingClientRect().top * 10) / 10);
   const topBefore = await tabTop();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 860));
-  // Its menu remains reachable on a narrow screen.
-  await pickSpecView(page, "View hidden chat");
-  await transcript.first().waitFor();
-  await pickSpecView(page, "Back to spec view");
-  await spec.first().waitFor();
   for (let i = 0; i < 8; i++) await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await page.locator(".main-header .main-tab-item").count()) >= 9, 5000);
-  await checkNoSpecMenu(page, page.locator('.main-header .main-tab[data-state="active"]'));
   check((await switchView.count()) === 0, "a newly added agent opens in Chat without a view switch");
   const overflow = await page.evaluate(() => {
     const list = document.querySelector(".main-tab-list");

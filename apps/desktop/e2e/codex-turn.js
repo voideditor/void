@@ -77,7 +77,7 @@ async function play() {
   note("item/started", { item: { type: "agentMessage", id: "m1", text: "" } });
   for (const delta of ["Sent the question ", "through the tool."]) note("item/agentMessage/delta", { itemId: "m1", delta });
   note("item/completed", { item: { type: "agentMessage", id: "m1", text: "Sent the question through the tool." } });
-  item({ type: "mcpToolCall", id: "c3", server: "void", tool: "tell_user", status: "completed", arguments: {}, result: { content: [{ type: "text", text: "Told." }] } });
+  item({ type: "mcpToolCall", id: "c3", server: "void", tool: "list_agents", status: "completed", arguments: {}, result: { content: [{ type: "text", text: "[]" }] } });
   note("item/completed", { item: { type: "agentMessage", id: "m2", text: "Done." } });
   await steered;
   end();

@@ -73,7 +73,7 @@ fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: {
 fs.writeFileSync(path.join(DATA, "team.json"), JSON.stringify({ current: ACME }));
 const at = Date.now() - 600_000;
 fs.writeFileSync(path.join(DATA, "threads", `${OWN}.json`), JSON.stringify({
-  id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, mode: "chat", visibility: "shared",
+  id: OWN, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Make a dark mode toggle", createdAt: at, updatedAt: at, readAt: at, visibility: "shared",
   messages: [{ id: "own-1", role: "user", text: "Make a dark mode toggle", createdAt: at }, { id: "own-2", role: "assistant", text: "Done.", createdAt: at }],
 }));
 const analyticsOff = () => JSON.parse(fs.readFileSync(path.join(DATA, "analytics.json"), "utf8")).privacy === true;

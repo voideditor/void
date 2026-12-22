@@ -53,7 +53,6 @@ delete env.ZDOTDIR;
 delete env.ZSHRC_RAN;
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "no-project", name: "No project" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
-fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ mode: "legacy" }));
 const CHAT = randomUUID();
 const at = Date.now() - 60_000;
 fs.writeFileSync(
@@ -149,11 +148,11 @@ async function launch(shell) {
   let message = await ranFrom(reply, "(exit 3)", "a failed command starts one reply with its exit code and output");
   check(message.text === `[terminal] Ran ${FAILS} in the terminal (exit code 3)\n\n\`\`\`\nfirst\nsecond\n\`\`\``, "▶ on a command: once it ends, the chat has what it printed and its exit code, as the app's message", message.text);
   await until(async () => (await folds()).length === 1, "its line in the chat", 5000).catch(() => {});
-  check(same(await folds(), [`Ran ${FAILS} in the terminal (exit code 3)`]), "in the chat, a line saying what ran, and its exit code", await folds());
+  check(same(await folds(), ["Ran printf in the terminal (exit code 3)"]), "in the chat, a line saying what ran, and its exit code", await folds());
   const fold = page.locator(".messages:not([hidden]) .terminal-ran").last();
   await fold.locator(".tool-call-head").click();
   const opened = await fold.locator(".terminal-ran-body").innerText().catch(() => "");
-  check(opened.trim() === "first\nsecond", "which opens to what it printed", opened);
+  check(opened.includes(FAILS) && opened.trim().endsWith("first\nsecond"), "which opens to the full command and what it printed", opened);
   await fold.locator(".tool-call-head").click();
   check((await page.locator(".messages:not([hidden]) .message", { hasText: "[terminal]" }).count()) === 0, "not a message of the user's");
   const word = await toldOf(from);
@@ -163,7 +162,7 @@ async function launch(shell) {
   await ranFrom(reply, "mock-run-button", "a successful command starts one reply with its exit code and output");
   check(ran()[1].text === "[terminal] Ran echo mock-run-button in the terminal (exit code 0)\n\n```\nmock-run-button\n```", "one that finishes: exit code 0", ran()[1].text);
   await until(async () => (await folds()).length === 2, "its line", 5000).catch(() => {});
-  check((await folds())[1] === "Ran echo mock-run-button in the terminal", "its line says no exit code", await folds());
+  check((await folds())[1] === "Ran echo in the terminal", "its line says no exit code", await folds());
   reply = await ask(blocks(STARTUP, "clear; echo after-clear"));
   const startup = /```\n(.*)\n```/.exec((await ranFrom(reply, "zshenv=", "the startup check's output")).text)?.[1] ?? "";
   check(startup.startsWith("zshenv=yes zshrc=yes zdotdir=unset ") && !startup.includes(`${path.sep}shell${path.sep}zsh`), "zsh reads the user's startup files once and keeps their ZDOTDIR and HISTFILE", startup);
@@ -219,7 +218,7 @@ async function launch(shell) {
   await answered(had + 2, "the held result gets one reply");
   check(same(kinds(saved().messages.slice(had)), ["message", "reply", "terminal", "reply"]), "both replies in order", kinds(saved().messages.slice(had)));
   await until(async () => (await folds()).length === count + 2, "its line in the chat", 5000).catch(() => {});
-  check((await folds()).at(-1)?.endsWith("echo while-replying in the terminal"), "and shows in the chat", await folds());
+  check((await folds()).at(-1)?.endsWith("echo in the terminal"), "and shows in the chat", await folds());
 
   // ---- Stop while the command runs: its result is saved without restarting the chat.
   await duringReply("after-stop");

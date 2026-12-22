@@ -185,7 +185,7 @@ const crashed = (threadId: string, env: Record<string, string>) => (ended: Comma
 };
 
 /** Its server started in its chat's worktree, on a free port (another, once, if that's taken meanwhile): its address once it's up. */
-async function start(preview: Preview, thread: Thread, waitMs: number, coming?: (url: string) => void): Promise<string> {
+async function start(preview: Preview, thread: Readonly<Thread>, waitMs: number, coming?: (url: string) => void): Promise<string> {
   const cwd = thread.worktreePath;
   if (!cwd || !existsSync(cwd)) throw new Error("Its worktree isn't there any more: it was archived or deleted.");
   const env = await projectEnv(thread);
@@ -221,7 +221,7 @@ function pageOf(preview: Preview, waitMs = PREVIEW_WAIT_S * 1000, coming?: (url:
 }
 
 async function open(preview: Preview, waitMs: number, coming?: (url: string) => void): Promise<string> {
-  const thread = await store.thread(preview.threadId);
+  const thread = await store.whole(preview.threadId);
   if (!thread) throw new Error("Its chat was deleted, and the preview with it.");
   if (preview.file !== undefined) {
     if (!existsSync(preview.file)) throw new Error(`Its file isn't there any more: ${preview.file}`);
@@ -266,7 +266,7 @@ export async function makePreview(threadId: string, title: string, source: Previ
     // Those whose chats were deleted go, with their pages.
     for (const p of previews) {
       if (p.id === id) continue;
-      if (await store.thread(p.threadId)) kept.push(p);
+      if (await store.info(p.threadId)) kept.push(p);
       else await rm(ownPageFile(p.id), { force: true });
     }
     return [...kept, preview];
@@ -331,8 +331,8 @@ export const previewHandlers = {
   // address and loading shown meanwhile. A tab made for it goes if it can't be.
   previewOpen: async (id, chat) => {
     const preview = (await saved.read()).find((p) => p.id === id);
-    if (!preview || !(await store.thread(preview.threadId))) throw new Error("This preview isn't on this computer: it was made on another one, or its chat was deleted.");
-    const into = typeof chat === "string" && (await store.thread(chat)) ? chat : preview.threadId;
+    if (!preview || !(await store.info(preview.threadId))) throw new Error("This preview isn't on this computer: it was made on another one, or its chat was deleted.");
+    const into = typeof chat === "string" && (await store.info(chat)) ? chat : preview.threadId;
     const { tab, made } = front(preview, into);
     try {
       const url = await pageOf(preview, PREVIEW_WAIT_S * 1000, (coming) => pageComing(tab, coming));

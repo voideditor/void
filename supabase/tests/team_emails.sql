@@ -32,6 +32,7 @@ begin
     (owner_id,'owner@example.test',now()),(peer,'peer@example.test',now()),(reader,'reader@example.test',now());
   select id into strict team from public.orgs where created_by = owner_id;
   select id into strict late from public.orgs where created_by = peer;
+  update public.orgs set sharing = true where id in (team, late);
   update public.orgs set name = 'First team' where id = team;
   insert into public.org_members(org_id, user_id) values (team,peer),(team,reader),(late,owner_id);
 

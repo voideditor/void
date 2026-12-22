@@ -42,7 +42,8 @@ const INLINE = new Set(["A", "ABBR", "B", "BDI", "BDO", "CITE", "CODE", "DATA", 
 function styled(el: Element, up: Seen | null): Seen {
   const { display, opacity, visibility, contentVisibility } = getComputedStyle(el);
   const gone = display === "none" || opacity === "0" || contentVisibility === "hidden";
-  const inline = display === "inline" || display === "contents";
+  // A filename is one word even though its two halves are flex items, to shorten it in the middle.
+  const inline = display === "inline" || display === "contents" || up?.block.classList.contains("changed-file-name");
   return { gone, seen: !gone && visibility !== "hidden", block: up && inline ? up.block : el, lazy: contentVisibility === "auto" };
 }
 
@@ -214,7 +215,10 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
   });
   changed.observe(root, { childList: true, subtree: true, characterData: true });
   const read = () => (words ??= wordsIn(root));
-  const ahead = requestIdleCallback(() => read());
+  const ahead = requestIdleCallback(() => {
+    // Once a search is live, only refill an invalidated cache when updating the matches too (refresh below).
+    if (!query) read();
+  });
   return {
     search: (next, from, scroll) => {
       query = next;

@@ -11,7 +11,8 @@ import { dataFile } from "./data";
  */
 type Saved = Omit<Recurring, "minute" | "hour" | "days"> & Partial<Pick<Recurring, "minute" | "hour" | "days">>;
 const file = dataFile<Saved[]>("recurring.json", () => []);
-let make: (recurring: Recurring) => Promise<void> = async () => {};
+type Make = (recurring: Recurring, hasCustomTitle?: boolean) => Promise<void>;
+let make: Make = async () => {};
 
 /** Its schedule whole: one saved before schedules had a time and days, at its next time's (when it'd have been asked). */
 const whole = (saved: Saved): Recurring => ({ ...scheduleAt(saved.every, saved.nextAt), ...saved });
@@ -35,9 +36,10 @@ export async function add(input: Omit<Recurring, "id" | "nextAt">): Promise<stri
   const words = input.text.trim();
   if (!words) throw new Error("A repeating session needs a project, words and how often.");
   const id = randomUUID();
-  const task = { ...input, title: input.title.trim() || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, from: Date.now(), nextAt: 0 };
-  // The first send is the user's. A rejected send must leave neither a task nor a schedule behind.
-  await make(task);
+  const title = input.title.trim();
+  const task = { ...input, title: title || words.replace(/\n[\s\S]*/, "").slice(0, 80), text: words, id, from: Date.now(), nextAt: 0 };
+  // Only this first send can have a name typed in the box, not the fallback or a later run's saved name.
+  await make(task, title !== "");
   await change((all) => [...all, { ...task, nextAt: nextRun(task, Date.now()) }]);
   return id;
 }
@@ -65,7 +67,7 @@ export async function stopRepeating(deleted: ThreadHead[]): Promise<void> {
 }
 
 /** From now on, each made by `making` when it's due. */
-export function start(making: (recurring: Recurring) => Promise<void>): void {
+export function start(making: Make): void {
   make = making;
   setInterval(() => void change((all) => all), 60_000);
 }

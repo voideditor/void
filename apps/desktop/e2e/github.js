@@ -324,7 +324,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, env }).toString()
     kanban: await page.locator(".kanban .board-title").textContent(),
   };
   check(
-    made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit\n\nCo-Authored-By: void-swarm[bot] <366858241+void-swarm[bot]@users.noreply.github.com>" && made.branch === "main" && made.kanban === "Hello World",
+    made.saved === folder && made.readme === "# Hello World\n" && made.log === "Initial commit\n\nCo-Authored-By: void-editor <noreply@voideditor.com>" && made.branch === "main" && made.kanban === "Hello World",
     "New project: a folder of its name (as a repository's: Hello-World) in the folder chosen, a git repository on main with its README committed, and its Kanban shown",
     made,
   );

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ListToolsResult, MCPClient, MCPTransport } from "@ai-sdk/mcp";
-import type { Tool, ToolSet } from "ai";
+import type { Tool, ToolExecutionOptions, ToolSet } from "ai";
 import { SAID_NO } from "../../shared/saidNo";
 import type { PluginInfo, PluginStatus, ToolPermission } from "../../shared/types";
 import { APP_NAME, APP_VERSION } from "../identity";
@@ -47,7 +47,7 @@ type Seen = { turnedAway: boolean; finishAuth?: (code: string) => Promise<void> 
 type Outcome = { state: "ready"; client: MCPClient } | Extract<Conn, { state: "sign-in" | "keys" | "failed" }>;
 
 /** Asks whether a plugin's tool call may run: no, yes, or from now on ("always"). */
-export type Approver = (toolCallId: string, tool: string, summary: string) => Promise<boolean | "always">;
+export type Approver = (toolCallId: string, tool: string, summary: string, plugin: { action: string; input: string }) => Promise<boolean | "always">;
 
 const failed = (error: string): Extract<Conn, { state: "failed" }> => ({ state: "failed", error, at: Date.now() });
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -124,6 +124,12 @@ export class PluginHub {
   info({ id, name, title, description, icon, iconDark, kind, where, tools }: SavedPlugin): PluginInfo {
     const look = curatedLook(name) ?? { icon, ...(iconDark !== undefined && { iconDark }) };
     return { id, name, title, description, ...look, kind, where, status: statusOf(this.conns.get(id), tools) };
+  }
+
+  /** Check a proposal by its registry name, without connecting or returning any settings or error details. */
+  async stateOf(name: string): Promise<PluginStatus["state"] | undefined> {
+    const plugin = (await this.store.list()).find((p) => p.name === name);
+    return plugin ? this.conns.get(plugin.id)?.state ?? "connecting" : undefined;
   }
 
   /** Since the app started, or since it was last closed. */
@@ -301,6 +307,71 @@ export class PluginHub {
     }
   }
 
+  /** Direct MCP calls and tools discovered mid-reply have the same approval, cancellation and connection lifetime checks. */
+  private bind(plugin: SavedPlugin, live: Live, definition: Definition, { approve, signal }: { approve: Approver; signal: AbortSignal }) {
+    const original = live.tools[definition.name];
+    if (!original || !Object.hasOwn(live.tools, definition.name)) return;
+    const title = `${plugin.title}: ${titleOf(definition)}`;
+    const check = () => {
+      signal.throwIfAborted();
+      if (this.liveOf(plugin.id) !== live) throw new Error(`${plugin.title} disconnected. Check its tools again with use_plugin.`);
+    };
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- @ai-sdk/mcp types its tools with its own copy of ai's provider-utils
+    return {
+      ...original,
+      title,
+      execute: async (input, options) => {
+        const now = await this.store.get(plugin.id);
+        if (!now) throw new Error(`The ${plugin.title} plugin was taken out.`);
+        check();
+        const permission = Object.hasOwn(now.tools, definition.name) ? now.tools[definition.name] : defaultPermission(definition);
+        if (permission !== "allow") {
+          const detail = { action: title, input: JSON.stringify(input, null, 2) };
+          const answer = await approve(options.toolCallId, modelName(plugin.id, definition.name), `${title} ${JSON.stringify(input).slice(0, 300)}`, detail);
+          if (!answer) throw new Error(SAID_NO.declined);
+          check();
+          if (answer === "always") await this.setPermission(plugin.id, definition.name, "allow");
+        }
+        check();
+        try {
+          return await original.execute(input, options);
+        } catch (error) {
+          // The connection broke (a tool's own failure comes back as its result): the next call connects again.
+          if (this.liveOf(plugin.id) === live && !isAbort(error)) void this.close(plugin.id).then(() => emit("plugins:changed"));
+          throw error;
+        }
+      },
+    } as Tool<Record<string, unknown>, unknown>;
+  }
+
+  /** Providers can keep a fixed list of tools throughout a turn. Look up just this plugin at call time instead. */
+  async use(request: { name: string; tool?: string | undefined; input?: Record<string, unknown> | undefined }, options: ToolExecutionOptions<unknown>, approve: Approver, signal: AbortSignal) {
+    const { name, tool, input } = request;
+    const all = await this.store.list();
+    const byTitle = all.filter((p) => p.title.toLowerCase() === name.toLowerCase());
+    const exact = all.find((p) => p.id === name || p.name === name);
+    if (!exact && byTitle.length > 1) throw new Error(`Specify a plugin id: ${byTitle.map((p) => p.id).join(", ")}.`);
+    const plugin = exact ?? byTitle[0];
+    if (!plugin) throw new Error(`No installed plugin named ${name}.`);
+    signal.throwIfAborted();
+    const state = this.conns.get(plugin.id)?.state;
+    if (state === "keys" || state === "sign-in" || state === "signing-in") return { id: plugin.id, state };
+    const live = await Promise.race([this.connect(plugin), sleep(REPLY_WAITS, null)]);
+    signal.throwIfAborted();
+    if (!live) return { id: plugin.id, state: this.info(plugin).status.state };
+    if (!tool) return { id: plugin.id, tools: live.definitions.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) };
+    const definition = live.definitions.find((d) => d.name === tool);
+    const bound = definition && this.bind(plugin, live, definition, { approve, signal });
+    if (!bound?.execute) throw new Error(`No such tool on ${plugin.title}. Call use_plugin with just its name for current tools.`);
+    live.users++;
+    clearTimeout(live.idle);
+    try {
+      return await bound.execute(input ?? {}, options);
+    } finally {
+      this.release(plugin.id, live);
+    }
+  }
+
   /** Each named for its plugin, asking first (`approve`) unless allowed; `release` them once the reply's done. */
   async forReply(approve: Approver, signal: AbortSignal): Promise<{ tools: ToolSet; release: () => void }> {
     // Not one waiting on the user (to sign in, or for keys), nor, a while, one that failed: they'd hold every reply up.
@@ -322,31 +393,8 @@ export class PluginHub {
         const own: ToolSet = {};
         each.set(i, own);
         for (const definition of [...live.definitions].sort((a, b) => Number(a.name > b.name) - Number(a.name < b.name))) {
-          const original = live.tools[definition.name];
-          if (!original) continue;
-          const title = `${plugin.title}: ${titleOf(definition)}`;
-          const name = modelName(plugin.id, definition.name);
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- @ai-sdk/mcp types its tools with its own copy of ai's provider-utils
-          own[name] = {
-            ...original,
-            title,
-            execute: async (input, options) => {
-              const now = await this.store.get(plugin.id);
-              if (!now) throw new Error(`The ${plugin.title} plugin was taken out.`);
-              if ((now.tools[definition.name] ?? defaultPermission(definition)) === "ask") {
-                const answer = await approve(options.toolCallId, name, `${title} ${JSON.stringify(input ?? {}).slice(0, 300)}`);
-                if (!answer) throw new Error(SAID_NO.declined);
-                if (answer === "always") await this.setPermission(plugin.id, definition.name, "allow");
-              }
-              try {
-                return await original.execute(input, options);
-              } catch (error) {
-                // The connection broke (a tool's own failure comes back as its result): the next reply connects again.
-                if (this.liveOf(plugin.id) === live && !isAbort(error)) void this.close(plugin.id).then(() => emit("plugins:changed"));
-                throw error;
-              }
-            },
-          } as Tool;
+          const bound = this.bind(plugin, live, definition, { approve, signal });
+          if (bound) own[modelName(plugin.id, definition.name)] = bound;
         }
       }),
     );

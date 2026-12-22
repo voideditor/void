@@ -422,10 +422,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.click('.new-chat button[aria-label="Worktree"]');
   const branches = await page.getByRole("option").evaluateAll((els) => els.map((e) => [e.textContent, e.querySelector("svg:not(.lucide-check)")?.getAttribute("class")]));
   check(
-    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "main"]) &&
-      branches.slice(0, 3).every((b) => b[1].includes("lucide-git-branch")) &&
-      branches[3][1].includes("lucide-plus"),
-    "each branch has the branch icon; a new worktree, +, named by the branch it comes off (main)",
+    same(branches.map((b) => b[0]), ["shop-loose", "spare", "storefront", "main"]) && branches.every((b) => b[1]?.includes("lucide-git-branch")),
+    "each branch has the branch icon, including the starting branch for a new worktree (main)",
     branches,
   );
   await shot("worktree-picker");
@@ -494,7 +492,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "Projects' +": await edgeOf(page.locator('.sidebar-head button[aria-label="New project"]')),
     "a project's ⋯": await edgeOf(project("Shop").getByRole("button", { name: "More" }), project("Shop")),
     "the board's ⋯": await edgeOf(page.locator('.board-tools button[aria-label="More"]')),
-    "the board's filter": await edgeOf(page.locator('.board-tools button[aria-label="Filter by creator"]')),
+    "the board's filter": await edgeOf(page.locator('.board-filters button[aria-label="Filter by creator"]')),
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
     "a task's priority on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Priority: High" }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),

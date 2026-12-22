@@ -12,7 +12,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { randomUUID } = require("node:crypto");
 
-const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "memories", "memory_preferences", "skills"];
+const TABLES = ["profiles", "devices", "orgs", "org_members", "projects", "tasks", "task_chats", "messages", "chat_inbox", "pr_bots", "pr_bot_runs", "memories", "skills"];
 /** What an embed joins on: the row's column and the embedded table's. */
 const JOINS = { "tasks.projects": ["project_id", "id"], "messages.task_chats": ["chat_id", "id"], "task_chats.tasks": ["task_id", "id"] };
 const RESERVED = new Set(["select", "order", "limit", "offset", "on_conflict", "columns", "or"]);
@@ -189,7 +189,6 @@ async function fakeCloud(seed, options = {}) {
     memories: (who, r) => member(who, r.org_id) && db.projects.some((p) => p.id === r.project_id && p.org_id === r.org_id && !p.removed_at),
     // A project's skills (project_skills): every member's to read and change, as its memories are to read.
     skills: (who, r) => member(who, r.org_id) && db.projects.some((p) => p.id === r.project_id && p.org_id === r.org_id && !p.removed_at),
-    memory_preferences: (who, r) => r.user_id === who && member(who, r.org_id),
     tasks: (who, r) => member(who, r.org_id),
     task_chats: (who, r) => db.tasks.some((t) => t.id === r.task_id && member(who, t.org_id)),
     messages: (who, r) => db.task_chats.some((c) => c.id === r.chat_id && readable.task_chats(who, c)),
@@ -255,7 +254,6 @@ async function fakeCloud(seed, options = {}) {
     tasks: (who) => ({ creator_id: who, created_at: now(), updated_at: now(), deleted_at: null, rank: null, device_id: null, branch: null, pr_number: null, pr_url: null, status: "unassigned" }),
     projects: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), removed_at: null }),
     memories: (who) => ({ id: randomUUID(), created_by: who, created_at: now(), updated_at: now(), version: 1, origin: "manual", source_task_id: null }),
-    memory_preferences: (who) => ({ id: randomUUID(), user_id: who }),
     skills: (who) => ({ id: randomUUID(), created_by: who, updated_by: who, created_at: now(), updated_at: now(), version: 1, description: "", content: "" }),
     task_chats: () => ({ created_at: now(), updated_at: now(), branch: null, ordinal: 0, conversation_id: null }),
     messages: () => ({ created_at: now(), updated_at: now(), done: false, parts: [], is_app: false, sender_id: null, inbox_id: null, via_chat: false }),
@@ -381,7 +379,8 @@ async function fakeCloud(seed, options = {}) {
         }
       }
       if (table === "memories") {
-        if (row.created_by !== who || !readable.memories(who, row)) throw Object.assign(new Error("Not your project"), { code: "42501" });
+        if (row.created_by !== who || !readable.memories(who, row) || row.origin !== "manual" || row.source_task_id !== null)
+          throw denied("Publish project memories as yourself without a source task.");
         if (db.memories.some((m) => m.project_id === row.project_id && m.created_by === who && m.name.toLowerCase() === row.name.toLowerCase()))
           throw Object.assign(new Error("Duplicate memory"), { code: "23505" });
       }
@@ -453,7 +452,7 @@ async function fakeCloud(seed, options = {}) {
       const project = visible("projects", who).find((p) => p.org_id === p_org && p.id === p_project && !p.removed_at);
       if (!project) throw denied("This project is unavailable.");
       remove("tasks", db.tasks.filter((t) => t.project_id === p_project).map((t) => t.id));
-      for (const table of ["projectKeys", "pr_bots", "pr_bot_runs", "memories", "memory_preferences", "skills"]) {
+      for (const table of ["projectKeys", "pr_bots", "pr_bot_runs", "memories", "skills"]) {
         db[table] = db[table].filter((row) => row.project_id !== p_project);
       }
       const removed = now();
@@ -638,6 +637,8 @@ async function fakeCloud(seed, options = {}) {
       if (req.method === "PATCH") refuseUnshared(name, rows);
       if (name === "memories") rows = rows.filter((row) => row.created_by === who);
       if (req.method === "PATCH") atOnce(name, () => rows.forEach((row) => {
+        if (name === "memories" && body.name && db.memories.some((m) => m.id !== row.id && m.project_id === row.project_id && m.created_by === who && m.name.toLowerCase() === body.name.toLowerCase()))
+          throw Object.assign(new Error("Duplicate memory"), { code: "23505", status: 409 });
         if (name === "skills" && body.name && db.skills.some((s) => s.id !== row.id && s.project_id === row.project_id && s.name === body.name))
           throw Object.assign(new Error("Duplicate skill"), { code: "23505", status: 409 });
         const stamped = name === "skills" ? { updated_by: who } : {};

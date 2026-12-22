@@ -114,6 +114,9 @@ svg {
   outline: none;
 }
 
+/* After a click Chromium can focus a modal's button without matching :focus-visible. Pages and popovers also use
+   the dialog role, but only a modal starts with the ring. */
+:is([role="dialog"], [role="alertdialog"]):not(.page, .menu, [data-pointer-used]) :focus,
 :root[data-tabbing] :focus-visible:not(:where(body, [role="dialog"], [role="alertdialog"], .xterm-helper-textarea)) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

@@ -28,8 +28,9 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **A name as dark as what it names.** A heading over rows (a section's, a group's, a table's head) is never lighter than
   what's in them: rows in `--text`, their name in `--text`.
 - **Keyboard focus.** Tab and Shift+Tab show a 2px solid `--accent` outline (near-black on light, near-white on dark),
-  separated from the control by 2px. In clipped lists and tab strips, draw it just inside the edge. Reveal a focused ×
-  as on hover. A pointer press clears the keyboard ring; neither focus nor selection moves the layout.
+  separated from the control by 2px. A modal shows this ring on its focused control as soon as it opens, even after a click.
+  In clipped lists and tab strips, draw it just inside the edge. Reveal a focused × as on hover. A pointer press clears the
+  keyboard ring; neither focus nor selection moves the layout.
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled), at both
   ends alike, but for a list under a search (a searched list's top a hard edge, 4 under the search) and Changes' (its files'
   rows stuck at its top): those fade at their end alone; what's

@@ -106,7 +106,7 @@ for (const mac of [true, false]) {
     assert.deepEqual(state.dialogs, []);
   });
 
-  test(os + " keeps polling after a download and checks again on click", async () => {
+  test(os + " keeps polling after a download; a click puts in what's ready at once, a newer release fetched after", async () => {
     const { state, updates, updater } = fixture(mac);
     await updates.check();
     await updates.check();
@@ -117,16 +117,17 @@ for (const mac of [true, false]) {
     assert.deepEqual(state.staged, mac ? ["0.2.44", "0.2.45"] : []);
     state.latest = "0.2.46";
     await Promise.all([updates.install(), updates.install()]);
-    assert.deepEqual(state.downloads, ["0.2.44", "0.2.45", "0.2.46"]);
-    assert.deepEqual(state.staged, mac ? ["0.2.44", "0.2.45", "0.2.46"] : []);
-    assert.deepEqual(state.removed, mac ? ["0.2.44", "0.2.45"] : []);
-    assert.deepEqual(state.installs, ["0.2.46"]);
+    assert.equal(state.checks, 4);
+    assert.deepEqual(state.downloads, ["0.2.44", "0.2.45"]);
+    assert.deepEqual(state.staged, mac ? ["0.2.44", "0.2.45"] : []);
+    assert.deepEqual(state.removed, mac ? ["0.2.44"] : []);
+    assert.deepEqual(state.installs, ["0.2.45"]);
     assert.deepEqual(state.dialogs, []);
     assert.equal(state.flushes, 1);
     assert.equal(updater.listenerCount("error"), 0);
     assert.equal(updater.listenerCount("download-progress"), 0);
     await updates.onQuit();
-    assert.equal(state.staged.length, mac ? 3 : 0);
+    assert.equal(state.staged.length, mac ? 2 : 0);
   });
 
   test(os + " restarts at once for an update that's ready, with no second download or preparation", async () => {
@@ -139,11 +140,12 @@ for (const mac of [true, false]) {
     assert.deepEqual(state.installs, ["0.2.44"]);
   });
 
-  test(os + " checks for active sessions after downloading, cancels before restarting and allows another click", async (t) => {
+  test(os + " asks before interrupting active sessions, cancels before restarting and allows another click", async (t) => {
     const { state, updates } = fixture(mac);
     await updates.check();
     state.latest = "0.2.45";
     state.download = () => activeChat(t);
+    await updates.check();
     await Promise.all([updates.install(), updates.install()]);
     assert.equal(state.dialogs.length, 1);
     const prompt = state.dialogs[0];
@@ -191,30 +193,26 @@ for (const mac of [true, false]) {
     assert.equal(updater.autoInstallOnAppQuit, !mac);
   });
 
-  test(os + " queues a click during a download and catches a release during the replacement", async () => {
+  test(os + " offers nothing to click till it's ready: a click as it downloads waits on nothing and puts nothing in", async () => {
     const { updates, state } = fixture(mac);
     const started = Promise.withResolvers(), finish = Promise.withResolvers();
-    state.download = async (version) => {
-      if (version === "0.2.44") { started.resolve(); await finish.promise; }
-      if (version === "0.2.45") state.latest = "0.2.46";
-    };
+    state.download = async () => { started.resolve(); await finish.promise; };
     const first = updates.check();
     await started.promise;
-    state.latest = "0.2.45";
-    const install = updates.install();
+    await updates.install();
+    assert.deepEqual(state.installs, []);
     assert.equal(state.checks, 1);
     finish.resolve();
-    await Promise.all([first, install]);
-    assert.deepEqual(state.staged, mac ? ["0.2.44", "0.2.45", "0.2.46"] : []);
-    assert.deepEqual(state.removed, mac ? ["0.2.44", "0.2.45"] : []);
-    assert.deepEqual(state.installs, ["0.2.46"]);
+    await first;
     // Its download's progress, then (a Mac) its preparing, then ready.
-    assert.deepEqual(state.shown.filter((shown) => shown?.version === "0.2.46"), [
-      { version: "0.2.46", downloaded: false },
-      { version: "0.2.46", downloaded: false, progress: 50 },
-      ...(mac ? [{ version: "0.2.46", downloaded: false, preparing: true }] : []),
-      { version: "0.2.46", downloaded: true },
+    assert.deepEqual(state.shown, [
+      { version: "0.2.44", downloaded: false },
+      { version: "0.2.44", downloaded: false, progress: 50 },
+      ...(mac ? [{ version: "0.2.44", downloaded: false, preparing: true }] : []),
+      { version: "0.2.44", downloaded: true },
     ]);
+    await updates.install();
+    assert.deepEqual(state.installs, ["0.2.44"]);
   });
 
   test(os + " never installs a withdrawn release or a failed download", async () => {
@@ -432,20 +430,48 @@ test("a withdrawn update its removal failed for is taken back as the app quits, 
   assert.deepEqual(state.staged, ["0.2.44"]);
 });
 
-test("a session that starts while the Mac prepares the update again gets a chance to cancel", async (t) => {
-  const { state, updates } = fixture();
+test("a Mac update whose installer went is prepared again behind the scenes, never on a click, and offered once it's ready", async () => {
+  const { state, updates, native } = fixture();
   await updates.check();
-  // Its installer taken away by hand: the click prepares it again.
+  // Its installer taken away by hand.
   state.armed = null;
-  state.stage = (native) => {
-    activeChat(t);
-    native.emit("update-downloaded");
-  };
-  await updates.install();
-  assert.equal(state.dialogs.length, 1);
-  assert.deepEqual(state.staged, ["0.2.44", "0.2.44"]);
+  const started = Promise.withResolvers();
+  state.stage = () => started.resolve();
+  await assert.rejects(updates.install(), /preparing this update again/);
+  await started.promise;
+  assert.deepEqual(updates.found, { version: "0.2.44", downloaded: false, preparing: true });
   assert.deepEqual(state.installs, []);
-  assert.equal(state.flushes, 0);
+  native.emit("update-downloaded");
+  await turn();
+  assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
+  await updates.install();
+  assert.deepEqual(state.installs, ["0.2.44"]);
+});
+
+test("a click GitHub's slow to answer puts in what's ready after 3 seconds at most", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+  const { updates, state } = fixture();
+  await updates.check();
+  state.look = () => new Promise(() => {});
+  const installing = updates.install();
+  await turn();
+  assert.deepEqual(state.installs, []);
+  t.mock.timers.tick(3000);
+  await installing;
+  assert.deepEqual(state.installs, ["0.2.44"]);
+});
+
+test("a click finding its release withdrawn for an earlier one puts nothing in, and fetches that one behind", async () => {
+  const { updates, state } = fixture();
+  state.latest = "0.2.45";
+  await updates.check();
+  state.latest = "0.2.44";
+  await assert.rejects(updates.install(), /no longer available/);
+  assert.deepEqual(state.installs, []);
+  assert.deepEqual(state.removed, ["0.2.45"]);
+  assert.equal(state.armed, null);
+  await updates.check();
+  assert.deepEqual(updates.found, { version: "0.2.44", downloaded: true });
 });
 
 test("a failed save prevents restart and a retry needs fresh confirmation", async (t) => {
@@ -518,16 +544,13 @@ test("a Mac update that can't be taken back is tried again on the next look, bef
   assert.equal(state.armed, "0.2.45");
 });
 
-test("an offline check or failed installer can be retried without installing a stale version", async () => {
+test("offline, a click puts in what the last look found ready, as a quit would; a failed installer can be retried", async () => {
   const { updates, state } = fixture(false);
   await updates.check();
   state.offline = true;
-  await assert.rejects(updates.install(), /offline/);
-  state.offline = false;
   state.installError = true;
   await assert.rejects(updates.install(), /installer error/);
-  state.latest = "0.2.45";
   state.installError = false;
   await updates.install();
-  assert.deepEqual(state.installs, ["0.2.45"]);
+  assert.deepEqual(state.installs, ["0.2.44"]);
 });

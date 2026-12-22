@@ -186,13 +186,14 @@ export function UpdateSettings() {
   const install = useMutation({ mutationFn: () => api.installUpdate(), onError: (err) => showError("Couldn’t update", err) });
   // Found: downloading (how much of it), prepared on a Mac, then ready; else being looked for, or none newer.
   const status = (update && updateStatus(update)) || (check.isPending && "Checking…") || (latest && "Up to date");
-  // Its row from the first frame, the version once it's read: nothing under it moves as it comes.
+  // Its row from the first frame, the version once it's read: nothing under it moves as it comes. Update only once it's
+  // ready, a click restarting at once; till then (downloading, preparing) Check for updates, waiting, so the row keeps its height.
   return (
     <Setting label="Void version" value={<span role="status" className="update-status">{[version, status].filter(Boolean).join(" · ")}</span>}>
-      {update ? (
+      {update?.downloaded ? (
         <button type="button" className="button" disabled={install.isPending} onClick={() => install.mutate()}>Update</button>
       ) : (
-        <button type="button" className="button" disabled={check.isPending} onClick={() => check.mutate()}>Check for updates</button>
+        <button type="button" className="button" disabled={check.isPending || !!update} onClick={() => check.mutate()}>Check for updates</button>
       )}
     </Setting>
   );

@@ -10,8 +10,24 @@ import { replyingThreads } from "./replies";
 import { flushReplies } from "./replyDrafts";
 
 const HOURLY = 60 * 60 * 1000;
-/** A look at the releases taking longer is given up, for the next look to try again: no click waits on a stalled network. */
+/** A look at the releases taking longer is given up, for the next look to try again. */
 const LOOK_LIMIT = 30_000;
+/** Update clicked: GitHub's asked whether what's ready was withdrawn, for this long at most. */
+const CLICK_LOOK_LIMIT = 3000;
+
+/** Whether release `a` is newer than `b` ("0.2.53" than "0.2.52"): numbers part by part. */
+function isNewer(a: string, b: string): boolean {
+  const parts = (v: string) => v.split(/[.+-]/).map((part) => Number.parseInt(part, 10));
+  const x = parts(a);
+  const y = parts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const p = x[i] ?? 0;
+    const q = y[i] ?? 0;
+    if (Number.isNaN(p) || Number.isNaN(q)) return false;
+    if (p !== q) return p > q;
+  }
+  return false;
+}
 /** Squirrel unpacks the app (1 GB) and checks its signature: half a minute on an M1. Given up after this. */
 const PREPARE_LIMIT = 5 * 60_000;
 /** Quitting while it prepares one: this long for it to finish, so it goes in as the app quits. */
@@ -196,7 +212,8 @@ export class AppUpdates {
   }
 
   private async download(version: string | null): Promise<boolean> {
-    if (this.quitting) return false;
+    // Update clicked: what's ready goes in as it is, whatever a look under way finds (the next launch looks again).
+    if (this.quitting || this.installing) return false;
     if (this.found?.downloaded && this.found.version === version) return false;
     // Withdrawn, or replaced by a newer release: not ready from now (a quit meanwhile prepares nothing), then what was
     // prepared taken back, so it can't go in as the app quits.
@@ -350,10 +367,11 @@ export class AppUpdates {
     return this.checking;
   }
 
+  /** Only what's ready (Update's offered only then): a click never waits on a download, or on a Mac preparing one. */
   install(): Promise<void> {
     if (this.installing) return this.installing;
-    if (!this.found || this.quitting) return Promise.resolve();
-    this.installing = this.installLatest().catch((err: unknown) => {
+    if (!this.found?.downloaded || this.quitting) return Promise.resolve();
+    this.installing = this.installReady(this.found.version).catch((err: unknown) => {
       this.confirmed = false;
       this.installing = null;
       throw err;
@@ -380,34 +398,51 @@ export class AppUpdates {
     return this.prompt;
   }
 
-  private async installLatest(): Promise<void> {
-    // A look going (a download, or a Mac preparing one) is waited for.
-    await this.checking;
-    // Check on click, and again after a replacement download. A release can land during either download.
-    while (await this.refresh()) {
-      if (this.quitting) return;
-    }
+  /**
+   * What's ready, put in at once (the user's call, Dec 22: "the long loading is really bad and unacceptable"). GitHub's asked
+   * first, a moment at most, only whether it's been withdrawn since the last look; not answering, that look's word stands, as
+   * quitting's does. A newer release is fetched after the restart. What's taken back meanwhile is looked for again behind it.
+   */
+  private async installReady(version: string): Promise<void> {
+    const latest = await within(this.updater.checkForUpdates(), CLICK_LOOK_LIMIT, "No answer in time.").then(
+      (result) => (result?.isUpdateAvailable ? result.updateInfo.version : null),
+      () => version,
+    );
     if (this.quitting) return;
-    if (!this.found?.downloaded) throw new Error("This update is no longer available.");
+    if (latest !== version && (latest === null || !isNewer(latest, version))) {
+      // Withdrawn since: taken back at once, before a quit could put it in; the release that's latest now, fetched behind.
+      this.installing = null;
+      this.show(latest ? { version: latest, downloaded: false } : null);
+      await this.withdraw();
+      if (latest) void this.check().catch(() => {});
+      throw new Error("This update is no longer available.");
+    }
     if (!(await this.confirmUpdate())) {
       this.installing = null;
       return;
     }
-    // Prepared as it downloaded. Its installer gone since (taken away by hand, or with one that wasn't wanted), the Mac
-    // prepares it again, which replaces whatever its installer held.
-    const { version } = this.found;
+    // Prepared as it downloaded. Its installer gone since (taken away by hand), it's prepared again behind the scenes, offered
+    // once it's ready: never a wait on a click.
     if (this.native && (this.prepared !== version || this.unwanted() || !(await this.actions.installer.armed()))) {
-      await this.prepare(version);
-      this.show({ version, downloaded: true });
-      // A session can start during signature verification on a previously idle machine.
-      if (!(await this.confirmUpdate())) {
-        this.installing = null;
-        return;
-      }
+      this.installing = null;
+      this.show({ version, downloaded: false, preparing: true });
+      void this.prepareAgain(version);
+      throw new Error("Void is preparing this update again. Update will be back in a moment.");
     }
     // Native installers can close windows before Electron runs the app's before-quit handlers.
     await this.actions.flushReplies();
     this.restart();
+  }
+
+  /** A ready update whose installer's gone: prepared again, then offered again. */
+  private async prepareAgain(version: string): Promise<void> {
+    try {
+      await this.prepare(version);
+      if (this.found?.version === version && !this.quitting) this.show({ version, downloaded: true });
+    } catch (err) {
+      if (this.found?.version === version) this.show(null);
+      console.error("Couldn’t prepare the update again:", err);
+    }
   }
 
   private restart() {

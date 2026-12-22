@@ -2095,16 +2095,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent of its), as `caffeinate` keeps a Mac awake; its screen still sleeps (`main/caffeinate.ts`). Then Search engine
   and Analytics, a switch, on (sharing) at first; off, its privacy mode.
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
-  shows Checking… and then Up to date if there's no newer release. When there's an update, the button changes to
-  Update and the row shows the download status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then
-  “Preparing 0.2.53…” while it's unpacked and its signature checked), then the version that's ready to install. The sidebar's update button (a
-  round one over Settings) appears only once it's ready, so a click restarts at once.
-  If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
+  shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
+  status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its
+  signature checked), Check for updates waiting beside it, then the version that's ready to install, with Update. Update,
+  here and the sidebar's (a round button over Settings), is offered only once it's ready, and a click never waits on a
+  download or on preparing: it restarts at once (the user's call, Dec 22: “the long loading is really bad and
+  unacceptable”). If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.
   Void checks for, downloads and (on a Mac) prepares updates in the background at launch, when reopened, and hourly. A check
   GitHub doesn't answer within 30 seconds, or preparing that takes over 5 minutes, fails and is tried again later. If the launch
-  check or download fails, Void retries once after a minute. Choosing Update checks again. If a newer version shipped since,
-  Void downloads and prepares it first, the button's spinner on and its tooltip saying how far it's got, and checks once more
-  before handing it to the installer. A prepared update that a newer one replaces, or that's withdrawn, is taken back, so
+  check or download fails, Void retries once after a minute. Choosing Update asks GitHub, for 3 seconds at most, only whether
+  the release has been withdrawn since (offline or slow, what's ready goes in, as on a quit); a newer one that shipped
+  since is fetched after the restart. Withdrawn, it says “This update is no longer available.” One whose installer went
+  since is prepared again behind the scenes, Update back once it's ready. A prepared update that a newer one replaces, or that's withdrawn, is taken back, so
   it can't go in as Void quits; one that can't be (its installer won't go, or it's still being prepared) calls a quit off,
   before any session stops, with an error (“Void couldn’t cancel an update that was withdrawn”, “Quitting now could
   install it. Try quitting again in a moment.”). On a normal quit, Void installs a prepared update without waiting for the

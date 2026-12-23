@@ -1,19 +1,8 @@
 import { useEffect } from "react";
+import { lookup, sessionIdOf } from "../shared/sessions";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { queryClient, statusQuery, updateState } from "./queries";
-
-/** Its task's chats: in its worktree or its branches' (a repository's), else linked to its own chat. */
-export function taskChats(state: AppState, thread: ThreadInfo): ThreadInfo[] {
-  if (thread.worktreePath === null) {
-    const root = thread.taskId ?? thread.id;
-    return state.threads.filter((t) => t.id === root || t.taskId === root);
-  }
-  const worktrees = state.projects.flatMap((p) => p.worktrees);
-  const taskOf = (path: string) => worktrees.find((w) => w.path === path)?.task ?? path;
-  const task = taskOf(thread.worktreePath);
-  return state.threads.filter((t) => t.worktreePath !== null && taskOf(t.worktreePath) === task);
-}
 
 /**
  * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot. Its task's other tabs not:
@@ -38,10 +27,13 @@ export function seenBeside(state: AppState, thread: ThreadInfo | null | undefine
   return { ...state, threads: state.threads.map((t) => (t === shown ? { ...t, seenAt: finished } : t)) };
 }
 
-/** Its task's pull request merged, as the page last read its status: written to, it goes on on a new branch first. */
+/**
+ * Its session's pull request merged (its own chat's worktree's), as the page last read its status: written to, it goes on on a
+ * new branch first.
+ */
 export function pastMerge(state: AppState, chat: ThreadInfo): boolean {
-  if (chat.worktreePath === null || chat.projectId === null) return false;
-  const worktrees = state.projects.find((p) => p.id === chat.projectId)?.worktrees ?? [];
-  const task = worktrees.find((w) => w.path === chat.worktreePath)?.task ?? chat.worktreePath;
+  const byId = lookup(state.threads);
+  const task = byId(sessionIdOf(chat, byId))?.worktreePath ?? chat.worktreePath;
+  if (task === null || chat.projectId === null) return false;
   return queryClient.getQueryData(statusQuery(chat.projectId).queryKey)?.[task]?.merge === "merged";
 }

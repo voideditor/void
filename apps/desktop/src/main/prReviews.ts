@@ -3,7 +3,8 @@ import { copyFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { inheritedSettings } from "../shared/chatSettings";
-import { isAside, isHiddenChat, type RepoReviewer, type Review, type ReviewRun, type Thread, type Worktree } from "../shared/types";
+import { lookup, sessionAt } from "../shared/sessions";
+import type { RepoReviewer, Review, ReviewRun, Thread, Worktree } from "../shared/types";
 import { killTree } from "./agent/agents";
 import { aiSettings, interrupt, reply } from "./ai";
 import { backgroundChatsOf } from "./backgroundChats";
@@ -78,17 +79,22 @@ export const prReviewHandlers = {
 const verdictListeners: ((task: string) => void)[] = [];
 export const onVerdict = (listener: (task: string) => void): void => void verdictListeners.push(listener);
 
-/** A project's chats' worktrees on a branch (not a review's, nor a side chat's or a background agent's), each with its task and the refs whose commits aren't its. */
+/**
+ * A project's chats' worktrees on a branch (not a review's, nor a side chat's or a background agent's), each with its task
+ * (the worktree of the session's own chat that works there: shared/sessions.ts sessionAt) and the refs whose commits aren't
+ * its (the branch it was made off's, and the default one).
+ */
 async function placesOf(project: StoredProject, repo: string): Promise<{ worktree: string; branch: string; task: string; bases: string[] }[]> {
   const defaultBranch = await defaultBranchOf(repo);
   if (!defaultBranch) return [];
   const [worktrees, threads] = await Promise.all([shownWorktrees(project), store.threads()]);
-  const withChats = new Set(threads.flatMap((t) => (t.worktreePath && !isHiddenChat(t) && !t.archivedAt && !isAside(t) ? [t.worktreePath] : [])));
+  const byId = lookup(threads);
   return worktrees.flatMap((w) => {
-    if (!withChats.has(w.path) || !w.branch) return [];
-    const task = worktrees.find((t) => t.path === w.task);
-    const bases = [...new Set([task?.branch ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
-    return [{ worktree: w.path, branch: w.branch, task: task?.path ?? w.path, bases }];
+    const session = sessionAt(threads, w.path);
+    if (session === null || !w.branch) return [];
+    const from = worktrees.find((t) => t.path === w.from);
+    const bases = [...new Set([from?.branch ?? defaultBranch, defaultBranch])].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
+    return [{ worktree: w.path, branch: w.branch, task: byId(session)?.worktreePath ?? w.path, bases }];
   });
 }
 
@@ -297,7 +303,7 @@ async function begin(repo: string, run: ReviewRun, reviewer: RepoReviewer): Prom
     // Its bot's model (with its effort and fast mode); one made before bots had their own, your default chat model, as its
     // page's picker shows (the user's call, Dec 18); otherwise its task's settings (its asks show there).
     const model = reviewer.model ?? (await aiSettings()).model ?? undefined;
-    const manager = (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.reviewRun && !t.archivedAt);
+    const manager = (await store.threads()).find((t) => t.worktreePath === run.task && !t.role && !t.taskId && !t.reviewRun && !t.archivedAt);
     if (!manager) throw new Error("The session's chat is no longer available.");
     const now = Date.now();
     const chat: Thread = { id: run.chat, projectId: run.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: `${run.reviewer} · ${short}`, createdAt: now, updatedAt: now, reviewRun: run.id, reviewFor: manager.id, ...inheritedSettings(manager, model), ...(reviewer.model && reviewer.effort && { effort: reviewer.effort }), ...(reviewer.model && reviewer.fast && { fast: true }), messages: [appMessage(text, [], now)] };

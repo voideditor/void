@@ -1,3 +1,4 @@
+import { lookup, sessionIdOf } from "../shared/sessions";
 import { isAside, type Thread, type ThreadHead, type ThreadInfo, type Worktree } from "../shared/types";
 import { store } from "./data";
 import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
@@ -60,11 +61,13 @@ export function finished(threadId: string): Promise<void> {
  */
 export async function seenByTab(): Promise<void> {
   if ((await store.layout()).seenByTab) return;
-  const [threads, { branches }] = await Promise.all([store.threads(), store.layout()]);
-  const taskOf = (path: string) => branches[path] ?? path;
-  // Its session's chats: those linked to its own chat; or in a repository, its task's worktree's and its branches'.
-  const sessionOf = (agent: ThreadInfo) =>
-    threads.filter((t) => (agent.taskId ? t.id === agent.taskId || t.taskId === agent.taskId : t.worktreePath !== null && agent.worktreePath !== null && taskOf(t.worktreePath) === taskOf(agent.worktreePath)));
+  const threads = await store.threads();
+  const byId = lookup(threads);
+  // Its session's chats, by their links (linkTabs.ts made them first).
+  const sessionOf = (agent: ThreadInfo) => {
+    const root = sessionIdOf(agent, byId);
+    return threads.filter((t) => sessionIdOf(t, byId) === root);
+  };
   for (const agent of threads) {
     const finished = agent.finishedAt ?? 0;
     if (agent.role !== "agent" || finished <= (agent.seenAt ?? 0)) continue;
@@ -98,36 +101,40 @@ export async function turnEnded(threadId: string, replying: readonly string[]): 
   await pastMerged(thread).catch((err: unknown) => console.error("couldn't go on past a merged pull request:", err));
 }
 
-/** Its task's chats: in its worktree or its branches' (a repository's), else linked to its own chat. */
-async function taskChats(thread: ThreadHead): Promise<ThreadInfo[]> {
-  const [threads, layout] = await Promise.all([store.threads(), store.layout()]);
-  if (thread.worktreePath === null) {
-    const root = thread.taskId ?? thread.id;
-    return threads.filter((t) => t.id === root || t.taskId === root);
-  }
-  const task = layout.branches[thread.worktreePath] ?? thread.worktreePath;
-  return threads.filter((t) => t.worktreePath !== null && (t.worktreePath === task || layout.branches[t.worktreePath] === task));
+/** Its session's chats, by their links (shared/sessions.ts), wherever each works; and its own chat. */
+async function sessionChats(thread: ThreadHead) {
+  const threads = await store.threads();
+  const byId = lookup(threads);
+  const root = sessionIdOf(thread, byId);
+  return { root: byId(root) ?? thread, chats: threads.filter((t) => sessionIdOf(t, byId) === root), all: threads };
 }
 
-/** Its task's worktree, on a branch of its own whose newest pull request merged, and what going on from it takes. */
+const taskChats = async (thread: ThreadHead): Promise<ThreadInfo[]> => (await sessionChats(thread)).chats;
+
+/**
+ * Its session's own chat's worktree, on a branch of its own whose newest pull request merged, and what going on from it
+ * takes: its tabs' worktrees too, each one only its session's chats work in.
+ */
 async function mergedTask(thread: Thread) {
-  const project = thread.worktreePath === null ? null : await liveProject(thread.projectId);
+  const { root, chats, all } = await sessionChats(thread);
+  const project = root.worktreePath === null ? null : await liveProject(root.projectId);
   const repo = project?.path;
   if (!project || !repo) return null;
   const worktrees = await shownWorktrees(project);
-  const here = worktrees.find((w) => w.path === thread.worktreePath);
-  const task = worktrees.find((w) => w.path === (here?.task ?? here?.path));
+  const task = worktrees.find((w) => w.path === root.worktreePath);
   const [base, prs] = await Promise.all([defaultBranchOf(repo), repoPullRequests(repo)]);
   const branch = task?.branch;
   if (!task || !branch || !base || branch === base) return null;
-  return prs.find((pr) => pr.headRefName === branch)?.state === "MERGED" ? { repo, worktrees, task: { ...task, branch }, base } : null;
+  const ours = new Set(chats.map((t) => t.id));
+  const tabs = worktrees.filter((w) => w.path !== task.path && chats.some((t) => t.worktreePath === w.path) && all.every((t) => t.worktreePath !== w.path || ours.has(t.id)));
+  return prs.find((pr) => pr.headRefName === branch)?.state === "MERGED" ? { repo, tabs, task: { ...task, branch }, base } : null;
 }
 
-/** Its task's pull request merged: its worktree on a new branch off the default branch's newest, its agents' off that. */
+/** Its session's pull request merged: its own chat's worktree on a new branch off the default branch's newest, its tabs' off that. */
 async function pastMerged(thread: Thread): Promise<void> {
   const merged = await mergedTask(thread);
   if (!merged) return;
-  const { repo, worktrees, task, base } = merged;
+  const { repo, tabs, task, base } = merged;
   // Include the merge on origin, falling back to the locally known base when offline.
   await fetchMergeBranch(repo, base, "refresh").catch(() => null);
   const remote = await git(repo, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${base}`).then(() => true, () => false);
@@ -141,9 +148,9 @@ async function pastMerged(thread: Thread): Promise<void> {
     return name;
   };
   const onto = await moveOn(task, remote ? `origin/${base}` : base);
-  // Its agents' branches with nothing of their own left out of it (all in its old branch, nothing not committed): off its new one.
-  for (const agent of worktrees) {
-    if (agent.task !== task.path || !agent.branch) continue;
+  // Its tabs' branches with nothing of their own left out of it (all in its old branch, nothing not committed): off its new one.
+  for (const agent of tabs) {
+    if (!agent.branch) continue;
     const taken = await git(repo, "merge-base", "--is-ancestor", agent.branch, task.branch).then(() => true, () => false);
     const clean = (await git(agent.path, "status", "--porcelain").catch(() => "?")).trim() === "";
     if (taken && clean) await moveOn({ ...agent, branch: agent.branch }, onto).catch(() => "");

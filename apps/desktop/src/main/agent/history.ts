@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { taskStatus, type TaskStatus } from "../../shared/kanban";
 import type { Label } from "../../shared/labels";
-import { isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
+import { lookup, sessionIdOf } from "../../shared/sessions";
+import { isAside, isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
 import { messageOf } from "../cli-agents/types";
@@ -68,19 +69,11 @@ function messagesOf(thread: Thread): { messages: Message[]; going: string | null
   return { messages: [...thread.messages, reply], going: live.id };
 }
 
-/** Each chat's task (its worktree's, a branch's task's; one without a folder, its own), and each task's first chat. */
-function tasksOf(threads: ThreadInfo[], branches: Record<string, string>) {
-  const keyOf = (t: ThreadHead) => {
-    const worktree = t.worktreePath;
-    if (!worktree) return t.id;
-    return Object.hasOwn(branches, worktree) ? (branches[worktree] ?? worktree) : worktree;
-  };
-  const roots = new Map<string, ThreadInfo>();
-  for (const t of [...threads].sort((a, b) => a.createdAt - b.createdAt)) {
-    const key = keyOf(t);
-    const own = t.worktreePath === null ? t.id === key : t.worktreePath === key;
-    if (own && !t.role && !t.archivedAt && !roots.has(key)) roots.set(key, t);
-  }
+/** Each chat's session (its own chat's id, by its link: shared/sessions.ts), and each session's own chat, open. */
+function tasksOf(threads: ThreadInfo[]) {
+  const byId = lookup<ThreadHead>(threads);
+  const keyOf = (t: ThreadHead) => sessionIdOf(t, byId);
+  const roots = new Map(threads.flatMap((t) => (keyOf(t) === t.id && !isAside(t) && !t.archivedAt ? [[t.id, t] as const] : [])));
   return { keyOf, roots };
 }
 
@@ -104,7 +97,8 @@ function statuses(threads: ThreadInfo[], keyOf: (t: ThreadHead) => string) {
       // Only whether each has a pull request open or merged: as last read will do (no worktree in focus), not all read afresh.
       if (project && !merge) merges.set(project, (merge = timeLimited(WAIT_MS, "Git is late.", () => projectWorktreeStatus(project, [])).catch(lastStatuses)));
       const worktrees: Partial<Record<string, { merge?: string }>> = (await merge) ?? {};
-      const state = worktrees[key]?.merge;
+      // Its pull request: its own chat's worktree's.
+      const state = root?.worktreePath ? worktrees[root.worktreePath]?.merge : undefined;
       return taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: state === "pr-open" || state === "merged" ? state : "none" });
     })();
     known.set(key, status);
@@ -196,10 +190,10 @@ async function localOf(thread: ThreadInfo, me: string, f: ChatFilters, seen: See
 /** This computer's chats the filters leave (none for others' only), each with what the tools say of it; never this chat. */
 async function localChats(ctx: ToolContext, store: Store, f: ChatFilters): Promise<Local[]> {
   if (!(await whoTakesMe(ctx.threadId, f.who))) return [];
-  const [threads, projects, { branches }, labels] = await Promise.all([store.threads(), store.projects(), store.layout(), store.labels()]);
-  const { keyOf, roots } = tasksOf(threads, branches);
+  const [threads, projects, labels] = await Promise.all([store.threads(), store.projects(), store.labels()]);
+  const { keyOf, roots } = tasksOf(threads);
   const window = { since: f.since === undefined ? -Infinity : timeOf(f.since), until: f.until === undefined ? Infinity : timeOf(f.until) };
-  const groupOf = labels.length === 0 ? () => null : taskLabels(threads, branches, labels);
+  const groupOf = labels.length === 0 ? () => null : taskLabels(threads, labels);
   const seen: Seen = { named: new Map(projects.map((p) => [p.id, p])), keyOf, roots, statusOf: statuses(threads, keyOf), groupOf, window };
   // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read. All at once: projects that are
   // late are waited for together.

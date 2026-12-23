@@ -98,10 +98,10 @@ export async function projectStatus(project: StoredProject, shown: Worktree[], f
       const own = prs.filter((pr) => pr.headRefName === branch);
       const mine = new Set([branch, ...(w.past ?? [])]);
       const since = folder.birthtimeMs || 0;
-      // A task's branches started off it, so they have its commits: they don't count as having taken them in.
-      const taskBranches = worktrees.flatMap((b) => (b.task === w.path && b.branch ? [b.branch] : []));
-      // Its branch's base: its task's branch, for an agent's; else the default one.
-      const baseBranch = (w.task && worktrees.find((t) => t.path === w.task)?.branch) || defaultBranch;
+      // The branches the app made off it have its commits: they don't count as having taken them in.
+      const taskBranches = worktrees.flatMap((b) => (b.from === w.path && b.branch ? [b.branch] : []));
+      // Its branch's base: the one's it was made off, for a tab's; else the default one.
+      const baseBranch = (w.from && worktrees.find((t) => t.path === w.from)?.branch) || defaultBranch;
       const head = w.branch ? refs.get(`refs/heads/${w.branch}`) : undefined;
       const at = JSON.stringify([head, refs.get(`refs/heads/${defaultBranch}`), refs.get(`refs/remotes/origin/${branch}`), own[0]?.state]);
       const ownPrs = prs.filter((pr) => mine.has(pr.headRefName) && pr.createdAt >= since);

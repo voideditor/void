@@ -40,7 +40,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
     }),
     propose_session_merge: tool({
       description:
-        "Propose merging another of the user's sessions in this project into this one, when both work on the same thing: its chats become agent tabs of this session (in a repository, its worktree a branch of this one's), and its row leaves the board. It waits for the user to merge or skip it. Find the session with list_chats (kind task).",
+        "Propose merging another of the user's sessions in this project into this one, when both work on the same thing: its chats become agent tabs of this session, each still working where it does, and its row leaves the board. It waits for the user to merge or skip it. Find the session with list_chats (kind task).",
       inputSchema: z.strictObject({
         session: z.string().trim().min(1).describe("The other session's chat id, from list_chats or search_chats"),
         reason: REASON,
@@ -54,7 +54,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         if (ctx.signal.aborted || (await ctx.unread?.())) return { session: from.title, shown: false, note: NOT_ASKED };
         const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, chats: 1 + plan.agents.length, reason });
         if (answer !== true) return { session: from.title, ...skipped(answer) };
-        const moved = await mergeSessions(store, into, from, plan);
+        const moved = await mergeSessions(store, into, from);
         // Told as a drag tells them (the user's call, Dec 22): but this chat, which this answer tells.
         await tellJoined(store, into, { from, moved }, ctx.threadId);
         stateChanged();

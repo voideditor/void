@@ -19,8 +19,8 @@ export function linesOf(status: WorktreeStatus | undefined): { added: number; re
 }
 
 /**
- * An agent's tab's own worktree, its lines' (each tab its own): its branch's; else one of its own that isn't the task's. Never
- * the task's: a new agent's chat is there only till its branch is made, and the Main agent's tab has its lines.
+ * A tab's own worktree, its lines' (each tab its own): its branch's; else where it works, if that isn't where its session's own
+ * chat works. Never that: a new tab's chat is there only till its branch is made, and the session's own tab has its lines.
  */
 function ownWorktree(branch: string | undefined, chat: string | null, task: string | undefined): string | undefined {
   if (branch) return branch;
@@ -46,8 +46,8 @@ export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, ch
 
 /**
  * A tab dragged (sessionDrag.tsx), any of a session of yours (the user's call, Dec 22: "any of them should be draggable out"):
- * along its bar, its place; out, a session of its own; onto another session, that one's tab (main/sessionMoves.ts: its own
- * branch taken with it, else a copy made of where it works). The session's own tab, the whole session, as its row is.
+ * along its bar, its place; out, a session of its own; onto another session, that one's tab (main/sessionMoves.ts: its link
+ * alone, where it works as it was). The session's own tab, the whole session, as its row is.
  */
 function draggedOf(shell: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, label: string): Dragged | null {
   const root = shell.taskRoot;
@@ -81,8 +81,8 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
     read: () => reachTab(chat, branch?.path ?? chat.worktreePath),
     onPick: () => pickThread(chat.id),
-    // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
-    onClose: () => (branch && task ? actions.removeAgent(chat.id, task.projectId, branch.path, label) : actions.remove(chat.id, label)),
+    // One alone on a branch the app made goes with its branch, any other with its chat: asking first, either way.
+    onClose: () => (branch && chat.projectId ? actions.removeAgent(chat.id, chat.projectId, branch.path, label) : actions.remove(chat.id, label)),
   });
   // Each by its own name, as a session is (the user's call, Dec 22: "they all get the name of their session").
   return (agentChats ?? []).map((a) => toTab(a, a.chat.title));

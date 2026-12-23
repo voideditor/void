@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
 import { chatFamily, chatTitle, givenOf, namedAfter, NEW_TAB, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
+import { sessionAt } from "../shared/sessions";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
 
@@ -116,7 +117,8 @@ type Origin = Pick<Thread, "creator" | "deviceId">;
 
 /**
  * A task sent from a box, as the main process will save it (main/threads.ts saveChat), its message by the ID it's saved by,
- * its worktree, if it's to have one of its own, yet to be made.
+ * its worktree, if it's to have one of its own, yet to be made; one picked in a repository, a tab of the session working
+ * there (shared/sessions.ts sessionAt), if one does.
  */
 export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: string; messageId: string }, origin: Origin | undefined): Thread {
   const files = savedFiles(input.files);
@@ -128,10 +130,12 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
   const { currentTeam } = state.cloud;
   const now = Date.now();
   const worktree = project?.worktrees.find((w) => w.path === input.worktreePath);
+  const joins = worktree && project?.git ? sessionAt(state.threads, worktree.path) : null;
   const message = userMessage({ id: input.messageId, typed: text, files, createdAt: now });
   return {
     id: input.id,
     projectId,
+    ...(joins && { taskId: joins }),
     worktreePath: input.worktreePath,
     worktreeLabel: worktree?.label ?? "",
     title: chatTitle(given, namedAfter(text, files)),
@@ -146,15 +150,12 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
 }
 
 /**
- * A task's new tab, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
- * New session till its first message names it, with the latest settings a task's chats start with (`ai`'s). Shown in the
- * task's worktree till its own branch is made; a task with no worktree's, or one in a folder that isn't a repository's,
- * linked to its own chat (`taskId`).
+ * A session's new tab, as the main process will save it (main/threads.ts saveAgent): a plain chat linked to its own, `manager`
+ * (`taskId`), New session till its first message names it, with the latest settings a task's chats start with (`ai`'s).
+ * Shown where its session's own chat works till its own branch is made.
  */
 export function agentBeingMade(state: AppState, manager: ThreadHead, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = manager;
-  const project = state.projects.find((p) => p.id === projectId);
-  const linked = worktreePath === null || !project?.git;
   const teamId = manager.teamId ?? state.cloud.currentTeam;
   const now = Date.now();
   return {
@@ -162,7 +163,7 @@ export function agentBeingMade(state: AppState, manager: ThreadHead, id: string,
     projectId,
     worktreePath,
     worktreeLabel,
-    ...(linked && { taskId: manager.id }),
+    taskId: manager.id,
     // As the main process names it (saveAgent), so it's never renamed as it's saved.
     title: NEW_TAB,
     createdAt: now,

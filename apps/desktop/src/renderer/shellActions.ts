@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { useEffect, useState } from "react";
-import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type Project, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type ThreadInfo } from "../shared/types";
+import { isSideChat, type AgentThread, type AppCommand, type BrowserState, type ProjectSetup, type RepoReviewer, type TeamProjectLink, type ThreadInfo } from "../shared/types";
 import { api, on, platform } from "./api";
 import { attachmentKey } from "./attachmentFiles";
 import { useBackKeys } from "./backKeys";
@@ -17,8 +17,9 @@ import { findCommand } from "./find/state";
 import { startDeleting, whenMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
+import { archiveSession, deleteSession } from "./sessionActions";
 import type { NewProjectAsk } from "./newProject";
-import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
@@ -97,15 +98,19 @@ function removeOnce(key: string, run: () => Promise<void>) {
   void run().catch(report).finally(() => removing.delete(key));
 }
 
-/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it (unless `asked` already). */
+/**
+ * Delete a worktree by its path (an archived one, from Settings) and the chats in it, or one tab's branch (`name`), after
+ * confirming what goes with it (unless `asked` already).
+ */
 async function removeWorktree(s: Shell, projectId: string, path: string, { name, asked = false }: { name?: string; asked?: boolean } = {}) {
   const { label, detail } = await api.worktreeDeletion(projectId, path);
   const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
   if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
-  const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
   if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(boardTarget(s.state.projects, projectId, path)) : current);
   else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
-  const done = startDeleting({ paths: [path, ...branches] });
+  // Its chats gone at once, each with what goes with it (a session's own chat, its tabs: shared/newChat.ts chatFamily).
+  const chats = s.state.threads.filter((t) => t.worktreePath === path).map((t) => startDeleting({ chat: t.id }));
+  const done = [startDeleting({ paths: [path] }), ...chats];
   try {
     const { state } = await api.deleteWorktree(projectId, path);
     queryClient.setQueryData(stateKey, state);
@@ -113,7 +118,7 @@ async function removeWorktree(s: Shell, projectId: string, path: string, { name,
     void queryClient.invalidateQueries({ queryKey: stateKey });
     showError(`Couldn’t delete “${label}”`, err);
   } finally {
-    done();
+    for (const settle of done) settle();
     void queryClient.invalidateQueries({ queryKey: ["status", projectId] });
   }
 }
@@ -252,19 +257,8 @@ async function removeChat(s: Shell, id: string, name?: string, asked = false) {
 
 function taskActions(s: Shell) {
   return {
-    archiveWorktree: (projectId: string, worktreePath: string) =>
-      void (async () => {
-        const worktree = s.state.projects.find((p) => p.id === projectId)?.worktrees.find((w) => w.path === worktreePath);
-        if (!worktree) return;
-        // With uncommitted changes, ask first (they stay in its folder either way), as the window has them: reading them
-        // again here would leave its row a frame after its menu's gone.
-        const status = queryClient.getQueryData(statusQuery(projectId).queryKey)?.[worktreePath];
-        const description = `This will archive the chat, but the +${status?.added} -${status?.removed} changes will stay in the folder.`;
-        if (status && status.added + status.removed > 0 && !(await s.confirm({ title: `Archive “${worktree.label}”?`, description, action: "Archive" }))) return;
-        if (showing(s.state, s.view, projectId, worktreePath)) s.startNew(boardTarget(s.state.projects, projectId, worktreePath));
-        const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
-        await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
-      })().catch(report),
+    archiveSession: (id: string) => void archiveSession(s, id).catch(report),
+    deleteSession: (id: string, asked = false) => removeOnce(id, () => deleteSession(s, id, asked)),
     deleteWorktree: (projectId: string, path: string, asked = false) => removeOnce(path, () => removeWorktree(s, projectId, path, { asked })),
     removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, { name })),
     /** A chat opened: with its changes beside it, whole, from its first frame; `alongside`, what else opening it changes, then too. */

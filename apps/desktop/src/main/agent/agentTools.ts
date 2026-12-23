@@ -68,16 +68,16 @@ function modelFrom(ctx: ToolContext, model: string | undefined, otherwise: strin
 }
 
 /**
- * A branch of the task's (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
- * done in the task's after isn't in it), named after `title`, made as new worktrees are (the copy-on-write tool, unless
- * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's: one merged into
- * another session meanwhile (its worktree a branch now: main/sessions.ts), that one's.
+ * A branch off a worktree (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
+ * done in it after isn't in this one), named after `title`, made as new worktrees are (the copy-on-write tool, unless
+ * Settings says Git default), and marked as made off it (`layout.branches`), what its work's compared with. Whose tab works
+ * in it is the tab's own link, never this.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
   const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, changes: true, mode: await store.worktreeMode() });
   await serialized(async () => {
     const layout = await store.layout();
-    layout.branches[worktree.path] = layout.branches[task] ?? task;
+    layout.branches[worktree.path] = task;
     await store.saveLayout(layout);
   });
   return worktree;
@@ -106,7 +106,8 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
           const now = Date.now();
           // Named as its tab is: its title (unique among its parent's: titleFor), never its place.
           const messages = firstMessages(me, prompt, fork, { now, name, parent: "Main" });
-          const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, owed: true, ...source, messages };
+          // A tab of its session's (the lead's: its own chat), linked to it, wherever it works.
+          const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, taskId: me.id, owed: true, ...source, messages };
           await store.saveThread(made);
           return made;
         });

@@ -5,7 +5,7 @@ import type { BoardActions, LocalRow, MenuContext, Scope } from "./Kanban";
 import { labelMenu, labelsOf } from "./labels";
 import { revealOnBoard } from "./moved";
 import { openProject, ownsRow } from "./openProjects";
-import { editThread, markRead, markUnread } from "./queries";
+import { markRead, markUnread } from "./queries";
 import { repeatMenu } from "./repeatMenu";
 import type { MenuEntry } from "./RightClickMenu";
 import type { Confirm } from "./ConfirmDialog";
@@ -46,9 +46,9 @@ export function openRow(row: Row, { state, actions }: MenuContext) {
 }
 
 /** The board and sidebar share counts, history and where a history entry opens. */
-export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
+export function rowDetails(row: Row, { statuses, actions }: MenuContext) {
   return {
-    lines: linesOfRow(row, projects, statuses),
+    lines: linesOfRow(row, statuses),
     history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
@@ -61,15 +61,16 @@ function openPr(row: Row, url: string, actions: BoardActions) {
 }
 
 /**
- * Its Archive: its worktree archived (the app's own), or its own chat closed (one in no worktree, or in no repository); one
- * in a worktree the app didn't make can't be (null). Archived, it's off the board: Settings has it, to restore.
+ * Its Archive: its chats closed together, its own and its tabs (and the folders they work in that the app made, once no open
+ * chat works in one: main/sessionLife.ts), where its own chat works in a worktree the app made, or in no worktree, or in no
+ * repository; one in a repository's own checkout, or in a worktree the app didn't make, can't be (null). Archived, it's off
+ * the board: Settings has it, to restore.
  */
 function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: MenuContext): (() => void) | null {
   const where = projects.find((p) => p.id === chat.projectId);
   const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  if (where && worktree?.own) return () => actions.archiveWorktree(where.id, worktree.path);
   const loose = worktreePath === null || !where?.path || !where.git;
-  return loose ? () => editThread(chat.id, () => api.archiveThread(chat.id, true), (t) => ({ ...t, archivedAt: Date.now() })) : null;
+  return worktree?.own || loose ? () => actions.archiveSession(chat.id) : null;
 }
 
 /**
@@ -94,23 +95,12 @@ export function awayOf(row: LocalRow, context: MenuContext): MenuEntry[] {
 }
 
 /**
- * What a task's Delete… does: its worktree deleted; in a repository's own checkout, its chats (the checkout never: the
- * user's call, Dec 19, "u should always have the ability to delete a row if it belongs to you"); else its own chat.
+ * What a session's Delete… does: its chats deleted, its own and its tabs, and the folders they work in that the app made and
+ * no other chat works in (main/sessionLife.ts); a repository's own checkout never, nor a worktree the app didn't make (the
+ * user's call, Dec 19, "u should always have the ability to delete a row if it belongs to you").
  */
 function removeOf(row: LocalRow, context: MenuContext): () => void {
-  const what = removalOf(row, context);
-  return what.kind === "chat" ? () => context.actions.remove(what.id) : () => context.actions.deleteWorktree(what.projectId, what.path);
-}
-
-/** What deleting a task deletes: its worktree, or (in a repository's own checkout, or none) its chat. */
-/** What deleting a task deletes: its worktree (and its branches), or its own chat. */
-type Removal = { kind: "worktree"; projectId: string; path: string } | { kind: "chat"; id: string };
-
-function removalOf({ chat, worktreePath }: LocalRow, { projects }: MenuContext): Removal {
-  const where = projects.find((p) => p.id === chat.projectId);
-  const worktree = where?.worktrees.find((w) => w.path === worktreePath);
-  if (!where || !worktree || worktree.isMain) return { kind: "chat", id: chat.id };
-  return { kind: "worktree", projectId: where.id, path: worktree.path };
+  return () => context.actions.deleteSession(row.chat.id);
 }
 
 export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "sidebar"): MenuEntry[] {
@@ -144,19 +134,15 @@ export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm):
   const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished) }] : [];
   const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread) }] : unmark;
   const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
-  const deletions = local.map((r) => removalOf(r, context));
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.
   return parts(read, [labelMenu(labelsOf(context.state), local.map((r) => r.chat))], [
     ...(archives.length > 0 ? [{ label: `Archive ${archives.length}`, key: "a", run: () => archives.forEach((archive) => archive()) }] : []),
-    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(deletions, context.actions, confirm) },
+    { label: `Delete ${local.length}…`, key: "d", danger: true, run: () => void deleteAll(local.map((r) => r.chat.id), context.actions, confirm) },
   ]);
 }
 
 /** Several sessions deleted, asked about once: each then deleted as its own Delete… does, not asked again. */
-async function deleteAll(removals: Removal[], actions: MenuContext["actions"], confirm: Confirm) {
-  if (!(await confirm({ title: `Delete ${removals.length} sessions?`, description: "Deletes their chats and worktrees. Can’t be undone.", action: "Delete", danger: true }))) return;
-  for (const r of removals) {
-    if (r.kind === "chat") actions.remove(r.id, undefined, true);
-    else actions.deleteWorktree(r.projectId, r.path, true);
-  }
+async function deleteAll(sessions: string[], actions: MenuContext["actions"], confirm: Confirm) {
+  if (!(await confirm({ title: `Delete ${sessions.length} sessions?`, description: "Deletes their chats and worktrees. Can’t be undone.", action: "Delete", danger: true }))) return;
+  for (const id of sessions) actions.deleteSession(id, true);
 }

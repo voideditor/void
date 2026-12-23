@@ -31,8 +31,11 @@ export interface Worktree {
   branch: string | null;
   /** The repository's own checkout, which the app doesn't show: it shows only the worktrees. */
   isMain: boolean;
-  /** A branch a task started: the task's worktree path. A task (any other worktree) has none. */
-  task?: string;
+  /**
+   * Made by the app off another of the project's worktrees (a tab's branch, an agent's: main's `layout.branches`): that one's
+   * path, what its work's compared with. Never whose session a chat working in it is: each chat says that (shared/sessions.ts).
+   */
+  from?: string;
   /** Made by Void: in a folder it makes worktrees in. Only these can be archived; other apps' are theirs to put away. */
   own?: boolean;
   /**
@@ -393,7 +396,11 @@ export interface ThreadHead {
   teamId?: string;
   /** Human sends awaiting the team's usage check. Only IDs leave a private chat. Cleared after acknowledgment. */
   pendingTeamSends?: { id: string; at: number; reserved?: true }[];
-  /** An agent of a task with no worktree: that task's own chat's ID (one with a worktree, its worktree says whose it is). */
+  /**
+   * A tab's session: its own chat's ID (shared/sessions.ts), wherever each works (the user's call, Dec 22: where they work
+   * "should be completely independent and unrelated"). None: a session's own chat, a side chat or a background agent (in the
+   * session of the chat it's beside or helping).
+   */
   taskId?: string;
   /**
    * The chat that started it (docs/design.md, Agents): the Main agent, for an agent it started (start_agent) or one + made;
@@ -417,7 +424,7 @@ export interface ThreadHead {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
-  /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
+  /** What it is in its task (unset: a session's own chat, its main agent; or, linked to one, a tab a board's box made beside it). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
   sideOf?: string;
@@ -475,7 +482,8 @@ export interface Recurring extends Schedule {
 }
 
 /**
- * A chat's part in its task (Thread.role): an agent (a plain chat, on a branch of the task's); a side chat (a plain chat in
+ * A chat's part in its task (Thread.role): an agent (a tab: a plain chat linked to its session, `taskId`, on a branch of its
+ * own as a rule); a side chat (a plain chat in
  * the column beside another, `sideOf`, in its worktree: no agent, no tab or row of its own); a background agent (a chat with
  * no tab, its parent's helper: its card in its parent's Background tab, never among the state's chats; closed on its own, in
  * Settings' Closed chats, ClosedBackgroundAgent); a reviewer, a task's reviewer agent from while tasks had those (its

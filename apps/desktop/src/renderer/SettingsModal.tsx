@@ -6,6 +6,7 @@ import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, PluginIcons } from "../shared/types";
 import { light, takeDeleteLight } from "./ui/light";
 import { api } from "./api";
+import { Find } from "./find/FindBar";
 import { queryClient } from "./queries";
 import { AccountSettings } from "./settings/AccountSettings";
 import { ChatSettings, ProviderSettings } from "./settings/AiSettings";
@@ -157,7 +158,7 @@ export function SettingsModal({ open, onOpenChange, section, onSectionChange, st
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Settings</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={at.section} part={at.part} onShownChange={onSectionChange} unsaved={unsaved} />
+          <SettingsPage findId="settings" sections={sections} shown={at.section} part={at.part} onShownChange={onSectionChange} unsaved={unsaved} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -217,7 +218,7 @@ export function ProjectSettingsPage({ project, cloud, onClose, onDelete, ...prop
           }}
         >
           <VisuallyHidden.Root asChild><Dialog.Title>Project settings for {project.name}</Dialog.Title></VisuallyHidden.Root>
-          <SettingsPage sections={sections} shown={shown} part={deleting && shown === "delete" ? ".setting" : null} onShownChange={setShown} unsaved={false} />
+          <SettingsPage findId={`project-settings:${project.id}`} sections={sections} shown={shown} part={deleting && shown === "delete" ? ".setting" : null} onShownChange={setShown} unsaved={false} />
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
@@ -365,7 +366,7 @@ function sectionAcross<Id extends string>(view: HTMLElement, sections: Section<I
  * scrolled from there. `part`, a part of the one shown that a link points at (placeOf): its middle at the page's middle, or as
  * near as the page scrolls, and lit as it's there (it may come once its section's read).
  */
-function SettingsPage<Id extends string>({ sections, shown, part, onShownChange, unsaved }: { sections: Section<Id>[]; shown: Id; part: string | null; onShownChange: (section: Id) => void; unsaved: boolean }) {
+function SettingsPage<Id extends string>({ findId, sections, shown, part, onShownChange, unsaved }: { findId: string; sections: Section<Id>[]; shown: Id; part: string | null; onShownChange: (section: Id) => void; unsaved: boolean }) {
   const page = useRef<HTMLDivElement>(null);
   const inView = useRef<Id | null>(null);
   // The one last scrolled to here, where that left it in the view and down the page: while it's still there, it stays chosen
@@ -442,9 +443,10 @@ function SettingsPage<Id extends string>({ sections, shown, part, onShownChange,
           </button>
         ))}
       </nav>
-      <div className="page-main">
+      <div className="page-main" onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
         <div className="titlebar" />
-        <div className="settings-page" ref={page} onScroll={onScroll} onPointerDown={stopKeeping} onKeyDown={stopKeeping} onWheel={stopKeeping}>
+        <Find id={findId} region="main" />
+        <div className="settings-page" ref={page} onScroll={onScroll}>
           {sections.map((s) => <SectionView key={s.id} section={s} state={state(s.id)} />)}
         </div>
       </div>

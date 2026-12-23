@@ -259,6 +259,38 @@ async function check(app) {
   await error.getByRole("button", { name: "Close" }).click();
   console.log("ok  Dictation inserts at the chat cursor, stops on click and reports errors without losing the draft.");
 
+  // Typing keeps its words, even ones the recognizer finishes later ("bu", "bug"). Speech goes on at the caret.
+  await input.fill("Fix");
+  const editing = await listen();
+  await say(editing, "the bu", "Fix the bu");
+  await input.press("Shift+Enter");
+  await input.pressSequentially("in Composer");
+  await say(editing, "the bug and its test", "Fix the bu\nin Composer and its test");
+  assert.equal(await tentative(), "test");
+  await input.evaluate((el) => el.setSelectionRange(3, 3));
+  await say(editing, "the bug and its test now", "Fix now the bu\nin Composer and its test");
+  await input.press("Escape");
+  assert.equal(await stopped(editing), true);
+  await start.waitFor();
+  assert.equal(await input.inputValue(), "Fix the bu\nin Composer and its test");
+  console.log("ok  The draft stays editable during dictation. Speech follows the caret, and Escape takes out only what came after.");
+
+  // Speech waits while an input method composes, then goes after what it typed.
+  await input.fill("Fix");
+  const composed = await listen();
+  const ime = await page.context().newCDPSession(page);
+  await ime.send("Input.imeSetComposition", { text: "か", selectionStart: 1, selectionEnd: 1 });
+  await draft("Fixか");
+  await update(composed, { type: "text", text: "the bug", isFinal: false });
+  await settle(page);
+  assert.equal(await input.inputValue(), "Fixか");
+  await ime.send("Input.insertText", { text: "火" });
+  await draft("Fix火 the bug");
+  await input.press("Escape");
+  assert.equal(await stopped(composed), true);
+  assert.equal(await input.inputValue(), "Fix火");
+  console.log("ok  An input method's composition holds speech back until it's done.");
+
   // Send uses the visible transcript immediately, even without a finished event.
   await input.fill("Review");
   const immediate = await listen();

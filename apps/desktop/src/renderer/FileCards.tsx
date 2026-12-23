@@ -324,7 +324,8 @@ async function addTo(target: Target, files: (File | PickedAttachment)[]) {
 export async function pickFor(box: HTMLElement | null, kind?: "file" | "folder") {
   const target = [...targets].find((item) => item.element === box);
   const field = box?.querySelector("textarea");
-  if (!target || !field || field.readOnly) return;
+  // Not while its button is off either: during dictation the picker would take the focus and end it.
+  if (!target || !field || field.readOnly || box?.querySelector(".composer-add:disabled")) return;
   try {
     await addTo(target, await api.pickAttachments(kind));
   } catch (err) {

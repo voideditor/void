@@ -1,5 +1,6 @@
 import { Check, LoaderCircle, Mic } from "lucide-react";
-import { useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type CompositionEvent, type FocusEvent, type KeyboardEvent as ReactKeyEvent, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { api, canDictate, on } from "./api";
 import { useShown } from "./kept";
 import { Tip } from "./Tip";
@@ -36,7 +37,19 @@ const hints: Record<Phase, string> = {
   finishing: "",
 };
 
-/** A replacement is always relative to the initial selection. Interim results can grow, shrink or disappear. */
+const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
+const wordsOf = (text: string) => [...segmenter.segment(text)].filter((part) => part.isWordLike);
+
+/**
+ * The words heard after those the user already has. The recognizer can still revise theirs (finish a word, add a capital):
+ * count past them rather than match them, and start at the next word, so none of theirs comes twice or in part.
+ */
+function unsaid(heard: string, said: string) {
+  const count = wordsOf(said).length;
+  return count ? heard.slice(wordsOf(heard)[count]?.index ?? heard.length) : heard;
+}
+
+/** A replacement is relative to the selection at the start or the last edit. Interim results can grow, shrink or disappear. */
 function insert(original: string, start: number, end: number, speech: string) {
   const words = speech.trim();
   if (!words) return { text: original, start, end };
@@ -194,6 +207,33 @@ function useTentativeWord(input: RefObject<HTMLTextAreaElement | null>) {
   return setWord;
 }
 
+/**
+ * Where speech goes: over the selection it started on, then, once the user types or moves the caret, at the caret, as typed
+ * words would. `said` is what of the transcript the user already has.
+ */
+function speechSpot(text: string, box: HTMLTextAreaElement) {
+  let base = text;
+  let at: Span = { start: box.selectionStart, end: box.selectionEnd };
+  let caret = at;
+  let heard = "";
+  let said = "";
+  const keep = (el: HTMLTextAreaElement) => {
+    base = el.value;
+    at = caret = { start: el.selectionStart, end: el.selectionEnd };
+    said = heard;
+  };
+  /** The draft with all that's been heard, and the caret after it. */
+  const place = (transcript: string, el: HTMLTextAreaElement | null) => {
+    if (el && (el.selectionStart !== caret.start || el.selectionEnd !== caret.end)) keep(el);
+    heard = transcript;
+    const spoken = unsaid(transcript, said);
+    const next = insert(base, at.start, at.end, spoken);
+    caret = next;
+    return { ...next, spoken };
+  };
+  return { keep, place };
+}
+
 interface Draft {
   draftId: string;
   text: string;
@@ -204,8 +244,40 @@ interface Draft {
 
 interface Recording {
   id: string;
+  /** The draft as dictation last saw it. Any other change stops dictation. */
   text: string;
+  /** Typed in: the words so far are the user's, and the next go at the caret. */
+  keep: (box: HTMLTextAreaElement) => void;
+  /** Writes the speech held while an input method composed. */
+  resume: () => void;
   stop: (reason: "finish" | "cancel" | "leave" | "send") => void;
+}
+
+/** The text box's keys, edits and focus, for the recording under way. */
+function useBoxEvents(current: RefObject<Recording | null>) {
+  const composing = useRef(false);
+  const keyDown = (event: ReactKeyEvent) => {
+    // Shift-Enter still starts a new line, and an input method keeps its keys.
+    if (!current.current || event.nativeEvent.isComposing) return false;
+    if (event.key !== "Escape" && (event.key !== "Enter" || event.shiftKey)) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) current.current.stop(event.key === "Escape" ? "cancel" : "finish");
+    return true;
+  };
+  const blur = (event: FocusEvent) => {
+    // Moving into a second input or a dialog ends dictation. The macOS permission prompt has no related target.
+    if (event.relatedTarget && !event.relatedTarget.closest(".composer-actions")) current.current?.stop("finish");
+  };
+  // Detach before submitting so a late correction can't land in the next draft.
+  const stopForSend = () => current.current?.stop("send");
+  // Typed in: the change is the user's, so dictation goes on (another action's would stop it).
+  const edit = (event: ChangeEvent<HTMLTextAreaElement>) => current.current?.keep(event.currentTarget);
+  const compose = (event: CompositionEvent) => {
+    composing.current = event.type === "compositionstart";
+    if (!composing.current) current.current?.resume();
+  };
+  return { composing, events: { keyDown, blur, stopForSend, edit, compose } };
 }
 
 export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft: Draft) {
@@ -214,12 +286,7 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
   const level = useRef(0);
   const [phase, setPhase] = useState<Phase | null>(null);
   const setWord = useTentativeWord(input);
-  const selection = useRef<Span | null>(null);
-  useLayoutEffect(() => {
-    const caret = selection.current;
-    if (caret) input.current?.setSelectionRange(caret.start, caret.end);
-    selection.current = null;
-  });
+  const { composing, events } = useBoxEvents(current);
   // Chats can leave the screen without unmounting. Never keep listening in a hidden tab or write into another draft.
   useLayoutEffect(() => () => current.current?.stop("leave"), [draft.draftId, shown, draft.busy]);
   // Another action can change the draft, for example taking back a queued message.
@@ -236,16 +303,32 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
     const session = crypto.randomUUID();
     level.current = 0;
     setPhase("starting");
-    const { selectionStart: start, selectionEnd: end } = el;
-    const write = (words: string, final: boolean) => {
+    const spot = speechSpot(draft.text, el);
+    let held: [string, boolean] | null = null;
+    const write = (text: string, final: boolean) => {
       if (current.current?.id !== session) return;
-      const next = insert(draft.text, start, end, words);
-      const tail = !final && /\S+$/u.exec(words.trim())?.[0];
-      setWord(tail ? { start: next.end - tail.length, end: next.end } : null);
-      current.current.text = next.text;
-      selection.current = next;
-      draft.onTextChange(next.text);
-      draft.onClearError();
+      // An input method's unfinished characters would be lost.
+      if (composing.current) return void (held = [text, final]);
+      const next = spot.place(text, input.current);
+      const tail = !final && /\S+$/u.exec(next.spoken.trim())?.[0];
+      recording.text = next.text;
+      // Drawn at once, so an edit always lands on the words it saw, and the caret never waits for a later draw.
+      flushSync(() => {
+        setWord(tail ? { start: next.end - tail.length, end: next.end } : null);
+        draft.onTextChange(next.text);
+        draft.onClearError();
+      });
+      input.current?.setSelectionRange(next.start, next.end);
+    };
+    const keep = (box: HTMLTextAreaElement) => {
+      spot.keep(box);
+      recording.text = box.value;
+      setWord(null);
+    };
+    const resume = () => {
+      const last = held;
+      held = null;
+      if (last) write(...last);
     };
     const done = (error?: unknown) => {
       if (current.current?.id !== session) return;
@@ -270,24 +353,12 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
       else setPhase("finishing");
       void api.stopDictation(session, cancel).catch(done);
     };
-    current.current = { id: session, text: draft.text, stop };
+    const recording: Recording = { id: session, text: draft.text, keep, resume, stop };
+    current.current = recording;
     void api.startDictation(session).catch(done);
   };
-  const keyDown = (event: ReactKeyEvent) => {
-    if (!current.current || (event.key !== "Enter" && event.key !== "Escape")) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    if (!event.repeat) current.current.stop(event.key === "Escape" ? "cancel" : "finish");
-    return true;
-  };
-  const blur = (event: FocusEvent) => {
-    // Moving into a second input or a dialog ends dictation. The macOS permission prompt has no related target.
-    if (event.relatedTarget && !event.relatedTarget.closest(".composer-actions")) current.current?.stop("finish");
-  };
-  // Detach before submitting so a late correction can't land in the next draft.
-  const stopForSend = () => current.current?.stop("send");
   const button = canDictate && <Dictation phase={phase} busy={draft.busy} toggle={toggle} />;
   const mode = phase && modes[phase];
   const meter = mode && <Meter input={input} level={level} mode={mode} />;
-  return { button, meter, keyDown, focus: prepare, blur, stopForSend, active: !!phase, hint: phase && hints[phase] };
+  return { button, meter, ...events, focus: prepare, active: !!phase, hint: phase && hints[phase] };
 }

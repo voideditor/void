@@ -1037,7 +1037,11 @@ share, and silence leaves dots. They rise quickly and settle more slowly. With r
 Clicking the check (“Stop dictation”) or pressing Enter finishes recognition and keeps the draft for editing.
 Send stays in place and immediately sends the visible draft, including any tentative word.
 The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
-An empty box says what is happening. The pickers below stay unchanged. Escape restores the original draft and selection.
+It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
+next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
+focus.
+An empty box says what is happening. The pickers below stay unchanged. Escape takes out the words dictated since the last
+edit (or the start) and restores the selection.
 
 ### Keys — `Keys`, `.keys`
 

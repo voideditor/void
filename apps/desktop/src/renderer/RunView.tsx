@@ -7,11 +7,10 @@ import { api } from "./api";
 import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
-import { IconIn, InterruptedIcon } from "./stateIcons";
+import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
-import { commandPreview } from "./ToolCall";
 
 type OpenFile = (file: string, line: number | null) => void;
 
@@ -49,7 +48,8 @@ function standing(item: WorkItem): string {
 
 /**
  * A background run's state in its row and on its page, changing in place (IconIn). Keep the words (including a command's
- * exit code) in the tooltip.
+ * exit code) in the tooltip. At it, the at-work dot a session's row has (the user's call, Dec 22: "can we use the same
+ * pulsing loader for in-progress items that we use in the left sidebar"), fading out as that dot as it ends.
  */
 export function StateIcon({ item }: { item: WorkItem }) {
   const label = standing(item);
@@ -62,7 +62,7 @@ export function StateIcon({ item }: { item: WorkItem }) {
 
 /** A run's state's icon, and what it shows (IconIn's `shows`): at it, interrupted, done, or failed or stopped. */
 function runState(item: WorkItem): { shows: string; icon: ReactNode } {
-  if (item.endedAt === null) return { shows: "progress", icon: <span className="state-icon-progress" /> };
+  if (item.endedAt === null) return { shows: "running", icon: <ActivityDot activity="running" /> };
   if (item.interrupted) return { shows: "interrupted", icon: <InterruptedIcon /> };
   if (item.exitCode === 0 && !item.stopped) return { shows: "done", icon: <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden /> };
   return { shows: "failed", icon: <CircleX size={14} className="run-state" data-ok="false" aria-hidden /> };
@@ -110,7 +110,9 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
         <div className="run-head">
           <WorkHead item={data.item} />
         </div>
-        <CommandTerminal command={commandPreview(data.item.title)} output={data.output} />
+        {/* The whole command after its prompt, as a terminal echoes it (the user's call, Dec 22: "even when i expand its just
+            showing the first 2 letters which i am pretty certain is just wrong"); its row and crumb keep its program. */}
+        <CommandTerminal command={data.item.title} output={data.output} />
       </div>
     );
   }
@@ -118,7 +120,7 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
   const turns = data?.chat?.map((m, i, all) => (i === all.length - 1 && m.role === "assistant" ? settled(m, data.item) : m));
   return (
     <RunView head={data && <WorkHead item={data.item} />} cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined}>
-      {turns ? <MessageList messages={turns} openCalls /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
+      {turns ? <MessageList messages={turns} /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} />}
     </RunView>
   );
 }

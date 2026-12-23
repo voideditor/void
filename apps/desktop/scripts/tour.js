@@ -69,7 +69,7 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 // Two groups, each by its dot in the box's group picker (kanban-box); no session's in one.
-fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "blue" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "purple" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -483,6 +483,18 @@ async function teamScreens() {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
     await shot("kanban-hover");
+    // Its group's dot clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
+    // user's call, Dec 22).
+    await page.locator(".kanban .task-row").first().locator(".task-label-button").click();
+    await page.locator(".label-menu").waitFor();
+    await sleep(200);
+    await shot("kanban-group-picker");
+    await page.locator(".label-menu .menu-item", { hasText: "New group" }).click();
+    await page.locator(".label-menu .label-swatches").waitFor();
+    await sleep(200);
+    await shot("kanban-group-new");
+    for (let i = 0; i < 3 && (await page.locator(".label-menu").count()); i++) await page.keyboard.press("Escape");
+    await page.locator(".label-menu").waitFor({ state: "detached" });
     const mod = process.platform === "darwin" ? "Meta" : "Control";
     for (const row of await page.locator(".kanban .task-row:not(.sub)").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
     await page.mouse.move(0, 400);
@@ -757,7 +769,8 @@ async function teamScreens() {
     await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
-    await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
+    // Its calls: a line, or a run of them, closed (as a chat's: the user's call, Dec 22).
+    await page.locator(".side-body .running-item .run-view :is(.tool-call, .tool-group)").first().waitFor();
     await sleep(800);
     await shot("running-agent");
     await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
@@ -930,7 +943,11 @@ async function teamScreens() {
     await page.locator(".thread-composer textarea").waitFor();
     await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer textarea", "Enter");
-    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running tools" }).locator("canvas.void-braille").waitFor();
+    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
+    // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
+    await page.mouse.move(0, 0);
+    await sleep(500);
+    await shot("chat-activity-line");
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
     // The stopped reply replaces its running group after the last saved message reaches the page.

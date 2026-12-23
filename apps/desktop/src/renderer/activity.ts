@@ -9,10 +9,13 @@ export const ActivityAtEnd = createContext(false);
 /** The runs a chat has open, by their first call's ID: one opened on the activity line is still open in its reply, and back. */
 export const OpenRuns = createContext<Set<string> | null>(null);
 
-/** Whether a run's open, kept with its chat's (OpenRuns) by its first call's ID; with none (a run's page), its own. */
-export function useRunOpen(id: string | undefined, opened: boolean): [boolean, (open: boolean) => void] {
+/**
+ * Whether a run's open, closed at first wherever it is (a background agent's or a review's page too: the user's call, Dec 22,
+ * "keep them open collapsed"): kept with its chat's (OpenRuns) by its first call's ID; with none (a run's page), its own.
+ */
+export function useRunOpen(id: string | undefined): [boolean, (open: boolean) => void] {
   const runs = useContext(OpenRuns);
-  const [own, setOwn] = useState(opened);
+  const [own, setOwn] = useState(false);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   if (!runs || !id) return [own, setOwn];
   const set = (open: boolean) => {

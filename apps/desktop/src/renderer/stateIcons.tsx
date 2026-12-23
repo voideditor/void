@@ -111,8 +111,8 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
  * Where a state's icon goes (`className`, one grid cell: a row's, a tab's, a run's), showing `icon`, which `shows` names: an
- * Activity, "interrupted" or "progress" (the looks its ::before draws, styles.css), or another. Changed while it's seen, the
- * new fades in over the old in --name-fade, as a name does (NameIn), the old drawn alone, as its ::before (`data-icon-was`,
+ * Activity or "interrupted" (the looks its ::before draws, styles.css), or another. Changed while it's seen, the new fades
+ * in over the old in --name-fade, as a name does (NameIn), the old drawn alone, as its ::before (`data-icon-was`,
  * as a line's old words are: WordsIn), so a check or a screen reader reads only what it shows now; both faded, it's let go,
  * and it's just its place again. `children`: what's there whatever it shows (Repeats' arrows, under its dot). Out of sight,
  * or with reduced motion, at once.

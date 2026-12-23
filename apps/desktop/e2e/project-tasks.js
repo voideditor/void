@@ -193,8 +193,9 @@ const launch = async () => {
     "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
     { atRest, pointed },
   );
-  // The session shown: its row's ⋯ at its end, the pointer away or not (Mathew's call, Dec 20: "if row is selected in sidebar it
-  // should show ..."), its status still at its start (Andrew's, Dec 21: "I want status on the left side").
+  // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
+  // dont want ... to be foreced to be there. only do it on hover like everyting else"; Mathew's, Dec 20, had it there), its
+  // status still at its start (Andrew's, Dec 21: "I want status on the left side").
   const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
@@ -205,9 +206,9 @@ const launch = async () => {
   }));
   const shownEnd = await until(async () => {
     const got = await endLook();
-    return got.selected && got.status === "visible" && got.more === "visible" ? got : null;
+    return got.selected && got.status === "visible" && got.more === "hidden" ? got : null;
   }, 3000);
-  check(!!shownEnd, "the session shown: its row's ⋯ at its end, the pointer away, its status still left of its title", shownEnd ?? (await endLook()));
+  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status still left of its title", shownEnd ?? (await endLook()));
   // Back to its board, no session shown, as the checks after this have it.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();

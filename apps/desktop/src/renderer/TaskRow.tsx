@@ -16,7 +16,7 @@ import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { RowPerson } from "./RowPeople";
-import { ActivityDot, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
+import { ActivityDot, IconIn, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
 
@@ -155,10 +155,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
-      <span className="task-state">
-        <RowState row={row} />
-      </span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
@@ -178,15 +176,24 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 }
 
 /**
- * What a session's doing, on its board row and its sidebar row alike: its dot alone (its agents at work, one asking you, or
- * done since you last looked); Repeats, its icon with the dot over it only while it's for you (overOf).
+ * What a session's doing, on its board row and its sidebar row alike, in its place there (`className`), changing in place
+ * (IconIn): its dot alone (its agents at work, one asking you, or done since you last looked); Repeats, its icon with the dot
+ * over it only while it's for you (overOf).
  */
-export function RowState({ row }: { row: Row }) {
-  if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
-  if (row.kind === "local" && row.interruptedId && !row.attentionId) return <InterruptedIcon />;
+export function RowState({ row, className }: { row: Row; className: string }) {
+  return <IconIn className={className} {...stateOf(row, useContext(OpeningRemote) === row.key && row.kind === "remote")} />;
+}
+
+/** A row's state's icon, and what it shows (IconIn's `shows`). */
+function stateOf(row: Row, opening: boolean): { shows: string; icon: ReactNode } {
+  if (opening) return { shows: "opening", icon: <LoaderCircle className="spin" size={14} aria-label="Opening session" /> };
+  if (row.kind === "local" && row.interruptedId && !row.attentionId) return { shows: "interrupted", icon: <InterruptedIcon /> };
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
-  if (row.group !== "recurring") return <ActivityDot activity={activityOf(row)} />;
-  return <StateIcon state={row.group} activity={overOf(row)} />;
+  if (row.group !== "recurring") {
+    const activity = activityOf(row);
+    return { shows: activity ?? "", icon: <ActivityDot activity={activity} /> };
+  }
+  return { shows: "recurring", icon: <StateIcon state={row.group} activity={overOf(row)} /> };
 }
 
 /**

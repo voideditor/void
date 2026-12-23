@@ -728,6 +728,8 @@ const litIn = (page, selector) =>
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
+  // Its dot faded in, if it came while the board was shown (docs/design.md, State icon: over 250ms).
+  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".task-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
   const marks = await taskRow.evaluate((row) => {
     const title = [...row.querySelector(".task-title").children];
     const dot = row.querySelector(".task-state .activity-dot");

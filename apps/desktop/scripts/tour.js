@@ -54,10 +54,13 @@ git(MAIN, "worktree", "add", "-q", "-b", "fix-totals", WT2);
 git(MAIN, "branch", "release/next", "main");
 write(WT, "src/checkout.ts", "export function checkout(cart: string[]) {\n  if (cart.length === 0) throw new Error('empty');\n  return { ok: true, items: cart.length };\n}\n");
 git(WT, "commit", "-qam", "Checkout returns a receipt");
-// A local push beside Fix totals' PR. Date it after the worktree's creation (the reflog rounds to seconds).
-execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/checkout-flow", "checkout-flow"], {
-  cwd: MAIN, env: { ...env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) + 5} +0000` },
-});
+// A local push beside Fix totals' PR, and one of Fix totals' own before its PRs (a line, not a link, in its See history).
+// Date them after the worktrees' creation (the reflog rounds to seconds).
+for (const branch of ["checkout-flow", "fix-totals"]) {
+  execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", `refs/remotes/origin/${branch}`, branch], {
+    cwd: MAIN, env: { ...env, GIT_COMMITTER_DATE: `${Math.floor(Date.now() / 1000) + 5} +0000` },
+  });
+}
 write(WT, "src/cart.ts", "export function total(items: { price: number; qty?: number }[]) {\n  return items.reduce((sum, item) => sum + item.price * (item.qty ?? 1), 0);\n}\n");
 write(WT, "src/receipt.ts", "export const receipt = (n: number) => `${n} items`;\n");
 write(WT, ".void/tests.json", JSON.stringify({

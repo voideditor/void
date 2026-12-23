@@ -205,6 +205,28 @@ const WILD = /[*?[\]{}()!\\]/;
 const MAX_PATTERN = 4096;
 
 /**
+ * What a glob pattern may ask of picomatch, which makes it a regular expression that backtracks: each * a loop over a name's
+ * letters, each ** over a path's names, each {…} or (…) a choice, every way tried for each file before it's passed over.
+ * Past these, a long file name (which an agent can make) takes the main process minutes, frozen: in a name of 255 letters,
+ * three * take 5 ms, four 0.3 s, six minutes; three ** in a path 500 deep, 0.2 s. Within them, 16 µs a crafted file.
+ * Extglobs (+(*)) are off: one alone took 2.5 s on 25 letters.
+ */
+const LIMIT = { stars: 3, globstars: 2, inAName: 2, groups: 4, choices: 32 };
+
+/** Why `pattern` is more than glob can match quickly; null if it isn't. A run of * (**) is one. */
+function tooHard(pattern: string): string | null {
+  const runs = (words: string) => words.match(/\*+/g) ?? [];
+  const stars = runs(pattern);
+  const fits =
+    stars.length <= LIMIT.stars &&
+    stars.filter((run) => run.length > 1).length <= LIMIT.globstars &&
+    pattern.split("/").every((name) => runs(name).length <= LIMIT.inAName) &&
+    (pattern.match(/[{(]/g)?.length ?? 0) <= LIMIT.groups &&
+    (pattern.match(/[,|]/g)?.length ?? 0) <= LIMIT.choices;
+  return fits ? null : `${pattern} is more than glob can match quickly: at most 3 * or ** (2 of them **, and 2 in one name), and 4 {…} or (…) with 32 choices in all. Use a simpler pattern, or grep.`;
+}
+
+/**
  * A glob pattern's start, the folder it names before any wildcard ("../notes", "/etc", "src"; "", the worktree), and the
  * rest, from there. Its last name is the rest's (a file's, matched as itself), but for "." and "..": all that's in them.
  */
@@ -247,14 +269,17 @@ async function startOf(pattern: string, options: GlobOptions): Promise<string | 
 export function searchTools(ctx: WorktreeContext) {
   return {
     glob: tool({
-      description: "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first.",
+      description:
+        "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first. At most 3 * or ** in a pattern (2 in one name) and 4 {…}.",
       inputSchema: z.object({ pattern: z.string().max(MAX_PATTERN) }),
       // Where it looks is its pattern's start, as it is on disk (located): outside the worktree, once the user allows it, its
       // files by their full paths. tinyglobby is given the rest, from there, and mustn't start anywhere else.
       execute: async ({ pattern }, { toolCallId }) => {
+        const hard = tooHard(pattern);
+        if (hard) throw new Error(hard);
         const { start, rest } = startAndRest(pattern);
         const { full, outside, failed } = await located(ctx, start);
-        const options = { cwd: full, dot: true, followSymbolicLinks: false, ignore: ["**/node_modules/**", "**/.git/**"], signal: ctx.signal };
+        const options = { cwd: full, dot: true, extglob: false, followSymbolicLinks: false, ignore: ["**/node_modules/**", "**/.git/**"], signal: ctx.signal };
         if ((await startOf(rest, options)) !== full) throw new Error(`Can't tell where ${pattern} looks: begin it with the folder to look in, no wildcards in it (src/**/*.ts, ../notes/*.md).`);
         if (outside) await approveOutside(ctx, toolCallId, "glob", { verb: "List", path: full });
         if (failed) throw failed;

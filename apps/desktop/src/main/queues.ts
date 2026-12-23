@@ -2,7 +2,7 @@ import { sendSteers } from "./ai";
 import { store } from "./data";
 import type { Handlers } from "./ipc";
 import { going, stopGoing } from "./replies";
-import { sendNext, takeBack, waitToSendNow } from "./steering";
+import { sendingNow, sendNext, takeBack, waitToSendNow } from "./steering";
 
 /**
  * The user's queues of messages sent as a reply goes (docs/design.md, Steering a reply; the user's calls, Dec 23): each message
@@ -27,14 +27,16 @@ export function interruptFor(threadId: string): void {
 
 /** The send-now queue's wait over, or a queued message's send pressed: what's in that queue goes, or, with no reply going, is sent. */
 async function flushNow(threadId: string): Promise<void> {
-  const thread = await store.whole(threadId).catch(() => null);
-  if (!thread?.steers?.some((s) => s.queue === "now")) return;
+  if (!(await sendingNow(threadId))) return;
   if (going(threadId)) interruptFor(threadId);
   else await sendSteers(threadId);
 }
 
 /** The send-now queue's wait begun (again), from now. */
 export const sendNowSoon = (threadId: string) => waitToSendNow(threadId, (id) => void flushNow(id));
+
+/** The send-now queue sent with no wait: the agent's waiting on the user (a question of its this message puts away). */
+export const sendNowAtOnce = (threadId: string) => flushNow(threadId);
 
 export const queueHandlers = {
   unqueue: (threadId, ids) => takeBack(threadId, ids),
@@ -45,6 +47,6 @@ export const queueHandlers = {
   // The send-now queue first pointed at: its wait begun again (the user's call, Dec 23: "send now queue should reset timer again
   // if users mouse moves over the queue the first time it moves over only").
   waitAgain: async (threadId) => {
-    if ((await store.whole(threadId).catch(() => null))?.steers?.some((s) => s.queue === "now")) sendNowSoon(threadId);
+    if ((await store.whole(threadId).catch(() => null))?.steers?.some((s) => s.queue === "now" && !s.sending)) sendNowSoon(threadId);
   },
 } satisfies Partial<Handlers>;

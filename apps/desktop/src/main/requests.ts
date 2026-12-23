@@ -1,3 +1,4 @@
+import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
 import { answersTaken, replyTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type TextRequest, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
@@ -87,13 +88,17 @@ export function answerRequest(id: string, answer: RequestAnswer): void {
 }
 
 /**
- * Capture questions, message drafts and plugin proposals waiting when the user sent a chat message. Release them once that
- * message is saved: skipped, but with false (Skip's is null), so an agent that asked is told they wrote instead.
+ * Capture questions, message drafts and plugin proposals waiting when the user sent a chat message (`asked`, whether any were).
+ * Release them once that message is saved (`skip`): skipped, but with false (Skip's is null), so an agent that asked is told
+ * they wrote instead.
  */
-export function questionsAtSend(threadId: string): () => void {
-  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && (request.kind === "questions" || request.kind === "text" || request.kind === "message" || request.kind === "plugin"));
-  return () => {
-    for (const question of questions) question.resolve(false);
+export function questionsAtSend(threadId: string): { asked: boolean; skip: () => void } {
+  const questions = [...pending.values()].filter(({ request }) => request.threadId === threadId && PUT_AWAY_BY_A_MESSAGE.has(request.kind));
+  return {
+    asked: questions.length > 0,
+    skip: () => {
+      for (const question of questions) question.resolve(false);
+    },
   };
 }
 

@@ -75,7 +75,8 @@ test("a pending steer keeps the original sender", async () => {
   assert.equal(chat.steers, undefined);
 });
 
-test("adjacent local sends join by account ID, with no blank lines for file-only sends", async () => {
+test("adjacent local sends stay messages of their own, each its files and sender, a file-only one with no words", async () => {
+  // Never joined (the user's call, Dec 23: "messages should be indepedent and not concatenated").
   chat = { id: "chat", messages: [] };
   replies.set(chat.id, { state: "going" });
   const file = (filename) => ({ type: "file", filename, mediaType: "text/plain", url: "data:text/plain;base64,NDI=" });
@@ -83,14 +84,13 @@ test("adjacent local sends join by account ID, with no blank lines for file-only
   const send = (text, files, sender = owner) => addSteer(chat.id, { ...steerOf(text, files), sender });
   await send("", [a]);
   await send("", [b]);
-  assert.deepEqual(chat.steers.map((s) => s.text), [""]);
   await send("Check", [], { ...owner, name: "Samuel" });
-  await send("", [a]);
   await send("Check", []);
-  assert.deepEqual(chat.steers.map((s) => s.text), ["Check\nCheck"]);
-  const [sent] = await takeSteers(chat.id);
-  assert.equal(sent.sender.id, owner.id);
-  assert.deepEqual(sent.parts, [a, b, a, { type: "text", text: "Check\nCheck" }]);
+  assert.deepEqual(chat.steers.map((s) => [s.text, (s.files ?? []).map((f) => f.filename)]), [["", ["first.txt"]], ["", ["second.txt"]], ["Check", []], ["Check", []]]);
+  const sent = await takeSteers(chat.id);
+  assert.deepEqual(sent.map((m) => [m.sender.id, m.text]), [[owner.id, ""], [owner.id, ""], [owner.id, "Check"], [owner.id, "Check"]]);
+  assert.deepEqual(sent.map((m) => m.parts), [[a], [b], undefined, undefined]);
+  assert.equal(chat.steers, undefined);
 });
 
 test("inbox and cross-chat messages separate local sends even with the same sender ID", async () => {

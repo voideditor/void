@@ -1,6 +1,6 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { ArrowUp, Pencil, X } from "lucide-react";
-import { useMemo, useRef, type ReactElement, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
 import type { Message, Steer, Thread } from "../shared/types";
 import { api } from "./api";
@@ -71,17 +71,24 @@ const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
  * teammate's or an agent's, waiting too, as it was: nothing to take back.
  */
 export function useSteers(thread: Thread, messages: UIMessage[], restore: (words: string, files?: FileUIPart[]) => void): ReactNode {
-  const steers = useMemo(() => waiting(thread.steers, messages), [thread.steers, messages]);
+  /** Taken back (edit, ×): out of its queue in the frame its words go into the box, not when the chat's next state comes. */
+  const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(() => new Set());
+  const steers = useMemo(() => waiting(thread.steers, messages).filter((s) => !takenBack.has(s.id)), [thread.steers, messages, takenBack]);
   if (steers.length === 0) return null;
-  const now = steers.filter((s) => mine(s) && s.queue !== "later");
-  const later = steers.filter((s) => mine(s) && s.queue === "later");
+  // In a queue, the user's own (Steer.queue). The rest shown sent, nothing to take back: another's, one being sent (Steer.sending,
+  // the reply stopping for it), and one in no queue, taken in as the reply goes (as the app's).
+  const queued = (s: Steer, queue: Steer["queue"]) => mine(s) && !s.sending && s.queue === queue;
+  const now = steers.filter((s) => queued(s, "now"));
+  const later = steers.filter((s) => queued(s, "later"));
   const back = (ids: string[]) => void api.unqueue(thread.id, ids).then((taken) => {
-    if (taken.length > 0) restore(taken.map((s) => s.text).filter(Boolean).join("\n\n"), taken.flatMap((s) => s.files ?? []));
+    if (taken.length === 0) return;
+    setTakenBack((was) => new Set([...was, ...taken.map((s) => s.id)]));
+    restore(taken.map((s) => s.text).filter(Boolean).join("\n\n"), taken.flatMap((s) => s.files ?? []));
   }).catch((err: unknown) => showError("Couldn’t take it out of the queue", err));
   const go = (ids: string[]) => void api.sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
   return (
     <div className="steers">
-      {steers.filter((s) => !mine(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
+      {steers.filter((s) => !now.includes(s) && !later.includes(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
       {now.length > 0 && <Queue queue="now" steers={now} back={back} go={go} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
       {later.length > 0 && <Queue queue="later" steers={later} back={back} go={go} />}
     </div>

@@ -12,6 +12,8 @@ type Outgoing = { kind: "chat"; message: Message } | { kind: "steer"; message: S
 type Write = { id: string; text: string; files: FileUIPart[]; done: Promise<void> };
 /** Saves a message shown by its ID, as `sent`. */
 type Save = (id: string, sent: string) => Promise<void>;
+/** How a steer shows till it's saved: in its queue, or sent, going at once (Steer.queue, Steer.sending). */
+type SteerShown = Pick<Steer, "queue" | "sending">;
 
 /** A steer can arrive in the live reply before its save has reached the renderer. Hand off each preview by ID. */
 function unseen(outgoing: Outgoing[], thread: Thread, messages: UIMessage[]) {
@@ -96,15 +98,15 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
   };
   /**
    * `typed` and its files (`sent`) shown at once and saved (`save`) after the writes before; failed, `back` goes back in the box.
-   * A steer, in `queue` (Steer.queue).
+   * A steer, in its queue, or being sent (`how`: Steer.queue, Steer.sending).
    */
-  const write = async ({ typed, sent, back }: { typed: string; sent: FileUIPart[]; back: string }, kind: Outgoing["kind"], save: Save, queue?: Steer["queue"]) => {
+  const write = async ({ typed, sent, back }: { typed: string; sent: FileUIPart[]; back: string }, kind: Outgoing["kind"], save: Save, how?: SteerShown) => {
     const id = crypto.randomUUID();
     const state = queryClient.getQueryData<AppState>(stateKey);
     const sender = state?.cloud.me ?? (state?.accountId === thread.creator?.id ? thread.creator : undefined);
     const source = { id, files: sent, createdAt: Date.now(), ...(sender && { sender }) };
     const next: Outgoing = kind === "steer"
-      ? { kind, message: { ...source, text: typed, ...(queue && { queue }) } }
+      ? { kind, message: { ...source, text: typed, ...how } }
       : { kind, message: userMessage({ ...source, typed }) };
     setOutgoing((all) => [...all, next]);
     setSaving(true);
@@ -133,13 +135,13 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
     }
   };
   /** What's typed, with the box's files, the box emptied. */
-  const submit = (typed: string, kind: Outgoing["kind"], save: Save, queue?: Steer["queue"]) => {
+  const submit = (typed: string, kind: Outgoing["kind"], save: Save, how?: SteerShown) => {
     setText("");
     setFiles([]);
-    return write({ typed, sent: files, back: text || typed }, kind, save, queue);
+    return write({ typed, sent: files, back: text || typed }, kind, save, how);
   };
   /** The app's words for the user (a branch picked under the box: ChatBranch), sent alone: what's in the box left as it is. */
-  const say = (typed: string, kind: Outgoing["kind"], save: Save, queue?: Steer["queue"]) => write({ typed, sent: [], back: typed }, kind, save, queue);
+  const say = (typed: string, kind: Outgoing["kind"], save: Save, how?: SteerShown) => write({ typed, sent: [], back: typed }, kind, save, how);
 
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);

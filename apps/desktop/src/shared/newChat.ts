@@ -1,11 +1,14 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { placedAt } from "./kanban";
-import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead } from "./types";
+import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead, UserRequest } from "./types";
 
 // A new chat as it's saved, the window's and the main process's alike: the window shows one being made as it will be.
 
 /** Only adjacent inputs typed here can be one message. Never fold an incoming message or report into the user's words. */
 export const localInput = (m: Steer | Message) => !m.app && !m.inboxId && !m.viaChat && !m.fromAgent;
+
+/** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
+export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "text", "message", "plugin"]);
 
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 

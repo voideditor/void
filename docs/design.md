@@ -2428,6 +2428,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
+  As the queues wait, the reply's shown going on, its activity line saying what it's doing; once the send-now queue goes, its
+  messages are shown sent and the reply stopping (Steer.sending), in the same frame, Thinking into the next turn. The agent
+  waiting on the user's answer (a question, a message's draft, a plugin), the AI isn't running: Enter's message puts that
+  question away and goes at once, shown sent from the frame it's sent, before the agent's told the user wrote instead (it
+  would answer the put-away question first, without the message); ⌘↩'s leaves the question up, its turn ending once it's
+  answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
   then the later queue's, grayed a little (`--dimmed`). Each message, pointed at, has its edit (`Pencil`) and its send
   (`ArrowUp`) at its left: edit takes it out of its queue and puts it back in the input box, send sends it at once (the reply

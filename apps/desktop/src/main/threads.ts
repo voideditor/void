@@ -23,7 +23,7 @@ import { currentSender, origin } from "./origin";
 import { deleteTask, noProject } from "./projects";
 import * as recurring from "./recurring";
 import { going } from "./replies";
-import { sendNowSoon } from "./queues";
+import { sendNowAtOnce, sendNowSoon } from "./queues";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
@@ -133,23 +133,25 @@ export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promi
 async function prepare([threadId, value, attached, options]: Parameters<Handlers["sendMessage"]>) {
   const { text, files } = messageInput(value, attached);
   const id = newId(options?.id, "message");
-  const skipQuestions = questionsAtSend(threadId);
+  const questions = questionsAtSend(threadId);
   const [thread, sender] = await Promise.all([store.need(threadId), currentSender()]);
   if (thread.unassigned) await start(threadId);
   if (options?.pastMerge) await goOnPastMerge(threadId);
-  return { threadId, text, files, id, sender, skipQuestions };
+  return { threadId, text, files, id, sender, questions };
 }
 
 /** The page starts an idle chat's reply. If a steer misses the end of a reply, start the next one here. */
 async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
-  const { threadId, text, files, id, sender, skipQuestions } = await prepare(args);
+  const { threadId, text, files, id, sender, questions } = await prepare(args);
   const source = { id, ...(sender && { sender }) };
+  const later = steer && args[3]?.queue === "later";
   if (steer) {
     // A message of its own, never joined to the prompt or the one before it, waiting in its queue (the user's call, Dec 23):
     // send-now (Enter) goes 10 s after the newest of it came, the reply interrupted for it; later (⌘↩) once the turn's ended.
-    const queue = args[3]?.queue === "later" ? "later" : "now";
-    await steered(threadId, text, files, { ...source, queue });
-    if (queue === "now") sendNowSoon(threadId);
+    await steered(threadId, text, files, { ...source, queue: later ? "later" : "now", ...(!later && questions.asked && { sending: true as const }) });
+    // An agent waiting on the user's answer has its question put away by this message, so it goes at once, the reply
+    // interrupted before the agent's told they wrote instead; one for later leaves the question up, the turn's end waiting on it.
+    if (!later) await (questions.asked ? sendNowAtOnce(threadId) : sendNowSoon(threadId));
   } else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);
@@ -161,7 +163,7 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
     // A reply may have started after the page chose the idle-chat path. Its cursor skips inputs already in the prompt.
     going(threadId)?.onQueued?.();
   }
-  skipQuestions();
+  if (!later) questions.skip();
   track("message_sent", { kind: "message", with_files: files.length > 0 });
   return loadState();
 }

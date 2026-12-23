@@ -5,7 +5,7 @@ import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffec
 import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
-import { localInput, unansweredPrompt } from "../shared/newChat";
+import { localInput, PUT_AWAY_BY_A_MESSAGE, unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Steer, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, platform } from "./api";
@@ -117,18 +117,20 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
    * What's typed, with the box's files; or `given`, the app's words for the user (ChatBranch's), what's typed left in the box.
-   * While a reply's going, a message of its own in `queue`: "now" (Enter) or "later" (⌘↩), never joined to the prompt.
+   * While a reply's going, a message of its own in `queue`: "now" (Enter) or "later" (⌘↩), never joined to the prompt. Enter's,
+   * as the agent waits on the user's answer, puts that question away and goes at once (main/threads.ts send): shown sent.
    */
   const send = async (typed: string, given = false, queue: Steer["queue"] = "now") => {
     const files = given ? [] : draft.files;
     const kind = replying || draft.composer.saving ? "steer" : "chat";
+    const asked = queue === "now" && requests.some((r) => r.threadId === thread.id && PUT_AWAY_BY_A_MESSAGE.has(r.kind));
     openChatProject(thread);
     scroll();
     await (given ? draft.say : draft.submit)(typed, kind, async (id, sent) => {
       if (kind === "steer") return onSteer(sent, files, id, { queue });
       await onSend(sent, files, id);
       void sendMessage({ id, role: "user", parts: [...files, { type: "text", text: sent }] });
-    }, kind === "steer" ? queue : undefined);
+    }, kind === "steer" ? { queue, ...(asked && { sending: true as const }) } : undefined);
   };
   const submit = async (typed: string) => {
     if (typed.trim() === "/compact" && draft.files.length === 0) {
@@ -253,11 +255,13 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
 }
 
 function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, given, end, onGitHub, mark, children }: ChatLogProps) {
-  // The user's own message waiting, sent since the reply's prompt, is one the reply stops for (main/threads.ts interruptFor): it's
-  // shown stopped already. One sent before (kept by an edit for the reply it asks for: edits.ts) that reply takes in as it goes.
+  // The user's own messages being sent (Steer.sending), sent since the reply's prompt: the reply stops for them (main/queues.ts
+  // interruptFor), shown stopped from the frame they're shown sent. Not as they wait in a queue, the reply going on meanwhile
+  // (the user's call, Dec 23: Enter's wait 10 s, ⌘↩'s the turn's end). One kept by an edit for the reply it asks for (edits.ts),
+  // sent before, that reply takes in.
   const interrupting = useMemo(() => {
     const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
-    return waiting(thread.steers, messages).some((s) => localInput(s) && s.createdAt >= since);
+    return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && s.createdAt >= since);
   }, [thread.messages, thread.steers, messages]);
   const live = useMemo(() => {
     const last = messages.at(-1);

@@ -45,7 +45,7 @@ async function capture(app, page, suffix = "") {
   }
 }
 
-test("a message sent as the reply goes interrupts it: shown at once, on the same activity line, and the next turn answers it", async (t) => {
+test("a message sent as the reply goes waits in the send-now queue, then interrupts it: shown sent as it stops, on the same activity line, and the next turn answers it", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   // Stub the agent: each turn works till it's stopped, as a real one does. The store, MCP bridge, reports, streaming and
   // follow-up path are the app's own.
@@ -111,7 +111,9 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   await control.evaluate((c, args) => c.deliver(...args), [id, report]);
   await send("Also check refunds");
   const sent = (text) => log.locator(".user-message", { hasText: text });
-  const first = sent("Also check refunds");
+  // In the send-now queue till it goes (at once here: no wait under --mock-ai), then shown sent, the reply stopping for it.
+  const going = (text) => log.locator(".user-message:not(.queued)", { hasText: text });
+  const first = going("Also check refunds");
   await first.waitFor();
   const look = (el) => {
     const bubble = el.querySelector(".message");
@@ -145,6 +147,7 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   assert.ok(await planAfter("Also check refunds"), "the plan follows the chat's end, under the message sent after its reply");
   // Stop as the reply stops for a message: the message stays, unanswered, and nothing follows it.
   await send("Check shipping too");
+  await going("Check shipping too").waitFor();
   await page.locator('.composer button[aria-label="Stop"]').click();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
@@ -554,7 +557,7 @@ test("an interrupted save restores the unsent messages and a last-second accepta
   await enter(page, "Held input");
   await enter(page, "Another correction");
   await log.getByText("Another correction").waitFor();
-  assert.deepEqual(await log.locator(".steer .message-text").allTextContents(), ["Held input\nAnother correction"]);
+  assert.deepEqual(await log.locator(".steer .message-text").allTextContents(), ["Held input", "Another correction"]);
   await input.fill("Still typing");
   await save.evaluate((held) => held.reject(new Error("Test write failed")));
   await page.locator(".error-popup", { hasText: "Test write failed" }).waitFor();
@@ -602,24 +605,24 @@ test("an agent without live steering gets one ordered follow-up, even for repeat
   await enter(page, "Adjust tax");
   await attach(page, files[1]);
   await enter(page, "Check totals");
-  const combined = "Adjust tax\nAdjust tax\nCheck totals";
-  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.at(-1)?.text.endsWith("Check totals")), id);
+  // Each a message of its own, never joined (the user's call, Dec 23), the repeated one too; one turn after takes them all in.
+  const each = ["Adjust tax", "Adjust tax", "Check totals"];
+  await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.steers?.at(-1)?.text === "Check totals"), id);
   const { steers } = await savedChat(page, id);
-  assert.deepEqual(steers.map((s) => s.text), [combined]);
-  assert.deepEqual(steers[0].files.map((f) => f.filename), files);
+  assert.deepEqual(steers.map((s) => [s.text, (s.files ?? []).map((f) => f.filename)]), [[each[0], [files[0]]], [each[1], []], [each[2], [files[1]]]]);
   const bubbles = log.locator(".user-message .message-text");
-  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", combined]);
+  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...each]);
   assert.deepEqual(await log.locator(".steer .file-card-name").allTextContents(), files);
   assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request"]);
   await agent.evaluate((a) => a.end.resolve());
   await log.getByText("Answered together", { exact: true }).waitFor();
   await page.waitForFunction(async () => !(await window.api.getState()).replying.length);
   await log.locator(".reply-pending").waitFor({ state: "detached" });
-  assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request", withFiles(combined, ...files)]);
-  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", combined]);
+  assert.deepEqual(await agent.evaluate((a) => a.prompts), ["Initial request", [withFiles(each[0], files[0]), each[1], withFiles(each[2], files[1])].join("\n\n")]);
+  assert.deepEqual(await bubbles.allTextContents(), ["Initial request", ...each]);
   const saved = await savedChat(page, id);
   assert.equal(saved.steers, undefined);
-  assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.text), [combined]);
+  assert.deepEqual(saved.messages.filter((m) => m.steered).map((m) => m.text), each);
   assert.deepEqual(errors, []);
 });
 
@@ -826,7 +829,9 @@ test("a reply stopping for the user's message shows as it's saved from the frame
       const chat = document.querySelector(".messages:not([hidden]) .messages-inner");
       const reply = chat?.querySelector(":scope > .reply");
       const going = [...(chat?.querySelectorAll(":scope > .reply .tool-group-title") ?? [])].some((el) => el.textContent === "Running tools");
-      const frame = { chat: chat?.innerText ?? "", reply: reply?.innerText ?? "", going };
+      // Waiting in its queue, the reply goes on (the user's call, Dec 23); it stops as the message goes.
+      const queued = [...(chat?.querySelectorAll(".steer-queue .message-text") ?? [])].some((el) => el.textContent === "Also check refunds");
+      const frame = { chat: chat?.innerText ?? "", reply: reply?.innerText ?? "", going, queued };
       if (JSON.stringify(frame) !== JSON.stringify(frames.at(-1))) frames.push(frame);
       if (window.__frames === frames) requestAnimationFrame(look);
     };
@@ -841,10 +846,10 @@ test("a reply stopping for the user's message shows as it's saved from the frame
     window.__frames = null;
     return kept;
   });
-  const sent = frames.filter((f) => f.chat.includes("Also check refunds"));
+  const sent = frames.filter((f) => f.chat.includes("Also check refunds") && !f.queued);
   assert.ok(sent.length > 0);
   assert.deepEqual(frames.filter((f) => !f.reply.includes("Checking turn 1")), [], "the reply never leaves the chat as it stops, its state behind");
-  assert.deepEqual(sent.filter((f) => f.going || !f.reply.includes("Run sleep")), [], "its call shows Stopped from the frame the message does");
+  assert.deepEqual(sent.filter((f) => f.going || !f.reply.includes("Run sleep")), [], "its call shows Stopped from the frame the message shows sent");
   assert.equal((await savedChat(page, id)).messages[1].parts.find((p) => p.toolCallId === "call-1")?.errorText, "The user stopped this.");
 
   // Interrupted, then an earlier message edited before it's stopped: the message waits for the edit's reply, which goes as any,

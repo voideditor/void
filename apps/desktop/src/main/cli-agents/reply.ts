@@ -187,6 +187,9 @@ async function agentReply({ agent, found, tools, write, keepPartial, steers, ...
     write(error ? { type: "tool-output-error", toolCallId: id, errorText: output || "Failed.", dynamic: true } : { type: "tool-output-available", toolCallId: id, output, dynamic: true });
   };
   const emit = (event: AgentEvent) => {
+    // A stopped turn says no more, whatever its agent: a line it streams as it winds down (on a call the stop ended, say) isn't
+    // kept.
+    if (turn.signal.aborted && (event.type === "text" || event.type === "tool-start")) return;
     switch (event.type) {
       case "session":
         session = event.id;

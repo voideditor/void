@@ -211,6 +211,11 @@ export interface Steer {
    * agent's, the app's), taken in at the reply's next step.
    */
   queue?: "now" | "later";
+  /**
+   * Being sent (main/queues.ts flushNow): its queue's wait over, its send pressed, or written as the agent waited on the user's
+   * answer. Shown sent, the reply stopping for it, nothing to take back.
+   */
+  sending?: true;
   createdAt: number;
 }
 

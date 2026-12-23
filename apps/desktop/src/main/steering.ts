@@ -139,12 +139,24 @@ export async function takeBack(threadId: string, ids: string[]): Promise<Steer[]
   return back;
 }
 
-/** The user's own queued messages (`ids`) into the send-now queue, to go with it at once (the page's send). */
+/** The user's own queued messages (`ids`) into the send-now queue, being sent with it at once (the page's send): one change. */
 export async function sendNext(threadId: string, ids: string[]): Promise<void> {
   const wanted = new Set(ids);
   await store.update(threadId, (thread) => {
-    if (thread.steers) thread.steers = thread.steers.map((s) => (wanted.has(s.id) && own(s) ? { ...s, queue: "now" } : s));
+    if (thread.steers) thread.steers = thread.steers.map((s) => (wanted.has(s.id) && own(s) ? { ...s, queue: "now", sending: true } : s));
   }).catch(() => {});
+}
+
+/** The send-now queue being sent (Steer.sending), shown sent from now: whether there's any of it. */
+export async function sendingNow(threadId: string): Promise<boolean> {
+  const any = await store.update(threadId, (thread) => {
+    const steers = thread.steers ?? [];
+    const now = steers.filter((s) => s.queue === "now");
+    if (now.some((s) => !s.sending)) thread.steers = steers.map((s) => (s.queue === "now" ? { ...s, sending: true } : s));
+    return now.length > 0;
+  }).catch(() => false);
+  if (any) emit("state:changed");
+  return any;
 }
 
 /** Only the final draft save can interleave assistant parts with these new messages. Until then, a cursor
@@ -180,7 +192,8 @@ export function needsFollowUp(thread: Thread, reply: Going, from: number, steere
 export function appendSteers(thread: Thread, steers = thread.steers): Message[] {
   if (!steers?.length) return [];
   const now = Date.now();
-  const sent = steers.map(({ text, files, ...source }) => {
+  // Its queue and whether it was being sent are the steer's, not the message's.
+  const sent = steers.map(({ text, files, queue: _queue, sending: _sending, ...source }) => {
     const message: Message = { ...userMessage({ ...source, typed: text, files: files ?? [], createdAt: now }), steered: true };
     thread.messages.push(message);
     if (!source.app) noteTeamSend(thread, message);

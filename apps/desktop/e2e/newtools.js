@@ -366,10 +366,24 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(C, tool("read_file", { path: "notes.txt", offset: 2, limit: 1 })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);
-  // A file outside the worktree asks first, never just refused: denied, it isn't read; allowed, it is.
-  const away = path.join(WORK, "outside.txt");
+  // A file outside the worktree asks first, never just refused: its card says so, the path cut short (long here, so it is
+  // anywhere) and whole in its tooltip. Denied, it isn't read; allowed, it is.
+  const away = path.join(WORK, "notes kept outside the worktree for the read check", "older drafts of the release notes", "outside.txt");
+  fs.mkdirSync(path.dirname(away), { recursive: true });
   fs.writeFileSync(away, "kept outside");
-  ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Deny") }));
+  const outsideCard = async () => {
+    const title = page.locator(".asks .asks-title").last();
+    await title.locator(".asks-outside").waitFor({ timeout: 15000 });
+    const shown = await title.textContent();
+    await title.locator(".asks-outside-path").hover();
+    const tip = await page.locator(".tooltip").innerText({ timeout: 5000 }).catch(() => "");
+    await page.mouse.move(0, 0);
+    check(shown === `Read ${away}, outside this worktree`, "its card: what's done, the path, outside this worktree", shown);
+    check(await title.locator(".asks-outside-path .label").evaluate((el) => el.scrollWidth > el.clientWidth), "the path cut short where there isn't room", shown);
+    check(tip === away, "and whole in a tooltip", tip);
+    await answer("Deny")();
+  };
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: outsideCard }));
   part = partOf(message, "tool-read_file");
   check(part?.state === "output-error" && part.errorText.includes("The user declined this.") && !message.text.includes("kept outside"), "a file outside the worktree asks first: denied, it isn't read", part);
   ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Allow") }));

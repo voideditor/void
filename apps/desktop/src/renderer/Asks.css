@@ -92,6 +92,24 @@
   overflow-wrap: anywhere;
 }
 
+/* A file outside the worktree: on one line, its path cut short in its middle (its start, a .label, gives way with an
+   ellipsis; its file's name stays), what's done before it and where it is after it whole. */
+.asks-outside {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: pre;
+}
+
+.asks-outside-path {
+  display: flex;
+  min-width: 0;
+}
+
+.asks-outside-name {
+  flex: none;
+}
+
 /* Only a send alongside other decisions sits inside a tabbed group. */
 .asks > .chat-request {
   margin: 12px;

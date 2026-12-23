@@ -2,7 +2,7 @@ import { z } from "zod";
 import { withCommitCredit } from "../commitCredit";
 import { makePreview, PREVIEW_WAIT_S, type PreviewSource } from "../previews";
 import { commandShellName } from "../shellEnv";
-import { approve, located, tool, type ToolContext } from "./context";
+import { approve, approveOutside, located, tool, type ToolContext } from "./context";
 
 /** How a command reads PORT, in the shell that runs it. */
 const PORT = commandShellName === "PowerShell" ? "$env:PORT" : "$PORT";
@@ -35,7 +35,7 @@ export function previewTools(ctx: ToolContext) {
         else if (file !== undefined) {
           // A file outside the worktree is the user's to show, as it is to read.
           const { full, outside } = located({ ...ctx, cwd }, file);
-          if (outside) await approve(ctx, toolCallId, "read_file", `Show ${outside}`);
+          if (outside) await approveOutside(ctx, toolCallId, "read_file", { verb: "Show", path: full });
           source = { file: full };
         } else {
           const server = await withCommitCredit(command ?? "", commandShellName);

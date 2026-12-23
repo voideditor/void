@@ -227,9 +227,12 @@ export interface AppUpdate {
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
 export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
 
+/** A use of a file outside the chat's worktree, which the user allows each time: what's done ("Read"), and its full path. */
+export type OutsideUse = { verb: string; path: string };
+
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
+  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse }
   | MessagePermission | QuestionRequest | TextRequest
   | EnvRequest | PluginRequest
 );

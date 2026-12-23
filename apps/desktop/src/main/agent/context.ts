@@ -2,7 +2,7 @@ import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
 import path from "node:path";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -61,8 +61,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   requestTarget: { threadId: string; reviewer?: string };
   model: ProviderModel;
   signal: AbortSignal;
-  /** Asks the user before something that changes their machine; false if they decline. */
-  approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
+  /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
+  approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
   /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
   ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
@@ -126,11 +126,20 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
 }
 
 /**
- * Where `file` is: its absolute path, and, outside the worktree, how a request names it (`outside`). There, each use asks
- * the user first, a read too, as a command would (agent/files.ts); it's never just refused.
+ * Where `file` is: its absolute path, and whether it's outside the worktree. There, each use asks the user first, a read
+ * too, as a command would (approveOutside); it's never just refused.
  */
-export function located(ctx: WorktreeContext, file: string): { full: string; outside: string | null } {
+export function located(ctx: WorktreeContext, file: string): { full: string; outside: boolean } {
   const full = path.resolve(ctx.cwd, file);
   const relative = path.relative(ctx.cwd, full);
-  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative) ? `${full}, outside this worktree` : null };
+  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative) };
+}
+
+/**
+ * Throws (so the model sees why) unless the user allows this use of a file outside the worktree. Its card says so, the path
+ * cut short, whole on hover (renderer/Asks.tsx); its notification, whole. `detail` follows there: "(3 lines)".
+ */
+export async function approveOutside(ctx: ToolContext, toolCallId: string, tool: string, { detail, ...use }: OutsideUse & { detail?: string }): Promise<void> {
+  const summary = `${use.verb} ${use.path}, outside this worktree${detail ? ` ${detail}` : ""}`;
+  if (!(await ctx.approve(toolCallId, tool, summary, use))) throw new Error(SAID_NO.declined);
 }

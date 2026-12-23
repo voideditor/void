@@ -874,6 +874,14 @@ async function teamScreens() {
   await page.locator('.kanban .task-row[data-title="Plan the launch"]').waitFor();
   await sleep(300);
   await shot("no-project");
+  const shotFind = async (place, name, query) => {
+    if (ONLY.length && !ONLY.includes(name)) return;
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "find", false));
+    const find = place.locator(".find-input");
+    await find.fill(query);
+    await shot(name);
+    await find.press("Escape");
+  };
   // Open Project settings from the board's ⋯ menu.
   const projectSettings = page.locator(".page.project-settings");
   const openProjectSettings = async () => {
@@ -894,12 +902,13 @@ async function teamScreens() {
     await returnToBoard();
   }
   // A Git project's General settings include a local merge branch picker.
-  if (!ONLY.length || ONLY.includes("project-settings-git")) {
+  if (!ONLY.length || ONLY.includes("project-settings-git") || ONLY.includes("project-settings-find")) {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("shop")') }).click();
     await page.locator(".kanban .task-row").first().waitFor();
     await openProjectSettings();
     await projectSettings.locator('[data-section="general"] .project-folder-row').waitFor();
     await shot("project-settings-git");
+    await shotFind(projectSettings, "project-settings-find", "memories");
     await projectSettings.locator(".page-back").click();
     await returnToBoard();
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("No project")') }).click();
@@ -994,13 +1003,7 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
-  if (!ONLY.length || ONLY.includes("settings-find")) {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "find", false));
-    const find = page.locator(".page.settings .find-input");
-    await find.fill("worktree");
-    await shot("settings-find");
-    await find.press("Escape");
-  }
+  await shotFind(page.locator(".page.settings"), "settings-find", "worktree");
 
   // A newer version, downloaded: its small round button over Settings, at the left.
   await page.keyboard.press("Escape");

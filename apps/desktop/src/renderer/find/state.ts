@@ -73,8 +73,10 @@ const anchorIn = (area: Element | null | undefined) => area?.querySelector(".fin
  * the focus in the column beside the chat, its half's (gone since, its top's); anywhere else, the main area's.
  */
 function placeAt(inBrowser: boolean): Element | null {
-  // Radix hides the layers under a dialog. Find only in the Settings page in front, never in a page or chat behind it.
-  if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return anchorIn(document.querySelector('body > .page:not([aria-hidden="true"])'));
+  // Only the front dialog (the last portal) can answer. Settings pages have a find; other dialogs block it.
+  // Don't rely on aria-hidden: Radix leaves ancestors of live regions, like Find's count, exposed behind another page.
+  const dialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+  if (dialogs.length) return anchorIn(dialogs[dialogs.length - 1]);
   if (inBrowser) return anchorIn(document.querySelector(".browser-viewport[data-page]")?.closest(SIDE));
   if (lastSide?.isConnected) return anchorIn(lastSide);
   return (wasSide && anchorIn(document.querySelector(SIDE))) || document.querySelector('.find-place[data-region="main"]');

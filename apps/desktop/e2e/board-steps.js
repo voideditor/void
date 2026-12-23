@@ -238,8 +238,9 @@ const reviewers = () => {
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
   check((await row("Add the receipt").locator(".task-title > .label:only-child").count()) === 1 && (await justMe("Add the receipt")) === 1, "without history or changes a private task's title contains only its name; Just me in its who column");
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
-  // Pointed at, no tooltip (its name, See history, for screen readers alone), and no background (the user's call, Dec 21:
-  // "the bg on hover for PR/merge history column is bad remove"); its menu open, the background every open button has.
+  // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
+  // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
+  // active or any time").
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
   await boardHistory.hover();
@@ -249,7 +250,7 @@ const reviewers = () => {
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();
-  check(openBackground !== "rgba(0, 0, 0, 0)", "its history's menu open: the button has the open background", openBackground);
+  check(openBackground === "rgba(0, 0, 0, 0)", "its history's menu open: still no background", openBackground);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   check(same(listed, ["Pushed", "#7 In a PR", "#5 Totals, first go"]), "history keeps the latest push above both pull requests", listed);

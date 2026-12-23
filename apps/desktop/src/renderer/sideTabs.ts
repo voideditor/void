@@ -190,9 +190,15 @@ function without(half: Half, gone: (tab: SideTab) => boolean): Half {
   return { side, shown: (side.at(kept.length) ?? side.at(-1))?.key ?? null };
 }
 
-/** A chat's side chats (docs/design.md, A side chat), oldest first: its column's tabs. */
-export const sideChatsOf = (threads: readonly Pick<ThreadInfo, "id" | "sideOf" | "archivedAt" | "createdAt">[], key: string): string[] =>
-  threads.filter((t) => t.sideOf === key && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt).map((t) => t.id);
+/**
+ * A chat's side chats (docs/design.md, A side chat), oldest first: its column's tabs. A chat archived (its session's archived
+ * with it), those archived with it too, shown with it to read, as it is (not one closed before).
+ */
+export function sideChatsOf(threads: readonly Pick<ThreadInfo, "id" | "sideOf" | "archivedAt" | "createdAt">[], key: string): string[] {
+  const since = threads.find((t) => t.id === key)?.archivedAt;
+  const shown = (t: Pick<ThreadInfo, "archivedAt">) => !t.archivedAt || (since !== undefined && t.archivedAt >= since);
+  return threads.filter((t) => t.sideOf === key && shown(t)).sort((a, b) => a.createdAt - b.createdAt).map((t) => t.id);
+}
 
 /**
  * The column's chat tabs, its side chats' (`ids`, oldest first): one made elsewhere or opened again added at the end, one

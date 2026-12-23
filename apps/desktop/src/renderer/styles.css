@@ -1176,14 +1176,20 @@ svg {
   border-radius: var(--radius-full);
 }
 
-/* No status (ActivityDot's none): a ring in --faint, as big as a dot, where its dot would be, never a blank. */
+/*
+ * No status (ActivityDot's none), where its dot would be, never a blank: the at-work dot's quiet twin, its silver lit at its
+ * top left but still, no glow, at 45% (the user's call, Dec 22: "a gray version of the in-progress thing", Faded of its
+ * options; a --faint ring till then).
+ */
 .status-none {
   flex: none;
-  box-sizing: border-box;
   width: var(--dot);
   height: var(--dot);
-  border: 1px solid var(--faint);
   border-radius: var(--radius-full);
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%),
+    linear-gradient(134deg, var(--running-from), var(--running-to));
+  opacity: 0.45;
 }
 
 .activity-dot[data-activity="asking"] {

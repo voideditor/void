@@ -123,10 +123,10 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 
 /**
  * A row's dot, Claude's size (8 across): its agents at work (Beacon, silver flowing in a hue shift, lit, its glow breathing),
- * asking you (orange; it wins over at work), or done since you last looked (blue). With none of those, a faint ring in its
- * place, never a blank, on a tab, a sidebar row and a board row alike (the user's call, Dec 22: "on tabs, left sidebar, and
- * board - no blank status"; blank since Dec 17, "no longer put a dot if it should be blank"): the room before a name never
- * reads as padding, and a dot coming or going never moves a tab.
+ * asking you (orange; it wins over at work), or done since you last looked (blue). With none of those, the at-work dot's
+ * quiet twin in its place (still, faded: styles.css .status-none), never a blank, on a tab, a sidebar row and a board row
+ * alike (the user's call, Dec 22: "on tabs, left sidebar, and board - no blank status"; blank since Dec 17, "no longer put a
+ * dot if it should be blank"): the room before a name never reads as padding, and a dot coming or going never moves a tab.
  */
 export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
   if (!activity) return <span className={tab ? "status-none tab-icon" : "status-none"} aria-hidden />;

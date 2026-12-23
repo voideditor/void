@@ -1,4 +1,5 @@
-// The user's Stop ends every tool its reply has going, at once, and nothing it set going in the background: a command
+// The user's Stop ends every tool its reply has going, at once, and nothing it set going in the background (each turn here
+// its one message's, so Stop resets to it, and Undo reset brings the turn back as Stop left it): a command
 // (killed, all of it), a wait on a background command (check_background), a wait on a page (browser_wait, its polling over),
 // a background agent the turn waited on (its command killed too); each such call kept in the reply, ended Stopped (no
 // spinner, no warning). A command in the background and a background agent it didn't wait on go on. Then the same for a
@@ -112,12 +113,18 @@ async function launch(extra = {}) {
   };
   /** The going reply's line in the chat says `words` (its call at work). */
   const showing = (words) => until(() => page.locator(".thread:not([hidden]) .tool-call-title", { hasText: words }).count(), 10000);
-  /** The input box's Stop, then the reply's end: how long that took. */
+  /**
+   * The input box's Stop, then the reply's end: how long that took. Its turn's one message, Stop resets the chat to it (the
+   * user's call, Dec 23): Undo reset brings the turn back as Stop leaves it, its calls ended Stopped, stopped by the user.
+   */
   const stop = async () => {
     const from = Date.now();
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying()), 10000);
-    return Date.now() - from;
+    const took = Date.now() - from;
+    await page.locator(".thread:not([hidden]) .reset-undo button").click({ timeout: 5000 });
+    await until(() => saved().messages.at(-1)?.role === "assistant", 5000);
+    return took;
   };
   /** The chat's last call's line, the stopped one: its words, whether it turns or warns, and what it opens to. */
   const stoppedLine = async () => {

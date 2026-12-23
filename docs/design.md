@@ -180,7 +180,8 @@ error popups, `--shadow-lg` for dialogs. Anything raised has a 1px `--border` to
 
 ### Dimmed
 
-`--dimmed` (50%) marks what an edit will take away (Editing a message). Disabled is 40% (Button).
+`--dimmed` (50%) marks what an edit will take away (Editing a message), and grays the later queue's messages; `--dimmed-less`
+(65%) the send-now queue's, a little less (the user's call, Dec 23). Disabled is 40% (Button).
 
 ## Components
 
@@ -782,7 +783,8 @@ cube.
 
 A finished group's line says what its calls did, not “Ran tools” (the user's call, Dec 22). It has one part for each
 kind of call, most telling first, joined with commas, the first capitalized:
-- edits (`FilePen`, “Edited 2 files”, counted by the files they're on)
+- edits (`FilePen`, “Modified 2 files”, counted by the files they're on; a file changed is Modified, never Edited: the
+  user's call, Dec 23, "where Edited is used as an action word you should say Modified")
 - commands (`SquareTerminal`, “Ran 3 commands”)
 - the browser (`Globe`, “Used the browser”)
 - pages read (`Globe`, “Read 2 pages”)
@@ -793,7 +795,7 @@ kind of call, most telling first, joined with commas, the first capitalized:
 - anything else (“used 2 other tools”; on its own, “Used 2 tools”)
 
 Where all of a kind's calls did the same thing, its part uses that call's own words, then how often: “Ran node twice”.
-A file is named once, however often it was edited: “Edited ToolCall.css”. A line without a verb (“Preview: Settings
+A file is named once, however often it was changed: “Modified ToolCall.css”. A line without a verb (“Preview: Settings
 page”) is used as is only when it's the line's only part. The line's icon is its first part's; for anything else, that
 call's own icon, which it never shows (its words alone). Plans, compactions, reports, and failed or refused calls aren't counted. If nothing's left, the line
 says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
@@ -809,8 +811,10 @@ with it, open or closed. Opened, a run of calls is in a box under its line, neve
 `--hover` as it's pointed at, what it opens to under it, as far in as its words; what a call, a report or a message opens to
 is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
 nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
-Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); in
-an opened run, its row filled across with `--hover` as it's pointed at. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); one
+that changed it, its lines added and removed after its words, opens its change instead: Changes beside the chat on its turn's
+diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
+to the diff thing not the raw file"). In an opened run, its row filled across with `--hover` as it's pointed at. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
 at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
 "dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the thumbnails, gets
 `--hover` behind it. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
@@ -850,11 +854,12 @@ there's no plan at the bottom until the agent writes a new one.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
 “Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
 
-Keep the label, its line counts and its caret together on the left. Put the thumbnails at the row's end, and wrap them
-below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
+Keep the label, its line counts and its caret together on the left. Put the thumbnails on a row of their own under the line,
+at its left, however wide it is (the user's call, Dec 23: "where images appear on right of collapsible thing instead put them
+on row below to left"); what the line opens to goes under them. A file, screenshot or plugin image the agent saw gets a thumbnail.
 A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
 `--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
-Opening the run shows each call's own thumbnails on the right. A call that returns an image has no extra
+Opening the run shows each call's own thumbnails under its line. A call that returns an image has no extra
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
 
@@ -862,7 +867,7 @@ A call that changes files (an edit, a write, a patch: the app's tools, Claude Co
 agent's) shows the lines it changed in its line, 8 after its words and 7 before its caret, inside its fold button, never
 at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
 before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
-has them, a pixel up onto its words' baseline). Its thumbnails stay at the right. A write counts all its
+has them, a pixel up onto its words' baseline). Its thumbnails stay on their row under it. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -2318,6 +2323,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (every provider alike). At the chat's end, at the right, "Undo reset" (a link, `.reset-undo`) brings it all back, and the
   agent's conversation, taking its words out of the box if it still starts with them; it's there till anything's added to
   the chat. A message edited before this keeps its Undo edit. A bot's instructions are still edited, as below.
+  Stop, while a turn's one message is the user's, nothing sent into it or queued since, resets to that message, as its Reset
+  would (the user's call, Dec 23: "if it's the only message in the turn nothing in queue or sent then pressing stop buttpn
+  should count as if I pressed reset button on that message I sent"); Escape in the box too, as it's Stop. Undo reset then
+  brings the turn back as Stop would have left it, stopped by the user, Resume there. Otherwise Stop stops, as ever.
 - **Editing a message** (a bot's instructions, and a chat's before Dec 23; `UserBubble`, `main/edits.ts`): a message the user
   typed, including an answer, has a pencil under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent
   without words have none. Copy and Edit sit on the right.
@@ -2361,14 +2370,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   One card per message the user sends: a turn that only reports set going (a background command's, an agent's) goes on
   from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
   part. Not where files changed between them (no turn's): a card each.
-  The card is a box under the reply (a hairline of `--edge`, `--radius-lg`, no fill), open from the start and never shut: no
-  caret, no toggle, no line inside it (the user's calls, Dec 22: "should start autoexpanded and shoulkd not be collapsible
-  except for show more/showless and should have next to Chaged X files a button that says See changes", "no dividder line").
+  The card is a box under the reply (a hairline of `--edge`, `--radius-lg`, no fill), open from the start, no line inside it
+  (the user's calls, Dec 22: "should start autoexpanded ...", "no dividder line"). Its head's arrow, right after its words,
+  the sidebar's project arrow (`.row-expand`, `ChevronRight` 10, `--muted`, no fill of its own, a little brighter pointed at,
+  pointing down while open), folds all under the head away and back; only it does (the user's call, Dec 23: "a little
+  dropdown arrow to the immediate right of modified N files text and clicking just that arrow should collapse/expand
+  everything below it. No bg hover effect for it use same arrow we use type styles in sidebar").
   Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
   pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Modified 3
   files” (what was done first, in `--text`, never bold; the user's call, Dec 23: "Changed X files -> Modified X files"), and the
   totals at its right, no See changes in it (the user's call,
-  Dec 23: "why is the see changes still ... present and that row isnt hoverable anymore"); clicked anywhere, it opens the
+  Dec 23: "why is the see changes still ... present and that row isnt hoverable anymore"); clicked anywhere but its arrow, it opens the
   Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn counts from as
   its parent). A turn's edits have no Undo (the user's call, Dec 22: “it's
   unnecessary and adds complexity”). Then its first four files; with more, a last row says **See more** (in `--muted`, where
@@ -2376,8 +2388,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   which hides them again. Clicked, See more (or See less) keeps looking pointed at where it went, and nothing else around it
   does, till the pointer moves (`holdHover`), as every See more does: a long message's, a board part's, a project's in the
   sidebar (the user's call, Dec 23: "when u clcik see more in places, it shoud carry the hover over to the see less so its
-  clear"). Each file's row: `FileIcon` 14, its name, its folder (`--muted`, `--text-sm`, cut short), and its line
-  counts at the right; nothing says it's new or deleted (the user's call, Dec 22). Lines added and removed are a column each down
+  clear"). Each file's row: `FileIcon` 14, its name, and its line counts at the right; never its folder (the user's call,
+  Dec 23: "the lists of files shouldn't have the file path desc next to the file names"), nor that it's new or deleted (Dec 22). Lines added and removed are a column each down
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
@@ -2449,15 +2461,21 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   would answer the put-away question first, without the message); ⌘↩'s leaves the question up, its turn ending once it's
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
-  then the later queue's, grayed a little (`--dimmed`). Each message, pointed at, has its edit (`Pencil`) and its send
-  (`ArrowUp`) at its left: edit takes it out of its queue and puts it back in the input box, send sends it at once (the reply
-  interrupted for it). Under each queue, room kept for its × and its send, shown as the queue's pointed at: × takes all of
-  it out and puts it back in the box, send sends all of it at once. Back in the box, it goes above what's typed there, never
+  then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
+  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Each message, pointed at, has its edit
+  (`Pencil`) and its send (`ArrowUp`) at its left: edit takes it out of its queue and puts it back in the input box, send sends
+  it at once (the reply interrupted for it). Under each queue, always shown, its words (small ghost buttons, `--hover` behind
+  them pointed at): **Edit all**, which takes all of it out and puts it back in the box, and **Send all**, which sends all of it
+  at once; a queue of one, **Edit** and **Send** ("make it text Send all Edit all", "should always be visible not just on hover
+  and be buttons with bg hover effect", "if it's just 1 mesafe it shouldn't say send all ... it should just say send"). Back in the box, it goes above what's typed there, never
   over it (all of a queue's in the order they came, a blank line between). Nothing to reorder.
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
   Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
   running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
-  there ⌘↩ queues nothing. Stop stays Stop while it stops: pressed, the queued messages go as its reply ends, as ever.
+  there ⌘↩ queues nothing. Stop stays Stop while it stops: pressed, the queued messages go as its reply ends, as ever. The
+  app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're
+  queued, they're sent as it starts again, in their order (`steering.ts` sendLeftOver), and the reply the quit cut off goes on
+  and takes them in (`resumeAfterQuit.ts`).
   Running counts and the activity line follow the latest message immediately. Messages scroll with the conversation and
   use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts

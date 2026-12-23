@@ -205,12 +205,15 @@ async function check(page, app) {
       }));
     });
     assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
-    // A single image, several in an opened group, or the folded group's +N all end at their row's right edge.
-    const ends = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
+    // A single image, several in an opened group, or the folded group's +N all on a row under their line, at its left (the
+    // user's call, Dec 23: "where images appear on right of collapsible thing instead put them on row below to left").
+    const starts = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
       const row = strip.closest(".tool-call, .tool-group");
-      return row.getBoundingClientRect().right - strip.lastElementChild.getBoundingClientRect().right;
+      const head = row.querySelector(":scope > :is(.tool-call-head, .tool-group-head)");
+      const words = head.querySelector(":is(.tool-call-title, .tool-group-title)");
+      return { left: strip.getBoundingClientRect().left - words.getBoundingClientRect().left, under: strip.getBoundingClientRect().top >= head.getBoundingClientRect().bottom };
     }));
-    assert.ok(ends.length && ends.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(ends));
+    assert.ok(starts.length && starts.every((s) => Math.abs(s.left) <= 2 && s.under), JSON.stringify(starts));
   };
   const selected = async (i) => {
     const image = viewer.locator(".image-viewer-image");
@@ -256,12 +259,12 @@ async function check(page, app) {
   await aligned();
   await capture("collapsed");
   // Its counts right after its line, 8 on (the user's call, Dec 22: "put after the ran tools thing instead of right aligning
-  // it"), its pictures at the right; with room for only the counts after the label, the pictures under it, still at the right.
+  // it"); its pictures on a row of their own under it, at its left, however wide (Dec 23).
   const mixed = await page.locator(".tool-group").nth(1).evaluate((row) => {
     const box = (selector) => row.querySelector(selector).getBoundingClientRect();
     const measure = () => {
       const head = box(".tool-group-head"), counts = box(".tool-lines"), image = box(".tool-thumbnail");
-      return { wrapped: image.top >= head.bottom, right: row.getBoundingClientRect().right - image.right, after: counts.left - head.right };
+      return { wrapped: image.top >= head.bottom, left: image.left - box(".tool-group-title").left, after: counts.left - head.right };
     };
     const wide = measure();
     row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".tool-lines").width)}px`;
@@ -269,8 +272,8 @@ async function check(page, app) {
     row.style.removeProperty("width");
     return [wide, narrow];
   });
-  assert.deepEqual(mixed.map((m) => m.wrapped), [false, true]);
-  assert.ok(mixed.every(({ right, after }) => Math.abs(right) <= 0.5 && Math.abs(after - 8) <= 0.5), JSON.stringify(mixed));
+  assert.deepEqual(mixed.map((m) => m.wrapped), [true, true]);
+  assert.ok(mixed.every(({ left, after }) => Math.abs(left) <= 2 && Math.abs(after - 8) <= 0.5), JSON.stringify(mixed));
   await openMenu(thumbs.first().locator("img"));
   await copy(0);
   assert.ok(await viewer.isHidden());

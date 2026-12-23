@@ -226,6 +226,11 @@
   pointer-events: none;
 }
 
+/* It still takes a click where it is: See less pressed at once, the pointer still (a trackpad's second tap). */
+[data-hover-holding] > [data-hover-held] {
+  pointer-events: auto;
+}
+
 /* Icon buttons: 28 square (small: 24), the icon in --muted; pointed at, --hover; pressed or its menu open, --selected. */
 .icon-button {
   display: grid;

@@ -83,7 +83,10 @@ button:is(.tool-call-head, .tool-group-head),
   color: var(--warning);
 }
 
-/* Its pictures at the right, outside the fold button, below the line if need be. */
+/*
+ * Its pictures outside the fold button, on a row of their own under its line, at the left (the user's call, Dec 23: "where
+ * images appear on right of collapsible thing instead put them on row below to left"); what it opens to under them.
+ */
 .with-aside,
 .tool-aside {
   display: flex;
@@ -92,9 +95,13 @@ button:is(.tool-call-head, .tool-group-head),
   column-gap: 8px;
 }
 
+.with-aside {
+  row-gap: 4px;
+}
+
 .tool-aside {
-  margin-left: auto;
-  justify-content: flex-end;
+  flex-basis: 100%;
+  justify-content: flex-start;
 }
 
 /*

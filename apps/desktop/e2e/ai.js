@@ -442,11 +442,14 @@ const litIn = (page, selector) =>
     efforts,
   );
 
-  // 4. Stop mid-reply: the partial reply stays and is saved.
+  // 4. Stop mid-reply, its turn's one message: Stop resets the chat to it (the user's call, Dec 23), its words back in the box;
+  // Undo reset brings back the partial reply as Stop left it, saved.
   await send(page, "Stop me");
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
   await page.press(".composer textarea", "Escape"); // as the Stop button does
   await settled(page);
+  check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")), "stop (Esc), the turn's one message: reset to it, its words back in the box");
+  await page.locator(".messages:not([hidden]) .reset-undo button").click();
   // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
   await until(() => threads()[0].messages.at(-1)?.role === "assistant");
   msgs = threads()[0].messages;

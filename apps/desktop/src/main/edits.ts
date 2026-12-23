@@ -89,7 +89,9 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
   // undo reset button somewhere"; "should not affect files just messages".
   resetChat: async (threadId, messageId) => {
     messageAt(await store.need(threadId), messageId);
-    // A reply going stopped first, as Stop would; what's queued kept here, the user's own going back to the box below.
+    // A reply going stopped first, as Stop would; what's queued kept here, the user's own going back to the box below. Undo
+    // reset brings its turn back as Stop would have left it, stopped by the user (Resume there).
+    const stopping = replies.has(threadId);
     await interrupt(threadId, true);
     const taken = await store.update(threadId, (saved) => {
       const at = placeOf(saved, messageId);
@@ -97,7 +99,8 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
       if (!message) throw new Error("That message is gone.");
       const steers = saved.steers ?? [];
       const queued = steers.filter(own);
-      saved.reset = { previous: saved.messages.slice(at), at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...(saved.stopped && { stopped: saved.stopped }) };
+      const stopped = saved.stopped ?? (stopping ? { at: Date.now(), by: "you" as const } : undefined);
+      saved.reset = { previous: saved.messages.slice(at), at, ...(saved.agentSession && { agentSession: saved.agentSession }), ...(stopped && { stopped }) };
       saved.messages = saved.messages.slice(0, at);
       if (queued.length < steers.length) saved.steers = steers.filter((s) => !own(s));
       else delete saved.steers;

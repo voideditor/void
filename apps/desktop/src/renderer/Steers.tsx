@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
-import { ArrowUp, Pencil, X } from "lucide-react";
+import { ArrowUp, Pencil } from "lucide-react";
 import { useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
 import type { Message, Steer, Thread } from "../shared/types";
@@ -135,9 +135,11 @@ function Queue({ queue, steers, back, go, onFirstPoint }: QueueProps) {
           </div>
         </div>
       ))}
+      {/* Words, not icons, always shown (the user's calls, Dec 23: "make it text Send all Edit all", "should always be visible
+          not just on hover and be buttons with bg hover effect"; one message, "it should just say send"). */}
       <div className="steer-queue-actions">
-        <QueueButton label="Back to the message box" onClick={() => back(ids)}><X size={14} /></QueueButton>
-        <QueueButton label="Send all now" onClick={() => go(ids)}><ArrowUp size={14} /></QueueButton>
+        <button type="button" className="button small ghost" onClick={() => back(ids)}>{ids.length === 1 ? "Edit" : "Edit all"}</button>
+        <button type="button" className="button small ghost" onClick={() => go(ids)}>{ids.length === 1 ? "Send" : "Send all"}</button>
       </div>
     </div>
   );

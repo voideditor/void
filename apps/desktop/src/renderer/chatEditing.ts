@@ -1,8 +1,9 @@
-import type { FileUIPart } from "ai";
+import type { FileUIPart, UIMessage } from "ai";
 import { useMemo } from "react";
 import { localInput } from "../shared/newChat";
 import { ownsSession, type AppState, type Message, type Thread } from "../shared/types";
 import { api } from "./api";
+import { stopReply } from "./chat";
 import type { useDraft } from "./chatDraft";
 import { openProject } from "./openProjects";
 import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
@@ -50,6 +51,20 @@ function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
     const last = mine.at(-1);
     return { can: (id) => ids.has(id), ...stable, undoableEdit: last?.edit ? last.id : null };
   }, [thread.messages, readOnly, stable]);
+}
+
+/**
+ * Stop (the user's call, Dec 23: "if it's the only message in the turn nothing in queue or sent then pressing stop buttpn should
+ * count as if I pressed reset button on that message I sent"): the turn's one message the user's, nothing sent into it or queued
+ * since, the chat's reset to it, its words back in the box, Undo reset there. Else, or with nothing to reset with, Stop as ever.
+ */
+export function stopOrReset(thread: Thread, messages: UIMessage[], resetting: Resetting | null): void {
+  const [before, last] = thread.messages.slice(-2);
+  const live = messages.at(-1);
+  const lone = !thread.steers?.length && last?.role === "user" && localInput(last) && before?.role !== "user"
+    && !(live?.role === "assistant" && live.parts.some((p) => p.type === "steering-message"));
+  if (lone && resetting) void resetting.reset(last.id).catch(() => stopReply(thread.id));
+  else stopReply(thread.id);
 }
 
 /** The chat's Undo reset, while its last reset can be undone (nothing added since): what it put in the box taken out again. */

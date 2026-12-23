@@ -168,10 +168,25 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   check(
     await block(0).evaluate((el) => {
       const head = el.querySelector(".turn-edits-head");
-      return head instanceof HTMLButtonElement && !el.textContent.includes("See changes") && !el.querySelector("[aria-expanded]");
+      return head.querySelector(".turn-edits-open .turn-edits-title") !== null && !el.textContent.includes("See changes") && el.querySelectorAll("[aria-expanded]").length === 1;
     }),
-    "its head one button, no See changes in it; open from the start, nothing to shut it with four files or fewer",
+    "its head its words and its arrow, no See changes in it; open from the start",
   );
+  // Its arrow right after its words, the sidebar's (`.row-expand`; the user's call, Dec 23): folds its files away and back,
+  // opening nothing.
+  const arrow = block(0).locator(".turn-edits-head .row-expand");
+  const arrowAt = await block(0).evaluate((el) => {
+    const title = el.querySelector(".turn-edits-title").getBoundingClientRect();
+    const button = el.querySelector(".turn-edits-head .row-expand");
+    return { after: Math.round(button.getBoundingClientRect().left - title.right), open: button.getAttribute("aria-expanded"), turned: getComputedStyle(button.querySelector("svg")).rotate };
+  });
+  check(arrowAt.after >= 0 && arrowAt.after <= 4 && arrowAt.open === "true" && arrowAt.turned === "90deg", "its arrow right after its words, pointing down, its files shown", arrowAt);
+  const changesShown = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
+  const shownBefore = await changesShown();
+  await arrow.click();
+  check(await until(async () => (await rows(0)).length === 0, 3000) && (await arrow.getAttribute("aria-expanded")) === "false" && (await changesShown()) === shownBefore, "the arrow folds its files away, opening nothing", await rows(0));
+  await arrow.click();
+  check(await until(async () => (await rows(0)).length === 3, 3000) && (await arrow.getAttribute("aria-expanded")) === "true", "and back", await rows(0));
   check(
     (await page.evaluate(() => document.querySelector(".messages:not([hidden]) .reply:has(.turn-edits) > :last-child")?.classList.contains("turn-edits"))) === true,
     "the block is the reply's last part, after its words",

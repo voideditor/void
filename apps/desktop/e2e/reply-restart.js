@@ -326,6 +326,8 @@ test("Stop withdraws a reply the page hasn't started yet", async (t) => {
   });
   await page.evaluate((id) => window.api.sendSteer(id, "Check tax too", []), id);
   assert.deepEqual(await pending.evaluate((c) => c.received.promise), [id, true]);
+  // A message waiting to go: Stop stops, never resets (the user's call, Dec 23, only for a turn's one message).
+  await page.locator(".messages:not([hidden]) .user-message.steer").waitFor();
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   await page.waitForFunction(async () => (await window.api.getState()).threads[0].stopped?.by === "you");
   await pending.evaluate((c) => c.release.resolve());

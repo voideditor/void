@@ -10,6 +10,7 @@ import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
 import { useOpenFile } from "./fileLinks";
+import { useOpenChange } from "./TurnEdits";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
@@ -57,9 +58,12 @@ function programOf(command: string): string {
   return short(command.trim().split(/[\s=]/, 1)[0] ?? "");
 }
 
-/** Each verb a call's line starts with, asked for: under way, and done. */
+/**
+ * Each verb a call's line starts with, asked for: under way, and done. A file's changed in it, Modify, never Edit (the user's call,
+ * Dec 23: "where Edited is used as an action word you should say Modified").
+ */
 const VERBS = {
-  Run: ["Running", "Ran"], Start: ["Starting", "Started"], Read: ["Reading", "Read"], Write: ["Writing", "Wrote"], Edit: ["Editing", "Edited"],
+  Run: ["Running", "Ran"], Start: ["Starting", "Started"], Read: ["Reading", "Read"], Write: ["Writing", "Wrote"], Modify: ["Modifying", "Modified"],
   Delete: ["Deleting", "Deleted"], "Search for": ["Searching for", "Searched for"], "Search the web": ["Searching the web", "Searched the web"],
   Search: ["Searching", "Searched"], "Scrape for": ["Scraping for", "Scraped for"],
   "Look for": ["Looking for", "Looked for"], List: ["Listing", "Listed"], Open: ["Opening", "Opened"], "Go to": ["Going to", "Went to"],
@@ -84,7 +88,7 @@ const field = (key: string) => (i: Input) => str(i[key]);
 const run = (verb: Verb) => on(SquareTerminal, verb, command, programOf);
 const read = on(FileText, "Read", file, baseName);
 const write = on(FilePen, "Write", file, baseName);
-const edit = on(FilePen, "Edit", file, baseName);
+const edit = on(FilePen, "Modify", file, baseName);
 const webSearch = (query: string) => step(Search, "Search the web", query && `for ${clip(query)}`, query && `for ${query}`);
 /** Where a browser tool acts: an element's ref, or a point in a screenshot ("to_" for where a drag ends). */
 const spot = (i: Input, to = "") => str(i[`${to}ref`]) || [i[`${to}x`], i[`${to}y`]].flatMap((v) => (typeof v === "number" ? [Math.round(v)] : [])).join(", ");
@@ -134,7 +138,7 @@ const commitChanges: Describe = (i) => {
 /** Codex's gives a patch; Cursor's, the file. */
 const patch: Describe = (i) => {
   const files = [...str(i.input).matchAll(/^\*\*\* (?:Add|Update|Delete) File: (.+)$/gm)].map((m) => str(m[1]));
-  return files.length ? step(FilePen, "Edit", clip(files.map(baseName).join(", ")), files.join(", ")) : edit(i);
+  return files.length ? step(FilePen, "Modify", clip(files.map(baseName).join(", ")), files.join(", ")) : edit(i);
 };
 
 /** What each tool's calls do: the app's, and Claude Code's, Codex's, OpenCode's and Cursor's (and earlier versions' names). */
@@ -244,7 +248,7 @@ function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"
 /** The file a call reads, writes or edits, as its input names it; "" for any other (a patch's several, a deletion, a search). */
 function fileOf(part: Part): string {
   const verb = stepOf(part, "whole").verb;
-  return verb === "Read" || verb === "Write" || verb === "Edit" ? file(inputOf(part)) : "";
+  return verb === "Read" || verb === "Write" || verb === "Modify" ? file(inputOf(part)) : "";
 }
 
 /** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
@@ -324,7 +328,7 @@ const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.typ
   : [{ ...stepOf(part, "short"), name: getToolName(part), words: describeCall(part)[1] }]));
 
 /**
- * A run of calls in a reply, as one line, what they did ("Edited ToolCall.css, ran 2 commands"); opened, a line each. Done,
+ * A run of calls in a reply, as one line, what they did ("Modified ToolCall.css, ran 2 commands"); opened, a line each. Done,
  * a single call shows its own line. `id`: its first's.
  */
 export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
@@ -420,7 +424,7 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
   return (
     <MenuOn entries={() => menuOf(part)}>
       <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
-        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part}>{head}</OpensFile>}
+        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part} changed={!!lines && lines.added + lines.removed > 0}>{head}</OpensFile>}
         <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
@@ -429,15 +433,19 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
 }
 
 /**
- * A line with nothing under it: one that reads, writes or edits a file opens that file beside the chat, clicked anywhere on it,
- * as a reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ...
- * when I click one IT should open that file"); in an opened run of calls, filled across as it's pointed at. Else it's words.
+ * A line with nothing under it: one that reads, writes or edits a file opens it beside the chat, clicked anywhere on it, as a
+ * reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I
+ * click one IT should open that file"); one that changed it, its lines added and removed after it (`changed`), on its change, in
+ * Changes (Dec 23: "when there's +- change it should take you to the diff thing not the raw file"). In an opened run of calls,
+ * filled across as it's pointed at. Else it's words.
  */
-function OpensFile({ part, children }: { part: Part; children: ReactNode }) {
-  const open = useOpenFile();
+function OpensFile({ part, changed, children }: { part: Part; changed: boolean; children: ReactNode }) {
+  const openFile = useOpenFile();
+  const openChange = useOpenChange();
+  const open = changed && openChange ? openChange : openFile;
   const path = fileOf(part);
   if (!open || !path) return <div className="tool-call-head">{children}</div>;
-  return <button type="button" className="tool-call-head tool-call-opens" data-file={path} onClick={() => open(path)}>{children}</button>;
+  return <button type="button" className="tool-call-head tool-call-opens" data-file={path} data-opens={open === openChange ? "change" : "file"} onClick={() => open(path)}>{children}</button>;
 }
 
 /** The same short command name in the conversation and the Background tab. */

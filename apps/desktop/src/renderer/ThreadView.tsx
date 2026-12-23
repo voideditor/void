@@ -13,10 +13,10 @@ import { Answered } from "./Answered";
 import { Compacted, SentToAgent } from "./AppLines";
 import { Asks, requestAsk, waitingAsk, type Ask } from "./Asks";
 import { groupReports } from "./backgroundReports";
-import { chatFor, drawChat, isReplying, retryReply, stopReply } from "./chat";
+import { chatFor, drawChat, isReplying, retryReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
-import { openChatProject, useChatReset } from "./chatEditing";
+import { openChatProject, stopOrReset, useChatReset } from "./chatEditing";
 import { OutgoingMessage } from "./ChatMessage";
 import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer, type ComposerProps } from "./Composer";
@@ -32,7 +32,7 @@ import { activityWords, EndsWithActivity, runOf, type Activity } from "./Activit
 import { ChatPlan, checkedOff, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
 import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
-import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
+import { ReplyTurn, TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
 import { ResettingContext, UndoReset } from "./UserBubble";
@@ -75,7 +75,7 @@ interface ThreadViewProps extends Pick<ComposerProps, "stopping"> {
   onRun: ((command: string, chat?: string) => void) | undefined;
   onOpenFile: (file: string, line: number | null) => void;
   /** Changes beside it, on a turn's diff, optionally scrolled to a file. */
-  onOpenEdits?: ((to: string, file?: string) => void) | undefined;
+  onOpenEdits?: ((to: string | null, file?: string) => void) | undefined;
   /** Its own settings changed by its pickers (ChatPickers). */
   onSettingsChange: (change: SettingsChange) => void;
   onOpenSettings: () => void;
@@ -169,7 +169,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
                 draftId={thread.id}
                 {...draft.composer}
                 placeholder={replying ? QUEUEING : SEND}
-                onStop={active ? () => stopReply(thread.id) : undefined}
+                onStop={active ? () => stopOrReset(thread, messages, resetting) : undefined}
                 stopping={stopping}
                 onResume={resume}
                 autoFocus={autoFocus}
@@ -513,6 +513,7 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
   if (edits) shown.push(<TurnEditsBlock key="edits" edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
-  const reply = shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : shown}</div> : null;
+  // Its turn, for its calls' lines that changed a file to open it in (TurnEdits.tsx useOpenChange).
+  const reply = shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : <ReplyTurn.Provider value={edits?.to ?? null}>{shown}</ReplyTurn.Provider>}</div> : null;
   return newAbove(newFrom, reply);
 });

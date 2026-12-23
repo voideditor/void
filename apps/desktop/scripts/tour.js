@@ -657,16 +657,19 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".command-list").waitFor({ state: "detached" });
   }
-  // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
-  if (!ONLY.length || ONLY.includes("chat-edit")) {
+  // A message pointed at: its Copy and Reset (Resetting to a message); pressed, the chat back to before it, its words in the
+  // input box and Undo reset at the chat's end; then undone, the chat as it was for the screens after.
+  if (!ONLY.length || ONLY.includes("chat-reset")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
     await asked.locator(".message").hover();
-    await asked.locator(".message-edit").click();
-    await page.locator(".messages:not([hidden]) .message.editing textarea").waitFor();
+    await shot("chat-reset");
+    await asked.locator(".message-reset").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor();
     await page.mouse.move(0, 0);
-    await shot("chat-edit");
-    await page.keyboard.press("Escape");
-    await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
+    await shot("chat-reset-undo");
+    await page.locator(".messages:not([hidden]) .reset-undo button").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor({ state: "detached" });
+    await page.fill(".thread-composer textarea", "");
   }
   // The lines a call changed, beside it (Tool activity): an edit and a new file's write, their run's added up, opened to each's.
   if (!ONLY.length || ONLY.includes("chat-tool-lines")) {
@@ -693,6 +696,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("turn-edits-all");
     await edits.locator(".turn-edits-more").click();
+    // The pointer moved off See less (its hover held till it does: holdHover), to the head.
+    await page.mouse.move(0, 0);
     await edits.locator(".turn-edits-head").click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
@@ -943,6 +948,9 @@ async function teamScreens() {
     await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running tools" }).locator("canvas.void-braille").waitFor();
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
+    // Its turn's one message, Stop resets to it; Undo reset brings the turn back as Stop left it.
+    await page.locator(".messages:not([hidden]) .reset-undo button").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor({ state: "detached" });
     // The stopped reply replaces its running group after the last saved message reaches the page.
     const stopped = page.locator(".messages:not([hidden]) .tool-call").filter({ has: page.getByText("Run sleep", { exact: true }) }).last();
     await stopped.locator("button.tool-call-head").click();

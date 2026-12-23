@@ -514,7 +514,9 @@ test("while a reply goes, Enter's messages wait together then interrupt it, ⌘�
   await later.locator(".queued-row").first().getByRole("button", { name: "Edit" }).click();
   assert.ok(await until(async () => (await input.inputValue()) === "Later A\ntyped already"), "Edit: back in the box, above what's typed");
   await later.hover();
-  await later.getByRole("button", { name: "Back to the message box" }).click();
+  // Under the queue, always shown, words (the user's calls, Dec 23): Edit all, Send all; one message, Edit and Send.
+  assert.deepEqual(await later.locator(".steer-queue-actions button").allTextContents(), ["Edit all", "Send all"]);
+  await later.locator(".steer-queue-actions").getByRole("button", { name: "Edit all" }).click();
   assert.ok(await until(async () => (await input.inputValue()) === "Later B\n\nLater C\nLater A\ntyped already"), "×: all of the queue back, above what's typed");
   assert.deepEqual(await queued(), {});
   assert.equal((await savedChat(page, id)).steers, undefined);

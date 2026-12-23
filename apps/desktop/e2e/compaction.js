@@ -300,9 +300,10 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await page.press(".thread-composer textarea", "Enter");
   const stopWaiting = await until(async () => (await activity.allInnerTexts()).join() === "Compacting", 15000);
   await page.locator('.composer button[aria-label="Stop"]').click();
-  await until(async () => saved(AHEAD_STOP).messages.length > stopBefore && !(await replying(AHEAD_STOP)), 15000);
+  // Its turn's one message: Stop resets the chat to it (the user's call, Dec 23), its words back in the box.
+  await until(async () => saved(AHEAD_STOP).messages.length === stopBefore && !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
-  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length });
+  check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && (await page.locator(".thread-composer textarea").inputValue()) === views && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited, reset to its message: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 
   // ---- a reply answered without tools, ending within reach: the chat's summary's written for the next (compactor.ts's

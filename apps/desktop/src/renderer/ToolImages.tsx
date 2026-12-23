@@ -46,7 +46,7 @@ export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
  */
 export const ToolLines = ({ lines }: { lines: Lines | null }) => lines && <LineCounts className="tool-lines" lines={lines} />;
 
-/** Beside a call's or run's line, outside its fold button: its pictures, at the right. */
+/** Under a call's or run's line, outside its fold button: its pictures, on a row of their own at the left. */
 export function ToolImages(pictures: Pictures) {
   if (pictures.count === 0) return null;
   return (

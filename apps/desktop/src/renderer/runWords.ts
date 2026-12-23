@@ -22,7 +22,7 @@ const OTHER: Kind = { is: () => true, many: (n, lead) => `used ${n} ${lead ? "" 
 
 /** Most telling first: a run's line says them in this order, its icon its first's (the user's call, Dec 22). */
 const KINDS: Kind[] = [
-  { is: (s) => s.icon === FilePen && verbIs(s, "Write", "Edit", "Delete"), icon: FilePen, files: true, many: (n) => `edited ${n} files` },
+  { is: (s) => s.icon === FilePen && verbIs(s, "Write", "Modify", "Delete"), icon: FilePen, files: true, many: (n) => `modified ${n} files` },
   { is: (s) => s.icon === SquareTerminal && verbIs(s, "Run"), icon: SquareTerminal, many: (n) => `ran ${n} commands` },
   { is: (s) => s.name.startsWith("browser_"), icon: Globe, many: () => "used the browser" },
   { is: (s) => s.icon === Globe && verbIs(s, "Read"), icon: Globe, files: true, many: (n) => `read ${n} pages` },
@@ -37,7 +37,7 @@ const capital = (text: string, lead: boolean) => (lead ? text.charAt(0).toUpperC
 
 /**
  * One kind's part of the line: where its calls all did the same, its call's own words, how often after them (a file, said
- * once: Edited ToolCall.css; else Ran node twice); else how many.
+ * once: Modified ToolCall.css; else Ran node twice); else how many.
  */
 function clause(kind: Kind, calls: Said[], lead: boolean, alone: boolean): string {
   const things = new Set(kind.files ? calls.flatMap((s) => s.full.split(", ").filter(Boolean)) : calls.map((s) => s.words));
@@ -48,7 +48,7 @@ function clause(kind: Kind, calls: Said[], lead: boolean, alone: boolean): strin
 }
 
 /**
- * A finished run's line: what its calls did, most telling first, with that one's icon ("Edited ToolCall.css, ran 2
+ * A finished run's line: what its calls did, most telling first, with that one's icon ("Modified ToolCall.css, ran 2
  * commands", the user's call, Dec 22). Nothing done to say (every call failed, or only reports came in): Ran tools.
  */
 export function runWords(said: Said[]): [LucideIcon, string] {

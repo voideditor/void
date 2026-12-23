@@ -87,7 +87,7 @@ test("switching to Full access releases only the current chat's tool approvals",
   t.after(() => controller.abort());
   const wait = (id, request) => ask({ id, threadId: "chat", ...request }, controller.signal, () => {});
   const command = wait("command", { kind: "approval", tool: "bash", summary: "git push" });
-  const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Edit README" });
+  const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Modify README" });
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
   wait("question", { kind: "questions", layout: "actions", questions: [question] });
   wait("secret", { kind: "env", name: "API_KEY" });

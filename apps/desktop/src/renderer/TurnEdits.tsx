@@ -1,4 +1,5 @@
-import { createContext, memo, useContext, useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
+import { createContext, memo, useContext, useMemo, useState, type MouseEvent } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import { diffQuery } from "./DiffView";
 import { FileIcon } from "./FileIcon";
@@ -13,27 +14,46 @@ import "./TurnEdits.css";
  * autoexpanded and shoulkd not be collapsible except for show more/showless and should have next to Chaged X files a button that
  * says See changes", "no dividder line"; then, Dec 23, no See changes, "why is the see changes still ... present and that row
  * isnt hoverable anymore"). Every row does something: its head opens Changes beside the chat on the turn's diff; a file's row,
- * that diff gone to it; See more, the rest of its files under them, and See less, its first four again.
+ * that diff gone to it; See more, the rest of its files under them, and See less, its first four again. Its head's arrow, right
+ * after its words, folds all under it away and back (the user's call, Dec 23: "a little dropdown arrow to the immediate right of
+ * modified N files text and clicking just that arrow should collapse/expand everything below it. No bg hover effect for it use
+ * same arrow we use type styles in sidebar"): the sidebar's project arrow, `.row-expand`.
  */
 
 /** Where a chat's turns' edits are, and what they do: its worktree, and Changes opened on a turn's file. */
 export interface TurnEditsActions {
   cwd: string;
-  /** Changes beside the chat, on the turn's diff (`to`, a checkpoint on where it began), gone to `file`. */
-  open: (to: string, file?: string) => void;
+  /** Changes beside the chat, on the turn's diff (`to`, a checkpoint on where it began; none, a turn still going: what's not committed), gone to `file`. */
+  open: (to: string | null, file?: string) => void;
 }
 
 export const TurnEditsOf = createContext<TurnEditsActions | null>(null);
 
+/** The turn a reply's in: its edits' second checkpoint (TurnEdits.to), once it's ended and changed files; else none. */
+export const ReplyTurn = createContext<string | null>(null);
+
+/**
+ * A file a reply's call changed, opened in Changes on its turn's diff, gone to it (the user's call, Dec 23: "when there's +- change
+ * it should take you to the diff thing not the raw file"); its turn still going, on what's not committed. Its path as the call
+ * gave it, made the worktree's. None where there's nowhere to open it.
+ */
+export function useOpenChange(): ((file: string) => void) | null {
+  const actions = useContext(TurnEditsOf);
+  const to = useContext(ReplyTurn);
+  if (!actions) return null;
+  return (file) => actions.open(to, file.startsWith(actions.cwd + "/") ? file.slice(actions.cwd.length + 1) : file);
+}
+
 /** A chat's (in `cwd`), for its turns' edits: none with no worktree, or nowhere to open them. The same while they are. */
-export function useTurnEditsActions(cwd: string | null, open: ((to: string, file?: string) => void) | undefined): TurnEditsActions | null {
-  const stable = useStableCallbacks({ open: (to: string, file?: string) => open?.(to, file) });
+export function useTurnEditsActions(cwd: string | null, open: ((to: string | null, file?: string) => void) | undefined): TurnEditsActions | null {
+  const stable = useStableCallbacks({ open: (to: string | null, file?: string) => open?.(to, file) });
   const opens = !!open;
   return useMemo(() => (cwd && opens ? { cwd, open: stable.open } : null), [cwd, opens, stable]);
 }
 
 const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
-const folderOf = (file: string) => file.slice(0, Math.max(file.lastIndexOf("/"), 0));
+/** Anywhere on the head but its buttons is a click on it (as on a sidebar row: Sidebar.tsx onRow). */
+const onRest = (e: MouseEvent<HTMLElement>) => e.target instanceof Element && !e.target.closest("button");
 const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 /** The files shown till See more: the first four. */
@@ -43,6 +63,7 @@ const FIRST = 4;
 export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: TurnEdits }) {
   const actions = useContext(TurnEditsOf);
   const [all, setAll] = useState(false);
+  const [shut, setShut] = useState(false);
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
   const read = () => void queryClient.prefetchQuery(diffQuery(actions.cwd, edits.to)).catch(() => {});
@@ -51,12 +72,19 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
   return (
     <div className="turn-edits" role="group" aria-label={`Modified ${filesWord(edits.count)}`}>
       {/* What was done first (the user's calls: Dec 22, "Changed 2 files"; Dec 23, "Changed X files -> Modified X files"); all its lines at its end. */}
-      <button type="button" className="turn-edits-head" onPointerEnter={read} onFocus={read} onClick={() => open()}>
-        <span className="turn-edits-title">{`Modified ${filesWord(edits.count)}`}</span>
+      <div className="turn-edits-head" onPointerEnter={read} onClick={(e) => onRest(e) && open()}>
+        <span className="turn-edits-head-main">
+          <button type="button" className="turn-edits-open" onFocus={read} onClick={() => open()}>
+            <span className="turn-edits-title">{`Modified ${filesWord(edits.count)}`}</span>
+          </button>
+          <button type="button" className="row-expand" aria-label="Files" aria-expanded={!shut} onClick={() => setShut(!shut)}>
+            <ChevronRight size={10} />
+          </button>
+        </span>
         <Counts added={edits.added} removed={edits.removed} />
-      </button>
-      {files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
-      {edits.files.length > FIRST && (
+      </div>
+      {!shut && files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
+      {!shut && edits.files.length > FIRST && (
         <button type="button" className="turn-edits-more" aria-expanded={all} onClick={(e) => { holdHover(e); setAll(!all); }}>
           <span>{all ? "See less" : "See more"}</span>
         </button>
@@ -77,21 +105,15 @@ function Counts({ added, removed }: { added: number; removed: number }) {
 }
 
 /**
- * A file the turn changed: its icon, its name, its folder and its lines. Never New or Deleted by it (the user's call, Dec 22:
- * "don't write 'New' or 'Deleted' or whatever just put the file name and location").
+ * A file the turn changed: its icon, its name and its lines; never its folder (the user's call, Dec 23: "the lists of files
+ * shouldn't have the file path desc next to the file names"), nor New or Deleted by it (Dec 22).
  */
 function EditedFile({ file, onRead, onOpen }: { file: TurnFile; onRead: () => void; onOpen: () => void }) {
-  const folder = folderOf(file.path);
   return (
     <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
       <span className="turn-edits-file-main">
         <FileIcon name={nameOf(file.path)} size={14} />
         <span className="turn-edits-name">{nameOf(file.path)}</span>
-        {folder && (
-          <span className="turn-edits-folder">
-            <bdi>{folder}</bdi>
-          </span>
-        )}
       </span>
       <Counts added={file.added} removed={file.removed} />
     </button>

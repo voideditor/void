@@ -35,7 +35,7 @@
   background: var(--hover);
 }
 
-.turn-edits-head:focus-visible .turn-edits-title,
+.turn-edits-open:focus-visible .turn-edits-title,
 .turn-edits-file:focus-visible .turn-edits-name,
 .turn-edits-more:focus-visible > span {
   text-decoration: underline;
@@ -66,13 +66,22 @@
   white-space: nowrap;
 }
 
-.turn-edits-folder {
+/* Its words, then its arrow right after them (the sidebar's, `.row-expand`); the rest of the row its own, a click on the head. */
+.turn-edits-head-main {
+  display: flex;
+  align-items: center;
   min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.turn-edits-open {
+  min-width: 0;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.turn-edits-head-main > .row-expand {
+  margin-left: 2px;
 }
 
 .turn-edits-lines {

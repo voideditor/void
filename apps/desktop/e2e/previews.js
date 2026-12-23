@@ -241,7 +241,7 @@ const saved = (id) => threads().find((t) => t.id === id);
   await ask(`Pricing's up: ${listed?.previews?.[0]?.link}`);
   const crumb = previewLinks().last();
   const parts = await crumb.evaluate((el) => ({ text: el.textContent, icons: [...el.querySelectorAll("svg")].map((svg) => [...svg.classList].find((c) => c.startsWith("lucide-") && c !== "lucide")) }));
-  check(parts.text === "Agent 1Pricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is › the preview, no bot icon", parts);
+  check(parts.text === "Add pricingPricing" && JSON.stringify(parts.icons) === JSON.stringify(["lucide-chevron-right", "lucide-app-window"]), "a branch's preview, linked from the Main agent's chat: one link, its agent named as its tab is (its session's name) › the preview, no bot icon", parts);
   const sep = await crumb.evaluate((el) => ({ sep: getComputedStyle(el.querySelector(".crumb-sep")).color, words: getComputedStyle(el).color }));
   check(sep.sep === sep.words, "its › in its words' color, not dimmed", sep);
   await checkCrumbSpacing(crumb.locator(".crumb-sep"), "The preview link", check, 8);

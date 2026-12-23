@@ -239,7 +239,7 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
       arrows: bot.querySelectorAll(".page-title > .crumb .crumb-arrow").length,
       tabs: tabs.map((t) => t.querySelector(".label")?.textContent),
       icons: tabs.map((t) => [...t.querySelectorAll("svg")].map((s) => [...s.classList].find((c) => c.startsWith("lucide-")) ?? null)),
-      picked: bot.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? null,
+      picked: bot.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
       adds: bot.querySelectorAll(".main-header .main-tab-add").length,
       settings: document.querySelectorAll(".page.project-settings").length,
       // No input box (its instructions' box isn't one).

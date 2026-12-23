@@ -364,14 +364,19 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   const { page, app, errors } = await first.relaunch();
   await agent(app, false);
   const row = page.locator('.kanban .task-row[data-title="Review changes"]');
-  await row.locator(".interrupted-icon").waitFor();
+  await row.waitFor();
   // One canceled before statuses went: in Sessions as any other (the user's call, Dec 21).
   await page.locator('.kanban-group[data-group="sessions"] .task-row[data-title="Canceled task"]').waitFor();
+  // Its row its own chat's state (each its own, never merged: the user's call, Dec 22), so not the agent's a quit cut off:
+  // that's on the agent's own tab, and its row under the session's in the sidebar.
+  assert.equal(await row.locator(".interrupted-icon").count(), 0);
   await row.click();
+  const tab = page.locator('.main-header .main-tab-item[data-place="Agent 1"]');
+  await tab.locator(".interrupted-icon").waitFor();
+  await page.locator('.project-tasks .row.sub[data-title="Check refunds"] .interrupted-icon').waitFor({ state: "attached" });
+  await tab.locator(".main-tab").click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();
-  // On its sidebar row too, though under its ⋯ while it's the session shown (the user's call, Dec 20).
-  await page.locator(".project-tasks .interrupted-icon").waitFor({ state: "attached" });
   const resume = page.locator(resumeButton);
   await resume.hover();
   await page.getByRole("tooltip", { name: "Resume" }).waitFor();

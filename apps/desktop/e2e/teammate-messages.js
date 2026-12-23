@@ -135,7 +135,8 @@ async function checkRemoteMainClose(page, selected) {
   const { x, y, width, height } = await close.boundingBox();
   await page.mouse.click(x + width / 2, y + height / 2);
   assert.equal(await page.getByRole("dialog").count(), 0);
-  assert.equal(await page.locator('.remote-task .main-tab[data-state="active"]').innerText(), selected);
+  // By its place (ChatTabs data-place), as each's named after its session now.
+  assert.equal(await page.locator('.remote-task .main-tab-item:has(> .main-tab[data-state="active"])').getAttribute("data-place"), selected);
 }
 
 // A teammate's session still has its ⋯ and right-click menu on the board. team-chats.js checks the sidebar menu on our own remote session.

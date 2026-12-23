@@ -137,7 +137,7 @@ const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Write the notes"]').click();
   await page.locator(".page-title .crumb").waitFor({ timeout: 15000 });
-  await page.locator(".main-header .main-tab .label", { hasText: "Main agent" }).waitFor();
+  await page.locator('.main-header .main-tab-item[data-place="Main agent"]').waitFor();
   const hidden = !(await state()).threads.some((t) => t.id === OLD);
   check(
     same(await tabs(), ["Main agent"]) && hidden && chat(OLD)?.role === "reviewer" && same(chat(OLD).messages, OLD_CHAT.messages),

@@ -290,12 +290,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
       listed[0].state === "done" &&
       listed[0].finalMessage.includes("> Write the page") &&
       listed[0].id === branchChat?.id &&
-      listed[0].tab === "Agent 1" &&
+      listed[0].tab === undefined &&
       listed[0].kind === "agent" &&
       listed[0].commitsAhead === 0 &&
       listed[0].uncommitted === 0 &&
       listed[0].link === started?.link,
-    "list_agents: the agent (its id, its tab's name), its branch, done, with its final message and its chat's link",
+    "list_agents: the agent (its id, its name: no place's name), its branch, done, with its final message and its chat's link",
     listed,
   );
 
@@ -365,7 +365,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   message = await ask(B, "/system");
   check(!message.text.includes("This chat is a task") && !message.text.includes("start_agent"), "an agent's chat isn't told of start_agent", message.text.slice(-400));
   check(
-    message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[0].fromAgent?.assignment.includes("You are Agent 1, started by Main"),
+    message.text.includes(BRANCH) && !/wrap_up|message_parent|started by Main/.test(message.text) && branchChat.messages[0].fromAgent?.assignment.includes("You are Add the page, started by Main"),
     "the branch is in the shared workspace context; identity belongs to the first message only",
     message.text.slice(-1400),
   );

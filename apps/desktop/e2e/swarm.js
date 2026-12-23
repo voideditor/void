@@ -105,7 +105,7 @@ dir=\${0%/*}
 if [ -f "$dir/hold" ]; then
   case " $* " in
     *" worktree add "*) gate=add ;;
-    *" branch -D agent-"*) gate=drop ;;
+    *" branch -D new-session-"*) gate=drop ;;
   esac
   if [ -n "$gate" ]; then
     echo "$*" >> "$dir/$gate"
@@ -182,8 +182,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(made.loading === 0 && made.long.every((ms) => ms < 200), "nothing swapped in meanwhile (no loading page), nothing held the page up", made);
   const agent = await until(() => saved().find((t) => t.role === "agent"), 15000);
   check(
-    !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^agent-1-/.test(agent.worktreeLabel),
-    "its worktree its own: a branch of the task's, off its last commit, named after it (agent-1-…)",
+    !!agent?.worktreePath && agent.worktreePath !== TASK && fs.existsSync(agent.worktreePath) && branches()[agent.worktreePath] === TASK && head(agent.worktreePath) === head(TASK) && /^new-session-/.test(agent.worktreeLabel),
+    "its worktree its own: a branch of the task's, off its last commit, named after it (New session till its first message names it: new-session-…)",
     agent && { worktreePath: agent.worktreePath, worktreeLabel: agent.worktreeLabel, task: branches()[agent.worktreePath] },
   );
   const read = (file) => agent && fs.existsSync(path.join(agent.worktreePath, file)) && fs.readFileSync(path.join(agent.worktreePath, file), "utf8");
@@ -218,7 +218,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   // gone as the saved agent arrives and its worktree is cleaned up. Just waiting for zero branches can
   // pass before the work even starts. Both worktree modes call git worktree add (sometimes with -c).
   fs.writeFileSync(marker("hold"), "");
-  const agentBranches = () => execFileSync("git", ["branch", "--list", "agent-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
+  // A new tab's branch, named New session till its first message names it (main/chatNames.ts).
+  const agentBranches = () => execFileSync("git", ["branch", "--list", "new-session-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
   await page.locator('.main-header button[aria-label="New agent"]').click();
   const pendingId = (await page.locator(".main-tab-item.selected .main-tab").getAttribute("data-view")).slice("agent:".length);
   await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();

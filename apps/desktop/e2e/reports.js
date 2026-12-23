@@ -242,8 +242,10 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   check(await incoming.locator(".agent-message-body").innerText() === "Which color?" && await incoming.locator(".chat-link").count() === 1, "the disclosure opens just the message, without a second link");
   await incoming.locator(".chat-link").click();
   const reverse = page.locator(".messages:not([hidden]) .agent-message").last();
-  await reverse.getByText("Main", { exact: true }).waitFor();
-  check(await reverse.locator(".tool-call-title").textContent() === "Messaged Main", "the name opens the sender's tab, with the reverse message to Main");
+  // Main, named as its tab is: its session's name.
+  const main = threads().find((t) => t.id === M)?.title ?? "";
+  await reverse.getByText(main, { exact: true }).waitFor();
+  check(await reverse.locator(".tool-call-title").textContent() === `Messaged ${main}`, "the name opens the sender's tab, with the reverse message to Main, by its session's name");
   const before = saved(quick.id).messages.length;
   await send(tool("read_chat", { id: M, limit: 4 }));
   await until(async () => saved(quick.id).messages.length >= before + 2 && saved(quick.id).messages.at(-1).role === "assistant" && !(await replying(quick.id)), "the read");

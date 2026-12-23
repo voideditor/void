@@ -516,8 +516,8 @@ const savedThreads = () => savedChats(DATA);
   await page.locator(".kanban .new-chat textarea").fill("Draft a new post");
   await showTab("Plan the shop", "Agent 1");
   check(
-    same(await selected(), ["Plan the shop"]),
-    "on its tasks' pages, whichever of their tabs shows: opened from its board, its project opened out here, the task's row the selected one (the project's not)",
+    same(await selected(), ["Pick a theme"]),
+    "on its tasks' pages: opened from its board, its project opened out here; the tab shown's row, under its session's, the selected one (neither its session's nor its project's)",
     await selected(),
   );
   const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
@@ -537,8 +537,9 @@ const savedThreads = () => savedChats(DATA);
   const longName = "Planning the shop from the landing page through checkout";
   await titleField.fill(longName);
   await titleField.press("Enter");
-  check((await shows(longName, "Agent 1")) && same(await selected(), [longName]) && (await planSaved(longName)), "Enter saves the session name and updates the sidebar without switching tabs");
-  const clipped = page.locator(".project-tasks .row.selected .row-main > .label", { hasText: longName });
+  const sessionRow = page.locator(`.project-tasks .row:not(.sub)[data-title="${longName}"]`);
+  check((await shows(longName, "Agent 1")) && same(await selected(), ["Pick a theme"]) && (await sessionRow.count()) === 1 && (await planSaved(longName)), "Enter saves the session name and updates the sidebar without switching tabs");
+  const clipped = sessionRow.locator(".row-main > .label");
   await clipped.hover();
   // Watch past the 400ms tooltip delay; a native title on the label or an ancestor would also show on hover.
   const nameTip = await page.getByRole("tooltip").filter({ hasText: longName }).waitFor({ timeout: 800 }).then(() => true, () => false);
@@ -546,7 +547,7 @@ const savedThreads = () => savedChats(DATA);
   await header.dblclick();
   await titleField.fill("Plan the shop");
   await page.locator(".thread-composer textarea:visible").click();
-  check((await titleIs("Plan the shop")) && same(await selected(), ["Plan the shop"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
+  check((await titleIs("Plan the shop")) && same(await selected(), ["Pick a theme"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
   const boxReady = () => page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
     .then(() => true, () => false);

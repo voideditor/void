@@ -575,7 +575,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
    */
   const show = async (thread, target) => {
     const agent = !target && AGENTS.get(thread);
-    const onTask = ([task, tab]) => document.querySelector(".page-title .bar-title")?.textContent === task && [...document.querySelectorAll(".main-header .main-tab .label")].some((l) => l.textContent === tab);
+    const onTask = ([task, tab]) => document.querySelector(".page-title .bar-title")?.textContent === task && [...document.querySelectorAll(".main-header .main-tab-item")].some((l) => l instanceof HTMLElement && l.dataset.place === tab);
     if (agent && !(await page.evaluate(onTask, agent))) {
       await toKanban(projectOf(thread));
       await click(row(agent[0]));

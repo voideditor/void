@@ -194,8 +194,9 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
     const frame = () => new Promise(requestAnimationFrame);
     for (const label of ["Agent 1", "Agent 2"]) {
       await frame();
-      const tab = [...document.querySelectorAll(".main-header .main-tab")].find((el) => el.querySelector(".label")?.textContent === label);
-      tab.click();
+      // By its place (ChatTabs data-place), as each's named after its session now.
+      const tab = [...document.querySelectorAll(".main-header .main-tab-item")].find((el) => el instanceof HTMLElement && el.dataset.place === label)?.querySelector(".main-tab");
+      if (tab instanceof HTMLElement) tab.click();
     }
     // Include the resize and scroll events caused by putting the second chat back in the page.
     for (let i = 0; i < 4; i++) await frame();

@@ -1045,16 +1045,21 @@ function installRecorder() {
   const early = !saved().some((t) => t.title === "Make the second page");
   await page.fill(".chat-place .thread-composer textarea", "Add a footer");
   await page.press(".chat-place .thread-composer textarea", "Enter");
-  // Both sends precede the first reply. They now share one bubble, with exactly one newline between them.
-  const joined = "Make the second page\nAdd a footer";
-  await page.waitForFunction(...answered(joined));
+  // Both sends precede the first reply. Each is a message of its own, never joined (the user's call, Dec 23); the reply
+  // answers the last.
+  await page.waitForFunction(() => {
+    const chat = document.querySelector(".messages:not([hidden])");
+    const sent = [...(chat?.querySelectorAll(".user-message:not(.steer) .message-text") ?? [])].map((m) => m.textContent);
+    return sent.join("|") === "Make the second page|Add a footer" && [...chat.querySelectorAll(".reply .markdown")].at(-1)?.textContent.includes("Add a footer") &&
+      !document.querySelector('.chat-place button[aria-label="Stop"]');
+  });
   {
     const messages = saved().find((t) => t.title === "Make the second page")?.messages ?? [];
     const told = messages.filter((m) => m.role === "user").map((m) => m.text);
     const errors = await page.locator(".error-popup").allInnerTexts();
     check(
-      early && told.length === 1 && told[0] === joined && messages.some((m) => m.role === "assistant") && errors.length === 0,
-      "a message sent while making the chat joins its unanswered prompt and gets a reply, with no error",
+      early && told.join("|") === "Make the second page|Add a footer" && messages.some((m) => m.role === "assistant") && errors.length === 0,
+      "a message sent while making the chat is a message of its own after its prompt, never joined, and gets a reply, with no error",
       { sentBeforeSaved: early, told, errors },
     );
   }

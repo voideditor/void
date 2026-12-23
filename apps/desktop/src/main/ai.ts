@@ -104,7 +104,8 @@ const afterPendingWrites = () => serialized(() => Promise.resolve());
 async function settle(threadId: string, reply: Going, from: number): Promise<void> {
   if (reply.stopped && !reply.keepSteers) await saveStop(app().store, threadId).catch((err: unknown) => console.error("Couldn't save Stop:", err));
   await afterPendingWrites();
-  const steered = !reply.keepSteers && ((await takeSteers(threadId)).length > 0 || reply.undelivered);
+  // Interrupted for the send-now queue: it goes, the later one waits for the next turn's end.
+  const steered = !reply.keepSteers && ((await takeSteers(threadId, undefined, reply.interrupted ? "interrupted" : "all")).length > 0 || reply.undelivered);
   const thread = await app().store.thread(threadId).catch(() => null);
   const again = !!thread && !thread.archivedAt && !(await app().store.worktreeArchived(thread.worktreePath).catch(() => true))
     && needsFollowUp(thread, reply, from, steered);

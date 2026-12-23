@@ -1,9 +1,14 @@
-import type { UIMessage } from "ai";
-import { useMemo, type ReactElement, type ReactNode } from "react";
+import type { FileUIPart, UIMessage } from "ai";
+import { ArrowUp, Pencil, X } from "lucide-react";
+import { useMemo, useRef, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
 import type { Message, Steer, Thread } from "../shared/types";
+import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
+import { MessageText } from "./MessageText";
+import { Tip } from "./Tip";
+import { showError } from "./ui/ErrorPopups";
 import { UserBubble } from "./UserBubble";
 
 /** IDs of what the chat here shows: its messages, and those its replies took in (their steering messages). */
@@ -54,15 +59,81 @@ export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; me
   return rows;
 }
 
+/** The user's own, typed in this chat's box: not a teammate's or an agent's (the app's never wait here: `waiting`). */
+const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
+
 /**
- * The chat's messages waiting to be taken in, in order, at its end: each already sent, as it shows, with nothing to take back or
- * move (the user's call, Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). The user's own wait
- * only while the reply they interrupt stops (threads.ts interruptFor).
+ * The chat's messages waiting to be sent, at its end, each a message of its own (docs/design.md, Steering a reply; the user's
+ * calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later one's
+ * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came. Each message, pointed at, has its edit (back
+ * in the box) and its send (at once) at its left; under each queue, kept room for its × (all of it back in the box) and its send
+ * (all of it at once), shown as it's pointed at. Back in the box, above what's typed there, never over it (`restore`). A
+ * teammate's or an agent's, waiting too, as it was: nothing to take back.
  */
-export function useSteers(thread: Thread, messages: UIMessage[]): ReactNode {
+export function useSteers(thread: Thread, messages: UIMessage[], restore: (words: string, files?: FileUIPart[]) => void): ReactNode {
   const steers = useMemo(() => waiting(thread.steers, messages), [thread.steers, messages]);
   if (steers.length === 0) return null;
-  return <div className="steers">{steers.map((steer) => <SteerRow key={steer.id} steer={steer} />)}</div>;
+  const now = steers.filter((s) => mine(s) && s.queue !== "later");
+  const later = steers.filter((s) => mine(s) && s.queue === "later");
+  const back = (ids: string[]) => void api.unqueue(thread.id, ids).then((taken) => {
+    if (taken.length > 0) restore(taken.map((s) => s.text).filter(Boolean).join("\n\n"), taken.flatMap((s) => s.files ?? []));
+  }).catch((err: unknown) => showError("Couldn’t take it out of the queue", err));
+  const go = (ids: string[]) => void api.sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
+  return (
+    <div className="steers">
+      {steers.filter((s) => !mine(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
+      {now.length > 0 && <Queue queue="now" steers={now} back={back} go={go} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
+      {later.length > 0 && <Queue queue="later" steers={later} back={back} go={go} />}
+    </div>
+  );
+}
+
+/** An icon button of a queue's: its words its tooltip and its name. */
+function QueueButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <Tip label={label}>
+      <button type="button" className="icon-button small" aria-label={label} onClick={onClick}>{children}</button>
+    </Tip>
+  );
+}
+
+interface QueueProps {
+  queue: "now" | "later";
+  steers: Steer[];
+  back: (ids: string[]) => void;
+  go: (ids: string[]) => void;
+  /** The queue first pointed at, once while it waits (its first message the same): the send-now one's wait begun again. */
+  onFirstPoint?: () => void;
+}
+
+/** One of the user's queues: its messages, a bubble each with its edit and send at its left, then its × and send. */
+function Queue({ queue, steers, back, go, onFirstPoint }: QueueProps) {
+  const ids = steers.map((s) => s.id);
+  const pointed = useRef<string | null>(null);
+  const point = () => {
+    if (!onFirstPoint || pointed.current === ids[0]) return;
+    pointed.current = ids[0] ?? null;
+    onFirstPoint();
+  };
+  return (
+    <div className="steer-queue" data-queue={queue} role="group" aria-label={queue === "now" ? "Sending soon" : "Sending after this turn"} onPointerEnter={point}>
+      {steers.map((steer) => (
+        <div key={steer.id} className="user-message steer queued" data-message={steer.id}>
+          <div className="queued-row">
+            <span className="queued-actions">
+              <QueueButton label="Edit" onClick={() => back([steer.id])}><Pencil size={14} /></QueueButton>
+              <QueueButton label="Send now" onClick={() => go([steer.id])}><ArrowUp size={14} /></QueueButton>
+            </span>
+            {steer.text ? <MessageText title={null} text={steer.text} files={steer.files} /> : <FileCards className="message-files" files={steer.files ?? []} />}
+          </div>
+        </div>
+      ))}
+      <div className="steer-queue-actions">
+        <QueueButton label="Back to the message box" onClick={() => back(ids)}><X size={14} /></QueueButton>
+        <QueueButton label="Send all now" onClick={() => go(ids)}><ArrowUp size={14} /></QueueButton>
+      </div>
+    </div>
+  );
 }
 
 function SteerRow({ steer }: { steer: Steer }) {

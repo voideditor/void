@@ -9,12 +9,9 @@ export const localInput = (m: Steer | Message) => !m.app && !m.inboxId && !m.via
 
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 
-/** Use the newest ID so the save acknowledges the last preview. Keep the files in the order they were sent. */
+/** Each message waits as a steer of its own, never joined to the one before it (the user's call, Dec 23: "messages should be indepedent and not concatenated"). */
 export function queueSteer(queue: Steer[], next: Steer): Steer[] {
-  const last = queue.at(-1);
-  if (!last || !localInput(last) || !localInput(next) || last.sender?.id !== next.sender?.id) return [...queue, next];
-  const files = [...(last.files ?? []), ...(next.files ?? [])];
-  return [...queue.slice(0, -1), { ...next, text: joinedText(last.text, next.text), ...(files.length && { files }) }];
+  return [...queue, next];
 }
 
 /** A prompt is still replaceable during Thinking, but never once the model has spoken, called a tool or taken more input. */

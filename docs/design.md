@@ -2417,27 +2417,34 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   another place takes its words and files along, and what's attached goes to the box it was attached in, whatever's
   shown once it's read. Earlier versions kept the board's words alone, in the page's storage: taken in once, as the team
   shown's, with one team at most (with more, dropped: whose board each was typed in isn't known).
-- **Interrupting a reply** (`Steers`, `main/threads.ts` `interruptFor`, `main/steering.ts`). What the user sends while a
-  reply goes interrupts it, for every agent alike (the user's call, Dec 22: "lets just do interrupt mode only for now"):
-  the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
-  agent takes to stop), and the message goes as the next turn. Stop stays Stop while it stops: pressed, the message stays,
-  unanswered (Resume answers it), and Stop's place shows Stopping till the reply's ended.
-  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (Ctrl+Enter off a Mac)
-  (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if
-  agent isn't running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their
-  own words: there ⌘↩ queues nothing. ⌘↩ queues what's typed: the reply isn't interrupted, and takes it at its next step, or
-  once it's done (`SendOptions.queue`, which skips `interruptFor`); with no reply going, it sends. Pressing Enter immediately clears the input and
-  shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
-  Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line
-  follow the latest message immediately, and the line stays through the stop into the next reply. Messages scroll with
-  the conversation and use the usual spacing, with no queue animation.
-  You can send again while earlier sends are saving. Before the agent writes or calls a tool, a follow-up extends
-  your prompt and starts the reply again with the combined message. Both show one bubble, one newline between sends,
-  files in order. If a save fails, the unsent text and files return ahead of your draft.
+- **Sending while a reply goes: two queues** (`Steers`, `main/queues.ts`, `main/steering.ts`; the user's calls, Dec 23).
+  With no reply going, a message goes at once, as ever. While one goes, what's sent waits in one of two queues, each message
+  its own, never joined to another or to the prompt ("messages should be indepedent and not concatenated"):
+  - Enter: the send-now queue. It goes 10 s after the newest of it came (Steer.queue "now"; "make queue time 10s not 5 For
+    everything"), the reply interrupted for it: it stops at once, as Stop stops it, its running calls ending Stopped, and the
+    queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
+    user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer
+    again if users mouse moves over the queue the first time it moves over only").
+  - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
+    completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
+    next one's.
+  At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
+  then the later queue's, grayed a little (`--dimmed`). Each message, pointed at, has its edit (`Pencil`) and its send
+  (`ArrowUp`) at its left: edit takes it out of its queue and puts it back in the input box, send sends it at once (the reply
+  interrupted for it). Under each queue, room kept for its × and its send, shown as the queue's pointed at: × takes all of
+  it out and puts it back in the box, send sends all of it at once. Back in the box, it goes above what's typed there, never
+  over it (all of a queue's in the order they came, a blank line between). Nothing to reorder.
+  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
+  Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
+  running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
+  there ⌘↩ queues nothing. Stop stays Stop while it stops: pressed, the queued messages go as its reply ends, as ever.
+  Running counts and the activity line follow the latest message immediately. Messages scroll with the conversation and
+  use the usual spacing, with no queue animation. If a save fails, the unsent text and files return ahead of your draft.
   Messages from other chats, agents' reports and the app's own still steer a reply without stopping it: Codex accepts
   them as soon as its turn starts, Claude Code with its next tool result (`priority: "next"`), API models at the end of a
   step, and ACP agents on the next turn. Each accepted message appears where it joined the conversation. When a reply
-  finishes, stops or fails, the remaining messages go in order into one follow-up. An edit leaves pending messages for
+  finishes, stops or fails, the remaining messages go in order into one follow-up, each its own, the send-now queue's before
+  the later one's (but for a turn interrupted for the send-now queue: the later one waits). An edit leaves pending messages for
   the replacement reply. Archived chats save them without replying.
 - **The team switcher**: once there's an account, at the sidebar's top, a row with the team picked's letter (`.mark`) and
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside

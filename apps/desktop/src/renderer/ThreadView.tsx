@@ -7,7 +7,7 @@ import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unask
 import type { SettingsChange } from "../shared/chatSettings";
 import { localInput, unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
-import type { Thread, UserRequest, WorkItem } from "../shared/types";
+import type { Steer, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, platform } from "./api";
 import { Answered } from "./Answered";
 import { Compacted, SentToAgent } from "./AppLines";
@@ -40,17 +40,14 @@ import { UserMessage } from "./UserMessage";
 import { Widget } from "./Widget";
 import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
 
-/**
- * How a steer's sent: `appendTo`, the unanswered prompt it's added to; `queue`, the reply's left going, given it at its next step,
- * or once it's done, never interrupted for it.
- */
-export type SteerHow = { appendTo?: string | undefined; queue?: boolean };
+/** How a steer's sent: `queue`, the queue it waits in (Steer.queue), a message of its own, never joined to another. */
+export type SteerHow = { queue?: Steer["queue"] };
 type Send = (text: string, files: FileUIPart[], messageId?: string, how?: SteerHow) => Promise<void>;
 
 /**
  * The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
  * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"): Send a message; while a reply goes,
- * that ⌘↩ (Ctrl+Enter off a Mac) queues it too, the reply going on, where Enter interrupts it.
+ * that ⌘↩ (Ctrl+Enter off a Mac) queues it for the turn's end, where Enter's goes 10 s after the last, interrupting it.
  */
 const SEND = "Send a message";
 const QUEUEING = `${SEND}, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
@@ -116,22 +113,22 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const prompt = replying && !requests.length ? unansweredPrompt(thread, messages.at(-1)) : undefined;
   const { reply } = useInlineReply(thread, onSteer);
   const plan = useMemo(() => latestPlan(messages), [messages]);
-  const steers = useSteers(thread, messages);
+  const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
    * What's typed, with the box's files; or `given`, the app's words for the user (ChatBranch's), what's typed left in the box.
-   * `queue`, while a reply's going: given it at its next step without interrupting it (⌘↩).
+   * While a reply's going, a message of its own in `queue`: "now" (Enter) or "later" (⌘↩), never joined to the prompt.
    */
-  const send = async (typed: string, given = false, queue = false) => {
+  const send = async (typed: string, given = false, queue: Steer["queue"] = "now") => {
     const files = given ? [] : draft.files;
     const kind = replying || draft.composer.saving ? "steer" : "chat";
     openChatProject(thread);
     scroll();
     await (given ? draft.say : draft.submit)(typed, kind, async (id, sent) => {
-      if (kind === "steer") return onSteer(sent, files, id, { appendTo: prompt?.id, queue });
+      if (kind === "steer") return onSteer(sent, files, id, { queue });
       await onSend(sent, files, id);
       void sendMessage({ id, role: "user", parts: [...files, { type: "text", text: sent }] });
-    }, prompt?.id);
+    }, kind === "steer" ? queue : undefined);
   };
   const submit = async (typed: string) => {
     if (typed.trim() === "/compact" && draft.files.length === 0) {
@@ -175,7 +172,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
                 onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}
-                onSubmitAlt={replying ? (typed) => send(typed, false, true) : undefined}
+                onSubmitAlt={replying ? (typed) => send(typed, false, "later") : undefined}
                 trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
               >
                 <ChatBranch repo={repo} onSwitch={(branch) => void send(`Switch to the ${branch} branch`, true).catch(() => {})} />

@@ -9,13 +9,13 @@ import type { WorkState } from "./kanban";
 import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
+import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, Steer, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /**
- * The ID of the message the page is already showing, and whether the chat's branch was merged. `queue`, a steer: the reply's
- * left going, given it at its next step (or once it's done), never interrupted for it (the input box's ⌘↩).
+ * The ID of the message the page is already showing, and whether the chat's branch was merged. `queue`, a steer's (Steer.queue):
+ * "now" (Enter), sent 10 s after the newest of its queue, the reply interrupted for them; "later" (⌘↩), once the turn's ended.
  */
-type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined; queue?: boolean | undefined };
+type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined; queue?: "now" | "later" | undefined };
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same
@@ -261,6 +261,12 @@ export interface Api {
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
+  /** Takes the user's own queued messages (`ids`) out of a chat's queues, as they were typed, for its input box (edit, ×). */
+  unqueue: (threadId: string, ids: string[]) => Promise<Steer[]>;
+  /** Sends the user's own queued messages (`ids`) at once: the reply going interrupted for them, if one is (send). */
+  sendQueued: (threadId: string, ids: string[]) => Promise<void>;
+  /** Begins a chat's send-now queue's 10 s wait again, if it has one waiting (the queue first pointed at). */
+  waitAgain: (threadId: string) => Promise<void>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */
   answerRequest: (id: string, answer: RequestAnswer) => Promise<void>;
   /** The names (never the values) of the environment variables given to a project's agents. */

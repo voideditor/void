@@ -1,14 +1,14 @@
 import type { FileUIPart, UIMessage } from "ai";
 import { useMemo, useRef, useState, type SetStateAction } from "react";
 import { savedLog } from "../shared/messages";
-import { extendPrompt, joinedText, queueSteer, unansweredPrompt, userMessage } from "../shared/newChat";
+import { joinedText, queueSteer, userMessage } from "../shared/newChat";
 import type { AppState, Message, Steer, Thread } from "../shared/types";
 import { errorMessage } from "./api";
 import { draftOf, setDraft, useDraftOf } from "./composerDrafts";
 import { queryClient, stateKey } from "./queries";
 import { shownIds } from "./Steers";
 
-type Outgoing = { kind: "chat"; message: Message } | { kind: "steer"; message: Steer; appendTo: string | undefined };
+type Outgoing = { kind: "chat"; message: Message } | { kind: "steer"; message: Steer };
 type Write = { id: string; text: string; files: FileUIPart[]; done: Promise<void> };
 /** Saves a message shown by its ID, as `sent`. */
 type Save = (id: string, sent: string) => Promise<void>;
@@ -19,7 +19,7 @@ function unseen(outgoing: Outgoing[], thread: Thread, messages: UIMessage[]) {
   const shown = shownIds(messages);
   const saved = new Set(thread.messages.map((m) => m.id));
   for (const steer of thread.steers ?? []) saved.add(steer.id);
-  // Writes run in order. A combined save has only the newest ID, but acknowledges every earlier write too.
+  // Writes run in order: a save acknowledges every earlier write too.
   let through = 0;
   for (const [i, { kind, message }] of outgoing.entries()) {
     if (shown.has(message.id) || (kind === "steer" && saved.has(message.id))) through = i + 1;
@@ -27,7 +27,7 @@ function unseen(outgoing: Outgoing[], thread: Thread, messages: UIMessage[]) {
   return outgoing.slice(through);
 }
 
-/** Only the view gets the pending messages. Mirror the same joins as the store, even while an earlier save is pending. */
+/** Only the view gets the pending messages, as the store will have them, even while an earlier save is pending: each its own. */
 function preview(saved: Thread, received: UIMessage[], pending: Outgoing[]) {
   if (!pending.length) return { thread: saved, messages: received };
   const thread = { ...saved, messages: saved.messages.slice() };
@@ -39,16 +39,7 @@ function preview(saved: Thread, received: UIMessage[], pending: Outgoing[]) {
       messages.push(...savedLog([message]));
       continue;
     }
-    const prompt = item.appendTo && unansweredPrompt(thread, messages.at(-1));
-    if (prompt && prompt.id === item.appendTo && (thread.making || prompt.sender?.id === item.message.sender?.id)) {
-      const combined = extendPrompt(prompt, item.message);
-      thread.messages[thread.messages.length - 1] = combined;
-      const at = messages.findIndex((m) => m.id === prompt.id);
-      if (at >= 0) messages.length = at;
-      messages.push(...savedLog([combined]));
-    } else {
-      thread.steers = queueSteer(thread.steers ?? [], item.message);
-    }
+    thread.steers = queueSteer(thread.steers ?? [], item.message);
   }
   return { thread, messages };
 }
@@ -103,14 +94,17 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
       setBusy(false);
     }
   };
-  /** `typed` and its files (`sent`) shown at once and saved (`save`) after the writes before; failed, `back` goes back in the box. */
-  const write = async ({ typed, sent, back }: { typed: string; sent: FileUIPart[]; back: string }, kind: Outgoing["kind"], save: Save, appendTo?: string) => {
+  /**
+   * `typed` and its files (`sent`) shown at once and saved (`save`) after the writes before; failed, `back` goes back in the box.
+   * A steer, in `queue` (Steer.queue).
+   */
+  const write = async ({ typed, sent, back }: { typed: string; sent: FileUIPart[]; back: string }, kind: Outgoing["kind"], save: Save, queue?: Steer["queue"]) => {
     const id = crypto.randomUUID();
     const state = queryClient.getQueryData<AppState>(stateKey);
     const sender = state?.cloud.me ?? (state?.accountId === thread.creator?.id ? thread.creator : undefined);
     const source = { id, files: sent, createdAt: Date.now(), ...(sender && { sender }) };
     const next: Outgoing = kind === "steer"
-      ? { kind, appendTo, message: { ...source, text: typed } }
+      ? { kind, message: { ...source, text: typed, ...(queue && { queue }) } }
       : { kind, message: userMessage({ ...source, typed }) };
     setOutgoing((all) => [...all, next]);
     setSaving(true);
@@ -139,17 +133,17 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
     }
   };
   /** What's typed, with the box's files, the box emptied. */
-  const submit = (typed: string, kind: Outgoing["kind"], save: Save, appendTo?: string) => {
+  const submit = (typed: string, kind: Outgoing["kind"], save: Save, queue?: Steer["queue"]) => {
     setText("");
     setFiles([]);
-    return write({ typed, sent: files, back: text || typed }, kind, save, appendTo);
+    return write({ typed, sent: files, back: text || typed }, kind, save, queue);
   };
   /** The app's words for the user (a branch picked under the box: ChatBranch), sent alone: what's in the box left as it is. */
-  const say = (typed: string, kind: Outgoing["kind"], save: Save, appendTo?: string) => write({ typed, sent: [], back: typed }, kind, save, appendTo);
+  const say = (typed: string, kind: Outgoing["kind"], save: Save, queue?: Steer["queue"]) => write({ typed, sent: [], back: typed }, kind, save, queue);
 
   const remove = (file: FileUIPart) => setFiles((current) => current.filter((f) => f !== file));
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
   const composer = { text, onTextChange: setText, focusEnd, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
-  const sendingMessage = pending.some((o) => o.kind === "chat" || o.appendTo);
+  const sendingMessage = pending.some((o) => o.kind === "chat");
   return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, say, shown, sendingMessage };
 }

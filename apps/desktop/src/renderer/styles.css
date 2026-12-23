@@ -1958,6 +1958,51 @@ svg.interrupted-icon {
   gap: 12px;
 }
 
+/*
+ * The user's messages waiting to be sent (Steers.tsx useSteers; the user's call, Dec 23): the send-now queue's, then the later
+ * one's, each its own bubble at the column's right, 8 apart. Pointed at, a message's edit and send show at its left; under each
+ * queue, room kept for its × and send, shown while it's pointed at. The later queue's bubbles grayed a little.
+ */
+.steer-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.queued-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.queued-row > .message {
+  align-self: auto;
+}
+
+.queued-actions,
+.steer-queue-actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+}
+
+.steer-queue-actions {
+  justify-content: flex-end;
+  height: var(--control-sm);
+  margin-top: -4px;
+}
+
+.queued-row:is(:hover, :focus-within) > .queued-actions,
+.steer-queue:is(:hover, :focus-within) > .steer-queue-actions {
+  opacity: 1;
+}
+
+.steer-queue[data-queue="later"] .queued-row > :is(.message, .message-files) {
+  opacity: var(--dimmed);
+}
+
 .steer .message-row > .message-files {
   grid-area: message;
 }

@@ -205,6 +205,12 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /**
+   * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
+   * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
+   * agent's, the app's), taken in at the reply's next step.
+   */
+  queue?: "now" | "later";
   createdAt: number;
 }
 
@@ -785,10 +791,8 @@ export interface PluginTool {
  * its server turned it away without; or failed, and why.
  */
 export type PluginStatus =
-  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] }
-  | { state: "sign-in" } | { state: "signing-in" }
-  | { state: "keys"; inputs: PluginInput[]; error?: string }
-  | { state: "failed"; error: string };
+  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] } | { state: "sign-in" } | { state: "signing-in" }
+  | { state: "keys"; inputs: PluginInput[]; error?: string } | { state: "failed"; error: string };
 
 /** A plugin: an MCP server whose tools the agent uses. */
 export interface PluginInfo extends PluginIcons {

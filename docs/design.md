@@ -1475,9 +1475,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its group's dot (Group dot) is where it goes. The
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
-  Under each of your sessions, its tabs but its own, each a row a level in (its name 13 past the session's title; no room
-  kept before it for a status it hasn't, the user's call, Dec 22, for nested rows: "ignore the spacing to the left"; one it
-  has hung in that room, its 14 centered under the title's start, so names stay in line), in their bar's order (the user's call, Dec 22: "the tab sessions appear
+  Under each of your sessions, its tabs but its own, each a row a level in (its mark where the session's title starts: the
+  session's mark's 14 and its gap's 8 past its own), in their bar's order (the user's call, Dec 22: "the tab sessions appear
   in the left side bar under the thing that controls them. And can be collapsed"): its own state's dot (each its own, never
   merged: Task row) and its name; clicked, its session's page on that tab; picked out while it's the tab shown (its session's
   row then not); dragged, it moves (Moving sessions). A session with tabs has an arrow right after its name, as a project

@@ -1,8 +1,8 @@
 import type { JSONValue, Tool } from "ai";
-import type { Dirent, readdir as readFolder } from "node:fs";
+import type { Dirent } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { glob, type GlobOptions } from "tinyglobby";
+import { glob, type FileSystemAdapter, type GlobOptions } from "tinyglobby";
 import { z } from "zod";
 import { exec } from "../children";
 import { isRepository } from "../git";
@@ -201,13 +201,19 @@ async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCal
 
 /** A name with a wildcard in it (or an escape): a pattern's start, the folder it looks in, ends before it. */
 const WILD = /[*?[\]{}()!\\]/;
+/** The longest glob pattern: past it, no folder's that deep (and it's work for nothing). */
+const MAX_PATTERN = 4096;
 
 /**
  * A glob pattern's start, the folder it names before any wildcard ("../notes", "/etc", "src"; "", the worktree), and the
  * rest, from there. Its last name is the rest's (a file's, matched as itself), but for "." and "..": all that's in them.
  */
 function startAndRest(pattern: string): { start: string; rest: string } {
-  const names = pattern.replace(/(.)\/+$/, "$1").split("/");
+  // Its slashes at its end left off, the first one kept: a loop, as a pattern for it (/(.)\/+$/) takes as long as their
+  // count squared when something comes after them.
+  let end = pattern.length;
+  while (end > 1 && pattern[end - 1] === "/") end--;
+  const names = pattern.slice(0, end).split("/");
   let i = 0;
   while (i < names.length - 1 && !WILD.test(names[i] ?? "")) i++;
   if (i === names.length - 1 && /^\.\.?$/.test(names[i] ?? "")) i++;
@@ -216,25 +222,33 @@ function startAndRest(pattern: string): { start: string; rest: string } {
 
 /**
  * Where tinyglobby would start to look for `pattern`: the first folder its crawler (fdir) reads, here read as empty, so
- * nothing on disk is. It moves its start by itself: up from its cwd for a pattern that leads with ".." (even "..*") or that
- * it takes as absolute, and down to a fixed start, through a link if one's there.
+ * nothing on disk is; anything else it'd look at (a link's target, sync or async) throws, so nothing's looked at unasked if a
+ * new version did. It moves its start by itself: up from its cwd for a pattern that leads with ".." (even "..*") or that it
+ * takes as absolute, and down to a fixed start, through a link if one's there. And it takes every "\" out of where it
+ * starts, so "lin\k/\.." starts in link/..: as words, its cwd; on disk, the folder above where the link leads. A start with a
+ * "." or ".." in it (tinyglobby's own never has one) is none: undefined.
  */
 async function startOf(pattern: string, options: GlobOptions): Promise<string | undefined> {
   const read: string[] = [];
   const none = (folder: string, _options: unknown, done: (error: null, entries: Dirent[]) => void) => {
-    read.push(path.resolve(folder));
+    read.push(folder);
     done(null, []);
   };
+  const never = () => {
+    throw new Error("glob looked at a file in its dry run.");
+  };
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fdir reads a folder as readdir(folder, { withFileTypes: true }, done)
-  await glob(pattern, { ...options, fs: { readdir: none as unknown as typeof readFolder } });
-  return read[0];
+  const disk = { readdir: none, readdirSync: never, realpath: never, realpathSync: never, stat: never, statSync: never } as unknown as FileSystemAdapter;
+  await glob(pattern, { ...options, fs: disk });
+  const [start] = read;
+  return start === undefined || start.split(/[\\/]/).some((name) => name === "." || name === "..") ? undefined : path.resolve(start);
 }
 
 export function searchTools(ctx: WorktreeContext) {
   return {
     glob: tool({
       description: "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first.",
-      inputSchema: z.object({ pattern: z.string() }),
+      inputSchema: z.object({ pattern: z.string().max(MAX_PATTERN) }),
       // Where it looks is its pattern's start, as it is on disk (located): outside the worktree, once the user allows it, its
       // files by their full paths. tinyglobby is given the rest, from there, and mustn't start anywhere else.
       execute: async ({ pattern }, { toolCallId }) => {

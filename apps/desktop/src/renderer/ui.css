@@ -921,15 +921,6 @@
   height: var(--control-sm);
 }
 
-/* The board's box's label (LabelPicker), where its expander was: its dot, gray till one's picked. */
-.icon-button.composer-label {
-  margin-left: 1px;
-}
-
-.icon-button.composer-label[data-state="open"] {
-  background: var(--hover);
-}
-
 /* Its list: a search (or a name to make), then No label and each label by its dot, a pencil at its right while it's pointed at. */
 .label-menu {
   width: 240px;

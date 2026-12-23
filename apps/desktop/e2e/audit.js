@@ -396,7 +396,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await closeSettingsAfterProject(page);
 
   // ---- Renaming in place
-  await page.locator(".kanban .board-title").dblclick();
+  // One click, as a session's title (the user's call, Dec 23: "click on projectname ... should let me rename it").
+  await page.locator(".kanban .board-title").click();
   const name = page.locator(".kanban .board-rename");
   await name.waitFor();
   await until(() => name.evaluate((el) => el === document.activeElement));

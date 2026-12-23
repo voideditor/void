@@ -79,7 +79,6 @@ new, and GitHub's for pull requests.
 | `--raised` | What sits on a fill: a file's card in a message. A step lighter than `--bubble`, never darker, so it's no hole in it |
 | `--hover` | A control or row pointed at |
 | `--selected` | The row or tab shown; a menu's highlighted item; a pressed toggle; a button pointed at in a row that is |
-| `--flash` | What the eye's sent to, a little darker than `--selected`, fading: a row just moved or gone to on a board, or come back to in the Background tab; a bot's Onboard me as its onboarding closes (Moved rows) |
 | `--find`, `--find-current` | Words found (Find): every match a pale yellow, the one picked a deeper one over it, the words on them as they were |
 | `--border` | Every line and outline |
 | `--text` | Text |
@@ -333,12 +332,13 @@ In the task box's pill each change is made at once (nothing moves). What's
 typed or picked in it stays in it (its menu takes no keys from it but Escape). It's this computer's clock (a change of
 the clocks too); a time that's passed today is tomorrow's.
 
-### Moved rows — `watchMove`, `--flash`
+### Moved rows — `watchMove`
 
 A task's row moved into another section by what was picked for it (Repeats' Never, its schedule ended: out of Repeats into
-Sessions) is shown where it went: the view goes to it at once if it's out of view (no smooth scroll), and a film of `--flash`
-over it, a soft blue (`--unread`'s, faint: not `--hover`'s gray, which is everywhere else), holds a moment and fades away
-over 3.2 s, ease-out, slowly enough to follow to where it went, as Apple's lists show a moved item; once, however far down it
+Sessions) is shown where it went: the view goes to it at once if it's out of view (no smooth scroll), and a ring round it,
+2 of `--accent` (white in the dark; inside a row's fill, which its box would clip outside), holds a moment and fades away
+over 3.2 s, ease-out (the user's call, Dec 23: "universally remove the blue fadeout thing it should just be a white ring
+type thing that slowly fades instead"; a blue film before), slowly enough to follow to where it went, as Apple's lists show a moved item; once, however far down it
 went (the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue fade"). Nothing else
 flashes (the user's call, Dec 19: "simplify/fix this logic dramatically"): not a row that rises to the top as a message is
 sent to it (rows are ordered by the last message sent, never dragged), nor a group picked for it (a group never moves a
@@ -431,15 +431,16 @@ its online features are separate.
 What a link sends the user to, shown and lit. A link into Settings (`SettingsLink`) opens it once it's read (as its row
 in the sidebar does: read as the link's reached, pointed at or come to by the keyboard) on what it points at, its middle
 in the middle of the page, as near as the page scrolls (not at the page's top, as a section chosen is), and lights it:
-a ring round it (2 of `--accent`, 2 out from its edge; an outline, so nothing moves) flashes once, 0.9 s in all
-(on from the start, 0.75 s, then out over 0.15 s; the user's call, Dec 22: "instead of flickering twice ... just have it
-flicker once", "have it take slightly longer", "dont have an inital pause at all just have it start highlighted"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). Linked to again, its
+a ring round it (2 of `--accent`, white in the dark, 2 out from its edge; an outline, so nothing moves), once, on from the
+start, held a moment, then fading slowly away, 3.2 s in all, as round a moved row (the user's calls, Dec 22: "just have it
+flicker once", "dont have an inital pause at all just have it start highlighted"; Dec 23: "a white ring type thing that
+slowly fades"), and it's out; its background, words and own outline as they were. What's lit is the button the link asks them to press, else its row: every link names one. A card's row lit (a team's project, its plan, its owner), the card's whole width, has the ring inside it (the card's edges would clip one outside) with rounded corners (`--radius-md`; the user's call, Dec 20: "rounded not sharp square"). Linked to again, its
 light starts over; another lit, the one before is out at once. The links: the model menu's + › Add provider and the
 input box's Add provider, Providers' Add a provider (with none connected, its list's search); Invite people…'s New team,
 Team's New team; an error popup's words that say where in Settings (Error popup): a coding agent signed out, its
 "Settings › Providers", its Sign in, its form opened; a provider asked for ("Add a provider in Settings to get
 replies."), its "Settings", Add a provider. Checks follow each (`e2e/settings-links.js`). A board's row gone to (View on
-board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) flash blue instead (Moved rows). In
+board, Back), a bot's Onboard me and Bots' + (its onboarding closed into them) ring the same, by the app (Moved rows). In
 Settings itself, Team's Add a
 member lights its team's invite link (the field) the same way: out of sight (under a fade too), brought to the page's
 middle first, at once; in sight, lit where it is (`e2e/teams.js`).
@@ -510,7 +511,9 @@ chat from before, was the user stopping it, never to be mentioned. And every age
 it was cut off in (stopped, or a message sent into it) is told so with its next prompt, with the last of what the user saw of
 it (`cli-agents/reply.ts` cutOff): an agent's own record can lose what it had written as it was stopped.
 When you stop a chat, a reply runs out of steps, or Void quits during a reply,
-the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
+the empty input box offers Resume in Send’s place (`Play`, 16px, filled, no ring round it, tooltip “Resume”; Send's own mark
+is `ArrowUp` alone, 20px, no ring either: the user's call, Dec 23, "the send button should just be a arrow no ... RING AROUND
+IT", "whenever u use a play button make it filled in not unfilled"; Run in terminal's `Play` filled too). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
 After an update, quit or crash, the chat keeps the partial reply and completed tool calls. An “Interrupted” line
 in the conversation shows a yellow `TriangleAlert` (13px, `--warning`). Use the same warning at 14px for interrupted
@@ -904,8 +907,9 @@ Keep the label, its line counts and its caret together on the left. Put the thum
 at its left, however wide it is (the user's call, Dec 23: "where images appear on right of collapsible thing instead put them
 on row below to left"); what the line opens to goes under them. A file, screenshot or plugin image the agent saw gets a thumbnail.
 A run of calls shows all its images in order even when folded, never a `+N` in place of some (the user's call, Dec 23:
-"don't say +1 etc just show them all since we have the space"), wrapping onto more rows if they must. Each is a small
-control (24 square, 4 apart, `--radius-sm`, `--border`), cropped to fill.
+"don't say +1 etc just show them all since we have the space"), wrapping onto more rows if they must. Each is big enough to
+make out (`--thumbnail`, 96 square, four times the 24 it was: the user's call, Dec 23, "the png things that appear should be
+several times larger"), 4 apart, `--radius-md`, `--border`, cropped to fill.
 Opening the run shows each call's own thumbnails under its line. A call that returns an image has no extra
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
@@ -1262,7 +1266,7 @@ search's rows and felt unresponsive). Picked (clicked, or ↩ on the row come to
 it shuts and its chat opens as its board's row opens it (its project opened out in the sidebar, Back to its board) at that
 message: once it's drawn, the chat no longer kept at its bottom, it's in the chat's middle at once (no smooth scroll; as near
 as the chat scrolls; taller than half the chat, its top 24 under the chat's), kept there as what's round it is drawn (till
-the user scrolls), and a film of `--flash` over it fades, as over a moved row (Moved rows): over a user's bubble, a reply's
+the user scrolls), and a ring round it fades slowly, as round a moved row (Moved rows): over a user's bubble, a reply's
 words.
 
 ### Connect GitHub — `ConnectGitHub`
@@ -1408,7 +1412,7 @@ clicked opens its page in the tab's place (A run), under a bar of its own: ← B
 "remoev the background icon ... and replace it with a back button"; no Back of its own beside it: they'd do the same) ›
 its name (a review's, its bot's robot and name, words alone: not a link to the bot's page, the user's call, Dec 22: "too
 confusing"). Clicked, the list again as it was left (scrolled, folded: As it was left), the row come back from flashing
-there as a moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang"). A task's agents (Agent 1…) aren't
+there as a moved row does (Moved rows; the user's call, Dec 22: "highlights the thing in a blue pang"; a ring since Dec 23). A task's agents (Agent 1…) aren't
 here: each is a session of its own, in its tab; nor is a background agent its reply waited on: it's a call in the chat,
 whose line opens its page.
 
@@ -1620,7 +1624,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
   opens its folded section, clears a filter hiding the task, shows it past See more, scrolls to the row and flashes it
-  blue (Moved rows). Then a local session's menu is its board row's (Task row): Repeats if scheduled, Mark as read or
+  ringed (Moved rows). Then a local session's menu is its board row's (Task row): Repeats if scheduled, Mark as read or
   unread, Open in, Copy worktree name, Rename, Group ›, Archive where available and Delete…. A remote session also offers
   Open pull request (P) when available.
   All projects offers the same remote actions as the sidebar. On a project board, show Open pull request
@@ -1637,8 +1641,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **The board** (`Kanban`): a project's home in the main area, which its row in the sidebar opens, as Linear's is. Its
   title bar (`.page-title`) has the same height as a task’s, and its line under it, as every page's (the user's call, Dec 21:
   rows scrolling under a bar with no line looked cut off by it). Its name
-  (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; double-clicked, typed in
-  place. The ⋯ sits at the right of the title bar, 6px from the edge. The filter sits under the title bar, over the tasks,
+  (All projects': "All projects", `--text-md` 500) where a task's title bar has its project's, as big; clicked (the text cursor over
+  it), typed in place, as a session's title is (the user's call, Dec 23: "click on projectname ... should let me rename it");
+  a project's row in the sidebar, double-clicked, too. The ⋯ sits at the right of the title bar, 6px from the edge. The filter sits under the title bar, over the tasks,
   8px below the line and at the column's right, where the rows end; it scrolls with them, the first thing in their scroll
   (the user's call, Dec 22: rows scrolling under it were cut off). Tasks start 4px below it.
   Both ⋯ and right-click offer Project settings
@@ -1941,9 +1946,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,
   two tabs, no +, each as it was left, and the
-  page too, opened again (As it was left: the last 4 bots' kept drawn): Runs, picked as it first opens (after,
-  the tab it was last on; a new one's opens on its Instructions), then Instructions (the user's call, Dec 22: "make Runs
-  appear as the first (default) tab and instructions second"; Instructions was till then). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the bot page's:
+  page too, opened again (As it was left: the last 4 bots' kept drawn): Instructions, then Runs (the user's call, Dec 23:
+  "instructions should come before runs tab"; Dec 22's had Runs first); Runs picked as it first opens (Dec 22: "make Runs
+  appear as the first (default) tab"; after, the tab it was last on; a new one's opens on its Instructions). Instructions is what it checks, as Linear's issue page is (the user's call, Dec 19, version C of the bot page's:
   "redo the instructions page in a minimalistic descriptions and ui way"): in a column 720 wide at most in the tab's
   middle, 24 in from its sides at least, 40 under the tab bar, its name, a page's title (`--text-2xl`, 600), typed in place as Linear's
   issue title is (the user's call, Dec 19: "you can't edit the title of the bot? fix"): always a field, no mode, no box;
@@ -1982,7 +1987,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Pressed, its onboarding (it opens itself, too, as the Instructions of a bot with under 5 words are come to, but for one it
   has just made; read once, it opens on its
   last page from then on): closed (its ×, Escape, a click off it), it's drawn smaller into its Onboard me over 420 ms,
-  its dimming fading with it, and Onboard me flashes blue then, as a moved row does (Moved rows), so where it opens again
+  its dimming fading with it, and Onboard me rings then, as a moved row does (Moved rows), so where it opens again
   is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
   so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
   close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no

@@ -175,7 +175,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
   await resume.waitFor();
   assert.equal(await log.locator(".ran-out .lucide-triangle-alert").count(), 1);
   assert.equal(await log.getByRole("button", { name: "Resume" }).count(), 0);
-  assert.equal(await resume.locator(".lucide-circle-play").count(), 1);
+  assert.equal(await resume.locator(".lucide-play").count(), 1);
   assert.equal(await resume.count(), 1);
   assert.deepEqual(await next.evaluate((c) => c.prompts), []);
   const prefix = shotPrefix();

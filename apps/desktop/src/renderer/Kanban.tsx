@@ -334,7 +334,7 @@ function BoardTitle({ project, children }: { project: Project | null; children: 
           }}
         />
       ) : (
-        <span className="bar-title board-title" onDoubleClick={() => project && setRenaming(true)}>
+        <span className="bar-title board-title" data-renames={project ? "" : undefined} onClick={() => project && setRenaming(true)}>
           {project ? project.name : "All projects"}
         </span>
       )}

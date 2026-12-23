@@ -94,7 +94,7 @@ function Pre({ children, node: _node, ...props }: ComponentProps<"pre"> & ExtraP
       <pre {...props}>{colored && isValidElement(children) ? cloneElement(children, undefined, ...colored, "\n") : children}</pre>
       {block && (
         <div className="code-block-actions">
-          {onRun && command && <Tip label="Run in terminal"><button type="button" className="icon-button small run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={14} /></button></Tip>}
+          {onRun && command && <Tip label="Run in terminal"><button type="button" className="icon-button small run-button" aria-label="Run in terminal" onClick={() => onRun(command)}><Play size={14} fill="currentColor" /></button></Tip>}
           <CopyButton text={block.text} />
         </div>
       )}

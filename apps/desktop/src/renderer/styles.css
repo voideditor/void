@@ -863,11 +863,16 @@ svg {
   margin-bottom: 4px;
 }
 
-/* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */
+/* Its title clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window; under the text cursor where it
+   does, as a session's title is (the user's call, Dec 23: "click on projectname ... should let me rename it"). */
 .bar.board-bar > .board-title {
   min-width: 0;
   flex: 0 1 auto;
   -webkit-app-region: no-drag;
+}
+
+.bar.board-bar > .board-title[data-renames] {
+  cursor: text;
 }
 
 /* Its name typed where it shows, as a row's is: no box, picked out to type over. */
@@ -1628,7 +1633,7 @@ svg.interrupted-icon {
 }
 
 /*
- * A message ⌘K went to (docs/design.md, Search chats): a film of --flash over it that fades, as over a moved row (moved.ts
+ * A message ⌘K went to (docs/design.md, Search chats): a ring round it that fades slowly, as round a moved row (moved.ts
  * flash): a reply's words, a user's bubble (its corners); in a layer of its own, never over what's round it, and never in the
  * way of a click.
  */

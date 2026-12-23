@@ -135,19 +135,38 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
  * a write anywhere its card didn't say. Outside the worktree, each use asks first, a read too, as a command would
  * (approveOutside); it's never just refused.
  */
-export async function located(ctx: Pick<WorktreeContext, "cwd">, file: string): Promise<{ full: string; outside: boolean }> {
-  const [full, root] = await Promise.all([onDisk(path.resolve(ctx.cwd, file)), onDisk(path.resolve(ctx.cwd)).catch(() => ctx.cwd)]);
+export async function located(ctx: Pick<WorktreeContext, "cwd">, file: string): Promise<{ full: string; outside: boolean; failed: Error | null }> {
+  const given = path.resolve(ctx.cwd, file);
+  const [full, root] = await Promise.all([
+    onDisk(given, ctx.cwd).catch((err: unknown) => (err instanceof Error ? err : new Error(`Couldn't look at ${given}.`))),
+    onDisk(path.resolve(ctx.cwd), ctx.cwd).catch(() => ctx.cwd),
+  ]);
+  // Where it leads not to be found (no access, links in a loop): asked of as it's given, then failed (`failed`), so nothing
+  // on disk is told of before the user's asked.
+  if (full instanceof Error) return { full: given, outside: true, failed: full };
   const relative = path.relative(root, full);
-  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative) };
+  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative), failed: null };
 }
 
 /**
  * Paths that reach another computer as they're looked at, which nothing here looks at before the user's asked: Windows'
- * \\server\share (looked at, it's sent the user's login), and what the Mac and Linux mount by themselves (/net/<host>).
+ * \\server\share (looked at, it's sent the user's login), and what the Mac and Linux mount by themselves (/net/<host>). Each
+ * names its share: what's on one is one computer's.
  */
-const REMOTES: Partial<Record<string, RegExp>> = { win32: /^[\\/]{2}/, darwin: /^(\/System\/Volumes\/Data)?\/(net|Network|home)(\/|$)/i };
-const REMOTE = REMOTES[process.platform] ?? /^\/(net|misc)(\/|$)/;
-export const isRemote = (full: string): boolean => REMOTE.test(full);
+const SHARES: Partial<Record<string, RegExp>> = {
+  win32: /^[\\/]{2}[^\\/]*(?:[\\/]+[^\\/]*)?/,
+  darwin: /^(?:\/System\/Volumes\/Data)?\/(?:(?:net|home)(?:\/[^/]+)?|Network(?:\/[^/]+){0,2})(?=\/|$)/i,
+};
+const SHARE = SHARES[process.platform] ?? /^\/(?:net|misc)(?:\/[^/]+)?(?=\/|$)/;
+const shareOf = (full: string): string | null => {
+  const share = SHARE.exec(full)?.[0];
+  if (share === undefined) return null;
+  // The Mac's and Windows' names are the same whatever their case, Windows' whichever way their slashes lean.
+  return process.platform === "linux" ? share : share.replaceAll("/", path.sep).toLowerCase();
+};
+export const isRemote = (full: string): boolean => shareOf(full) !== null;
+/** Whether `full` is on another computer than `home` (a worktree, which may be on a share of its own): not to be looked at. */
+export const elsewhere = (full: string, home: string | null = null): boolean => isRemote(full) && shareOf(full) !== (home === null ? null : shareOf(path.resolve(home)));
 const NAMES = process.platform === "win32" ? /[\\/]+/ : /\/+/;
 
 /** A name that isn't there: null. Any other failure to look at it is an error. */
@@ -162,10 +181,11 @@ const notThere = (err: unknown): null => {
  * is kept as given. Any other failure to look at one (no access, a path too long) is an error, never a name kept unlooked at,
  * which its use would follow; so are more than 40 links. Each name's looked at in turn, from the root: under a name that isn't
  * there, ".." goes back up by its words ("x/..", which the system won't follow, is where it was), and what comes after is looked
- * at there. A name on another computer (isRemote) isn't looked at: from there the path's as given, so long as it stays there.
+ * at there. A name on another computer (isRemote) isn't looked at, unless it's on `home`'s share (a worktree that's on one, whose
+ * links are followed as any worktree's are): from there the path's as given, so long as it stays there.
  */
-export async function onDisk(full: string): Promise<string> {
-  if (isRemote(full)) return full;
+export async function onDisk(full: string, home: string | null = null): Promise<string> {
+  if (elsewhere(full, home)) return full;
   let at = path.parse(full).root;
   const rest = full.slice(at.length).split(NAMES).filter(Boolean);
   const missing: string[] = [];
@@ -175,7 +195,7 @@ export async function onDisk(full: string): Promise<string> {
     } else if (missing.length > 0) missing.push(name);
     else if (name !== ".") {
       const next = path.join(at, name);
-      if (isRemote(next)) return away(next, rest, full);
+      if (elsewhere(next, home)) return away(next, rest, full);
       const info = await lstat(next).catch(notThere);
       if (!info) missing.push(name);
       else if (!info.isSymbolicLink()) at = next;
@@ -183,7 +203,7 @@ export async function onDisk(full: string): Promise<string> {
         if (++links > 40) throw new Error(`Too many links in ${full}.`);
         const to = await readlink(next);
         if (path.isAbsolute(to)) at = path.parse(to).root;
-        if (isRemote(at)) return away(at, [to.slice(at.length), ...rest], full);
+        if (elsewhere(at, home)) return away(at, [to.slice(at.length), ...rest], full);
         rest.unshift(...to.slice(path.isAbsolute(to) ? at.length : 0).split(NAMES).filter(Boolean));
       }
     }
@@ -200,10 +220,10 @@ function away(at: string, rest: string[], full: string): string {
 
 /** `file` as it is on disk, if that's in `folder` as it is (a link in it to elsewhere isn't); else null. */
 export async function realIn(folder: string, file: string): Promise<string | null> {
-  // Each as onDisk has it, then as it is, if it's there: nothing on another computer is looked at.
+  // Each as onDisk has it, then as it is, if it's there: nothing on another computer than the folder's is looked at.
   const real = async (p: string) => {
-    const at = await onDisk(path.resolve(p)).catch(() => null);
-    return at === null || isRemote(at) ? null : realpath(at).catch(() => null);
+    const at = await onDisk(path.resolve(p), folder).catch(() => null);
+    return at === null || elsewhere(at, folder) ? null : realpath(at).catch(() => null);
   };
   const [found, of] = await Promise.all([real(file), real(folder)]);
   const relative = found && of ? path.relative(of, found) : "..";

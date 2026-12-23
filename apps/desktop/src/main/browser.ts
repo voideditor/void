@@ -3,8 +3,10 @@ import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserState, SearchEngine } from "../shared/types";
+import { located } from "./agent/context";
 import { Cdp } from "./browserCdp";
-import { displayed, fileOf, FILES_SCHEME, forget, served, serveFiles, type Given } from "./browserFiles";
+import { displayed, fileOf, FILES_SCHEME, forget, keepToTab, keyTab, served, serveFiles, type Given } from "./browserFiles";
+import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
 import { readJson, writeJson } from "./store";
@@ -26,6 +28,8 @@ export interface Tab {
   dropped: { url: string; title: string } | null;
   /** The page it was to show that didn't load: a file it wasn't given (browserFiles.ts), which browser_navigate asks the user for. */
   blocked: string | null;
+  /** Every address it's shown (a page's own pushState's too): sent again from its bar, it gives the tab nothing (browserNavigate). */
+  addresses: Set<string>;
 }
 
 /**
@@ -70,7 +74,10 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   if (!watched.has(win)) {
     watched.add(win);
     win.once("closed", () => {
-      for (const tab of tabs.values()) if (!tab.dropped) tab.view.webContents.close();
+      for (const tab of tabs.values()) {
+        forget(tab.id);
+        if (!tab.dropped) tab.view.webContents.close();
+      }
       tabs.clear();
       shown = null;
     });
@@ -100,19 +107,17 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   // What its find found (browserFind), as Chromium counts it: the match picked from 1, so 0 with none.
   wc.on("found-in-page", (_event, found) => emit("browser:found", id, { index: Math.max(0, found.activeMatchOrdinal - 1), count: found.matches, more: false }));
   wc.on("did-start-loading", update).on("did-stop-loading", update).on("did-navigate", update).on("did-navigate-in-page", update).on("page-title-updated", update);
-  // A page never goes to a file: URL (a file dropped on it, say): it'd be a page of a file, which reads any (browserFiles.ts).
-  wc.on("will-frame-navigate", (event) => {
-    if (/^file:/i.test(event.url)) event.preventDefault();
-  });
-  // A page of a file the tab wasn't given (where a page's link went, say) is why it didn't load, which its agent's told (page).
-  wc.on("did-navigate", (_event, url, code) => {
+  // Its page kept to what the tab's given (browserFiles.ts). One of a file it wasn't given (where a page's link went, say) is
+  // why it didn't load, which its agent's told (page).
+  keepToTab(wc, id, (url, code) => {
     const tab = tabs.get(id);
-    if (tab) tab.blocked = code === 403 && url.startsWith(`${FILES_SCHEME}:`) ? displayed(url) : null;
+    tab?.addresses.add(displayed(url));
+    if (tab && code !== null) tab.blocked = code === 403 && url.startsWith(`${FILES_SCHEME}:`) ? displayed(url) : null;
   });
-  // Pop-ups and links to new tabs open in the same tab.
+  // Pop-ups and links to new tabs open in the same tab; a file's never (it'd be a page of a file's: browserFiles.ts).
   wc.setWindowOpenHandler(({ url }) => {
     const tab = tabs.get(id);
-    if (tab) void load(tab, url).catch(() => {});
+    if (tab && !/^file:/i.test(url)) void load(tab, url).catch(() => {});
     return { action: "deny" };
   });
   return { view, cdp: new Cdp(wc) };
@@ -121,7 +126,7 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
 /** A new, empty tab, hidden until its tab in the app shows it. */
 function openTab(owner: string | null): Tab {
   const id = `b${++opened}`;
-  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null, blocked: null };
+  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null, blocked: null, addresses: new Set() };
   tabs.set(id, tab);
   letGoLater();
   return tab;
@@ -243,9 +248,12 @@ export function normalizeUrl(input: string): string {
 async function load(tab: Tab, url: string, given: Given | null = null): Promise<void> {
   const wc = tab.view.webContents;
   const asked = url.startsWith(`${FILES_SCHEME}:`) ? url : normalizeUrl(url);
-  const address = /^file:/i.test(asked) ? await served(tab.id, asked, given) : asked;
+  let address: string | null = asked;
+  if (/^file:/i.test(asked)) address = await served(tab.id, asked, given);
+  // Another tab's key isn't this one's (a page's pop-up of one, say).
+  else if (asked.startsWith(`${FILES_SCHEME}:`) && keyTab(asked) !== tab.id) address = null;
   if (address === null) {
-    tab.blocked = asked;
+    tab.blocked = displayed(asked);
     return;
   }
   try {
@@ -330,12 +338,21 @@ export async function showPage(threadId: string, url: string, id: string) {
 }
 
 /**
- * What a page from a file the user opens gives its tab: everything on its disk, as a page of a file's would load (the user's
- * call, Dec 23: "everything is allowed to load"), though never as a file: page (browserFiles.ts).
+ * What a page from a file the user opens gives its tab: its chat's worktree, if it's in that; else everything on its disk, as
+ * a page of a file's would load (the user's call, Dec 23: "everything is allowed to load"), though never as a file: page
+ * (browserFiles.ts), and tried last of the tab's keys.
  */
-function userGiven(url: string): Given | null {
+async function userGiven(tab: Tab, url: string): Promise<Given | null> {
   const file = fileOf(url);
-  return file === null ? null : { folder: path.parse(path.resolve(file)).root };
+  if (file === null) return null;
+  const worktree = tab.owner === null ? null : ((await store.info(tab.owner).catch(() => null))?.worktreePath ?? null);
+  if (worktree !== null && !(await located({ cwd: worktree }, file)).outside) return { folder: worktree };
+  return { folder: path.parse(path.resolve(file)).root };
+}
+
+/** Throws unless the tab named is one beside the chat: before its agent's tool asks the user anything for it. */
+export function ownTab(threadId: string, id: string | undefined): void {
+  if (id !== undefined) chatTab(threadId, id);
 }
 
 export const listTabs = (threadId: string) => [...tabs.values()].filter((tab) => tab.owner === threadId).map(page);
@@ -346,9 +363,27 @@ export async function settle(wc: WebContents): Promise<void> {
   if (wc.isLoading()) await Promise.race([once(wc, "did-stop-loading"), sleep(10_000)]);
 }
 
+/**
+ * What a tab's page may have of what it asks for: to copy to the clipboard, go full screen, keep the pointer. Never the user's
+ * camera, microphone or clipboard's text, an app outside opened for it (openExternal: smb:// and search-ms: send the user's
+ * login), notifications, where they are, or their devices.
+ */
+const PAGE_MAY = new Set(["clipboard-sanitized-write", "fullscreen", "pointerLock"]);
+
+/**
+ * The tabs' session, as the app starts: their files served (browserFiles.ts), each page's requests known by its tab, and their
+ * pages' asks answered (PAGE_MAY); after the session's made, so these are its handlers (dictation's, every session's, before).
+ */
+function tabsSession(): void {
+  const ses = session.fromPartition(PARTITION);
+  serveFiles(ses, (wcId) => [...tabs.values()].find((t) => !t.dropped && t.view.webContents.id === wcId)?.id);
+  ses.setPermissionRequestHandler((_wc, permission, allow) => allow(PAGE_MAY.has(permission)));
+  ses.setPermissionCheckHandler((_wc, permission) => PAGE_MAY.has(permission));
+}
+
 /** The browser's tabs, and the engine its address bar searches with (saved in `dir`). */
 export async function browserHandlers(dir: string) {
-  serveFiles(session.fromPartition(PARTITION));
+  tabsSession();
   const file = path.join(dir, "browser.json");
   const saved = (await readJson<{ searchEngine?: unknown }>(file).catch(() => null))?.searchEngine;
   if (isEngine(saved)) engine = saved;
@@ -386,14 +421,13 @@ export async function browserHandlers(dir: string) {
       const tab = tabOf(id);
       return tab.dropped ? { url: displayed(tab.dropped.url), title: tab.dropped.title, loading: false, canGoBack: false, canGoForward: false } : state(tab.view.webContents);
     },
-    // The user's own address: a page from a file loads (userGiven). The address the tab shows, or one that didn't load there,
-    // sent again (Enter in its bar) is loaded again, nothing more given: a page may have sent the tab there.
+    // The user's own address: a page from a file loads (userGiven). One the tab's ever shown, or one that didn't load there,
+    // sent again (Enter in its bar) is loaded again, nothing more given: a page may have sent the tab there, or set it (pushState).
     browserNavigate: async (id, url) => {
       const tab = tabOf(id);
-      const showing = displayed(tab.dropped?.url ?? tab.view.webContents.getURL());
       restore(tab);
       const address = normalizeUrl(addressUrl(url));
-      return load(tab, address, address === showing || address === tab.blocked ? null : userGiven(address));
+      return load(tab, address, tab.addresses.has(address) || address === tab.blocked ? null : await userGiven(tab, address));
     },
     browserBack: (id) => live(id)?.navigationHistory.goBack(),
     browserForward: (id) => live(id)?.navigationHistory.goForward(),

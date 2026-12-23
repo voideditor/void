@@ -35,8 +35,9 @@ export function previewTools(ctx: ToolContext) {
         else if (file !== undefined) {
           // A file outside the worktree is the user's to show, as it is to read: it alone, never what's beside it (and the
           // previews' server checks a file of the work's is in its worktree too, askedFile).
-          const { full, outside } = await located({ ...ctx, cwd }, file);
+          const { full, outside, failed } = await located({ ...ctx, cwd }, file);
           if (outside) await approveOutside(ctx, toolCallId, "read_file", { verb: "Show", path: full });
+          if (failed) throw failed;
           source = { file: full, ...(outside && { alone: true }) };
         } else {
           const server = await withCommitCredit(command ?? "", commandShellName);

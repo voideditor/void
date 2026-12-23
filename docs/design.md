@@ -348,7 +348,8 @@ user's call, Dec 18: "all textboxes should use a component or shared system that
 character by character"). The browser's own took typing back a letter at a time; this takes it back as text editors do
 (ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text system): a run of typing at once, till a pause of 500 ms
 (their newGroupDelay), the caret moved, or typing turned to deleting (or back), each ending it; a paste, a cut, a drop, a
-new line or a correction a step of its own. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
+new line or a correction a step of its own; a dictation's words one, however long its pauses, till an edit or the caret
+moved ends it (`writeSpeech`). ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back,
 the caret or selection where it was; an edit after drops what's left to redo; the Edit menu's Undo and Redo do the same.
 A box the app sets (a draft put back, a message sent and its box cleared) starts its history again there: what it set,
 and what was sent, is never put back. 100 steps kept a box, the field's own words at each.
@@ -1082,10 +1083,16 @@ line's middle, as the caret would; at the box's start in an empty box, which the
 words: with no room left on their line, it waits for the next. Five rounded bars in `--text`, 2 wide and 4 apart (18 in
 all), 8, 14, 18, 14 and 8 tall at full volume, each swaying a little on its own; quieter speech moves them more than its
 share, and silence leaves dots. They rise quickly and settle more slowly. With reduced motion the bars hold still.
-Clicking the check (“Stop dictation”) or pressing Enter finishes recognition and keeps the draft for editing.
+Clicking the check (“Stop dictation”), Enter or Escape finishes recognition and keeps the draft for editing (the user's
+call, Dec 22: "pressing esc should stop the dictation").
 Send stays in place and immediately sends the visible draft, including any tentative word.
 The draft stays in place. Its newest tentative word appears in `--muted` until the next word or a final reading.
-An empty box says what is happening. The pickers below stay unchanged. Escape restores the original draft and selection.
+It stays editable while listening, Shift-Enter for a new line: typing or moving the caret keeps the words so far, and the
+next go at the caret, as typed ones would. The add button and ⌘U wait till dictation ends: the file picker would take the
+focus.
+An empty box says what is happening. The pickers below stay unchanged. ⌘Z takes the words dictated since the last edit or
+caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
+(Undo in text; "can we make it so that the dictation step is undoable").
 
 ### Keys — `Keys`, `.keys`
 

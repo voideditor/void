@@ -95,27 +95,38 @@ async function routeTo(ctx: ToolContext, store: Store, target: Thread) {
   return { chat, ...from };
 }
 
-/** Check the route, ask the user if they must allow it (outside the queue every chat's saved in, which would wait on them
- * too), then recheck it in order with archive, deletion and reply settlement. Never fall back to the cloud for a local id
- * that failed a check. */
+/** In the queue every chat's saved in, in order with archive, deletion and reply settlement: the route checked again and
+ * the message saved in its chat; or null, unsent, if the user must allow it by now and hasn't. */
+function deliver(ctx: ToolContext, store: Store, target: Thread, { text, allowed }: { text: string; allowed: boolean }) {
+  return serialized(async () => {
+    const { chat, source, sender, answer, held } = await routeTo(ctx, store, target);
+    if (held && !allowed) return null;
+    const viaChat = { id: source.id, title: source.title, ...(answer && { answer: true as const }) };
+    const result = acceptIncoming(chat, { id: randomUUID(), text, viaChat, ...(sender && { sender }) }, going(target.id));
+    await store.saveThread(chat);
+    return { title: chat.title, result };
+  });
+}
+
+/** Check the route, and ask the user if they must allow it outside the queue (it would wait on them too), then deliver it;
+ * if a message from another chat came in before the queue got to it, ask then. Never fall back to the cloud for a local
+ * id that failed a check. */
 async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, toolCallId }: { text: string; toolCallId: string }) {
-  const { id } = target;
+  const { id, title } = target;
   // What checkProject asks of git, before the queue, where they'd all wait if it's stuck: the repository's known from then
   // on (repoOf).
   const project = target.teamId ? (await store.projects()).find((p) => p.id === target.projectId) : undefined;
   if (project) await projectRepo(project);
-  const { held } = await routeTo(ctx, store, target);
-  if (held && !(await confirm(ctx, toolCallId, text)({ id, title: target.title }))) return { id, title: target.title, status: "declined" as const };
-  const { title, result } = await serialized(async () => {
-    const { chat, source, sender, answer, held: now } = await routeTo(ctx, store, target);
-    if (now && !held) throw new Error("A message from another chat just came in. Send it again to ask the user.");
-    const viaChat = { id: source.id, title: source.title, ...(answer && { answer: true as const }) };
-    const result = acceptIncoming(chat, { id: randomUUID(), text, viaChat, ...(sender && { sender }) }, going(id));
-    await store.saveThread(chat);
-    return { title: chat.title, result };
-  });
-  const status = incomingSaved(id, result);
-  return { id, title, status };
+  const allow = confirm(ctx, toolCallId, text);
+  let allowed = false;
+  for (;;) {
+    if (!allowed && (await routeTo(ctx, store, target)).held) {
+      if (!(await allow({ id, title }))) return { id, title, status: "declined" as const };
+      allowed = true;
+    }
+    const sent = await deliver(ctx, store, target, { text, allowed });
+    if (sent) return { id, title: sent.title, status: incomingSaved(id, sent.result) };
+  }
 }
 
 export function messageChatTool(ctx: ToolContext, store: Store) {

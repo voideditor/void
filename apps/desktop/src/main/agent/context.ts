@@ -125,10 +125,12 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
   if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error(SAID_NO.declined);
 }
 
-/** The absolute path of `file`, which must be inside the worktree. */
-export function inside(ctx: WorktreeContext, file: string): string {
+/**
+ * Where `file` is: its absolute path, and, outside the worktree, how a request names it (`outside`). There, each use asks
+ * the user first, a read too, as a command would (agent/files.ts); it's never just refused.
+ */
+export function located(ctx: WorktreeContext, file: string): { full: string; outside: string | null } {
   const full = path.resolve(ctx.cwd, file);
   const relative = path.relative(ctx.cwd, full);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`${file} is outside this worktree (${ctx.cwd}).`);
-  return full;
+  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative) ? `${full}, outside this worktree` : null };
 }

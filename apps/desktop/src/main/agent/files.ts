@@ -6,7 +6,7 @@ import { z } from "zod";
 import { exec } from "../children";
 import { isRepository } from "../git";
 import { clip } from "../tasks";
-import { approve, inside, tool, type NativeTools, type WorktreeContext } from "./context";
+import { approve, located, tool, type NativeTools, type WorktreeContext } from "./context";
 
 const MB = 1024 * 1024;
 /** Files the model reads as they are: images and PDFs, up to what the providers take. */
@@ -74,9 +74,12 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
       toModelOutput: asModelOutput,
       execute: async (input, { toolCallId }) => {
         const file = input.path;
-        const full = inside(ctx, file);
+        const { full, outside } = located(ctx, file);
+        // Outside the worktree the user allows it before it's read (a failed match would say what's there), once.
+        const early = outside !== null && input.command !== "create";
+        if (early) await approve(ctx, toolCallId, input.command === "view" ? "read_file" : "str_replace_based_edit_tool", `${input.command === "view" ? "Read" : "Edit"} ${outside}`);
         const write = async (text: string, summary: string, done: string) => {
-          await approve(ctx, toolCallId, "str_replace_based_edit_tool", summary);
+          if (!early) await approve(ctx, toolCallId, "str_replace_based_edit_tool", summary);
           await mkdir(path.dirname(full), { recursive: true });
           await writeFile(full, text);
           return done;
@@ -89,7 +92,7 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
           },
           create: async () => {
             const text = input.file_text ?? "";
-            return write(text, `Write ${file} (${text.split("\n").length} lines)`, `File created successfully at: ${file}`);
+            return write(text, `Write ${outside ?? file} (${text.split("\n").length} lines)`, `File created successfully at: ${file}`);
           },
           str_replace: async () => {
             const old = input.old_str ?? "";
@@ -115,17 +118,18 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
 }
 
 export function editTools(ctx: WorktreeContext) {
-  const where = z.string().describe("Relative to the worktree");
+  const where = z.string().describe("Relative to the worktree, or absolute: outside it, the user is asked first");
   return {
     read_file: tool({
-      description: "Read a file in the worktree: a text file as numbered lines (use offset and limit for long files); an image (PNG, JPEG, GIF, WebP) or a PDF as itself, so you can see it.",
+      description: "Read a file: a text file as numbered lines (use offset and limit for long files); an image (PNG, JPEG, GIF, WebP) or a PDF as itself, so you can see it. Outside the worktree, the user is asked first.",
       inputSchema: z.object({
         path: where,
         offset: z.number().int().min(1).optional().describe("First line to read, from 1"),
         limit: z.number().int().min(1).max(2000).optional().describe("How many lines (default 1000)"),
       }),
-      execute: async ({ path: file, offset = 1, limit = 1000 }): Promise<FileOutput | { path: string; totalLines: number; content: string }> => {
-        const full = inside(ctx, file);
+      execute: async ({ path: file, offset = 1, limit = 1000 }, { toolCallId }): Promise<FileOutput | { path: string; totalLines: number; content: string }> => {
+        const { full, outside } = located(ctx, file);
+        if (outside) await approve(ctx, toolCallId, "read_file", `Read ${outside}`);
         const asFile = await readAsFile(full, file);
         if (asFile) return asFile;
         const text = await readFile(full, "utf8");
@@ -134,32 +138,50 @@ export function editTools(ctx: WorktreeContext) {
       toModelOutput: asModelOutput,
     }),
     write_file: tool({
-      description: "Create a file in the worktree, or replace all of one's contents (to change part of one, use edit_file). The user is asked first.",
+      description: "Create a file, or replace all of one's contents (to change part of one, use edit_file). The user is asked first.",
       inputSchema: z.object({ path: where, content: z.string() }),
       execute: async ({ path: file, content }, { toolCallId }) => {
-        const full = inside(ctx, file);
-        await approve(ctx, toolCallId, "write_file", `Write ${file} (${content.split("\n").length} lines)`);
+        const { full, outside } = located(ctx, file);
+        await approve(ctx, toolCallId, "write_file", `Write ${outside ?? file} (${content.split("\n").length} lines)`);
         await mkdir(path.dirname(full), { recursive: true });
         await writeFile(full, content);
         return { path: file, written: true };
       },
     }),
     edit_file: tool({
-      description: "Replace text in a file in the worktree. old_string must appear exactly once (include enough context), unless replace_all is set. The user is asked first.",
+      description: "Replace text in a file. old_string must appear exactly once (include enough context), unless replace_all is set. The user is asked first.",
       inputSchema: z.object({ path: where, old_string: z.string().min(1), new_string: z.string(), replace_all: z.boolean().optional() }),
       execute: async ({ path: file, old_string, new_string, replace_all }, { toolCallId }) => {
-        const full = inside(ctx, file);
+        const { full, outside } = located(ctx, file);
+        // Outside the worktree the user allows it before it's read: a failed match would say what's there.
+        if (outside) await approve(ctx, toolCallId, "edit_file", `Edit ${outside}`);
         const text = await readFile(full, "utf8");
         const count = text.split(old_string).length - 1;
         if (count === 0) throw new Error(`old_string isn't in ${file}.`);
         if (count > 1 && !replace_all) throw new Error(`old_string appears ${count} times in ${file}; include more context or set replace_all.`);
-        await approve(ctx, toolCallId, "edit_file", `Edit ${file}`);
+        if (!outside) await approve(ctx, toolCallId, "edit_file", `Edit ${file}`);
         // A function replacement, so "$" in new_string is taken literally.
         await writeFile(full, replace_all ? text.split(old_string).join(new_string) : text.replace(old_string, () => new_string));
         return { path: file, replacements: replace_all ? count : 1 };
       },
     }),
   };
+}
+
+/**
+ * Where grep searches, and what goes before its matches' paths. Outside the worktree, once the user allows it: from the
+ * folder `where` is in, as a plain folder, its matches by their full paths. A plain folder, which git doesn't know, has its
+ * files searched as they are, but node_modules.
+ */
+async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCallId: string) {
+  const away = where ? located(ctx, where) : null;
+  if (away?.outside) {
+    await approve(ctx, toolCallId, "grep", `Search ${away.outside}`);
+    const cwd = path.dirname(away.full);
+    return { cwd, plain: true, scope: path.basename(away.full), base: path.join(cwd, path.sep) };
+  }
+  const plain = !(await isRepository(ctx.cwd));
+  return { cwd: ctx.cwd, plain, scope: where || (plain ? "." : ""), base: "" };
 }
 
 export function searchTools(ctx: WorktreeContext) {
@@ -174,24 +196,22 @@ export function searchTools(ctx: WorktreeContext) {
     }),
     grep: tool({
       description:
-        "Search file contents in the worktree with a regular expression (git grep: tracked and untracked files, not ignored ones; in a folder that isn't a repository, all but node_modules). Returns path:line:text matches.",
+        "Search file contents in the worktree with a regular expression (git grep: tracked and untracked files, not ignored ones; in a folder that isn't a repository, all but node_modules). Returns path:line:text matches. A path outside the worktree asks the user first.",
       inputSchema: z.object({
         pattern: z.string().describe("An extended regular expression"),
         path: z.string().optional().describe("A file, folder or glob to search in"),
         ignore_case: z.boolean().optional(),
       }),
-      execute: async ({ pattern, path: where, ignore_case }) => {
-        // A plain folder, which git doesn't know: its files as they are, but node_modules.
-        const plain = !(await isRepository(ctx.cwd));
-        const scope = where || (plain ? "." : "");
+      execute: async ({ pattern, path: where, ignore_case }, { toolCallId }) => {
+        const { cwd, plain, scope, base } = await searchIn(ctx, where, toolCallId);
         const paths = [...(scope ? [scope] : []), ...(plain ? [":(exclude,glob)**/node_modules/**"] : [])];
         const args = ["grep", "-n", "-I", plain ? "--no-index" : "--untracked", "-E", ...(ignore_case ? ["-i"] : []), "-e", pattern, "--", ...paths];
         // git grep exits 1 when nothing matches; its reply stopped, it's stopped.
-        const { stdout } = await exec("git", args, { cwd: ctx.cwd, maxBuffer: 32 * MB, signal: ctx.signal }).catch((err: unknown) => {
+        const { stdout } = await exec("git", args, { cwd, maxBuffer: 32 * MB, signal: ctx.signal }).catch((err: unknown) => {
           if (err instanceof Error && "code" in err && err.code === 1) return { stdout: "" };
           throw new Error((err instanceof Error && "stderr" in err && typeof err.stderr === "string" && err.stderr.trim()) || String(err));
         });
-        const lines = stdout.split("\n").filter(Boolean);
+        const lines = stdout.split("\n").filter(Boolean).map((line) => base + line);
         return { count: lines.length, matches: clip(lines.slice(0, 300).join("\n")), truncated: lines.length > 300 };
       },
     }),

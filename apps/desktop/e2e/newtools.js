@@ -366,6 +366,15 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(C, tool("read_file", { path: "notes.txt", offset: 2, limit: 1 })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);
+  // A file outside the worktree asks first, never just refused: denied, it isn't read; allowed, it is.
+  const away = path.join(WORK, "outside.txt");
+  fs.writeFileSync(away, "kept outside");
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Deny") }));
+  part = partOf(message, "tool-read_file");
+  check(part?.state === "output-error" && part.errorText.includes("The user declined this.") && !message.text.includes("kept outside"), "a file outside the worktree asks first: denied, it isn't read", part);
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Allow") }));
+  part = partOf(message, "tool-read_file");
+  check(part?.output?.content === "     1\tkept outside", "allowed, it is", part?.output);
 
   // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
   await open("feature", "Read the docs");
@@ -446,7 +455,8 @@ const server = http.createServer((req, res) => {
   );
 
   // ---- notifications: when a chat waits on the user and they're in another app
-  check((await notes()).length === 1, "so far one notification: for the change that waited to be allowed", await notes());
+  const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead]), "so far three notifications: for the change that waited to be allowed, and the file outside the worktree, twice", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
   await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });

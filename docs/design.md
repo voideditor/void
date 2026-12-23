@@ -1877,8 +1877,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chats is at work, the task goes on past it (Task row: a task goes on as long as it's written to).
 - **A task**: what a task's row opens, in the board's place, the sidebar as it was. Its title bar (`.page-title`, 40 tall
   over its line, 8 taller than the tab bar under it): its project › its title (`--text-md`, 500), and at its right who
-  made it (Project › title). The owner can double-click the session title in this bar to edit it in
-  place, even on an agent’s tab. The field starts with the whole title selected. Enter or clicking away saves;
+  made it (Project › title), each 10 from the chevron between them (the user's call, Dec 23: "spacing is off here too
+  big"). The owner clicks the session title in this bar (the text cursor over it) to edit it in place, even on an agent’s
+  tab (the user's call, Dec 23: "sessnin name should be editable"; a double-click alone wasn't found). The field starts
+  with the whole title selected. Enter or clicking away saves;
   Escape or an empty title keeps the original. A teammate’s title is read-only.
   The tab bar starts with Main agent, then Agent 1, Agent 2…,
   oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking;
@@ -2665,7 +2667,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
-  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls.
+  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls, all of it at the
+  column's right where the message is: the orange dot and "Chat request" over the message, the controls under it, each 8
+  apart and lined up with the message's right edge (the user's calls, Dec 23: "should be right aligned so its clear whats
+  going on", "the dot chat request thing should go above the prospective message", "not enough space").
   A message typed by a teammate has Copy next to these controls.
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.

@@ -881,11 +881,13 @@ svg {
   user-select: text;
 }
 
+/* A session's name, typed in as it's clicked (SessionTitle): the text cursor over it. */
 .bar.page-title > .session-title {
+  cursor: text;
   -webkit-app-region: no-drag;
 }
 
-/* A session's name typed where it shows (its title bar, double-clicked), as a row's is: no box, picked out to type over. */
+/* A session's name typed where it shows (its title bar, clicked), as a row's is: no box, picked out to type over. */
 .bar.page-title > .session-rename {
   width: auto;
   height: 32px;
@@ -2121,27 +2123,31 @@ svg.interrupted-icon {
   justify-content: space-between;
 }
 
-/* Each teammate request has its own decision, always visible. */
+/*
+ * Each teammate request its own decision, always visible, all of it at the column's right, where the message is (the user's
+ * calls, Dec 23: "should be right aligned so its clear whats going on", "the dot chat request thing should go above the
+ * prospective message", "not enough space"): what it is over the message, then the message, then Copy, Decline and Accept,
+ * 8 apart; each lined up with the message's right edge (its sender's face beside it, out in the margin).
+ */
 .chat-request {
-  grid-template-rows: auto auto;
+  grid-template: "about" auto "message" auto "actions" auto / minmax(0, auto);
+  justify-items: end;
   row-gap: 8px;
   border-radius: var(--radius-lg);
 }
 
-/* Its status, then Approve and Reject on the line under it: at the row's left, as every ask's buttons are (docs/design.md, Asks). */
-.chat-request-actions {
-  grid-area: 2 / 1 / 3 / -1;
+.chat-request > .chat-request-about {
+  grid-area: about;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.chat-request-actions .field-about {
-  display: flex;
-  flex-basis: 100%;
   align-items: center;
   gap: 6px;
+}
+
+.chat-request-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /*

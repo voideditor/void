@@ -523,16 +523,16 @@ const savedThreads = () => savedChats(DATA);
   const titleField = page.getByRole("textbox", { name: "Session name", exact: true });
   const header = page.locator(".page-title .session-title");
   const planSaved = (title) => savedSoon(() => savedThreads().some((t) => t.id === ids["Plan the shop"] && t.title === title));
-  await header.click();
   check(
-    !(await titleField.count()) && (await header.evaluate((el) => getComputedStyle(el).webkitAppRegion === "no-drag" && getComputedStyle(el.parentElement).webkitAppRegion === "drag")),
-    "one click leaves the title alone; the surrounding bar, not the title, drags the window",
+    !(await titleField.count()) && (await header.evaluate((el) => getComputedStyle(el).webkitAppRegion === "no-drag" && getComputedStyle(el.parentElement).webkitAppRegion === "drag" && getComputedStyle(el).cursor === "text")),
+    "the title, under the text cursor, is the session's name till it's clicked; the surrounding bar, not the title, drags the window",
   );
-  await header.dblclick();
+  // One click edits it (the user's call, Dec 23: "sessnin name should be editable").
+  await header.click();
   await page.waitForFunction(() => document.activeElement.matches(".page-title input"), null, { timeout: 5000 });
   check(
     await titleField.evaluate((el) => el.value === "Plan the shop" && el.selectionStart === 0 && el.selectionEnd === el.value.length && getComputedStyle(el).webkitAppRegion === "no-drag"),
-    "double-clicking the title in an agent tab selects the whole session name for editing",
+    "clicking the title in an agent tab selects the whole session name for editing",
   );
   const longName = "Planning the shop from the landing page through checkout";
   await titleField.fill(longName);

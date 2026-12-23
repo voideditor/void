@@ -677,7 +677,7 @@
   height: var(--title-bar);
   margin-right: -2px;
   margin-left: -4px;
-  padding: 0 10px 0 8px;
+  padding: 0 6px 0 8px;
   border: solid transparent;
   border-width: 4px 2px;
   border-radius: calc(var(--radius-sm) + 2px) / calc(var(--radius-sm) + 4px);
@@ -699,27 +699,35 @@
   top: 0;
 }
 
-/* Plain items sit 8px from the visible stroke. Count the SVG inset and any gap the bar provides. */
+/*
+ * The chevron between a path's parts, its stroke 10 from the words on each side (the user's call, Dec 23: "<- projectname >
+ * session name; => spacing is off here too big"): a plain part's words 10 from it; a crumb's hover fill 6 past its words and
+ * 4 from it, so a crumb's words are 10 from it too. Counting the SVG's inset and any gap the bar gives.
+ */
 .crumb-sep {
-  --crumb-gap: 8px;
-  margin-inline: calc(var(--crumb-gap) - 14px / 3 - var(--bar-gap, 0px));
+  --crumb-before: 10px;
+  --crumb-after: 10px;
+  margin-left: calc(var(--crumb-before) - 14px / 3 - var(--bar-gap, 0px));
+  margin-right: calc(var(--crumb-after) - 14px / 3 - var(--bar-gap, 0px));
   vertical-align: -2px;
 }
 
-/* Either neighbor's hover fill calls for the wider gap on both sides, even before hover. */
-.crumb + .crumb-sep,
+.crumb + .crumb-sep {
+  --crumb-before: 4px;
+}
+
 .crumb-sep:has(+ .crumb) {
-  --crumb-gap: 14px;
+  --crumb-after: 4px;
 }
 
 .bar > .crumb-sep {
   color: var(--faint);
 }
 
-/* A second button follows the All projects chevron. */
+/* A second button follows the All projects chevron: its words 6 into its fill, as the first's end 6 before its fill's. */
 .bar.page-title > .crumb-sep + .crumb {
   margin-left: -2px;
-  padding-left: 10px;
+  padding-left: 6px;
 }
 
 /*

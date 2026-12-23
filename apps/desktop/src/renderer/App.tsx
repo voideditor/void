@@ -232,10 +232,13 @@ function PendingPage({ shell, view }: PageProps & { view: Extract<View, { kind: 
   );
 }
 
-/** A local session's title also names its agents' tabs as a group. */
+/**
+ * A local session's title also names its agents' tabs as a group. Clicked, it's typed in where it shows, all of it picked out
+ * to type over (the user's call, Dec 23: "sessnin name should be editable"; a double-click only, before, wasn't found).
+ */
 function SessionTitle({ task }: { task: ThreadInfo }) {
   const [editing, setEditing] = useState(false);
-  if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onDoubleClick={() => setEditing(true)} />;
+  if (!editing) return <NameIn id={task.id} className="bar-title session-title" text={task.title} onClick={() => setEditing(true)} />;
   return (
     <NameInput className="bar-title session-rename" label="Session name" value={task.title} onDone={(title) => {
       setEditing(false);

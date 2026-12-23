@@ -8,6 +8,7 @@ import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
 import { ImageViewer, useWindowDrops } from "./FileCards";
 import { Find } from "./find/FindBar";
+import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
@@ -35,7 +36,7 @@ import { useShell, type Box, type Shell as ShellModel, type View } from "./shell
 import { useShellActions, type ShellActions, type SideActions } from "./shellActions";
 import { columnOf, KeptSideChats, KeptSideTabs, keptTabId, shownSideChats, SIDE_WIDTH, useKeptTabs, type KeptTabs } from "./SideChats";
 import { KeptPlace } from "./kept";
-import { openCommit, openRunning, shownTabs, TURN_CHANGES } from "./sideTabs";
+import { openRunning, openTurn, shownTabs } from "./sideTabs";
 import { Sidebar } from "./Sidebar";
 import { chatRepo } from "./target";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
@@ -405,7 +406,7 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 onAnswer={answer}
                 onRun={chat.worktreePath !== null ? actions.runCommand : undefined}
                 onOpenFile={actions.openFile}
-                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
+                onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
                 onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id, pastMerge: pastMerge(state, chat) }))}
                 onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo, pastMerge: pastMerge(state, chat) }))}
                 onSettingsChange={(change) => changeSettings(chat.id, change)}
@@ -421,13 +422,13 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
   );
 }
 
-function Dialogs({ shell, actions }: PageProps) {
-  const { state } = shell;
+function Dialogs({ shell, shell: { state }, actions }: PageProps) {
   const project = state.projects.find((p) => p.id === shell.projectSettingsFor);
   return (
     <>
       <SettingsModal open={shell.settingsOpen} onOpenChange={shell.setSettingsOpen} section={shell.settingsSection} onSectionChange={shell.setSettingsSection} state={state} actions={actions} />
       {shell.inviting && <InviteDialog cloud={state.cloud} onClose={() => shell.setInviting(false)} onNewTeam={actions.openNewTeam} />}
+      {shell.newBotFor !== null && <NewBotOnboard projectId={shell.newBotFor} shell={shell} />}
       {shell.searching && (
         <ChatSearch
           state={state}

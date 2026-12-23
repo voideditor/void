@@ -114,13 +114,16 @@ svg {
   outline: none;
 }
 
+/* After a click Chromium can focus a modal's button without matching :focus-visible. Pages and popovers also use
+   the dialog role, but only a modal starts with the ring. */
+:is([role="dialog"], [role="alertdialog"]):not(.page, .menu, [data-pointer-used]) :focus,
 :root[data-tabbing] :focus-visible:not(:where(body, [role="dialog"], [role="alertdialog"], .xterm-helper-textarea)) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
 /* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
-:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .composer-title, .tool-group-body .tool-call-head):focus-visible {
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .tool-group-body .tool-call-head):focus-visible {
   outline-offset: -2px;
 }
 
@@ -256,7 +259,7 @@ svg {
  */
 .sidebar-head,
 .row,
-.list-item:is(.task-row, .bot-row, .running-row),
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more),
 .kanban-heading {
   position: relative;
   isolation: isolate;
@@ -264,7 +267,7 @@ svg {
 
 .sidebar-head::before,
 .row::before,
-.list-item:is(.task-row, .bot-row, .running-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   content: "";
   position: absolute;
@@ -273,7 +276,7 @@ svg {
   border-radius: 7px;
 }
 
-.list-item:is(.task-row, .bot-row, .running-row)::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more)::before,
 .kanban-heading::before {
   border-radius: var(--radius-md);
 }
@@ -433,7 +436,6 @@ svg {
 .block-head > .label,
 .task-title > :is(.task-place, .line-counts),
 .project-tasks .row > .line-counts,
-.bot-tally > .label,
 .task-time,
 .modal-title,
 .main-tab > .label,
@@ -597,7 +599,7 @@ svg {
 }
 
 /* Changes and history take only the space they need, ahead of the fixed menu slot. */
-.project-tasks .row > :is(.line-counts, .bot-tally) {
+.project-tasks .row > .line-counts {
   margin-right: 4px;
 }
 
@@ -799,8 +801,8 @@ svg {
   flex-direction: column;
   min-height: 0;
   overflow-y: auto;
-  /* Count the gutter as part of the inset so the rows line up with the task box. */
-  padding: 4px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
+  /* Its filter 8 under the title bar's line. Count the gutter as part of the inset so the rows line up with the task box. */
+  padding: 8px calc(var(--kanban-edge) - var(--scrollbar-size)) 16px var(--kanban-edge);
 }
 
 .kanban-scroll > * {
@@ -809,16 +811,14 @@ svg {
 
 /*
  * Under a board's title bar (its line under it, as every page's), over its tasks: its filter, at the column's right, where
- * its rows end; it stays as they scroll under it.
+ * its rows end, its tasks 4 under it. The first thing in their scroll, it scrolls with them (the user's call, Dec 22: rows
+ * scrolling under it were cut off).
  */
 .board-filter-bar {
   display: flex;
   flex: none;
   justify-content: flex-end;
-  /* Match the rows' width cap, too: rounded-down insets can leave an extra pixel at the right. */
-  margin-inline: var(--kanban-edge);
-  max-width: var(--kanban-width);
-  padding-top: 8px;
+  margin-bottom: 4px;
 }
 
 /* Its title double-clicked renames its project (Kanban.tsx's board-rename), so it doesn't move the window. */
@@ -901,6 +901,30 @@ svg {
 }
 
 /*
+ * A status's line between your sessions and your teammates' (the user's call, Dec 22: "a divider on the board separating the
+ * user's messages from other peoples'"): --border, from where its rows' icons start to where their times end, 4 over and
+ * under it, as a menu's separator.
+ */
+.kanban-divider {
+  flex: none;
+  height: 1px;
+  margin: 4px calc(var(--inset-row) + 4px) 4px calc(var(--inset-row) + 14px + 8px);
+  border: 0;
+  background: var(--border);
+}
+
+/*
+ * A part's See more (BoardSections.tsx), under its rows: a row as tall as theirs, its words in --muted where their titles
+ * start, as the sidebar's See more; pointed at, a row's background.
+ */
+.list-item.kanban-more {
+  height: 36px;
+  padding-left: var(--title-in);
+  border-radius: 0;
+  color: var(--muted);
+}
+
+/*
  * What's dragged, over the board (a drag's copy, with the pointer, in the board's element: laid out as its rows are there):
  * the task held, as its row is (not picked out, nothing
  * pointed at), on a lifted card (a raised surface, as a menu's: --input, --shadow-md, no outline); picked with others, how many go in all, a Count where
@@ -949,6 +973,21 @@ svg {
   padding: 0 var(--inset-row);
   font-weight: var(--weight-medium);
   text-align: left;
+}
+
+/*
+ * A heading's +, that adds to its group (Bots'): a small icon button over its right end, always shown, as far in from its
+ * background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Beside the heading's own button, not
+ * in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ */
+.kanban-group:has(> .new-bot) {
+  position: relative;
+}
+
+.kanban-group > .new-bot {
+  position: absolute;
+  top: calc((36px - var(--control-sm)) / 2);
+  right: calc((34px - var(--control-sm)) / 2);
 }
 
 /*
@@ -1002,28 +1041,45 @@ svg {
 }
 
 .activity-dot[data-activity="asking"] {
-  background: var(--busy);
+  background: var(--dot-asking);
 }
 
 .activity-dot[data-activity="new"] {
-  background: var(--unread);
+  background: var(--dot-new);
 }
 
-/* Beacon (scripts/make-running-grain.mjs): one tile across at either dot size. Only the light and grain move. */
+/*
+ * At work: silver in a hue shift that flows through it, lit at its top left, a faint glow of its own breathing out (the
+ * user's call, Dec 21: "lit+glow for the in-progress"). Still, with reduced motion.
+ */
 .activity-dot[data-activity="running"] {
-  background: var(--running) url("./assets/running-grain.png") 0 0 / 100% auto no-repeat;
-  background-blend-mode: hard-light;
+  box-shadow: 0 0 2px 0.5px var(--running-glow);
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%) 0 0 / 100% 100%,
+    linear-gradient(134deg, var(--running-from), var(--running-to), var(--running-from), var(--running-to)) 0 0 / 300% 300%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
-    animation: beacon 1.14s steps(68, jump-none) infinite;
+    animation: running-flow 2.4s linear infinite, running-glow 2.4s ease-in-out infinite;
   }
 }
 
-@keyframes beacon {
+@keyframes running-flow {
   to {
-    background-position: 0 100%;
+    background-position: 0 0, 100% 100%;
+  }
+}
+
+/* Never gone: faint from its first frame (it took a second to show, from none), fullest halfway. */
+@keyframes running-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 2px 0.5px var(--running-glow);
+  }
+
+  50% {
+    box-shadow: 0 0 4px 1px var(--running-glow);
   }
 }
 
@@ -1049,15 +1105,11 @@ svg {
   font-weight: normal;
 }
 
-/* Folder disconnected replaces a one-line composer, its 4px gap and its picker row. */
+/* A notice replacing the composer takes its full height: input line, gap and picker row. */
 .new-chat .composer,
-.set-up .notice {
+.new-chat .notice,
+.thread-composer .notice {
   min-height: calc(var(--control-lg) + 12px + 4px + var(--control-md));
-}
-
-.set-up .notice {
-  border: none;
-  padding: 0;
 }
 
 /* Continue in Void scrolls with Sessions and Bots. Its icons line up with the new session's text. */
@@ -1290,25 +1342,6 @@ svg.interrupted-icon {
   margin-top: 8px;
 }
 
-/* Opened out, a few lines at least (NewChat eases it there as it opens). */
-.new-chat .composer-box.opened textarea {
-  min-height: 63px;
-}
-
-.composer-title {
-  display: block;
-  width: 100%;
-  height: var(--control-lg);
-  margin-bottom: 4px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-  user-select: text;
-}
-
 /* Under the bar; the pills' text lines up with the bar's. */
 .composer-footer {
   display: flex;
@@ -1345,24 +1378,6 @@ svg.interrupted-icon {
   width: calc-size(max-content, round(up, size, 1px));
 }
 
-/* Both labels fit without moving the worktree picker when the options change. */
-/* Its arrows (Expander), lined up with the description over them; in --muted as the rest of the row under the box is (the
-   user's call, Dec 20: "expand/collapse button ought to be same color as all the other text on the bottom row"). */
-.icon-button.composer-more {
-  margin-left: 1px;
-  color: var(--muted);
-}
-
-/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
-.icon-button.composer-more[aria-expanded="true"] {
-  background: none;
-  color: var(--muted);
-}
-
-.icon-button.composer-more:hover {
-  background: var(--hover);
-}
-
 .composer-settings {
   display: flex;
   align-items: center;
@@ -1376,7 +1391,7 @@ svg.interrupted-icon {
   flex: none;
 }
 
-/* The box's pills in it (Session, Review bot or Repeats; opened out, its Status, Priority and the rest), as quiet as those
+/* The box's pills in it (Session or Repeats; opened out, its Status, Priority and the rest), as quiet as those
    under it: --muted (the user's call, Dec 20: "session/various buttons in chatbox when expanded aren't quite right color, too
    pronounced"). */
 .composer-actions .pill,
@@ -1462,11 +1477,11 @@ svg.interrupted-icon {
 }
 
 .messages-inner {
+  --messages-gap: 12px;
   position: relative;
-  anchor-scope: --plan-heading;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--messages-gap);
   max-width: 720px;
   margin: 0 auto;
 }
@@ -1900,17 +1915,6 @@ svg.interrupted-icon {
   grid-area: message;
 }
 
-/* Lifted while it's dragged, over the others it passes. */
-.steer.moving {
-  position: relative;
-  z-index: 1;
-  cursor: grabbing;
-}
-
-.steer.moving :is(.message, .chat-message) {
-  box-shadow: var(--shadow-sm);
-}
-
 .steer > .chat-message {
   padding: 2px var(--inset-row);
   border-radius: var(--radius-sm);
@@ -1993,21 +1997,35 @@ svg.interrupted-icon {
   cursor: pointer;
 }
 
-.reply-pending {
-  display: flex;
-  align-items: center;
-  align-self: flex-start;
-  gap: 7px;
-  line-height: var(--leading-md);
-  color: var(--muted);
+/*
+ * The going reply's activity line (ActivityLine): a row of its own at the chat's end, after any messages waiting to be
+ * taken in, never beside or over what's above it. Its run of calls, opened, under it as a reply's run's are.
+ */
+.reply-pending,
+.reply-left {
+  min-width: 0;
+  interpolate-size: allow-keywords;
 }
 
-/* Between calls below the plan, don't add a row. A steer between them puts the same cube back below it. */
-.reply:has(> .chat-plan:not(:last-child)) + .reply-pending {
-  position: absolute;
-  position-anchor: --plan-heading;
-  left: calc(anchor(right) + var(--inset-row));
-  align-self: anchor-center;
+/* Nothing to open yet (Thinking, Compacting): its fold's off, never pointed at as one. */
+.reply-pending > .tool-group-head:disabled {
+  cursor: default;
+}
+
+/*
+ * Its reply over, or waiting on the user, it fades out where it was (the user's call, Dec 22: "when it disappears can we make
+ * it fade out instead of abruptly vanishing"), then its row closes, what's under it gliding up; then it's gone (ActivityLine).
+ */
+.reply-left {
+  height: 0;
+  margin-top: calc(-1 * var(--messages-gap));
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--line-fade) ease-in-out,
+    height var(--name-fade) ease-in-out var(--line-fade),
+    margin-top var(--name-fade) ease-in-out var(--line-fade);
 }
 
 .thread-composer {
@@ -2020,11 +2038,4 @@ svg.interrupted-icon {
   max-width: var(--bar-width);
   margin-right: auto;
   margin-left: auto;
-}
-
-/* Under another agent's chat, where a chat here has its composer. */
-.agent-continue-box {
-  position: relative;
-  display: flex;
-  justify-content: center;
 }

@@ -3,16 +3,17 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { stat } from "node:fs/promises";
 import path from "node:path";
+import { shareNext } from "../shared/shareNext";
 import { NO_PROJECT, type AppState, type FolderSetting, type ProjectDestination, type ProjectSetup, type ThreadHead, type Worktree } from "../shared/types";
 import { track } from "./analytics";
 import { clearProjectEnv } from "./ai";
 import { findAgentThreads, readAgentThread } from "./chats";
 import { ciConfigs } from "./ci";
-import { cloudSession, cloudState, projectsChanged } from "./cloud";
+import { cloudSession, cloudState, firstBoard, projectsChanged } from "./cloud";
 import { projectRepo, repoOf } from "./cloudSync";
 import { store } from "./data";
 import { fileContents, findFiles, listFiles, saveFile } from "./files";
-import { archivedFrom, archiveFolder, deleteWorktree, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
+import { archivedFrom, archiveFolder, deleteWorktree, failing, git, listWorktrees, moveWorktree, projectRoot, worktreesOf } from "./git";
 import { createProjectRepo, pullRequest, repoName, repoPullRequests } from "./github";
 import { appWindow, type Handlers } from "./ipc";
 import { arrange, inPlaces, serialized, sharePending } from "./layout";
@@ -158,6 +159,13 @@ async function moveAll(repo: string, folderOf: (w: string) => string | undefined
   }
 }
 
+/**
+ * An error once git's limit is up, if it's stuck in the repository: asked before joining the queue every chat's saved in
+ * (serialized), where they'd all wait with it. Asked each time, and git looks at every worktree's folder: worktreesOf may
+ * answer from memory. Calls made while it's asked go on in the order they came (archived, then brought back).
+ */
+const gitAnswers = sharePending((repo: string) => git(repo, "worktree", "list").then(() => null, failing(null)));
+
 /** Moves the worktree (and a task's branches) into .archived beside it, or back, as one change to the layout. */
 async function archive(projectId: string, worktreePath: string, archived: boolean): Promise<void> {
   const project = (await store.projects()).find((p) => p.id === projectId);
@@ -227,11 +235,16 @@ export async function noProject(): Promise<string> {
   return NO_PROJECT;
 }
 
-/** Git's state of each of a project's worktrees, by path. */
-export async function projectWorktreeStatus(projectId: string, focus?: string[]) {
+/**
+ * Git's state of each of a project's worktrees, by path. The page asks at every agent's tool result, and so do the board, the
+ * chat tools and sharing: each reading it for itself, they piled up faster than git answered, and a chat's list_chats waited
+ * minutes. Asked for while it's being read, it's read once more after, for all of them.
+ */
+const readStatus = shareNext(async (projectId: string, focus: string[] | null) => {
   const project = await projectOf(projectId);
-  return project?.path ? projectStatus(project, await statusWorktrees(project), Array.isArray(focus) ? focus.filter((w) => typeof w === "string") : undefined) : {};
-}
+  return project?.path ? projectStatus(project, await statusWorktrees(project), focus ?? undefined) : {};
+});
+export const projectWorktreeStatus = (projectId: string, focus?: string[]) => readStatus(projectId, Array.isArray(focus) ? focus.filter((w) => typeof w === "string") : null);
 
 const projectPath = async (projectId: string | null) => (await projectOf(projectId))?.path;
 const shownTeam = () => cloudState().currentTeam;
@@ -272,7 +285,8 @@ async function shownFolders(): Promise<string[]> {
 }
 
 export const projectHandlers = {
-  getState: loadState,
+  // Wait outside loadState's layout queue: opening the team can itself update projects.
+  getState: () => firstBoard().then(loadState),
   teamProjects: async (team) => {
     const { me, teams, shared } = cloudState();
     if (!me || !teams.some((t) => t.id === team)) throw new Error("You’re not in that team.");
@@ -360,6 +374,9 @@ export const projectHandlers = {
   },
   setProjectFolder: async (projectId, dir) => {
     if (dir === null) {
+      // Before the queue, as gitAnswers: its repository's known from then on (repoOf).
+      const connected = await projectOf(projectId);
+      if (connected) await projectRepo(connected);
       const state = await changeProject(projectId, async (project) => {
         if (project.path) project.detachedRepo = await projectRepo(project);
         delete project.path;
@@ -412,7 +429,11 @@ export const projectHandlers = {
     const deleted = await deleteTask(projectId, where);
     return { state: await loadState(), deleted };
   },
-  archiveWorktree: (projectId, worktreePath, archived) => stated(serialized(() => archive(projectId, worktreePath, archived))),
+  archiveWorktree: async (projectId, worktreePath, archived) => {
+    const project = await projectOf(projectId);
+    if (project?.path) await gitAnswers(project.path);
+    return stated(serialized(() => archive(projectId, worktreePath, archived)));
+  },
   reorder: (kind, parent, ids) =>
     stated(
       editLayout((layout) => {

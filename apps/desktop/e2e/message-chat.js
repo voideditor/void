@@ -149,6 +149,13 @@ async function openMessage(page, row, name, chat, takeShots) {
   const link = head.locator(".chat-link");
   assert.equal(await row.locator(".chat-message-route").textContent(), label);
   assert.equal(await link.innerText(), chat.title);
+  // Another session's chat (docs/design.md, Link): an arrow after its name, and where it is, whole, on hover.
+  assert.equal(await link.locator("svg.lucide-arrow-up-right").count(), 1);
+  await link.hover();
+  await page.locator(".tooltip").waitFor();
+  assert.deepEqual(await page.locator(".tooltip bdi").allTextContents(), ["Atlas", chat.title]);
+  await page.mouse.move(0, 0);
+  await page.locator(".tooltip").waitFor({ state: "detached" });
   assert.equal(await link.evaluate((el) => getComputedStyle(el).textDecorationLine), "underline");
   assert.equal(await toggle.locator(".chat-link").count(), 0, "the chat link is independent of the disclosure");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -197,6 +204,8 @@ async function bothSides(page, takeShots) {
   const log = thread(page, source).locator(".messages:visible");
   const sent = log.locator('.chat-message.outgoing[data-status="sent"]');
   await sent.waitFor();
+  // The reply's activity line gone (.reply-left: fading out a moment after it ends).
+  await log.locator(".reply-left").waitFor({ state: "detached" });
   const group = log.locator(".tool-group");
   assert.equal(await group.getAttribute("data-state"), "closed");
   const titles = await log.locator(".tool-group-title, .chat-message-route, .tool-call-title").allTextContents();

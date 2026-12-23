@@ -1,13 +1,15 @@
 import type { FileUIPart, UIMessageChunk } from "ai";
 import type { SettingsChange } from "./chatSettings";
 import type { DictationUpdate } from "./dictation";
-import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Steer, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
+import type { AgentKind, AgentThread, AiSettings, AppCommand, AppState, AppUpdate, BrowserState, ChangesScope, ChatMessages, CiConfig, CodeKind, CommitSummary, ConnectMethod, CreateThreadInput, Editor, Effort, FileContents, FolderSetting, FoundFile, GitHubAccount, ImportableServer, MemoryScope, Message, NewProjectKind, Pane, PendingComment, PluginInfo, PrBot, Priority, ProviderChoice, PullRequestDetails, PullRequestSummary, Recurring, RegistryPage, RemoteChat, RequestAnswer, Schedule, SearchEngine, SetupState, SignInWay, ProjectSkill, SkillDraft, SortableKind, Suggestion, TeamMember, Theme, Thread, ThreadInfo, ToolPermission, Visibility, WorkLog, WorktreeStatus, WorktreesFolder } from "./types";
 import type { ChatHit } from "./chatSearch";
+import type { ComposerDraft } from "./composerDrafts";
 import type { Found } from "./find";
 import type { WorkState } from "./kanban";
+import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
-import type { OutgoingMessage, PickedAttachment, ProjectDestination, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
+import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined };
@@ -61,10 +63,17 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
+  /** The labels, all of them, as they now are: made, renamed, recolored or deleted (its sessions then under none). */
+  setLabels: (labels: Label[]) => Promise<AppState>;
+  /** Puts these sessions under a label (null: none). */
+  setThreadLabel: (threadIds: string[], labelId: string | null) => Promise<AppState>;
   /** Sets the task's status. Moving an unstarted task to In progress also starts it. */
   setStatus: (threadId: string, status: WorkState) => Promise<AppState>;
-  /** A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). */
-  setSeen: (threadId: string) => Promise<AppState>;
+  /**
+   * A chat shown: its task's agents finishing before now aren't new to you (its row's blue dot gone). With `upTo`, it's read
+   * that far (Thread.seenUpTo), as it's left.
+   */
+  setSeen: (threadId: string, upTo?: SeenUpTo) => Promise<AppState>;
   /** Mark as unread: a task's chats (`threadIds`, all of them) as if never shown, its agents' last finish new to you again. */
   setUnseen: (threadIds: string[]) => Promise<AppState>;
   /** Where tasks are on their boards, as they were dragged (by a chat's id, or a shared task's): theirs here, and the team's in the cloud. */
@@ -152,10 +161,12 @@ export interface Api {
    * the AI said, each by its message that has them.
    */
   searchChats: (query: string, chats: string[]) => Promise<ChatHit[]>;
-  /** A PR reviewer from words alone (the board's task box): one that runs here, whatever `runs` asks (the cloud's off for now). */
+  /** A PR reviewer (its board's Bots' +), named, what it checks written or not yet: one that runs here, whatever `runs` asks (the cloud's off for now). */
   addRepoReviewer: (reviewer: { projectId: string; name: string; instructions: string; runs: "local" | "pr"; model?: string; effort?: Effort; fast?: boolean; priority?: Priority }) => Promise<AppState>;
   /** What it checks, its page's Instructions (a document, markdown), changed as it's written. */
   setRepoReviewerInstructions: (id: string, instructions: string) => Promise<AppState>;
+  /** One still called New bot, its instructions left: named by the model from them, once there's enough. */
+  nameRepoReviewer: (id: string) => Promise<void>;
   /** Its reviews stay its tasks' (their Background tabs). */
   deleteRepoReviewer: (id: string) => Promise<AppState>;
   /** Its name, as its row's Rename on the board leaves it (trimmed; empty, as it was). */
@@ -231,19 +242,15 @@ export interface Api {
   stopTask: (threadId: string, id: string) => Promise<void>;
   /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
   compactChat: (threadId: string) => Promise<Message>;
-  /** Whether the chat's worktree's files are other than when the user's message was sent: if so, an edit asks whether to put them back. */
-  editChanged: (threadId: string, messageId: string) => Promise<boolean>;
   /**
    * The chat rewound to before the user's message, and it sent again as `edited`: its words, and its files where given (data URLs
-   * only), else those it was sent with; the worktree's files put back as they were then if `files`; its reply's asked for.
+   * only), else those it was sent with; its reply's asked for. The worktree's files stay as they are.
    */
-  editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
-  /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
+  editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }) => Promise<AppState>;
+  /** The chat the edit made from the message replaced, back as it was (the worktree's files as they are). */
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
   /** Stop and return the latest prompt to the composer only if its reply is still untouched. */
   recallMessage: (threadId: string, messageId: string) => Promise<AppState | null>;
-  /** A turn's edits (its reply's, Message.edits) put back, where the lines it touched are as it left them; else it says which file isn't. */
-  undoTurnEdits: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;
@@ -251,10 +258,6 @@ export interface Api {
   setFast: (model: string, on: boolean) => Promise<AiSettings>;
   /** Queue a steer for a running reply or start a reply if it ended in the meantime. */
   sendSteer: (threadId: string, text: string, files: FileUIPart[], options?: SendOptions) => Promise<AppState>;
-  /** A steer taken back, unless the reply's taken it in meanwhile: it (`steer`, to put back in the input box), or null. */
-  unsteer: (threadId: string, id: string) => Promise<{ state: AppState; steer: Steer | null }>;
-  /** The chat's steers put in the order of `ids`. */
-  moveSteers: (threadId: string, ids: string[]) => Promise<AppState>;
   /** Answers a tool call waiting (`AppState.requests`); null skips it. */
   answerRequest: (id: string, answer: RequestAnswer) => Promise<void>;
   /** The names (never the values) of the environment variables given to a project's agents. */
@@ -312,6 +315,10 @@ export interface Api {
   pickAttachments: (kind?: "file" | "folder") => Promise<PickedAttachment[]>;
   /** Save the image in a chat's data URL to a location chosen in the system dialog. */
   saveImage: (filename: string, url: string) => Promise<void>;
+  /** What's in each input box and not sent, by its box (renderer/composerDrafts.ts): as it was left, a restart before too. */
+  composerDrafts: () => Promise<Record<string, ComposerDraft>>;
+  /** A box's draft changed: what's given of it (the rest as it was); emptied, it's gone. Written soon after, and as the app quits. */
+  saveComposerDraft: (key: string, change: Partial<ComposerDraft>) => Promise<void>;
   /** A part of the screen picked as the Mac's screenshot picks it, as a PNG to attach (main/screenshot.ts); null if called off. */
   takeScreenshot: () => Promise<{ filename: string; mediaType: string; url: string } | null>;
   /** Opens a web page in the system's browser. */
@@ -455,6 +462,8 @@ export interface Events {
   "cloud:bots-changed": [];
   /** The window's drag area was pressed (a bar's empty room: the press drags the window and never reaches the page). */
   "window:drag-pressed": [];
+  /** The window got the focus, or lost it (to another app's): its browser pane's page having it, it has it still. */
+  "window:focus": [focused: boolean];
 }
 
 /**

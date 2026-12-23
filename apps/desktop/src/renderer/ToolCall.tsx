@@ -1,10 +1,10 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleCheck, CirclePause, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, useState, type ReactElement } from "react";
+import { createContext, use, useContext, type ReactElement } from "react";
 import { reportBody, reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
@@ -12,10 +12,11 @@ import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from ".
 import { Markdown } from "./Markdown";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
-import { ActivityDot, BotIcon } from "./stateIcons";
+import { BotIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { VoidBraille } from "./ui/VoidBraille";
+import { ActivityAtEnd, useRunOpen } from "./activity";
 import "./ToolCall.css";
 
 export type Part = ToolUIPart | DynamicToolUIPart;
@@ -272,14 +273,11 @@ const ASK_TOOLS = new Set(["ask_user_options", "ask_user", "ask_user_text", "wai
 const needsInput = (part: Part, requests: readonly UserRequest[]) =>
   running(part) && (ASK_TOOLS.has(getToolName(part)) || requests.some((r) => r.id === part.toolCallId));
 
-function groupLine(row: CallRow | CompactionRow) {
-  if ("part" in row) return <ToolCall key={row.part.toolCallId} {...row} />;
-  return <Compacted key={row.toolCallId} data={row.data} />;
-}
+/** A line in an opened run: a call's, or a compaction's. */
+export const groupLine = (row: CallRow | CompactionRow) => ("part" in row ? <ToolCall key={row.part.toolCallId} {...row} /> : <Compacted key={row.toolCallId} data={row.data} />);
 
-/** One cube for the whole run, even a single call. Opening it shows each call's own icon. */
-export function ToolGroup({ calls, opened = false }: { calls: GroupItem[]; opened?: boolean | undefined }) {
-  const [open, setOpen] = useState(opened);
+/** A run's rows, and what's beside its line: its pictures, and the lines its calls changed; waiting for the user, or busy. */
+export function useRows(calls: GroupItem[]) {
   // Only live calls subscribe. Old replies stay untouched as new requests arrive.
   const active = calls.some(running);
   const requests = active ? use(PendingRequests) : [];
@@ -290,11 +288,15 @@ export function ToolGroup({ calls, opened = false }: { calls: GroupItem[]; opene
     if (part.state === "output-available" && isRecord(part.output)) gallery.push(...imagesOf(part.output));
     return { part, waiting: needsInput(part, requests), pictures: { gallery, start, count: gallery.length - start }, lines: callLines(part) };
   });
-  const lines = addedUp(rows.map((row) => row.lines));
   const waiting = rows.some((row) => row.waiting);
-  const busy = !waiting && active;
-  const first = rows.at(0);
-  if (calls.length <= 1 && !busy) return first && groupLine(first);
+  return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };
+}
+
+/** A run of calls in a reply, as one line; opened, a line each. Done, a single call shows its own line. `id`: its first's. */
+export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
+  const [open, setOpen] = useRunOpen(id);
+  const { rows, gallery, lines, waiting, busy } = useRows(calls);
+  if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const words = busy ? "Running tools" : "Ran tools";
   return (
     <Collapsible.Root className={clsx("tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open} onOpenChange={setOpen}>
@@ -355,10 +357,13 @@ function reportOf(part: Part) {
   return part.state === "output-available" && isRecord(part.output) ? { title: str(inputOf(part).title), body: str(part.output.report) } : null;
 }
 
-/** A failed call keeps its usual text and replaces its icon with a warning. */
+/**
+ * A failed call keeps its usual text and replaces its icon with a warning. Busy, it's the cube, unless its chat ends with
+ * its reply's activity line (ActivityAtEnd), which alone has it.
+ */
 export function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
   if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
-  if (busy && !waiting) return <VoidBraille small />;
+  if (busy && !waiting && !use(ActivityAtEnd)) return <VoidBraille small />;
   return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;
 }
 
@@ -416,22 +421,23 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
 }
 
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
-type PlanState = "working" | "waiting" | "paused";
+export type PlanState = "working" | "waiting" | "paused";
 export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
   <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
 );
 
-const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: LoaderCircle, cancelled: CircleX };
+const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };
 
+/** Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
-        const current = todo.status === "in_progress";
-        const Icon = current && state === "paused" ? CirclePause : STEP_ICONS[todo.status] ?? Circle;
+        const turning = state === "working" && todo.status === "in_progress";
+        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
         return (
           <li key={i} className={clsx("todo-step", todo.status)}>
-            {current && state === "waiting" ? <ActivityDot activity="asking" /> : <Icon size={14} className={clsx(current && state === "working" && "spin")} />}
+            <Icon size={14} className={clsx(turning && "spin")} />
             <span>{todo.content}</span>
           </li>
         );

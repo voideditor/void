@@ -3,6 +3,7 @@
 // projects, a board and a chat, then the window made shorter, each scrolling; Settings, its sections one page (which always
 // scrolls), with its first section alone, then all of them. Each also lined up with what's outside it, scrolling or not: the
 // projects' rows' ends with the sidebar's other rows', a board's rows with its task box, a chat's column with its input box.
+// A board's filter scrolls with its tasks.
 // Usage: node e2e/scrollbar-room.js
 const fs = require("node:fs");
 const path = require("node:path");
@@ -76,6 +77,12 @@ function measure([scroller, content, outside]) {
     return { heading: top(".sidebar-head"), row: top(".tree .row"), controls: top(".sidebar-top") };
   });
   const start = await listTop();
+  /** How far the board's scrolled, and its filter under its scroll's top. */
+  const filterAt = () => page.evaluate(() => {
+    const scroll = document.querySelector(".kanban-scroll");
+    return { scrolled: scroll.scrollTop, under: Math.round(document.querySelector(".board-filter-bar").getBoundingClientRect().top - scroll.getBoundingClientRect().top) };
+  });
+  const filterBefore = await filterAt();
   for (const selector of [".tree", ".kanban-scroll"]) {
     const box = page.locator(selector);
     const idle = await box.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
@@ -90,6 +97,10 @@ function measure([scroller, content, outside]) {
   const end = await listTop();
   check(start.heading > end.heading && start.heading - end.heading === start.row - end.row && start.controls === end.controls,
     "Projects scrolls with the project rows while the team switcher and New stay put", { start, end });
+  const filterAfter = await filterAt();
+  const scrolledBy = filterAfter.scrolled - filterBefore.scrolled;
+  check(scrolledBy !== 0 && Math.abs(filterBefore.under - filterAfter.under - scrolledBy) <= 1,
+    "the board's filter scrolls with its tasks, none cut off under it", { filterBefore, filterAfter });
 
   // ---- a chat: a task of one message and its reply, its board panel hidden
   await size(TALL);

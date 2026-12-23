@@ -63,7 +63,7 @@ export function UserBubble({ id, title, text, files = [], row = "message-row", b
   );
 }
 
-export function MessageEditButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
+function MessageEditButton({ onClick, disabled }: { onClick: () => void; disabled?: boolean }) {
   return (
     <button type="button" className="icon-button small message-edit" aria-label="Edit" disabled={disabled} onClick={onClick}>
       <Pencil size={14} />

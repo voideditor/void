@@ -36,7 +36,7 @@ export function ReviewRunView({ id, cwd, onOpenFile }: { id: string; cwd: string
   return (
     <RunView cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined} fromTop>
       {asked !== null && <SentByVoid run={run} asked={asked} />}
-      <MessageList messages={messages} openCalls />
+      <MessageList messages={messages} />
       <Verdict review={run.review} />
     </RunView>
   );

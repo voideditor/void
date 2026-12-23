@@ -32,15 +32,6 @@ export function extendPrompt(first: Message, next: Steer): Message {
   return { ...original, ...userMessage({ id: next.id, createdAt: next.createdAt, typed: joinedText(first.text, next.text), files }) };
 }
 
-/** Reorder only the messages shown when dragging. Internal reports and new arrivals keep their places. */
-export function orderedSteers(steers: Steer[], ids: string[]): Steer[] {
-  const order = new Map(ids.map((id, i) => [id, i]));
-  const shown = (s: Steer) => !s.app && order.has(s.id);
-  const moved = steers.filter(shown).sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-  let next = 0;
-  return steers.map((s) => shown(s) ? moved[next++] ?? s : s);
-}
-
 /** What goes with an archived or deleted chat: agents linked to its task, its child agents (including
  * background agents) and theirs, and their side chats. The window hides the same chats that main removes. */
 export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
@@ -90,13 +81,14 @@ const isModel = (id: unknown): id is string => typeof id === "string" && id.leng
 export const givenOf = (
   input: CreateThreadInput,
   inProject: boolean,
-): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
+): Pick<Thread, "model" | "effort" | "fast" | "autoApprove" | "visibility" | "priority" | "labelId" | "recurringId" | "doneAt" | "canceledAt" | "todo" | "shelved"> => ({
   ...(isModel(input.model) && { model: input.model }),
   ...(input.effort && { effort: input.effort }),
   ...(input.fast && { fast: true }),
   ...(typeof input.autoApprove === "boolean" && { autoApprove: input.autoApprove }),
   ...(inProject && input.visibility && { visibility: input.visibility }),
   ...(input.priority && { priority: input.priority }),
+  ...(input.labelId && { labelId: input.labelId }),
   ...(input.status && placedAt(input.status, Date.now(), false)),
   ...(input.recurringId ? { recurringId: input.recurringId } : {}),
 });

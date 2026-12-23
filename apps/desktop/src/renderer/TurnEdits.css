@@ -48,31 +48,18 @@
   white-space: nowrap;
 }
 
-.turn-edits-undo,
-.turn-edits-undone {
+/* At the head's right, 6 from its edge. */
+.turn-edits-view {
   margin-left: auto;
 }
 
-.turn-edits-undone {
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-/* Its files: a row each, scrolling past a group of tool calls' height. */
+/* Its first four files, a row each; the rest in Changes. */
 .turn-edits-files {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: min(360px, 50vh);
-  overflow-y: auto;
   padding: 4px;
   border-top: 1px solid var(--border);
-}
-
-/* Undone, what it changed is no longer in the worktree: still there to read. */
-.turn-edits[data-undone] :is(.turn-edits-files, .turn-edits-head .line-counts) {
-  opacity: var(--dimmed);
 }
 
 .turn-edits-file {

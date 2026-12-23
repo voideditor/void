@@ -87,7 +87,14 @@ async function checkZoom(page, slide, button) {
   const fit = await box();
   assert.equal(await level(), "100%");
   assert.ok(await button("Zoom out").isDisabled());
+  // A click zooms nothing: the user zooms it (a pinch, a scroll, the bar or keys).
   await slide.click();
+  assert.equal(await level(), "100%");
+  assert.deepEqual(await box(), fit);
+  for (const step of ["125%", "150%", "200%"]) {
+    await page.keyboard.press("=");
+    assert.equal(await level(), step);
+  }
   assert.equal((await box()).width, 2 * fit.width);
   const cx = fit.x + fit.width / 2;
   const cy = fit.y + fit.height / 2;
@@ -95,9 +102,11 @@ async function checkZoom(page, slide, button) {
   await page.mouse.down();
   await page.mouse.move(cx + 400, cy + 250, { steps: 4 });
   await page.mouse.up();
-  // Dragging past the edges stops at the original box and releasing doesn't click-to-fit.
+  // Dragging past the edges stops at the original box.
   assert.deepEqual(await box(), { ...fit, width: 2 * fit.width, height: 2 * fit.height });
-  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image.
+  await slide.click({ position: { x: 20, y: 20 } }); // Transparent corners still belong to the image: it stays open, as zoomed.
+  assert.equal(await level(), "200%");
+  await page.keyboard.press("0");
   assert.deepEqual(await box(), fit);
 
   // Both a trackpad pinch and a mouse wheel keep the same part of the photo under the pointer.
@@ -123,7 +132,7 @@ async function checkZoom(page, slide, button) {
   await page.keyboard.press("=");
   await page.keyboard.press("0");
   assert.deepEqual(await box(), fit);
-  console.log("ok click to zoom and fit, bounded dragging, cursor-centered wheel and pinch, buttons and keys");
+  console.log("ok a click zooms nothing, bounded dragging, cursor-centered wheel and pinch, buttons and keys");
 }
 
 async function check(page, app) {
@@ -246,26 +255,22 @@ async function check(page, app) {
   assert.ok(rest.before !== rest.hover && pointed.before === pointed.hover && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
-  // Even with space for the counts alone after the label, keep them with the pictures on the right.
+  // Its counts right after its line, 8 on (the user's call, Dec 22: "put after the ran tools thing instead of right aligning
+  // it"), its pictures at the right; with room for only the counts after the label, the pictures under it, still at the right.
   const mixed = await page.locator(".tool-group").nth(1).evaluate((row) => {
     const box = (selector) => row.querySelector(selector).getBoundingClientRect();
     const measure = () => {
-      const head = box(".tool-group-head"), counts = box(".line-counts"), image = box(".tool-thumbnail");
-      return {
-        wrapped: image.top >= head.bottom,
-        right: row.getBoundingClientRect().right - image.right,
-        gap: image.left - counts.right,
-        middle: counts.top + counts.height / 2 - image.top - image.height / 2,
-      };
+      const head = box(".tool-group-head"), counts = box(".tool-lines"), image = box(".tool-thumbnail");
+      return { wrapped: image.top >= head.bottom, right: row.getBoundingClientRect().right - image.right, after: counts.left - head.right };
     };
     const wide = measure();
-    row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".line-counts").width)}px`;
+    row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".tool-lines").width)}px`;
     const narrow = measure();
     row.style.removeProperty("width");
     return [wide, narrow];
   });
   assert.deepEqual(mixed.map((m) => m.wrapped), [false, true]);
-  assert.ok(mixed.every(({ right, gap, middle }) => Math.abs(right) <= 0.5 && gap === 8 && Math.abs(middle) <= 0.5), JSON.stringify(mixed));
+  assert.ok(mixed.every(({ right, after }) => Math.abs(right) <= 0.5 && Math.abs(after - 8) <= 0.5), JSON.stringify(mixed));
   await openMenu(thumbs.first().locator("img"));
   await copy(0);
   assert.ok(await viewer.isHidden());
@@ -278,7 +283,7 @@ async function check(page, app) {
   const slide = viewer.locator(".image-viewer-image");
   assert.ok(await slide.evaluate((img) => {
     const style = getComputedStyle(img);
-    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "zoom-in";
+    return style.backgroundImage === "none" && style.backgroundColor === "rgba(0, 0, 0, 0)" && style.cursor === "default";
   }));
   await page.keyboard.press("Tab");
   assert.ok(await button("Previous image").evaluate((el) => document.activeElement === el));
@@ -294,7 +299,7 @@ async function check(page, app) {
   await openMenu(slide);
   await copy(1);
   await page.waitForFunction(() => document.activeElement.closest(".image-viewer"));
-  await slide.click();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("=");
   assert.equal(await button("Reset zoom").innerText(), "200%");
   await capture("zoomed");
   await page.keyboard.press("ArrowLeft");

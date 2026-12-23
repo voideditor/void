@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
+import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
@@ -138,11 +139,7 @@ export interface Project {
 }
 
 /** The account, team and cloud project shown at the time of an edit. */
-export interface TeamProjectScope {
-  projectId: string;
-  teamId: string;
-  userId: string;
-}
+export type TeamProjectScope = { projectId: string; teamId: string; userId: string };
 
 /** A link in Settings for any of the signed-in account's teams, even one whose board isn't open. */
 export type TeamProjectLink = Pick<Project, "id" | "name" | "repo" | "teamScope">;
@@ -180,13 +177,10 @@ export interface Message {
   finished?: true;
   /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
   ranOut?: true;
-  /** The user's: its worktree's files as they were when it was sent, a checkpoint's commit (main/checkpoints.ts), which an edit of it can put back. */
+  /** The user's: its worktree's files as its reply started, a checkpoint's commit (main/checkpoints.ts), where that turn's edits count from. */
   checkpoint?: string;
-  /**
-   * The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back; and, if
-   * the edit put its files back, the checkpoint of the files as they were before it.
-   */
-  edit?: { previous: Message[]; files?: string };
+  /** The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back. */
+  edit?: { previous: Message[] };
   /** A reply's (its last piece's): the files its turn changed in its chat's worktree, shown under it (main/turnEdits.ts). */
   edits?: TurnEdits;
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
@@ -217,8 +211,12 @@ export interface Steer {
 /** A newer version of the app, found among its GitHub releases. */
 export interface AppUpdate {
   version: string;
-  /** It's downloaded: it goes in as the app quits, or now, from Update. */
+  /** Ready: downloaded and, on a Mac, unpacked with its signature checked. It goes in as the app quits, or at once from Update. */
   downloaded: boolean;
+  /** Till then: how much of it has downloaded, 0–99. */
+  progress?: number;
+  /** Downloaded, being unpacked and checked (a Mac). */
+  preparing?: true;
 }
 
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
@@ -237,6 +235,7 @@ export type Approval = Extract<UserRequest, { kind: "approval" }>;
 /**
  * What the user said to a request: whether they allow it (or, a plugin's tool, "always": from then on, without asking), their
  * answer to each question (by question), their reply in their own words (a string), or the secret. null: skipped.
+ * false, to a question: they wrote in the chat instead (main/requests.ts questionsAtSend).
  */
 export type RequestAnswer = boolean | string | Record<string, string> | { value: string; scope?: KeyScope } | null;
 
@@ -362,10 +361,14 @@ export interface ThreadHead {
   finishedAt?: number;
   /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
   seenAt?: number;
+  /** How far it was read as it was last left (the chat put away, or the window): shown again, what's come since has a New line over it. */
+  seenUpTo?: SeenUpTo;
   /** Used for board order when an older task was started after it was created. */
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
+  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
@@ -418,6 +421,9 @@ export interface ThreadHead {
 
 /** A chat whole, as its file has it: its own fields, its messages, and its steers (what the user sent while its reply went). */
 export interface Thread extends ThreadHead { messages: Message[]; steers?: Steer[] }
+
+/** A place in a chat as it's shown (MessageList's messages): its message, and how many of that message's parts are before it. */
+export type SeenUpTo = { message: string; parts: number };
 
 /** How soon a task's wanted, most first, as Linear has it; a task without one has none. */
 export type Priority = "urgent" | "high" | "medium" | "low";
@@ -538,7 +544,7 @@ export type ProjectSetup = "clone" | "folder" | "clone-to";
 /** A task shared with the team, or kept on this Mac. */
 export type Visibility = "shared" | "private";
 
-export interface AppState {
+export interface AppState extends LabelsState {
   /** Identity for local sessions, including when no team is connected. */
   accountId?: string;
   teammateRequests: TeammateRequest[];
@@ -604,7 +610,7 @@ export type SortableKind = "project" | "worktree";
 export interface Suggestion { path: string; label: string }
 
 /** Its own settings as the task box shows them; not given, the latest new tasks start with. */
-export interface CreateThreadInput extends OwnSettings {
+export interface CreateThreadInput extends OwnSettings, Pick<ThreadHead, "labelId"> {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */

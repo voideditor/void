@@ -1,24 +1,10 @@
-import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
-import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import type { FileUIPart, UIMessage } from "ai";
-import clsx from "clsx";
+import type { UIMessage } from "ai";
 import { useMemo, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
-import { localInput, orderedSteers } from "../shared/newChat";
-import type { AppState, Message, Steer, Thread } from "../shared/types";
-import { api } from "./api";
+import type { Message, Steer, Thread } from "../shared/types";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
-import { MessageEditButton, UserBubble } from "./UserBubble";
-import { updateState } from "./queries";
-import { DRAG, dropClick } from "./sortableTabs";
-import { showError } from "./ui/ErrorPopups";
-
-// Interruptions look like sent messages immediately. Keep the take-back and reorder actions available
-// until the provider picks them up, without a second queue presentation.
-const ALONG = [restrictToVerticalAxis, restrictToParentElement];
+import { UserBubble } from "./UserBubble";
 
 /** IDs of what the chat here shows: its messages, and those its replies took in (their steering messages). */
 export function shownIds(messages: UIMessage[]): Set<string> {
@@ -46,8 +32,8 @@ export function withSent(messages: UIMessage[], saved: Message[], going: boolean
   return sent.length > 0 ? [...messages, ...savedLog(sent)] : messages;
 }
 
-/** Keep the plan and requests above interruptions across the save and provider acknowledgement.
- * The thinking cube follows even the messages still waiting for delivery. */
+/** Keep the plan and requests (`activity`) above interruptions across the save and provider acknowledgement. The activity
+ * line follows it all, the messages still waiting for delivery too (EndsWithActivity). */
 export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; messages: UIMessage[]; saved: Message[] }, activity: ReactElement) {
   const { shown, messages, saved } = log;
   let at = shown.length;
@@ -68,79 +54,22 @@ export function withActivity(rows: ReactElement[], log: { shown: UIMessage[]; me
   return rows;
 }
 
-/** The input box's words and files, which a steer taken back goes atop. */
-interface Box {
-  restoreInput: (text: string, files?: FileUIPart[]) => void;
-}
-
-/** Edit returns a waiting message to the composer above the current draft. Dragging reorders it. */
-export function useSteers(thread: Thread, messages: UIMessage[], box: Box, saving: ReadonlySet<string>): ReactNode {
+/**
+ * The chat's messages waiting to be taken in, in order, at its end: each already sent, as it shows, with nothing to take back or
+ * move (the user's call, Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). The user's own wait
+ * only while the reply they interrupt stops (threads.ts interruptFor).
+ */
+export function useSteers(thread: Thread, messages: UIMessage[]): ReactNode {
   const steers = useMemo(() => waiting(thread.steers, messages), [thread.steers, messages]);
-  const takeBack = async (steer: Steer) => {
-    const back = await api.unsteer(thread.id, steer.id);
-    await updateState(() => Promise.resolve(back.state));
-    // Taken in meanwhile, it's sent: nothing to put back.
-    const { steer: taken } = back;
-    if (taken) box.restoreInput(taken.text, taken.files);
-  };
-  // Its steers are with its messages, which the page holds while it's shown (chatMessages.ts).
-  const ordered = (ids: string[]) => (s: AppState): AppState => {
-    const held = s.messages?.[thread.id];
-    return held?.steers ? { ...s, messages: { ...s.messages, [thread.id]: { ...held, steers: orderedSteers(held.steers, ids) } } } : s;
-  };
-  const move = (ids: string[]) => void updateState(() => api.moveSteers(thread.id, ids), ordered(ids)).catch((err: unknown) => showError("Couldn’t move the message", err));
-  return <Steers steers={steers} saving={saving} onTakeBack={(steer) => void takeBack(steer).catch((err: unknown) => showError("Couldn’t take the message back", err))} onMove={move} />;
-}
-
-interface SteersProps {
-  steers: Steer[];
-  /** A steer shown before it is saved cannot be moved or taken back yet. */
-  saving: ReadonlySet<string>;
-  onTakeBack: (steer: Steer) => void;
-  /** Dragged to another place: the steers' IDs in their new order. */
-  onMove: (ids: string[]) => void;
-}
-
-/** The steers waiting, in order, at the chat's end. */
-function Steers({ steers, saving, onTakeBack, onMove }: SteersProps) {
-  const sensors = useSensors(useSensor(PointerSensor, DRAG));
-  const ids = steers.map((s) => s.id);
   if (steers.length === 0) return null;
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      modifiers={ALONG}
-      // Its words for screen readers in the page's body, not among the chat's messages (which an edit dims, docs/design.md).
-      accessibility={{ container: document.body }}
-      onDragEnd={({ active, over }) => {
-        dropClick();
-        if (over && active.id !== over.id) onMove(arrayMove(ids, ids.indexOf(String(active.id)), ids.indexOf(String(over.id))));
-      }}
-      onDragCancel={dropClick}
-    >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        <div className="steers">
-          {steers.map((steer) => (
-            <SteerRow key={steer.id} steer={steer} saving={saving.has(steer.id)} onTakeBack={() => onTakeBack(steer)} />
-          ))}
-        </div>
-      </SortableContext>
-    </DndContext>
-  );
+  return <div className="steers">{steers.map((steer) => <SteerRow key={steer.id} steer={steer} />)}</div>;
 }
 
-function SteerRow({ steer, saving, onTakeBack }: { steer: Steer; saving: boolean; onTakeBack: () => void }) {
-  const { setNodeRef, transform, listeners, isDragging } = useSortable({ id: steer.id, disabled: saving, transition: null });
-  const edit = localInput(steer) && <MessageEditButton disabled={saving} onClick={onTakeBack} />;
+function SteerRow({ steer }: { steer: Steer }) {
   const message = steer.text ? (
-    <UserBubble title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} before={edit} />
+    <UserBubble title={null} text={steer.text} files={steer.files} sender={steer.inboxId ? steer.sender?.name : undefined} />
   ) : (
-    <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} />{edit}</div>
+    <div className="message-row"><FileCards className="message-files" files={steer.files ?? []} /></div>
   );
-  return (
-    <div ref={setNodeRef} className={clsx("user-message steer", isDragging && "moving")} style={{ transform: CSS.Translate.toString(transform) }} {...listeners}>
-      {steer.viaChat ? <IncomingMessage viaChat={steer.viaChat} sender={steer.sender?.name} text={steer.text} /> : message}
-    </div>
-  );
+  return <div className="user-message steer">{steer.viaChat ? <IncomingMessage viaChat={steer.viaChat} sender={steer.sender?.name} text={steer.text} /> : message}</div>;
 }

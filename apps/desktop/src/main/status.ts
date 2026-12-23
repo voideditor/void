@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ChangesScope, CommitSummary, PullRequestSummary, Worktree, WorktreeStatus } from "../shared/types";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
-import { exec, ExecError } from "./children";
+import { exec, ExecError, GIT_MS } from "./children";
 import { store } from "./data";
 import { readStart } from "./files";
-import { git, isMaking, listWorktrees, symbolicRef } from "./git";
+import { failing, git, isMaking, listWorktrees, symbolicRef } from "./git";
 import { repoPullRequests } from "./github";
 import { isReviewWorktree } from "./reviewRuns";
 import { emit } from "./ipc";
@@ -33,6 +33,9 @@ function kept(worktree: string, at: string, focus: readonly string[] | undefined
   const last = lastStatus.get(worktree);
   return focus && !focus.includes(worktree) && last?.refs === at && Date.now() - last.at < STALE_MS ? last.status : null;
 }
+
+/** Each worktree's status as last read, however long ago: for what won't wait for git. */
+export const lastStatuses = (): Record<string, WorktreeStatus> => Object.fromEntries([...lastStatus].map(([worktree, { status }]) => [worktree, status]));
 
 /** Returning to Void, the user may have edited any worktree elsewhere. */
 export const clearStatusCache = () => lastStatus.clear();
@@ -170,11 +173,12 @@ async function untrackedLines(dir: string): Promise<number> {
 const patch = (cwd: string, command: "diff" | "show", ...args: string[]) =>
   git(cwd, "-c", "core.quotePath=false", command, "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/", ...args);
 
-/** The changes since a commit, committed or not: tracked files against it, then untracked files, as new. */
+/** The changes since a commit, committed or not: tracked files against it, then untracked files, as new. An error if git's stuck, rather than none. */
 export async function diffSince(dir: string, since: string): Promise<string> {
-  const tracked = await patch(dir, "diff", since).catch(() => "");
+  const tracked = await patch(dir, "diff", since).catch(failing(""));
   const files = await untracked(dir);
-  return tracked + (await untrackedDiff(dir, files).catch(() => eachUntracked(dir, files)));
+  const loose = await untrackedDiff(dir, files).catch(failing(null));
+  return tracked + (loose ?? (await eachUntracked(dir, files)));
 }
 
 /** How many paths a git command's given at once: Windows' command line holds 32767 characters. */
@@ -188,12 +192,12 @@ const PATHS_AT_ONCE = 100;
 async function untrackedDiff(dir: string, files: string[]): Promise<string> {
   if (files.length === 0) return "";
   const index = path.join(tmpdir(), `void-untracked-${randomUUID()}`);
-  const env = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_INDEX_FILE: index };
+  const options = { cwd: dir, timeout: GIT_MS, env: { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_INDEX_FILE: index } };
   try {
     // Literal: a file named like pathspec magic (":(glob)…") is that file.
-    for (let i = 0; i < files.length; i += PATHS_AT_ONCE) await exec("git", ["--literal-pathspecs", "add", "--intent-to-add", "--", ...files.slice(i, i + PATHS_AT_ONCE)], { cwd: dir, env });
+    for (let i = 0; i < files.length; i += PATHS_AT_ONCE) await exec("git", ["--literal-pathspecs", "add", "--intent-to-add", "--", ...files.slice(i, i + PATHS_AT_ONCE)], options);
     const args = ["-c", "core.quotePath=false", "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--src-prefix=a/", "--dst-prefix=b/"];
-    return (await exec("git", args, { cwd: dir, env, maxBuffer: 256 * 1024 * 1024 })).stdout;
+    return (await exec("git", args, { ...options, maxBuffer: 256 * 1024 * 1024 })).stdout;
   } finally {
     await rm(index, { force: true });
   }
@@ -260,7 +264,9 @@ const checkouts = new Map<string, Promise<string>>();
 function checkoutOf(dir: string): Promise<string> {
   let found = checkouts.get(dir);
   if (!found) {
-    found = git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir").then((out) => realpath(path.dirname(out.trim())), () => dir);
+    found = git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir").then((out) => realpath(path.dirname(out.trim())), failing(dir));
+    // Git stuck, it isn't known: asked again next time. Kept as `dir`, its project wouldn't be found, nor the branch that merges into.
+    found.catch(() => checkouts.delete(dir));
     checkouts.set(dir, found);
   }
   return found;
@@ -269,12 +275,12 @@ function checkoutOf(dir: string): Promise<string> {
 /** The full hash at this exact ref, never a tag or revision matched by Git's shorthand rules. */
 const refHash = async (repo: string, ref: string) => (await git(repo, "show-ref", "--verify", "--hash", ref)).trim();
 
-/** A local branch always wins. A new task can use a cached origin tip only if it's current or origin is unreachable. */
+/** A local branch always wins. A new task can use a cached origin tip only if it's current or origin is unreachable. An error if git's stuck: it may be there. */
 async function branchTip(repo: string, branch: string, checkOrigin = false): Promise<string> {
   const ref = `refs/heads/${branch}`;
-  const local = await refHash(repo, ref).catch(() => "");
+  const local = await refHash(repo, ref).catch(failing(""));
   if (local) return local;
-  const cached = await refHash(repo, `refs/remotes/origin/${branch}`).catch(() => "");
+  const cached = await refHash(repo, `refs/remotes/origin/${branch}`).catch(failing(""));
   if (!cached || !checkOrigin) return cached;
   const listed = await gitOrigin(repo, "ls-remote", "--heads", "origin", ref).then(({ stdout }) => stdout, () => null);
   return listed === null || listed.split("\n").includes(`${cached}\t${ref}`) ? cached : "";
@@ -285,9 +291,9 @@ export async function defaultBranchOf(repo: string): Promise<string | null> {
   return branchFor(repo, (await projectAt(repo))?.mergeInto);
 }
 
-/** Use the chosen branch while it exists locally or on origin, otherwise the repository default. */
+/** Use the chosen branch while it exists locally or on origin (or git's stuck, and can't say), otherwise the repository default. */
 export async function branchFor(repo: string, chosen: string | undefined): Promise<string | null> {
-  if (chosen && (await branchTip(repo, chosen))) return chosen;
+  if (chosen && (await branchTip(repo, chosen).catch(() => chosen))) return chosen;
   return repoDefaultBranch(repo);
 }
 

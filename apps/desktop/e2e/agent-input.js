@@ -22,7 +22,7 @@ const { promptContext } = require("../dist/main/agent/promptContext");
 const { allowWaiting, answerRequest, ask, pendingRequests, questionsAtSend } = require("../dist/main/requests");
 const { Store } = require("../dist/main/store");
 const { LINKED_FILE, MAX_SNAPSHOT_BYTES } = require("../dist/shared/attachmentTypes");
-const { logOf, questionResult, savedLog, userCall, waitingFor } = require("../dist/shared/messages");
+const { logOf, questionResult, savedLog, unasked, userCall, waitingFor } = require("../dist/shared/messages");
 const { userMessage } = require("../dist/shared/newChat");
 const { isActionQuestion } = require("../dist/shared/types");
 
@@ -59,7 +59,7 @@ test("a chat message skips only questions already waiting in that chat when it w
   wait("later");
   saved();
   assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "answered", "later"]);
-  assert.equal(await original, null);
+  assert.equal(await original, false);
   assert.deepEqual(await answered, { "Color?": "Blue" });
 });
 
@@ -78,7 +78,7 @@ for (const request of [
     }
     const skipped = wait();
     questionsAtSend("chat")();
-    assert.equal(await skipped, null);
+    assert.equal(await skipped, false);
   });
 }
 
@@ -177,6 +177,26 @@ test("a partial batch reports only omitted questions as skipped and preserves ty
   assert.deepEqual(await submit(null), skipped);
   assert.deepEqual(await submit(null, questions.slice(0, 1)), skipped);
 });
+
+for (const [name, input] of Object.entries({
+  ask_user_options: { questions: [{ question: "Which host?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }] },
+  ask_user_text: { awaiting: "Pick a host" },
+})) {
+  test(`${name} isn't shown once the user has written; one they write past says their message comes next`, async () => {
+    const run = (unread, respond) => createTools({ ...ctx, unread: async () => unread, ask: respond }, {})[name].execute(input, { toolCallId: name });
+    const output = await run(true, () => assert.fail("The question was shown."));
+    assert.equal(output.shown, false);
+    assert.match(output.note, /before seeing this/);
+    assert.ok(unasked({ type: `tool-${name}`, state: "output-available", output }));
+    const skipped = await run(false, (id, request) => {
+      const answer = ask({ id, threadId: "chat", ...request }, ctx.signal, () => {});
+      questionsAtSend("chat")();
+      return answer;
+    });
+    assert.equal(skipped.skipped, true);
+    assert.match(skipped.note, /wrote to you in the chat instead/);
+  });
+}
 
 test("only successful question answers and known skips replace tool lines", () => {
   const answers = { "Color?": "Blue\nand green" };

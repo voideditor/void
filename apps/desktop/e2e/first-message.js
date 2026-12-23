@@ -1,4 +1,4 @@
-// A task starts with what it was asked; a task name typed with it shows atop the message, bold, and the agent gets it first.
+// A task starts with what it was asked, its first message as typed (the box has no name to give it), and the agent gets it.
 // Driven through the built app, hidden, with --mock-ai. Usage: node e2e/first-message.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -62,12 +62,10 @@ const threads = () => savedChats(DATA);
   // ---- what the task was asked is its first message
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
-  await page.locator(".kanban .composer-more").click();
-  await page.fill(".kanban .composer-title", "Daily notes");
   await page.press(".kanban .composer textarea", "Enter");
   const chat = await until(() => threads().find((t) => t.messages?.[0]?.text?.includes("Write the notes")), 60000);
   if (!chat) throw new Error(`No task saved: ${await page.locator("body").innerText()} ${JSON.stringify(logs)}`);
-  check(chat.messages[0]?.text === "Write the notes\nWith a heading for each day." && chat.messages[0].title === "Daily notes" && !("mode" in chat), "the name typed with a task is its first message's; no mode is saved", chat?.messages?.[0]);
+  check(chat.messages[0]?.text === "Write the notes\nWith a heading for each day." && !("title" in chat.messages[0]) && !("mode" in chat), "what was asked is its first message, with no name; no mode is saved", chat?.messages?.[0]);
   const first = page.locator(".messages:not([hidden]) .message").first();
   await first.waitFor({ timeout: 10000 });
   await until(() => threads().find((t) => t.id === chat.id)?.messages.some((m) => m.role === "assistant"), 15000);
@@ -80,12 +78,12 @@ const threads = () => savedChats(DATA);
     notes: document.querySelectorAll(".messages:not([hidden]) :is(.system-prompt-card, .instructions)").length,
   }));
   check(
-    look.title === "Daily notes" && look.text === "Daily notesWrite the notes\nWith a heading for each day." && look.bubble && look.first && look.notes === 0,
-    "its first message, a bubble as any message: the name typed with it atop, bold, then every line typed; no note",
+    look.title === null && look.text === "Write the notes\nWith a heading for each day." && look.bubble && look.first && look.notes === 0,
+    "its first message, a bubble as any message: every line typed, no name atop; no note",
     look,
   );
   const reply = threads().find((t) => t.id === chat.id)?.messages.find((m) => m.role === "assistant")?.text ?? "";
-  check(reply.includes("Daily notes") && reply.includes("Write the notes"), "the agent got the name, then what was asked", reply.slice(0, 160));
+  check(reply.includes("Write the notes"), "the agent got what was asked", reply.slice(0, 160));
 
   // ---- a message typed later: bracketed words stay as typed on disk and in the bubble
   const followup = "[text 47] Add a title too";
@@ -94,7 +92,8 @@ const threads = () => savedChats(DATA);
   await until(() => threads().find((t) => t.id === chat.id)?.messages.filter((m) => m.role === "assistant").length >= 2, 15000);
   const bubbles = await page.locator(".messages:not([hidden]) .message").allInnerTexts();
   check(bubbles.at(-1) === followup && threads().find((t) => t.id === chat.id)?.messages.at(-2)?.text === followup, "a later message shows as a bubble, as typed", bubbles);
-  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button').count()) === 0, "tasks have no view switch");
+  // (Its branch's pill, under the box at its left, switches no view: ChatBranch.)
+  check((await page.locator('.thread-composer [aria-label="Mode"], .thread-composer .composer-options button:not([aria-label="Branch"])').count()) === 0, "tasks have no view switch");
 
   // ---- a new agent begins with the prompt its parent sent
   await page.fill(".thread-composer textarea", '/tool start_agent {"title":"Draft the intro","prompt":"Draft the intro."}');

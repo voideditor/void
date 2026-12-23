@@ -154,6 +154,11 @@
   vertical-align: -1px;
 }
 
+/* After the words of a link to a chat in another task (docs/design.md, Link): an arrow, in their color, 2 after them. */
+.chat-link > svg.away {
+  margin: 0 0 0 2px;
+}
+
 /* In one inline link, match the window icon's size and leave 4px on both sides. */
 .preview-link > .crumb-sep {
   width: 12px;

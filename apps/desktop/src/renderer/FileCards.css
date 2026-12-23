@@ -141,7 +141,8 @@ img.viewed {
   margin: auto;
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-lg);
-  cursor: zoom-in;
+  /* The plain arrow, not the backdrop's zoom-out: a click on the image neither closes nor zooms it. */
+  cursor: default;
   touch-action: none;
   will-change: transform, clip-path;
 }

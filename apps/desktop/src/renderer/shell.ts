@@ -1,4 +1,3 @@
-import type { FileUIPart } from "ai";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
@@ -9,10 +8,10 @@ import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
 import { madeWith, whenChangesRead } from "./changesFirst";
 import { readAhead } from "./chatMessages";
+import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
 import { returnToBoard } from "./moved";
-import { askBox, type Kind } from "./NewChat";
-import { draftKey } from "./newChatDrafts";
+import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
 import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
@@ -23,10 +22,9 @@ import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChat
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
 
-/** The board's task destination and attached files. */
+/** The board's task destination. What's typed and attached in its box is its draft, by that place (composerDrafts.ts). */
 export interface Box {
   target: Target;
-  files: FileUIPart[];
 }
 
 /**
@@ -42,18 +40,18 @@ export type View =
   | { kind: "bot"; projectId: string; botId: string; tab: BotTab }
   | { kind: "making-project"; key: string }
   // All projects defaults to the last project written to. Picking a worktree or attaching a file fixes its target.
-  | { kind: "all"; pick?: Target; files?: FileUIPart[] };
+  | { kind: "all"; pick?: Target };
 
-export const boxAt = (target: Target, files: FileUIPart[] = []): View => ({ kind: "new", target, files });
+export const boxAt = (target: Target): View => ({ kind: "new", target });
 
-/** A bot's page's tabs: what it checks, as typed; the tasks it reviewed. */
-export type BotTab = "instructions" | "runs";
+/** A bot's page's tabs: the tasks it reviewed; what it checks, as typed. */
+export type BotTab = "runs" | "instructions";
 
 /** Each bot's page's tab as it was last on: opened again (its row on its board), it's on that one (docs/design.md, As it was left). */
 const botTabs = new Map<string, BotTab>();
 
-/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Instructions; after, the tab it was last on. */
-export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "instructions"): View {
+/** A bot's page (docs/design.md, A bot), on `tab`: at first, its Runs (the user's call, Dec 22); after, the tab it was last on. */
+export function botPage(bot: RepoReviewer, tab: BotTab = botTabs.get(bot.id) ?? "runs"): View {
   botTabs.set(bot.id, tab);
   return { kind: "bot", projectId: bot.projectId, botId: bot.id, tab };
 }
@@ -166,13 +164,11 @@ function lastProject({ threads, projects }: AppState): Target {
 /** A board's box: on every project's board, in the project picked in it, at first the one last written to. */
 export function boxOf(state: AppState, view: View): Box | null {
   if (view.kind !== "all") return view.kind === "new" ? view : null;
-  // Keep attachments with their target only while it belongs to the team shown.
+  // Keep the project picked only while it belongs to the team shown: its board's place, as last picked there. What's typed
+  // and attached in the box is that place's draft (composerDrafts.ts).
   const { pick } = view;
-  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) {
-    const target = boardTarget(state.projects, pick.projectId);
-    return { target, files: target.worktreePath === pick.worktreePath ? view.files ?? [] : [] };
-  }
-  return { target: lastProject(state), files: [] };
+  if (pick && (pick.projectId === null || state.projects.some((p) => p.id === pick.projectId && !p.needsSetup))) return { target: boardTarget(state.projects, pick.projectId) };
+  return { target: lastProject(state) };
 }
 
 /** A task's PR reviewers' reviews of its commits, newest first (its column's Background tab lists them). */
@@ -232,8 +228,7 @@ const isBoard = (view: View | null): view is Board | null => view === null || vi
 
 /** All projects' board while it's the last board shown (none once another board is): a page opened from it goes back to it. */
 function lastAll(view: View | null, was: AllBoard | null): AllBoard | null {
-  // Returning from a sent task mustn't reattach its files to the next one.
-  if (view?.kind === "all") return view.pick ? { kind: "all", pick: view.pick } : { kind: "all" };
+  if (view?.kind === "all") return view;
   return view === null || view.kind === "new" ? null : was;
 }
 
@@ -326,6 +321,8 @@ function useShellState(state: AppState) {
   const [projectSettingsFor, setProjectSettingsFor] = useState<string | null>(null);
   // Don't reopen a removed project's settings if that project becomes available later.
   if (projectSettingsFor && !state.projects.some((p) => p.id === projectSettingsFor)) setProjectSettingsFor(null);
+  // The project a new bot's onboarding is open for (BotOnboard's NewBotOnboard).
+  const [newBotFor, setNewBotFor] = useState<string | null>(null);
   const [makingProjects, setMakingProjects] = useState<{ key: string; name: string }[]>([]);
   // A new project's kind, while its name's asked for in the sidebar's list; and the box it was asked from (its project picker's), whose
   // words go with it.
@@ -363,7 +360,7 @@ function useShellState(state: AppState) {
   useEffect(() => {
     if (shownTab) shownBefore.current = [...shownBefore.current.filter((key) => key !== shownTab), shownTab];
   }, [shownTab]);
-  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor };
+  const dialogs = { settingsOpen, setSettingsOpen, settingsSection, setSettingsSection, inviting, setInviting, searching, setSearching, projectSettingsFor, setProjectSettingsFor, newBotFor, setNewBotFor };
   const shown = { view, setView, openFrom, behind, backTo, allBoard, ahead, setAhead, viewNow, ...located, agentThread, shownKey, shownBefore, makingProjects, setMakingProjects, naming, setNaming, boxPlaces, setBoxPlaces };
   return { state, listedProjects, ...dialogs, ...shown, ...remote, requestToShow, setRequestToShow, sides, setSides, sideKey, sideChats, sideSize: side.size, threadsNow, panes, sideShown: side.open && panes.side.length > 0 };
 }
@@ -411,10 +408,10 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (all.has(key) === on) return all;
       return on ? new Set([...all, key]) : new Set([...all].filter((k) => k !== key));
     });
-  const startNew = (target: Target, files: FileUIPart[] = []) => {
+  const startNew = (target: Target) => {
     updatePanes(() => noPanes, NEW_TAB);
     markBox(target, true);
-    s.setView(boxAt(target, files));
+    s.setView(boxAt(target));
   };
   /** A chat shown; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what else it changes (`alongside`). */
   const openThread = (threadId: string, alongside?: () => void) => {
@@ -435,9 +432,9 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     whenChangesRead(chat, () => openThread(threadId, alongside), !((chat.sideOf ?? threadId) in s.sides));
   };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
-  /** A project's board (none: All projects), its box making `kind`, focused, folded or out as it was (the user's call, Dec 17). */
-  const newTaskIn = (projectId: string | undefined, kind: Kind = "run") => {
-    askBox(kind, projectId);
+  /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */
+  const newTaskIn = (projectId: string | undefined) => {
+    askBox("run", projectId);
     // Keep the current board's worktree and attachments when focusing its own composer.
     if (s.board?.kind === "project" && s.board.project.id === projectId) return;
     if (projectId) showBoard(boardTarget(s.state.projects, projectId));
@@ -472,8 +469,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, pickThread, goBack, goForward,
-    newTask, newTaskIn,
+    markBox, startNew, openThread, pickThread, goBack, goForward, newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;

@@ -3,14 +3,16 @@ import { lazyWithPreload } from "react-lazy-with-preload";
 import type { AppState, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api } from "./api";
 import { OpenAttachment } from "./attachmentFiles";
+import { restoreOf } from "./boardStatus";
 import { useKept } from "./kept";
+import { latestTurn } from "./changesScope";
 import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
 import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
-import { chooseChat, isKept, openCommit, openRunning, shownTabs, tabsOf, TURN_CHANGES, unchooseChat } from "./sideTabs";
+import { chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
 import { chatRepo } from "./target";
 import { ThreadView } from "./ThreadView";
 import { report } from "./ui/ErrorPopups";
@@ -29,12 +31,13 @@ export const keptTabId = (column: string, tab: string) => `${column}\n${tab}`;
 
 
 /**
- * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, and its
- * task's reviews if it's the task's own chat's.
+ * What the column shown has for its tabs: its folder (its chat's), its project, its chat, whose Background tab it has, that
+ * chat's latest turn that changed files (Changes' This turn), and its task's reviews if it's the task's own chat's.
  */
 export function columnOf(shell: Shell, actions: SideActions) {
   const owner = shell.thread?.id ?? null;
-  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : null };
+  const turn = owner === null ? undefined : latestTurn(chatIn(shell.state, owner)?.messages);
+  return { column: shell.sideKey, cwd: shell.cwd, projectId: shell.at?.projectId ?? null, actions, owner, turn, runs: shell.taskRoot?.id === owner ? shell.reviewRuns : null };
 }
 export type Column = ReturnType<typeof columnOf>;
 
@@ -145,13 +148,13 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onAnswer={answer}
       onRun={actions.runCommand}
       onOpenFile={actions.openFile}
-      onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openCommit(p, to, file, TURN_CHANGES))}
+      onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
       onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
+      restore={restoreOf(state, chat)}
       repo={chatRepo(state.projects, chat)}
-
       autoFocus={false}
     />
   );

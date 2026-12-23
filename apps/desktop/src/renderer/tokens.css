@@ -6,6 +6,8 @@
 :root {
   color-scheme: light dark;
   --name-fade: 250ms;
+  /* A line's words crossfading (WordsIn), and the chat's activity line fading out: slower than a name's ("too fast" at 200). */
+  --line-fade: 400ms;
 
   /* Colors, neutral: warm grays, and an accent that's the text's own color, so only what means something is in color. The
      page and the sidebar; what floats over the page (--input), blocks in it (--bubble) and what sits on a block (--raised, a
@@ -47,6 +49,8 @@
   --pr-closed: #cf222e;
   /* Something new to you (a task's agents done since you last looked): GitHub's blue, as the pull requests' are GitHub's. */
   --unread: #0969da;
+  /* A chat's New line (.divider.new): what's come since it was left, in Claude's orange (the user's pick, Dec 22). */
+  --new: #d97757;
   --banner-create: #1f883d;
   --banner-review: #9a6700;
   --banner-merge: #8250df;
@@ -60,6 +64,25 @@
   --bot-blue: #2f6fed;
   --bot-purple: #8250df;
   --bot-pink: #bf3989;
+  /*
+   * Dots (labels', and a row's asking and new-to-you dots): each a hue shift, DeriveIt's, at 134° from its hue to its
+   * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
+   */
+  --label-gray: linear-gradient(134deg, #adb5bd, #868e96);
+  --label-red: linear-gradient(134deg, #ff6b6b, #e64980);
+  --label-orange: linear-gradient(134deg, #ffa94d, #f76707);
+  --label-yellow: linear-gradient(134deg, #ffd43b, #fab005);
+  --label-green: linear-gradient(134deg, #51cf66, #12b886);
+  --label-teal: linear-gradient(134deg, #38d9a9, #15aabf);
+  --label-blue: linear-gradient(134deg, #5c7cfa, #339af0);
+  --label-purple: linear-gradient(134deg, #cc5de8, #7950f2);
+  --label-pink: linear-gradient(134deg, #f783ac, #e64980);
+  --dot-asking: var(--label-orange);
+  --dot-new: linear-gradient(134deg, #339af0, #15aabf);
+  /* At work (.activity-dot running): silver's two ends, and its glow. */
+  --running-from: #dee2e6;
+  --running-to: #868e96;
+  --running-glow: rgb(134 142 150 / 0.55);
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;
@@ -126,8 +149,6 @@
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
   --inset-board-row: 12px;
-  /* Keep room for the cube and Thinking beside a plan heading between calls. */
-  --thinking-width: 11ch;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */
   --shadow-sm: 0 4px 12px rgb(0 0 0 / 0.12);
@@ -176,6 +197,7 @@
     --pr-merged: #a371f7;
     --pr-closed: #f85149;
     --unread: #4493f8;
+    --new: #e08a6d;
     --bot-red: #f85149;
     --bot-orange: #f0883e;
     --bot-yellow: #d29922;

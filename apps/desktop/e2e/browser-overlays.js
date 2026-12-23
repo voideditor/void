@@ -73,8 +73,10 @@ async function dropImage(page) {
   return page.locator('.composer-files .file-card-open[aria-label="orange.png"]');
 }
 
-test("errors clear the live browser and an overlapping menu stays clickable", async (t) => {
-  const { page, native, before, snapshot, shots } = await preview(t);
+// A menu over the page went with the title bar's priority: nothing in a task's title bar opens one now, and menus in the
+// chat's pane stay clear of the browser (PopupBoundary).
+test("errors clear the live browser", async (t) => {
+  const { page, native } = await preview(t);
   await page.evaluate(() => {
     const dataTransfer = new DataTransfer();
     dataTransfer.items.add(new File([], "unreadable.bin"));
@@ -95,17 +97,6 @@ test("errors clear the live browser and an overlapping menu stays clickable", as
   assert.equal(await right(), (await page.evaluate(() => innerWidth)) - 16);
   await page.locator(".side-tab-main", { hasText: "Green page" }).click();
   await clear();
-
-  // A menu from the title bar extends over the page. Its bottom item must still be reachable.
-  await page.getByRole("button", { name: "Priority", exact: true }).click();
-  await page.getByRole("menu").waitFor();
-  assert.equal((await native(false)).id, before.id);
-  await snapshot.waitFor();
-  await shots("menu");
-  await page.getByRole("menuitem", { name: /Low/ }).click();
-  await page.getByRole("menu").waitFor({ state: "detached" });
-  assert.deepEqual(await native(true), before);
-  await snapshot.waitFor({ state: "detached" });
   await toast.locator(".error-popup-close").click();
   await toast.waitFor({ state: "detached" });
 });

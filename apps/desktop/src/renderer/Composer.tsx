@@ -1,7 +1,7 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
 import { CircleArrowUp, CirclePlay, LoaderCircle, Square } from "lucide-react";
-import { useLayoutEffect, useRef, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AttachMenu } from "./AttachMenu";
 import { useStacked } from "./boxStack";
 import { useDictation } from "./Dictation";
@@ -129,8 +129,28 @@ function useStackedForm(text: string) {
 
 const canSend = ({ busy, saving, allowWhileSaving }: ComposerProps) => !busy && (!saving || !!allowWhileSaving);
 
+/**
+ * Sending what's typed, once it's `ready`: ↩; ⌘↩ (Ctrl+↩ off a Mac) the task box's way, staying (`onSubmitAlt`), from its
+ * title too (⇧↩ is a line more). Sent and the board kept, the cursor's in its description for the next, sent from its title or not.
+ */
+function useSending({ onSubmit, onSubmitAlt }: ComposerProps, input: React.RefObject<HTMLTextAreaElement | null>, typed: { text: string; ready: boolean; stopVoice: () => void }) {
+  const submit = async (send = onSubmit) => {
+    if (!typed.ready) return;
+    typed.stopVoice();
+    if (send === onSubmitAlt) input.current?.focus();
+    await send(typed.text.trim()).catch(() => {});
+  };
+  const onEnter = (e: ReactKeyboardEvent) => {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
+    e.preventDefault();
+    const command = platform === "darwin" ? e.metaKey : e.ctrlKey;
+    if (!e.repeat) void submit(command ? onSubmitAlt : onSubmit);
+  };
+  return { submit, onEnter };
+}
+
 export function Composer(composer: ComposerProps) {
-  const { text, onTextChange, onSubmit, onSubmitAlt, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
+  const { text, onTextChange, autoFocus = true, busy, onStop, error, onClearError, files = [] } = composer;
   const { onRemoveFile, onAttach, onError, head, props, beside, children, trailing } = composer;
   useErrorPopup(error, "Couldn’t send");
   const input = useRef<HTMLTextAreaElement>(null);
@@ -144,11 +164,7 @@ export function Composer(composer: ComposerProps) {
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && canSend(composer);
   const empty = !filled && !voice.active;
-  const submit = async (send = onSubmit) => {
-    if (!ready) return;
-    voice.stopForSend();
-    await send(text.trim()).catch(() => {});
-  };
+  const { submit, onEnter } = useSending(composer, input, { text, ready, stopVoice: voice.stopForSend });
   return (
     <form
       ref={form}
@@ -163,7 +179,7 @@ export function Composer(composer: ComposerProps) {
         className={clsx("composer-box", dropping && "dropping", props && "opened")}
         onMouseDown={focusNearest}
       >
-        {head && <label className="composer-head">{head}</label>}
+        {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
         <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
         {voice.meter}
@@ -184,14 +200,10 @@ export function Composer(composer: ComposerProps) {
           }}
           onKeyDown={(e) => {
             if (voice.keyDown(e)) return;
-            const command = platform === "darwin" ? e.metaKey : e.ctrlKey;
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();
-            } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              if (!e.repeat) void submit(command ? onSubmitAlt : onSubmit);
-            }
+            } else onEnter(e);
           }}
         />
         <Hint text={placeholder} empty={text === ""} />

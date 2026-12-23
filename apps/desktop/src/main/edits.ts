@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { extendPrompt, savedFiles, unansweredPrompt } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { interrupt, replyTo, sendSteers } from "./ai";
-import { changedSince, checkpoint, restore } from "./checkpoints";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
 import { emit, type Handlers } from "./ipc";
@@ -14,8 +13,7 @@ import { loadState, stateChanged } from "./state";
 
 /**
  * Editing a message (docs/design.md, Editing a message) rewinds the chat to before it was sent, then sends it again,
- * edited. If the user asks, restore its worktree's files from its checkpoint (checkpoints.ts) too. Undo edit brings
- * back the chat it replaced and the files as they were before the edit.
+ * edited. Its worktree's files stay as they are: nothing rewinds them. Undo edit brings back the chat it replaced.
  */
 
 /** Where the user's message `id` is in the chat; an error, if it's gone. */
@@ -81,16 +79,11 @@ export async function revisePrompt(threadId: string, id: string, next?: Steer): 
   return changed;
 }
 
-export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoEdit" | "recallMessage"> = {
+export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMessage"> = {
   recallMessage: async (threadId, id) => (await revisePrompt(threadId, id)) ? loadState() : null,
-  editChanged: async (threadId, messageId) => {
-    const thread = await store.need(threadId);
-    const sent = messageAt(thread, messageId).checkpoint;
-    return !!sent && !!thread.worktreePath && (await changedSince(thread.worktreePath, sent).catch(() => false));
-  },
-  editMessage: async (threadId, messageId, { text: typed, files: attached }, files) => {
+  editMessage: async (threadId, messageId, { text: typed, files: attached }) => {
     const sender = await currentSender();
-    // Turned away before anything's stopped or put back: words or files, files as any sent are.
+    // Turned away before anything's stopped: words or files, files as any sent are.
     const original = await store.need(threadId);
     edited(messageAt(original, messageId), typed, attached);
     const id = randomUUID();
@@ -98,15 +91,10 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     await interrupt(threadId, true);
     const thread = await store.need(threadId);
     const old = messageAt(thread, messageId);
-    const worktree = thread.worktreePath;
-    const back = files && worktree && old.checkpoint ? old.checkpoint : null;
-    // The files as they are, for Undo edit, before they're put back as they were when it was sent.
-    const before = back && worktree ? await checkpoint(worktree, threadId) : null;
-    if (back && worktree) await restore(worktree, back);
-    const message: Message = { ...edited(old, typed, attached), id, role: "user", createdAt: Date.now(), ...(sender && { sender }), ...(old.title && { title: old.title }), ...(back && { checkpoint: back }) };
+    const message: Message = { ...edited(old, typed, attached), id, role: "user", createdAt: Date.now(), ...(sender && { sender }), ...(old.title && { title: old.title }) };
     await store.update(threadId, (saved) => {
       const at = placeOf(saved, messageId);
-      message.edit = { previous: saved.messages.slice(at), ...(before && { files: before }) };
+      message.edit = { previous: saved.messages.slice(at) };
       saved.messages = [...saved.messages.slice(0, at), message];
       saved.updatedAt = message.createdAt;
       noteTeamSend(saved, message);
@@ -119,7 +107,6 @@ export const editHandlers: Pick<Handlers, "editChanged" | "editMessage" | "undoE
     const thread = await store.need(threadId);
     const made = messageAt(thread, messageId).edit;
     if (!made) throw new Error("There's no edit to undo.");
-    if (made.files && thread.worktreePath) await restore(thread.worktreePath, made.files);
     await store.update(threadId, (saved) => {
       saved.messages = [...saved.messages.slice(0, placeOf(saved, messageId)), ...made.previous];
     });

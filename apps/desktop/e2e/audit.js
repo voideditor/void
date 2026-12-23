@@ -13,7 +13,6 @@ const { TMP } = require("./lib/scratch");
 const { checkCrumbSpacing } = require("./lib/crumbs");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
 const { savedChats } = require("./lib/saved");
-const { openStatus, pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "audit");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -89,23 +88,6 @@ const byId = (id) => saved().find((t) => t.id === id);
   };
   /** The frames the page draws next, `n` of them: what an event just did there (React's own render, a menu or tooltip it opens) drawn. */
   const frames = (n) => page.evaluate((n) => new Promise((r) => { const next = (left) => (left ? requestAnimationFrame(() => next(left - 1)) : r()); next(n); }), n);
-  /**
-   * The board's task box at rest: what was just done to it drawn, its easing (newChatEasing.ts: opening out or folding, a fifth
-   * of a second) run out if it started one, and its size the same two frames running.
-   */
-  const boxStill = () =>
-    page.evaluate(async () => {
-      const frame = () => new Promise((r) => requestAnimationFrame(r));
-      const box = document.querySelector(".kanban .composer");
-      const size = () => JSON.stringify([box, ...box.querySelectorAll("textarea, .composer-props")].map((el) => el.getBoundingClientRect().toJSON()));
-      for (let still = 0, last = size(), end = performance.now() + 3000; still < 2 && performance.now() < end; ) {
-        await frame();
-        await Promise.all(box.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity).map((a) => a.finished.catch(() => {})));
-        const now = size();
-        still = now === last ? still + 1 : 0;
-        last = now;
-      }
-    });
   const style = (selector, ...props) => page.locator(selector).first().evaluate((el, props) => Object.fromEntries(props.map((p) => [p, getComputedStyle(el)[p]])), props);
   const words = () => page.evaluate(() => document.body.innerText);
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
@@ -139,157 +121,74 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(projectRow.marks === 0 && projectRow.label === "demo", "1. Projects in the sidebar: their names alone, no letter on a square", projectRow);
   const sizes = { row: (await style(".kanban .task-row", "fontSize")).fontSize, title: (await style(".kanban .board-title", "fontSize", "fontWeight")) };
   check(sizes.row === "13px" && sizes.title.fontSize === "13px", "2. Smaller text: the board's rows and its title 13px", sizes);
-  const doneHeading = page.locator('.kanban-group[data-group="done"] > .kanban-heading');
-  await doneHeading.click();
+  // Done, a session as any other, in Sessions (no statuses: the user's call, Dec 21).
   await row(FINISHED.title).waitFor();
   await page.locator(".kanban-heading").first().hover();
   const looks = await page.evaluate(() => {
     const r = document.querySelector(".kanban .task-row");
     return {
-      // A row with no priority (these checks' tasks have none): nothing where its priority goes.
-      noPriority: r?.querySelector(".task-priority")?.childElementCount === 0,
-      // A task's state is its row's, in its first column: in progress, its dot (a faint one with nothing new); else its group's
-      // icon, under its heading's (the user's call, Dec 17: icons on both). No icon by its title but Just me's, right after its
-      // change counts.
+      // A row with no group (these checks' tasks have none): nothing where its group goes, its row not pointed at.
+      noGroup: r?.querySelector(".task-label > .task-label-button")?.checkVisibility({ visibilityProperty: true }) === false,
+      // A task's state is its row's, in its first column: its dot alone (none with nothing new), a Repeats one its icon. No
+      // icon by its title but Just me's, right after its change counts.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,
       states: document.querySelectorAll(".kanban .task-row > .task-state").length,
       rows: document.querySelectorAll(".kanban .task-row").length,
       onHeadings: [...document.querySelectorAll(".kanban-heading")].every((h) => !h.querySelector(".state-icon")),
-      rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (["backlog", "todo", "done", "canceled", "recurring"].includes(r.dataset.status) ? !!r.querySelector(".task-state > .state-icon") : !r.querySelector(".task-state > .state-icon"))),
-      // Its status button's own icon, over that, while no row's pointed at: hidden (faded out).
-      statusAtRest: [...document.querySelectorAll(".kanban .task-row")].map((r) => {
-        const icon = r.querySelector(".task-state > .task-status > .state-icon");
-        return icon ? getComputedStyle(icon).opacity : null;
-      }),
+      rowIcons: [...document.querySelectorAll(".kanban .task-row")].every((r) => (r.dataset.status === "recurring") === !!r.querySelector(".task-state > .state-icon")),
       // A heading's background is its ::before's, 1 in from its top and bottom, as its rows' are.
       headings: [...document.querySelectorAll(".kanban-heading")].map((h) => getComputedStyle(h, "::before").backgroundColor),
     };
   });
   check(
-    looks.noPriority &&
+    looks.noGroup &&
       looks.rows > 0 && looks.onRows === 0 && looks.states === looks.rows &&
       looks.onHeadings &&
       looks.rowIcons &&
       looks.headings.length > 1 &&
       looks.headings[0] !== "rgba(0, 0, 0, 0)" &&
       looks.headings.slice(1).every((bg) => bg === "rgba(0, 0, 0, 0)"),
-    "3. Rows show priority only when set and keep state icons in the first column. Only the hovered heading is highlighted",
+    "3. Rows show their group only when set and keep their state in the first column, no status icon. Only the hovered heading is highlighted",
     looks,
   );
-  // The board's groups top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the user's
-  // call, Dec 17).
+  // The board's sections top to bottom, no icon on any heading, its arrow in the icon's place (its rows have theirs: the
+  // user's call, Dec 17).
   const statuses = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban-heading")].map((h) => [h.querySelector(".label")?.textContent, h.closest(".kanban-group")?.dataset.group, h.querySelectorAll(".state-icon").length]),
   );
-  // Done and Canceled at the very bottom (the user's call, Dec 19: "done and canceled should go at the very bottom done
-  // shouldnt go above inprogress").
-  const GROUPS = { Bots: "bots", Repeats: "recurring", "In progress": "in_progress", Todo: "todo", Backlog: "backlog", Done: "done", Canceled: "canceled" };
-  // Light or dark: every row's icon but Done's the one shade, --muted; Done the
-  // check, --added (green). An In progress row's dot: one asking you
-  // --busy (orange), one new to you --unread (blue), one at work Beacon on --running.
-  const COLOR = {
-    in_progress: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    bots: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    recurring: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    todo: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    backlog: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    canceled: ["rgb(111, 105, 98)", "rgb(161, 155, 147)"],
-    done: ["rgb(26, 127, 55)", "rgb(63, 185, 80)"],
-    asking: ["rgb(234, 122, 12)", "rgb(245, 154, 60)"],
-    new: ["rgb(9, 105, 218)", "rgb(68, 147, 248)"],
-    running: ["rgb(116, 111, 104)", "rgb(150, 145, 138)"],
-  };
+  // Every session in Sessions, whatever it's doing (the user's call, Dec 21: "all sessions should just go in Sessions").
+  const GROUPS = { Bots: "bots", Repeats: "recurring", Sessions: "sessions" };
   const names = Object.keys(GROUPS);
-  // Each row its group's icon, in its color, where its status goes; an In progress one its dot instead (one doing something,
-  // in its color), as the sidebar's rows. (Its status button's own icon, over it, is another: hidden.)
-  const rowIcons = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .task-state > .state-icon")].map((i) => [i.dataset.state, getComputedStyle(i).color, i.closest(".kanban-group").dataset.group]),
-  );
   // Each dot, and whether it's over an icon.
   const dots = await page.evaluate(() =>
-    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, getComputedStyle(d).backgroundColor, d.closest(".kanban-group").dataset.group, !!d.closest(".state-icon")]),
+    [...document.querySelectorAll(".kanban .task-row .activity-dot")].map((d) => [d.dataset.activity, d.closest(".kanban-group").dataset.group, !!d.closest(".state-icon")]),
   );
   check(
     statuses.length > 1 &&
       statuses.every(([name, group, icons]) => GROUPS[name] === group && icons === 0) &&
       statuses.every(([name], i) => i === 0 || names.indexOf(statuses[i - 1][0]) < names.indexOf(name)) &&
-      rowIcons.length > 0 &&
-      rowIcons.every(([state, color, group]) => state === group && group !== "in_progress" && COLOR[state]?.includes(color)) &&
-      // A dot alone in In progress; over its icon in Todo or Backlog, and in Repeats while it's for you (asking or new); never
-      // in Done or Canceled (the user's calls, Dec 18-20: "dont show the status indicator dot if its anything but inprogress",
-      // "todo/backlog should show the dot overlayed on the status symbol keep that", then "repeats should be able to have a
-      // status (read/unread, orange)").
-      dots.every(([state, color, group, overIcon]) => (group === "in_progress" ? !overIcon : (group === "todo" || group === "backlog" || (group === "recurring" && state !== "running")) && overIcon) && COLOR[state]?.includes(color)),
-    "45. The board's groups and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, In progress, Todo, Backlog, Done, Canceled (Bots and Repeats over all the sessions' groups, Done and Canceled at the very bottom: the user's calls, Dec 19); each row its group's icon in its color (Done's green), an In progress one its dot alone in its color (asking you orange, new to you blue), a Todo or Backlog one's over its icon, a Repeats one's only while it's for you, never one in Done or Canceled",
-    { statuses, rowIcons, dots },
+      // A dot alone in Sessions; in Repeats over its icon, only while it's for you (asking or new: the user's call, Dec 20,
+      // "repeats should be able to have a status (read/unread, orange)").
+      dots.every(([state, group, overIcon]) => (group === "sessions" ? !overIcon : group === "recurring" && state !== "running" && overIcon)),
+    "45. The board's sections and Bots top to bottom, no icon on a heading (its arrow there): Bots, Repeats, Sessions; a session's dot alone where its state goes, a Repeats one's over its icon only while it's for you",
+    { statuses, dots },
   );
-  // Its status button's icon (a Done row's, over its check): never shown over an icon already there, its row pointed at or
-  // the button itself (the user's calls, Dec 19: "only appear when you hover directly over the exact spot", "when i click on
-  // the status it shouldnt change appearance unless there is nothing there"): read two frames on, no fade begun.
-  const firstRow = page.locator('.kanban .kanban-group[data-group="done"] .task-row').first();
-  const spotLook = () => firstRow.evaluate((r) => {
-    const look = (q) => {
-      const el = r.querySelector(q);
-      return el && { opacity: getComputedStyle(el).opacity, fading: el.getAnimations().length };
-    };
-    return { title: r.dataset.title, status: look(".task-status > .state-icon"), state: look(".task-state > .state-icon") };
-  });
-  await firstRow.locator(".task-title").hover();
-  await frames(2);
-  const rowPointed = await spotLook();
-  await firstRow.locator(".task-status").hover();
-  await frames(2);
-  const spotPointed = await spotLook();
-  const pointed = { row: rowPointed, spot: spotPointed };
-  await doneHeading.click();
-  // A row's menu (right-click, as its ⋯'s): its Priority first, no Status, its row's own button (the user's calls, Dec 19).
+  // A row's menu (right-click, as its ⋯'s): no Status or Priority (the user's call, Dec 21), its Group › right under Rename
+  // (Dec 22: "put group below rename").
   await row(MANAGER.title).click({ button: "right" });
   await page.locator(".menu .menu-item").first().waitFor();
   const rowMenu = await menu();
   await page.keyboard.press("Escape");
   await page.locator(".menu").first().waitFor({ state: "detached" });
-  check(rowMenu[0] === "Priority" && !rowMenu.includes("Status"), "A row's menu: Priority first, no Status (its row's own button)", rowMenu);
-  // Its status button, where its status goes, its picker opened from it.
-  await openStatus(page, row(MANAGER.title));
-  const statusMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "In progress" }) });
-  await statusMenu.waitFor();
-  const moves = await statusMenu.locator(".menu-item").evaluateAll((items) => items.map((item) => [item.querySelector(".label")?.textContent, item.querySelector(".menu-key")?.textContent]));
-  check(
-    same(moves, [["Backlog", "0"], ["Todo", "1"], ["In progress", "2"], ["Done", "3"], ["Canceled", "4"]]) &&
-      looks.statusAtRest.length === looks.rows && looks.statusAtRest.every((opacity) => opacity === "0") &&
-      pointed.row.status?.opacity === "0" && pointed.row.status.fading === 0 && pointed.row.state?.opacity === "1" &&
-      pointed.spot.status?.opacity === "0" && pointed.spot.status.fading === 0 && pointed.spot.state?.opacity === "1",
-    "Status: its row's button where its status goes, its icon never over its own icon there, pointed at or not; its picker Backlog, Todo, In progress, Done and Canceled, Linear's keys 0 to 4 by them",
-    { moves, statusAtRest: looks.statusAtRest, pointed },
-  );
-  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
-  // A row with none: its priority's menu from its right-click menu's Priority.
-  await page.locator(".kanban .task-row").first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Priority" }).click();
-  const priorityMenu = page.locator(".menu", { has: page.locator(".menu-item", { hasText: "No priority" }) });
-  await priorityMenu.waitFor();
-  const marks = await priorityMenu.locator(".menu-item").evaluateAll((items) =>
-    items.map((i) => {
-      const rects = [...i.querySelectorAll(".priority-icon rect")];
-      return { name: i.querySelector(".label")?.textContent, priority: i.querySelector(".priority-icon")?.dataset.priority, rects: rects.length, lit: rects.filter((r) => r.getAttribute("opacity") === "1").length, square: !!i.querySelector(".priority-icon path") };
-    }),
-  );
-  for (let i = 0; i < 2 && (await page.locator(".menu").count()) > 0; i++) await page.keyboard.press("Escape");
-  check(
-    same(
-      marks.map((m) => [m.name, m.priority, m.rects, m.lit, m.square]),
-      [["No priority", "none", 3, 0, false], ["Urgent", "urgent", 0, 0, true], ["High", "high", 3, 3, false], ["Medium", "medium", 3, 2, false], ["Low", "low", 3, 1, false]],
-    ),
-    "39. Priorities as Linear draws them: none three dashes; low, medium, high one, two or three of three bars lit; urgent the ! square",
-    marks,
-  );
+  check(!rowMenu.includes("Priority") && !rowMenu.includes("Status") && rowMenu[rowMenu.indexOf("Rename") + 1] === "Group", "A row's menu: no Status or Priority, its Group right under Rename", rowMenu);
   const placed = await page.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     return {
       seen: [...document.querySelectorAll(".board-filters .segmented button")].map((b) => b.getAttribute("aria-label")),
-      // Its ⋯ in its title bar, at its right; its filter under it, over its tasks, at the column's right.
+      // Its ⋯ in its title bar, at its right; its filter under it, over its tasks, at the column's right, in their scroll
+      // (it scrolls with them: rows never cut off under it).
       inTitleBar: document.querySelectorAll(".kanban .board-bar .board-more").length,
-      filterUnder: document.querySelectorAll(".kanban > .board-filter-bar .board-filters").length,
+      filterUnder: document.querySelectorAll(".kanban-scroll > .board-filter-bar .board-filters").length,
       filterRight: Math.round(box(".kanban-tasks").right - box(".board-filters").right),
       // Its filter 8 under its title bar's line, its tasks 4 under its filter.
       filterTop: Math.round(box(".board-filters").top - box(".board-bar").bottom),
@@ -303,7 +202,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   });
   check(
     placed.seen.length === 0 && placed.inTitleBar === 1 && placed.filterUnder === 1 && placed.filterRight === 0 && placed.filterTop === 8 && placed.under === 4 && placed.line !== "rgba(0, 0, 0, 0)" && placed.right === 6,
-    "4. The project's ⋯ at its title bar's right, its line under it as every page's; its filter (who made them; none of who sees them) under it at the column's right, its tasks 4 under",
+    "4. The project's ⋯ at its title bar's right, its line under it as every page's; its filter (who made them; none of who sees them) under it at the column's right, scrolled with its tasks, they 4 under",
     placed,
   );
   // Force overflow in the short board, then let it fit again. Neither edge of the rows should shift.
@@ -340,7 +239,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".app.incognito").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const after = (await style(".kanban", "backgroundColor")).backgroundColor;
   const group = await row("Tidy the footer").evaluate((r) => r.closest(".kanban-group").dataset.group);
-  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "in_progress" && after === plain.page, "7. Enter starts a private task in In progress, then turns Just me off", { visibility: tidy?.visibility, group, after });
+  check(!!tidy?.worktreePath && tidy.visibility === "private" && !tidy.unassigned && group === "sessions" && after === plain.page, "7. Enter starts a private task in Sessions, then turns Just me off", { visibility: tidy?.visibility, group, after });
   check(
     (await row("Tidy the footer").locator('.task-person > .task-share-icon[aria-label="Just me"] svg.lucide-user').count()) === 1 &&
       (await row("Build the checkout page").evaluate((r) => r.getAttribute("aria-description") === "Shared with team" && !r.querySelector(".task-share-icon"))),
@@ -366,56 +265,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.mouse.click(700, 300);
   check(afterClick === 0, "50. Focus coming back to a button after a click (a menu it opened closing) doesn't bring its tooltip back", { afterClick, fromKeys });
 
-  // ---- The task box
-  const desc = page.locator(".kanban .composer textarea");
-  const toggle = page.locator(".kanban .composer-options > .composer-more");
-  const props = page.locator(".kanban .composer-props");
+  // ---- The task box (it never opens out: its group's dot where its arrows were, the user's call, Dec 21)
   const makePicker = page.locator('.kanban .composer-box .composer-actions > [aria-label="Makes"]');
-  const optionsState = async () => ({
-    label: await toggle.getAttribute("aria-label"),
-    expanded: await toggle.getAttribute("aria-expanded"),
-    fields: await props.count(),
-    makes: await makePicker.isVisible(),
-  });
-  const folded = { label: "Expand", expanded: "false", fields: 0, makes: true };
-  const expanded = { label: "Collapse", expanded: "true", fields: 1, makes: true };
-  await desc.fill("Add a receipt page");
-  const firstLine = await optionsState();
-  await desc.press("Shift+Enter");
-  await boxStill();
-  const afterLine = await optionsState();
-  await desc.fill("Add a receipt page\nWith its total\nAnd its tax");
-  await boxStill();
-  const pasted = await optionsState();
-  await toggle.click();
-  await props.waitFor();
-  await boxStill();
-  const opened = await optionsState();
-  const box = {
-    titles: await page.locator(".kanban .composer-title").count(),
-    placeholder: await page.locator(".kanban .composer-title").getAttribute("placeholder"),
-    pills: (await props.locator(".pill .pill-label").allInnerTexts()).map((p) => p.trim()),
-    maker: await page.locator('.kanban .composer [aria-label="Made by you"]').count(),
-  };
-  check(
-    box.titles === 1 && box.placeholder === "Name" && same(box.pills, ["In progress", "No priority", "You"]) && box.maker === 1,
-    "11. Opened out: the title atop, its Status (In progress at first), its Priority and who's making it (You) along its bottom",
-    box,
-  );
-  await desc.fill("Add a receipt page");
-  await boxStill();
-  const oneLineAgain = await optionsState();
-  await toggle.click();
-  await props.waitFor({ state: "detached" });
-  const afterFold = await optionsState();
-  await toggle.click();
-  await props.waitFor();
-  await boxStill();
-  check(
-    same(firstLine, folded) && same(afterLine, folded) && same(pasted, folded) && same(opened, expanded) && same(oneLineAgain, expanded) && same(afterFold, folded),
-    "12. A line more (Shift+Enter, or pasted) is only a line more: the box opens out and folds by its arrows alone (Andrew's way); lines taken back leave it as it was.",
-    { firstLine, afterLine, pasted, opened, oneLineAgain, afterFold },
-  );
   const makes = (await makePicker.locator(".pill-label").innerText()).trim();
   await makePicker.click();
   const kinds = await page.locator(".select-menu .menu-item").evaluateAll((items) => items.map((i) => [i.querySelector(".label")?.textContent, i.querySelector(".menu-key")?.textContent ?? null]));
@@ -433,28 +284,8 @@ const byId = (id) => saved().find((t) => t.id === id);
     return { gap: next.left - makes.right, level: makes.top + makes.height / 2 - (next.top + next.height / 2) };
   });
   check(byAction.gap === 2 && Math.abs(byAction.level) <= 0.5, "46. Session sits 2px left of dictation or Send, centered with it inside the box", byAction);
-  // Opened out, the description is the box's whole width, as the title is: its scrollbar at the box's right.
-  const wide = await page.evaluate(() => {
-    const r = (q) => document.querySelector(q).getBoundingClientRect();
-    const [title, text] = [r(".kanban .composer-title"), r(".kanban .composer textarea")];
-    return { left: [Math.round(title.left), Math.round(text.left)], right: [Math.round(title.right), Math.round(text.right)] };
-  });
-  check(wide.left[0] === wide.left[1] && Math.abs(wide.right[0] - wide.right[1]) <= 1, "48. Opened out, the description as wide as the title, the box's whole width (its scrollbar at the box's right)", wide);
-  // Empty and folded, Shift+Enter puts a line in, the box staying folded; its arrows open it, the description keeping the focus;
-  // opened out and fully empty, Backspace is only Backspace (it stays out).
-  await desc.fill("");
-  await toggle.click();
-  await props.waitFor({ state: "detached" });
-  const keptFocus = await desc.evaluate((el) => document.activeElement === el);
-  await desc.press("Shift+Enter");
-  await boxStill();
-  const shiftFolded = { text: await desc.inputValue(), folded: same(await optionsState(), folded) };
-  await desc.fill("");
-  await toggle.click();
-  await props.waitFor();
-  await boxStill();
-  const emptyOpen = { text: await desc.inputValue(), opened: same(await optionsState(), expanded) };
-  const pill = page.locator('.kanban .pill[aria-label="Priority"]');
+  // Opening a picker keeps its words' color (the Worktree's, under the box).
+  const pill = page.locator('.kanban .composer button[aria-label="Worktree"]');
   const pillWords = () => pill.evaluate((el) => getComputedStyle(el).color);
   const closedWords = await pillWords();
   await pill.click();
@@ -462,19 +293,9 @@ const byId = (id) => saved().find((t) => t.id === id);
   const openWords = await pillWords();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  // The menu gives the focus back to its pill as it closes: once it has, the keys go to the description.
-  await until(() => pill.evaluate((el) => el === document.activeElement), 2000);
-  await desc.press("Backspace");
-  await boxStill();
-  const stillOut = same(await optionsState(), expanded);
+  check(closedWords === openWords, "53. Opening a picker keeps its words' color", { closedWords, openWords });
   check(
-    keptFocus && shiftFolded.text === "\n" && shiftFolded.folded && emptyOpen.text === "" && emptyOpen.opened && stillOut && closedWords === openWords,
-    "53. Empty, Shift+Enter puts a line in and the box stays folded; its arrows open it, keeping the description focused; Backspace in it, empty, leaves it out; opening a picker keeps its words' color.",
-    { keptFocus, shiftFolded, emptyOpen, stillOut, closedWords, openWords },
-  );
-  // Out still, for Just me in its options.
-  check(
-    makes === "Session" && same(kinds, [["Session", "↩"], ["Review bot", null], ["Repeats", null]]),
+    makes === "Session" && same(kinds, [["Session", "↩"], ["Repeats", null]]),
     "13. The task menu defaults to Session and shows its choices and keyboard shortcuts",
     { makes, kinds },
   );
@@ -483,78 +304,28 @@ const byId = (id) => saved().find((t) => t.id === id);
     "42. Its menu shows the one picked by a darker background, not a check",
     shades,
   );
-  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes,
-  // opened out or one line (the user's call, Dec 18: "expanding/collapsing jitters just me ... should be just consistent look
-  // like how session option picker looks"), and only turns it off.
+  // Just me in the box only while it's on: the board's ⋯ turns it on (a little hidden); the box shows it right before Makes
+  // (the user's call, Dec 18: "should be just consistent look like how session option picker looks"), and only turns it off.
   const chip = () => page.locator(".kanban .composer .just-me");
   const offFirst = { chip: await chip().count(), choice: await page.locator('.kanban .pill[aria-label="Who sees it"]').count() };
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   await chip().waitFor({ timeout: 3000 });
-  const openedOut = {
+  const on = {
     chip: await chip().count(),
     tinted: await page.locator(".app.incognito").count(),
     byMakes: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').isVisible(),
   };
-  await toggle.click();
-  await props.waitFor({ state: "detached" });
   await chip().locator(".pill-label").hover();
-  const oneLine = { chip: await page.locator('.kanban .composer-actions > .just-me + [aria-label="Makes"]').count(), tip: await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null) };
+  const tip = await page.getByRole("tooltip").textContent({ timeout: 3000 }).catch(() => null);
   await page.mouse.move(700, 300);
   await chip().locator('button[aria-label="Turn off Just me"]').click();
   await until(async () => (await chip().count()) === 0, 3000);
   const removed = { chip: await chip().count(), tinted: await page.locator(".app.incognito").count() };
   check(
-    offFirst.chip === 0 && offFirst.choice === 0 && openedOut.chip === 1 && openedOut.tinted === 1 && openedOut.byMakes && oneLine.chip === 1 && oneLine.tip === null && removed.chip === 0 && removed.tinted === 0,
-    "41. Just me appears only when enabled from the board menu, right before Makes, opened out or one line. Its × turns it off.",
-    { offFirst, openedOut, oneLine, removed },
-  );
-  // Opening and folding ease the box (its arrows, a line more): typed in opened out, or narrowed by Just me, its description
-  // is as tall as its text at once, no height in between (each frame's height, while it's done).
-  const heightsWhile = async (act, ms = 500) => {
-    await page.evaluate((ms) => {
-      window.__heights = [];
-      window.__heightsDone = false;
-      const start = performance.now();
-      const tick = () => {
-        window.__heights.push(Math.round(document.querySelector(".kanban .composer textarea").getBoundingClientRect().height * 10) / 10);
-        if (performance.now() - start < ms) requestAnimationFrame(tick);
-        else window.__heightsDone = true;
-      };
-      requestAnimationFrame(tick);
-    }, ms);
-    await act();
-    // Its `ms` of frames over.
-    await page.waitForFunction(() => window.__heightsDone === true);
-    return [...new Set(await page.evaluate(() => window.__heights))];
-  };
-  await desc.fill("Write the release notes");
-  await boxStill();
-  const eases = {
-    opening: await heightsWhile(() => toggle.click()),
-    typing: await heightsWhile(async () => {
-      await desc.press("Shift+Enter");
-      await page.keyboard.type("one more line", { delay: 15 });
-      await page.keyboard.press("Shift+Enter");
-      await page.keyboard.type("and another", { delay: 15 });
-    }, 800),
-    justMeOn: await heightsWhile(async () => {
-      await page.locator(".board-more").click();
-      await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
-    }),
-    justMeOff: await heightsWhile(() => chip().locator('button[aria-label="Turn off Just me"]').click()),
-    folding: await (async () => {
-      await desc.fill("Write the release notes");
-      await boxStill();
-      return heightsWhile(() => toggle.click());
-    })(),
-  };
-  // Eased: several heights between, each one further the same way, no jitter.
-  const smooth = (heights, up) => heights.length >= 4 && heights.every((h, i) => i === 0 || (up ? h >= heights[i - 1] : h <= heights[i - 1]));
-  check(
-    smooth(eases.opening, true) && smooth(eases.folding, false) && eases.typing.length <= 3 && eases.justMeOn.length <= 2 && eases.justMeOff.length <= 2,
-    "47. Its arrows open and fold the box smoothly. Typing in it opened out, and Just me, resize the description at once.",
-    eases,
+    offFirst.chip === 0 && offFirst.choice === 0 && on.chip === 1 && on.tinted === 1 && on.byMakes && tip === null && removed.chip === 0 && removed.tinted === 0,
+    "41. Just me appears only when enabled from the board menu, right before Makes, no tooltip on it. Its × turns it off.",
+    { offFirst, on, tip, removed },
   );
   // Both layers must start on the same frame in the task's title bar.
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -586,18 +357,20 @@ const byId = (id) => saved().find((t) => t.id === id);
   await page.locator(".page-title .crumb").click();
   await row("Footer links tidy").waitFor();
 
-  // ---- No Run on a backlog row (the user's call, Dec 18: "just dont have that"); started by its status button's In progress
-  // (the user's call, Dec 19), a task of its own (no subtasks, no row under another)
+  // ---- No Run on an unstarted row (the user's call, Dec 18: "just dont have that"); started, as main starts one moved to In
+  // progress (no status button on a row now: the user's call, Dec 21), the window told: a task of its own (no subtasks, no
+  // row under another)
   await row("Show a receipt on the checkout page").hover();
   const runs = await row("Show a receipt on the checkout page").locator('[aria-label="Run"], svg.lucide-play').count();
-  check(runs === 0, "14. A backlog row pointed at: no Run (▶)", runs);
-  await pickStatus(page, row("Show a receipt on the checkout page"), "In progress");
+  check(runs === 0, "14. An unstarted row pointed at: no Run (▶)", runs);
+  await page.evaluate((id) => window.api.setStatus(id, "in_progress"), UNSTARTED.id);
+  await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("state:changed"));
   const started = await until(() => !byId(UNSTARTED.id)?.unassigned && byId(UNSTARTED.id), 15000);
-  const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await page.locator('.kanban-group[data-group="backlog"] .task-row[data-title="Show a receipt on the checkout page"]').count()) === 0, 5000);
+  const own = await until(async () => (await row("Show a receipt on the checkout page").count()) === 1 && (await row("Show a receipt on the checkout page").getAttribute("data-status")) !== "backlog", 5000);
   const rowsLook = await page.evaluate(() => ({ subs: document.querySelectorAll(".kanban .task-row.sub").length, branches: [...document.querySelectorAll(".kanban .task-row")].filter((r) => getComputedStyle(r, "::after").content !== "none").length }));
   check(
     !!started && !started.role && !!started.worktreePath && started.worktreePath !== TASK && !!own && rowsLook.subs === 0 && rowsLook.branches === 0,
-    "15. Its status button's In progress: a task of its own (its own worktree, no role), its row a row of its own out of Backlog; no row under another, no branch",
+    "15. Started: a task of its own (its own worktree, no role), its row a row of its own, backlog no more; no row under another, no branch",
     { role: started?.role ?? null, worktree: !!started?.worktreePath, ...rowsLook },
   );
 
@@ -746,22 +519,19 @@ const byId = (id) => saved().find((t) => t.id === id);
   const backs = await page.locator(".main-header .bar-back").count();
   const arrow = await page.locator(".page-title > .crumb .crumb-arrow").count();
   check(same(title, ["crumb:demo", "›", "bar-title session-title", "task-facts"]) && arrow === 1 && backs === 0, "19. A task's title: ← its project (Back's arrow in its first crumb) › its title, then its facts; no Back in the bar under it", { title, arrow, backs });
-  // Its facts at its title bar's right, as its row on the board has them: its priority (its menu changes it), who made it; no status.
+  // Its facts at its title bar's right, as its row on the board has them: who made it; no status (nor a priority: the user's
+  // call, Dec 21).
   const facts = await page.evaluate(() => {
     const bar = document.querySelector(".page-title").getBoundingClientRect();
     const at = document.querySelector(".page-title .task-facts");
     return {
       right: at ? Math.round(bar.right - at.getBoundingClientRect().right) : null,
-      priority: !!at?.querySelector('button[aria-label="Priority"]'),
       maker: !!at?.querySelector('.pill[aria-label="Made by"] .avatar'),
       status: !!at?.querySelector(".status-icon"),
     };
   });
-  await page.locator('.page-title .task-facts button[aria-label="Priority"]').click();
-  await page.locator(".menu .menu-item", { hasText: "High" }).click();
-  const high = await until(async () => (await page.locator('.page-title .task-facts .priority-icon[data-priority="high"]').count()) === 1, 3000);
   // Who made it shows where it's known (an account's name): these checks have none.
-  check(facts.right !== null && facts.right < 40 && facts.priority && !facts.status && !!high, "51. A task's title bar, at its right: its priority (changed from its menu, as on its row) and who made it; no status", { ...facts, high });
+  check(facts.right !== null && facts.right < 40 && !facts.status, "51. A task's title bar, at its right: who made it; no status", facts);
   await page.locator(".page-title .crumb").hover();
   const crumb = await page.locator(".page-title .crumb").evaluate((el) => {
     const css = getComputedStyle(el);

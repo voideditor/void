@@ -18,7 +18,7 @@ export type PrPart = "conversation" | "files";
  * new tab.
  */
 export type SideTab = { key: string } & (
-  | { kind: "changes"; commit?: string; at?: number; file?: string; label?: string }
+  | { kind: "changes"; commit?: string; at?: number; turn?: true; file?: string }
   | { kind: "ci" }
   | { kind: "terminal" }
   | { kind: "new" }
@@ -151,19 +151,18 @@ export function closeFile(panes: Panes, path: string): Panes {
 
 export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { kind: "browser", key: `browser:${id}`, id });
 
-/** What Changes' bar calls a turn's changes, opened from a file under its reply. */
-export const TURN_CHANGES = "This turn";
-
 /**
- * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): Go to commit,
- * from a bot's Runs; a turn's (its edits' second checkpoint, named `label` in its bar), gone to `file`, one of its files picked
- * under its reply (A turn's edits). `at` tells it's asked for again, the same commit too (DiffView).
+ * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): a turn's
+ * (openTurn). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string, file?: string, label?: string): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...(file && { file }), ...(label && { label }) };
+export function openCommit(panes: Panes, hash: string, of: { turn?: true; file?: string } = {}): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...of };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
+
+/** Changes on a turn's (`to`, its edits' second checkpoint), from the card under its reply; gone to `file`, one of its files picked there. */
+export const openTurn = (panes: Panes, to: string, file?: string): Panes => openCommit(panes, to, { turn: true, ...(file && { file }) });
 
 const RUNNING_KEY = "running";
 

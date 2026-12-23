@@ -19,6 +19,7 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { RETINA } = require("./lib/retina");
+const { flashOf } = require("./lib/flash");
 const WORK = path.join(TMP, "running");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -253,8 +254,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       crumb: document.querySelector(".side-body .sub-bar .crumb")?.textContent,
       title: document.querySelector(".side-body .sub-bar .running-command")?.textContent,
       state: document.querySelector(".side-body .running-item .run-head .state-icon")?.getAttribute("aria-label"),
-      // Background one button, its tab's icon in it (no Back of its own).
-      back: !!document.querySelector(".side-body .sub-bar > .crumb > .crumb-icon") && !document.querySelector(".side-body .sub-bar .bar-back"),
+      // ← Background one button, Back's arrow in it (no Back of its own beside it).
+      back: !!document.querySelector(".side-body .sub-bar > .crumb:first-child > svg.crumb-arrow.lucide-arrow-left") && !document.querySelector(".side-body .sub-bar .bar-back"),
       head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",
       buttons: document.querySelectorAll(".side-body .running-item .run-head button").length,
       tabs: [...document.querySelectorAll(".side-tab .label")].map((l) => l.textContent),
@@ -287,20 +288,27 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.keyboard.press("Escape");
   await full.waitFor({ state: "hidden" });
   check((await crumb.getAttribute("aria-expanded")) === "false" && await page.locator(terminal).isVisible(), "Escape dismisses just the command");
-  // Back, to the list.
+  // Back, to the list: the command's row flashing there, as a moved row does (the user's call, Dec 22: "highlights the thing
+  // in a blue pang").
   await page.locator(".side-body .sub-bar > .crumb").click();
-  check((await page.locator(".side-body .running-page").count()) === 1, "Back: the list again");
+  const cameBack = await flashOf(page, `.side-body .running-row[data-running="work:${command}"]`).catch(() => null);
+  check((await page.locator(".side-body .running-page").count()) === 1 && JSON.stringify(cameBack) === JSON.stringify({ duration: 3200, on: "::before", ringed: false }), "Back: the list again, the command's row flashing blue", cameBack);
 
-  // ---- the agent's line clicked: its page in the same tab, its steps as they come, no Stop on it
+  // ---- the agent's line clicked: its page in the same tab, its run of calls closed at first, as a chat's are (the user's
+  // call, Dec 22: "why on earth do all the tools start expanded"), its steps as they come once it's opened, no Stop on it
   await chatPane.locator(`.tool-call[data-work="${agent}"] .tool-call-head`).click();
+  const run = page.locator(".side-body .running-item .run-view .tool-group-head").first();
+  await run.waitFor({ timeout: 8000 });
+  const closedAtFirst = (await run.getAttribute("aria-expanded")) === "false";
+  await run.click();
   const steps = await until(async () => {
     const titles = await page.locator(".side-body .running-item .run-view .tool-call-title").allInnerTexts().catch(() => []);
     return titles.includes("Read README.md") && titles;
   }, 8000);
   check(
-    !!steps && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === "Look around" && (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .running-item .run-head button").count()) === 0,
-    "its line clicked: the background agent's page, in the same Background tab, its steps as they come, no Stop on it",
-    steps,
+    closedAtFirst && !!steps && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === "Look around" && (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .running-item .run-head button").count()) === 0,
+    "its line clicked: the background agent's page, in the same Background tab, its run of calls closed at first, its steps as they come once it's opened, no Stop on it",
+    { closedAtFirst, steps },
   );
 
   // ---- Stop on its card leaves the command alone in the chat

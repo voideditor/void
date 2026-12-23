@@ -60,6 +60,8 @@ async function run(page, app) {
   await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side-body .review .changes .changed-file").first().waitFor();
+  // Far down, it's drawn as it's scrolled to (near.tsx).
+  await page.locator('.side-body .changes [data-path="src/receipt.ts"]').evaluate((el) => el.scrollIntoView());
   await page.locator(".side-body .changed-file-toggle", { hasText: "receipt.ts" }).click();
   await page.locator(".side-body .changes").evaluate((el) => (el.scrollTop = 240));
   const changesPlace = () =>
@@ -74,7 +76,6 @@ async function run(page, app) {
   await newTab("PR");
   await page.locator(".pr-list-item", { hasText: "#12" }).click();
   await page.locator(".pr-files .changed-file").first().waitFor();
-  // Far down, it's drawn as it's scrolled to (near.tsx).
   await page.locator('.pr-files [data-path="src/tax.ts"]').evaluate((el) => el.scrollIntoView());
   await page.locator(".pr-files .changed-file-toggle", { hasText: "tax.ts" }).click();
   await page.locator(".pr-tab-content[data-state=active]").evaluate((el) => (el.scrollTop = 0));

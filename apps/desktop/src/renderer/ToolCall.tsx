@@ -461,12 +461,13 @@ export const TodoList = ({ part, open = false, state = "paused" }: { part: Part;
 );
 
 /**
- * The chat's current plan (ChatPlan): its line, how far it's got, its steps always shown under it, nothing to fold (the user's
- * call, Dec 22: "Plan 4 of 7 done shouldnt be collapsible").
+ * The chat's current plan (ChatPlan): its line, Plan alone, never how far it's got (its steps say that), and its steps always
+ * shown under it, nothing to fold (the user's calls, Dec 22: "Plan 4 of 7 done shouldnt be collapsible", "dont say plan5 of 8
+ * done leave that off just say plan").
  */
 export const PlanBox = ({ part, state = "paused" }: { part: Part; state?: PlanState }) => (
   <div className="todo plan-box">
-    <div className="tool-call-head"><span className="tool-call-title">{plan(inputOf(part)).what}</span></div>
+    <div className="tool-call-head"><span className="tool-call-title">Plan</span></div>
     <PlanSteps part={part} state={state} />
   </div>
 );

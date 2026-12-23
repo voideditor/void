@@ -826,9 +826,10 @@ the result and at most 168px of height.
 The latest successful checklist is at the end of the scrolling chat, under all that's been said, above questions and
 what waits to be taken in, the activity line (Thinking, Running tools) under it. It stays there across replies, failed
 updates and messages sent after the reply that wrote it (the user's call, Dec 22: "plan should stay at bottom ... Plan / Then
-thinking"; till then, from Dec 22, it stayed above a message sent after that reply). Its line, "Plan · 4 of 7 done", never
-folds: its steps are always shown under it (the user's call, Dec 22: "Plan 4 of 7 done shouldnt be collapsible"); an earlier
-version of it, in the reply that wrote it, is a line that opens to its steps. The checklist
+thinking"; till then, from Dec 22, it stayed above a message sent after that reply). Its line says Plan alone, never how far
+it's got (the user's call, Dec 22: "dont say plan5 of 8 done leave that off just say plan"), and never folds: its steps are
+always shown under it ("Plan 4 of 7 done shouldnt be collapsible"); an earlier version of it, in the reply that wrote it, is a
+line saying how far it had got ("Plan · 3 of 7 done"), which opens to its steps. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
 "it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec

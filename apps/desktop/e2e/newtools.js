@@ -382,9 +382,10 @@ const server = http.createServer((req, res) => {
   const iconColors = await currentPlan.locator(".todo-step > svg").evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).color));
   check(iconColors.length === 3 && new Set(iconColors).size === 1, "its steps' icons are one gray, done and current too", iconColors);
   const inline = page.locator(".messages:visible .reply .todo");
-  const planAtEnd = async (title) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
-    (await currentPlan.isVisible()) && (await currentPlan.locator("button, [aria-expanded]").count()) === 0 && (await currentPlan.locator(".todo-list").isVisible()) && (await currentPlan.locator(".tool-call-title").innerText()) === title;
-  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "one plan, the last item in the conversation, saying how far along it is, its steps shown, nothing to fold");
+  // The plan at the chat's end, its line Plan alone (never how far it's got), `done` of its steps done.
+  const planAtEnd = async (done) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
+    (await currentPlan.isVisible()) && (await currentPlan.locator("button, [aria-expanded]").count()) === 0 && (await currentPlan.locator(".todo-list").isVisible()) && (await currentPlan.locator(".tool-call-title").innerText()) === "Plan" && (await currentPlan.locator(".todo-step.completed").count()) === done;
+  check((await planAtEnd(1)) && !(await inline.count()), "one plan, the last item in the conversation, Plan alone, its steps shown, nothing to fold");
   check((await currentPlan.locator(".todo-step.completed > svg.lucide-step-done").count()) === 1, "a done step's check a solid disc, not a ring");
   const steps = await currentPlan.locator(".todo-step").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.className.replace("todo-step", "").trim()]));
   check(
@@ -420,12 +421,12 @@ const server = http.createServer((req, res) => {
   });
   await shot("todo");
   await ask(A, "How is the widget coming along?");
-  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()) && (await currentPlan.locator("..").evaluate((el) => !!el.nextElementSibling?.matches(".user-message"))),
-    "a follow-up without a plan leaves the same plan open once, above the follow-up");
-  await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
   // Last, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
   const last = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).every((next) => next.matches(".reply-left"));
-  check((await planAtEnd("Plan · 2 of 3 done")) && (await currentPlan.locator("..").evaluate(last)), "a new unfinished plan takes its place, at the end again, below the follow-up, open");
+  check((await planAtEnd(1)) && !(await inline.count()) && (await currentPlan.locator("..").evaluate(last)),
+    "a follow-up without a plan leaves the same plan open once, at the chat's end, under the follow-up");
+  await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
+  check((await planAtEnd(2)) && (await currentPlan.locator("..").evaluate(last)), "a new unfinished plan takes its place, at the end again, below the follow-up, open");
   check(
     (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done" &&
       (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0,
@@ -436,7 +437,7 @@ const server = http.createServer((req, res) => {
   ({ message, reply } = await ask(A, tool("todo_write", { todos: [] })));
   check(partOf(message, "tool-todo_write")?.state === "output-error", "an empty plan is refused", partOf(message, "tool-todo_write"));
   check(
-    (await planAtEnd("Plan · 2 of 3 done")) && (await inline.count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 1,
+    (await planAtEnd(2)) && (await inline.count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 1,
     "a failed call shows as an error without displacing the unfinished plan",
     { current: await currentPlan.count(), inline: await inline.count() },
   );

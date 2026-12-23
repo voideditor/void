@@ -70,13 +70,14 @@ function modelFrom(ctx: ToolContext, model: string | undefined, otherwise: strin
 /**
  * A branch of the task's (docs/design.md, A task): a worktree of its as it is, its uncommitted changes too (a copy: what's
  * done in the task's after isn't in it), named after `title`, made as new worktrees are (the copy-on-write tool, unless
- * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's.
+ * Settings says Git default), and marked as the task's (`layout.branches`), which shows it among the task's: one merged into
+ * another session meanwhile (its worktree a branch now: main/sessions.ts), that one's.
  */
 export async function branchOf(store: Store, repo: string, task: string, title: string): Promise<Worktree> {
   const worktree = await createWorktree(repo, branchName(title), await store.worktreesFolder(), { from: task, changes: true, mode: await store.worktreeMode() });
   await serialized(async () => {
     const layout = await store.layout();
-    layout.branches[worktree.path] = task;
+    layout.branches[worktree.path] = layout.branches[task] ?? task;
     await store.saveLayout(layout);
   });
   return worktree;

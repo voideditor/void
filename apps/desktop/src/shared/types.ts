@@ -228,8 +228,7 @@ export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: st
  */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
-  | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest | PluginRequest | SessionProposal | MergeProposal
+  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest | SessionProposal | MergeProposal
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */

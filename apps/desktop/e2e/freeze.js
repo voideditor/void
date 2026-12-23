@@ -1,10 +1,11 @@
 // What freezes the app, measured on a Mac of its own in CI (.github/workflows/speed.yml): what someone does who's used Void
-// for months, on what that leaves. A chat of about 27 MB (300 messages, most of it files read whole, tool output it shows a
-// line of), its last turn's edits 120 files of the app's own code (about 14000 lines changed, one generated file of 3000), as
-// a big refactor's are. For each action: how long till it shows; the longest frame meanwhile (the Long Animation Frames API:
-// as long as a click or a key then waits) and what started it; the frames of 50 ms or more and their blocking time in all; how
-// long the main process's loop was held (it carries input to the window too); and where both processes' time went, by our
-// code (its nearest function in src/, by the build's source maps: VOID_SOURCEMAP=1 at the build) and by what ran itself.
+// for months, on what that leaves. A chat of about 28 MB (300 messages, most of it files read whole, tool output it shows a
+// line of), its last turn's edits some 60 files of the app's own code (12000 lines, one in five of them changed) and a
+// generated file of 1500 lines, all changed, as a big refactor's are. For each action: how long till it shows; the longest
+// frame meanwhile (the Long Animation Frames API: as long as a click or a key then waits) and what started it; the frames of
+// 50 ms or more and their blocking time in all; how long the main process's loop was held (it carries input to the window
+// too); and where both processes' time went, by our code (its nearest function in src/, by the build's source maps:
+// VOID_SOURCEMAP=1 at the build) and by what ran itself.
 // Measures, nothing it fails on yet: they're what the work to make nothing freeze goes by. Its profiles are kept in its
 // scratch folder (profiles/: open them in Chrome's DevTools, Performance), its numbers in freeze.json there.
 // Usage: node e2e/freeze.js

@@ -95,7 +95,9 @@ VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`
 `--bot-purple`, `--bot-pink`) have the color their makers pick, one bot to a color in a project: on their badges and the
 tag their comments start with (their robot's `--muted`, as every icon's: Bot icon).
 Labels (`--label-gray` … `--label-pink`: each a hue shift, a 134° gradient from its hue to its neighbour's, as are a row's
-`--dot-asking` and `--dot-new`) are the color a session's group has (called a group on screen, never a label): a dot (`.label-dot`,
+`--dot-asking` and `--dot-new`) are the color a session's group has (called a group on screen, never a label); seven, no
+orange or blue, those being the asking and new-to-you dots' (the user's call, Dec 22: "they look identical to other states
+in the app"; a group saved in one takes its nearest, red or purple, or another no group has): a dot (`.label-dot`,
 `--dot` across) on its board row and its sidebar row (where its ⋯ is, while that's hidden), in the menus that pick one, and
 in the board's box (No group's ring while none's picked). A group's name is only in menus and tooltips, never on a row.
 
@@ -696,7 +698,8 @@ chat of its as if never shown; while it's unread, Mark as read; none on one with
 its row showing it since the user's later call, Dec 20), Merge branches (while its agents' branches have work it hasn't),
 Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never
 the system's default app), Copy worktree name, then Rename (its name typed in place), then Group › (yours alone; under
-Rename: the user's call, Dec 22, "put group below rename"), then Archive, Delete…; a chat's with no worktree has Repeats if
+Rename: the user's call, Dec 22, "put group below rename"; G, its groups by their numbers' keys, 1 to 9 in order, Group
+dot), then Archive, Delete…; a chat's with no worktree has Repeats if
 scheduled, Mark as unread, Rename, Group ›, Archive (its chat closed) and Delete…. No Priority or Status anywhere (the
 user's call, Dec 21). Every row of yours has Delete… (the user's call, Dec 19: "u should always have the ability to delete
 a row if it belongs to you"): a worktree's deletes it; one in its repository's own checkout deletes its chats, never the
@@ -714,16 +717,23 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
 one each at most, every project's alike, kept on this computer (`labels.json`; called labels in the code, groups on
-screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) in its row's group column; your own row's
+screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) in its row's group column, after its
+history, its status at the row's start (the user's call, Dec 22, back from trying them swapped: "i liked it more the
+original way"); your own row's
 a row button (`.task-label-button`, "Group" or "Group: Bugs" for screen readers): with none, No group's ring, only while
 its row's pointed at (hidden, not faded, so nothing else of the row's hover lags behind it); a teammate's, the dot alone
-(`.task-label-dot`), its name its tooltip. In the sidebar, the dot where its row's ⋯ is, while that's hidden. Clicked (or
+(`.task-label-dot`), its name its tooltip. In the sidebar, the dot alone where its row's ⋯ is, while that's hidden (its
+group set from its menu's Group ›). Clicked (or
 the box's dot, Task box), its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
 its dot, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
-Back, its name, its colors, nine, evenly spaced; its ⋯'s Delete group, red with a trash can, asked first while sessions are
+Back, its name, its colors, seven, 18 across and 8 apart from where its name's words start (the user's call, Dec 22:
+"the colors are all the way up to the edge but have big spacing between"); its ⋯'s Delete group, red with a trash can, asked first while sessions are
 in it, "N sessions are in it. They’ll stay, in no group."), then New group… (Cancel and Create at its foot, or Enter), or
 New group “…” for a name typed that isn't one. A row's menu's Group › has the same: No group, each group, and a field to
-make one.
+make one. Its key is G, and its first nine groups' are their numbers, 1 to 9, in its order (No group's none), so a group's
+put on from the keys alone: right-click, G (its submenu open, the focus in it, never in its field), 1, the first, the menu
+shut (the user's call, Dec 22: "right click and press G 1 and just have that label apply"); the sidebar's and the board's
+alike, its ⋯ too, and several picked at once.
 
 ### State icon — `StateIcon`, `.state-icon`
 
@@ -768,9 +778,12 @@ sessions break the group.
 
 While a reply works, the run of calls it ends with is on its activity line (Waiting for a reply), below the current plan
 (from the chat's New line, should that split the run: the calls over it stay in the reply, each call shown once):
-“Running tools” with the spinning cube as its icon, even for a single call, and through the pauses between its calls (the
-user's call, Dec 22: Thinking “separates from the currently running tool group and then rejoins it frequently which is not
-what i want at all”). Opening the line shows each call's own icon and label. Once prose, a message, an answer or a visual
+the spinning cube as its icon, even for a single call, by what its call does as it's under way, in its own words (Reading
+ToolCall.tsx, Running npm: the user's call, Dec 22, “Instead of saying Running tools, we would say {current tool in tool
+group that's running}ing”): its latest whose input's all in and still going, else its latest going, else (through the
+pauses between its calls) its latest (the user's call, Dec 22: Thinking “separates from the currently running tool group
+and then rejoins it frequently which is not what i want at all”). Opening the line shows each call's own icon and label.
+Once prose, a message, an answer or a visual
 follows the run, or the reply ends or waits on the user, the run is in its reply: a single call shows its own line, a group
 says “Ran tools”, still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
 reply. A run still going in a reply (two in parallel, a stopped reply's) says “Running tools” with `Wrench`, never a second
@@ -936,7 +949,9 @@ says so (Error popup, "Couldn’t open the preview").
 Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlined, `--radius-md`, `--shadow-md`, 4 in
 (the model menu and its Effort levels: no shadow, their outline only). Its items (`.menu-item`) are list items, dense, 24
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
-better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it. Every menu, select and list
+better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it;
+a submenu's entry's key, if it has one, just before its chevron, as Effort's level is (Group G ›): pressed, it opens its
+submenu, the focus in it on its first entry, as → does (Group dot: the user's call, Dec 22). Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
 stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
@@ -1222,8 +1237,8 @@ dots). Lucide's `LoaderCircle` spins everywhere else.
 From the moment a message is sent until its reply ends, a chat ends with one activity line (`ActivityLine`): the small
 spinning cube, 7px from what the reply is doing now, no timer (the user's call, Dec 22: “a simple way of shwoing the action
 the ai is currently taking if anything on the bottom of the chat”). It's a row of its own at the end of the conversation,
-after the plan and any messages waiting to be taken in, never beside or over anything. It says Thinking; Running tools
-while the reply ends with a run of calls, which opens under it (Tool activity); Compacting while a summary's awaited. Its
+after the plan and any messages waiting to be taken in, never beside or over anything. It says Thinking; while the reply
+ends with a run of calls, which opens under it, what its call does (Tool activity); Compacting while a summary's awaited. Its
 words change in place at most once a second, the new crossfading over the old in 400ms while the line's width glides
 (`WordsIn`), its caret coming with a run to open; with reduced motion, at once. It stays through streaming text,
 the pauses between calls and after prose, and goes only while the agent waits on the user, and when the reply ends: it fades
@@ -1269,9 +1284,11 @@ short with an ellipsis, its commit and when kept in line with the rows' under it
 if bot title too long? check on this"), `--hover` behind one pointed at (its
 ::before, 1 in), `--selected` behind the one picked, the arrow over it and the hand over its Stop; each a level in
 from its heading, as a board's rows are (the user's call, Dec 17: "these runs should be tabbed out"). The state icon
-starts under the heading's name. For agents and commands use the static In progress dot while working, then
-`CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
-Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14, turning while it reviews; `SearchCheck` in `--added` once it
+starts under the heading's name. Anything at work, an agent, a command or a review, shows the at-work dot a session's
+row has (`ActivityDot`, Task row: flowing and breathing in step with every other), in an icon's room (the user's call,
+Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar"). Then an agent's or
+command's is `CircleCheck` in `--added` or `CircleX` in `--removed`. An interruption uses `TriangleAlert` in `--warning`.
+Put the status in the icon's tooltip and accessible name, not in the row's text. A review's icon shows its verdict: `Search`, 14; `SearchCheck` in `--added` once it
 passed the commit, `SearchX` in `--removed` once it failed, `SearchSlash` if canceled for a newer commit.
 Next, the kind's icon with its tooltip (Background agent, `Sparkles`; Background command, `SquareTerminal`; Bot,
 its bot's robot: Bot icon), then what the agent's for, the command's program name (`programOf`, `--font-mono`,
@@ -1435,8 +1452,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   things"). Its dot (`RowState`; Repeats' icon) or opening spinner sits to the left of the title.
   Keep its space when there’s no indicator and when renaming. A clipped title stays faded on hover, without a tooltip.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
-  absent. The rightmost slot shows ⋯ on hover, while the menu is open, or while it's the session shown (Mathew's call, Dec
-  20), its dot staying at the row's start; while the ⋯ is hidden, its group's dot (Group dot) is where it goes. The
+  absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
+  user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
+  its group's dot (Group dot) is where it goes. The
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
@@ -1994,8 +2012,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while it's still reviewing (the commit and its files it was given, what it read: the commit's changes, files; its
   finish_review a line with its verdict's magnifier, "Failed: " or "Passed: " and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
   font and colors), 4 under its line, in a box of its own (on `--bubble`, `--radius-md`, its words 8 by 12 in), as tall as
-  what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read. Show just the program
-  name after the prompt (`$`, dimmed). Leave the output as a terminal shows it (its colors, its lines written over),
+  what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read. Show the whole command
+  after the prompt (`$`, dimmed), as a terminal echoes it, its card and crumb keeping its program (the user's call, Dec 22:
+  "even when i expand its just showing the first 2 letters which i am pretty certain is just wrong"; the program alone
+  till then). Leave the output as a terminal shows it (its colors, its lines written over),
   read four times a second while it runs, following what comes while it's at its end. Opened from its card in the Background tab, its line in the chat, or
   (a review) its card in its bot's Runs. A background agent's stays (it's a chat); a command's is only for this run of the app:
   the app restarted, it's gone (what its report said, or check_background gave, stays in the chat).

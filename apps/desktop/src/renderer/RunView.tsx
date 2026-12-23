@@ -7,11 +7,10 @@ import { api } from "./api";
 import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
-import { InterruptedIcon } from "./stateIcons";
+import { ActivityDot, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
-import { commandPreview } from "./ToolCall";
 
 type OpenFile = (file: string, line: number | null) => void;
 
@@ -47,11 +46,15 @@ function standing(item: WorkItem): string {
   return item.kind === "agent" ? "Failed" : `Exited with ${item.exitCode ?? "?"}`;
 }
 
-/** A background run's state in its row and on its page. Keep the words (including a command's exit code) in the tooltip. */
+/**
+ * A background run's state in its row and on its page. Keep the words (including a command's exit code) in the tooltip. At
+ * it, the at-work dot a session's row has (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items
+ * that we use in the left sidebar").
+ */
 export function StateIcon({ item }: { item: WorkItem }) {
   const label = standing(item);
   let icon: ReactNode;
-  if (item.endedAt === null) icon = <span className="state-icon-progress" />;
+  if (item.endedAt === null) icon = <ActivityDot activity="running" />;
   else if (item.interrupted) icon = <InterruptedIcon />;
   else if (item.exitCode === 0 && !item.stopped) icon = <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
   else icon = <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;
@@ -104,7 +107,9 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
         <div className="run-head">
           <WorkHead item={data.item} />
         </div>
-        <CommandTerminal command={commandPreview(data.item.title)} output={data.output} />
+        {/* The whole command after its prompt, as a terminal echoes it (the user's call, Dec 22: "even when i expand its just
+            showing the first 2 letters which i am pretty certain is just wrong"); its row and crumb keep its program. */}
+        <CommandTerminal command={data.item.title} output={data.output} />
       </div>
     );
   }

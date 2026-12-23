@@ -774,7 +774,8 @@ const savedThreads = () => savedChats(DATA);
     // The box's hint draws ↩ to run.
     enter: [...document.querySelectorAll(".lucide-corner-down-left")].filter((icon) => !icon.closest(".composer-hint-keys")).length,
   }));
-  check(sendIcon.send?.includes("lucide-circle-arrow-up") && sendIcon.enter === 0, "Send is a circled up arrow, with no enter icons anywhere but its hint's keys", sendIcon);
+  // An arrow alone, no ring round it (the user's call, Dec 23: "the send button should just be a arrow no ... RING AROUND IT").
+  check(/\blucide-arrow-up\b/.test(sendIcon.send ?? "") && sendIcon.enter === 0, "Send is an up arrow alone, with no enter icons anywhere but its hint's keys", sendIcon);
   await shot("preview-kanban-worktree.png", { x: 0, y: 0, width: 1200, height: 780 });
   // ⌃Tab on a board (no tabs): nothing. In the task, a box having been on its worktree, its tabs still go around, never out to
   // the board's box: ⌃⇧Tab from its first, its last; ⌃Tab from its last, its first.

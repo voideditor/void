@@ -630,7 +630,7 @@ to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver 
 `--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
 and back as it flows. Every dot at work flows and breathes in step across boards and the sidebar, a dot's first frame too.
 For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; none once you've seen it.
+last looked, `--dot-new`; none once you've seen it. One changing crossfades in its place (State icon).
 Every session shows its dot alone, never a status's icon (the user's call, Dec 21: "completely remove priority and in
 progress/etc selector"); Repeats' shows its icon, the dot over it only while it's for you, asking you or new to you, not at
 work (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a
@@ -746,6 +746,16 @@ the user's pick, Dec 20; `RotateCw` till then), its arrows alone, no dot in them
 shouldnt have a dot in it"), in `--muted`. A question, approval or plan that needs a response shows `--busy`. A completed
 task the user has yet to see shows `--unread`. The slot stays empty once the user has seen it. Teammates' sessions show
 only working and waiting states. Bots use their robot icon.
+
+A state's icon never pops in or out where it's seen (the user's call, Dec 22: "the state icons (like the blue dot indicating
+unread etc) dont abruptly appear/disappear, but transition cleanly"): a row's dot or triangle, the dot over Repeats'
+arrows, a chat tab's, a background run's, a review's (its verdict coming in on its bot's Runs, where its row stays),
+changing, crossfades in its place over 250ms (`--name-fade`), as a name does
+(`IconIn`): the new fades in over the old, the two adding up to one where they overlap, never dimmer midway. The old is
+drawn alone (its place's `::before`, as a line's old words are), so nothing reads it, a check or a screen reader, as what's
+there now; only a dot (a run's at work too) and the triangle fade out (a spinner or Repeats' arrows leaving go at once). A tab's
+room for its icon (the dot or triangle and the 6 after it) glides open and shut with it, so its words slide, never jump.
+Drawn fresh (a row first shown), in a view kept out of sight, or with reduced motion: at once.
 
 ### Facepile — `.facepile`
 

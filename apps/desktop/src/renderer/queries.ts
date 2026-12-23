@@ -6,6 +6,7 @@ import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
+import { loadHighlighters } from "./diffColors";
 import { useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -146,8 +147,17 @@ export const fileQuery = (file: string) => queryOptions({ queryKey: ["file", fil
 /** A worktree's files, as the Files tab's tree lists them. */
 export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
 
-/** A pull request's page, as its tab shows it. */
-export const prQuery = (url: string, projectId: string | null) => queryOptions({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000 });
+/** A pull request's page, as its tab shows it: its files' highlighters loaded with it, so they show colored from their first frame. */
+export const prQuery = (url: string, projectId: string | null) =>
+  queryOptions({
+    queryKey: ["pr", url],
+    queryFn: async () => {
+      const pr = await api.getPullRequest(url, projectId);
+      await loadHighlighters(pr.diff);
+      return pr;
+    },
+    staleTime: 30_000,
+  });
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
 export const readPr = (url: string, projectId: string | null) => queryClient.ensureQueryData({ ...prQuery(url, projectId), revalidateIfStale: true });
 

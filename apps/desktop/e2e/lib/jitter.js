@@ -378,6 +378,7 @@ async function sweep(part, names, only = []) {
     // The sidebar's edge, then the column's.
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
     await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
+    await sideTab("changes", "Changes");
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();
     await page.locator('.file-node[data-path="src/cart.ts"]').click();

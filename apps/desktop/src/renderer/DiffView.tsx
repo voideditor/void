@@ -10,6 +10,7 @@ import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { hoverAfterFold, useFileToggle } from "./changedFileToggle";
 import { isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
+import { highlighters, loadHighlighter, loadHighlighters, nameOf } from "./diffColors";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
@@ -32,7 +33,6 @@ const HEADER = 28;
 const CHUNK = 200;
 
 const pathOf = (file: FileData) => (file.type === "delete" ? file.oldPath : file.newPath);
-const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export const keyOf = (file: FileData) => `${file.oldPath}\0${file.newPath}`;
 /** A hunk after the top of its file, shown under its @@ line. */
 const decorated = (hunk: HunkData) => hunk.oldStart > 1 || hunk.newStart > 1;
@@ -76,13 +76,6 @@ export function diffFiles(diff: string): FileData[] {
   return files;
 }
 
-/** Each file name's highlighter once its language has loaded (null for none). */
-const highlighters = new Map<string, ((hunks: HunkData[]) => HunkTokens) | null>();
-async function loadHighlighter(name: string): Promise<void> {
-  const { highlighterFor } = await import("./diffHighlight");
-  highlighters.set(name, await highlighterFor(name).catch(() => null));
-}
-
 /**
  * A worktree's changes, its files' highlighters loaded, so their lines show colored from the first frame; parsed, and the
  * lines of those it opens on colored, as it's read (as what shows it is reached), not once it's chosen.
@@ -92,8 +85,7 @@ export const diffQuery = (cwd: string, scope: ChangesScope) =>
     queryKey: ["diff", cwd, scope],
     queryFn: async () => {
       const diff = await api.getDiff(cwd, scope);
-      const names = new Set([...diff.matchAll(/^(?:\+\+\+ b|--- a)\/(.+)$/gm)].map(([, path = ""]) => nameOf(path)));
-      await Promise.all([...names].filter((name) => !highlighters.has(name)).map(loadHighlighter));
+      await loadHighlighters(diff);
       for (const file of firstOf(diffFiles(diff))) {
         const run = highlighters.get(nameOf(pathOf(file)));
         if (run) tokensOf(file, run);

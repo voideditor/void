@@ -333,8 +333,8 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
 
 /**
  * A use of a file outside the chat's worktree (docs/design.md, Asks): what's done, the file's path on one line, cut short
- * in its middle where there isn't room (its start gives way, its file's name stays) and whole in a tooltip while it is,
- * then where it is.
+ * in its middle where there isn't room (its start gives way, down to the least of it, then its file's name) and whole in a
+ * tooltip while it is, then where it is.
  */
 function OutsideTitle({ verb, path }: OutsideUse) {
   const name = path.slice(path.lastIndexOf("/") + 1);
@@ -343,8 +343,8 @@ function OutsideTitle({ verb, path }: OutsideUse) {
       {`${verb} `}
       <Tip cut label={path}>
         <span className="asks-outside-path">
-          <span className="label">{path.slice(0, path.length - name.length)}</span>
-          <span className="asks-outside-name">{name}</span>
+          <span className="label asks-outside-folder">{path.slice(0, path.length - name.length)}</span>
+          <span className="label">{name}</span>
         </span>
       </Tip>
       {", outside this worktree"}

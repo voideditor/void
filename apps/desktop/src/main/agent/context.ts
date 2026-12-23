@@ -1,5 +1,6 @@
 import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
+import { readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
@@ -129,13 +130,38 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
 }
 
 /**
- * Where `file` is: its absolute path, and whether it's outside the worktree. There, each use asks the user first, a read
- * too, as a command would (approveOutside); it's never just refused.
+ * Where `file` is, as it is on disk: its absolute path, every link in it followed, and whether that's outside the worktree
+ * (a link in the worktree to a file outside it is). It's that path a use asks the user of and works on, so a link can't send
+ * a write anywhere its card didn't say. Outside the worktree, each use asks first, a read too, as a command would
+ * (approveOutside); it's never just refused.
  */
-export function located(ctx: WorktreeContext, file: string): { full: string; outside: boolean } {
-  const full = path.resolve(ctx.cwd, file);
-  const relative = path.relative(ctx.cwd, full);
+export async function located(ctx: WorktreeContext, file: string): Promise<{ full: string; outside: boolean }> {
+  const [full, root] = await Promise.all([onDisk(path.resolve(ctx.cwd, file)), realpath(ctx.cwd).catch(() => ctx.cwd)]);
+  const relative = path.relative(root, full);
   return { full, outside: relative.startsWith("..") || path.isAbsolute(relative) };
+}
+
+/**
+ * `full` with each link in it followed, as far as there's anything there, then the rest as given: a link to what isn't there
+ * yet too (where a write through it would make it). Links in a loop, or too many, are left as they are (their use fails).
+ */
+async function onDisk(full: string): Promise<string> {
+  const rest: string[] = [];
+  let at = full;
+  for (let links = 0; ; ) {
+    const real = await realpath(at).catch(() => null);
+    if (real !== null) return path.join(real, ...rest);
+    const to = links < 40 ? await readlink(at).catch(() => null) : null;
+    const up = path.dirname(at);
+    if (to === null && up === at) return full;
+    if (to === null) {
+      rest.unshift(path.basename(at));
+      at = up;
+    } else {
+      links++;
+      at = path.resolve(await realpath(up).catch(() => up), to);
+    }
+  }
 }
 
 /**

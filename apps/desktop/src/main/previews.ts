@@ -31,6 +31,8 @@ export interface Preview {
   title: string;
   /** An HTML file, served as it is: the work's (with what's in its folder), or a page of its own (previews/<id>.html in the app's folder). */
   file?: string;
+  /** Its file's outside its chat's worktree, shown as the user allowed (agent/preview.ts): served alone, never what's beside it. */
+  alone?: boolean;
   /** Or a server's command, run with PORT set, and the page on it to open ("/settings"). */
   command?: string;
   path?: string;
@@ -38,7 +40,7 @@ export interface Preview {
 }
 
 /** What a preview shows, as its agent gives it. */
-export type PreviewSource = { html: string } | { file: string } | { command: string; path?: string | undefined };
+export type PreviewSource = { html: string } | { file: string; alone?: boolean } | { command: string; path?: string | undefined };
 
 export const PREVIEW_WAIT_S = 60;
 const POLL_MS = 250;
@@ -99,7 +101,7 @@ const TYPES: Partial<Record<string, string>> = {
 /**
  * The app's server for previews' pages, at /<a preview's id>/, started as the first is opened: only on IPv4's loopback, only
  * for requests to localhost (not a site's name pointed at it), and only a page of its own, or an HTML file of the work's and
- * what's in its folder (where links to them go), never what's outside it.
+ * what's in its folder (where links to them go), never what's outside it; a file outside the worktree, only itself.
  */
 let pages: Promise<number> | null = null;
 function pagesPort(): Promise<number> {
@@ -128,12 +130,16 @@ async function within(folder: string, file: string): Promise<boolean> {
   return !relative.startsWith("..") && !path.isAbsolute(relative);
 }
 
-/** The file a request for a preview's page asks for, if it may have it: a page of its own, itself; the work's, what's in its folder. */
+/**
+ * The file a request for a preview's page asks for, if it may have it: a page of its own, or a file outside the worktree,
+ * itself; the work's, what's in its folder.
+ */
 async function askedFile(preview: Preview | undefined, asked: string): Promise<string | null> {
   if (!preview?.file) return null;
   const folder = path.dirname(preview.file);
   const file = path.resolve(folder, decodeURIComponent(asked) || path.basename(preview.file));
-  const allowed = preview.file === ownPageFile(preview.id) ? file === preview.file : await within(folder, file);
+  const alone = preview.alone === true || preview.file === ownPageFile(preview.id);
+  const allowed = alone ? file === preview.file : await within(folder, file);
   return allowed ? file : null;
 }
 
@@ -285,9 +291,9 @@ export async function makePreview(threadId: string, title: string, source: Previ
 }
 
 /** What a preview shows, as it's saved: a page of its own as its file (`own`). */
-function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "command" | "path"> {
+function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "alone" | "command" | "path"> {
   if ("html" in source) return { file: own };
-  if ("file" in source) return { file: source.file };
+  if ("file" in source) return { file: source.file, ...(source.alone && { alone: true }) };
   return { command: source.command, ...(source.path && { path: pageOn(source.path) }) };
 }
 

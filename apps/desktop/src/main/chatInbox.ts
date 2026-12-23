@@ -195,8 +195,11 @@ async function sharedSource(s: Host, teamId: string, source: ThreadHead) {
   return null;
 }
 
-/** `ask`: the user allows it whatever their setting (a chat that can't message unasked: agent/messageChat.ts senderFor). */
-type Sending = { source: ThreadHead; signal: AbortSignal; ask?: boolean };
+/**
+ * `held`: whether the user must allow it whatever their setting (a chat that can't message unasked: agent/messageChat.ts
+ * senderFor), read just before it's asked or sent.
+ */
+type Sending = { source: ThreadHead; signal: AbortSignal; held?: () => Promise<boolean> };
 
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
 export async function sendRemoteChat(
@@ -213,9 +216,10 @@ export async function sendRemoteChat(
   // Read the sender’s current choice for each teammate send. If it isn't available, ask.
   const own = route.expected_owner === s.me.id;
   const permission = own ? "immediate" : await profileMessages(s.client, s.me.id, "outgoing_agent_messages").catch(() => "ask");
+  const ask = permission !== "immediate" || (await sending.held?.()) === true;
   signal.throwIfAborted();
   if (s !== host) throw new Error("Your account changed.");
-  if ((permission !== "immediate" || sending.ask) && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
+  if (ask && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
 
   const inboxId = await sendApproved(s, recipient, body, sending);
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId };

@@ -152,6 +152,8 @@ box, as a board's, `--bar-width`, 760, at most (the user's call, Dec 20, of the 
 instead of making it the full size"; 1100 till then), and what sits on it, its asks, what's running, a suggestion: the same bar on
 a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
+A path cut short in its middle (an ask's file outside the worktree) keeps at least `--path-least` (64) of its start, all of a
+shorter one, so where it is never goes; its file's name gives way after.
 
 Project lists, boards, chats, input boxes, settings, dialogs, menus, file views and side panels reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
 A picker's searched list (a chat's branch's, a worktree's) has neither gutter nor scrollbar: its entries are as wide as its search
@@ -1312,7 +1314,10 @@ sends all answers and identifies the skipped questions. A secret offers Save or 
 (when available for a plugin) and Deny. A file outside the chat's worktree (read, written, edited, searched or shown) is
 never refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line,
 the path cut short in its middle where there isn't room (its start gives way with an ellipsis, its file's name stays) and
-whole in a tooltip while it is (the user's call, Dec 22). No buttons for a field
+whole in a tooltip while it is (the user's call, Dec 22); its start never all the way: `--path-least` of it stays (all of a
+shorter one), so where the file is always shows, and past that its file's name gives way too. The path is the file's as it
+is on disk, each link in it followed (a link in the worktree to a file outside it is outside), and that file is the one
+used. No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
 once, and the next one waiting shows. A request for the user's own words (`ask_user_text`) shows “Waiting for you”,
 then the question and a line to reply on (`ReplyField`). Its call returns the answer and the reply continues with it (the user's call, Dec 20: "change the tool that waits for a user's
@@ -1944,7 +1949,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   from its link (Link), which opens the chat whose agent made it at once, its page coming in front in that chat's column: a page of its own (its HTML, kept in the app's folder,
   `previews/<id>.html`, never in the repository) or an HTML file of the work's (with what's in its folder), served by the app
   on localhost (never `file://`, whose pages can read every file of the user's; only to localhost, nothing outside the file's
-  folder); or the work's dev server, its command (asked
+  folder); one outside the worktree, the user asked first (Asks), alone, never what's beside it (what it loads from there,
+  its styles or images, doesn't load); or the work's dev server, its command (asked
   first, as a command is) run in its chat's worktree as that chat's background task, with `PORT` set to a port that's free as
   it starts, a new one each time. Made, it opens in a browser tab beside its agent's chat (in that chat's column, wherever the
   user is), for the agent to check; its link is its id, never its address, so no link finds another's server on a port its

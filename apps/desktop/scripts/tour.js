@@ -957,6 +957,27 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // A file outside the worktree, asking first (Asks): its path on one line, cut short in its middle, its folder down to the
+  // least of it, then its long name; whole in its tooltip. Denied.
+  if (!ONLY.length || ONLY.includes("chat-outside-ask")) {
+    await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, false]);
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const away = path.join(WORK, "Library", "LaunchAgents", "com.example.updater.helper.with.a.name.long.enough.to.take.the.whole.line.plist");
+    await page.fill(".thread-composer textarea", `/tool str_replace_based_edit_tool ${JSON.stringify({ command: "create", path: away, file_text: "<plist/>\n" })}`);
+    await page.press(".thread-composer textarea", "Enter");
+    const outsideAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    await outsideAsk.locator(".asks-outside").waitFor();
+    // The reply's activity line gone, so the card's settled where it stays.
+    await page.waitForFunction(() => !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.reply-pending, .reply-left)"), null, { timeout: 5000 }).catch(() => {});
+    await outsideAsk.locator(".asks-outside-path").hover();
+    await page.locator(".tooltip").waitFor();
+    await shot("chat-outside-ask");
+    await outsideAsk.getByRole("button", { name: "Deny" }).click();
+    await until(async () => !(await replying(CHAT)), 30000);
+    await page.evaluate(([id, on]) => window.api.setChatSettings(id, { autoApprove: on }), [CHAT, true]);
+  }
+
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();

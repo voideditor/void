@@ -92,8 +92,9 @@
   overflow-wrap: anywhere;
 }
 
-/* A file outside the worktree: on one line, its path cut short in its middle (its start, a .label, gives way with an
-   ellipsis; its file's name stays), what's done before it and where it is after it whole. */
+/* A file outside the worktree: on one line, its path cut short in its middle, what's done before it and where it is after it
+   whole. Its start (its folder, a .label) gives way first, with an ellipsis, down to --path-least of it (all of a shorter one),
+   so where the file is never goes; then its file's name (a .label too). */
 .asks-outside {
   display: flex;
   align-items: baseline;
@@ -106,8 +107,10 @@
   min-width: 0;
 }
 
-.asks-outside-name {
-  flex: none;
+/* Two classes, to win over .label's min-width (styles.css, loaded after this). */
+.asks-outside-path > .asks-outside-folder {
+  flex: 1 1 0;
+  min-width: calc-size(max-content, min(size, var(--path-least)));
 }
 
 /* Only a send alongside other decisions sits inside a tabbed group. */

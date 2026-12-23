@@ -22,7 +22,7 @@ export function previewTools(ctx: ToolContext) {
       inputSchema: z.object({
         title: z.string().min(1).describe('What it shows, in a few words, e.g. "Settings page": its link\'s words'),
         html: z.string().min(1).max(2_000_000).optional().describe("A whole HTML document, self-contained: its styles and scripts in it (libraries from the web)"),
-        file: z.string().min(1).optional().describe("Instead: an HTML file, by its path in the worktree (outside it, the user is asked first)"),
+        file: z.string().min(1).optional().describe("Instead: an HTML file, by its path in the worktree (outside it, the user is asked first, and it's served alone: files beside it, its styles or images, don't load)"),
         command: z.string().min(1).optional().describe(`Instead: the dev server's command, serving on ${PORT}, e.g. \`npm run dev -- --port ${PORT}\`, \`python3 -m http.server ${PORT}\``),
         path: z.string().optional().describe("With command: the page on its server to open, e.g. /settings (/ if not given)"),
         wait_seconds: z.number().int().min(5).max(600).optional().describe(`With command: how long it may take to serve on ${PORT}, then for its page to load (${PREVIEW_WAIT_S} if not given)`),
@@ -33,10 +33,10 @@ export function previewTools(ctx: ToolContext) {
         if (html !== undefined) source = { html };
         else if (cwd === null) throw new Error("This chat has no folder: give it html.");
         else if (file !== undefined) {
-          // A file outside the worktree is the user's to show, as it is to read.
-          const { full, outside } = located({ ...ctx, cwd }, file);
+          // A file outside the worktree is the user's to show, as it is to read: it alone, never what's beside it.
+          const { full, outside } = await located({ ...ctx, cwd }, file);
           if (outside) await approveOutside(ctx, toolCallId, "read_file", { verb: "Show", path: full });
-          source = { file: full };
+          source = { file: full, ...(outside && { alone: true }) };
         } else {
           const server = await withCommitCredit(command ?? "", commandShellName);
           await approve(ctx, toolCallId, "start_preview", server);

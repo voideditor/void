@@ -278,6 +278,14 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await replyText(reply)).includes("src/app.txt") && (await replyText(reply)).includes("approved.txt"), "glob finds files", await replyText(reply));
   ({ reply } = await ask(tool("grep", { pattern: "version" })));
   check((await replyText(reply)).includes("src/app.txt:1:version = 2"), "grep finds lines", await replyText(reply));
+  // Outside the worktree (unasked, with Full access), the name it's given is a path, never git's magic: ":(top)" is a file
+  // of that name, not the top of the repository it's in (whose README says hello too).
+  const top = path.join(MAIN, "src", ":(top)");
+  fs.writeFileSync(top, "hello from a file named :(top)\n");
+  ({ saved } = await ask(tool("grep", { pattern: "hello", path: top })));
+  const found = saved.parts?.find((p) => p.type === "tool-grep")?.output;
+  check(found?.count === 1 && found.matches === `${top}:1:hello from a file named :(top)`, "grep outside the worktree: a name like :(top) is that file, not its repository's top", found);
+  fs.rmSync(top);
   ({ reply } = await ask(tool("bash", { command: "cd src && FOO=1 cat app.txt" })));
   check((await toolTitle(reply)) === "Ran cat", "a command shows as its program, past the cd and the variables", await toolTitle(reply));
   ({ reply } = await ask(view("../outside.txt")));

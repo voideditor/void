@@ -366,9 +366,9 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(C, tool("read_file", { path: "notes.txt", offset: 2, limit: 1 })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);
-  // A file outside the worktree asks first, never just refused: its card says so, the path cut short (long here, so it is
-  // anywhere) and whole in its tooltip. Denied, it isn't read; allowed, it is.
-  const away = path.join(WORK, "notes kept outside the worktree for the read check", "older drafts of the release notes", "outside.txt");
+  // A file outside the worktree asks first, never just refused: its card says so, the path cut short (long here, its name too,
+  // so it is anywhere) and whole in its tooltip. Denied, it isn't read; allowed, it is.
+  const away = path.join(WORK, "notes kept outside the worktree for the read check", "older drafts of the release notes", "an outside note whose name alone is longer than the whole of its card's line, so that it is cut short too.txt");
   fs.mkdirSync(path.dirname(away), { recursive: true });
   fs.writeFileSync(away, "kept outside");
   const outsideCard = async () => {
@@ -382,7 +382,13 @@ const server = http.createServer((req, res) => {
     const tip = await page.locator(".tooltip").innerText({ timeout: 5000 }).catch(() => "");
     await page.mouse.move(0, 0);
     check(shown === `Read ${away}, outside this worktree`, "its card: what's done, the path, outside this worktree", shown);
-    check(await title.locator(".asks-outside-path .label").evaluate((el) => el.scrollWidth > el.clientWidth), "the path cut short where there isn't room", shown);
+    const cut = await title.locator(".asks-outside-path").evaluate((el) => ({
+      least: parseFloat(getComputedStyle(el).getPropertyValue("--path-least")),
+      parts: [...el.children].map((part) => [part.clientWidth, part.scrollWidth]),
+    }));
+    const [folder, name] = cut.parts;
+    check(folder[0] < folder[1] && Math.abs(folder[0] - cut.least) <= 1 && name[0] < name[1],
+      "the path cut short where there isn't room: its folder first, down to the least of it (--path-least), never gone, then its name", cut);
     check(tip === away, "and whole in a tooltip", tip);
     await answer("Deny")();
   };
@@ -392,6 +398,21 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Allow") }));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     1\tkept outside", "allowed, it is", part?.output);
+  // A link in the worktree to a file outside it is that file: asked of by where it leads, and, allowed, written there.
+  const linkedTo = path.join(WORK, "settings kept outside.json");
+  const link = path.join(FEATURE, "linked.json");
+  fs.writeFileSync(linkedTo, "old");
+  fs.symlinkSync(linkedTo, link);
+  let asked = null;
+  await ask(C, tool("write_file", { path: "linked.json", content: "new" }), {
+    during: async () => {
+      asked = await page.locator(".asks .asks-title .asks-outside").last().textContent({ timeout: 15000 });
+      await answer("Allow")();
+    },
+  });
+  check(asked === `Write ${linkedTo}, outside this worktree` && fs.readFileSync(linkedTo, "utf8") === "new" && fs.lstatSync(link).isSymbolicLink(),
+    "a link in the worktree to a file outside it: asked of by where it leads, and written there", { asked, text: fs.readFileSync(linkedTo, "utf8") });
+  fs.rmSync(link);
 
   // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
   await open("feature", "Read the docs");
@@ -473,7 +494,9 @@ const server = http.createServer((req, res) => {
 
   // ---- notifications: when a chat waits on the user and they're in another app
   const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
-  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead]), "so far three notifications: for the change that waited to be allowed, and the file outside the worktree, twice", await notes());
+  const linkedWrite = { title: "GPT chat", body: `Allow a file change: Write ${linkedTo}, outside this worktree (1 lines)` };
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite]),
+    "so far four notifications: for the change that waited to be allowed, the file outside the worktree, twice, and the link to one", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
   await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });

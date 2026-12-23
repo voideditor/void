@@ -140,8 +140,11 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
       const target = await store.thread(key);
       if (target && target.id !== key) throw new Error("Invalid chat id.");
       if (target) return sendHere(ctx, store, target, { text: message, toolCallId });
-      const { source, held } = await senderFor(ctx, store);
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, ask: held });
+      const { source } = await senderFor(ctx, store);
+      // Whether it must ask, read again once its recipient's found, just before it's asked or sent (as sendHere's is just
+      // before it's saved): a message from another chat may have come in meanwhile.
+      const held = async () => (await senderFor(ctx, store)).held;
+      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, held });
     },
   });
 }

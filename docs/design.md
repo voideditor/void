@@ -1863,7 +1863,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Each move is told by a line, which wakes no one (the user's call, Dec 22, of: nothing; a line; a turn of their own, the
   Main agent leading them; asking on each drop): in the chat that moved, a line of its own ("This chat joined “Plan the
   work”", "…left “Plan the work”", "…moved to “Plan the work”", opening to those it's beside and how to reach them, by
-  name); in the Main agents' chats of the sessions it left and joined, an agent's line ("Fix the login page joined", "…
+  name); in the own chats (first tabs) of the sessions it left and joined, an agent's line ("Fix the login page joined", "…
   left": its name opens its chat, the rest what it is now and how to reach it, message_agent, or message_chat once it's
   apart). Each reads its line on its next turn, its answers still going to whoever asks it.
 - **A bot** (`BotPage`): one of a project's review bots (its board's Bots), a page as a task's is: what its row opens,

@@ -67,7 +67,8 @@ function tabQuestion(plan: Extract<MovePlan, { kind: "apart" | "move" }>, state:
   const project = state.projects.find((p) => p.id === plan.projectId)?.name;
   const staying = plan.staying.length ? ` The agents it started, ${list(plan.staying.map(q))}, stay in ${q(from)}.` : "";
   const where = into ? `a tab of ${q(into)}, after its own` : `a session of its own${project ? `, a row in ${project}` : ""}`;
-  const told = into ? "It and both sessions' Main agents are told in their chats." : `It and ${q(from)}'s Main agent are told in their chats.`;
+  // Each session by its own chat's name, as its first tab has it, never Main agent (the user's call, Dec 22).
+  const told = into ? `It, ${q(from)} and ${q(into)} are told in their chats.` : `It and ${q(from)} are told in their chats.`;
   const lit = new Set([chat.id]);
   return {
     title: into ? `Move ${q(chat)} to ${q(into)}?` : `Make ${q(chat)} a session of its own?`,

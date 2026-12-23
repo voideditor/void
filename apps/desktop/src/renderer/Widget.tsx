@@ -33,7 +33,8 @@ export function Widget({ html }: { html: string }) {
     const onMessage = ({ source, data }: MessageEvent<unknown>) => {
       if (source !== frame.current?.contentWindow || typeof data !== "object" || data === null) return;
       if ("height" in data && typeof data.height === "number" && Number.isFinite(data.height)) setHeight(Math.ceil(data.height));
-      if ("link" in data && typeof data.link === "string") {
+      // Only a web page's: the visual's own script can post any address (a file's, which would open as if the user had typed it).
+      if ("link" in data && typeof data.link === "string" && /^https?:\/\//i.test(data.link)) {
         window.dispatchEvent(new CustomEvent("void:open-link", { detail: { url: data.link, outside: "outside" in data && data.outside === true } }));
       }
     };

@@ -8,6 +8,7 @@ const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const http = require("node:http");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
 
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
@@ -52,6 +53,13 @@ const env = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example
 fs.writeFileSync(path.join(MAIN, "README.md"), "# Demo\n");
 for (const args of [["init", "-qb", "main"], ["add", "."], ["commit", "-qm", "init"], ["worktree", "add", "-q", "-b", "work", REPO]]) execFileSync("git", args, { cwd: MAIN, env });
 fs.writeFileSync(path.join(REPO, "avatar.txt"), "a picture, as it were\n");
+// Pages of this Mac's files: the worktree's own; a file outside it, and a link to that in it; and a page that sends its tab there.
+const OUTSIDE = path.join(WORK, "outside", "secret.txt");
+fs.mkdirSync(path.dirname(OUTSIDE));
+fs.writeFileSync(OUTSIDE, "OUTSIDE-SECRET\n");
+fs.symlinkSync(OUTSIDE, path.join(REPO, "notes.txt"));
+fs.writeFileSync(path.join(REPO, "inside.html"), "<!doctype html><title>Inside page</title><p>In the worktree</p>");
+fs.writeFileSync(path.join(REPO, "away.html"), `<!doctype html><title>Away</title><script>location.replace(${JSON.stringify(pathToFileURL(OUTSIDE).href)})</script>`);
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const earlier = randomUUID();
@@ -126,7 +134,12 @@ const server = http.createServer((req, res) => {
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
   const gpu = /^(\[[^\]]*ERROR:(gpu\/command_buffer\/service\/shared_image\/shared_image_manager\.cc:\d+\] SharedImageManager::ProduceOverlay: Trying to Produce a Overlay representation from a non-existent mailbox\.|components\/viz\/service\/display_embedder\/skia_output_device_buffer_queue\.cc:\d+\] Invalid mailbox\.)\s*)+$/;
-  quiet(app.process().stderr).on("data", (d) => !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(String(d)) && !gpu.test(String(d)) && errors.push(`[main, in ${doing}] ${d}`));
+  // A page outside the worktree's files that didn't load: Electron's warning (and its hint, the first time), as for any page.
+  const refused = /electron: Failed to load URL: file:\S+ with error: ERR_BLOCKED_BY_CLIENT|^\(Use `.+ --trace-warnings \.\.\.` to show where the warning was created\)$/;
+  quiet(app.process().stderr).on("data", (chunk) => {
+    const d = String(chunk).split("\n").filter((l) => !refused.test(l.trim())).join("\n");
+    if (d.trim() && !/Debugger (ending|listening)|Waiting for the debugger to disconnect|For help, see|task_policy_set TASK_SUPPRESSION_POLICY/.test(d) && !gpu.test(d)) errors.push(`[main, in ${doing}] ${d}`);
+  });
   const page = await app.firstWindow();
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && errors.push(`[${m.type()}] ${m.text()}`));
   page.on("pageerror", (e) => errors.push(`[exception] ${e.message}`));
@@ -264,7 +277,7 @@ const server = http.createServer((req, res) => {
   // ---- upload: the user's asked first
   r = await call("browser_upload", { ref: fileRef, files: ["avatar.txt"] }, { answer: "Allow" });
   check((await js("document.getElementById('picked').textContent")) === "picked avatar.txt", "browser_upload gives a hidden file input the worktree's file", r);
-  check(r.asked === "Upload avatar.txt to the page" && r.title === "Uploaded avatar.txt", "asking, it names the files", r);
+  check(r.asked === `Upload ${fs.realpathSync(path.join(REPO, "avatar.txt"))} to the page` && r.title === "Uploaded avatar.txt", "asking, it names the files, as they are on disk", r);
   r = await call("browser_upload", { ref: fileRef, files: ["README.md"] }, { answer: "Deny" });
   check(r.error?.includes("declined") && (await js("document.getElementById('picked').textContent")) === "picked avatar.txt", "denied, nothing's given");
 
@@ -295,6 +308,28 @@ const server = http.createServer((req, res) => {
   check(out?.page === 3 && out.elements.at(-1) === '[e1200] button "Button 1200"', "page 3 has the rest", out?.elements?.at(-1));
   r = await call("browser_find", { query: "Button 1199" });
   check(r.title === "Scraped for <Button 1199>" && JSON.stringify(r.out?.found) === JSON.stringify(['[e1199] button "Button 1199"']), "browser_find finds one among them", r);
+
+  // ---- this Mac's files: the worktree's load (a card would keep the reply waiting); one outside it asks first, and a page
+  // sending its tab there is caught
+  const outside = pathToFileURL(OUTSIDE).href;
+  /** A tab's page at `url`, read in the main process: its text; null if no tab's there. */
+  const textAt = (url) =>
+    app.evaluate(({ webContents }, url) => {
+      const at = webContents.getAllWebContents().find((wc) => wc.getURL() === url);
+      return at ? at.executeJavaScript("document.body ? document.body.innerText : ''") : null;
+    }, url);
+  r = await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "inside.html")).href });
+  check(r.out?.title === "Inside page", "browser_navigate opens a page of the worktree's files, unasked", r);
+  r = await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "notes.txt")).href }, { answer: "Deny" });
+  check(r.asked === `Go to ${fs.realpathSync(OUTSIDE)}` && r.error?.includes("declined"), "one outside it asks first (a link in it to one too), naming the file itself", r);
+  check((await textAt(outside)) === null && (await textAt(pathToFileURL(path.join(REPO, "notes.txt")).href)) === null, "denied, it isn't loaded");
+  await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "away.html")).href });
+  await until(async () => (await textAt(outside)) !== null, "the page to send its tab outside");
+  const sent = (await call("browser_tabs")).out?.tabs?.find((t) => t.url === outside);
+  check(!(await textAt(outside)).includes("OUTSIDE-SECRET") && sent?.blocked?.includes("browser_navigate"), "a page sending its tab there is caught, and the agent's told how to ask", { text: await textAt(outside), sent });
+  r = await call("browser_navigate", { url: outside }, { answer: "Allow" });
+  check(r.asked === `Go to ${fs.realpathSync(OUTSIDE)}` && (await textAt(outside))?.includes("OUTSIDE-SECRET"), "allowed, it loads", r);
+  await call("browser_navigate", { url: `${site}/long` });
 
   // ---- close
   await calls(["browser_open", { url: `${site}/` }]);

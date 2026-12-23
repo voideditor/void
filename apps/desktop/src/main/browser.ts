@@ -1,9 +1,10 @@
-import { WebContentsView, type BrowserWindow, type Rectangle, type WebContents } from "electron";
+import { session, WebContentsView, type BrowserWindow, type Rectangle, type WebContents } from "electron";
 import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserState, SearchEngine } from "../shared/types";
 import { Cdp } from "./browserCdp";
+import { guardFiles, noFiles, usedBy, userOpens, type TabFiles } from "./browserFiles";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
 import { readJson, writeJson } from "./store";
@@ -23,6 +24,16 @@ export interface Tab {
   idleSince: number | null;
   /** Its page let go, idle IDLE_MS: where it was, loaded again as it's shown or an agent uses it. */
   dropped: { url: string; title: string } | null;
+  /** What its pages may load of this Mac's files (browserFiles.ts). */
+  files: TabFiles;
+  /** The page it was to show that didn't load: a file outside its agent's worktree, which browser_navigate asks the user for. */
+  blocked: string | null;
+}
+
+/** An agent using the browser: its chat, and that chat's worktree (null: it has none), where the files its tabs load are. */
+export interface AgentUse {
+  threadId: string;
+  cwd: string | null;
 }
 
 /**
@@ -56,9 +67,19 @@ const state = (wc: WebContents): BrowserState => ({
   canGoForward: wc.navigationHistory.canGoForward(),
 });
 
+const PARTITION = "persist:browser";
+let guarded = false;
+
 /** A tab's page: hidden, laid out at the size tabs were last shown at, in the window. */
 function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   const win = theWindow();
+  if (!guarded) {
+    guarded = true;
+    guardFiles(session.fromPartition(PARTITION), (wcId) => {
+      const tab = [...tabs.values()].find((t) => !t.dropped && t.view.webContents.id === wcId);
+      return tab && { files: tab.files, refused: (url) => void (tab.blocked = url) };
+    });
+  }
   if (!watched.has(win)) {
     watched.add(win);
     win.once("closed", () => {
@@ -69,7 +90,7 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   }
   // Sandboxed, with its own cookies, shared by every tab: nothing of the app is exposed to it. It keeps drawing while hidden, so
   // the agent can still use it.
-  const view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, partition: "persist:browser", backgroundThrottling: false } });
+  const view = new WebContentsView({ webPreferences: { sandbox: true, contextIsolation: true, partition: PARTITION, backgroundThrottling: false } });
   view.setBounds({ x: 0, y: 0, ...size });
   view.setVisible(false);
   win.contentView.addChildView(view);
@@ -92,6 +113,11 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   // What its find found (browserFind), as Chromium counts it: the match picked from 1, so 0 with none.
   wc.on("found-in-page", (_event, found) => emit("browser:found", id, { index: Math.max(0, found.activeMatchOrdinal - 1), count: found.matches, more: false }));
   wc.on("did-start-loading", update).on("did-stop-loading", update).on("did-navigate", update).on("did-navigate-in-page", update).on("page-title-updated", update);
+  // A new page coming: what didn't load before is behind it (browserFiles.ts tells of one that doesn't, after this).
+  wc.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
+    const tab = tabs.get(id);
+    if (tab && isMainFrame && !isSameDocument) tab.blocked = null;
+  });
   // Pop-ups and links to new tabs open in the same tab.
   wc.setWindowOpenHandler(({ url }) => {
     void load(wc, url).catch(() => {});
@@ -103,7 +129,7 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
 /** A new, empty tab, hidden until its tab in the app shows it. */
 function openTab(owner: string | null): Tab {
   const id = `b${++opened}`;
-  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null };
+  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null, files: noFiles(), blocked: null };
   tabs.set(id, tab);
   letGoLater();
   return tab;
@@ -228,16 +254,28 @@ async function load(wc: WebContents, url: string): Promise<void> {
 /** The chat's agent's tab when it names none: the one it last used, else the newest still open beside the chat. */
 const defaultTab = (threadId: string): Tab | undefined => tabs.get(lastUsed.get(threadId) ?? "") ?? [...tabs.values()].filter((tab) => tab.owner === threadId).at(-1);
 
-/** The tab an agent's tool works on. Hidden tabs keep their size, so it's laid out either way. */
-export function agentTab(threadId: string, id: string | undefined): Tab {
+/** The tab a chat's agent, or its preview, works on. Hidden tabs keep their size, so it's laid out either way. */
+function chatTab(threadId: string, id: string | undefined): Tab {
   const tab = id ? tabOf(id) : defaultTab(threadId);
   if (!tab) throw new Error("No browser tab is open: open a page with browser_open.");
   lastUsed.set(threadId, tab.id);
+  return tab;
+}
+
+/** The tab an agent's tool works on: from now on, its pages load only the files that agent's may (browserFiles.ts). */
+export function agentTab(agent: AgentUse, id: string | undefined): Tab {
+  const tab = chatTab(agent.threadId, id);
+  usedBy(tab.files, agent.cwd);
   used(tab);
   return tab;
 }
 
-export const page = (tab: Tab) => ({ tab: tab.id, url: tab.dropped?.url ?? tab.view.webContents.getURL(), title: tab.dropped?.title ?? tab.view.webContents.getTitle() });
+export const page = (tab: Tab) => ({
+  tab: tab.id,
+  url: tab.dropped?.url ?? tab.view.webContents.getURL(),
+  title: tab.dropped?.title ?? tab.view.webContents.getTitle(),
+  ...(tab.blocked !== null && { blocked: `${tab.blocked} didn't load: it's outside this worktree. Go there with browser_navigate, which asks the user first.` }),
+});
 
 /**
  * A new tab beside the chat, in front in its column, its page to come (a preview's, its server starting): loading, with
@@ -257,19 +295,31 @@ export function pageComing(id: string, url: string): void {
   if (tab && !tab.dropped) emit("browser:state", id, { ...state(tab.view.webContents), url, loading: true });
 }
 
-export async function openPage(threadId: string, url: string) {
+/** An agent's page in a new tab; `file`, the file it's from (as it is on disk), which may load there: the agent asked for it. */
+export async function openPage(agent: AgentUse, url: string, file: string | null) {
   normalizeUrl(url); // a bad one is refused before a tab opens for it
-  const tab = openTab(threadId);
-  lastUsed.set(threadId, tab.id);
-  emit("browser:opened", threadId, tab.id);
+  const tab = openTab(agent.threadId);
+  usedBy(tab.files, agent.cwd);
+  if (file !== null) tab.files.allowed.add(file);
+  lastUsed.set(agent.threadId, tab.id);
+  emit("browser:opened", agent.threadId, tab.id);
   await load(tab.view.webContents, url);
   return page(tab);
 }
 
-/** Goes to `url` in the tab (or the chat's default one); with none open, in a new one. */
-export async function navigate(threadId: string, url: string, id?: string) {
-  if (!id && !defaultTab(threadId)) return openPage(threadId, url);
-  const tab = agentTab(threadId, id);
+/** An agent goes to `url` in the tab (or its chat's default one); with none open, in a new one. `file` as openPage's. */
+export async function navigate(agent: AgentUse, url: string, id: string | undefined, file: string | null) {
+  if (!id && !defaultTab(agent.threadId)) return openPage(agent, url, file);
+  const tab = agentTab(agent, id);
+  if (file !== null) tab.files.allowed.add(file);
+  await load(tab.view.webContents, url);
+  return page(tab);
+}
+
+/** A preview's page (the app's server's, or the work's) in its tab beside the chat. */
+export async function showPage(threadId: string, url: string, id: string) {
+  const tab = chatTab(threadId, id);
+  used(tab);
   await load(tab.view.webContents, url);
   return page(tab);
 }
@@ -321,10 +371,13 @@ export async function browserHandlers(dir: string) {
       const tab = tabOf(id);
       return tab.dropped ? { url: tab.dropped.url, title: tab.dropped.title, loading: false, canGoBack: false, canGoForward: false } : state(tab.view.webContents);
     },
-    browserNavigate: (id, url) => {
+    // The user's own address: a file's page loads, as in any browser (browserFiles.ts).
+    browserNavigate: async (id, url) => {
       const tab = tabOf(id);
       restore(tab);
-      return load(tab.view.webContents, addressUrl(url));
+      const address = addressUrl(url);
+      await userOpens(tab.files, address);
+      return load(tab.view.webContents, address);
     },
     browserBack: (id) => live(id)?.navigationHistory.goBack(),
     browserForward: (id) => live(id)?.navigationHistory.goForward(),

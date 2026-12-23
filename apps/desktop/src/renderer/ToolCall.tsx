@@ -237,14 +237,20 @@ function otherCall(name: string, part: Part, view: View): Step {
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
 }
 
+/**
+ * What an approval shows in its call's input's place, as main gives it: the command the runner will receive (any co-author
+ * trailer too); the file a page is from, and the files uploaded, as they are on disk (each link followed).
+ */
+const ASKED: Partial<Record<string, (summary: string) => Input>> = {
+  bash: (command) => ({ command }), run_in_terminal: (command) => ({ command }), start_preview: (command) => ({ command }),
+  browser_open: (url) => ({ url }), browser_navigate: (url) => ({ url }), browser_upload: (files) => ({ files: [files] }),
+};
+
 /** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
 function stepOf(part: Part, view: View, approval?: Approval): Step {
   const name = getToolName(part);
-  // Approvals show the command the runner will receive, including any co-author trailer.
-  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
-    ? { ...inputOf(part), command: approval.summary }
-    : inputOf(part);
-  return tools.get(name)?.(input) ?? otherCall(name, part, view);
+  const asked = approval?.tool === name ? ASKED[name]?.(approval.summary) : undefined;
+  return tools.get(name)?.({ ...inputOf(part), ...asked }) ?? otherCall(name, part, view);
 }
 
 /**

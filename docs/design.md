@@ -2017,6 +2017,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
+- **A browser tab's files** (`main/browserFiles.ts`): a page from a file (`file:`) reads any file it asks for (the app's own
+  window, loaded from `file://`, needs Electron's GrantFileProtocolExtraPrivileges on), and an agent drives the tab's page;
+  so every file a tab's page loads is checked, as it is on disk (each link followed): its page, frames, images, scripts and
+  fetches, and where its links, redirects and pop-ups go. Once an agent has used the tab, its worktree's files load; one outside
+  it only as the page itself, alone, once the user typed it there or allowed the agent's browser_open or browser_navigate,
+  which asks first ("Go to /Users/…/notes.html", Allow and Deny; Full access, unasked). Another page's link or redirect
+  there doesn't load: the agent's told to go there with browser_navigate. Till an agent uses the tab, only the user has: what
+  they typed loads, with what's in its folder. An upload's card shows its files as they are on disk too, and it uploads those.
 - **A run** (`RunView.tsx`): a read-only page in the Background tab (Running). Its bar shows ← Background › the run's
   name. For a background agent (even one the parent's turn waited on), show what it's for. For a review, the bot's
   robot and name, not a link. A command's breadcrumb shows the same program name as in the

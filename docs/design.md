@@ -674,9 +674,8 @@ if needed). Below 180px of title space, the project name disappears to keep the 
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
 readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
 hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
-`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows our own push icon, a
-circle with a line coming out below it (the stem every PR icon starts from, so the five read as one; `--muted`; no
-arrows, the user's call, Dec 22), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows `GitCommitHorizontal`
+(14, `--muted`), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
 `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or

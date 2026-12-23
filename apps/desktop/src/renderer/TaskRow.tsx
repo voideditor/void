@@ -1,5 +1,5 @@
 import { useQueries } from "@tanstack/react-query";
-import { createLucideIcon, LoaderCircle } from "lucide-react";
+import { GitCommitHorizontal, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
@@ -219,18 +219,8 @@ function RowTime({ at }: { at: number }) {
   return <span className="task-time">{since(at, now)}</span>;
 }
 
-/**
- * A push's: a circle with a line coming out below it, the stem every pull request's icon starts from, so the five read as
- * one (the user's call, Dec 22: "i dont want any arrows ... it should be like a circle with a line coming out of it below";
- * ArrowUp till then). Drawn as lucide's are.
- */
-const PushIcon = createLucideIcon("Push", [
-  ["circle", { cx: "12", cy: "6", r: "3", key: "tip" }],
-  ["path", { d: "M12 9v12", key: "stem" }],
-]);
-
 /** A push's icon (--muted, as its button's or its menu line's words are), or a pull request's in its state's color. */
-const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <PushIcon size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <GitCommitHorizontal size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
 
 /** A history's events, pushes one after another as one: the newest of them, and how many. */
 function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {

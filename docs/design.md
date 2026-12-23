@@ -689,7 +689,7 @@ heading's count is all of them. Within each person's rows, newest written to fir
 own chats', not its agents'), else when it was started or made (the user's call, Dec 21: "ordered by the time the user last
 sent a message, and not be draggable or reorderable"). A row keeps its place as its agents work, ask or finish (only its
 dot, its pull requests, its +N −M and its time tell) and rises to the top as you write to it; nothing's dragged into an
-order. In the sidebar, a session's row dragged onto another's merges it into that one, asked first (Moving sessions); a
+order. In the sidebar, a session's row dragged onto another's moves it under that one, asked first (Moving sessions); a
 click opens its own chat, as its dot is its own chat's (its tabs each have a row of their own under it there).
 
 ⌘-click picks a session (or takes it back); ⇧-click, the rows drawn from the last picked to it, in place of what was
@@ -1322,7 +1322,7 @@ whose line opens its page.
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
 (`ask_user_text`), request a secret (`ask_user_env_var`), suggest a plugin (`propose_plugin`), propose a new session
-(`propose_session`) or propose moving another session under its own (`propose_session_merge`). Void also asks for permission to run tools,
+(`propose_session`) or propose moving another session under its own (`propose_session_move`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
@@ -1359,8 +1359,8 @@ version's, above the user's next message; never above a steer, sent before its r
 question asked while the user's messages wait isn't asked at all (no card, no notification, no line left in the chat): its
 agent's told they wrote without seeing it and that their words come next, to answer, then ask again if it still needs to.
 Sending a regular message skips the choice and text questions, message drafts and proposals (a plugin, a session, a
-merge) waiting in that chat once the message is saved or queued. It never approves a tool, installs a plugin, or starts or
-merges a session.
+move) waiting in that chat once the message is saved or queued. It never approves a tool, installs a plugin, or starts or
+moves a session.
 Skipping the whole batch completes the call and leaves no question in the conversation.
 Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -1388,8 +1388,8 @@ in that reply (`use_plugin`); a tool that needs permission still shows its actua
 
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
 `Merge` for a move) and question (“Start “Fix the flaky login test”?”, “Move “Fix login” under this session?”), a line of
-what it'd be (`--text-sm`, `--muted`: “A new tab here”; a move's only when the other session has tabs, the user's words,
-Dec 23: “We'll move the session and its children to all be nested under this one.”), the agent's reason (`--text-md`), and
+what it'd be (`--text-sm`, `--muted`: “A new tab here”; a move's, the user's words, Dec 23: “We'll move the session under
+this one.”, with tabs “We'll move the session and its children to all be nested under this one.”), the agent's reason (`--text-md`), and
 for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Move**, then
 **Skip**; no default submit, so only a click starts or moves one. Started, the session is made in the proposing chat's
 project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
@@ -1763,7 +1763,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
   it); each as wide as its name, at most as a side tab is (220), its name cut short past that, at least 64 (a short name's
   middle never under the × laid over its end). In their order (where they
-  were dragged along the bar, else oldest first; one merged in from elsewhere after those there then: `Thread.tabOrder`),
+  were dragged along the bar, else oldest first; one moved in from elsewhere after those there then: `Thread.tabOrder`),
   the same chats as its row's: those linked to its own chat (`Thread.taskId`, shared/sessions.ts), wherever each works (the
   user's call, Dec 22: "we are simply saying one tab reports to the other. Where they work should be completely independent
   and unrelated"), a chat's folder only where it works, never whose it is; each with its × (one alone on a branch the app made
@@ -1831,17 +1831,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 23: "propose session should be runnable only by main"), a new one, a tab of its session (the user's
   call, Dec 22: "when the ai proposes starting a session, it should start a new tab"), named in one to three words as any
   session is, made as + makes one, its agent the user's (reporting to no one) and asked the prompt as the user's;
-  `propose_session_merge`, any chat's but a background agent's or a review's,
+  `propose_session_move`, any chat's but a background agent's or a review's,
   another of the user's sessions in the project (by its chat's id, from list_chats) moved under the chat's own, when both
   work on the same thing (`main/sessions.ts`; its card's Move). Moved, the other session's chats (its own and its tabs, closed ones too) are
   linked to this one's own chat (`taskId`; their tabs after those there, in the order they had), its own chat an agent of
   this one's Main agent (`parentId`), its tabs still its own chat's (nested under it, they go where it goes), its row gone
   from the board, and this one's row says what all of them are doing; each works where it
-  did: a merge changes links alone, no folder, branch or file (this one's line counts, history, archive and delete go over
+  did: a move changes links alone, no folder, branch or file (this one's line counts, history, archive and delete go over
   the folders its chats work in). Its side chats and background agents stay with the chats they're beside or helping.
-  Only the user's own sessions on this computer, in the same project (and team), both under way, can be merged, wherever
+  Only the user's own sessions on this computer, in the same project (and team), both under way, can be moved so, wherever
   each works (the repository's own checkout too), never one that repeats (nor one with a tab that does). The call returns
-  the tabs it gained, to reach with `message_agent`; the chats merged in and this session's Main
+  the tabs it gained, to reach with `message_agent`; the chats moved in and this session's Main
   agent are told by a line each, as a drag tells them (Moving sessions), but the chat that proposed it, which the
   call's answer tells.
   A child with background agents at work isn't done till their reports are in and that turn's
@@ -1854,8 +1854,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   them should be draggable out into the sidebar globally, or to another item in the sidebar to cluster with that group
   instead, it should show a modal showing what they are about to do"): every session and tab of yours on this computer
   moves by dragging it. A session (its row in the sidebar, or its own tab, the first) dropped onto another session's rows
-  (its own and its tabs' under it: one place), or onto the tab bar shown, is moved under that one, as Move on `propose_session_merge`'s card
-  merges, by the same rules (Agents): its chats that one's tabs, after its own, its own chat under that one's Main agent,
+  (its own and its tabs' under it: one place), or onto the tab bar shown, is moved under that one, as Move on `propose_session_move`'s card
+  moves it, by the same rules (Agents): its chats that one's tabs, after its own, its own chat under that one's Main agent,
   its tabs still its own chat's children; never one that repeats. A tab (any but a session's own: in its bar, or its row
   under its session's in the sidebar) dropped onto the sidebar, anywhere but a session's rows (its project lit), is a
   session of its own, a row in its project, no Main agent over it (linked to none); dropped onto another session's rows,
@@ -1864,11 +1864,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   to all be nested under …"). Every move changes links alone (the user's call, Dec 22: where chats work "should be
   completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
   change. A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first, in the
-  app's dialog, simply (the user's call, Dec 23: "the modal you show is insane"): its title and at most one sentence, then
-  Cancel or Move, nothing else. A tab onto another session: "Move “Write the tests” to “Fix totals”?", "We'll move this
+  app's dialog, simply (the user's call, Dec 23: "the modal you show is insane"): its title and one sentence, then Cancel
+  or Move, nothing else. A tab onto another session: "Move “Write the tests” to “Fix totals”?", "We'll move this
   session under “Fix totals”." (with children: "We'll move this session and its 2 children to all be nested under “Fix
-  totals”.", one: "its child"); a session onto another: "Move “Fix totals” under “Add the checkout flow”?", and only if it
-  has tabs, "We'll move the session and its children to all be nested under “Add the checkout flow”."; a tab out:
+  totals”.", one: "its child"); a session onto another: "Move “Fix totals” under “Add the checkout flow”?",
+  "We'll move this session under “Add the checkout flow”." (with tabs: "We'll move the session and its children to all be
+  nested under “Add the checkout flow”."); a tab out:
   "Move “Write the tests” out of “Fix totals”?", "We'll make this its own session." (with children: "We'll make this its
   own session, with its 2 children nested under it."). What it'd do is the main process's (`planJoin`, `planMove`),
   checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer

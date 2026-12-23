@@ -226,7 +226,7 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(!!tools.start_agent, !!context.lead);
     // A new session is its session's own chat's (Main) alone to propose (the user's call, Dec 23).
     assert.equal(!!tools.propose_session, context.main);
-    for (const name of ["propose_session_merge", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
+    for (const name of ["propose_session_move", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
 });

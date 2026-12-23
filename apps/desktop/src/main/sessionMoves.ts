@@ -15,7 +15,7 @@ import type { Store } from "./store";
 
 /**
  * Sessions moved by the user (docs/design.md, Moving sessions): one dropped on another (its row, or its own tab, on another's
- * row, or on the tab bar shown) moved under it, as Move on propose_session_merge's card moves one; a tab dropped on the sidebar,
+ * row, or on the tab bar shown) moved under it, as Move on propose_session_move's card moves one; a tab dropped on the sidebar,
  * a session of its own, or on another session's row, that one's tab, its children with it; a tab dragged along its bar, its
  * place there. Each asked first by what it'd do (its plan, the dialog's), then done; every chat it moves, and the Main agents
  * of the sessions it left and joined, told by a line. A move changes links alone (shared/sessions.ts): no folder, branch or
@@ -44,7 +44,7 @@ const among = async (store: Store, session: ThreadHead, chat: string) => list(["
 
 /**
  * `moved`, `from`'s chats (its own first), told they're `into`'s tabs now, and `into`'s Main agent of them, by a line each;
- * but `except`, the chat that proposed it (propose_session_merge), which its tool's answer tells.
+ * but `except`, the chat that proposed it (propose_session_move), which its tool's answer tells.
  */
 export async function tellJoined(store: Store, into: ThreadHead, { from, moved }: { from: ThreadHead; moved: readonly string[] }, except?: string): Promise<void> {
   const others = (await Promise.all(moved.filter((id) => id !== from.id).map((id) => store.info(id)))).flatMap((t) => (t ? [named(t)] : []));

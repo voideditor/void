@@ -211,7 +211,7 @@ async function asked(plan: () => Promise<MovePlan>, done: () => Promise<AppState
 }
 
 /** A session dropped on another (its rows in the sidebar, or its tab bar): merged into it, its chats that one's tabs. */
-const joinSession = (d: Dragged, into: string) => void asked(() => api.planJoin(d.session, into), () => api.joinSession(d.session, into), "Couldn’t merge these sessions", d.session);
+const joinSession = (d: Dragged, into: string) => void asked(() => api.planJoin(d.session, into), () => api.joinSession(d.session, into), "Couldn’t move that session", d.session);
 
 /** A tab dropped on the sidebar, a session of its own (`into` null); on another session (its rows, its tab bar), that one's tab. */
 const moveTab = (d: Dragged, into: string | null) => void asked(() => api.planMove(d.id, into), () => api.moveTab(d.id, into), "Couldn’t move that tab", d.id);

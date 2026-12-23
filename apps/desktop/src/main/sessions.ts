@@ -60,18 +60,18 @@ export function checkOwn(chat: ThreadHead, sender: Thread["creator"]): void {
 /** Two of the user's own sessions here, side by side on one board, both under way; never one that repeats. */
 function checkPair(into: ThreadHead, from: ThreadHead, sender: Thread["creator"]): void {
   if (from.id === into.id) throw new Error("That's this session. Choose another from list_chats.");
-  if (from.projectId !== into.projectId) throw new Error("That session is in another project: only sessions in the same project can be merged.");
+  if (from.projectId !== into.projectId) throw new Error("That session is in another project: a session only moves under another in its own.");
   if (from.teamId && into.teamId && from.teamId !== into.teamId) throw new Error("That session is in another team.");
   checkOwn(into, sender);
   checkOwn(from, sender);
-  if (from.recurringId) throw new Error(`${named(from)} repeats on a schedule, so it can't be merged into another session.`);
+  if (from.recurringId) throw new Error(`${named(from)} repeats on a schedule, so it can't move under another session.`);
 }
 
 /** A session's open tabs, by their links, in their order: none that repeats. */
 async function tabsOf(store: Store, session: ThreadHead): Promise<ThreadHead[]> {
   const tabs = tabsIn((await store.threads()).filter((t) => !t.archivedAt), session.id);
   const repeats = tabs.find((t) => t.recurringId);
-  if (repeats) throw new Error(`${named(repeats)}, a tab of ${named(session)}, repeats on a schedule, so ${named(session)} can't be merged into another session.`);
+  if (repeats) throw new Error(`${named(repeats)}, a tab of ${named(session)}, repeats on a schedule, so ${named(session)} can't move under another session.`);
   return tabs;
 }
 
@@ -82,7 +82,7 @@ export async function mergePlan(store: Store, into: ThreadHead, from: ThreadHead
 }
 
 /**
- * `from` moved under `into` (Move on a drag, or on propose_session_merge's card: sessionMoves.ts): its own chat and its
+ * `from` moved under `into` (Move on a drag, or on propose_session_move's card: sessionMoves.ts): its own chat and its
  * tabs `into`'s tabs now (linked to its own chat, after those there, in the order they had: `tabOrder`), so its row's gone
  * from the board and `into`'s has them all; its own chat a tab of `into`'s Main agent's (`parentId`), its tabs still its own
  * chat's children (nested under it, they go where it goes); its closed tabs linked to `into` too, to come back as its. Where

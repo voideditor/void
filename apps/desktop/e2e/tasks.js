@@ -5,7 +5,7 @@
 // one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
 // on a card: a new one (propose_session, Main's alone), skipped or started; another merged into its own
-// (propose_session_merge), its chats (another made in its worktree too) then tabs there, its row gone, its work lighting the
+// (propose_session_move), its chats (another made in its worktree too) then tabs there, its row gone, its work lighting the
 // task's row and its tab. Sessions are their chats' links, never their folders: moves change links alone, one in the
 // repository's own checkout merges too.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
@@ -534,7 +534,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });
   // A new session is Main's alone to propose (the user's call, Dec 23), as it just did; the tab has its other tools.
   const offered = (await ask(P, "/tools")).text.split(" ");
-  check(!offered.includes("propose_session") && offered.includes("propose_session_merge"), "the tab itself isn't offered propose_session", offered);
+  check(!offered.includes("propose_session") && offered.includes("propose_session_move"), "the tab itself isn't offered propose_session", offered);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
 
@@ -547,20 +547,20 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const L = { id: beside.threadId };
   check(saved(L).taskId === M.id && !saved(L).role, "made in a worktree a session works in: that session's tab, linked to it as it's made", { taskId: saved(L).taskId, role: saved(L).role });
 
-  // ---- propose_session_merge: never this session itself; asked (Move), the other's chats tabs here, its row gone from the
+  // ---- propose_session_move: never this session itself; asked (Move), the other's chats tabs here, its row gone from the
   // board, each still working where it did
-  message = await ask(O, tool("propose_session_merge", { session: O.id, reason: "Same work." }));
-  check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_merge")?.errorText ?? ""), "propose_session_merge with its own session: refused, nothing asked");
+  message = await ask(O, tool("propose_session_move", { session: O.id, reason: "Same work." }));
+  check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with its own session: refused, nothing asked");
   const mergedFrom = saved(M).worktreePath;
-  message = await decide(O, tool("propose_session_merge", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
+  message = await decide(O, tool("propose_session_move", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
   const [joined, alongside] = [saved(M), saved(L)];
   check(
-    outputOf(message, "propose_session_merge")?.merged === true && joined.role === "agent" && joined.parentId === O.id && !alongside.parentId &&
+    outputOf(message, "propose_session_move")?.moved === true && joined.role === "agent" && joined.parentId === O.id && !alongside.parentId &&
       [joined, alongside].every((t) => t.taskId === O.id && t.tabOrder !== undefined && t.worktreePath === mergedFrom) && !(mergedFrom in layout().branches),
-    "propose_session_merge, merged: its chats (its own, the one beside it) tabs of this session's, linked to it, its own under this one's Main agent; each still working where it did",
-    { output: outputOf(message, "propose_session_merge"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], links: [joined.taskId, alongside.taskId], places: [joined.worktreePath, alongside.worktreePath] },
+    "propose_session_move, moved: its chats (its own, the one beside it) tabs of this session's, linked to it, its own under this one's Main agent; each still working where it did",
+    { output: outputOf(message, "propose_session_move"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], links: [joined.taskId, alongside.taskId], places: [joined.worktreePath, alongside.worktreePath] },
   );
-  check(JSON.stringify(outputOf(message, "propose_session_merge")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
+  check(JSON.stringify(outputOf(message, "propose_session_move")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
   check((await lines()).includes("Moved “Fix the login page” under this session"), "its call's line says it moved it under this session", await lines());
   await until(async () => (await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))).includes("Agent 3"), 5000);
   check(JSON.stringify(await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]), "their tabs here, after those there, both on its branch", await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place)));
@@ -583,7 +583,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await showChat("Other work");
   const sideRow = (title) => page.locator(`.project-tasks .row:not(.sub)[data-title="${title}"]`);
   const told = (t, head) => until(() => saved(t).messages.some((m) => m.app && m.text.startsWith(`[agent report] ${head}\n`)), 5000);
-  /** The dialog a drop asks first in (MovePreview): its title and its words (none: null), then Move clicked. */
+  /** The dialog a drop asks first in (MovePreview): its title and its words, then Move clicked. */
   const answer = async () => {
     const dialog = page.getByRole("alertdialog");
     await dialog.waitFor({ timeout: 10000 });

@@ -92,14 +92,6 @@ function AlertButtons({ question, ready, onAnswer }: { question: Confirmation; r
 }
 
 /** Asks the user something in the app's own dialog, one question at a time. */
-/** A question with nothing more to say (a move's: MovePreview.tsx) has no words under its title, nor says it's described. */
-const described = (question: Confirmation | null) => (question && !question.description ? { "aria-describedby": undefined } : {});
-
-function Description({ question }: { question: Confirmation | null }) {
-  if (question && !question.description) return null;
-  return <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>;
-}
-
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [question, setQuestion] = useState<Confirmation | null>(null);
   const [typed, setTyped] = useState("");
@@ -132,9 +124,9 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       <AlertDialog.Root open={question !== null} onOpenChange={(open) => !open && cancel()}>
         <AlertDialog.Portal>
           <AlertDialog.Overlay className="overlay alert-overlay" onClick={question?.cancelOnBackdrop ? cancel : undefined} />
-          <AlertDialog.Content className="alert" {...described(question)}>
+          <AlertDialog.Content className="alert">
             <AlertDialog.Title className="alert-title">{question?.title}</AlertDialog.Title>
-            <Description question={question} />
+            <AlertDialog.Description className="alert-description">{question?.description}</AlertDialog.Description>
             {question?.typed && <TypedField typed={question.typed} value={typed} onChange={setTyped} onDone={() => answer(true)} />}
             {question && <AlertButtons question={question} ready={ready} onAnswer={answer} />}
             {question?.cancelOnBackdrop ? <AlertDialog.Cancel asChild><DialogClose /></AlertDialog.Cancel> : <DialogClose onClick={cancel} />}

@@ -17,7 +17,7 @@ const skipped = (answer: RequestAnswer) => ({ skipped: true as const, note: answ
 /**
  * Sessions proposed to the user (docs/design.md, Agents; main/sessions.ts): a new one, a tab of the chat's own session made
  * only as they start it, Main's alone to propose (the user's call, Dec 23: "propose session should be runnable only by
- * main"); and any chat's (but a background agent's or a review's), another of their sessions to merge into its own, its chats
+ * main"); and any chat's (but a background agent's or a review's), another of their sessions to move under its own, its chats
  * this one's tabs then.
  */
 export function sessionTools(ctx: ToolContext, store: Store) {
@@ -40,7 +40,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
   });
   return {
     ...(ctx.main && { propose_session }),
-    propose_session_merge: tool({
+    propose_session_move: tool({
       description:
         "Propose moving another of the user's sessions in this project under this one, when both work on the same thing: its chats become agent tabs of this session, each still working where it does, and its row leaves the board. It waits for the user to move it or skip it. Find the session with list_chats (kind task).",
       inputSchema: z.strictObject({
@@ -56,13 +56,13 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         if (ctx.signal.aborted || (await ctx.unread?.())) return { session: from.title, shown: false, note: NOT_ASKED };
         const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, chats: 1 + plan.agents.length, reason });
         if (answer !== true) return { session: from.title, ...skipped(answer) };
-        const moved = await mergeSessions(store, into, from);
+        const joined = await mergeSessions(store, into, from);
         // Told as a drag tells them (the user's call, Dec 22): but this chat, which this answer tells.
-        await tellJoined(store, into, { from, moved }, ctx.threadId);
+        await tellJoined(store, into, { from, moved: joined }, ctx.threadId);
         stateChanged();
         const family = await familyOf(store, await store.need(into.id));
-        const tabs = family.filter((m) => moved.includes(m.chat.id)).map((m) => ({ id: m.chat.id, title: m.chat.title }));
-        return { merged: true, session: from.title, tabs, note: "Its chats are tabs of this session now, each still working where it did: reach them with message_agent by name." };
+        const tabs = family.filter((m) => joined.includes(m.chat.id)).map((m) => ({ id: m.chat.id, title: m.chat.title }));
+        return { moved: true, session: from.title, tabs, note: "Its chats are tabs of this session now, each still working where it did: reach them with message_agent by name." };
       },
     }),
   };

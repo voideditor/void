@@ -980,14 +980,14 @@ async function teamScreens() {
   }
 
   // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Start or
-  // Skip. Then another of the user's moved under this one (propose_session_merge), Fix totals: its chats nested here. Skipped.
+  // Skip. Then another of the user's moved under this one (propose_session_move), Fix totals: its chats nested here. Skipped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
     const card = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     const proposals = [
       ["chat-proposal", "propose_session", { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
-      ["chat-proposal-merge", "propose_session_merge", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
+      ["chat-proposal-move", "propose_session_move", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
     ];
     for (const [name, tool, input] of proposals) {
       await page.fill(".thread-composer textarea", `/tool ${tool} ${JSON.stringify(input)}`);

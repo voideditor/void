@@ -166,7 +166,7 @@ export interface Api {
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /**
    * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
-   * `from`'s chats `into`'s tabs, as Move on propose_session_merge's card makes them, each told by a line.
+   * `from`'s chats `into`'s tabs, as Move on propose_session_move's card makes them, each told by a line.
    */
   planJoin: (from: string, into: string) => Promise<MovePlan>;
   joinSession: (from: string, into: string) => Promise<AppState>;

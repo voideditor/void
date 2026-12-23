@@ -3,17 +3,17 @@ import type { Confirmation } from "./ConfirmDialog";
 
 /**
  * A move's question, asked as it's dropped (docs/design.md, Moving sessions; the user's calls, Dec 22: "it should show a modal
- * showing what they are about to do", then "the modal you show is insane"): its title, and at most one sentence of what it
- * does; Cancel, or Move.
+ * showing what they are about to do", then "the modal you show is insane"): its title, and one sentence of what it does;
+ * Cancel, or Move.
  */
 
 const q = (chat: Pick<MoveBrief, "title">) => `“${chat.title}”`;
 /** "its child", "its 3 children": the tabs a tab started, which go with it. */
 const childrenOf = (n: number) => (n === 1 ? "its child" : `its ${n} children`);
 
-/** A session moved under another (planJoin's): its chats that one's tabs; said only if it has tabs. */
+/** A session moved under another (planJoin's): its chats that one's tabs. */
 function joinQuestion({ from, into, moving }: Extract<MovePlan, { kind: "join" }>): Confirmation {
-  const description = moving.length > 1 ? `We'll move the session and its children to all be nested under ${q(into)}.` : null;
+  const description = moving.length > 1 ? `We'll move the session and its children to all be nested under ${q(into)}.` : `We'll move this session under ${q(into)}.`;
   return { title: `Move ${q(from)} under ${q(into)}?`, description, action: "Move" };
 }
 

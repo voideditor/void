@@ -753,7 +753,8 @@ async function teamScreens() {
     await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
-    await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
+    // Its calls: a line, or a run of them, closed (as a chat's: the user's call, Dec 22).
+    await page.locator(".side-body .running-item .run-view :is(.tool-call, .tool-group)").first().waitFor();
     await sleep(800);
     await shot("running-agent");
     await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();

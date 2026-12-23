@@ -128,7 +128,7 @@ export function Picker({ label, icon, value, placeholder, options = [], groups =
 
 /**
  * A pill with a searchable list. Match the displayed names only, never the underlying values (worktree paths). `tip`: what
- * picking does, where its name doesn't say (a chat's branch's), its tooltip. `onWarm`: it's about to open (pointed at, or
+ * picking does, where its name doesn't say (a chat's branch's), its tooltip at its right, held while its menu's open. `onWarm`: it's about to open (pointed at, or
  * focused), for choices read as it opens to be read by then (useBranchPicker).
  */
 export function SearchPicker({ label, icon, value, options, onChange, onOpenChange, onWarm, search, empty, tip }: {
@@ -167,7 +167,8 @@ export function SearchPicker({ label, icon, value, options, onChange, onOpenChan
   );
   return (
     <Popover.Root modal open={open} onOpenChange={setOpen}>
-      {tip ? <Tip label={tip}>{trigger}</Tip> : trigger}
+      {/* What picking does, at its right: there while it's pointed at, and all the while its menu's open (the user's call). */}
+      {tip ? <Tip label={tip} side="right" held={open}>{trigger}</Tip> : trigger}
       <Popover.Portal>
         <Popover.Content asChild aria-label={label} align="start" sideOffset={6} {...bounds} onCloseAutoFocus={back.restore}>
           <Command className="menu select-menu command" label={search} defaultValue={value}

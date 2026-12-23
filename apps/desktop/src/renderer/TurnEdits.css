@@ -48,15 +48,9 @@
   white-space: nowrap;
 }
 
-.turn-edits-undo,
-.turn-edits-undone {
+/* At the head's right, 6 from its edge. */
+.turn-edits-view {
   margin-left: auto;
-}
-
-.turn-edits-undone {
-  padding: 0 8px;
-  color: var(--muted);
-  font-size: var(--text-sm);
 }
 
 /* Its first four files, a row each; the rest in Changes. */
@@ -66,11 +60,6 @@
   gap: 2px;
   padding: 4px;
   border-top: 1px solid var(--border);
-}
-
-/* Undone, what it changed is no longer in the worktree: still there to read. */
-.turn-edits[data-undone] :is(.turn-edits-files, .turn-edits-head .line-counts) {
-  opacity: var(--dimmed);
 }
 
 .turn-edits-file {

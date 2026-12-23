@@ -54,7 +54,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // review bot (Bots' +, a project's menu): its onboarding plays as it opens and closes (its words rising in, its Next filling
 // as it's read, itself drawn into the +), so its frames are neither the one before nor the one after; bot-page.js does it.
 // A chat's branches (Switch to …: ChatBranch): one picked sends the chat a message.
-const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|undo edits|switch to)\\b";
+const DENY = "^(session$|new review bot|send|stop|connect|delete|remove|archive|merge|create pr|create|refine|auto-merge|push|review|skip|not now|auto-push|auto-pr|start|run|resume|retry|compact|sign out|log out|disconnect|leave|revoke|reset|uninstall|install|update|restart|deny|allow|mark as done|restore|move to|continue in void|existing github repo|new github repo|local|existing folder|new folder|in progress \\d|switch to)\\b";
 // The Plugins page's Add too: it adds a plugin (signing in, or running a package's command), which can't be undone here.
 const PLUGINS_DENY = `${DENY.slice(0, -3)}|add)\\b`;
 

@@ -365,8 +365,8 @@ test("the task warning leads to the interrupted agent and clears when it resumes
   await agent(app, false);
   const row = page.locator('.kanban .task-row[data-title="Review changes"]');
   await row.locator(".interrupted-icon").waitFor();
-  await page.locator('.kanban-group[data-group="canceled"] .kanban-heading[aria-expanded="false"]').click();
-  await page.locator('.kanban .task-row[data-title="Canceled task"] .task-state > .state-icon[data-state="canceled"]').waitFor();
+  // One canceled before statuses went: in Sessions as any other (the user's call, Dec 21).
+  await page.locator('.kanban-group[data-group="sessions"] .task-row[data-title="Canceled task"]').waitFor();
   await row.click();
   await page.locator(`.thread[data-chat="${child.id}"]`).waitFor();
   await page.locator('.main-tab[aria-selected="true"] .interrupted-icon').waitFor();

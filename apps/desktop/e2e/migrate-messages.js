@@ -76,12 +76,11 @@ test("numbered conversations keep visible words and files, but commentary never 
 
 test("undoing nested edits cannot revive private replies or old controls", async (t) => {
   const previous = [user("original", "[1] First"), reply("hidden", "PRIVATE original"), user("mark", "[done 1]")];
-  const edited = [user("edit", "[text 1] Second", { edit: { previous, files: "checkpoint" } }), reply("hidden2", "PRIVATE edited")];
+  const edited = [user("edit", "[text 1] Second", { edit: { previous } }), reply("hidden2", "PRIVATE edited")];
   const chat = await load(t, { mode: "spec", messages: [user("latest", "[text 1] Third", { edit: { previous: edited } })] });
   assert.deepEqual(visible(chat.messages), [text("Third")]);
   const once = chat.messages[0].edit.previous;
   assert.deepEqual(visible(once), [text("Second")]);
-  assert.equal(once[0].edit.files, "checkpoint");
   const twice = once[0].edit.previous;
   assert.deepEqual(visible(twice), [text("First"), text("Completed request — First")]);
 });

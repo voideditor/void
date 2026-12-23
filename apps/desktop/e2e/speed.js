@@ -19,9 +19,8 @@
 // two; a moment of pointing showing nothing, the main thread or the page's held, fails). The limits are for the Mac they were
 // set on; on a slower computer (CI's), each is as many times as long as a calibration timed first takes it longer (REFERENCE).
 // A turn's edits, in a worktree of 3000 files more: a file under a reply picked, Changes on the turn's diff at that file (a
-// pick's limits); Undo asked first (a switch's), shown undone (making something's), its files put back on disk at 300ms and
-// 800ms; and what a turn's edits add to the end of its reply (its checkpoint, its files read, its block drawn), over a reply
-// that edits none, at 150ms and 400ms.
+// pick's limits); and what a turn's edits add to the end of its reply (its checkpoint, its files read, its block drawn), over
+// a reply that edits none, at 150ms and 400ms.
 // ⌘K's search of the chats: opened and shut at a switch's limits; a word typed, the chats with it shown (its 150ms rest, then
 // the chats' files read as it's asked: there's no index), a word one chat has (every file read) and one most have, at 400ms and
 // 800ms; and one found, picked, its chat of 500 messages at that message, at a chat shown the first time's.
@@ -87,8 +86,6 @@ const SEARCH = { median: 400, worst: 800 };
 const FRAME = { median: 34, worst: 200 };
 /** What waits on git: a new worktree's chat. */
 const GIT = { median: 3000, worst: 8000 };
-/** A turn's edits put back (Undo, once asked): from the click to its files on disk as they were, in a worktree of 3000 files. */
-const UNDO = { median: 300, worst: 800 };
 /** What a turn's edits add to the end of its reply (the checkpoint as it ends, its files read, its block drawn), over one with none. */
 const TURN_END = { median: 150, worst: 400 };
 /**
@@ -1174,8 +1171,8 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("another worktree, picked in it", chosen, SWITCH);
   }
 
-  // ---- a turn's edits: a file under a reply picked, Changes beside the chat on that turn's diff, gone to it; Undo, asked
-  // first, shown undone, its files put back; and what a turn's edits add to the end of its reply, over one that edits none
+  // ---- a turn's edits: a file under a reply picked, Changes beside the chat on that turn's diff, gone to it; and what a
+  // turn's edits add to the end of its reply, over one that edits none
   {
     await show(edited);
     const blocks = ".messages:not([hidden]) .turn-edits";
@@ -1200,35 +1197,6 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     }
     within("a file under a turn's reply, picked: Changes on the turn's diff, at that file", picked, PICKED);
 
-    const asked = [];
-    const undone = [];
-    const putBack = [];
-    for (const k of [5, 4, 3, 2, 1]) {
-      asked.push(await timed(await clickOn(page.locator(blocks).nth(k).locator('button[aria-label="Undo edits"]')), () => !!document.querySelector(".alert")));
-      const file = path.join(EDITS_TREE, "src", nameOf(k));
-      const before = git(EDITS_TREE, "show", `${edited.messages[2 * k + 1].edits.from}:src/${nameOf(k)}`);
-      const confirm = await clickOn(page.locator(".alert").getByRole("button", { name: "Undo", exact: true }));
-      const began = Date.now();
-      // git writes a file it puts back anew: gone, a moment, between.
-      const read = () => {
-        try {
-          return fs.readFileSync(file, "utf8").trim();
-        } catch {
-          return null;
-        }
-      };
-      const back = (async () => {
-        while (read() !== before && Date.now() - began < 20000) await sleep(5);
-        return Date.now() - began;
-      })();
-      undone.push(await timed(confirm, (k) => !!document.querySelectorAll(".messages:not([hidden]) .turn-edits")[k]?.querySelector(".turn-edits-undone"), k));
-      putBack.push(await back);
-      await idle();
-    }
-    within("Undo, under a turn's reply: asked first", asked, SWITCH);
-    within("Undo, asked: the turn's edits shown undone", undone, MAKE);
-    within("Undo, asked: the turn's files put back on disk, in a worktree of 3000 files", putBack, UNDO);
-
     /** The reply to the message just sent has ended, its output `mark` in it, and the chat has `count` blocks of edits. */
     const ended = ([mark, count]) =>
       [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .reply")].at(-1)?.textContent.includes(mark) === true &&
@@ -1241,11 +1209,6 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
       await idle();
       return time;
     };
-    // The agent's told of the edits undone with the next message, not timed: the mock answers it in words.
-    await page.fill(".thread-composer textarea", "Noted the undo (quiet)");
-    await page.press(".thread-composer textarea", "Enter");
-    await page.waitForFunction(() => [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .reply")].at(-1)?.textContent.includes("Noted.") && !document.querySelector('.thread-composer button[aria-label="Stop"]'));
-    await idle();
     const added = [];
     let count = await page.locator(blocks).count();
     for (let r = 0; r < 5; r++) {

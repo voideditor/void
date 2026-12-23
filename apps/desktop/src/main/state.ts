@@ -204,9 +204,10 @@ const readState = shareNext((): Promise<AppState> =>
     const threads = allThreads.filter((t) => !isHiddenChat(t) && t.role !== "background" && inView(t)).sort((a, b) => a.createdAt - b.createdAt);
     const projects = await Promise.all(ordered.items.map((l) => shownProject(l, threads, layout, own)));
     if (JSON.stringify([layout.projects, layout.worktrees]) !== before) await store.saveLayout(layout);
-    const [recurrings, reviewers, runs, background, localAccount] = await Promise.all([
+    const [recurrings, reviewers, runs, background, localAccount, labels] = await Promise.all([
       recurring.list(), repoReviewers.list(), reviewRuns.list(), backgroundWork(store),
       !cloudState().me && threads.some((t) => t.creator) ? currentAccount() : null,
+      store.labels(),
     ]);
     const cloud = cloudState();
     const accountId = cloud.me?.id ?? localAccount?.id;
@@ -231,6 +232,7 @@ const readState = shareNext((): Promise<AppState> =>
       // those saved from a task's reviewer agent, from while tasks had those (`when`).
       repoReviewers: inShown(reviewers.filter((r) => r.runs.kind === "local" && !r.when)),
       reviewRuns: inShown(runs),
+      labels,
     });
   }),
 );

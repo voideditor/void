@@ -223,8 +223,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
     "each bot's row: its robot where a task's status icon is, in --muted as every icon is, its name where a task's title is",
     robots,
   );
-  // Nothing on it says where it runs (it always runs here): where a task's priority is, nothing till it has one.
-  check((await botRow("Tests").locator(".task-priority > *").count()) === 0, "nothing on a bot's row says where it runs: its priority's place empty till it has one");
+  // Nothing on it says where it runs (it always runs here): nothing between its name and its ⋯.
+  const botColumns = await botRow("Tests").evaluate((r) => [...r.children].map((c) => c.className));
+  check(same(botColumns, ["task-state", "task-title", "task-time", "row-buttons task-more"]), "nothing on a bot's row says where it runs: nothing between its name and its ⋯", botColumns);
   await openBot("Tests");
   const opened = await page.evaluate(() => {
     const bot = document.querySelector(".bot-page");
@@ -1039,12 +1040,9 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   const byRight = await botMenu("Tests", "right-click");
-  check(same(byMore, ["Priority", "—", "Rename R", "—", "Delete… D"]) && same(byRight, byMore), "a bot's ⋯ and its right-click: the same menu, Priority, Rename, Delete…, each with its key", { byMore, byRight });
-  // Its Priority, picked: shown where a task's is, saved.
-  await page.getByRole("menuitem", { name: "Priority" }).hover();
-  await page.getByRole("menuitem", { name: /^High/ }).click();
-  const prioritized = await until(async () => (await botRow("Tests").locator(".task-priority .row-button").getAttribute("aria-label", { timeout: 500 }).catch(() => null)) === "Priority: High" && reviewers().find((r) => r.name === "Tests")?.priority === "high", 5000);
-  check(!!prioritized, "its Priority picked: shown where a task's is, and saved", reviewers().find((r) => r.name === "Tests"));
+  check(same(byMore, ["Rename R", "—", "Delete… D"]) && same(byRight, byMore), "a bot's ⋯ and its right-click: the same menu, Rename, Delete…, each with its key (no Priority)", { byMore, byRight });
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
   // Rename: in its row, as a task's is; saved.
   await botMenu("Tests", "⋯");
   await page.getByRole("menuitem", { name: /^Rename/ }).click();

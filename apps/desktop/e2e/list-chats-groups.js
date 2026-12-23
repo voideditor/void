@@ -34,8 +34,9 @@ const file = (id) => path.join(world.DATA, "threads", `${id}.json`);
 const saved = (id) => JSON.parse(fs.readFileSync(file(id), "utf8"));
 const edit = (id, fields) => fs.writeFileSync(file(id), JSON.stringify({ ...saved(id), ...fields }));
 
-// Two groups: the checkout's and the totals' tasks in Payments, the docs' in Docs; the repo's setup in none.
-fs.writeFileSync(path.join(world.DATA, "labels.json"), JSON.stringify([{ id: "l-pay", name: "Payments", color: "green" }, { id: "l-docs", name: "Docs", color: "purple" }]));
+// Two groups: the checkout's and the totals' tasks in Payments, the docs' in Docs; the repo's setup in none. Docs saved blue,
+// as a group could be till Dec 22, is purple (labelsFrom: no group's blue or orange since, the user's call), never dropped.
+fs.writeFileSync(path.join(world.DATA, "labels.json"), JSON.stringify([{ id: "l-pay", name: "Payments", color: "green" }, { id: "l-docs", name: "Docs", color: "blue" }]));
 edit(world.ids.checkout, { labelId: "l-pay" });
 edit(world.ids.totals, { labelId: "l-pay" });
 edit(world.ids.docs, { labelId: "l-docs" });

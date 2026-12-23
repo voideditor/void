@@ -499,13 +499,12 @@ svg {
   visibility: hidden;
 }
 
-/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at); a sidebar session's ⋯ while it's
-   the one shown too (Mathew's call, Dec 20: "if row is selected in sidebar it should show ..."), its status staying at its start. */
+/* Shown while their row's pointed at, or its menu's open (a row's keys, while it's pointed at); a sidebar session's ⋯ too, never
+   just for being the one shown (the user's call, Dec 22: "only do it on hover like everyting else"; it was Mathew's, Dec 20). */
 .row:hover .row-keys,
 .row:hover .row-buttons,
 .row[data-state="open"] .row-buttons,
 .row:has(.row-button[aria-expanded="true"]) .row-buttons,
-.row.selected > .row-end > .row-buttons,
 :is(.task-row, .bot-row):hover .row-buttons,
 :is(.task-row, .bot-row)[data-state="open"] .row-buttons,
 :is(.task-row, .bot-row):has(.row-button[aria-expanded="true"]) .row-buttons {
@@ -581,7 +580,7 @@ svg {
   margin-right: 0;
 }
 
-.row:is(:hover, .selected, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
+.row:is(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])) .row-end:has(.row-buttons) > .row-mark {
   visibility: hidden;
 }
 
@@ -1027,8 +1026,8 @@ svg {
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
-/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. */
-.state-icon > .activity-dot {
+/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. A run's own (RunView's), a row's 8. */
+.state-icon[data-state] > .activity-dot {
   width: 6px;
   height: 6px;
 }

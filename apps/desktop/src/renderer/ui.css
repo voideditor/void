@@ -889,11 +889,9 @@
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
-[data-color="orange"] { --label-color: var(--label-orange); }
 [data-color="yellow"] { --label-color: var(--label-yellow); }
 [data-color="green"] { --label-color: var(--label-green); }
 [data-color="teal"] { --label-color: var(--label-teal); }
-[data-color="blue"] { --label-color: var(--label-blue); }
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
@@ -1000,10 +998,14 @@
   margin-left: auto;
 }
 
-/* Its colors in one row as wide as its name's field, the room between them even. */
+/*
+ * Its colors in a row, 8 apart (a ring 3 out never meeting the next), from where its name's words start: the field's 8 in,
+ * past its 1 of border (the user's call, Dec 22: "the colors are all the way up to the edge but have big spacing between").
+ */
 .label-swatches {
   display: flex;
-  justify-content: space-between;
+  gap: 8px;
+  padding-left: 9px;
 }
 
 .label-swatch {
@@ -1910,7 +1912,8 @@
   display: contents;
 }
 
-.menu-value + .menu-sub-chevron {
+/* Before a submenu's chevron, what's picked in it, or its key (Group's G): the chevron right after it. */
+:is(.menu-value, .menu-key) + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;
 }

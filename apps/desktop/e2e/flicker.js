@@ -755,13 +755,13 @@ function installRecorder() {
     // Keep a group of calls running until the tab is back, then let it advance without adding any lines. Each says it's begun
     // (../holding-<name>), so what's checked waits on it.
     const hold = (name) => `bash {"command":"touch ../holding-${name}; for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
-    // The plan comes after the quick command, so the first Running tools we see with it is the held one.
-    // Give the mock a thinking interval between the two held calls (providers/mock.ts).
+    // The plan comes after the quick command (Running echo), so the first Running touch we see with it is the held one (each
+    // held call's program is touch). Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
     await page.fill(".composer textarea", prompt.join("\n"));
     await page.press(".composer textarea", "Enter");
     await page.locator(".chat-plan .todo-step.in_progress").waitFor();
-    await page.locator('.tool-group-title:text-is("Running tools")').waitFor();
+    await page.locator('.tool-group-title:text-is("Running touch")').waitFor();
     const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
     // Replay the switch with one old frame planted after the new tab painted.
     const reversal = between([away[0], away.at(-1), away[0], away.at(-1)]);
@@ -771,14 +771,14 @@ function installRecorder() {
       await backToMain();
       // Release the first call only once its frame was recorded, even on a busy Mac.
       const recorded = (tool) => page.waitForFunction((name) => window.flicker.last()?.tool === name, tool);
-      await recorded("Running tools");
+      await recorded("Running touch");
       fs.writeFileSync(path.join(WORK, "next"), "");
       // The next call comes after a second's thinking (the mock's /tool@1000), on the same line.
       while (!fs.existsSync(path.join(WORK, "holding-finish"))) await sleep(50);
-      await recorded("Running tools");
+      await recorded("Running touch");
     }, shown("Beta chat"), ["tool", "thinking"]);
     const states = tools.map((f) => `${f.tool}${f.thinking ? " Thinking" : ""}`).filter((s, i, all) => s !== all[i - 1]);
-    check(states.join(" / ") === "Running tools", "the run's one line says Running tools between its calls too: Thinking never splits off it", states);
+    check(states.join(" / ") === "Running touch", "the run's one line names its call between its calls too: Thinking never splits off it", states);
     fs.writeFileSync(path.join(WORK, "finish"), "");
     await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
     await agentTab("Beta short").click();

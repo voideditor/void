@@ -142,14 +142,13 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   });
   check(scrolled?.away && scrolled.afterPlan && scrolled.visible, "The Background link follows the checklist, scrolls out of view with the chat and returns at the bottom", scrolled);
 
-  // ---- the task's agent, counted separately from the Background link, and only in the Main agent's chat
+  // ---- the task's agent: its tab's dot says it's at work, not a count in the Main agent's chat (the user's call, Dec 22)
   await ask(tool("start_agent", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
   const branch = resultOf("start_agent");
-  const counted = await until(() => strip.getByText("1 agent running", { exact: true }).isVisible(), 5000);
+  const tabLit = await until(() => page.locator(`.main-header .main-tab-item:has-text("Agent 1") .activity-dot${dot}`).isVisible(), 5000);
   const background = strip.locator(".running-line");
-  const agentIcon = strip.locator('[role="status"] > .lucide-layers');
-  check(counted && (await agentIcon.isVisible()) && !(await strip.locator(".spin").count()) && (await background.innerText()) === "1 background agent and 1 command running",
-    "1 agent running with a static Layers icon, separate from the Background link", await strip.allInnerTexts());
+  check(tabLit && (await strip.locator('[role="status"]').count()) === 0 && (await strip.allInnerTexts()).length === 1 && (await background.innerText()) === "1 background agent and 1 command running",
+    "a task's agent at work: its tab's dot, and only the Background link in the Main agent's chat", await strip.allInnerTexts());
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   const agentChat = page.locator(`.thread[data-chat="${branch.id}"]`);
   await agentChat.locator(".thread-composer textarea").waitFor();

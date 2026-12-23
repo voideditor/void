@@ -12,7 +12,7 @@ import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, reachTab, tabAttention } from "./taskTabs";
+import { agentTabs, linesOf, reachTab, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, useHeldKept } from "./chatMessages";
@@ -251,7 +251,7 @@ function SessionTitle({ task }: { task: ThreadInfo }) {
 function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot } = shell;
-  useSeen(state, thread ?? null);
+  useSeen(thread ?? null);
   useChangesFirst(shell);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
@@ -357,7 +357,7 @@ function TaskTabs({ shell, actions }: PageProps) {
   return (
     <MainTabs
       manager={!!chat || !agentThread}
-      attention={tabAttention(shell.state, chat)}
+      state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
@@ -378,8 +378,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
     const mine = state.requests.filter((r) => r.threadId === thread?.id);
     return mine.length > 0 ? mine : noRequests;
   }, [state.requests, thread?.id]);
-  // Don't count background agents or finished replies whose reports are held for the rest.
-  const runningAgents = shell.agentChats?.filter(({ chat }) => chat.role === "agent" && state.replying.includes(chat.id)).length ?? 0;
   // Its task's bots reviewing, as its column's Background tab lists them (under Running, with the others).
   const runningBots = shell.reviewRuns.filter((r) => r.review.state === "running").length;
   const incoming = state.teammateRequests.filter((r) => r.chatId === thread?.id);
@@ -397,7 +395,6 @@ function KeptThreads({ shell, actions, kept }: PageProps & Pick<ChatProps, "kept
                 thread={chat}
                 requests={shown ? requests : noRequests}
                 pendingMessages={shown && (shared || incoming.length > 0) && <ChatRequests chat={chat} requests={incoming} shell={shell} />}
-                runningAgents={chat.id === shell.taskRoot?.id ? runningAgents : 0}
                 runningBots={chat.id === shell.taskRoot?.id ? runningBots : 0}
                 work={state.work[chat.id] ?? noWork}
                 onOpenWork={(id) => actions.openBesideChat(chat.id, (p) => openRunning(p, { kind: "work", chat: chat.id, id }))}

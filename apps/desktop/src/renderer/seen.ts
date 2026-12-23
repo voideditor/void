@@ -15,24 +15,27 @@ export function taskChats(state: AppState, thread: ThreadInfo): ThreadInfo[] {
   return state.threads.filter((t) => t.worktreePath !== null && taskOf(t.worktreePath) === task);
 }
 
-/** The chat shown: seen now, and again as its task's agents finish while it's shown, so its row on the board has no blue dot. */
-export function useSeen(state: AppState, thread: ThreadInfo | null): void {
+/**
+ * The chat shown: seen now, and again as it finishes while it's shown, so its tab has no blue dot. Its task's other tabs not:
+ * each is new to you till it's shown (sessionState.ts), its row's dot blue till then.
+ */
+export function useSeen(thread: ThreadInfo | null): void {
   const id = thread?.id ?? null;
-  const finished = thread ? Math.max(0, ...taskChats(state, thread).map((t) => t.finishedAt ?? 0)) : 0;
+  const finished = thread?.finishedAt ?? 0;
   useEffect(() => {
     if (id) void updateState(() => api.setSeen(id)).catch(() => {});
   }, [id, finished]);
 }
 
 /**
- * The state with the chat shown's task seen as far as it's finished (its row on the board beside it never blue: useSeen marks
- * it seen a frame after its agents finish, through the main process).
+ * The state with the chat shown seen as far as it's finished (its row beside it never blue for it: useSeen marks it seen a
+ * frame after it finishes, through the main process).
  */
 export function seenBeside(state: AppState, thread: ThreadInfo | null | undefined): AppState {
-  if (!thread) return state;
-  const ids = new Set(taskChats(state, thread).map((t) => t.id));
-  const finished = Math.max(0, ...state.threads.flatMap((t) => (ids.has(t.id) ? [t.finishedAt ?? 0] : [])));
-  return { ...state, threads: state.threads.map((t) => (ids.has(t.id) && (t.seenAt ?? 0) < finished ? { ...t, seenAt: finished } : t)) };
+  const shown = thread && state.threads.find((t) => t.id === thread.id);
+  const finished = shown?.finishedAt ?? 0;
+  if (!shown || (shown.seenAt ?? 0) >= finished) return state;
+  return { ...state, threads: state.threads.map((t) => (t === shown ? { ...t, seenAt: finished } : t)) };
 }
 
 /** Its task's pull request merged, as the page last read its status: written to, it goes on on a new branch first. */

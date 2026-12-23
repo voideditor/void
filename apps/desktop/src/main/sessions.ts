@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { userMessage } from "../shared/newChat";
 import { isHiddenChat, ownsSession, type Thread, type ThreadHead } from "../shared/types";
 import { childrenOf, rootOf } from "./agent/agents";
 import { replyTo } from "./ai";
@@ -7,11 +9,12 @@ import { serialized } from "./layout";
 import { currentSender } from "./origin";
 import { liveProject, stateChanged } from "./state";
 import type { Store } from "./store";
-import { createThread } from "./threads";
+import { noteTeamSend } from "./teamSync";
+import { saveAgent } from "./threads";
 
 /**
- * Sessions an agent proposes (agent/sessions.ts; docs/design.md, Agents): a new one of the user's, made as they start it;
- * another of theirs merged into its own, its chats that one's tabs from then on.
+ * Sessions an agent proposes (agent/sessions.ts; docs/design.md, Agents): a new one of the user's, a tab of its own session,
+ * made as they start it; another of theirs merged into its own, its chats that one's tabs from then on.
  */
 
 const named = (chat: ThreadHead) => `“${chat.title}”`;
@@ -43,12 +46,20 @@ export async function sessionOf(store: Store, chat: ThreadHead): Promise<ThreadH
 }
 
 /**
- * A new session the user started from an agent's proposal (propose_session): in the project of the session it came from,
- * shared as that one is, as the board's box makes one (in a repository, a worktree of its own off the checkout), its first
- * message what the agent proposed, sent as the user's, who started it. Its reply's started at once.
+ * A new session the user started from an agent's proposal (propose_session): a new tab of the session it came from (the user's
+ * call, Dec 22: "when the ai proposes starting a session, it should start a new tab"), as + makes one (in a repository, on a
+ * branch of its own), its first message what the agent proposed, sent as the user's, who started it. Its reply's started at once.
  */
-export async function startSession(from: ThreadHead, { title, prompt }: { title: string; prompt: string }): Promise<string> {
-  const id = await createThread({ projectId: from.projectId, worktreePath: null, text: prompt, title, ...(from.visibility && { visibility: from.visibility }) });
+export async function startSession(store: Store, session: ThreadHead, { title, prompt }: { title: string; prompt: string }): Promise<string> {
+  const id = randomUUID();
+  await saveAgent(id, session.id);
+  const sender = await currentSender();
+  await store.update(id, (thread) => {
+    thread.title = title;
+    const message = userMessage({ id: randomUUID(), typed: prompt, files: [], createdAt: Date.now(), ...(sender && { sender }) });
+    thread.messages.push(message);
+    noteTeamSend(thread, message);
+  });
   replyTo(id);
   stateChanged();
   return id;

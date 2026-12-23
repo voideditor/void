@@ -46,7 +46,7 @@ import { liveProject, stateChanged } from "./state";
 import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
-import { finished, turnEnded } from "./taskLife";
+import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
@@ -126,6 +126,7 @@ const NAME = "Void";
 /** Every call the page makes, by name (shared/types.ts Api). */
 async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>): Promise<Handlers> {
   await recoverReplies(store);
+  await seenByTab().catch((err: unknown) => console.error("Couldn't see each tab on its own:", err));
   // The chats the last quit cut off: they go on by themselves once the window's drawn (resumeAfterQuit.ts).
   const cutOff = await takeCutOff(store).catch((err: unknown) => {
     console.error("Couldn't read the chats the last quit cut off:", err);

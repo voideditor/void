@@ -625,7 +625,10 @@ to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver 
 `--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
 and back as it flows. Every dot at work flows and breathes in step across boards and the sidebar, a dot's first frame too.
 For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at work); done since you
-last looked, `--dot-new`; none once you've seen it.
+last looked, `--dot-new`; none once you've seen it. A session's dot is its tabs' merged (the user's call, Dec 22: a tab "is
+basically a session", the session state "merged into one"): each tab has its own state (`chatState`, A task) and the row
+shows the most pressing of them (`sessionState`): asking you, then Interrupted, then at work, then new to you. So one tab at
+work lights the row, one asking you turns it orange, and one tab new to you keeps it blue till that tab's shown.
 Every session shows its dot alone, never a status's icon (the user's call, Dec 21: "completely remove priority and in
 progress/etc selector"); Repeats' shows its icon, the dot over it only while it's for you, asking you or new to you, not at
 work (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a
@@ -685,8 +688,8 @@ little cube indicator things"). Esc, or a click on the board's empty room, lets 
 what's done to all of yours among them at once (`manyMenuOf`): Mark as read or unread, Group ›, Archive N (those that can
 be), Delete N… (asked once: "Delete N sessions?"); with only a teammate's among them, a note that they're someone else's. A
 click with neither opens the task; right-clicking it, or its ⋯, gives its menu: Repeats (only for a task with a schedule),
-Mark as unread (U; one with something finished to read: its agents' last finish new to you again, its blue dot back, every
-chat of its as if never shown; while it's unread, Mark as read; none on one with nothing finished yet; a Repeats one's too,
+Mark as unread (U; one with something finished to read: the tab that finished last new to you again, its blue dot back, so
+the row's; while it's unread, Mark as read, every tab new to you seen; none on one with nothing finished yet; a Repeats one's too,
 its row showing it since the user's later call, Dec 20), Merge branches (while its agents' branches have work it hasn't),
 Open in (the editors installed, then Finder, each by its number's key, 1, 2… in order, Finder's after the editors'; never
 the system's default app), Copy worktree name, then Rename (its name typed in place), then Group › (yours alone; under
@@ -1231,12 +1234,12 @@ Only the input box and its own controls stay fixed. Status, requests, suggestion
 
 ### Running — `Running`, `RunningTab`
 
-Running counts follow the plan. The Main chat counts task agents replying in their own tabs on a
-separate line ("2 agents running", not a link). Below it, the chat's background agents and commands, and in the Main chat
-its task's bots reviewing, share a line ("2 background agents, 1 command and 1 bot running"). Clicking that line opens the
-Background tab in the side column, those bots listed under Running with the others.
-Both counts use the Background tab's static `Layers` icon before the text. Neither line has a spinner or trailing
-icon, and each disappears when its count reaches zero.
+Running counts follow the plan. The chat's background agents and commands, and in the Main chat its task's bots
+reviewing, share a line ("2 background agents, 1 command and 1 bot running"). Clicking that line opens the
+Background tab in the side column, those bots listed under Running with the others. A task's agents aren't counted: each
+tab shows its own at work (A task; the user's call, Dec 22: "remove '2 agents running'").
+The line uses the Background tab's static `Layers` icon before the text, with no spinner or trailing icon, and disappears
+when its count reaches zero.
 
 The Background tab (`Layers`; one to a column, from the New tab or that line): what's run beside the column's chat, its own
 and its side chats' background agents and commands, and (the task's own chat's column) its task's reviews, in a column as a
@@ -1354,7 +1357,7 @@ in that reply (`use_plugin`); a tool that needs permission still shows its actua
 
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
 `Merge` for a merge) and question (“Start “Fix the flaky login test”?”, “Merge “Fix login” into this session?”), a line of
-what it'd be (`--text-sm`, `--muted`: “New session”, “Its 3 chats become tabs here”), the agent's reason (`--text-md`), and
+what it'd be (`--text-sm`, `--muted`: “A new tab here”, “Its 3 chats become tabs here”), the agent's reason (`--text-md`), and
 for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Merge**, then
 **Skip**; no default submit, so only a click starts or merges one. Started, the session is made in the proposing chat's
 project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
@@ -1712,10 +1715,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The tab bar starts with Main agent, then Agent 1, Agent 2…,
   oldest first (one merged in from a session of its own, after those there as it joined, so theirs keep their names:
   `Thread.joinedAt`), the same chats as its row's (each on a branch a tab: one merged in with its branch's agent too), each
-  with its × (an agent on a branch, its branch too), which deletes it after asking. Before a
-  tab's words, what its agent's doing (`tabAttention`), as its row says of them all together: asking you, the orange dot
-  (`ActivityDot`, on any tab); with more than one tab, so it's told which, at work (a reply, its background agents or
-  commands), Beacon, and cut off by a quit, Interrupted; else nothing;
+  with its × (an agent on a branch, its branch too), which deletes it after asking. Each tab is as a session is (the user's
+  call, Dec 22: "a tab is basically a session"): before its words, what its agent's doing (`tabState`, `chatState`), the
+  dots a session's row has, the row the most pressing of its tabs' (Task row): asking you, the orange dot (`ActivityDot`, on
+  any tab); with more than one tab, so it's told which, cut off by a quit, Interrupted; at work (a reply, its background
+  agents, commands or subagents, its bots reviewing), Beacon; new to you (a reply for you ended since the tab was last shown;
+  never the tab shown), `--dot-new`; else nothing. A turn an agent owed the agent that asked it (start_agent's, or one a
+  message_agent began) is that agent's to read, its report going to it, so it's never new to you
+  (`Thread.finishedAt`). The Main agent's chat doesn't count its tabs' agents at work: their tabs say so (Running);
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
   its own, as the Main agent's start_agent makes one (a worktree of the task's as it is then, its uncommitted changes
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
@@ -1761,7 +1768,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.
   Any chat but a background agent's or a review's can propose sessions, the user deciding on a card (Asks):
-  `propose_session`, a new one of its own (its row on the board, its agent asked the prompt); `propose_session_merge`,
+  `propose_session`, a new one, a tab of the chat's own session (the user's call, Dec 22: "when the ai proposes starting a
+  session, it should start a new tab"), made as + makes one, its agent the user's (reporting to no one) and asked the
+  prompt as the user's; `propose_session_merge`,
   another of the user's sessions in the project (by its chat's id, from list_chats) merged into the chat's own, when both
   work on the same thing (`main/sessions.ts`). Merged, the other session's chats (its own, its agents, and in a repository
   any made in its worktree beside it, from a board's box) are agents of this one's Main agent (`parentId`; their tabs

@@ -22,8 +22,8 @@ export interface TextRequest {
 }
 
 /**
- * A new session an agent proposes (propose_session; docs/design.md, Asks): its name, what it's to be asked, and why. Made, in the
- * agent's project, only as the user starts it.
+ * A new session an agent proposes (propose_session; docs/design.md, Asks): its name, what it's to be asked, and why. Made, a new
+ * tab of the agent's session, only as the user starts it.
  */
 export interface SessionProposal {
   kind: "session";

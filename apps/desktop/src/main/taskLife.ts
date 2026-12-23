@@ -3,6 +3,7 @@ import { store } from "./data";
 import { createWorktree, git, hasCommit, renameBranch, slowGit, worktreesOf } from "./git";
 import { forgetPullRequests, repoPullRequests } from "./github";
 import { branchName } from "./messages";
+import { serialized } from "./layout";
 import { liveProject, shownWorktrees } from "./state";
 import { defaultBranchOf, fetchMergeBranch, worktreeChanged } from "./status";
 
@@ -41,9 +42,36 @@ export async function nameBranch(worktree: Worktree, name: string): Promise<void
   for (const chat of chats) await store.update(chat.id, (t) => void (t.worktreeLabel = named.label)).catch(() => {});
 }
 
-/** An agent's reply ended. */
+/**
+ * An agent's reply ended: new to you (its tab's blue dot, so its session's row's), unless it was a turn it owed the agent that
+ * asked it, whose report goes to that one (agent/agents.ts settleOwed, after this). Read before its report clears `owed`.
+ */
 export function finished(threadId: string): Promise<void> {
-  return store.update(threadId, (t) => void (t.finishedAt = Date.now())).catch(() => {});
+  return store
+    .update(threadId, (t) => {
+      if (!t.owed) t.finishedAt = Date.now();
+    })
+    .catch(() => {});
+}
+
+/**
+ * Once, as each tab came to be new to you on its own (renderer/sessionState.ts; before, a session's chats were seen together,
+ * as any of them was shown): each agent's chat seen as far as its session was, so what was read then stays read.
+ */
+export async function seenByTab(): Promise<void> {
+  if ((await store.layout()).seenByTab) return;
+  const [threads, { branches }] = await Promise.all([store.threads(), store.layout()]);
+  const taskOf = (path: string) => branches[path] ?? path;
+  // Its session's chats: those linked to its own chat; or in a repository, its task's worktree's and its branches'.
+  const sessionOf = (agent: ThreadInfo) =>
+    threads.filter((t) => (agent.taskId ? t.id === agent.taskId || t.taskId === agent.taskId : t.worktreePath !== null && agent.worktreePath !== null && taskOf(t.worktreePath) === taskOf(agent.worktreePath)));
+  for (const agent of threads) {
+    const finished = agent.finishedAt ?? 0;
+    if (agent.role !== "agent" || finished <= (agent.seenAt ?? 0)) continue;
+    const upTo = Math.max(0, ...sessionOf(agent).map((t) => t.seenAt ?? 0));
+    if (finished <= upTo) await store.update(agent.id, (t) => void (t.seenAt = upTo)).catch(() => {});
+  }
+  await serialized(async () => store.saveLayout({ ...(await store.layout()), seenByTab: true }));
 }
 
 /**

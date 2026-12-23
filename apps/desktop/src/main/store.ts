@@ -43,6 +43,8 @@ export interface Layout {
   branches: Record<string, string>;
   /** Worktree path -> the branches it was on before its own, oldest first (Worktree.past). */
   pastBranches: Record<string, string[]>;
+  /** Each tab seen on its own since (taskLife.ts seenByTab): its agents' chats seen as far as their sessions were then. */
+  seenByTab?: true;
 }
 
 /** A thread file as older versions wrote it. */
@@ -423,7 +425,7 @@ export class Store {
   async layout(): Promise<Layout> {
     const saved = await readJson<Partial<Layout>>(this.file("sidebar.json"));
     // Only what's known: anything older versions saved is dropped.
-    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {} };
+    return { projects: saved?.projects ?? [], worktrees: saved?.worktrees ?? {}, agentTabs: saved?.agentTabs ?? {}, archivedWorktrees: saved?.archivedWorktrees ?? [], branches: saved?.branches ?? {}, pastBranches: saved?.pastBranches ?? {}, ...(saved?.seenByTab && { seenByTab: true as const }) };
   }
 
   saveLayout(layout: Layout): Promise<void> {

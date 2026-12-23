@@ -210,7 +210,7 @@ async function agentPlace(projectId: string | null, task: { id: string; worktree
  * A task's new agent saved, as `id`: a plain chat with the latest settings a task's chats start with, Agent N among the task's agents (its branches' too), on a
  * branch of its own (agentPlace); a task with no worktree's, linked to its own chat till it has one (startThread).
  */
-function saveAgent(id: string, task: string): Promise<void> {
+export function saveAgent(id: string, task: string): Promise<void> {
   return makingAgents(async () => {
     const threads = (await store.threads()).filter((t) => !t.archivedAt);
     // By its worktree; or by its own chat, a task with none (or whose worktree was made as + was pressed: the page asked by its

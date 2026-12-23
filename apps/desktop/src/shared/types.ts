@@ -359,9 +359,12 @@ export interface ThreadHead {
   doneAt?: number;
   /** When it was marked canceled (the Kanban's Canceled, Linear's: closed, not done): only ever yours to mark (its Status). */
   canceledAt?: number;
-  /** When its agent last finished a reply: a task's newer than when it was last seen has its row's blue dot. */
+  /**
+   * When its agent last finished a reply for you (not one it owed the agent that asked it: main/taskLife.ts finished): newer
+   * than `seenAt`, it's new to you, its tab's dot blue, so its session's row's (renderer/sessionState.ts).
+   */
   finishedAt?: number;
-  /** When it was last shown (any chat of its task's, on this computer): its task's agents finishing after that are new to you. */
+  /** When it was last shown, on this computer (its tab picked, or it alone): what it finishes after that is new to you. */
   seenAt?: number;
   /** How far it was read as it was last left (the chat put away, or the window): shown again, what's come since has a New line over it. */
   seenUpTo?: SeenUpTo;

@@ -4,7 +4,7 @@ import { Shell } from "./AskShell";
 import { SessionIcon } from "./stateIcons";
 
 /**
- * A new session an agent proposes (propose_session), or another of the user's it proposes merging into its own
+ * A new session an agent proposes (propose_session: a new tab here), or another of the user's it proposes merging into its own
  * (propose_session_merge), as a plugin's proposal is (docs/design.md, Asks): its icon and question, a line of what it'd be
  * (`--text-sm`, `--muted`), the agent's reason, and a new session's first message as it'll be sent (Code). Start or Merge first,
  * then Skip; no default submit: only a click on it starts or merges one.
@@ -27,7 +27,7 @@ export function ProposalStep({ ask, count, onDone }: { ask: AskOf<"session"> | A
       <span>{session ? `Start “${ask.title}”?` : `Merge “${ask.title}” into this session?`}</span>
     </span>
   );
-  const what = session ? "New session" : `Its ${ask.chats === 1 ? "chat becomes a tab" : `${ask.chats} chats become tabs`} here`;
+  const what = session ? "A new tab here" : `Its ${ask.chats === 1 ? "chat becomes a tab" : `${ask.chats} chats become tabs`} here`;
   return (
     <Shell about={ask.about} title={title} count={count} buttons={buttons}>
       <div className="asks-plugin">

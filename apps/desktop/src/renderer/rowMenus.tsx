@@ -8,7 +8,11 @@ import { openProject, ownsRow } from "./openProjects";
 import { editThread, markRead, markUnread } from "./queries";
 import { repeatMenu } from "./repeatMenu";
 import type { MenuEntry } from "./RightClickMenu";
-import { taskChats } from "./seen";
+import { taskChats as allChats } from "./seen";
+import { isNew, lastFinished } from "./sessionState";
+
+/** A task's chats as its tabs have them: not those archived. */
+const taskChats = (...args: Parameters<typeof allChats>) => allChats(...args).filter((t) => !t.archivedAt);
 import type { Confirm } from "./ConfirmDialog";
 import { openSide } from "./sideTabs";
 import { linesOfRow, RowHistory, type Row } from "./TaskRow";
@@ -80,16 +84,17 @@ function archiveOf({ chat, worktreePath }: LocalRow, { projects, actions }: Menu
 }
 
 /**
- * Mark as unread, a task with something finished to read: its agents' last finish new to you again, its blue dot back (all
- * its chats as if never shown); while it's unread, Mark as read. None on one with nothing finished yet.
+ * Mark as unread, a task with something finished to read: the tab that finished last new to you again, its blue dot back, so
+ * its row's is (lastFinished); while it's unread, Mark as read, every tab new to you seen. None on one with nothing finished yet.
  */
 export function readOf(row: LocalRow, { state }: MenuContext): MenuEntry[] {
   // A Repeats one's too, now its row shows it (RowState: the dot over its icon; the user's call, Dec 20: "repeats should be
   // able to have a status (read/unread, orange)").
   const chats = taskChats(state, row.chat);
-  if (!chats.some((t) => t.finishedAt)) return [];
-  if (row.unread) return [{ label: "Mark as read", key: "u", run: () => markRead(row.chat.id) }];
-  return [{ label: "Mark as unread", key: "u", run: () => markUnread(chats.map((t) => t.id)) }];
+  const last = lastFinished(chats);
+  if (!last) return [];
+  if (row.unread) return [{ label: "Mark as read", key: "u", run: () => markRead(chats.filter(isNew).map((t) => t.id)) }];
+  return [{ label: "Mark as unread", key: "u", run: () => markUnread([last.id]) }];
 }
 
 /**
@@ -147,10 +152,11 @@ export function menuOf(row: Row, context: MenuContext, from: Scope["kind"] | "si
 export function manyMenuOf(rows: Row[], context: MenuContext, confirm: Confirm): MenuEntry[] {
   const local = rows.filter((r): r is LocalRow => r.kind === "local" && ownsSession(r.chat, context.state.accountId));
   if (local.length === 0) return [{ note: "These are someone else's sessions", icon: <UsersRound size={14} aria-hidden /> }];
-  const unread = local.filter((r) => r.unread);
-  const finished = local.filter((r) => taskChats(context.state, r.chat).some((t) => t.finishedAt));
-  const unmark: MenuEntry[] = finished.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(finished.flatMap((r) => taskChats(context.state, r.chat).map((t) => t.id))) }] : [];
-  const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => unread.forEach((r) => markRead(r.chat.id)) }] : unmark;
+  const chats = local.map((r) => taskChats(context.state, r.chat));
+  const lasts = chats.flatMap((c) => lastFinished(c) ?? []);
+  const unread = chats.flat().filter(isNew);
+  const unmark: MenuEntry[] = lasts.length > 0 ? [{ label: "Mark as unread", key: "u", run: () => markUnread(lasts.map((t) => t.id)) }] : [];
+  const read: MenuEntry[] = unread.length > 0 ? [{ label: "Mark as read", key: "u", run: () => markRead(unread.map((t) => t.id)) }] : unmark;
   const archives = local.flatMap((r) => archiveOf(r, context) ?? []);
   const deletions = local.map((r) => removalOf(r, context));
   // Group › in its own part, where a single session's (under Rename, which several have none of) is.

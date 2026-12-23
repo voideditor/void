@@ -402,11 +402,18 @@ export function changeSettings(id: string, change: SettingsChange): void {
 
 const unseen = ({ seenAt: _, ...thread }: ThreadInfo): ThreadInfo => thread;
 
-/** Mark as unread: the task's chats (`ids`) as if never shown, its blue dot back at once, then saved. */
+/** Mark as unread: chats (`ids`) as if never shown, their tabs' blue dots back at once, so their rows', then saved. */
 export const markUnread = (ids: readonly string[]) => save(() => api.setUnseen([...ids]), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? unseen(t) : t)) }));
 
-/** Mark as read: the task's chat `id` seen now, its blue dot gone at once, then saved. */
-export const markRead = (id: string) => save(() => api.setSeen(id), (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? { ...t, seenAt: Date.now() } : t)) }));
+/** Chats seen now, one after another: the state as the last left it. */
+async function seeAll(ids: readonly string[]): Promise<AppState> {
+  let state: AppState | null = null;
+  for (const id of ids) state = await api.setSeen(id);
+  return state ?? api.getState();
+}
+
+/** Mark as read: chats (`ids`) seen now, their blue dots gone at once, then saved. */
+export const markRead = (ids: readonly string[]) => save(() => seeAll(ids), (s) => ({ ...s, threads: s.threads.map((t) => (ids.includes(t.id) ? { ...t, seenAt: Date.now() } : t)) }));
 
 export const renameThread = (threadId: string, title: string | null) => {
   if (title) editThread(threadId, () => api.renameThread(threadId, title), (t) => ({ ...t, title }));

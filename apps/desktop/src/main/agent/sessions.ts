@@ -14,14 +14,15 @@ const REASON = z.string().trim().min(1).max(500).describe("Why, in a sentence th
 const skipped = (answer: RequestAnswer) => ({ skipped: true as const, note: answer === false ? WROTE_INSTEAD : "The user skipped this. Don't propose it again unless they ask." });
 
 /**
- * A chat's (but a background agent's or a review's): a new session to propose to the user, made only as they start it; and
- * another of their sessions to merge into its own, its chats this one's tabs then (docs/design.md, Agents; main/sessions.ts).
+ * A chat's (but a background agent's or a review's): a new session to propose to the user, a tab of its own session made only
+ * as they start it; and another of their sessions to merge into its own, its chats this one's tabs then (docs/design.md,
+ * Agents; main/sessions.ts).
  */
 export function sessionTools(ctx: ToolContext, store: Store) {
   return {
     propose_session: tool({
       description:
-        "Propose a new session when work deserves one of its own, apart from this one: its own row on the user's board, with its own agent (in a repository, in a new worktree off the checkout, as the board makes one). It waits for the user to start or skip it. Started, its first message is your prompt, sent as the user's. For help with this session's own work, use start_agent or start_background_agent instead.",
+        "Propose a new session when work deserves one of its own, apart from yours: a new tab of this session, the user's own agent (in a repository, on a branch of its own, as the tab bar's + makes one). It waits for the user to start or skip it. Started, its first message is your prompt, sent as the user's, and it doesn't report to you: reach it with message_agent by its tab. For help with your own work, use start_agent (it reports to you) or start_background_agent instead.",
       inputSchema: z.strictObject({
         title: z.string().trim().min(1).max(80).describe('Its name, two to six words in sentence case, e.g. "Fix the flaky login test"'),
         prompt: z.string().trim().min(1).max(20_000).describe("Everything its agent needs to do the work: it can't see this chat"),
@@ -32,8 +33,9 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         if (ctx.signal.aborted || (await ctx.unread?.())) return { shown: false, note: NOT_ASKED };
         const answer = await ctx.ask(toolCallId, { kind: "session", title, prompt, reason });
         if (answer !== true) return skipped(answer);
-        const id = await startSession(session, { title, prompt });
-        return { started: true, id, title, link: chatLink(title, id) };
+        const id = await startSession(store, session, { title, prompt });
+        const tab = (await familyOf(store, await store.need(session.id))).find((m) => m.chat.id === id)?.tab;
+        return { started: true, id, title, ...(tab && { tab }), link: chatLink(title, id) };
       },
     }),
     propose_session_merge: tool({

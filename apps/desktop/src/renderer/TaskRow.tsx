@@ -16,6 +16,7 @@ import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { RowPerson } from "./RowPeople";
+import type { ChatState } from "./sessionState";
 import { ActivityDot, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
 import { NameIn } from "./ui/NameIn";
@@ -29,11 +30,12 @@ export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; 
 /**
  * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
- * `unread`: its agents finished since it was last shown. `history`: its pushes and pull requests, newest first. `at`: when
- * you last sent it a message (a teammate's, when it last changed), what the board's ordered by, newest first.
+ * `unread`: one of its chats is new to you. `history`: its pushes and pull requests, newest first. `at`: when you last sent
+ * it a message (a teammate's, when it last changed), what the board's ordered by, newest first. A local one's `state`: the
+ * most pressing of its tabs' (sessionState.ts), its dot's.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined }
+  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined; state: ChatState | null }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -157,15 +159,17 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 }
 
 /**
- * What a session's doing, on its board row and its sidebar row alike: its dot alone (its agents at work, one asking you, or
- * done since you last looked); Repeats, its icon with the dot over it only while it's for you (overOf).
+ * What a session's doing, on its board row and its sidebar row alike: its dot alone, the most pressing of its tabs' (one
+ * asking you, cut off by a quit, at work, or new to you: sessionState.ts); Repeats, its icon with the dot over it only while
+ * it's for you (overOf).
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;
-  if (row.kind === "local" && row.interruptedId && !row.attentionId) return <InterruptedIcon />;
+  const state = row.kind === "local" ? row.state : remoteState(row);
+  if (state === "interrupted") return <InterruptedIcon />;
   // No statuses (the user's call, Dec 21): every session's its dot alone, what its agents are doing; Repeats', its icon.
-  if (row.group !== "recurring") return <ActivityDot activity={activityOf(row)} />;
-  return <StateIcon state={row.group} activity={overOf(row)} />;
+  if (row.group !== "recurring") return <ActivityDot activity={state} />;
+  return <StateIcon state={row.group} activity={overOf(row, state)} />;
 }
 
 /**
@@ -173,16 +177,15 @@ export function RowState({ row }: { row: Row }) {
  * user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which showsup in middle as a dot if
  * present overlayed over status symbol").
  */
-function overOf(row: Row): Activity | null {
-  if (row.status === "needs_you") return "asking";
+function overOf(row: Row, state: Activity | null): Activity | null {
+  if (state === "asking") return "asking";
   return row.unread ? "new" : null;
 }
 
-/** A task's activity, by its dot (In progress's, or over Todo's and Backlog's icon): its agents at work, one asking you, or done since you last looked. */
-function activityOf(row: Row): Activity | null {
+/** A teammate's session's, as the team's cloud has its status: one asking them, or at work. */
+function remoteState(row: Row): Activity | null {
   if (row.status === "working") return "running";
-  if (row.status === "needs_you") return "asking";
-  return row.unread ? "new" : null;
+  return row.status === "needs_you" ? "asking" : null;
 }
 
 /** When it last changed ("now", "5m"), drawn again as the clock ticks: it never stays "now" while nothing else changes. */

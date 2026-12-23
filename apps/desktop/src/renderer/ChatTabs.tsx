@@ -4,6 +4,7 @@ import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
+import type { ChatState } from "./sessionState";
 import { ActivityDot, InterruptedIcon } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
@@ -23,8 +24,8 @@ export interface AgentTab {
   /** Its branch's worktree. */
   key: string;
   label: string;
-  /** What its agent's doing (taskTabs.ts tabAttention): asking you, at work, or cut off by a quit. */
-  attention?: "asking" | "running" | "interrupted" | undefined;
+  /** What its agent's doing (taskTabs.ts tabState): asking you, cut off by a quit, at work, or new to you. */
+  state?: ChatState | null | undefined;
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
   onClose?: CloseAction;
@@ -52,7 +53,7 @@ export function reviewerIcon(review: Review | undefined) {
 /**
  * Across the chat's header: the chat's tab (Main agent for a task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ view, manager = false, attention, lines, read, onChange, onClose, agents = [], onAddAgent }: {
+export function MainTabs({ view, manager = false, state, lines, read, onChange, onClose, agents = [], onAddAgent }: {
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
   /** As its tab's reached (AgentTab's). */
@@ -60,7 +61,7 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
   /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
   manager?: boolean;
-  attention?: AgentTab["attention"];
+  state?: AgentTab["state"];
   onChange: () => void;
   /** The owner can replace the Main agent after confirming. */
   onClose?: CloseAction;
@@ -71,14 +72,14 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: "chat", value: "chat", label: manager ? "Main agent" : "Chat", attention, onPick: onChange, lines, read, onClose },
+    { key: "chat", value: "chat", label: manager ? "Main agent" : "Chat", state, onPick: onChange, lines, read, onClose },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   return (
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, attention: pending, onPick, onClose, lines: counts, read: reach }) => {
-          const icon = tabIcon(pending, tabs.length > 1);
+        {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach }) => {
+          const icon = tabIcon(doing, tabs.length > 1);
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
         })}
         {onAddAgent && (
@@ -93,15 +94,14 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
 }
 
 /**
- * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task): asking you, the orange dot, on any tab;
- * with more than one, so it's told which, at work, Beacon (the dot its task's row has for them all), or cut off by a quit,
- * Interrupted.
+ * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task), as a session's row has it for all its
+ * tabs together: asking you, the orange dot, on any tab; with more than one, so it's told which, cut off by a quit,
+ * Interrupted, at work, Beacon, or new to you, the blue dot.
  */
-function tabIcon(attention: AgentTab["attention"], several: boolean): ReactNode {
-  if (attention === "asking") return <ActivityDot activity="asking" tab />;
-  if (!several) return null;
-  if (attention === "running") return <ActivityDot activity="running" tab />;
-  return attention === "interrupted" && <InterruptedIcon tab />;
+function tabIcon(state: AgentTab["state"], several: boolean): ReactNode {
+  if (state === "asking") return <ActivityDot activity="asking" tab />;
+  if (!several || !state) return null;
+  return state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state} tab />;
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {

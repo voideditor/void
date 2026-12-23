@@ -1,7 +1,8 @@
-import type { AppState, ThreadInfo, WorktreeStatus } from "../shared/types";
+import type { ThreadInfo, WorktreeStatus } from "../shared/types";
 import { readChangesOf } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
+import { chatState, goingOf, type ChatState } from "./sessionState";
 import { tabNames, type AgentChat, type Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 
@@ -32,24 +33,23 @@ export function reachTab(chat: Pick<ThreadInfo, "id" | "projectId">, worktree: s
 }
 
 /**
- * What a tab's agent is doing, by its tab's icon (ChatTabs), as its task's row says of them all together (shared/kanban.ts
- * taskStatus): asking you (a teammate's request, a question or an approval its reply waits on), at work (a reply, its
- * background agents or commands), or cut off by a quit.
+ * What a tab's agent is doing, by its tab's icon (ChatTabs): its chat's state (sessionState.ts), as its session's row has the
+ * most pressing of its tabs'. Never new while it's shown: it's seen as it's shown (seen.ts useSeen).
  */
-export function tabAttention(state: AppState, chat: ThreadInfo | undefined): AgentTab["attention"] {
-  if (!chat) return;
-  const { id } = chat;
-  if (state.teammateRequests.some((r) => r.chatId === id) || state.requests.some((r) => r.threadId === id) || chat.awaiting) return "asking";
-  if (state.replying.includes(id) || (state.subagents[id] ?? 0) > 0 || state.work[id]?.some((w) => w.background && w.endedAt === null)) return "running";
-  return chat.stopped?.by === "quit" ? "interrupted" : undefined;
+export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, chat: ThreadInfo | undefined, going = goingOf(shell.state)): ChatState | null {
+  if (!chat) return null;
+  const root = shell.taskRoot;
+  const state = chatState(chat, going, !!root && (root.doneAt !== undefined || !!root.canceledAt));
+  return state === "new" && chat.id === shell.thread?.id ? null : state;
 }
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
   const { agentChats, task, pickThread } = shell;
+  const going = goingOf(shell.state);
   const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
-    attention: tabAttention(shell.state, chat),
+    state: tabState(shell, chat, going),
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
     read: () => reachTab(chat, branch?.path ?? chat.worktreePath),
     onPick: () => pickThread(chat.id),

@@ -21,6 +21,7 @@ import { askBox, newEntries } from "./NewChat";
 import { usePopupBounds } from "./popups";
 import { useBoardScroll } from "./moved";
 import { renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
+import { goingOf, isNew, sessionState, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
@@ -45,8 +46,8 @@ function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: Readon
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
  * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
  */
-function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewing: ReadonlySet<string>) {
-  const replying = new Set(state.replying);
+function tasksOf(state: AppState, project: Project, statuses: Statuses, going: Going) {
+  const { replying, reviewing } = going;
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
   const background = new Set<string>();
   for (const t of open) {
@@ -79,11 +80,13 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewin
       attentionId: waiting?.id ?? request?.chatId,
       interruptedId: interrupted?.id,
       status: request ? "needs_you" as const : status,
+      // Its dot: the most pressing of its tabs' (sessionState.ts), as each tab has its own.
+      state: sessionState(chats, going, chat.doneAt !== undefined || !!chat.canceledAt),
       // When you last wrote to it (its own chats, not its agents'), what its row says and the board's ordered by.
       at: Math.max(...chats.filter((t) => !t.role || t === chat).map((t) => t.sentAt || t.startedAt || t.createdAt)),
       since: chat.startedAt ?? chat.createdAt,
-      // Its agents finished since any of its chats was last shown: new to you (its row's blue dot).
-      unread: Math.max(...chats.map((t) => t.finishedAt ?? 0)) > Math.max(...chats.map((t) => t.seenAt ?? 0)),
+      // One of its chats new to you (its tab's blue dot), so its row's is too; or not.
+      unread: chats.some(isNew),
     };
   });
 }
@@ -93,14 +96,14 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // When each recurring task's asked again: its row has it, as long as it repeats.
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
   // A project's board, its tasks; every project's, all of them.
-  const reviewing = new Set(state.reviewRuns.filter((r) => r.review.state === "running").map((r) => r.task));
-  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, reviewing));
-  const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, at, since, unread }): Row => {
+  const going = goingOf(state);
+  const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
+  const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, state: doing, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, attentionId, interruptedId, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history };
+    return { kind: "local", chat, worktreePath, attentionId, interruptedId, state: doing, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))

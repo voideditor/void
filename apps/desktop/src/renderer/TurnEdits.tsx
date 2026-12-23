@@ -10,8 +10,9 @@ import "./TurnEdits.css";
  * A turn's edits (docs/design.md, A turn's edits), under its reply once it's ended: the files it changed in its chat's worktree,
  * in a box, open from the start and never shut, but for See more and See less (the user's calls, Dec 22: "should start
  * autoexpanded and shoulkd not be collapsible except for show more/showless and should have next to Chaged X files a button that
- * says See changes", "no dividder line"). Every row does something: its head, See changes, opens Changes beside the chat on the
- * turn's diff; a file, that diff gone to it; See more, the rest of its files under them, and See less, its first four again.
+ * says See changes", "no dividder line"). Its head's See changes opens Changes beside the chat on the turn's diff, the head
+ * itself nothing to point at (the user's call, Dec 22: "see changs on hover should not be present"); a file's row, that diff
+ * gone to it; See more, the rest of its files under them, and See less, its first four again.
  */
 
 /** Where a chat's turns' edits are, and what they do: its worktree, and Changes opened on a turn's file. */
@@ -49,13 +50,13 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
   return (
     <div className="turn-edits" role="group" aria-label={`Changed ${filesWord(edits.count)}`}>
       {/* What was done first (the user's call, Dec 22: "Changed 2 files"), See changes beside it; all its lines at its end. */}
-      <button type="button" className="turn-edits-head" onPointerEnter={read} onFocus={read} onClick={() => open()}>
+      <div className="turn-edits-head">
         <span className="turn-edits-words">
           <span className="turn-edits-title">{`Changed ${filesWord(edits.count)}`}</span>
-          <span className="turn-edits-view">See changes</span>
+          <button type="button" className="turn-edits-view" onPointerEnter={read} onFocus={read} onClick={() => open()}>See changes</button>
         </span>
         <Counts added={edits.added} removed={edits.removed} />
-      </button>
+      </div>
       {files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
       {edits.files.length > FIRST && (
         <button type="button" className="turn-edits-more" aria-expanded={all} onClick={() => setAll(!all)}>

@@ -693,7 +693,7 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("turn-edits-all");
     await edits.locator(".turn-edits-more").click();
-    await edits.locator(".turn-edits-head").click();
+    await edits.locator(".turn-edits-view").click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");

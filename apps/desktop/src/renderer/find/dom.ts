@@ -291,7 +291,10 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
     },
     step: (forward) => {
       if (ranges.length === 0) return;
-      paint(ranges, (index + (forward ? 1 : ranges.length - 1)) % ranges.length);
+      const next = () => (index + (forward ? 1 : ranges.length - 1)) % ranges.length;
+      // Its words gone since it was found (put away, far from the view: near.tsx): found again as they are now.
+      if (ranges[next()]?.collapsed) again();
+      paint(ranges, next());
       show();
     },
     refresh: () => {

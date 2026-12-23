@@ -679,18 +679,21 @@ const savedThreads = () => savedChats(DATA);
     { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), selected: await selected() },
   );
 
-  // ---- a row clicked opens its task: its chat, and (its branch has changes) them beside it, Changes in front
+  // ---- a row clicked opens its task: its chat alone, its column hidden though its branch has changes (its tab says them)
   await openKanban("shop", { done: true });
   await longRow.click();
   await titleIs(DOCS_TASK);
-  await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').waitFor({ timeout: 5000 });
+  await page.locator(".main-tab-item .main-tab-lines").first().waitFor({ timeout: 5000 });
   check(
-    (await shows(DOCS_TASK)) && (await page.locator('.side-tabs .side-tab.selected[data-side-tab="changes"]').count()) === 1,
-    "clicking a task's row opens it: its chat, its changes beside it",
-    { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), changes: await page.locator('.side-tabs [data-side-tab="changes"]').count() },
+    (await shows(DOCS_TASK)) && (await page.locator(".side").count()) === 0,
+    "clicking a task's row opens it: its chat, nothing beside it, though its branch has changes",
+    { title: await page.locator(".page-title .bar-title").textContent().catch(() => null), side: await page.locator(".side-tabs .side-tab").allInnerTexts() },
   );
 
-  // ---- its Changes tab beside its chat: each changed file, and its lines.
+  // ---- its Changes tab, opened beside its chat (its column's button, then Changes in its new tab): each changed file, and its lines.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await openByHand(page);
+  await page.locator(".side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side .changed-file").nth(1).waitFor({ timeout: 10000 });
   const changesPane = () =>
     page.evaluate(() => ({

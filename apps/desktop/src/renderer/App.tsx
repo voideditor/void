@@ -12,10 +12,10 @@ import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, reachTab, tabAttention } from "./taskTabs";
+import { agentTabs, linesOf, tabAttention } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
-import { chatIn, useHeldKept } from "./chatMessages";
+import { chatIn, readAhead, useHeldKept } from "./chatMessages";
 import { ChatPlace, KeptChats, useKeptChats } from "./KeptChats";
 import { AgentChats, NewChat } from "./NewChat";
 import { PopupBoundary } from "./popups";
@@ -46,7 +46,6 @@ import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
 import { restoreOf } from "./boardStatus";
-import { useChangesFirst } from "./changesFirst";
 
 // Loaded once the window's first idle, so they draw at once from then on (`lazy` alone waits on the import even once it's
 // loaded, its fallback up for 300ms).
@@ -252,7 +251,6 @@ function ChatPage(props: PageProps & ChatProps) {
   const { shell, actions } = props;
   const { state, thread, agentThread, taskRoot } = shell;
   useSeen(state, thread ?? null);
-  useChangesFirst(shell);
   return (
     <OpenAttachment.Provider value={actions.openAttachment}>
       <header className="bar page-title">
@@ -351,7 +349,7 @@ function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) 
 function TaskTabs({ shell, actions }: PageProps) {
   const { thread, taskRoot: chat, agentChats, agentThread } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
-  const pickMain = () => { if (chat && shownAgent) shell.pickThread(chat.id); };
+  const pickMain = () => { if (chat && shownAgent) shell.openThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (
@@ -362,7 +360,7 @@ function TaskTabs({ shell, actions }: PageProps) {
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
-        read: () => reachTab(chat, chat.worktreePath),
+        read: () => readAhead(chat.id),
         onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
       })}
       onChange={pickMain}

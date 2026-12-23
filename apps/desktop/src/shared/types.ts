@@ -382,7 +382,7 @@ export interface ThreadHead {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
-  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  /** Its label (Label's id): its group's look (a tag or a status symbol) before its title on its rows; unset, or a label since deleted, none. */
   labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;

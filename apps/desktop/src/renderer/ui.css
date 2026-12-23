@@ -766,16 +766,16 @@
 }
 
 /*
- * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its label's dot
- * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
- * even when empty. The time ends 12px from the right.
+ * The board's task and bot rows share a grid: its group's tag (a bot's robot), its title, then its history, who (a face, or Just
+ * me: "the justme move to the who or justme") and time, each a button's width even when empty, and at its right end its status
+ * (the user's call, Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"), 12 from it.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [label] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [lead] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm) [state] 14px;
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -788,25 +788,34 @@
 }
 
 /*
- * Its status (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
- * name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
+ * Its group's tag or status symbol (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between
+ * leftmost icon and name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the
+ * text"); its button's track (24) centered on its 14 both ways, so the icon stays where it is, button or not.
  */
+.task-lead,
 .task-state {
-  grid-column: state;
   display: grid;
-  /* Its track as big as its status button (28), centered on its 14 both ways, so the icon and dot stay where the box is. */
   place-content: center;
   place-items: center;
-  justify-self: end;
   width: 14px;
   height: var(--control-sm);
+}
+
+.task-lead {
+  grid-column: lead;
+  justify-self: end;
+}
+
+/* Its status (its dot; Repeats' icon), 14, at its right end. */
+.task-state {
+  grid-column: state;
 }
 
 .task-state > * {
   grid-area: 1 / 1;
 }
 
-/* The row's icon or dot never takes the pointer: the row under it is what's pointed at. */
+/* The row's status never takes the pointer: the row under it is what's pointed at. */
 .task-state > * {
   pointer-events: none;
 }
@@ -818,10 +827,6 @@
 
 .task-history {
   grid-column: history;
-}
-
-.task-label {
-  grid-column: label;
 }
 
 .task-person {
@@ -880,183 +885,168 @@
 }
 
 .task-history,
-.task-label,
 .task-person {
   display: grid;
   place-items: center;
 }
 
-/* A label's dot (labels.tsx LabelDot): its color's, --dot across; hollow, a ring in --faint (No label, in its menus). */
-.label-dot {
+/*
+ * A group's look (ui/GroupIcon.tsx): its tag or status symbol in its color (--label-*), flat, never --muted as an icon before an
+ * entry's or a row's words is (an svg's, so it outweighs that); no group's blank tag in --faint.
+ */
+svg.group-icon {
   flex: none;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  color: var(--label-color);
 }
 
-.label-dot[data-hollow] {
-  box-shadow: inset 0 0 0 1.5px var(--faint);
-  background: none;
+.group-icon.blank {
+  color: var(--faint);
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
+[data-color="orange"] { --label-color: var(--label-orange); }
 [data-color="yellow"] { --label-color: var(--label-yellow); }
 [data-color="green"] { --label-color: var(--label-green); }
 [data-color="teal"] { --label-color: var(--label-teal); }
+[data-color="blue"] { --label-color: var(--label-blue); }
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
+[data-color="gray"] { --label-color: var(--label-gray); }
 
-/* Yours, a button: its dot; with none, a ring only while its row's pointed at. */
-.row-button.task-label-button {
-  display: grid;
-  place-items: center;
-}
-
-/*
- * Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover looks (its ⋯'s background,
- * once its menu shut) a frame behind (the boards' jitter sweep).
- */
-.task-label-button[data-empty] {
-  visibility: hidden;
-}
-
-/* Only while pointed at: focus or its picker (it kept the focus once shut) left it there after No label was picked. */
-.task-row:hover .task-label-button[data-empty] {
-  visibility: visible;
-}
-
-.task-label-dot {
+/* A row's group (GroupMenu.tsx RowGroup), yours: a row button, its look; a teammate's, its look alone, as big. */
+.group-button,
+.group-mark {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
 }
 
-/* Its list: a search (or a name to make), then No label and each label by its dot, a pencil at its right while it's pointed at. */
-.label-menu {
-  width: 240px;
-}
-
-/* Its entries the menu's whole width: no room kept for a scrollbar (styles.css keeps it for every .command-list). */
-.command-list.label-list {
-  max-height: 240px;
-  padding-bottom: 0;
-  scrollbar-gutter: auto;
-}
-
-/* In a menu, a group's dot as wide as an icon (14), so its name lines up with New group's beside its +. */
-.menu-item > .label-dot {
-  margin: 0 3px;
-}
-
-.label-item > .label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.label-item > .label-edit {
-  width: var(--control-xs);
-  height: var(--control-xs);
-  margin-right: -4px;
+/*
+ * With none, the blank tag only while its row's pointed at or its menu's open. Hidden, not see-through: an opacity changing with
+ * the row's :hover held the row's other hover looks (its ⋯'s background, once its menu shut) a frame behind (the boards' jitter
+ * sweep); focus leaves it hidden (it keeps the focus once its menu's shut, None picked).
+ */
+.group-button[data-empty]:not([aria-expanded="true"]) {
   visibility: hidden;
 }
 
-.label-item:is(:hover, [data-selected="true"]) > .label-edit {
+:is(.task-row, .row):hover .group-button[data-empty] {
   visibility: visible;
 }
 
-/* A group's own page in it: Back, its title and its ⋯ (Delete group), its name, its colors; room under them for the picked
-   one's ring. */
-.label-editor {
+/*
+ * A sidebar session's, over the room its row keeps for an icon where its words start (.row-mark: 3 in, 14 across), its button's
+ * middle on that room's.
+ */
+.row-lead {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--inset-row) + 3px + 7px - var(--control-sm) / 2);
+  z-index: 1;
+  translate: 0 -50%;
+}
+
+/* The group menu's (GroupMenu.tsx): its list and its pages one width, so nothing moves as one takes the other's place. */
+.group-menu,
+.group-page {
+  width: 230px;
+}
+
+/* None's: no icon, but its room, so its word starts where the groups' names do. */
+.group-none {
+  flex: none;
+  width: 14px;
+}
+
+.group-item > .label {
+  flex: 1;
+}
+
+/*
+ * At a group's right, its key; while it's pointed at, Edit and Delete in its place, as far in from the entry's end as from its
+ * top and bottom (2), the pointing hand over them.
+ */
+.group-end {
+  display: grid;
+  flex: none;
+  place-items: center end;
+  margin-left: auto;
+}
+
+.group-end > * {
+  grid-area: 1 / 1;
+}
+
+/* Its key a pixel up, on its name's baseline, as an entry's own key is (words beside icons). */
+.group-end > .menu-key {
+  position: relative;
+  top: -1px;
+}
+
+.group-actions {
+  display: flex;
+  gap: 2px;
+  margin-right: calc((var(--control-sm) - var(--control-xs)) / 2 - var(--inset-row));
+  visibility: hidden;
+}
+
+.group-item:hover .group-actions {
+  visibility: visible;
+}
+
+.group-item:hover .group-end > .menu-key {
+  visibility: hidden;
+}
+
+.row-button.group-action {
+  width: var(--control-xs);
+  height: var(--control-xs);
+  cursor: pointer;
+}
+
+/*
+ * A group's page (New, a group's Edit): Back and its title, its looks (a row of tags, one in each color; under it, the status
+ * symbols), its name, then a new one's Cancel and Create at its foot, as a dialog's.
+ */
+.group-page {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding-bottom: 4px;
 }
 
-.label-editor-head {
+.group-page-head {
   display: flex;
   align-items: center;
   gap: 4px;
 }
 
-.label-editor-title {
+.group-page-title {
   color: var(--muted);
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
 
-/* A new one's foot: Cancel, then Create, at its right, as a dialog's buttons. */
-.label-editor-actions {
+/* Each look an icon button (24), its look 14 in it, the first's where the name's words start (the field's 8 in, past its 1 of border). */
+.group-looks {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  flex-direction: column;
+  padding-left: calc(9px - (var(--control-sm) - 14px) / 2);
 }
 
-/* Its ⋯ (Delete group) at the head's right. */
-.label-editor-more {
-  margin-left: auto;
-}
-
-/*
- * Its colors in a row, 8 apart (a ring 3 out never meeting the next), from where its name's words start: the field's 8 in,
- * past its 1 of border (the user's call, Dec 22: "the colors are all the way up to the edge but have big spacing between").
- */
-.label-swatches {
+.group-looks-row {
   display: flex;
-  gap: 8px;
-  padding-left: 9px;
 }
 
-.label-swatch {
-  display: grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
-  color: var(--bg);
+.group-look {
   cursor: pointer;
 }
 
-.label-swatch:hover,
-.label-swatch[aria-checked="true"] {
-  box-shadow: 0 0 0 2px var(--input), 0 0 0 3px var(--faint);
-}
-
-/* A menu's Label ›'s last entry: a field to make one, as tall as an entry, a + where an entry's icon is. */
-.label-new {
+.group-page-foot {
   display: flex;
-  align-items: center;
+  justify-content: flex-end;
   gap: 8px;
-  height: var(--control-sm);
-  padding: 0 var(--inset-row);
-}
-
-.label-new-icon {
-  flex: none;
-  color: var(--muted);
-}
-
-.label-new-input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--text);
-  font: inherit;
-  user-select: text;
-}
-
-.label-new-input::placeholder {
-  color: var(--faint);
 }
 
 .task-share-icon,

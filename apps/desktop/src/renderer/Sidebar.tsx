@@ -7,13 +7,14 @@ import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
-import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
+import { NO_PROJECT, ownsSession, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { takesBots } from "./BoardBots";
 import { useOpenIn } from "./fileMenu";
 import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
-import { LabelDot } from "./labels";
+import { RowGroup } from "./GroupMenu";
+import { labelsOf, setLabel } from "./labels";
 import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -211,6 +212,8 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
 /** A Radix trigger's props (`asChild`) go on the row's box. */
 type RowProps = {
   icon?: ReactNode;
+  /** Over its icon's room, a button of its own (a session's group's tag): beside its name's button, never in it. */
+  lead?: ReactNode;
   label: string;
   selected?: boolean;
   /** Its click (the row's name's button's); `e`, that click, for what needs where it was (holdHover). */
@@ -233,7 +236,7 @@ type RowProps = {
 // Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
 const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
 
-function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
+function Row({ icon, lead, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
   return (
     <div
       {...trigger}
@@ -241,6 +244,7 @@ function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps,
       onClick={(e) => onRow(e, "button") && onClick?.(e)}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
+      {lead}
       <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(e); }}>
         {icon}
         <span className="label">{label}</span>
@@ -337,31 +341,31 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
 }
 
 /**
- * Status, title, changes and history, then a fixed slot for ⋯.
- * Double-click a local session to rename it in place.
+ * Its group's tag, title, changes and history, then its status in the fixed slot for ⋯, while that's hidden (the user's call,
+ * Dec 23: the tag "on the left of its title", the dot "at the row's rightmost side"). Double-click a local session to rename it
+ * in place.
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, context, renaming, onRenamed, onRename } = props;
   // Where its status goes, as its board row's (RowState).
-  const mark = <RowState row={row} className="row-mark" />;
+  const status = <RowState row={row} className="row-mark" />;
+  // Its group's, over the room its row keeps for an icon, as its board row's (RowGroup).
+  const relabel = row.kind === "local" && ownsSession(row.chat, context.state.accountId) ? { labels: labelsOf(context.state), onChange: (id: string | null) => setLabel([row.chat.id], id) } : undefined;
+  const lead = <RowGroup label={row.label} relabel={relabel} className="row-lead" />;
   if (renaming && onRename) {
     return (
-      <RenameRow end={<span className="row-end" />}>
-        {mark}
+      <RenameRow end={<span className="row-end">{status}</span>}>
+        <span className="row-mark" />
+        {lead}
         <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
       </RenameRow>
     );
   }
   const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
-  // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
-      {row.label && (
-        <span className="row-mark">
-          <LabelDot color={row.label.color} />
-        </span>
-      )}
+      {status}
       <span className="row-buttons">
         <MoreMenu entries={menu} />
       </span>
@@ -370,7 +374,8 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   return (
     <RightClickMenu entries={menu}>
       <Row
-        icon={mark}
+        icon={<span className="row-mark" />}
+        lead={lead}
         label={row.title}
         selected={selected}
         onClick={() => openRow(row, context)}

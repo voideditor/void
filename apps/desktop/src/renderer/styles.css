@@ -385,11 +385,12 @@ svg {
 }
 
 /*
- * In the sidebar, a row's icon (New's +, Settings' gear) 3 in, its name 6 past its box (the user's call, Dec 17: "too much
- * space between + and New"; it was a project's letter's 20 wide room, then 9): New's and Settings' names at one edge.
+ * In the sidebar, a row's icon (New's +, Settings' gear; a session's room for its group's tag) 3 in, its name 6 past its box (the
+ * user's call, Dec 17: "too much space between + and New"; it was a project's letter's 20 wide room, then 9): New's and
+ * Settings' names at one edge.
  */
 .sidebar .row-main > svg,
-.row-mark {
+:is(.row-main, .row-edit) > .row-mark {
   margin: 0 -3px 0 3px;
 }
 

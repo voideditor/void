@@ -204,7 +204,7 @@ async function limits(app, page, db, data) {
   // Editing a synced message replaces its ID locally. Its old copy must remain readable
   // until the whole edited conversation is allowed to sync.
   const previous = remote(first)[0];
-  await page.evaluate(({ first, id }) => window.api.editMessage(first, id, { text: "Revise the roadmap" }, false), { first, id: previous.id });
+  await page.evaluate(({ first, id }) => window.api.editMessage(first, id, { text: "Revise the roadmap" }), { first, id: previous.id });
   await until("the edited message to get a local reply", async () => (await local(first)).at(-1).role === "assistant");
   const edited = await local(first);
   assert.notEqual(edited[0].id, previous.id);

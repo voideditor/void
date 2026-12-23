@@ -1110,8 +1110,7 @@ too), its own chat and tab gone, its branch kept with any work on it. With none,
 Can't be undone.", Start new (no menu): the Main agent's chat emptied. The task stays as it was (its own chat's ID,
 title, place, status, who sees it).
 One that asks for something has it between (`.alert-body`): a command to read (Code), labeled fields, 16 under its words
-and 12 apart. A second action (`also`) appears as a plain button before the primary action. The rewind prompt’s
-footer has two buttons, “Chat only” and “Chat and files”. The × takes initial focus and clicking outside cancels.
+and 12 apart. One without a Cancel (`cancelOnBackdrop`) cancels on a click outside, its × taking initial focus.
 
 ### Search chats — `ChatSearch`, `.chat-search`
 
@@ -2292,48 +2291,38 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   progress, except messages waiting to be steered in. Nothing is crossed out or hidden. Sent, the chat goes back
   to before it (what came after it gone, a reply going stopped first, what waited to be steered in left waiting for the
   next) and it's sent again as edited, with its files as its edit box left them and its name (neither words nor files, Send
-  is off), and its reply is asked for. As a reply to a message
-  starts, the chat's worktree's files are kept, as Conductor keeps them, in a commit of their own on a private ref of the
-  repository's (`refs/void/checkpoints/<chat>/<commit>`, `main/checkpoints.ts`: its tracked and untracked files, not the
-  ignored ones; its branch's history untouched). If they've changed since the message edited was sent, sending it asks first (Dialog):
-  "Rewind the files too?", "Should we rewind just the chat, or also the files? You can always undo this."
-  Clicking outside, pressing Escape or clicking × returns to the focused edit box with the draft intact. Chat only leaves the files as they are.
-  Chat and files puts them back as they were (its branch, commits and what's staged as they are). While the edited message
+  is off), and its reply is asked for. The worktree's files stay as they are: an edit never rewinds them, and nothing's
+  asked (the user's call, Dec 22: “dont allow rewinding of the code”). While the edited message
   is the last one the user typed, keep Undo edit (`.link`, `--text-sm`) visible 4px below the bubble at its right edge,
   with Copy and Edit on the same row, 8px to its left. It brings back the chat as it was before the edit (a reply going
-  stopped first), and the files as they were just before it,
-  if it put them back. Undone, the message before has its Undo edit, if it was an edit too. Nothing else of an edit's: no
-  arrows between versions, no versions kept but that one.
+  stopped first), the files as they are. Undone, the message before has its Undo edit, if it was an edit too. Nothing else
+  of an edit's: no arrows between versions, no versions kept but that one.
 - **A turn's edits** (`TurnEditsBlock`, `.turn-edits`, `main/turnEdits.ts`): if a turn changed files in its chat's
   worktree, show a card at the end of the reply the moment it finishes, never while it's running. Compare the turn's
-  start and end checkpoints (Editing a message: tracked and untracked files, not ignored ones). Command edits count
-  too; a file edited and then put back doesn't. A turn that called no tools takes no end checkpoint.
+  start and end checkpoints: as a reply to a message starts, the chat's worktree's files are kept, as Conductor keeps them,
+  in a commit of their own on a private ref of the repository's (`refs/void/checkpoints/<chat>/<commit>`,
+  `main/checkpoints.ts`: its tracked and untracked files, not the ignored ones; its branch's history untouched), never put
+  back. Command edits count too; a file edited and then put back doesn't. A turn that called no tools takes no end checkpoint.
   What git brings in as it goes isn't the turn's (`main/gitMoves.ts`): a merge, a pull, a rebase, a reset or another branch
   checked out changes files too, to what's committed elsewhere. A turn that only merges has no card. What it resolves or fixes
-  by hand in a merge is its own. A file ignored since the turn began isn't listed, there or deleted.
+  by hand in a merge is its own. A file ignored since the turn began isn't listed, there or deleted. HEAD's log keeps whole
+  seconds: of the moves in the second the turn began, those from where HEAD left the commit its checkpoint is on are during it.
   One card per message the user sends: a turn that only reports set going (a background command's, an agent's) goes on
   from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
-  part; Undo puts all of it back. Not where files changed between them (no turn's), or that card was undone: a card each.
+  part. Not where files changed between them (no turn's): a card each.
   The card (`--border`, `--radius-md`) starts open. Its header is 36 tall, its words 12 in. “3 files changed”
   (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle with the same `--hover`
   as a tool line. Collapsing hides everything below the header, including the divider and the button for more files.
-  **View changes** sits immediately after the chevron. It opens the Changes tab beside the chat on the whole turn's
-  diff (scope “This turn”, the end checkpoint with what the turn counts from as its parent), without toggling the card. Undo (`Undo2`
-  14) stays at the header's right, 6 from the edge. Both are small ghost buttons and stay in place when folded.
+  **View changes**, a small ghost button, sits at the header's right, 6 from the edge, and stays in place when folded. It
+  opens the Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn
+  counts from as its parent), without toggling the card. A turn's edits have no Undo (the user's call, Dec 22: “it's
+  unnecessary and adds complexity”).
   Below the divider, show the first four files. If any remain, a small ghost button at the left under them says
   “N more files” (“1 more file” for one). Clicking it opens Changes on the whole turn's diff, as View changes does;
   the card keeps its four. Each file gets a row (`--control-md`,
   2 apart, 4 in from the edges, words 8 in): `FileIcon` 14, its name, New or Deleted (a `.count`) if added or deleted,
   its folder (`--muted`, `--text-sm`, cut short), and its line counts at the right. Hovering or focusing View changes,
   a row or the button for more preloads the turn's diff. Clicking a row opens Changes directly at that file.
-  Undo asks first (Dialog): "Undo 3 files?", "This will revert the files as they were before the change."
-  (the user's words, Dec 21; "the file as it was" for one), Cancel, Undo. It applies the turn's diff in reverse,
-  checking the whole diff first: where a line it touched has changed since, nothing's put back and
-  an error popup names the file; changes since to other lines, and other files, stay. Done, the head says Undone (`--muted`,
-  `--text-sm`) where Undo was, its files and lines `--dimmed`, still there to open; and the agent's told with the next message
-  it gets (a reminder naming the files, before the user's words). Undo's off (`aria-disabled`, its tooltip saying why) while a
-  reply goes in the chat, and where another chat replied in the same worktree while the turn went (its edits can't be told
-  from that chat's).
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's expanded or multiline box, the + starts the controls row below the text.

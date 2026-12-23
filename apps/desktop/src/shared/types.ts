@@ -176,13 +176,10 @@ export interface Message {
   finished?: true;
   /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
   ranOut?: true;
-  /** The user's: its worktree's files as they were when it was sent, a checkpoint's commit (main/checkpoints.ts), which an edit of it can put back. */
+  /** The user's: its worktree's files as its reply started, a checkpoint's commit (main/checkpoints.ts), where that turn's edits count from. */
   checkpoint?: string;
-  /**
-   * The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back; and, if
-   * the edit put its files back, the checkpoint of the files as they were before it.
-   */
-  edit?: { previous: Message[]; files?: string };
+  /** The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back. */
+  edit?: { previous: Message[] };
   /** A reply's (its last piece's): the files its turn changed in its chat's worktree, shown under it (main/turnEdits.ts). */
   edits?: TurnEdits;
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */

@@ -23,17 +23,27 @@ interface Step {
   said: string;
 }
 
-/** HEAD's steps since the checkpoint `began` was taken, in order. Its log keeps whole seconds: one just before does no harm, the checkpoint's files having it already. */
+/**
+ * HEAD's steps since the checkpoint `began` was taken, in order. Its log keeps whole seconds, so of those in the checkpoint's
+ * own, the turn's are from the first that left where HEAD was as it was taken (its parent, `head`): a checkout just before
+ * isn't the turn's. Where that's none of them (no HEAD then), all of them: one just before has its files in the checkpoint.
+ */
 async function stepsSince(worktree: string, began: string): Promise<Step[]> {
-  const [log, since] = await Promise.all([
+  const [log, since, head] = await Promise.all([
     git(worktree, ["reflog", "show", "--date=unix", "--format=%gd%x09%H%x09%gs", "HEAD", "--"]),
-    git(worktree, ["show", "-s", "--format=%ct", began]),
+    git(worktree, ["show", "-s", "--format=%ct", began]).then(Number),
+    git(worktree, ["rev-parse", "-q", "--verify", `${began}^`]).catch(() => ""),
   ]);
-  const entries = log.split("\n").reverse().map((line) => line.split("\t"));
-  return entries.flatMap(([ref = "", commit = "", said = ""], i) => {
-    const before = entries[i - 1]?.[1];
-    const at = Number(/@\{(\d+)\}$/.exec(ref)?.[1] ?? 0);
-    return before && before !== commit && at >= Number(since) ? [{ before, commit, said }] : [];
+  const entries = log.split("\n").reverse().map((line) => {
+    const [ref = "", commit = "", said = ""] = line.split("\t");
+    return { at: Number(/@\{(\d+)\}$/.exec(ref)?.[1] ?? 0), commit, said };
+  });
+  const second = entries.flatMap(({ at }, i) => (at === since ? [i] : []));
+  // Where the checkpoint was taken in its second: before the first of its steps HEAD went on from `head` with, or after the last.
+  const from = [...second, (second.at(-1) ?? -1) + 1].find((i) => entries[i - 1]?.commit === head) ?? second[0] ?? 0;
+  return entries.flatMap(({ at, commit, said }, i) => {
+    const before = entries[i - 1]?.commit;
+    return before && before !== commit && (at > since || (at === since && i >= from)) ? [{ before, commit, said }] : [];
   });
 }
 

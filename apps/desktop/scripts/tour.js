@@ -672,9 +672,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat.
-  // Undo, asked first, then the block undone. The Changes tab
-  // closed after, the column hidden, as the screens after it start.
+  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat
+  // (View changes, at the head's right). The Changes tab closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
     await send(CHAT, `/tool bash ${JSON.stringify({ command: `${command} && touch src/fees.ts src/total.ts test/tax.test.js` })}`);
@@ -698,15 +697,6 @@ async function teamScreens() {
     await page.locator(".menu .menu-item", { hasText: "This turn" }).hover();
     await shot("turn-edits-scopes");
     await page.keyboard.press("Escape");
-    await edits.locator('button[aria-label="Undo edits"]').click();
-    await page.locator(".alert").waitFor();
-    await shot("turn-edits-undo");
-    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
-    await edits.locator(".turn-edits-undone").waitFor();
-    await page.mouse.move(0, 0);
-    await shot("turn-edits-undone");
-    // The next message carries the Undo reminder, so make it a question before sending another mock /tool command.
-    await send(CHAT, "What changed? (quiet)");
     await page.locator('.side-tab[data-side-tab="changes"]').hover();
     await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
     await closeColumn();

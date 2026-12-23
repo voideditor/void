@@ -4,15 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { appOutput } from "../shared/messages";
 import type { Thread } from "../shared/types";
-import { exec, GIT_MS, NO_LIMIT, spawnChild } from "./children";
+import { exec, GIT_MS, spawnChild } from "./children";
 import { store } from "./data";
 import { oneAtATime } from "./layout";
 
 /**
- * A worktree's files as they were when a message was sent, as Conductor keeps them (docs/design.md, Editing a message): its
- * tracked and untracked files (not those it ignores), a commit on its HEAD kept by a private ref
- * (refs/void/checkpoints/<chat>/<commit>), apart from its branch's history. An edit puts them back (edits.ts): the files as
- * they were, its branch, commits and staging left as they are.
+ * A worktree's files as a reply starts, as Conductor keeps them (docs/design.md, A turn's edits): its tracked and untracked
+ * files (not those it ignores), a commit on its HEAD kept by a private ref (refs/void/checkpoints/<chat>/<commit>), apart from
+ * its branch's history. What its turn changed counts from them (turnEdits.ts). Only read: nothing puts the files back.
  */
 
 /** Where a chat's checkpoints are kept: under it, a ref each (refs/void/checkpoints/<chat>/<commit>). */
@@ -81,24 +80,15 @@ export async function checkpoint(worktree: string, chat: string): Promise<string
   }
 }
 
-/** Whether the worktree's files are other than they were at the checkpoint `commit`. */
-export async function changedSince(worktree: string, commit: string): Promise<boolean> {
-  const [now, then] = await Promise.all([treeOf(worktree), git(worktree, ["rev-parse", `${commit}^{tree}`])]);
-  return now !== then;
-}
-
-/**
- * An index of its own holding the files of `commit`, for `go`, gone after; `files` given to it so many at a time, as one git
- * command names them, each of its commands given `timeout`.
- */
-async function withIndex<T>(worktree: string, commit: string, go: (run: (args: string[], files?: string[]) => Promise<string>) => Promise<T>, timeout = GIT_MS): Promise<T> {
+/** An index of its own holding the files of `commit`, for `go`, gone after; `files` given to it so many at a time, as one git command names them. */
+async function withIndex<T>(worktree: string, commit: string, go: (run: (args: string[], files?: string[]) => Promise<string>) => Promise<T>): Promise<T> {
   const env = { GIT_INDEX_FILE: path.join(os.tmpdir(), `void-index-${randomUUID()}`) };
   const BATCH = 200;
   try {
     await git(worktree, ["read-tree", commit], env);
     return await go(async (args, files) => {
-      if (!files) return git(worktree, args, env, timeout);
-      for (let i = 0; i < files.length; i += BATCH) await git(worktree, [...args, "--", ...files.slice(i, i + BATCH)], env, timeout);
+      if (!files) return git(worktree, args, env);
+      for (let i = 0; i < files.length; i += BATCH) await git(worktree, [...args, "--", ...files.slice(i, i + BATCH)], env);
       return "";
     });
   } finally {
@@ -114,24 +104,10 @@ export const withFiles = (worktree: string, commit: string, tree: string, files:
   });
 
 /**
- * The worktree's files put back as they were at the checkpoint `commit`: those that differ written as they were (from an index
- * of their own), those it didn't have removed.
- */
-export async function restore(worktree: string, commit: string): Promise<void> {
-  const now = await treeOf(worktree);
-  const fields = fieldsOf(await git(worktree, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", now, commit]));
-  const back: string[] = [];
-  const gone: string[] = [];
-  for (let i = 0; i + 1 < fields.length; i += 2) (fields[i] === "D" ? gone : back).push(fields[i + 1] ?? "");
-  await Promise.all(gone.map((file) => rm(path.join(worktree, file), { force: true })));
-  // However long it takes: stopped partway, only some would be back.
-  if (back.length > 0) await withIndex(worktree, commit, (run) => run(["checkout-index", "-f"], back), NO_LIMIT);
-}
-
-/**
  * As a reply starts, its worktree's files as they are (where its turn's edits count from: turnEdits.ts): as Conductor takes
- * one, kept on the message the user typed it replies to, unless that has them; not on the app's own (an agent's report, a
- * command's output), which aren't edited, nor on a reply it goes on with. Null with no worktree, or git failing.
+ * one, kept on the message the user typed it replies to, unless that has them (a reply to it again counts from there too);
+ * not on the app's own (an agent's report, a command's output), nor on a reply it goes on with. Null with no worktree, or git
+ * failing.
  */
 export async function checkpointed(thread: Thread): Promise<string | null> {
   const last = thread.messages.at(-1);

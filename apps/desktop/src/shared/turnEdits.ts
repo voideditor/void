@@ -18,8 +18,4 @@ export interface TurnEdits {
   count: number;
   added: number;
   removed: number;
-  /** Another chat replied in the same worktree as it went: what changed may be its, so it isn't undone. */
-  shared?: true;
-  /** When Undo put the files back as they were before it; the agent's told with the next message it gets. */
-  undoneAt?: number;
 }

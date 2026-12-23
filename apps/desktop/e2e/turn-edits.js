@@ -1,12 +1,10 @@
 // A turn's edits (docs/design.md, A turn's edits): a reply whose turn changed files in its chat's worktree ends with a block of
 // them (how many, their lines; a row each, New or Deleted where so), kept on it as two checkpoints, the second a commit on the
 // first. A turn that changes nothing, or changes a file and puts it back, has none; what git brings in as it goes (a branch
-// merged) isn't its edits, nor are files ignored since. A file picked opens Changes beside the chat on the turn's diff ("This
-// turn", always in its picker), at that file. Undo, asked first, puts back what the turn changed and nothing else
-// (a change since to another line stays), and the agent's told with the next message; where a line it touched has changed
-// since, nothing's put back and it says which file. Undo's off while a reply goes in the chat, and where another chat
-// replied in the same worktree as the turn went. Turns that reports set going (no one's words between) carry the edits
-// before them on: one block, under the last. Driven through the built app, hidden, --mock-ai, in a real git worktree.
+// merged; a checkout in its checkpoint's second, if after it) isn't its edits, nor are files ignored since. View changes (at
+// the head's right) or a file picked opens Changes beside the chat on the turn's diff ("This turn", always in its picker), at
+// that file. Turns that reports set going (no one's words between) carry the edits before them on: one block, under the
+// last. Driven through the built app, hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/turn-edits.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -68,23 +66,20 @@ fs.writeFileSync(
   MODELS,
   JSON.stringify({ anthropic: { id: "anthropic", name: "Anthropic", npm: "@ai-sdk/anthropic", env: ["ANTHROPIC_API_KEY"], models: { "claude-opus-5-5": { id: "claude-opus-5-5", name: "Claude Opus 5.5", tool_call: true, release_date: "2026-01-01", limit: { context: 1000000, output: 8000 } } } } }),
 );
-// The task's chat in the worktree, and another chat there (the same worktree's), each with an exchange from before.
+// The task's chat in the worktree, with an exchange from before.
 const at = Date.now() - 600_000;
 const CHAT = randomUUID();
-const OTHER = randomUUID();
 const said = (text) => ({ type: "text", text, state: "done" });
-for (const [id, title, when] of [[CHAT, "Edits", at], [OTHER, "Other", at + 10]]) {
-  fs.writeFileSync(
-    path.join(DATA, "threads", `${id}.json`),
-    JSON.stringify({
-      id, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title, model: "claude-opus-5-5", createdAt: when, updatedAt: when, readAt: when,
-      messages: [
-        { id: randomUUID(), role: "user", text: "Hello (quiet)", createdAt: when },
-        { id: randomUUID(), role: "assistant", text: "Noted.", parts: [{ type: "step-start" }, said("Noted.")], createdAt: when + 1 },
-      ],
-    }),
-  );
-}
+fs.writeFileSync(
+  path.join(DATA, "threads", `${CHAT}.json`),
+  JSON.stringify({
+    id: CHAT, projectId: "p-demo", worktreePath: REPO, worktreeLabel: "work", title: "Edits", model: "claude-opus-5-5", createdAt: at, updatedAt: at, readAt: at,
+    messages: [
+      { id: randomUUID(), role: "user", text: "Hello (quiet)", createdAt: at },
+      { id: randomUUID(), role: "assistant", text: "Noted.", parts: [{ type: "step-start" }, said("Noted.")], createdAt: at + 1 },
+    ],
+  }),
+);
 // A chat whose turns reports set going, no one's words between: one block for them all, under the last (Resumed).
 const RESUMED = randomUUID();
 fs.writeFileSync(
@@ -148,13 +143,6 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const blocks = () => shown().locator(".turn-edits");
   const block = (i) => blocks().nth(i);
   const rows = (i) => block(i).locator(".turn-edits-file").evaluateAll((els) => els.map((el) => ({ path: el.dataset.path, tag: el.querySelector(".count")?.textContent ?? null, lines: el.querySelector(".line-counts")?.textContent ?? "" })));
-  const undo = async (i) => {
-    await block(i).locator('button[aria-label="Undo edits"]').click();
-    await page.locator(".alert").waitFor({ timeout: 3000 });
-    const asked = await page.evaluate(() => ({ title: document.querySelector(".alert .alert-title")?.textContent, text: document.querySelector(".alert .alert-description")?.textContent, buttons: [...document.querySelectorAll(".alert .alert-buttons button")].map((b) => b.textContent) }));
-    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
-    return asked;
-  };
 
   // ---- a turn that edits, adds and deletes files: its block under its reply, kept on it as two checkpoints
   await ask(bash("perl -pi -e 's/^two$/TWO/' src/a.ts && printf 'export const fresh = 1;\\n' > src/new.ts && rm src/gone.ts"));
@@ -170,13 +158,21 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
       { path: "src/a.ts", status: "modified", added: 1, removed: 1 },
       { path: "src/gone.ts", status: "deleted", added: 0, removed: 1 },
       { path: "src/new.ts", status: "added", added: 1, removed: 0 },
-    ]) && first.edits.count === 3 && first.edits.added === 2 && first.edits.removed === 2 && !first.edits.shared,
+    ]) && first.edits.count === 3 && first.edits.added === 2 && first.edits.removed === 2,
     "its files: each, how it changed and its lines, and all of them told",
     first.edits,
   );
   await blocks().first().waitFor({ timeout: 5000 });
   check((await block(0).locator(".turn-edits-title").textContent()) === "3 files changed" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: 3 files changed, +2 −2", await block(0).textContent());
   check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: "Deleted", lines: "−1" }, { path: "src/new.ts", tag: "New", lines: "+1" }]), "a row each: New and Deleted where so, its lines", await rows(0));
+  check(
+    await block(0).evaluate((el) => {
+      const head = el.querySelector(".turn-edits-head");
+      const view = head.lastElementChild;
+      return view.textContent === "View changes" && Math.abs(head.getBoundingClientRect().right - view.getBoundingClientRect().right - 6) < 0.5;
+    }),
+    "View changes last in its head, at its right, 6 from the edge",
+  );
   check(
     (await page.evaluate(() => document.querySelector(".messages:not([hidden]) .reply:has(.turn-edits) > :last-child")?.classList.contains("turn-edits"))) === true,
     "the block is the reply's last part, after its words",
@@ -232,78 +228,25 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await pick("This turn");
   check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and picked again, the same turn's changes are back", await picker.textContent());
 
-  // ---- Undo: asked first, the turn's edits put back, a change since to another line kept; Undone; the agent told, once
-  write("src/a.ts", file("src/a.ts").replace("eight", "EIGHT (mine)"));
-  const asked = await undo(0);
-  check(asked.title === "Undo 3 files?" && asked.text === "This will revert the files as they were before the change." && same(asked.buttons.slice(-2), ["Cancel", "Undo"]),
-    "Undo asks first: Undo 3 files?, This will revert the files as they were before the change., Cancel, Undo", asked);
-  await block(0).locator(".turn-edits-undone").waitFor({ timeout: 5000 });
-  await until(() => lastReplyWith((m) => m.edits?.to === first.edits.to)?.edits.undoneAt);
-  check(file("src/a.ts") === LINES.replace("eight", "EIGHT (mine)") && file("src/new.ts") === null && file("src/gone.ts") === "export const gone = true;\n", "undone: what the turn changed put back (an edited line, a file added, one deleted), a change since to another line kept", { a: file("src/a.ts"), fresh: file("src/new.ts"), gone: file("src/gone.ts") });
-  check(typeof lastReplyWith((m) => m.edits?.to === first.edits.to)?.edits.undoneAt === "number", "its edits saved undone");
-  check((await block(0).locator('button[aria-label="Undo edits"]').count()) === 0 && (await block(0).getAttribute("data-undone")) === "", "the block says Undone where Undo was");
-  await ask("What changed?");
-  const told = lastReply().text;
-  check(told.includes("The user undid the edits of one of your earlier turns: src/a.ts, src/gone.ts, src/new.ts are back as before it."), "the agent's told, with the next message it gets", told.slice(0, 400));
-  await ask("And now?");
-  check(!lastReply().text.includes("undid"), "once: not with the message after", lastReply().text.slice(0, 200));
-
-  // ---- where a line the turn touched has changed since: nothing's put back, and it says which file
+  // ---- a newer turn ended: This turn is its changes; an earlier one's, opened from its card
   await ask(bash("perl -pi -e 's/^three$/THREE/' src/a.ts && printf 'export const c = 1;\\n' > src/c.ts"));
   check(await shows("This turn", ["a.ts", "c.ts"]), "a newer turn ended: This turn is that one's changes");
   await block(0).getByRole("button", { name: "View changes" }).click();
   check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and an earlier one's, opened from its card");
-  write("src/a.ts", file("src/a.ts").replace("THREE", "3 (mine)"));
-  const clash = file("src/a.ts");
-  await undo(1);
-  const popup = await until(() => page.evaluate(() => document.querySelector(".error-popup")?.textContent ?? null));
-  check(!!popup && popup.includes("Couldn’t undo the edits") && popup.includes("src/a.ts has changed since, where this turn edited it."), "a line the turn touched changed since: it says which file", popup);
-  check(file("src/a.ts") === clash && file("src/c.ts") === "export const c = 1;\n" && !lastReply().edits?.undoneAt, "and nothing's put back, the turn's other file too", { a: file("src/a.ts"), c: file("src/c.ts") });
-  await until(async () => (await block(1).locator('button[aria-label="Undo edits"]').count()) === 1);
-  check((await block(1).locator(".turn-edits-undone").count()) === 0, "its block still has Undo");
-
-  // ---- Undo's off while a reply goes in the chat
-  const waited = saved().messages.length + 2;
-  await page.fill(".thread-composer textarea", bash("sleep 3"));
-  await page.press(".thread-composer textarea", "Enter");
-  await until(() => replying());
-  check((await block(1).locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === "true", "Undo's off while a reply goes");
-  await settled(waited);
-  check(await until(async () => (await block(1).locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === null), "and on again once it's ended");
-
-  // ---- another chat replying in the same worktree as the turn went: its edits can't be told apart, so Undo's off
-  const count = saved().messages.length + 2;
-  await page.fill(".thread-composer textarea", bash("sleep 2 && printf 'export const d = 1;\\n' > src/d.ts"));
-  await page.press(".thread-composer textarea", "Enter");
-  await until(() => replying());
-  await page.evaluate(async (id) => {
-    await window.api.sendMessage(id, "Meanwhile (quiet)", [], { id: crypto.randomUUID() });
-    await window.api.reply(id);
-  }, OTHER);
-  await settled(count);
-  await until(async () => !(await replying(OTHER)), 15000);
-  check(lastReply().edits?.shared === true, "a turn another chat replied in the same worktree beside is kept shared", lastReply().edits);
-  const shared = blocks().last();
-  await shared.waitFor();
-  check((await shared.locator('button[aria-label="Undo edits"]').getAttribute("aria-disabled")) === "true", "its Undo's off");
 
   // ---- a branch 30 files ahead merged as a turn goes, between two edits of its own (the first committed), and a folder it
-  // ignores, built before: only the turn's own edits are listed, and put back
+  // ignores, built before: only the turn's own edits are listed
   fs.mkdirSync(path.join(REPO, "out"));
   write("out/built.js", "1\n");
   await ask(bash("printf 'export const e = 1;\\n' > src/e.ts && git add src && git commit -qm mine && git merge -q --no-edit ahead && perl -pi -e 's/^one$/ONE/' src/a.ts && echo out/ > .gitignore && echo 2 > out/built.js"));
   check(file("src/theirs0.ts") !== null && same(lastReply().edits?.files.map((f) => f.path), [".gitignore", "src/a.ts", "src/e.ts"]) && lastReply().edits.added === 3, "a branch merged and a folder ignored as a turn goes: its edits are its own alone", lastReply().edits);
-  await undo(3);
-  await until(() => lastReply().edits?.undoneAt);
-  check(file("src/e.ts") === null && file("src/a.ts").startsWith("one\n") && file("src/theirs0.ts") !== null && file("out/built.js") === "2\n", "and Undo puts back those alone, what was merged kept");
 
   // ---- turns reports set going (no one's words): the edits of all of them, since the message sent, one block under the last;
-  // the turn before keeps none. Undo puts back all of it. A change between them that's no turn's: a block each.
+  // the turn before keeps none. A change between them that's no turn's: a block each.
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
   await page.locator('.kanban .task-row[data-title="Resumed"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Resumed");
   await page.locator(".thread-composer textarea").waitFor();
-  const inResumed = (name) => (fs.existsSync(path.join(RESUMED_TREE, name)) ? fs.readFileSync(path.join(RESUMED_TREE, name), "utf8") : null);
   const resumed = () => saved(RESUMED).messages.filter((m) => m.role === "assistant");
   /** `text` sent to Resumed, waiting till `replies` replies (reports' turns after its own) are saved. */
   const toResumed = async (text, replies = 1) => {
@@ -336,11 +279,6 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await until(async () => (await blocks().count()) === 1 && (await block(0).locator(".turn-edits-title").textContent()) === "2 files changed", 5000);
   const one = await shown().evaluate((list, id) => [...list.querySelectorAll(".turn-edits")].map((b) => ({ title: b.querySelector(".turn-edits-title")?.textContent, last: b.parentElement?.lastElementChild === b && b.closest(".reply") === [...list.querySelectorAll(".reply")].at(-1), reply: b.closest(".reply")?.dataset.message === id })), head.id);
   check(same(one, [{ title: "2 files changed", last: true, reply: true }]), "one block, the reply's last part (the turns joined under the message's reply)", one);
-  await undo(0);
-  await until(() => resumed().at(-1).edits?.undoneAt);
-  check(inResumed("src/a.ts") === LINES && inResumed("src/new.ts") === null, "Undo puts back all of them", { a: inResumed("src/a.ts"), fresh: inResumed("src/new.ts") });
-  // The next message the agent gets says what was undone first (undoNotes.ts): one before the commands.
-  await toResumed("Undone (quiet)");
   const had = saved(RESUMED).messages.length;
   const between = toResumed([bash("perl -pi -e 's/^four$/FOUR/' src/a.ts"), later([bash("perl -pi -e 's/^five$/FIVE/' src/a.ts")], 3)].join("\n"), 2);
   await until(async () => saved(RESUMED).messages.length === had + 2 && saved(RESUMED).messages.at(-1).role === "assistant" && !(await replying(RESUMED)), 15000);
@@ -351,7 +289,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     "a file changed between (no turn's): neither carried on, a block each, the change between in neither", [apart.edits, after.edits]);
 
   // ---- a report between two turns that each changed files, saved so: each turn's block right under its own reply, the
-  // second's under the report's reply, and Undo on each
+  // second's under the report's reply
   await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
   await page.locator('.kanban .task-row[data-title="Reports"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
@@ -364,25 +302,37 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   check(await until(changes) && (await rows(1)).length === 4 && await more.isVisible(), "the remaining count opens Changes beside the chat, the card keeping its four");
   const placed = await shown().evaluate((list, ids) => [...list.querySelectorAll(".turn-edits")].map((block) => {
     const reply = block.closest(".reply");
-    return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null, undo: !!block.querySelector('button[aria-label="Undo edits"]') };
+    return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null };
   }), PIECES);
   check(
     same(placed, [
-      { reply: "first", last: true, title: "1 file changed", undo: true },
-      { reply: "report", last: true, title: "6 files changed", undo: true },
+      { reply: "first", last: true, title: "1 file changed" },
+      { reply: "report", last: true, title: "6 files changed" },
     ]),
-    "a background report between two turns that changed files: each turn's edits under its own reply, with Undo, none lost under the first",
+    "a background report between two turns that changed files: each turn's edits under its own reply, none lost under the first",
     placed,
   );
 
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();
+
+  // ---- HEAD's log keeps whole seconds: in a checkpoint's own, a checkout just before it isn't the turn's, one just after it is
+  // (gitMoves alone, in a worktree of its own, its times set)
+  const { countedFrom } = require("../dist/main/gitMoves");
+  const MOVES = path.join(WORK, "moves");
+  execFileSync("git", ["worktree", "add", "-q", "-b", "moves", MOVES], { cwd: MAIN, env });
+  const second = Math.floor(Date.now() / 1000) + 60;
+  const inMoves = (at, ...args) => execFileSync("git", args, { cwd: MOVES, env: { ...env, GIT_COMMITTER_DATE: `@${at} +0000` }, encoding: "utf8" }).trim();
+  const ahead = inMoves(second, "rev-parse", "ahead");
+  const checkpointAt = (at) => inMoves(at, "commit-tree", `${ahead}^{tree}`, "-p", ahead, "-m", "Void checkpoint");
+  inMoves(second, "checkout", "-q", "ahead");
+  const afterIt = checkpointAt(second);
+  check((await countedFrom(MOVES, afterIt, afterIt)) === afterIt, "a checkout just before the checkpoint, in its second: not the turn's");
+  const beforeIt = checkpointAt(second + 1);
+  inMoves(second + 1, "checkout", "-q", "moves");
+  check((await countedFrom(MOVES, beforeIt, beforeIt)) === inMoves(second + 1, "rev-parse", "moves"), "one just after it, in its second: the turn's, counted from where it took HEAD");
   console.log(failures ? `\n${failures} failed` : "\nall passed");
   process.exit(failures ? 1 : 0);
-
-  function lastReplyWith(test) {
-    return saved().messages.find((m) => m.role === "assistant" && test(m));
-  }
 })().catch((err) => {
   console.error(err);
   process.exit(1);

@@ -237,19 +237,15 @@ export interface Api {
   stopTask: (threadId: string, id: string) => Promise<void>;
   /** The user's /compact: the chat's summary saved as a message, which later replies go on from. */
   compactChat: (threadId: string) => Promise<Message>;
-  /** Whether the chat's worktree's files are other than when the user's message was sent: if so, an edit asks whether to put them back. */
-  editChanged: (threadId: string, messageId: string) => Promise<boolean>;
   /**
    * The chat rewound to before the user's message, and it sent again as `edited`: its words, and its files where given (data URLs
-   * only), else those it was sent with; the worktree's files put back as they were then if `files`; its reply's asked for.
+   * only), else those it was sent with; its reply's asked for. The worktree's files stay as they are.
    */
-  editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }, files: boolean) => Promise<AppState>;
-  /** The chat the edit made from the message replaced, back as it was, and its files too if the edit put them back. */
+  editMessage: (threadId: string, messageId: string, edited: { text: string; files?: FileUIPart[] }) => Promise<AppState>;
+  /** The chat the edit made from the message replaced, back as it was (the worktree's files as they are). */
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
   /** Stop and return the latest prompt to the composer only if its reply is still untouched. */
   recallMessage: (threadId: string, messageId: string) => Promise<AppState | null>;
-  /** A turn's edits (its reply's, Message.edits) put back, where the lines it touched are as it left them; else it says which file isn't. */
-  undoTurnEdits: (threadId: string, messageId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;

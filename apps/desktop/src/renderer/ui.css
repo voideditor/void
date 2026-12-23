@@ -998,10 +998,14 @@
   margin-left: auto;
 }
 
-/* Its colors in one row as wide as its name's field, the room between them even. */
+/*
+ * Its colors in a row, 8 apart (a ring 3 out never meeting the next), from where its name's words start: the field's 8 in,
+ * past its 1 of border (the user's call, Dec 22: "the colors are all the way up to the edge but have big spacing between").
+ */
 .label-swatches {
   display: flex;
-  justify-content: space-between;
+  gap: 8px;
+  padding-left: 9px;
 }
 
 .label-swatch {

@@ -721,7 +721,8 @@ its row's pointed at (hidden, not faded, so nothing else of the row's hover lags
 group set from its menu's Group ›). Clicked (or
 the box's dot, Task box), its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
 its dot, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
-Back, its name, its colors, seven, evenly spaced; its ⋯'s Delete group, red with a trash can, asked first while sessions are
+Back, its name, its colors, seven, 18 across and 8 apart from where its name's words start (the user's call, Dec 22:
+"the colors are all the way up to the edge but have big spacing between"); its ⋯'s Delete group, red with a trash can, asked first while sessions are
 in it, "N sessions are in it. They’ll stay, in no group."), then New group… (Cancel and Create at its foot, or Enter), or
 New group “…” for a name typed that isn't one. A row's menu's Group › has the same: No group, each group, and a field to
 make one. Its key is G, and its first nine groups' are their numbers, 1 to 9, in its order (No group's none), so a group's

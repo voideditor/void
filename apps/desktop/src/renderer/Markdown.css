@@ -80,8 +80,38 @@
   white-space: pre-wrap;
 }
 
+/*
+ * A one-line shell command (Run in terminal): one box, its words on their line, then Run in terminal and Copy under them, small
+ * (20, their icons 12), the first's mark under its words' first letter; less room around it all (the user's call, Dec 23: "this
+ * run and send buttons look like shit, should whole ting should be smaller ... the command on 1 line then the 2 buttons on next
+ * line").
+ */
+.code-block.runnable {
+  padding: 6px 10px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
 .code-block.runnable pre {
-  padding-right: 68px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.code-block.runnable > .code-block-actions {
+  position: static;
+  margin: 2px 0 0 -4px;
+  gap: 2px;
+}
+
+.code-block.runnable > .code-block-actions .icon-button {
+  width: var(--control-xs);
+  height: var(--control-xs);
+}
+
+.code-block.runnable > .code-block-actions svg {
+  width: 12px;
+  height: 12px;
 }
 
 .markdown pre code {

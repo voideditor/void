@@ -542,7 +542,9 @@ svg {
  * A project's arrow: very small (10, the user's call, Dec 17: "arrow should be very small even smaller"), 24 to click,
  * --muted; pointed at, no background of its own, the arrow a little brighter, a third of the way to --text (the user's
  * calls, Dec 17: "just make it so u can click the downarrow and it changes textcolor on hover", then "the hover effect
- * should also be subtler and not as strong color on hover"). Never pressed: open is its arrow pointing down.
+ * should also be subtler and not as strong color on hover"), and its row's fill off meanwhile, as the arrow only folds
+ * (Dec 23: "pair the bg hover effect to the action that hapens with it, it shouldnt be present if clicking wouldnt do it").
+ * Never pressed: open is its arrow pointing down.
  */
 .row-expand {
   display: grid;

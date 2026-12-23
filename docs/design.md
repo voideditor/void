@@ -264,8 +264,11 @@ scrolled sideways); `--font-mono` `--text-sm` on `--leading-md`, 8 by 12 in. Col
 editor is (CodeMirror's parsers, the `tok-…` colors): the common languages load as the app starts, so their blocks are
 colored from their first frame; one with no language, or one CodeMirror doesn't know, is plain. At its top right, on its
 first line's middle, 8 from its edge, always there: Copy (a small icon button, `Copy` 14, its tooltip "Copy"), a check in
-`--muted` (its icon's color) for 1.5s once it's copied ("Copied"); before it, 4 apart, Run in terminal (`Play`) on a one-line shell command,
-where the chat has a terminal. Its words stop short of them: 40 in on the right, 68 with Run.
+`--muted` (its icon's color) for 1.5s once it's copied ("Copied"); its words stop short of it, 40 in on the right. A one-line
+shell command, where the chat has a terminal, is smaller (the user's call, Dec 23: "this run and send buttons look like shit,
+should whole ting should be smaller ... the command on 1 line then the 2 buttons on next line"): one box 6 by 10 in (4 at its
+foot), its words on their line, then under them, 2 down, Run in terminal (`Play`) and Copy, 2 apart, 20 square, their icons
+12, the first's mark under the words' first letter.
 
 ### Logo — `.logo`
 
@@ -1584,7 +1587,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The sidebar lists the current team's projects. GitHub repositories are shared live across the team
   (`main/teamProjects.ts`). Local folders appear only on this computer in the teams they were added to.
   Project names line up with the heading and use regular `--text-sm` in `--muted`. Click a name to open the
-  board. Only the arrow toggles the session list. Double-click to rename in place and drag to reorder. A name typed in
+  board. Only the arrow toggles the session list; pointed at, it brightens and its row has no fill, as a fill shows only
+  where a click does its row's thing (the user's call, Dec 23: "pair the bg hover effect to the action that hapens with
+  it"; a turn's Modified N files row's arrow alike). Double-click to rename in place and drag to reorder. A name typed in
   place, anywhere, opens where it showed, from its start, never scrolled on to its end (the user's call, Dec 20); a chat
   opening meanwhile (its row double-clicked) leaves it the focus.
   A shared repository's name applies to this team alone.

@@ -30,7 +30,9 @@
   cursor: default;
 }
 
-:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover,
+/* A row's fill only where a click does its row's thing: not over its arrow, which only folds (its own the arrow's brightening:
+   .row-expand; the user's call, Dec 23: "pair the bg hover effect to the action that hapens with it"), as a sidebar row's. */
+:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover:not(:has(.row-expand:hover)),
 .turn-edits-more[data-hover-held] {
   background: var(--hover);
 }

@@ -7,15 +7,15 @@ import { platform } from "./api";
  * (installTextUndo). The browser's own undo took typing back a character at a time; here typing is taken back as text
  * editors take it (ProseMirror's and CodeMirror's history, Lexical's, Cocoa's text): a run of typing at once, till a pause
  * (500 ms, their newGroupDelay), the caret moved, or typing turned to deleting (or back); a paste, a cut, a drop, a new line
- * or a correction a step of its own. ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back, the caret
+ * or a correction a step of its own; a dictation's words one, till the user edits or moves the caret (writeSpeech). ⌘Z (Ctrl+Z) takes the last step back, ⇧⌘Z (Ctrl+Y, Ctrl+⇧Z) puts it back, the caret
  * where it was; the Edit menu's Undo and Redo the same. A box the app sets (a draft put back, a message sent and cleared)
  * starts its history again there: what it set is never taken back. A password's field has none; a code editor keeps its own.
  */
 
 type Field = HTMLTextAreaElement | HTMLInputElement;
 type Snap = { value: string; start: number; end: number };
-/** What an edit did: typed, deleted (each joins a run of its own kind), or a step of its own (a paste, a new line…). */
-type Kind = "type" | "delete" | "own";
+/** What an edit did: typed, deleted, dictated (each joins a run of its own kind), or a step of its own (a paste, a new line…). */
+type Kind = "type" | "delete" | "speech" | "own";
 
 interface History {
   undo: Snap[];
@@ -24,6 +24,8 @@ interface History {
   present: Snap;
   /** The run the last edit was in, when it was made, and where its caret ended: the next edit joins it, or starts another. */
   kind: Kind | null;
+  /** The dictation its speech came from (writeSpeech's): another's starts a step of its own. */
+  run: string | null;
   at: number;
   caret: number;
 }
@@ -42,7 +44,7 @@ function fieldOf(target: EventTarget | null): Field | null {
 }
 
 const snap = (field: Field): Snap => ({ value: field.value, start: field.selectionStart ?? field.value.length, end: field.selectionEnd ?? field.value.length });
-const fresh = (present: Snap): History => ({ undo: [], redo: [], present, kind: null, at: 0, caret: present.start });
+const fresh = (present: Snap): History => ({ undo: [], redo: [], present, kind: null, run: null, at: 0, caret: present.start });
 
 function kindOf(inputType: string): Kind {
   if (inputType === "insertText" || inputType === "insertCompositionText") return "type";
@@ -60,11 +62,12 @@ function historyOf(field: Field, now: Snap): History {
 }
 
 /** An edit made (from `was` to what the field holds now): joined to the run it continues, or a step of its own. */
-function record(field: Field, was: Snap, kind: Kind) {
+function record(field: Field, was: Snap, kind: Kind, run: string | null = null) {
   const history = historyOf(field, was);
   const now = snap(field);
   const at = performance.now();
-  const joins = kind !== "own" && history.kind === kind && at - history.at < PAUSE && was.start === was.end && was.start === history.caret;
+  // Speech joins the rest of its dictation's however long it pauses; typing and deleting, till they pause.
+  const joins = kind !== "own" && history.kind === kind && history.run === run && (kind === "speech" || at - history.at < PAUSE) && was.start === was.end && was.start === history.caret;
   if (!joins) {
     history.undo.push(was);
     if (history.undo.length > DEPTH) history.undo.shift();
@@ -72,8 +75,19 @@ function record(field: Field, was: Snap, kind: Kind) {
   history.redo = [];
   history.present = now;
   history.kind = kind === "own" ? null : kind;
+  history.run = run;
   history.at = at;
   history.caret = now.start;
+}
+
+/**
+ * Speech written into a field (by `write`, Dictation's) as the user's own words: one step with the rest of its dictation's
+ * (`run`), the recognizer's corrections and the words after a pause included, till the user edits, undoes or moves the caret.
+ */
+export function writeSpeech(field: Field, run: string, write: () => void): void {
+  const was = snap(field);
+  write();
+  if (fieldOf(field) && field.value !== was.value) record(field, was, "speech", run);
 }
 
 let applying = false;

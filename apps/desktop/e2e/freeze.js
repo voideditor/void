@@ -27,31 +27,39 @@ const put = (file, text) => {
   fs.writeFileSync(path.join(BIG, file), text);
 };
 
-// The turn's files: the app's own .ts and .tsx, as real code to color, 60 to 700 lines each, till 12000 lines; before it,
-// every tenth line from the fourth not there yet and every tenth from the eighth different. And a generated file, all changed.
+// The turns' files: the app's own .ts and .tsx, as real code to color, 60 to 700 lines each; the last turn's the first of
+// them till 12000 lines, and a generated file all changed; the turn before's the next, till 6000 more. Before each turn,
+// every tenth line from the fourth not there yet and every tenth from the eighth different.
 const SRC = path.join(__dirname, "..", "src");
-const sources = [];
+const [lastFiles, earlierFiles] = [[], []];
 let total = 0;
 for (const file of fs.readdirSync(SRC, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".d.ts")).sort()) {
   const text = fs.readFileSync(path.join(SRC, file), "utf8");
   const lines = text.split("\n").length;
   if (lines < 60 || lines > 700) continue;
-  sources.push({ file: path.join("src", file).split(path.sep).join("/"), text });
+  (total < 12000 ? lastFiles : earlierFiles).push({ file: path.join("src", file).split(path.sep).join("/"), text });
   total += lines;
-  if (total >= 12000 || sources.length >= 120) break;
+  if (total >= 18000) break;
 }
+const sources = [...lastFiles, ...earlierFiles];
 const before = (text) => text.split("\n").flatMap((line, i) => (i % 10 === 3 ? [] : i % 10 === 7 ? [`${line} // was`] : [line])).join("\n");
 const generated = (salt) => Array.from({ length: 1500 }, (_, i) => `export const message${i} = { id: ${i}, text: "${salt} ${i}", seen: ${i % 3 === 0} };`).join("\n") + "\n";
 for (const { file, text } of sources) put(file, before(text));
 put("src/generated/messages.ts", generated("old"));
 git(BIG, "add", "-A");
-git(BIG, "commit", "-qm", "Before the turn");
-for (const { file, text } of sources) put(file, text);
-put("src/generated/messages.ts", generated("new"));
-const edits = turnEdits(BIG, env, path.join(WORK, "big-index"));
-// Committed since, as an agent's work is: nothing's left uncommitted, so its Changes don't open with the chat.
-git(BIG, "add", "-A");
-git(BIG, "commit", "-qm", "Rewrite the app");
+git(BIG, "commit", "-qm", "Before the turns");
+/** A turn's files as it left them, its edits (Message.edits) kept by a checkpoint; committed after, as an agent's work is. */
+const turn = (files, also = () => {}) => {
+  for (const { file, text } of files) put(file, text);
+  also();
+  const made = turnEdits(BIG, env, path.join(WORK, "big-index"));
+  git(BIG, "add", "-A");
+  git(BIG, "commit", "-qm", `A turn of ${made.count} files`);
+  return made;
+};
+const earlierEdits = turn(earlierFiles);
+// Nothing's left uncommitted, so no Changes open with the chat by themselves.
+const edits = turn(lastFiles, () => put("src/generated/messages.ts", generated("new")));
 
 // The chat: 150 exchanges, each reply reading a file of 180 KB whole, with code and file names in its words; the last one's
 // turn the big one.
@@ -78,20 +86,21 @@ for (let i = 0; i < 150; i++) {
   });
 }
 messages.at(-1).edits = edits;
+messages.at(-3).edits = earlierEdits;
 const CHAT = randomUUID();
 const TITLE = "Rewrite the app";
 const chatFile = path.join(DATA, "threads", `${CHAT}.json`);
 fs.writeFileSync(chatFile, JSON.stringify({ id: CHAT, projectId: "p-shop", worktreePath: BIG, worktreeLabel: "big-turn", title: TITLE, createdAt: at, updatedAt: at + 400, readAt: Date.now(), model: "claude-opus-5-5", messages }));
 const mb = (fs.statSync(chatFile).size / 1e6).toFixed(1);
-console.log(`The chat: ${messages.length} messages, ${mb} MB. Its last turn: ${edits.count} files, +${edits.added} −${edits.removed} lines.`);
+const lines = (e) => `${e.count} files, +${e.added} −${e.removed} lines`;
+console.log(`The chat: ${messages.length} messages, ${mb} MB. Its last turn: ${lines(edits)}. The turn before: ${lines(earlierEdits)}.`);
 
-// The files gone to: ones well down the turn's list, each the only one of its name (the bar and Changes show names).
-const names = new Map();
-for (const f of edits.files) names.set(path.basename(f.path), (names.get(path.basename(f.path)) ?? 0) + 1);
-const unique = edits.files.filter((f) => names.get(path.basename(f.path)) === 1 && f.status !== "deleted" && f.path.startsWith("src/") && !f.path.includes("generated"));
-const pick = (share) => unique[Math.min(unique.length - 1, Math.floor(unique.length * share))];
-const JUMPS = [pick(0.45), pick(0.7), pick(0.9)];
-const MENU_PICK = pick(0.2);
+/** A turn's file well down its list (`share` of the way), the only one of its name (Changes' Files menu lists names). */
+const far = (turnEdits, share) => {
+  const named = (f) => turnEdits.files.filter((g) => path.basename(g.path) === path.basename(f.path)).length === 1;
+  const unique = turnEdits.files.filter((f) => named(f) && f.status !== "deleted" && !f.path.includes("generated"));
+  return unique[Math.min(unique.length - 1, Math.floor(unique.length * share))];
+};
 
 (async () => {
   const { app, page, errors } = await launch(world, { width: 1600, height: 1000 });
@@ -127,7 +136,7 @@ const MENU_PICK = pick(0.2);
   };
   const top = (list, n, least = 5) => list.filter(([, ms]) => ms >= least).slice(0, n).map(([label, ms]) => `${ms} ms ${label}`).join(" · ") || "nothing over 5 ms";
   const report = (r) => {
-    const frame = r.longest ? `longest frame ${r.longest.duration} ms (input waited ${r.longest.blocking} ms; layout ${r.longest.layout} ms; started by ${r.longest.by || "?"})` : "no frame of 50 ms or more";
+    const frame = r.longest ? `longest frame ${r.longest.duration} ms (input waited ${r.longest.blocking} ms; layout ${r.longest.layout} ms${r.longest.by ? `; started by ${r.longest.by}` : ""})` : "no frame of 50 ms or more";
     console.log(r.what);
     console.log(`  ${r.shown === null ? "" : `shown in ${r.shown} ms · `}${frame} · ${r.frames} long frames, ${r.blocking} ms blocking in all · main process held ${r.main.max} ms`);
     console.log(`  page, by our code: ${top(r.page.ours, 5)}`);
@@ -173,25 +182,30 @@ const MENU_PICK = pick(0.2);
   await measure("back to its board", async () => timed(await clickOn(projectRow), boardShown));
   await measure(`the ${mb} MB chat opened again, pointed at first (read ahead)`, async () => timed(await clickOn(row), chatShown, TITLE));
 
-  // ---- its last turn's files, each gone to in Changes beside it
-  const more = page.locator(".messages:not([hidden]) .turn-edits-more");
-  if (await more.count()) await more.click();
-  await page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${JUMPS[0].path}"]`).waitFor();
-  for (const [i, file] of JUMPS.entries()) {
-    const which = i === 0 ? "Changes opening beside the chat on the turn" : "Changes on the turn already";
-    await measure(`a file under the last turn picked (${i + 1} of 3: ${which}), gone to`, async () => timed(await clickOn(page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${file.path}"]`)), fileShown, shownArgs(file)));
-  }
-
-  // ---- Changes' bar: its Files menu, a file picked from it; then scrolled through
+  // ---- a turn's files (its card shows four), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
+  const cardFile = (file) => page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${file.path}"]`);
   const filesPill = page.locator('.side .review-bar button.pill[aria-label="Files"]');
-  await measure(`Changes' Files menu opened (${edits.count} files)`, async () => timed(await clickOn(filesPill), () => document.querySelectorAll(".menu .menu-item").length > 20));
-  const item = page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(MENU_PICK.path)}")`) });
-  await measure("a file picked from it, gone to", async () => timed(await clickOn(item), fileShown, shownArgs(MENU_PICK)));
-  await measure("the changes scrolled through: 30 turns of the wheel, 600 px each, 50 ms apart", async () => {
+  const menuItem = (file) => page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(file.path)}")`) });
+  const menuOpen = () => document.querySelectorAll(".menu .menu-item").length > 20;
+  const [first, second] = [edits.files[3], edits.files[1]];
+  await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => timed(await clickOn(cardFile(first)), fileShown, shownArgs(first)));
+  await measure("another file under it picked, Changes on the turn already", async () => timed(await clickOn(cardFile(second)), fileShown, shownArgs(second)));
+  await measure(`Changes' Files menu opened (${edits.count} files)`, async () => timed(await clickOn(filesPill), menuOpen));
+  const deep = far(edits, 0.75);
+  await measure("a file far down picked from it, gone to (the turn's colors worked out while it was idle)", async () => timed(await clickOn(menuItem(deep)), fileShown, shownArgs(deep)));
+  // The turn before: its card's file, then at once (nothing idle between) one far down it.
+  const [earlier, earlierDeep] = [earlierEdits.files[2], far(earlierEdits, 0.8)];
+  await measure(`a file under the turn before picked (${lines(earlierEdits)}), then at once one far down it from the Files menu (shown: that one's time)`, async () => {
+    await timed(await clickOn(cardFile(earlier)), fileShown, shownArgs(earlier));
+    await filesPill.click();
+    await page.waitForFunction(menuOpen);
+    return timed(await clickOn(menuItem(earlierDeep)), fileShown, shownArgs(earlierDeep));
+  });
+  await measure("the changes scrolled back up through: 30 turns of the wheel, 600 px each, 50 ms apart", async () => {
     const box = await page.locator(".side .review .changes").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     for (let i = 0; i < 30; i++) {
-      await page.mouse.wheel(0, 600);
+      await page.mouse.wheel(0, -600);
       await sleep(50);
     }
   });
@@ -217,7 +231,8 @@ const MENU_PICK = pick(0.2);
     const cell = (n, w = 9) => `${n === null || n === undefined ? "–" : `${n} ms`}`.padStart(w);
     console.log(`${cell(r.longest?.duration ?? 0, 13)}  ${cell(r.blocking, 8)}  ${cell(r.main.max)}  ${cell(r.shown, 8)}  ${r.what}`);
   }
-  fs.writeFileSync(path.join(WORK, "freeze.json"), JSON.stringify({ calibrated, chat: { messages: messages.length, mb: Number(mb) }, turn: { files: edits.count, added: edits.added, removed: edits.removed }, results }, null, 2));
+  const sized = (e) => ({ files: e.count, added: e.added, removed: e.removed });
+  fs.writeFileSync(path.join(WORK, "freeze.json"), JSON.stringify({ calibrated, chat: { messages: messages.length, mb: Number(mb) }, turns: [sized(edits), sized(earlierEdits)], results }, null, 2));
   const pageErrors = errors.filter((e) => !/ResizeObserver/.test(e));
   if (pageErrors.length) console.log(`\nErrors in the page:\n  ${pageErrors.slice(0, 10).join("\n  ")}`);
   console.log(`\nProfiles and freeze.json in ${WORK}`);

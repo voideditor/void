@@ -1763,9 +1763,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
   commit yet, in the task's own worktree; a task with none (in a folder that isn't a repository's), beside
   its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
-  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
-  tab's line counts as its branch will have them (what its task hasn't committed, copied), in the
-  task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
+  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, in
+  the task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
   own. Messages to and from a tab's agent stay on their own lines (`AgentLine`): “Messaged Agent 1”, “Agent 1 says”,
   “Main says”. A branch agent's completion uses the same line (“Agent 1 finished”, “Agent 1 was stopped by the user”).
@@ -1948,13 +1947,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Another tab shown shows its column as it was left there, in the frame it's clicked, never another's, and each of its tabs as
   it was left (As it was left: Changes, Files, PR, CI and Background kept drawn, the last 8 shown of every column's, one in
   each half when it's split; a terminal and a browser tab keep themselves, a side chat as chats are; a pull request's tab its
-  part in front too). Every chat's column starts hidden, with no tabs; once a task's chat's worktree has changes
-  (its lines since its latest commit; what an agent's made with, its task's changes copied, doesn't count), Changes in it,
-  shown, as it's shown or as they come, with them read first, never "0 files" first; from then on, as it's
-  left. That's so however it's first changed, on screen or not: what opened it off screen first (an agent's page, a pull
-  request from See history) stays in front, Changes behind it. A task started from the board's box keeps the board's
-  column only if it had tabs. While the worktree is being made, a new tab offers the same choices as when it is ready.
-  A choice that needs the folder waits for it.
+  part in front too). Every chat's column starts hidden, with no tabs, its worktree's changes or not: Changes opens only
+  when the user opens it, never by itself (the user's call, Dec 22: "don't make changes auto-open"); from then on, the
+  column's as it's left. A task started from the board's box keeps the board's column only if it had tabs. While the
+  worktree is being made, a new tab offers the same choices as when it is ready. A choice that needs the folder waits for it.
   Split, the column's two halves sit one over the other, each its own bar of tabs (its + making a new tab in that half; the
   header's buttons in the top one's) and its own tab shown, a line between them (dragged, it sizes them; 120 each at the
   least); the bottom bar doesn't move the window. The only split there is: a tab dragged (a few pixels first, so a click

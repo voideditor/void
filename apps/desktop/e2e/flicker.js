@@ -701,9 +701,9 @@ function installRecorder() {
   };
 
   /**
-   * Each tab's column, and each chat's outside one, starts hidden (a task's with changes opens with them beside it, as they're
-   * read); a task's page has its board panel at the chat's right. The column opened on a lone new tab, or hidden, in each task's
-   * own chat the passes show, and in Alpha two; the other agents' kept hidden (theirs are their own).
+   * Each tab's column, and each chat's outside one, starts hidden, its changes or not; a task's page has its board panel at
+   * the chat's right. The column opened on a lone new tab, or hidden, in each task's own chat the passes show, and in Alpha
+   * two; the other agents' kept hidden (theirs are their own).
    */
   let othersClosed = false;
   const columns = async (opened) => {
@@ -711,27 +711,15 @@ function installRecorder() {
     const pressed = async () => (await button.getAttribute("aria-pressed")) === "true";
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Docs chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
-      // Shown by its button first, unless its changes have opened it already: once it's been changed, its changes don't open it
-      // after (changesFirst.ts), whenever they're read. Clicked again if they opened it just as it was clicked (hiding it).
-      for (let tries = 0; tries < 5 && !(await pressed()); tries++) {
-        await button.click();
-        await sleep(200);
-      }
-      await page.locator(".side .side-tab").first().waitFor();
-      // Close Changes if it opened with the chat, then reopen the column on a new tab.
-      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
-      if ((await changes.count()) > 0) {
-        await changes.hover();
-        await changes.locator(".side-tab-close").click();
-        await button.click();
-      }
+      // Shown by its button, on a new tab.
+      if (!(await pressed())) await button.click();
       await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]"));
       if (!opened) await button.click();
       await page.waitForFunction((opened) => (opened ? document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]") : !document.querySelector(".side .side-tab")), opened);
     }
     if (othersClosed) return;
     othersClosed = true;
-    // Their worktrees have no changes: their columns stay hidden as they start.
+    // Their columns stay hidden as they start.
     for (const title of ["Beta short", "Fix agent", "Heavy two", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3"]) {
       await open(title);
       if (await pressed()) await button.click();

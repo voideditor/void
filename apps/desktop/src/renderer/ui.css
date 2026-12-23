@@ -254,6 +254,12 @@
   pointer-events: none;
 }
 
+/* In a field that isn't a box's: over it, where it is each frame (DictationMeter), above a dialog's or an alert's menu. */
+.dictation-meter.floating {
+  position: fixed;
+  z-index: 53;
+}
+
 .dictation-meter[data-opening],
 .dictation .dictation-opening {
   color: var(--faint);

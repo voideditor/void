@@ -1046,6 +1046,16 @@ An empty box says what is happening. The pickers below stay unchanged. ⌘Z take
 caret move (or the start) back out at once, the recognizer's corrections and pauses in them, and restores the selection
 (Undo in text; "can we make it so that the dictation step is undoable").
 
+One dictation for the whole window (`installDictation`): it types into the text field with the caret, any textarea or
+text input (a name typed in place, a dialog's, Settings', a sent message being edited; not the terminal's or a code
+editor's), as typing would, and follows the caret into another field (the user's call, Dec 22: "it should follow you"):
+the words so far stay where they went, the next go at the new caret. ⌥V starts it in the field with the caret (on a button
+or the page, in the shown chat's or board's box) and stops it anywhere. Focus moving to anything that isn't a field (a
+button, a menu, a link) stops it, its words kept; the window losing focus doesn't. While it's on, Enter and Escape in its
+field are its own, stopping it: not a name's save, a form's send or a dialog's close. A field with no voice button of its
+own has the same meter drawn over it (`.dictation-meter.floating`, fixed, above dialogs and alerts' menus), after its
+words as in a box, its dots still while a model downloads.
+
 ### Keys — `Keys`, `.keys`
 
 A shortcut, where a menu's item or a tooltip shows one: its keys in a row, centered on the words beside them; ⌘, ⇧, ⌥

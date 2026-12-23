@@ -13,6 +13,7 @@ import { App } from "./App";
 import { AppBoundary } from "./AppBoundary";
 import { readDrafts } from "./composerDrafts";
 import { ConfirmProvider } from "./ConfirmDialog";
+import { DictationMeter, installDictation } from "./Dictation";
 import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
 import { onGettingStarted } from "./gettingStarted";
@@ -35,6 +36,8 @@ document.addEventListener("pointerdown", () => {
 }, true);
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
+// Dictation into whichever field has the caret (Dictation.tsx): after the undo, so its words are a step there.
+installDictation();
 installScrollbars();
 installFind();
 // A press on a bar's empty room (the window's drag area, which the page never hears of) leaves the text field typed in, as
@@ -179,6 +182,7 @@ createRoot(document.getElementById("root") ?? document.body).render(
                 <Boot />
                 <TeamLimitDialog />
                 <ErrorPopups />
+                <DictationMeter />
               </ConnectGitHubProvider>
             </ConfirmProvider>
           </Tooltip.Provider>

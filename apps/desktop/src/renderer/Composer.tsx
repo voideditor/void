@@ -193,16 +193,12 @@ export function Composer(composer: ComposerProps) {
           autoFocus={autoFocus && !typingName()}
           readOnly={busy}
           onFocus={voice.focus}
-          onBlur={voice.blur}
-          onCompositionStart={voice.compose}
-          onCompositionEnd={voice.compose}
           onChange={(e) => {
-            voice.edit(e);
             onTextChange(e.target.value);
             onClearError();
           }}
           onKeyDown={(e) => {
-            if (voice.keyDown(e)) return;
+            // While dictating here, Enter and Escape are dictation's (installDictation): they don't come here.
             if (e.key === "Escape" && onStop) {
               e.preventDefault();
               onStop();

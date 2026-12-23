@@ -90,15 +90,20 @@ export function writeSpeech(field: Field, run: string, write: () => void): void 
   if (fieldOf(field) && field.value !== was.value) record(field, was, "speech", run);
 }
 
+/** The field set to `value` as typing sets it, its page's onChange hearing of it: a step taken back, Dictation's words. */
+export function setTyped(field: Field, value: string): void {
+  // Its element's own setter (React watches the field's), so the input event below reads as a change.
+  Reflect.set(field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value", value, field);
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 let applying = false;
 
-/** The field set to `to`, as typing sets it (its page's onChange hears of it), the caret or selection where it was. */
+/** The field set to `to`, as typing sets it, the caret or selection where it was. */
 function apply(field: Field, to: Snap) {
   applying = true;
   try {
-    // Its element's own setter (React watches the field's), so the input event below reads as a change.
-    Reflect.set(field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value", to.value, field);
-    field.dispatchEvent(new Event("input", { bubbles: true }));
+    setTyped(field, to.value);
   } finally {
     applying = false;
   }

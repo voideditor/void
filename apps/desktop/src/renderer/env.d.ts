@@ -6,6 +6,11 @@ declare global {
     createValueRange?: (start: number, end: number) => AbstractRange & { disconnect: () => void; getBoundingClientRect: () => DOMRect };
   }
 
+  interface HTMLInputElement {
+    /** Chromium's OpaqueRange, as a textarea's. */
+    createValueRange?: (start: number, end: number) => AbstractRange & { disconnect: () => void; getBoundingClientRect: () => DOMRect };
+  }
+
   interface Window {
     bridge: Bridge;
     api: Api;

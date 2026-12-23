@@ -10,7 +10,6 @@ import { archivedActions, inviteActions, projectDeleteActions } from "./archived
 import { makeTask } from "./boxTasks";
 import { draftKey, draftOf, setDraft } from "./composerDrafts";
 import { WHY } from "./ConnectGitHub";
-import { dictationShortcut } from "./Dictation";
 import { whenSettingsRead } from "./SettingsModal";
 import { closeFileTab } from "./fileDrafts";
 import { findCommand } from "./find/state";
@@ -396,7 +395,7 @@ function commandsOf(s: Shell): Record<AppCommand, (inBrowser: boolean) => void> 
 
 // Typing with nothing to type into focused (the page, or a button, like a sidebar row's) types into the chat's input box.
 function typeIntoChat(event: KeyboardEvent) {
-  dictationShortcut(event);
+  // ⌥V is dictation's, taken first (installDictation).
   if ([event.defaultPrevented, event.isComposing, event.metaKey, event.ctrlKey, event.altKey, event.key.length !== 1].some(Boolean)) return;
   const focused = document.activeElement;
   const onButton = focused instanceof HTMLButtonElement || focused instanceof HTMLAnchorElement;

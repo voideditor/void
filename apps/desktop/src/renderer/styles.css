@@ -61,6 +61,20 @@
   background-color: var(--scrollbar-hover);
 }
 
+/*
+ * A chat's own scrollbar, up and down: a standard one, its thumb there all the while there's more of the chat than fits, never
+ * faded in and out with its scrolling (the user's calls, Dec 22: "dont do this its buggy as is just use standard scrollbar",
+ * "i meant for the vertical scrolling behavior up down; the tab scrolling shouldnt change"); darker pointed at or dragged.
+ */
+.messages::-webkit-scrollbar-thumb:vertical {
+  background-color: var(--scrollbar);
+}
+
+.messages::-webkit-scrollbar-thumb:vertical:hover,
+.messages::-webkit-scrollbar-thumb:vertical:active {
+  background-color: var(--scrollbar-hover);
+}
+
 html,
 body,
 #root {

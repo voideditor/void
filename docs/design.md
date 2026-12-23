@@ -160,8 +160,11 @@ A picker's searched list (a chat's branch's, a worktree's) has neither gutter no
 (the user's call, Dec 22: "why do the branches have padding to their right"), its end fading where there's more.
 Boards and chats include it in their right inset so the rows still line up with the input box as content grows.
 In the project list the gutter fits the sidebar’s 8px inset. Show the thumb only while scrolling or dragging
-and hide it after 800 ms of inactivity, even when the pointer stays over the list. Restoring a chat’s scroll
-position quietly keeps its thumb hidden.
+and hide it after 800 ms of inactivity, even when the pointer stays over the list. Restoring a scroll position
+quietly keeps its thumb hidden. A chat's own scrollbar, up and down, is a standard one: its thumb (`--scrollbar`;
+`--scrollbar-hover` pointed at or dragged) is there all the while the chat's longer than its column, never faded in
+and out (the user's calls, Dec 22: "just use standard scrollbar", "i meant for the vertical scrolling behavior up down;
+the tab scrolling shouldnt change"); the tabs' and every other list's stay as they are.
 
 A chat opens at the bottom and follows new content while the reader is there. Scrolling up stops that behavior.
 When the user opens or closes a tool group or a long message, follow the bottom only if they were already there.

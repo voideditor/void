@@ -45,14 +45,19 @@ export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, ch
 }
 
 /**
- * A tab dragged out (sessionDrag.tsx), one of yours that can leave: in a repository, a branch's own (it goes with its branch,
- * which becomes its session's worktree); with no worktree, any. One in its session's own worktree has no branch to take.
+ * A tab dragged (sessionDrag.tsx), any of a session of yours (the user's call, Dec 22: "any of them should be draggable out"):
+ * along its bar, its place; out, a session of its own; onto another session, that one's tab (main/sessionMoves.ts: its own
+ * branch taken with it, else a copy made of where it works). The session's own tab, the whole session, as its row is.
  */
-function draggedOf(shell: Shell, { branch, chat }: AgentChat, label: string): Dragged | null {
+function draggedOf(shell: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, label: string): Dragged | null {
   const root = shell.taskRoot;
-  if (!root || !ownsSession(root, shell.state.accountId) || (shell.task && !branch)) return null;
-  return { kind: "tab", id: chat.id, session: root.id, projectId: chat.projectId, label };
+  if (!root || !ownsSession(root, shell.state.accountId) || root.unassigned) return null;
+  return chat.id === root.id ? { kind: "session", id: root.id, session: root.id, projectId: root.projectId, label } : { kind: "tab", id: chat.id, session: root.id, projectId: chat.projectId, label };
 }
+
+/** The session's own tab dragged: the whole session, as its row is (none for one that repeats: it stays a session of its own). */
+export const ownTabDrag = (shell: Pick<Shell, "taskRoot" | "state" | "agentThread" | "thread">): Dragged | null =>
+  shell.taskRoot && !shell.taskRoot.recurringId ? draggedOf(shell, shell.taskRoot, ownTabLabel(shell)) : null;
 
 /** A session's own tab's name, as its row has it: its title (another coding agent's chat with no session, Chat). */
 export const ownTabLabel = ({ taskRoot, agentThread, thread }: Pick<Shell, "taskRoot" | "agentThread" | "thread">): string => taskRoot?.title ?? (agentThread ? "Chat" : (thread?.title ?? "Chat"));
@@ -67,7 +72,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
   const going = goingOf(shell.state);
   const toTab = (agent: AgentChat, label: string): AgentTab => ({
     ...tabOf(agent, label),
-    drag: draggedOf(shell, agent, label),
+    drag: draggedOf(shell, agent.chat, label),
   });
   const tabOf = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,

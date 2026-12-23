@@ -390,6 +390,92 @@ svg {
   border-radius: var(--radius-md);
 }
 
+/*
+ * Where a tab dragged along its bar would go (sessionDrag.tsx): a line between the tabs there, 2 wide in the 2 between them,
+ * --accent, as tall as a tab's words; never before the session's own tab, the first.
+ */
+.main-tab-item[data-insert]::before {
+  content: "";
+  position: absolute;
+  top: calc((var(--control-md) - var(--control-sm)) / 2);
+  bottom: calc((var(--control-md) - var(--control-sm)) / 2);
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
+
+.main-tab-item[data-insert="before"]::before {
+  left: -2px;
+}
+
+.main-tab-item[data-insert="after"]::before {
+  right: -2px;
+}
+
+/*
+ * A move's picture, in the dialog asking first (MovePreview.tsx): each session it changes, by name (--text-xs, --muted), its
+ * tabs as its bar would have them then, its own first, as pills (--hover, --radius-sm, --text-sm), those it'd gain lit as a
+ * drop target is. All spans, laid out: the dialog's words are a paragraph.
+ */
+.move-preview {
+  display: grid;
+  gap: 12px;
+}
+
+.move-strip {
+  display: grid;
+  gap: 4px;
+}
+
+.move-strip-name {
+  font-size: var(--text-xs);
+}
+
+.move-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.move-tab {
+  overflow: hidden;
+  max-width: 100%;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--hover);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.move-tab[data-new] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+/*
+ * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
+ * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
+ */
+.project-tasks .row.sub > .row-main {
+  padding-left: calc(8px + 14px + 8px);
+}
+
+/* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */
+.project-tasks .row > .row-fill {
+  min-width: 0;
+}
+
+/* A tab named as its session is: as wide as its name, at most as wide as a side tab (220), its name cut short past that. */
+.main-tab-item {
+  max-width: 220px;
+}
+
+.main-tab-item > .main-tab {
+  min-width: 0;
+}
+
 /* A sidebar row: 34 tall, its background 32. */
 .row {
   --row-bg: 32px;

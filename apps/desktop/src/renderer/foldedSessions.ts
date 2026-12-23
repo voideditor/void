@@ -1,0 +1,40 @@
+import { useSyncExternalStore } from "react";
+
+/**
+ * Sessions whose tabs are folded away in the sidebar (docs/design.md, The sidebar: each session's tabs under it, a level in;
+ * the user's call, Dec 22: "you don't have to look at all the subsessions ... you can expand and collapse"). Open unless
+ * folded, kept as they're left on this computer, as its open projects are (openProjects.ts).
+ */
+const KEY = "sidebar-folded-sessions";
+const listeners = new Set<() => void>();
+
+function saved(): ReadonlySet<string> {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? "[]");
+    return new Set(Array.isArray(kept) ? kept.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+let folded = saved();
+
+/** Its arrow clicked: its tabs folded away under it, or shown again. */
+export function toggleSession(id: string): void {
+  const next = new Set(folded);
+  if (!next.delete(id)) next.add(id);
+  folded = next;
+  try {
+    localStorage.setItem(KEY, JSON.stringify([...next]));
+  } catch {
+    // Not kept: open next time.
+  }
+  for (const changed of listeners) changed();
+}
+
+const subscribe = (changed: () => void) => {
+  listeners.add(changed);
+  return () => void listeners.delete(changed);
+};
+
+export const useFoldedSessions = (): ReadonlySet<string> => useSyncExternalStore(subscribe, () => folded);

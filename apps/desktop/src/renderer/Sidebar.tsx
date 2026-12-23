@@ -3,30 +3,26 @@ import { restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, ChevronsUpDown, Download, LoaderCircle, MessagesSquare, Plus, Settings } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { memo, useLayoutEffect, useMemo, useRef, useState, type AnimationEvent, type ComponentProps, type MouseEvent, type ReactNode } from "react";
+import { memo, useMemo, useState, type AnimationEvent, type ReactNode } from "react";
 import { NO_PROJECT, type AppState, type CloudState, type Project, type ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { takesBots } from "./BoardBots";
-import { useOpenIn } from "./fileMenu";
-import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
-import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
-import { LabelDot } from "./labels";
-import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
+import { boardState, type BoardActions, type Scope } from "./Kanban";
+import { toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
 import { usePopupBounds } from "./popups";
-import { renameProject, renameThread, reorderProjects, statusQuery, switchTeam, useAppUpdate } from "./queries";
+import { renameProject, reorderProjects, switchTeam, useAppUpdate } from "./queries";
 import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { readSettings } from "./SettingsModal";
-import { seenBeside } from "./seen";
-import { dragFrom, projectTarget, rowTarget, SIDEBAR, useDropTarget, type Dragged } from "./sessionDrag";
+import { projectTarget, SIDEBAR, useDropTarget } from "./sessionDrag";
 import type { ShellActions } from "./shellActions";
+import { RenameRow, Row } from "./SidebarRow";
+import { ProjectTasks, useSessions } from "./SidebarSessions";
 import { syncIconAnimation } from "./stateIcons";
-import { reachRow, RowState, useTeammatePrs, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
@@ -214,202 +210,21 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
   );
 });
 
-/** A Radix trigger's props (`asChild`) go on the row's box. */
-type RowProps = {
-  icon?: ReactNode;
-  label: string;
-  selected?: boolean;
-  onClick?: () => void;
-  onDoubleClick?: () => void;
-  /** dnd-kit's listeners and attributes. */
-  dragProps?: object;
-  /**
-   * Right after its name (a project's arrow): its name's button then as wide as its name, the room after it still the
-   * row's, dragged by `fill` (dnd-kit's listeners) as its name is.
-   */
-  after?: ReactNode;
-  fill?: object | undefined;
-  /** At the right end, left of the hover buttons. */
-  end?: ReactNode;
-  /** Shown over the label at the right end on hover. */
-  buttons?: ReactNode;
-} & Omit<ComponentProps<"div">, "onClick" | "onDoubleClick">;
-
-// Anywhere on the row is a click on it but its buttons, and its ⋯ menu's entries, whose clicks React passes up to it.
-const onRow = (e: MouseEvent<HTMLElement>, skip: string) => e.target instanceof Element && e.currentTarget.contains(e.target) && !e.target.closest(skip);
-
-function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps, after, fill, end, buttons, className, ...trigger }: RowProps) {
-  return (
-    <div
-      {...trigger}
-      className={clsx("row", selected && "selected", className)}
-      onClick={(e) => onRow(e, "button") && onClick?.()}
-      onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
-    >
-      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
-        {icon}
-        <span className="label">{label}</span>
-      </button>
-      {after}
-      {after !== undefined && <span className="row-fill" {...fill} />}
-      {end}
-      {buttons && <span className="row-buttons">{buttons}</span>}
-    </div>
-  );
-}
-
-/** A row's name typed over, where its label was; keep room for the menu at the end. */
-function RenameRow({ children, end, ...trigger }: ComponentProps<"div"> & { end?: ReactNode }) {
-  return (
-    <div {...trigger} className="row">
-      <span className="row-edit">{children}</span>
-      {end}
-    </div>
-  );
-}
-
-/** How many of a project's tasks show at a time; See more shows as many again. */
-const PAGE = 10;
-const NO_STATUSES: Statuses = {};
-const NO_ROWS: TaskRowData[] = [];
-
-/** My sessions, in board order (newest written to first). Filter after grouping, so a task's agents stay with their session. */
-function useSessions(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
-  const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
-  // Pull requests as GitHub has them, for the user's tasks on another computer (the only shared ones listed here).
-  const prs = useTeammatePrs(board, open ? [project] : [], false);
-  // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
-  const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses, prs]);
-  return { rows, statuses };
-}
-
 /**
  * A project's row and, while it's opened out, its sessions under it. The task shown (`current`) is marked in
  * that list, the project's row then not; one not listed (archived), the project's row.
  */
 function ProjectEntry(props: { board: AppState; project: Project; here: boolean; thread: ThreadInfo | null; current: string | null; open: boolean; renaming: boolean; setRenaming: (id: string | null) => void; actions: SidebarActions }) {
   const { board, project, here, thread, current, open, renaming, setRenaming, actions } = props;
-  const { rows, statuses } = useSessions(board, project, thread, open);
+  const { rows, statuses, seen } = useSessions(board, project, thread, open);
   const listed = current !== null && rows.some((row) => row.key === current);
   return (
     <ProjectRow project={project} selected={here && !listed} renaming={renaming} setRenaming={setRenaming} open={open} onToggle={() => toggleProject(project.id)} actions={actions}>
-      {open && <ProjectTasks board={board} project={project} rows={rows} statuses={statuses} current={current} actions={actions} />}
+      {open && seen && <ProjectTasks board={seen} project={project} rows={rows} statuses={statuses} current={current} shown={thread?.id ?? null} actions={actions} />}
     </ProjectRow>
   );
 }
 
-/**
- * A project's sessions (useSessions), under its row while it's opened out.
- * PAGE at a time, See more for the next. The task shown (`current`) marked, and in view: the list goes as
- * far as it, and is scrolled to it as it's shown.
- */
-function ProjectTasks({ board, project, rows, statuses, current, actions }: { board: AppState; project: Project; rows: TaskRowData[]; statuses: Statuses; current: string | null; actions: SidebarActions }) {
-  const [pages, setPages] = useState(1);
-  const at = rows.findIndex((row) => row.key === current);
-  if (at >= pages * PAGE) setPages(Math.floor(at / PAGE) + 1);
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const context: MenuContext = { state: board, projects: [project], statuses, actions, openIn: useOpenIn(), rename: setRenaming };
-  const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (current) list.current?.querySelector(".row.selected")?.scrollIntoView({ block: "nearest" });
-  }, [current]);
-  return (
-    <div ref={list} className="project-tasks">
-      {rows.slice(0, pages * PAGE).map((row) => (
-        <TaskItem
-          key={row.key}
-          row={row}
-          selected={row.key === current}
-          context={context}
-          renaming={renaming === row.key}
-          onRenamed={(title) => {
-            setRenaming(null);
-            if (title) renameThread(row.key, title);
-          }}
-          onRename={row.kind === "local" ? () => setRenaming(row.key) : undefined}
-        />
-      ))}
-      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
-    </div>
-  );
-}
-
-/** View on board, then everything its board row's menu has (Label, Open in, its worktree's name…). */
-function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
-  if (row.kind === "remote") return menuOf(row, context, "sidebar");
-  return [viewOnBoard(row, context.actions), "separator", ...menuOf(row, context, "sidebar")];
-}
-
-/**
- * Status, title, changes and history, then a fixed slot for ⋯.
- * Double-click a local session to rename it in place.
- */
-function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
-  const { row, selected, context, renaming, onRenamed, onRename } = props;
-  // One of yours here, under way: dragged onto another session's row (or the tab bar shown), it joins that session; another
-  // session, or a tab, dropped on it joins it (sessionDrag.tsx).
-  const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
-  const [id, projectId] = [own?.id, own?.projectId];
-  const target = useMemo(() => (id ? rowTarget(id, projectId ?? null) : null), [id, projectId]);
-  const drop = useDropTarget(`row:${row.key}`, target);
-  // Where its status goes, as its board row's (RowState).
-  const mark = (
-    <span className="row-mark">
-      <RowState row={row} />
-    </span>
-  );
-  if (renaming && onRename) {
-    return (
-      <RenameRow end={<span className="row-end" />}>
-        {mark}
-        <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} />
-      </RenameRow>
-    );
-  }
-  const menu = menuIn(row, context);
-  const { lines, history } = rowDetails(row, context);
-  // One that repeats stays a session of its own.
-  const dragged: Dragged | null = own && !row.repeats ? { kind: "session", id: own.id, session: own.id, projectId: own.projectId, label: row.title, icon: mark } : null;
-  // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
-  const end = (
-    <span className="row-end">
-      {row.label && (
-        <span className="row-mark">
-          <LabelDot color={row.label.color} />
-        </span>
-      )}
-      <span className="row-buttons">
-        <MoreMenu entries={menu} />
-      </span>
-    </span>
-  );
-  return (
-    <RightClickMenu entries={menu}>
-      <Row
-        icon={mark}
-        label={row.title}
-        selected={selected}
-        onClick={() => openRow(row, context)}
-        // What it opens read as it's reached: its chat and its changes (a teammate's, theirs), there at once.
-        onPointerEnter={() => reachRow(row)}
-        onFocus={() => reachRow(row)}
-        {...(onRename && { onDoubleClick: onRename })}
-        {...dragFrom(dragged)}
-        {...drop}
-        end={
-          <>
-            {lines}
-            {history}
-            {end}
-          </>
-        }
-        data-title={row.title}
-        data-group={row.group}
-      />
-    </RightClickMenu>
-  );
-}
 
 /**
  * A newer version, ready to put in at once: offered only once it's downloaded and (a Mac) prepared, so a click restarts

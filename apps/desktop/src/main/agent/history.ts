@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { taskStatus, type TaskStatus } from "../../shared/kanban";
-import type { Label } from "../../shared/labels";
+import { tintOf, type Label } from "../../shared/labels";
 import { isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
@@ -14,7 +14,7 @@ import { ago, readTeamChat, snippet, teamChats, teamHits, timeOf, whoTakesMe, ty
 import { timeLimited } from "../timeLimit";
 import { linesOf, textOf } from "../transcript";
 import { tool, type ToolContext } from "./context";
-import { groupWords, taskLabels } from "./groups";
+import { groupWords, lookWords, taskLabels } from "./groups";
 
 /**
  * The user's chats and their team's, as Claude's agents read their other sessions: listed, searched (what was said and run
@@ -45,7 +45,7 @@ const filters = {
   teams: z.enum(["current", "all"]).optional().describe('The team\'s of "current" (the default: the one this task is shared with) or of "all" the user\'s teams'),
   project: z.string().optional().describe("Only those in this project: its name, or its repository (owner/name)"),
   branch: z.string().optional().describe("Only those whose branch (worktree) has this in its name"),
-  group: z.string().optional().describe("Only those whose task is in this group of the user's: its name, or its color (red, blue…). Only this computer's chats are in groups"),
+  group: z.string().optional().describe("Only those whose task is in this group of the user's: its name, its color (red, blue…), or its look (red tag, green check circle). Only this computer's chats are in groups"),
   status: z
     .array(z.enum(STATUSES))
     .optional()
@@ -166,10 +166,13 @@ type Seen = {
   window: { since: number; until: number };
 };
 
-/** Whether a group's the one asked for: by its name, its color, or both as the tools give them (`Bugs (red)`), in any case. */
+/**
+ * Whether a group's the one asked for: by its name, its color, its look (`red tag`), or all as the tools give them
+ * (`Bugs (red tag)`), in any case.
+ */
 function groupIs(group: Label | null, wanted: string): boolean {
   const q = wanted.trim().toLowerCase();
-  return !!group && [group.name.trim(), group.color, groupWords(group)].some((said) => said.toLowerCase() === q);
+  return !!group && [group.name.trim(), tintOf(group), lookWords(group), groupWords(group)].some((said) => !!said && said.toLowerCase() === q);
 }
 
 /** A chat's project and its name; one removed from the app said so (its chats on no board, as an archived one's). */
@@ -222,7 +225,7 @@ const shownOf = ({ at: _, ...entry }: ChatEntry) => entry;
 function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat and, where available, message_chat take it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, group (the one the user put its task in, by name and color, as \"Bugs (red)\": their board shows only the color, as a dot; only this computer's chats have one), pull request, when it was last active, and (a task's own) what it was asked. The filters narrow it; search_chats searches what was said and done in them.",
+      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat and, where available, message_chat take it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, group (the one the user put its task in, by title and look, as \"Bugs (red tag)\" or \"Done (green check circle)\": their rows show only the look; only this computer's chats have one), pull request, when it was last active, and (a task's own) what it was asked. The filters narrow it; search_chats searches what was said and done in them.",
     inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`How many, at most (${LISTED} if not given)`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);

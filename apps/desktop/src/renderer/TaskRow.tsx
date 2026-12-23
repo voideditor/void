@@ -9,12 +9,11 @@ import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
-import { LabelDot, LabelPicker } from "./labels";
+import { RowGroup, type Relabel } from "./GroupMenu";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
-import { Tip } from "./Tip";
 import { RowPerson } from "./RowPeople";
 import { ActivityDot, IconIn, InterruptedIcon, StateIcon, type Activity } from "./stateIcons";
 import { useNow } from "./clock";
@@ -115,8 +114,8 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Yours: its label's dot a button, its picker changing it (`labels`, all of them). */
-  relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
+  /** Yours: its group's tag a button, its menu changing it (`labels`, all of them). */
+  relabel?: Relabel | undefined;
 }
 
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat; a teammate's, theirs. */
@@ -126,9 +125,9 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
- * the same edge with or without history. Then its pull requests, its label's dot, who made it (or Just me) and when you
- * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's group's tag where its heading's name starts, its title past it, then its uncommitted lines. Line counts
+ * end at the same edge with or without history. Then its pull requests, who made it (or Just me), when you last wrote to it,
+ * and at its right end its dot (the user's call, Dec 23). The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -155,8 +154,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState). */}
-      <RowState row={row} className="task-state" />
+      {/* Its group, where a sidebar row's is (RowGroup). */}
+      <RowGroup label={row.label} relabel={relabel} className="task-lead" />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
@@ -164,12 +163,13 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowLabel label={row.label} relabel={relabel} />
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
         <MoreMenu entries={menu} align="end" />
       </span>
+      {/* Where its status goes, as a sidebar row's (RowState). */}
+      <RowState row={row} className="task-state" />
     </div>
   );
   return <RightClickMenu entries={menu}>{line}</RightClickMenu>;
@@ -267,35 +267,4 @@ export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) =>
     </button>
   );
   return <Dropdown entries={entries} {...menu} trigger={button} align="end" />;
-}
-
-/**
- * Its label's dot, where a priority was: yours, a button whose picker changes it (with none, a ring while the row's pointed
- * at, to give it one); a teammate's, the dot alone, its name its tooltip.
- */
-function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
-  const name = label ? `Group: ${label.name}` : "Group";
-  if (relabel) {
-    const button = (
-      <button type="button" className="row-button task-label-button" aria-label={name} data-empty={label ? undefined : ""}>
-        <LabelDot color={label?.color} hollow={!label} />
-      </button>
-    );
-    return (
-      <span className="task-label">
-        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} side="bottom" align="end" trigger={button} />
-      </span>
-    );
-  }
-  return (
-    <span className="task-label">
-      {label && (
-        <Tip label={label.name}>
-          <span className="task-label-dot" role="img" aria-label={name}>
-            <LabelDot color={label.color} />
-          </span>
-        </Tip>
-      )}
-    </span>
-  );
 }

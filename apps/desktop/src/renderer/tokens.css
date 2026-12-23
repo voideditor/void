@@ -64,19 +64,21 @@
   --bot-purple: #8250df;
   --bot-pink: #bf3989;
   /*
-   * Dots (labels', and a row's asking and new-to-you dots): each a hue shift, DeriveIt's, at 134° from its hue to its
-   * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
+   * Groups' colors (their tags and status symbols: ui/GroupIcon.tsx), and a row's asking and new-to-you dots: flat, never a
+   * gradient (the user's call, Dec 23: "colors shouldnt be gradient just simple color"; a hue shift till then), a rainbow and
+   * a warm gray, Open Color's 6s. The same in light and dark.
    */
-  --label-gray: linear-gradient(134deg, #adb5bd, #868e96);
-  --label-red: linear-gradient(134deg, #ff6b6b, #e64980);
-  --label-yellow: linear-gradient(134deg, #ffd43b, #fab005);
-  --label-green: linear-gradient(134deg, #51cf66, #12b886);
-  --label-teal: linear-gradient(134deg, #38d9a9, #15aabf);
-  --label-purple: linear-gradient(134deg, #cc5de8, #7950f2);
-  --label-pink: linear-gradient(134deg, #f783ac, #e64980);
-  /* No group's orange or blue: these (the user's call, Dec 22: "they look identical to other states in the app"). */
-  --dot-asking: linear-gradient(134deg, #ffa94d, #f76707);
-  --dot-new: linear-gradient(134deg, #339af0, #15aabf);
+  --label-red: #fa5252;
+  --label-orange: #fd7e14;
+  --label-yellow: #fab005;
+  --label-green: #40c057;
+  --label-teal: #12b886;
+  --label-blue: #228be6;
+  --label-purple: #7950f2;
+  --label-pink: #e64980;
+  --label-gray: #8f8a83;
+  --dot-asking: #fd7e14;
+  --dot-new: #228be6;
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;

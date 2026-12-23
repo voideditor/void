@@ -66,7 +66,7 @@ export interface Api {
   startThread: (threadId: string) => Promise<AppState>;
   setThreadVisibility: (threadId: string, visibility: Visibility) => Promise<AppState>;
   setPriority: (threadId: string, priority: Priority | null) => Promise<AppState>;
-  /** The labels, all of them, as they now are: made, renamed, recolored or deleted (its sessions then under none). */
+  /** The labels, all of them, as they now are: made, renamed, given another look or deleted (its sessions then under none). */
   setLabels: (labels: Label[]) => Promise<AppState>;
   /** Puts these sessions under a label (null: none). */
   setThreadLabel: (threadIds: string[], labelId: string | null) => Promise<AppState>;

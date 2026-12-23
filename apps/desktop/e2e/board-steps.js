@@ -183,31 +183,33 @@ const reviewers = () => {
   );
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
-  // since it was last shown (--dot-new's hue shift: the user's call, Dec 21), 8 across (Claude's), under its heading's name:
-  // its middle 7 in from where the name starts, its 14 the usual 8 before its title (the user's call, Dec 22: "too much space
-  // between leftmost icon and name of session can u reduce?"; 13 before it from Dec 19); no state icon by the title
+  // since it was last shown (--dot-new, flat: the user's call, Dec 23, "colors shouldnt be gradient just simple color"), 8
+  // across (Claude's), at its row's right end (the user's call, Dec 23): in its status's middle, 12 from the row's end; its title
+  // under its heading's name, 22 in; no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
+    const slot = r.querySelector(".task-state").getBoundingClientRect();
     const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
     const probe = document.createElement("span");
-    probe.style.backgroundImage = "var(--dot-new)";
+    probe.style.backgroundColor = "var(--dot-new)";
     document.body.append(probe);
-    const blue = getComputedStyle(probe).backgroundImage;
+    const blue = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return {
       // True, or how far its middle is from there.
-      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7)).toFixed(2),
+      centered: Math.abs(slot.left + slot.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (slot.left + slot.width / 2)).toFixed(2),
+      end: Math.round(r.getBoundingClientRect().right - slot.right),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
-      blue: blue !== "none" && getComputedStyle(mine).backgroundImage === blue,
+      blue: blue !== "rgba(0, 0, 0, 0)" && getComputedStyle(mine).backgroundColor === blue && getComputedStyle(mine).backgroundImage === "none",
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a blue dot 8 across under the heading's name (its middle 7 in, its 14 the usual 8 before the title). A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, end: 12, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a flat blue dot 8 across at its row's right end (in its status's middle, 12 from the end), its title under the heading's name. A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -507,7 +509,7 @@ const reviewers = () => {
       return group && {
         // Its heading's none; a bot's row its robot.
         headingIcon: !!group.querySelector(".kanban-heading .state-icon"),
-        icon: group.querySelector(".bot-row .task-state svg")?.getAttribute("class") ?? null,
+        icon: group.querySelector(".bot-row .task-lead svg")?.getAttribute("class") ?? null,
         count: group.querySelector(".kanban-count")?.textContent ?? null,
         // Its own, not its rows' (a bot's ⋯): its +.
         buttons: [...group.querySelectorAll("button:not(.kanban-heading)")].filter((b) => !b.closest(".list-item")).map((b) => b.getAttribute("aria-label")),
@@ -557,7 +559,7 @@ const reviewers = () => {
     };
   });
   check(
-    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-state", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
+    made?.runs?.kind === "local" && made.instructions.length > 0 && itsPage === "Bot: Tests" && same(bot, { name: "Tests", shared: "Shared with team", columns: ["task-lead", "task-title", "task-time", "row-buttons task-more"], where: null, person: false, count: "1" }) && (await page.locator(".connect-github, .alert").count()) === 0,
     "an example started: a local review bot of the project's, with its name and words, its page opened; back on its board, in Bots, its name alone (no Bot: on a board row), in a task's columns (no where tag: it runs here; shared, no personal owner; its ⋯ at its right end), GitHub not asked for",
     { made, itsPage, bot },
   );

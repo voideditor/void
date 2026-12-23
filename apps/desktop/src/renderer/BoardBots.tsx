@@ -89,8 +89,8 @@ export function BoardBots({ bots, places, placeOf, folded, onFold, renaming, set
 }
 
 /**
- * A bot, a row as a task's is (its robot where a task's dot is, its name where its title is, renamed there as a task's is):
- * but no personal owner. Its ⋯ shows where a task's time would be.
+ * A bot, a row as a task's is (its robot where a task's group is, its name where its title is, renamed there as a task's is):
+ * but no personal owner, and no status at its end. Its ⋯ shows where a task's time would be.
  */
 function BotRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
@@ -109,7 +109,7 @@ function BotRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot:
         onOpen();
       }}
     >
-      <span className="task-state">
+      <span className="task-lead">
         <BotIcon color={color} />
       </span>
       <span className="task-title">

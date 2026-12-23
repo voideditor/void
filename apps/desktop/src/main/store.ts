@@ -147,7 +147,7 @@ export class Store {
     return writeJson(this.file("projects.json"), projects);
   }
 
-  /** The labels sessions can be put under (Label), in the order made: one in a color no longer offered, in another (labelsFrom). */
+  /** The labels sessions can be put under (Label), in the order made; none saved yet, the defaults (labelsFrom). */
   async labels(): Promise<Label[]> {
     return labelsFrom(await readJson<unknown>(this.file("labels.json")));
   }

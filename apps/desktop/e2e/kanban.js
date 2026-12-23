@@ -272,7 +272,8 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await closeSettingsAfterProject(page);
   await row("Write the docs").waitFor();
 
-  // ---- a row's state, title with line counts and Just me, history, group, creator and time.
+  // ---- a row's group, title with line counts and Just me, history, creator, time and state (its group's tag before its title,
+  // its state at its right end: the user's call, Dec 23).
   // An older unstarted task, in Sessions: no icon where its state goes (no statuses: its dot alone, and nothing's new on
   // it); ⋯ only on hover, no Run.
   await page.mouse.move(2, 400);
@@ -294,7 +295,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     };
   });
   check(
-    JSON.stringify(rowLook.columns) === JSON.stringify(["task-state", "task-title", "task-history", "task-label", "task-person", "task-time", "row-buttons task-more"]) &&
+    JSON.stringify(rowLook.columns) === JSON.stringify(["task-lead", "task-title", "task-history", "task-person", "task-time", "row-buttons task-more", "task-state"]) &&
       // Its rows a level in (the user's call, Dec 17): the title 22 past the heading's name, 52 into the row.
       rowLook.under === 22 && rowLook.inset === 52 &&
       rowLook.icon === null &&
@@ -308,16 +309,16 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
     "an unstarted row in Sessions: no icon where its state goes, ⋯ hidden until hover, no Run",
     rowLook,
   );
-  // A row of yours with no group: its group's ring only while the row's pointed at, as something to point at (the user's
-  // call, Dec 21: "make it only on hover and not on active").
-  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-label-button[data-empty]")).visibility);
+  // A row of yours with no group: the blank tag where its group's goes, only while the row's pointed at, as something to point
+  // at (the user's call, Dec 21: "make it only on hover and not on active"; Dec 23, the dashed tag).
+  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-lead > .group-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
   await until(async () => (ringAway = await ring()) === "hidden", 3000);
   await row(T.title).locator(".task-title > .label").hover();
   await until(async () => (ringOn = await ring()) === "visible", 3000);
   await page.mouse.move(2, 400);
-  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its group's ring only while it's pointed at", { ringAway, ringOn });
+  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its blank tag only while it's pointed at", { ringAway, ringOn });
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
   const hover = await row("Private chore").evaluate((r) => {

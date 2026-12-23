@@ -316,16 +316,20 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   shownVersion = await version();
   check(shownVersion.value === `${VERSION} · Up to date` && same(shownVersion.buttons, ["Check for updates"]), "Check for updates: none newer (run from source, there's none to find), so Up to date", shownVersion);
   // On its way: how much has downloaded, then (a Mac) preparing it. Update's offered, here and in the sidebar, only once it's
-  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting.
+  // ready, a click then restarting at once (the user's call, Dec 22): till then Check for updates, waiting, never dimmed, a
+  // click doing nothing more (no Checking…).
   const updateRow = page.locator(".sidebar-bottom .update-row");
   const checkButton = versionRow.getByRole("button", { name: "Check for updates" });
   for (const [update, words] of [[{ progress: 42 }, "Downloading 9.9.9… 42%"], [{ preparing: true }, "Preparing 9.9.9…"]]) {
     await app.evaluate(({ BrowserWindow }, update) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: false, ...update }), update);
     await versionRow.locator(".setting-value", { hasText: words }).waitFor({ timeout: 5000 }).catch(() => {});
+    const live = !(await checkButton.isDisabled());
+    await checkButton.click();
+    const checking = await versionRow.locator(".setting-value", { hasText: "Checking" }).waitFor({ timeout: 500 }).then(() => true, () => false);
     shownVersion = await version();
     check(
-      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && (await checkButton.isDisabled()) && (await updateRow.count()) === 0,
-      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting`,
+      shownVersion.value === `${VERSION} · ${words}` && same(shownVersion.buttons, ["Check for updates"]) && live && !checking && (await updateRow.count()) === 0,
+      `a newer version on its way: ${words}, no Update here or in the sidebar yet, Check for updates waiting (never dimmed, a click doing nothing more)`,
       shownVersion,
     );
   }

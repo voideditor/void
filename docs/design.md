@@ -1381,10 +1381,10 @@ Skip affects only the current question. Its tab shows a minus until the user sel
 sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
 (when available for a plugin) and Deny. A file outside the chat's worktree (read, written, edited, searched, shown, or opened
 in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
-follows no link; a pattern whose start it can't be sure of, `..*` or `u\p/\..`, or with more wildcards than it matches quickly,
-four `*`, is an error, never a look), is never refused: it asks, its line what's done, the file's path and ", outside this
-worktree" (`.asks-outside`), on one line, the path cut short where there isn't room and whole in a tooltip while it is (the
-user's call, Dec 22): its start gives way
+follows no link; a pattern whose start it can't be sure of, `..*` or `u\p/\..`, or more than it matches quickly, three `**`,
+two names with two `*`, or a regular expression's `+ ( ) |`, is an error, never a look), is never refused: it asks, its line
+what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line, the path cut short where there
+isn't room and whole in a tooltip while it is (the user's call, Dec 22): its start gives way
 with an ellipsis, so its folder's end, what says where the file goes, stays beside its file's name ("…/Library/LaunchAgents/
 com.apple.plist"); never all of the folder: `--path-least` of it stays (all of a shorter one), and past that the file's name
 gives way too, at its end. The path is the file's as it is on disk, each link in it followed (a link in the worktree to a

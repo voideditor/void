@@ -645,8 +645,9 @@ column's Background tab and on each bot's page. On All projects, the project
 name follows by 8px (`--text-sm`, `--faint`, right-aligned, 96px capped at a third of the title column, with an ellipsis
 if needed). Below 180px of title space, the project name disappears to keep the task name visible.
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
-readers; no background on hover, the user's call, Dec 21: "the bg on hover for PR/merge history column is bad remove";
-`--selected` while its menu is open). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
+readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
+hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
+`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
 open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
 and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged
@@ -1536,9 +1537,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each session the box makes is in it, and it stays picked for the next till another is. A click in the box around its words
   (its edge, the room by its buttons) puts the cursor in them, never losing it (every input box's: Composer's
   `focusNearest`); a click in the text places the caret there; a control keeps its action. A session's name is the
-  model's: its first line stands in until the default model supplies a title
-  of two to six words, in sentence case (the user's call, Dec 19: "sessions should be sentence case too": asked of the
-  model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after). In the board row and task header, the first line and the new title crossfade in the same spot over
+  model's: its first line stands in until the default model supplies an extremely brief title of one to four plain words,
+  the shorter the better, naming only the key idea of what it asks (the user's calls, Dec 22; its prompt, `NAMING`, in
+  Settings › Internal prompts as Chat title), in sentence case (the user's call, Dec 19: "sessions should be sentence
+  case too": asked of the model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after).
+  In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
   Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.
@@ -2080,7 +2083,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it; its path under the row's name; with none, Add folder… in its place. A section
   chosen is scrolled to 24 down, just under the page's top fade. Its sections' list follows the page: the one across the
   line a divider's height down (so one scrolled to is) is chosen, or at the page's end, the last. A link into Settings
-  shows what it points at in the middle of the page, lit (Lit). Internal prompts shows the read-only System prompt.
+  shows what it points at in the middle of the page, lit (Lit). Internal prompts shows, read-only, Chat title (what titles a new chat), then the System prompt.
   A chevron (12, `--faint`) before its name turns down as it opens to show the description and prompt.
   "Skills" is kept for skills proper (files an agent picks up by what they're for). Account: Email (Sign out at its right), then GitHub, one row for all of it (the GitHub CLI on this Mac and the
   GitHub account linked to the Void account, which review bots go by). When connected, the row shows `@login` with
@@ -2273,8 +2276,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Below the divider, show the first four files. If any remain, a small ghost button at the left under them says
   “N more files” (“1 more file” for one). Clicking it opens Changes on the whole turn's diff, as View changes does;
   the card keeps its four. Each file gets a row (`--control-md`,
-  2 apart, 4 in from the edges, words 8 in): `FileIcon` 14, its name, New or Deleted (a `.count`) if added or deleted,
-  its folder (`--muted`, `--text-sm`, cut short), and its line counts at the right. Hovering or focusing View changes,
+  2 apart, 4 in from the edges, words 8 in): `FileIcon` 14, its name, its folder (`--muted`, `--text-sm`, cut short),
+  and its line counts at the right; nothing says it's new or deleted (the user's call, Dec 22). Hovering or focusing View changes,
   a row or the button for more preloads the turn's diff. Clicking a row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder

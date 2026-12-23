@@ -64,6 +64,25 @@
   --bot-blue: #2f6fed;
   --bot-purple: #8250df;
   --bot-pink: #bf3989;
+  /*
+   * Dots (labels', and a row's asking and new-to-you dots): each a hue shift, DeriveIt's, at 134° from its hue to its
+   * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
+   */
+  --label-gray: linear-gradient(134deg, #adb5bd, #868e96);
+  --label-red: linear-gradient(134deg, #ff6b6b, #e64980);
+  --label-orange: linear-gradient(134deg, #ffa94d, #f76707);
+  --label-yellow: linear-gradient(134deg, #ffd43b, #fab005);
+  --label-green: linear-gradient(134deg, #51cf66, #12b886);
+  --label-teal: linear-gradient(134deg, #38d9a9, #15aabf);
+  --label-blue: linear-gradient(134deg, #5c7cfa, #339af0);
+  --label-purple: linear-gradient(134deg, #cc5de8, #7950f2);
+  --label-pink: linear-gradient(134deg, #f783ac, #e64980);
+  --dot-asking: var(--label-orange);
+  --dot-new: linear-gradient(134deg, #339af0, #15aabf);
+  /* At work (.activity-dot running): silver's two ends, and its glow. */
+  --running-from: #dee2e6;
+  --running-to: #868e96;
+  --running-glow: rgb(134 142 150 / 0.55);
   /* Files' icons (FileIcon), in VS Code's colors for its Seti icons. */
   --seti-blue: #498ba7;
   --seti-grey: #455155;

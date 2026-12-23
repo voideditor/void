@@ -89,7 +89,7 @@ async function opened(data, then) {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.waitForSelector(".sidebar .row", { timeout: 60000 });
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("big")') }).click();
-    // Its board drawn: its first ten sessions at least (a status shows ten of a part at a time, See more having the rest).
+    // Its board drawn: its first ten sessions at least (each part ten at first, See more having the rest).
     await page.waitForFunction((n) => document.querySelectorAll(".kanban .task-row").length >= n, Math.min(CHATS, 10), { timeout: 60000 });
     const cdp = await page.context().newCDPSession(page);
     const before = await heaps(app, cdp);

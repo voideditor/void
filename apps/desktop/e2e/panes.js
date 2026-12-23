@@ -229,8 +229,8 @@ const server = http.createServer((req, res) => {
       bars.title.bottom <= bars.headerTop &&
       bars.title.project === "demo" &&
       bars.title.text === "Tidy the README" &&
-      JSON.stringify(bars.title.buttons) === JSON.stringify(["crumb", "pill"]),
-    "over both, the title bar: its project (the way back to its board) › the task's title, then its priority, across the chat and the column",
+      JSON.stringify(bars.title.buttons) === JSON.stringify(["crumb"]),
+    "over both, the title bar: its project (the way back to its board) › the task's title, across the chat and the column",
     bars.title,
   );
   check(bars.drag === "drag" && bars.noDrag.every((r) => r === "no-drag"), "the column's header moves the window, as the chat's does, but for its tabs and buttons", bars);

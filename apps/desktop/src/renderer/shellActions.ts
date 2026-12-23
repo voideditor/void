@@ -97,11 +97,11 @@ function removeOnce(key: string, run: () => Promise<void>) {
   void run().catch(report).finally(() => removing.delete(key));
 }
 
-/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it. */
-async function removeWorktree(s: Shell, projectId: string, path: string, name?: string) {
+/** Delete a task and its branches, or one agent's branch (`name`), after confirming what goes with it (unless `asked` already). */
+async function removeWorktree(s: Shell, projectId: string, path: string, { name, asked = false }: { name?: string; asked?: boolean } = {}) {
   const { label, detail } = await api.worktreeDeletion(projectId, path);
   const title = s.state.threads.filter((t) => t.worktreePath === path && !isSideChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0]?.title;
-  if (!(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
+  if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${title ?? label}”`}?`, description: detail, action: "Delete", danger: true }))) return;
   const branches = s.state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === path).map((w) => w.path) ?? [];
   if (!name) s.setView((current) => showing(s.state, current, projectId, path) ? boxAt(boardTarget(s.state.projects, projectId, path)) : current);
   else if (s.thread?.worktreePath === path && s.taskRoot) s.openThread(s.taskRoot.id);
@@ -230,12 +230,12 @@ function leaveDeleted(s: Shell, id: string, chat?: ThreadInfo) {
 }
 
 /** Confirm against the chat we clicked, even if its branch arrives while the question is open. */
-async function removeChat(s: Shell, id: string, name?: string) {
+async function removeChat(s: Shell, id: string, name?: string, asked = false) {
   const chat = s.state.threads.find((t) => t.id === id);
   const gone = chat ?? s.state.closedBackgroundAgents.find((t) => t.id === id);
   if (!gone) return;
   const description = chat?.making && chat.role === "agent" && chat.worktreePath ? "Deletes its chat and unused branch. Can’t be undone." : "Deletes the chat. Can’t be undone.";
-  if (!(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description, action: "Delete", danger: true }))) return;
+  if (!asked && !(await s.confirm({ title: `Delete ${name ?? `“${gone.title}”`}?`, description, action: "Delete", danger: true }))) return;
   leaveDeleted(s, id, chat);
   const done = startDeleting({ chat: id });
   try {
@@ -265,8 +265,8 @@ function taskActions(s: Shell) {
         const archive = (p: Project) => ({ ...p, worktrees: p.worktrees.filter((w) => w.path !== worktreePath), archived: [...p.archived, worktree] });
         await updateState(() => api.archiveWorktree(projectId, worktreePath, true), (st) => ({ ...st, projects: st.projects.map((p) => (p.id === projectId ? archive(p) : p)) }));
       })().catch(report),
-    deleteWorktree: (projectId: string, path: string) => removeOnce(path, () => removeWorktree(s, projectId, path)),
-    removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, name)),
+    deleteWorktree: (projectId: string, path: string, asked = false) => removeOnce(path, () => removeWorktree(s, projectId, path, { asked })),
+    removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, { name })),
     /** A chat opened: with its changes beside it, whole, from its first frame; `alongside`, what else opening it changes, then too. */
     openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
@@ -276,7 +276,7 @@ function taskActions(s: Shell) {
         alongside?.();
       });
     },
-    remove: (id: string, name?: string) => removeOnce(id, () => removeChat(s, id, name)),
+    remove: (id: string, name?: string, asked = false) => removeOnce(id, () => removeChat(s, id, name, asked)),
   };
 }
 

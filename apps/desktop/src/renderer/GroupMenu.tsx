@@ -137,8 +137,8 @@ type Draft = { id: string | undefined; text: string };
  * The picked group's title, simply there (no modes), one field all the while the picker's open (the user's call, Dec 23: "the
  * focus of the title box thing focuses and unfcosuses each time i click a tag its shit dont do that"), focused only as you click
  * or tab into it, never for you: its title (titleOf: its name, else its look's own, "Red", "Backlog"), there to change, nothing
- * picked out (the user's call, Dec 23: "the default names of the tags should appear in title ... allow user to change it
- * obvoisouly and dont start it preselected"). What's typed is its
+ * picked out till it's clicked into, then all of it (the user's call, Dec 23: "the default names of the tags should appear in
+ * title ... allow user to change it obvoisouly and dont start it preselected"). What's typed is its
  * title, kept as it's left (Enter, elsewhere, another look picked, the picker shut; blank, its look's own again). With none
  * picked, what's typed goes to the look picked next, or, Enter, to the first tag with no title (freeTag).
  */
@@ -146,6 +146,9 @@ function TitleField({ label, labels, pendingRef, onTitle, close }: { label: Labe
   const id = label?.id;
   const [draft, setDraft] = useState<Draft | null>(null);
   const typed = useRef<Draft | null>(null);
+  // Clicked into, all of it picked out, to type over (the user's call, Dec 23: "clicking on the input box for tag should sleect
+  // whole thing"), as an address bar is: the click that focuses it; once it's focused, a click places the caret, a drag picks.
+  const entering = useRef(false);
   // Another group picked: what was typed is the one before's (kept as it's left), its own title shown.
   if (draft && draft.id !== id) setDraft(null);
   const own = label ? titleOf(label) : "";
@@ -174,6 +177,14 @@ function TitleField({ label, labels, pendingRef, onTitle, close }: { label: Labe
         typed.current = next;
         setDraft(next);
         if (!id) pendingRef.current = next.text;
+      }}
+      onMouseDown={(e) => {
+        entering.current = document.activeElement !== e.currentTarget;
+      }}
+      onMouseUp={(e) => {
+        const field = e.currentTarget;
+        if (entering.current && field.selectionStart === field.selectionEnd) field.select();
+        entering.current = false;
       }}
       onBlur={keep}
       onKeyDown={(e) => {

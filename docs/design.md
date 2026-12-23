@@ -658,10 +658,11 @@ status symbol (Group tag, below), where its heading's arrow is, then its title, 
 level in); at its right end, 12
 in from it, its dot (the user's call, Dec 23: the tag "on the left of its title", the
 dot "at the row's rightmost side"), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing slowly from
-full to a quarter and back every 3s, so it's plain it's alive (the user's call, Dec 22: "the pulse animation thing color looks
-too prominent should be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing
-through a hue shift, a faint glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing from full to
+half and back every 2s, so it's plain it's alive and never near gone (the user's call, Dec 23: "the pulsihng dot is too slow
+and it becomes too invisible"; from Dec 22, to a quarter every 3s: "the pulse animation thing color looks too prominent should
+be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing through a hue shift, a faint
+glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
 frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
 last looked, `--dot-new`; none once you've seen it. One changing crossfades in its place (State icon).
 Every session shows its dot alone, never a status's icon (the user's call, Dec 21: "completely remove priority and in
@@ -783,7 +784,9 @@ one field simply there all the while (no mode to start typing in). A look clicke
 time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), the picker open, its title in the field
 there to change (the user's call, Dec 23: "the default names of the tags should appear in title ... dont start it
 preselected"); the field's focused only as you click or tab into it, never for you (Dec 23: "it shouldnt autofocus the title
-of the tag oly when the user does sohuld that happen"), and a look pressed never takes the focus, so a title being typed stays
+of the tag oly when the user does sohuld that happen"), all of its words then picked out, to type over (Dec 23: "clicking on
+the input box for tag should sleect whole thing"), as an address bar's are: once it's focused, a click places the caret and a
+drag picks. A look pressed never takes the focus, so a title being typed stays
 focused as one look then another's clicked (Dec 23: "focuses and unfcosuses each time i click a tag its shit dont do that").
 What's typed is its title (blank: its look's
 own again), kept as it's left (Enter, which shuts it, elsewhere, Escape, another look picked). With none picked, a title typed

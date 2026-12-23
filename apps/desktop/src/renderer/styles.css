@@ -1119,10 +1119,10 @@ svg {
 }
 
 /*
- * At work: a calm gray (--running), breathing slowly, all the way from full to faint and back every 3s, so it's plain it's
- * alive (the user's call, Dec 22: "the pulse animation thing color looks too prominent should be less prominent color, and
- * pulse should be slow ... and more visible"; it was silver flowing through a hue shift, lit, its glow breathing, Dec 21).
- * Full from its first frame. Still, and full, with reduced motion.
+ * At work: a calm gray (--running), breathing from full to half and back every 2s, so it's plain it's alive and never near gone
+ * (the user's call, Dec 23: "the pulsihng dot is too slow and it becomes too invisible"; to a quarter every 3s from Dec 22,
+ * "pulse should be slow ... and more visible"; silver flowing through a hue shift, lit, its glow breathing, Dec 21). Full from
+ * its first frame. Still, and full, with reduced motion.
  */
 .activity-dot[data-activity="running"],
 [data-icon-was="running"]::before {
@@ -1132,7 +1132,7 @@ svg {
 /* The dot leaving (its place's ::before) only fades (IconIn, below): a pulse would take its opacity over. */
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
-    animation: running-pulse 3s ease-in-out infinite;
+    animation: running-pulse 2s ease-in-out infinite;
   }
 }
 
@@ -1143,7 +1143,7 @@ svg {
   }
 
   50% {
-    opacity: 0.25;
+    opacity: 0.5;
   }
 }
 

@@ -169,7 +169,7 @@ export function syncIconAnimation(icon: Element, name: string) {
   }
 }
 
-/** The at-work dot's animation (styles.css): its breathing, a 3s cycle. */
+/** The at-work dot's animation (styles.css): its breathing, a 2s cycle. */
 const RUNNING = ["running-pulse"];
 
 // The ref aligns the first paint. animationstart covers CSS restarting on the same dot (e.g. reduced motion turned off).
@@ -178,8 +178,8 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 }
 
 /**
- * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray, breathing
- * slowly, every dot in step), asking you (orange; it wins over at work), or done since you last looked
+ * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray, breathing,
+ * every dot in step), asking you (orange; it wins over at work), or done since you last looked
  * (blue). Nothing once you've seen it: its place blank (the user's call, Dec 17, after a faint dot there: "no longer put a
  * dot if it should be blank").
  */

@@ -2430,9 +2430,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   message the user typed has Reset (`RotateCcw` 14, a small icon button, "Reset to here"), with its Copy before it, right
   under the message at its right, shown as it's pointed at, their row kept. Messages sent one after another sit 2 apart, as a
   queue's do (the user's call, Dec 23: "spacing should be same as in queue if user sends messages one after the other"), and
-  each with the next right under it has its buttons at its left instead, as a queued message's are, the stack's last keeping
-  them under it ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should
-  get it to the left").
+  each with the next right under it has its buttons at its left instead, the stack's last keeping them under it ("buttons
+  should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left").
   Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
   its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
   queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
@@ -2585,16 +2584,16 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   would answer the put-away question first, without the message); ⌘↩'s leaves the question up, its turn ending once it's
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
-  then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
-  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
-  buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
-  and puts it back in the input box, and its send (`ArrowUp`), which sends it at once, the reply interrupted for it ("instead
-  of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
-  as far as there (small ghost buttons, `--hover` behind them pointed at): **Cancel above**, which takes all of it out and puts
-  it back in the box, and **Send above**, which sends all of it at once; with one message above, **Cancel** and **Send**
-  ("instead of saying send all/cancel all it should say send/cancel above ... By above I mean the whole stack of sendnow then
-  sendlater queues", "should always be visible not just on hover and be buttons with bg hover effect"). Back in the box, it
-  goes above what's typed there, never over it (all of it in the order it came, a blank line between). Nothing to reorder.
+  then the later queue's, all 2 apart, almost on top of each other, one stack; every one grayed, the send-now queue's a little
+  (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Under the stack, at its right, one pair of
+  small icon buttons, their names their tooltips, each for all of it, both queues', in the order it's shown: **Edit** (`Pencil`
+  14), which takes it all out and puts it back in the input box, and **Send** (`ArrowUp` 14), which sends it all at once, the
+  reply interrupted for it. No message has buttons of its own (the user's call, Dec 23: "just have 1 pair of buttons that
+  appears after all the queued messages saying Edit or Send", "make them icons with tooltips instead of the words", "apply to
+  all of the stacked messages, no individuality options for sending"). Always shown ("not just on hover"), where a sent
+  message's Copy and Reset are, 4 under the stack and 4 apart, so it's as tall sent as it was queued. Pointed at, the stack or
+  its buttons, the send-now queue is (its wait, above). Back in the box, it goes above what's typed there, never over it (a
+  blank line between its messages). Nothing to reorder.
   Sent, they keep their look: the user's messages one after another, sent, being sent or queued, sit 2 apart ("when a stack
   of messages in a queue sends it should appear ... with the same layout/spacing").
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,

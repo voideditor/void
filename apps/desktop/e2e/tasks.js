@@ -505,14 +505,14 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await until(async () => saved(M).messages.length >= 2 && !(await replying(M.id)), 20000);
   // Another chat in its worktree, made there as a board's box makes one: its tab, so it goes with it.
   const beside = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "Check the login page too", title: "Check the login page" }), made?.worktreePath);
-  const B = { id: beside.threadId };
+  const L = { id: beside.threadId };
 
   // ---- propose_session_merge: never this session itself; asked (Merge), the other's chats tabs here, its row gone from the
   // board, its worktree this one's branch
   message = await ask(O, tool("propose_session_merge", { session: O.id, reason: "Same work." }));
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_merge")?.errorText ?? ""), "propose_session_merge with its own session: refused, nothing asked");
   message = await decide(O, tool("propose_session_merge", { session: M.id, reason: "The flaky test is in this work's code." }), "Merge");
-  const [joined, alongside] = [saved(M), saved(B)];
+  const [joined, alongside] = [saved(M), saved(L)];
   check(
     outputOf(message, "propose_session_merge")?.merged === true && [joined, alongside].every((t) => t.role === "agent" && t.parentId === O.id && !!t.joinedAt) && layout().branches[joined.worktreePath] === OTHER,
     "propose_session_merge, merged: its chats (its own, the one beside it) agents of this session's, its worktree this one's branch",

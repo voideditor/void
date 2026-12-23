@@ -33,6 +33,14 @@ document.addEventListener("pointerdown", () => {
   document.documentElement.removeAttribute("data-tabbing");
   document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')?.toggleAttribute("data-pointer-used", true);
 }, true);
+// A modal closed (a chat's Delete asked, say) takes the ring away, wherever the focus goes next, till the next Tab (the user's
+// call, Dec 22: "after a modal is closed we clear it"). Each is put straight in <body> (Radix's portals, the image viewer's);
+// a page (Settings) or a menu isn't one, as styles.css has it.
+const MODAL = ':is([role="dialog"], [role="alertdialog"]):not(.page, .menu)';
+new MutationObserver((changes) => {
+  const closed = changes.some((change) => [...change.removedNodes].some((node) => node instanceof Element && node.matches(MODAL)));
+  if (closed) document.documentElement.removeAttribute("data-tabbing");
+}).observe(document.body, { childList: true });
 // Every text field's undo, a run of typing at a time (textUndo.ts).
 installTextUndo();
 installScrollbars();

@@ -41,19 +41,18 @@ export function imagesOf(output: Record<string, unknown>): FileUIPart[] {
 export type Pictures = { gallery: FileUIPart[]; start: number; count: number };
 
 /**
- * Beside a call's or run's line: the lines it changed (toolLines.ts) right after it (the user's call, Dec 22: "put after
- * the ran tools thing instead of right aligning it"), then its pictures, at the right.
+ * In a call's or run's line, after its words and before its caret: the lines it changed (toolLines.ts), in its fold button
+ * (the user's call, Dec 22: "put after the ran tools thing instead of right aligning it", and in the line).
  */
-export function ToolImages({ lines, ...pictures }: Pictures & { lines: Lines | null }) {
+export const ToolLines = ({ lines }: { lines: Lines | null }) => lines && <LineCounts className="tool-lines" lines={lines} />;
+
+/** Beside a call's or run's line, outside its fold button: its pictures, at the right. */
+export function ToolImages(pictures: Pictures) {
+  if (pictures.count === 0) return null;
   return (
-    <>
-      {lines && <LineCounts className="tool-lines" lines={lines} />}
-      {pictures.count > 0 && (
-        <div className="tool-aside">
-          <Thumbnails {...pictures} />
-        </div>
-      )}
-    </>
+    <div className="tool-aside">
+      <Thumbnails {...pictures} />
+    </div>
   );
 }
 

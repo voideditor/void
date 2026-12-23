@@ -29,6 +29,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   what's in them: rows in `--text`, their name in `--text`.
 - **Keyboard focus.** Tab and Shift+Tab show a 2px solid `--accent` outline (near-black on light, near-white on dark),
   separated from the control by 2px. A modal shows this ring on its focused control as soon as it opens, even after a click.
+  Once a modal closes (a chat's Delete asked, say), no ring shows wherever the focus lands, till the next Tab (the user's
+  call, Dec 22: "after a modal is closed we clear it").
   In clipped lists and tab strips, draw it just inside the edge. Reveal a focused × as on hover. A pointer press clears the
   keyboard ring; neither focus nor selection moves the layout.
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled), at both
@@ -785,15 +787,37 @@ pauses between its calls) its latest (the user's call, Dec 22: Thinking “separ
 and then rejoins it frequently which is not what i want at all”). Opening the line shows each call's own icon and label.
 Once prose, a message, an answer or a visual
 follows the run, or the reply ends or waits on the user, the run is in its reply: a single call shows its own line, a group
-says “Ran tools”, still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
+says what its calls did (below), still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
 reply. A run still going in a reply (two in parallel, a stopped reply's) says “Running tools” with `Wrench`, never a second
 cube.
 
+A finished group's line says what its calls did, not “Ran tools” (the user's call, Dec 22). It has one part for each
+kind of call, most telling first, joined with commas, the first capitalized:
+- edits (`FilePen`, “Edited 2 files”, counted by the files they're on)
+- commands (`SquareTerminal`, “Ran 3 commands”)
+- the browser (`Globe`, “Used the browser”)
+- pages read (`Globe`, “Read 2 pages”)
+- web searches (`Search`, “Searched the web twice”)
+- files read (`FileText`, “Read 3 files”)
+- searches (`Search`, “Searched 3 times”)
+- the chats tools (`MessagesSquare`, “Looked through chats”)
+- anything else (“used 2 other tools”; on its own, “Used 2 tools”)
+
+Where all of a kind's calls did the same thing, its part uses that call's own words, then how often: “Ran node twice”.
+A file is named once, however often it was edited: “Edited ToolCall.css”. A line without a verb (“Preview: Settings
+page”) is used as is only when it's the line's only part. The line's icon is its first part's; for anything else, that
+call's own icon. Plans, compactions, reports, and failed or refused calls aren't counted. If nothing's left, the line
+says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
+
 Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
-line up with both, open or closed. The disclosure ends at the caret. Hover adds a `--hover` background extending
-6px on each side and 1px above and below the disclosure, not the row. The text and icons keep their color
-and position. The same rule applies to `+N`. Tool labels, results, errors, counts, plan steps and request text can
-be selected and copied. A drag to select text never opens a disclosure, follows a link or picks an answer.
+line up with both, open or closed. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
+"dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the thumbnails, gets
+`--hover` behind it. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
+plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
+line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
+opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
@@ -805,7 +829,8 @@ taken in, another chat's), it stays above that message as the conversation goes 
 one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
 anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
-Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `Circle` to do. The active step's
+Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `CircleDashed` to do (the user's
+call, Dec 22: "incomplete items are dashed circles instead of being closed circles"). The active step's
 `LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply stops with the plan
 unfinished, `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
 paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
@@ -816,8 +841,8 @@ there's no plan at the bottom until the agent writes a new one.
 An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containing a pending request shows
 “Waiting for you” even when another tool in the group is running. Individual tools doing work keep their spinners.
 
-Keep the label and caret together on the left. Right-align line counts and thumbnails together at the row's end,
-wrapping them below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
+Keep the label, its line counts and its caret together on the left. Put the thumbnails at the row's end, and wrap them
+below the label when space is tight. A file, screenshot or plugin image the agent saw gets a thumbnail.
 A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
 `--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
 Opening the run shows each call's own thumbnails on the right. A call that returns an image has no extra
@@ -825,10 +850,10 @@ fold for the image. Click its thumbnail to see it at full size. Right-click the 
 Right-click the tool label for the call's input and output.
 
 A call that changes files (an edit, a write, a patch: the app's tools, Claude Code's, Codex's, OpenCode's, Cursor's, an ACP
-agent's) shows the lines it changed right after its line, 8 after its chevron (or its words, with none), never at the
-right (the user's call, Dec 22: "put after the ran tools thing instead of right aligning it"): `LineCounts` (+N −M,
-`--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row has them, a pixel up onto its words'
-baseline), outside its fold button; its thumbnails stay at the right. A write counts all its
+agent's) shows the lines it changed in its line, 8 after its words and 7 before its caret, inside its fold button, never
+at the right (the user's calls, Dec 22: "put after the ran tools thing instead of right aligning it", then in the line
+before the caret): `LineCounts` (+N −M, `--text-sm`, `--added` and `--removed`, its digits tabular, as a task's row
+has them, a pixel up onto its words' baseline). Its thumbnails stay at the right. A write counts all its
 lines as added; an edit, its old and new text's lines that differ; a patch, its `+` and `-` lines, over all its files.
 They show once its input is all in (asking to be allowed too), never while it streams, nor for one that failed or was
 refused, nor where it changed none. A run of calls shows theirs added up, even when folded; opened, each call its own
@@ -847,7 +872,8 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height, alignment and hover. Use `ArrowUpRight` for
+- The header fits its contents like a tool group, with the same height and alignment, and nothing on hover: the arrow
+  over it, as over a tool's line. Use `ArrowUpRight` for
   “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
@@ -1045,7 +1071,8 @@ box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥V) sits left of Send.
+On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥D; ⌃⇧D works too) sits left of Send
+(the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then).
 Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
 are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,
 the mic becomes a `Check` 16 in `--text` and the bars spring open once and settle into the voice level over 320ms
@@ -1820,7 +1847,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its dimming fading with it, and Onboard me flashes blue then, as a moved row does (Moved rows), so where it opens again
   is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
   so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
-  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab;
+  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
+  modal closed leaves one: Keyboard focus);
   finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
   with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),
@@ -2286,8 +2314,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   from the card of the reply before it, counting from where that began, and the card moves to the end of the reply's last
   part. Not where files changed between them (no turn's): a card each.
   The card (`--border`, `--radius-md`) starts open. Its header is 36 tall, its words 12 in. “3 files changed”
-  (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle with the same `--hover`
-  as a tool line. Collapsing hides everything below the header, including the divider and the button for more files.
+  (`--weight-medium`), the totals (`LineCounts`) and the chevron (`Caret`) form one toggle. When pointed at, it gets
+  `--hover` behind it, 6 past its sides and 2 above and below. Collapsing hides everything below the header, including the divider and the button for more files.
   **View changes**, a small ghost button, sits at the header's right, 6 from the edge, and stays in place when folded. It
   opens the Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn
   counts from as its parent), without toggling the card. A turn's edits have no Undo (the user's call, Dec 22: “it's

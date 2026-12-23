@@ -385,9 +385,11 @@ const threads = () =>
 
   // ---- in a row, as an agent's scan makes them: one quiet line, opened, a line each
   ({ reply } = await ask([tool("list_chats", { who: "others", project: "acme/demo" }), tool("search_chats", { query: "dark mode", who: "others" }), tool("read_chat", { id: CHATS.dark.id })].join("\n")));
+  const scan = await reply.locator(".tool-group-title").textContent();
+  check(scan === "Looked through chats", "in a row, one line saying so", scan);
   await reply.locator(".tool-group-head").click();
   const lines = await reply.locator(".tool-group-body .tool-call-title").allTextContents();
-  check(same(lines, ["Read the team's chats", "Searched the team's chats", "Read a chat"]), "in a row, Ran tools; opened, a line each", lines);
+  check(same(lines, ["Read the team's chats", "Searched the team's chats", "Read a chat"]), "opened, a line each", lines);
   await reply.locator(".tool-group-head").scrollIntoViewIfNeeded();
   await shot("team-calls");
 

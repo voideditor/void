@@ -2338,10 +2338,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and what it printed.
 - **Resetting to a message** (`UserBubble` `ResettableBubble`, `main/edits.ts` resetChat; the user's calls, Dec 23: "get rid of
   edit message ability for already sent messages ... get rid of the pencil, replace it with this reset button"). A chat's
-  message the user typed has Reset (`RotateCcw` 14, a small icon button, "Reset to here"), with its Copy, at the message's left,
-  shown as it's pointed at, as a queued message's buttons are; nothing under it, so messages sent one after another sit 2
-  apart, as a queue's do (the user's call, Dec 23: "spacing should be same as in queue if user sends messages one after the
-  other").
+  message the user typed has Reset (`RotateCcw` 14, a small icon button, "Reset to here"), with its Copy before it, right
+  under the message at its right, shown as it's pointed at, their row kept. Messages sent one after another sit 2 apart, as a
+  queue's do (the user's call, Dec 23: "spacing should be same as in queue if user sends messages one after the other"), and
+  each with the next right under it has its buttons at its left instead, as a queued message's are, the stack's last keeping
+  them under it ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should
+  get it to the left").
   Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
   its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
   queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files

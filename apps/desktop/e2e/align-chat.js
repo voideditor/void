@@ -303,9 +303,10 @@ const HELPERS = () => {
   await page.locator('.asks button:text-is("Skip")').click();
   await page.locator(".asks").waitFor({ state: "hidden" });
 
-  // ---- short messages, Copy and Reset to here at each one's left, Reset where Edit was (the user's call, Dec 23: "get rid of the
-  // pencil, replace it with this reset button"), nothing under it; those sent one after another 2 apart, as a queue's ("spacing
-  // should be same as in queue if user sends messages one after the other")
+  // ---- short messages, Copy and Reset to here right under each, Reset where Edit was (the user's call, Dec 23: "get rid of the
+  // pencil, replace it with this reset button"); those sent one after another 2 apart, as a queue's ("spacing should be same as
+  // in queue if user sends messages one after the other"), each with the next right under it having its buttons at its left
+  // ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left")
   await open("Short messages");
   await page.locator(".messages:not([hidden]) .messages-inner > .user-message").nth(10).waitFor({ timeout: 10000 });
   await themes("short-messages", async (theme) => {
@@ -313,7 +314,7 @@ const HELPERS = () => {
       const a = window.__align;
       const inner = document.querySelector(".messages:not([hidden]) .messages-inner");
       const column = a.box(inner);
-      const out = { right: [], widths: [], controls: [], apart: [] };
+      const out = { right: [], widths: [], left: [], below: [], apart: [] };
       for (const item of inner.querySelectorAll(":scope > .user-message")) {
         const before = item.previousElementSibling;
         if (before?.matches(".user-message")) out.apart.push(a.round(a.box(item.querySelector(".message")).top - a.box(before.querySelector(".message")).bottom));
@@ -325,12 +326,14 @@ const HELPERS = () => {
         words.selectNodeContents(message.querySelector(".message-text"));
         const pad = getComputedStyle(message);
         out.widths.push(a.round(bubble.right - bubble.left - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - words.getBoundingClientRect().width));
-        out.controls.push(a.round(bubble.left - reset.right - 4), a.round(reset.left - copy.right - 4), a.round(reset.mid - bubble.mid), a.round(copy.mid - bubble.mid));
+        if (item.nextElementSibling?.matches(".user-message")) out.left.push([a.round(bubble.left - reset.right - 4), a.round(reset.left - copy.right - 4), a.round(reset.mid - bubble.mid), a.round(copy.mid - bubble.mid)]);
+        else out.below.push([a.round(reset.top - bubble.bottom - 4), a.round(bubble.right - reset.right), a.round(reset.left - copy.right - 4), a.round(reset.mid - copy.mid)]);
       }
       return out;
     });
     check(got.right.length === 11 && near(got.right) && got.widths.every((spare) => Math.abs(spare) <= 1), `${theme}: short bubbles fit their words, at the right edge`, got);
-    check(near(got.controls), `${theme}: Copy and Reset to here sit 4px apart, 4px before each bubble, on its middle`, got.controls);
+    check(got.left.length === 9 && near(got.left.flat()), `${theme}: in a stack, Copy and Reset to here 4px apart, 4px before each bubble but the last, on its middle`, got.left);
+    check(got.below.length === 2 && near(got.below.flat()), `${theme}: the last of a stack, or one alone: Copy, then Reset to here 4px on, 4px under the bubble, at its right edge`, got.below);
     check(got.apart.length === 9 && got.apart.every((gap) => Math.abs(gap - 2) <= 0.5), `${theme}: messages sent one after another 2 apart`, got.apart);
   });
 

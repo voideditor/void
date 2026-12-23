@@ -339,7 +339,9 @@ async function check(page, app) {
   await selected(4);
   await button("Close").click();
   await viewer.waitFor({ state: "hidden" });
-  const result = await watch(page, () => toggle.click());
+  // Opened, its rows push the chat up (it keeps to its bottom), so one comes under the still pointer: its row's fill, every
+  // row's on hover (the user's call, Dec 23), the browser's :hover a frame after (hoverLag), not the app's to draw sooner.
+  const result = await watch(page, () => toggle.click(), { hoverLag: true });
   assert.ok(result.ok && result.settled, describe(result).join("\n"));
   const calls = group.locator(".tool-call");
   assert.deepEqual(await calls.evaluateAll((rows) => rows.map((row) => row.querySelectorAll(".tool-thumbnail").length)), [1, 0, 1, 0, 0, 1, 2]);

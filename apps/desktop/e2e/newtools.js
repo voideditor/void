@@ -451,9 +451,13 @@ const server = http.createServer((req, res) => {
     "a failed call shows as an error without displacing the turn's plan",
     { current: await currentPlan.count(), inline: await inline.count() },
   );
+  // That reply, by its message (the last reply moves on).
+  const withRefused = page.locator(`.messages:visible .reply[data-message="${message.id}"]`);
   await ask(A, tool("todo_write", plan(["completed", "completed", "completed"])));
   // Done, it's still the turn's (the user's call, Dec 23: the latest a reply wrote since the last message sent, done or not): at
-  // the chat's end, every step checked; the earlier ones stay folded into their replies, none brought back.
+  // the chat's end, every step checked; the earlier ones stay folded into their replies, none brought back. The one written
+  // with the refused call is back in that reply's run of calls, one group as every run is, there once it's opened.
+  await withRefused.locator(".tool-group-head").click();
   check(
     (await planAtEnd(3)) && (await inline.count()) === 3 && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
     "a completed plan stays at the chat's end, its turn's, every step done, without bringing back an older plan",

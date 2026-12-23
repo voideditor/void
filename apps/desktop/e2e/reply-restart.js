@@ -355,7 +355,8 @@ test("Stop shows the chat as it leaves it from the frame it's pressed, however s
     requestAnimationFrame(look);
   });
   await page.locator(resumeButton).waitFor();
-  await log.getByText("Run sleep 30").waitFor();
+  // Its call's line, ended Stopped, in its reply (a command's line names its program alone).
+  await log.locator(".tool-call-title").getByText("Run sleep", { exact: true }).waitFor();
   assert.equal((await page.evaluate(() => window.__frames.filter((f) => f.going))).length, 0, "nothing says it's going from the frame Stop's pressed");
   assert.equal(await live.evaluate((c) => c.prompts.length), 2);
   // A message sent as the stopped reply ends: shown sent at once, in no queue, its turn going; answered once the agent's ended.

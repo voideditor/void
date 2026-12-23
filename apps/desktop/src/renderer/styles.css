@@ -1176,6 +1176,16 @@ svg {
   border-radius: var(--radius-full);
 }
 
+/* No status (ActivityDot's none): a ring in --faint, as big as a dot, where its dot would be, never a blank. */
+.status-none {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--dot);
+  height: var(--dot);
+  border: 1px solid var(--faint);
+  border-radius: var(--radius-full);
+}
+
 .activity-dot[data-activity="asking"] {
   background: var(--dot-asking);
 }

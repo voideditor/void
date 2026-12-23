@@ -1521,8 +1521,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
   user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, but 5 to the left, 13
   before the title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be further
-  left"). A session shows its dot (what its agents are doing: at work, asking you, done since you last looked; seen,
-  nothing, its place blank: the user's call, Dec 17, after a day with a faint dot there); one in Repeats, its icon; a bot,
+  left"). A session shows its dot (what its agents are doing: at work, asking you, done since you last looked; none of
+  those, a ring in `--faint` as big as a dot, never a blank, as its sidebar row and its tab have: the user's call, Dec 22,
+  "on tabs, left sidebar, and board - no blank status"; blank from Dec 17 till then); one in Repeats, its icon; a bot,
   its robot; their titles a level past its name (22). First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
   "bots and repeats should appear above all the session dropdowns"), what says there are no sessions under those.
   Sessions has every session not in Repeats, whatever it's doing (the user's call, Dec 21: "All sessions should just go in
@@ -1762,8 +1763,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents, its bots reviewing), Beacon; new to you (a reply for you ended since the
-  tab was last shown; never the tab shown), `--dot-new`; each 6 before its words; else nothing, and no room kept for one (the
-  user's call, Dec 22: "tabs shouldnt have an apparent giant left padding if they dont have a status icon"). A turn an agent owed the agent that asked it
+  tab was last shown; never the tab shown), `--dot-new`; each 6 before its words; else a ring in `--faint`, as big as a
+  dot, never a blank (the user's call, Dec 22: "on tabs, left sidebar, and board - no blank status"; a blank's room read as
+  padding, and none at all moved the tabs after it as a reply began and ended). A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);

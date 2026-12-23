@@ -122,13 +122,15 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 }
 
 /**
- * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (Beacon, silver flowing
- * in a hue shift, lit, its glow breathing), asking you (orange; it wins over at work), or done since you last looked
- * (blue). Nothing once you've seen it: its place blank (the user's call, Dec 17, after a faint dot there: "no longer put a
- * dot if it should be blank").
+ * A row's dot, Claude's size (8 across): its agents at work (Beacon, silver flowing in a hue shift, lit, its glow breathing),
+ * asking you (orange; it wins over at work), or done since you last looked (blue). With none of those, a faint ring in its
+ * place, never a blank, on a tab, a sidebar row and a board row alike (the user's call, Dec 22: "on tabs, left sidebar, and
+ * board - no blank status"; blank since Dec 17, "no longer put a dot if it should be blank"): the room before a name never
+ * reads as padding, and a dot coming or going never moves a tab.
  */
 export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
-  return activity && (
+  if (!activity) return <span className={tab ? "status-none tab-icon" : "status-none"} aria-hidden />;
+  return (
     <span
       ref={activity === "running" ? syncBeacon : undefined}
       onAnimationStart={(e) => syncBeacon(e.currentTarget)}

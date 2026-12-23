@@ -368,10 +368,20 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     "with VS Code's icon for it, in its color: TypeScript's blue, a plain file's grey, git's slate",
     rows.map((r) => [r.name, r.iconColor]),
   );
+  // Green and red as the app has them, --added and --removed: since the user's call, Dec 23 ("the red and green colors we use
+  // for +- are a bit too harsh? dont make too dim erither tho"), calmer than GitHub's.
+  const tokens = await page.evaluate(() => Object.fromEntries(["--added", "--removed"].map((name) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return [name, color];
+  })));
   check(
-    row("notes.txt").color === "rgb(26, 127, 55)" && row(".gitkeep").color === "rgb(207, 34, 46)" && row("app.ts").color === "rgb(27, 26, 24)",
+    row("notes.txt").color === tokens["--added"] && row(".gitkeep").color === tokens["--removed"] && row("app.ts").color === "rgb(27, 26, 24)",
     "a new file's name green, a deleted one's red, a changed one's as text",
-    rows.map((r) => [r.name, r.type, r.color]),
+    { tokens, rows: rows.map((r) => [r.name, r.type, r.color]) },
   );
   check(row("app.ts").counts === "+2−1" && row("notes.txt").counts === "+1" && row(".gitkeep").counts === "", "with only the counts it has", rows.map((r) => r.counts));
   check(!row(".gitkeep").openable && !row(".gitkeep").open && !row(".gitkeep").edit && row("app.ts").open && row("app.ts").edit, "an empty file deleted has nothing to open, and no file to edit", rows);
@@ -379,7 +389,7 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
     keyword: getComputedStyle(document.querySelector(".changes .diff-code .tok-keyword")).color,
     bar: getComputedStyle(document.querySelector(".changes .diff-gutter-insert")).boxShadow,
   }));
-  check(syntax.keyword === "rgb(207, 34, 46)" && syntax.bar.includes("rgb(26, 127, 55)"), "its lines in syntax colors, as in the editor, with a bar of green by each one added", syntax);
+  check(syntax.keyword === "rgb(207, 34, 46)" && syntax.bar.includes(tokens["--added"]), "its lines in syntax colors, as in the editor, with a bar of green by each one added", { ...syntax, added: tokens["--added"] });
   const highlighted = await changed.locator(".diff-code").evaluate((cell) => ({
     text: cell.textContent,
     definition: cell.querySelector(".tok-definition")?.textContent,

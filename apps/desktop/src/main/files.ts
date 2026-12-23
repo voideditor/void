@@ -35,7 +35,8 @@ const roots = new Map<string, { until: number; root: Promise<string | null> }>()
 function rootOf(worktree: string): Promise<string | null> {
   const kept = roots.get(worktree);
   if (kept && kept.until > Date.now()) return kept.root;
-  const root: Promise<string | null> = onDisk(path.resolve(worktree), worktree).catch(() => {
+  // Walked again from where it leads, that its home (worktreeOnDisk): one reached through a link onto a share is found there too.
+  const root: Promise<string | null> = onDisk(path.resolve(worktree), worktree).then((base) => onDisk(base, base)).catch(() => {
     if (roots.get(worktree)?.root === root) roots.delete(worktree);
     return null;
   });
@@ -89,8 +90,9 @@ async function lookFor(worktree: string, written: string[]): Promise<Record<stri
       const relative = path.relative(worktree, full);
       const outside = !inFolder(worktree, full);
       const start = root !== null && !outside ? { at: root, names: relative.split(path.sep).filter(Boolean) } : null;
-      const end = await walk(start ? path.join(start.at, relative) : full, worktree, look, start ?? top(full)).catch(() => null);
-      if (end === null || typeof end === "string" || end.missing.length > 0 || elsewhere(end.at, worktree) || !(await look(end.at))?.isFile()) return;
+      const home = root ?? worktree;
+      const end = await walk(start ? path.join(start.at, relative) : full, home, look, start ?? top(full)).catch(() => null);
+      if (end === null || typeof end === "string" || end.missing.length > 0 || elsewhere(end.at, home) || !(await look(end.at))?.isFile()) return;
       found[file] = { path: full, relative: outside ? full : relative };
     }),
   );

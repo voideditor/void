@@ -1,0 +1,39 @@
+/*
+ * Answers to an agent's questions (Answered.tsx), under the question they answer: a hairline box, no fill, no word over it; as
+ * wide as its words need, --ask-width at most, never past the reply's column (the user's call, Dec 23: "it should also have a
+ * mxwidth"); its words where the reply's are, its edge out past them, not in from them ("the block under it looks like its
+ * tabbed out a little it shouldnt be"). A question and its answer a row each, 10 between one and the next.
+ */
+.answered {
+  --answered-in: 12px;
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  gap: 10px;
+  width: fit-content;
+  max-width: min(var(--ask-width), calc(100% + var(--answered-in) + var(--hairline)));
+  margin-left: calc(-1 * (var(--answered-in) + var(--hairline)));
+  padding: 10px var(--answered-in);
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
+}
+
+.answered-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  cursor: auto;
+  user-select: text;
+}
+
+.answered-question {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.answered-answer {
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

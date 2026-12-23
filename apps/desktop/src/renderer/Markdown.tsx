@@ -173,14 +173,14 @@ function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
 }
 
 /**
- * A link in a reply or a message between sessions. `away`, where its chat is, whole, if it's in another task: an arrow after
- * its words (ArrowUpRight), and that on hover, crumb › crumb.
+ * A link in a reply or a message between sessions: an arrow after its words (ArrowUpRight), as every link to a chat has (the
+ * user's call, Dec 22). `away`, where its chat is, whole, if it's in another task: that on hover, crumb › crumb.
  */
 export function ChatButton({ chat, children, cut = false, away = null }: { chat: WindowEventMap["void:open-chat"]["detail"]; children: ReactNode; cut?: boolean; away?: readonly string[] | null | undefined }) {
   const button = (
-    <button type="button" className={clsx("chat-link link", cut && "label")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
-      {children}
-      {away && <ArrowUpRight size={12} className="away" aria-hidden />}
+    <button type="button" className={clsx("chat-link link", cut && "cut")} onClick={() => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: chat }))}>
+      {cut ? <span className="label">{children}</span> : children}
+      <ArrowUpRight size={12} className="away" aria-hidden />
     </button>
   );
   if (away) return <Tip label={away.map((crumb, i) => <Fragment key={i}>{i > 0 && <CrumbSeparator />}<bdi>{crumb}</bdi></Fragment>)}>{button}</Tip>;

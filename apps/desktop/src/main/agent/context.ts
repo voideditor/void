@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -69,7 +69,7 @@ export interface ToolContext extends PromptContext, Capabilities {
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
   /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
-  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;
@@ -138,14 +138,26 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
  */
 export async function located(ctx: Pick<WorktreeContext, "cwd">, file: string): Promise<{ full: string; outside: boolean; failed: Error | null }> {
   const given = path.resolve(ctx.cwd, file);
-  const [full, root] = await Promise.all([
-    onDisk(given, ctx.cwd).catch((err: unknown) => (err instanceof Error ? err : new Error(`Couldn't look at ${given}.`))),
-    onDisk(path.resolve(ctx.cwd), ctx.cwd).catch(() => ctx.cwd),
-  ]);
+  // The worktree as it is on disk is where its links are followed from: one reached through a link onto a share (~/code ->
+  // /net/<host>/code) has that share's names looked at, as one there by its own path does. A file in it by its words is
+  // walked from there (as findFiles' are), not from the top again: a worktree whose path, as it is, is another share's words
+  // (a Mac's /home/<name>, /System/Volumes/Data/home/<name>) would have every file of it on another computer, as given.
+  const root = await worktreeOnDisk(ctx.cwd);
+  const from = inFolder(ctx.cwd, given) ? path.join(root, path.relative(ctx.cwd, given)) : given;
+  const full = await onDisk(from, root).catch((err: unknown) => (err instanceof Error ? err : new Error(`Couldn't look at ${given}.`)));
   // Where it leads not to be found (no access, links in a loop): asked of as it's given, then failed (`failed`), so nothing
   // on disk is told of before the user's asked.
   if (full instanceof Error) return { full: given, outside: true, failed: full };
   return { full, outside: !inFolder(root, full), failed: null };
+}
+
+/**
+ * A worktree (or any folder) as it is on disk: walked once from its own path, then again from where that leads with that as
+ * its home, so a link onto a share (~/code -> /net/<host>/code) is followed on the share too. As given, if it can't be.
+ */
+export async function worktreeOnDisk(folder: string): Promise<string> {
+  const base = await onDisk(path.resolve(folder), folder).catch(() => path.resolve(folder));
+  return onDisk(base, base).catch(() => base);
 }
 
 /** Whether `full` is in `folder` by their words (a name like "..foo" in it is; "..", or another drive, isn't). */
@@ -157,11 +169,12 @@ export const inFolder = (folder: string, full: string): boolean => {
 /**
  * Paths that reach another computer as they're looked at, which nothing here looks at before the user's asked: Windows'
  * \\server\share (looked at, it's sent the user's login), and what the Mac and Linux mount by themselves (/net/<host>). Each
- * names its share: what's on one is one computer's.
+ * names its share: what's on one is one computer's. The Mac's are found as its disk finds names, whatever their case, by
+ * Unicode's folding (U+017F is "s", the Kelvin sign "k"): one written so is mounted all the same as it's looked at.
  */
 const SHARES: Partial<Record<string, RegExp>> = {
   win32: /^[\\/]{2}[^\\/]*(?:[\\/]+[^\\/]*)?/,
-  darwin: /^(?:\/System\/Volumes\/Data)?\/(?:(?:net|home)(?:\/[^/]+)?|Network(?:\/[^/]+){0,2})(?=\/|$)/i,
+  darwin: /^(?:\/System\/Volumes\/Data)?\/(?:(?:net|home)(?:\/[^/]+)?|Network(?:\/[^/]+){0,2})(?=\/|$)/iu,
 };
 const SHARE = SHARES[process.platform] ?? /^\/(?:net|misc)(?:\/[^/]+)?(?=\/|$)/;
 /** Windows' \\?\UNC\server\share and \\.\UNC\server\share, which are \\server\share. */
@@ -170,12 +183,19 @@ const plainUnc = (full: string): string => full.replace(LONG_UNC, "\\\\");
 const shareOf = (full: string): string | null => {
   const share = SHARE.exec(plainUnc(full))?.[0];
   if (share === undefined) return null;
-  // The Mac's and Windows' names are the same whatever their case, Windows' whichever way their slashes lean.
-  return process.platform === "linux" ? share : share.replaceAll("/", path.sep).toLowerCase();
+  // The Mac's and Windows' names are the same whatever their case (ASCII's: a name with another letter, such as the Kelvin sign
+  // for "K", can be another computer's), Windows' whichever way their slashes lean.
+  return process.platform === "linux" ? share : share.replaceAll("/", path.sep).replace(/[A-Z]+/g, (upper) => upper.toLowerCase());
 };
 export const isRemote = (full: string): boolean => shareOf(full) !== null;
+const homeShare = (home: string | null): string | null => (home === null ? null : shareOf(path.resolve(home)));
 /** Whether `full` is on another computer than `home` (a worktree, which may be on a share of its own): not to be looked at. */
-export const elsewhere = (full: string, home: string | null = null): boolean => isRemote(full) && shareOf(full) !== (home === null ? null : shareOf(path.resolve(home)));
+export const elsewhere = (full: string, home: string | null = null): boolean => isRemote(full) && shareOf(full) !== homeShare(home);
+/** Whether `full` is a name above `home`'s share, on the way to it (/net, above /net/<host>): gone through, never looked at. */
+const towards = (full: string, home: string | null): boolean => {
+  const here = shareOf(full);
+  return here !== null && (homeShare(home)?.startsWith(`${here}${path.sep}`) ?? false);
+};
 const NAMES = process.platform === "win32" ? /[\\/]+/ : /\/+/;
 
 /** A name that isn't there: null. Any other failure to look at it is an error. */
@@ -235,7 +255,12 @@ export async function walk(full: string, home: string | null, look: Look, start:
     } else if (missing.length > 0) missing.push(name);
     else if (name !== ".") {
       const next = path.join(at, name);
-      if (elsewhere(next, home)) return away(next, rest, full);
+      // On the way to the worktree's share (a link's whole path to it, or one up past its mount point): gone through.
+      if (towards(next, home)) {
+        at = next;
+        continue;
+      }
+      if (elsewhere(next, home)) return away(next, rest, full, home);
       const info = await look(next);
       if (!info) missing.push(name);
       else if (!info.isSymbolicLink()) at = next;
@@ -243,7 +268,7 @@ export async function walk(full: string, home: string | null, look: Look, start:
         if (++links > 40) throw new Error(`Too many links in ${full}.`);
         const to = await readlink(next);
         if (path.isAbsolute(to)) at = path.parse(to).root;
-        if (elsewhere(at, home)) return away(at, [to.slice(at.length), ...rest], full);
+        if (elsewhere(at, home)) return away(at, [to.slice(at.length), ...rest], full, home);
         rest.unshift(...to.slice(path.isAbsolute(to) ? at.length : 0).split(NAMES).filter(Boolean));
       }
     }
@@ -251,21 +276,27 @@ export async function walk(full: string, home: string | null, look: Look, start:
   return { at, missing };
 }
 
-/** A path on from another computer's name, as given, never looked at: one that comes back off it ("..") is an error. */
-function away(at: string, rest: string[], full: string): string {
+/**
+ * A path on from another computer's name, as given, never looked at, so long as it stays there: one that comes back off it
+ * (".."), onto this computer or the worktree's share, where it'd be taken for what it isn't, is an error.
+ */
+function away(at: string, rest: string[], full: string, home: string | null): string {
   const there = path.join(at, ...rest);
-  if (!isRemote(there)) throw new Error(`${full} goes onto another computer and back.`);
+  if (!elsewhere(there, home)) throw new Error(`${full} goes onto another computer and back.`);
   return there;
 }
 
 /** `file` as it is on disk, if that's in `folder` as it is (a link in it to elsewhere isn't); else null. */
 export async function realIn(folder: string, file: string): Promise<string | null> {
-  // Each as onDisk has it, then as it is, if it's there: nothing on another computer than the folder's is looked at.
-  const real = async (p: string) => {
-    const at = await onDisk(path.resolve(p), folder).catch(() => null);
-    return at === null || elsewhere(at, folder) ? null : realpath(at).catch(() => null);
+  // Each as onDisk has it, then as it is, if it's there: nothing on another computer than the folder's (as it is) is looked at.
+  const real = async (p: string, home: string) => {
+    const at = await onDisk(path.resolve(p), home).catch(() => null);
+    return at === null || elsewhere(at, home) ? null : realpath(at).catch(() => null);
   };
-  const [found, of] = await Promise.all([real(file), real(folder)]);
+  const base = await worktreeOnDisk(folder);
+  const of = await real(base, base);
+  // One in it by its words walked from it as it is, as located's is.
+  const found = of === null ? null : await real(inFolder(folder, file) ? path.join(of, path.relative(folder, file)) : file, of);
   return found && of && inFolder(of, found) ? found : null;
 }
 

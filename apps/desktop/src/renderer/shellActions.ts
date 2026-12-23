@@ -18,7 +18,7 @@ import { startDeleting, whenMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
-import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, putState, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
 import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
@@ -108,7 +108,7 @@ async function removeWorktree(s: Shell, projectId: string, path: string, { name,
   const done = startDeleting({ paths: [path, ...branches] });
   try {
     const { state } = await api.deleteWorktree(projectId, path);
-    queryClient.setQueryData(stateKey, state);
+    putState(state);
   } catch (err) {
     void queryClient.invalidateQueries({ queryKey: stateKey });
     showError(`Couldn’t delete “${label}”`, err);
@@ -241,7 +241,7 @@ async function removeChat(s: Shell, id: string, name?: string, asked = false) {
   try {
     // Creation publishes its own snapshot. Keep the ID hidden through that write, then delete the saved
     // chat (main checks whether its branch is unused). Failed creation already reported its error.
-    if (await whenMade(id)) queryClient.setQueryData(stateKey, await api.deleteThread(id));
+    if (await whenMade(id)) putState(await api.deleteThread(id));
   } catch (err) {
     void queryClient.invalidateQueries({ queryKey: stateKey });
     throw err;

@@ -1,113 +1,116 @@
-/* A turn's edits (docs/design.md, A turn's edits): a block under its reply, its files' rows under its head. */
+/*
+ * A turn's edits (docs/design.md, A turn's edits): a box under its reply, a hairline round it and no fill, no line inside it (the
+ * user's call, Dec 22: "no dividder line"). A row for its head, each file, and See more where there are more than four: every
+ * row one button, filled across as it's pointed at, 4 from the box's edge so its corners follow the box's ("EVERY row should be
+ * interactible (clcik anywhere = interact) with a bg hover effect"; its head's too, no See changes in it, Dec 23). Lines added
+ * and removed in a column each down all its rows; a row with one kind, its number in the middle of the two.
+ */
 .turn-edits {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding: 4px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
 }
 
-.turn-edits-head {
-  display: flex;
+.turn-edits-head,
+.turn-edits-file,
+.turn-edits-more {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 6px 0 12px;
-}
-
-/* Its words, its lines and its caret: pointed at, --hover behind them, out past them so they stay where they are. */
-.turn-edits-toggle {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
   color: var(--text);
-  cursor: pointer;
+  text-align: left;
+  cursor: default;
 }
 
-.turn-edits-toggle:hover::before {
-  position: absolute;
-  z-index: -1;
-  inset: -2px -6px;
-  border-radius: var(--radius-sm);
+:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover,
+.turn-edits-more[data-hover-held] {
   background: var(--hover);
-  content: "";
 }
 
-.turn-edits-toggle:focus-visible > .turn-edits-title {
+.turn-edits-open:focus-visible .turn-edits-title,
+.turn-edits-file:focus-visible .turn-edits-name,
+.turn-edits-more:focus-visible > span {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
+/* What was done, in the text's color, never faded or bold. */
 .turn-edits-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-weight: var(--weight-medium);
   white-space: nowrap;
 }
 
-/* At the head's right, 6 from its edge. */
-.turn-edits-view {
-  margin-left: auto;
-}
-
-/* Its first four files, a row each; the rest in Changes. */
-.turn-edits-files {
+.turn-edits-file-main {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 4px;
-  border-top: 1px solid var(--border);
-}
-
-.turn-edits-file {
-  display: flex;
-  flex: none;
   align-items: center;
   gap: 8px;
-  width: 100%;
-  height: var(--control-md);
-  padding: 0 var(--inset-row);
-  border-radius: var(--radius-sm);
-  color: var(--text);
-  text-align: left;
-  cursor: pointer;
+  min-width: 0;
 }
 
-.turn-edits-file:hover {
-  background: var(--hover);
-}
-
-.turn-edits-file:focus-visible > .turn-edits-name {
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.turn-edits-file > svg {
+.turn-edits-file-main > svg,
+.turn-edits-name {
   flex: none;
 }
 
 .turn-edits-name {
-  flex: none;
   white-space: nowrap;
 }
 
-.turn-edits-folder {
+/* Its words, then its arrow right after them (the sidebar's, `.row-expand`); the rest of the row its own, a click on the head. */
+.turn-edits-head-main {
+  display: flex;
+  align-items: center;
   min-width: 0;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.turn-edits-open {
+  min-width: 0;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.turn-edits-head-main > .row-expand {
+  margin-left: 2px;
 }
 
 .turn-edits-lines {
-  margin-left: auto;
+  display: contents;
 }
 
+.turn-edits-lines > .added {
+  grid-column: 2;
+  padding-left: 12px;
+  text-align: right;
+}
+
+.turn-edits-lines > .removed {
+  grid-column: 3;
+  padding-left: 6px;
+  text-align: right;
+}
+
+.turn-edits-lines > :only-child {
+  grid-column: 2 / -1;
+  text-align: center;
+}
+
+/* See more, or See less: its words in --muted where the files' names start. */
 .turn-edits-more {
-  align-self: flex-start;
-  flex: none;
+  padding-left: 32px;
+  color: var(--muted);
+}
+
+.turn-edits-more > span {
+  grid-column: 1 / -1;
 }

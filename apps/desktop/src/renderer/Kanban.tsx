@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
-import { House } from "lucide-react";
+import { House, Plus } from "lucide-react";
 import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots, botPlaces, newBotEntry } from "./BoardBots";
@@ -46,7 +46,8 @@ function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: Readon
  * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
  */
 function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewing: ReadonlySet<string>) {
-  const replying = new Set(state.replying);
+  // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
+  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
   const background = new Set<string>();
   for (const t of open) {
@@ -170,6 +171,20 @@ function BoardMenu({ project, menu, bot, children }: { menu: MenuEntry[]; projec
 type Fold = SectionId | "bots";
 
 /**
+ * Sessions' + (docs/design.md, The board): the board's box making a Session, its description focused, as New › Session does
+ * (askBox); shown, as Bots' is, only while its heading's row is pointed at (styles.css, .heading-add).
+ */
+function NewSession() {
+  return (
+    <Tip label="New session">
+      <button type="button" className="icon-button small heading-add new-session" aria-label="New session" onClick={() => askBox("run")}>
+        <Plus size={14} />
+      </button>
+    </Tip>
+  );
+}
+
+/**
  * A board, as Linear's: its name and ⋯ (its settings, and Just me, which keeps the next task sent from it off
  * the team: `justMeFor`, whose it is); its Bots, its Repeats, then its Sessions, newest written to first, those shared from
  * elsewhere too (to read); then the box that makes another. ⌘ and ⇧ clicks pick rows (no boxes: the user's call, Dec 21); right-clicking
@@ -239,7 +254,7 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
     </div>
   );
   const groupView = ({ id, label, count, lists }: (typeof groups)[number]) => (
-    <BoardSection key={id} group={id} name={label} count={count} folded={folded.has(id)} onFold={fold(id)}>
+    <BoardSection key={id} group={id} name={label} count={count} folded={folded.has(id)} onFold={fold(id)} add={id === "sessions" && !project?.needsSetup ? <NewSession /> : undefined}>
       <SessionParts group={id} lists={lists} pages={pages} onMore={(part) => more(id, part)} list={list} />
     </BoardSection>
   );

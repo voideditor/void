@@ -198,13 +198,16 @@ async function launch(shell) {
   await answered(beforeRead, "only the running command gets a reply");
   check(ran()[count].text.includes("\nfinished\n") && !(await terminalText()).includes("never-typed") && ran().length === count + 1, "and types nothing into it", { last: ran().at(-1).text, terminal: (await terminalText()).slice(-300) });
 
-  // Hold a real command at read until the mock is streaming a different reply, or until the user stops that reply.
-  const duringReply = async (name) => {
+  // Hold a real command at read until the mock is streaming a different reply, or until the user stops that reply. `two`: its
+  // turn two messages, sent together, so Stop stops it (a turn's one message Stop resets to: the user's call, Dec 23).
+  const duringReply = async (name, two = false) => {
     const command = `echo waiting-${name}; read -r answer; echo ${name}`;
     await play(await ask(blocks(command)), command);
     await until(async () => (await rows()).includes(`waiting-${name}`), "the command waiting for input");
     const had = saved().messages.length;
-    await send(Array.from({ length: 90 }, (_, i) => `${name}-word${i}`).join(" "));
+    const words = Array.from({ length: 90 }, (_, i) => `${name}-word${i}`).join(" ");
+    if (two) await page.evaluate(([id, words]) => Promise.all([window.api.sendSteer(id, "Then this:", []), window.api.sendSteer(id, words, [])]), [CHAT, words]);
+    else await send(words);
     await page.locator(".messages:not([hidden]) .reply").filter({ hasText: `${name}-word0` }).waitFor();
     return had;
   };
@@ -221,7 +224,7 @@ async function launch(shell) {
   check((await folds()).at(-1)?.endsWith("echo in the terminal"), "and shows in the chat", await folds());
 
   // ---- Stop while the command runs: its result is saved without restarting the chat.
-  await duringReply("after-stop");
+  await duringReply("after-stop", true);
   await page.click('button[aria-label="Stop"]');
   await until(async () => saved().stopped?.by === "you" && !(await replying()), "the stopped chat");
   from = await toldSoFar();

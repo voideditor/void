@@ -285,22 +285,36 @@ export function steerChannel(finished: Promise<void>) {
   return { input, take };
 }
 
+/** How long a stopped turn's agent has to end it as asked, before it's ended outright. */
+const INTERRUPT_MS = 5000;
+
 async function runTurn(found: Found, turn: AgentTurn): Promise<void> {
   turn.signal.throwIfAborted();
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const abort = new AbortController();
-  const onAbort = () => abort.abort();
-  turn.signal.addEventListener("abort", onAbort, { once: true });
   const claude = new ClaudeTurn(turn);
   const stderr: string[] = [];
   const steers = steerChannel(claude.finished);
   turn.steerable?.(steers.take);
   const q = query({ prompt: steers.input(turn.prompt), options: options(found, { ...turn, stderr, abort }) });
+  // Stopped, it's asked to end its turn, as a person's Esc in a terminal does, so its own record keeps what it had written. Its
+  // process ended outright, it loses that, and its next turn finds "No response requested." in its place, as if it had said
+  // that (the user's call, Dec 23: "why is it telling user ... some random error they don't even know about"). Ended outright
+  // only if it won't end.
+  let outright: ReturnType<typeof setTimeout> | undefined;
+  const onAbort = () => {
+    void q.interrupt().catch(() => abort.abort());
+    outright = setTimeout(() => abort.abort(), INTERRUPT_MS);
+  };
+  turn.signal.addEventListener("abort", onAbort, { once: true });
+  // Stopped as it started.
+  if (turn.signal.aborted) onAbort();
   try {
     for await (const message of q) claude.handle(message);
   } catch (error) {
     if (!turn.signal.aborted) claude.failure ??= messageOf(error);
   } finally {
+    clearTimeout(outright);
     claude.finish();
     turn.signal.removeEventListener("abort", onAbort);
     q.close();

@@ -74,13 +74,14 @@ const countsOf = (rows) => rows.evaluateAll((els, inLine) => els.map((el) => {
 }), IN_LINE);
 
 /**
- * Each one's counts in its line, 8 after its words, its caret (where it has one) 7 after them, on its words' baseline (not at
- * the right, and in its fold button: the user's calls, Dec 22).
+ * Each one's counts in its line, 8 after its words, on its words' baseline (not at the right, and in its fold button: the user's
+ * calls, Dec 22); its caret (where it has one) close after them, its box 2 on: 6 to the chevron shut, counting the 4 of its 12
+ * at its left (the user's call, Dec 22: "> often has way too much space to its left").
  */
 async function aligned(rows) {
   const offsets = await rows.locator(IN_LINE).evaluateAll((counts) => counts.map((el) => {
     const words = el.parentElement.querySelector(".tool-group-title, .tool-call-title");
-    const caret = el.nextElementSibling?.matches(".tool-call-chevron") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 7;
+    const caret = el.nextElementSibling?.matches(".tool-call-chevron") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 2;
     // Where its words sit: a box with no height put on their baseline.
     const baseline = (line) => {
       const probe = document.createElement("span");
@@ -92,7 +93,7 @@ async function aligned(rows) {
     };
     return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.querySelector(".added")) - baseline(words) };
   }));
-  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 7) <= 0.5 && Math.abs(baseline) <= 0.5;
+  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 2) <= 0.5 && Math.abs(baseline) <= 0.5;
   assert.ok(offsets.length && offsets.every(fits), JSON.stringify(offsets));
 }
 
@@ -123,9 +124,10 @@ async function check(page) {
   assert.deepEqual(await countsOf(group), [total]);
   const counts = group.locator(IN_LINE);
   assert.equal(await toggle.locator(".tool-lines").count(), 1);
-  // Its words what its calls did, the edits first, each file once (a patch's each), its failed edit not counted; its icon theirs.
-  assert.equal(await toggle.locator(".tool-group-title").textContent(), "Edited 8 files, read cart.ts, used 1 other tool");
-  assert.equal(await toggle.locator("svg").first().getAttribute("class").then((c) => c.includes("lucide-file-pen")), true);
+  // Its words what its calls did, the edits first, each file once (a patch's each), its failed edit not counted; no icon before
+  // them (lines start with an action word, never an icon).
+  assert.equal(await toggle.locator(".tool-group-title").textContent(), "Modified 8 files, read cart.ts, used 1 other tool");
+  assert.equal(await toggle.evaluate((el) => el.firstElementChild?.className), "tool-group-title");
   assert.equal(await counts.getAttribute("aria-label"), `Changes: ${total[0]} lines added, ${total[1]} removed`);
   const look = await counts.evaluate((el) => {
     const color = (name) => {

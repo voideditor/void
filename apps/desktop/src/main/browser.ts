@@ -130,10 +130,11 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
     event.preventDefault();
     pick("");
   });
-  // Pop-ups and links to new tabs open in the same tab; a file's never (it'd be a page of a file's: browserFiles.ts).
+  // Pop-ups and links to new tabs open in the same tab: never a file's (it'd be a page of a file's), nor a page of one's own
+  // address (FILES_SCHEME's), as there's no telling here who opened it (a site that learned its key: browserFiles.ts).
   wc.setWindowOpenHandler(({ url }) => {
     const tab = tabs.get(id);
-    if (tab && !/^file:/i.test(url)) void load(tab, url).catch(() => {});
+    if (tab && !/^file:/i.test(url) && !url.startsWith(`${FILES_SCHEME}:`)) void load(tab, url).catch(() => {});
     return { action: "deny" };
   });
   return { view, cdp: new Cdp(wc) };

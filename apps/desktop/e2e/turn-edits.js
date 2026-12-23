@@ -1,9 +1,9 @@
 // A turn's edits (docs/design.md, A turn's edits): a reply whose turn changed files in its chat's worktree ends with a block of
 // them (how many, their lines; a row each, New or Deleted where so), kept on it as two checkpoints, the second a commit on the
 // first. A turn that changes nothing, or changes a file and puts it back, has none; what git brings in as it goes (a branch
-// merged; a checkout in its checkpoint's second, if after it) isn't its edits, nor are files ignored since. View changes (at
-// the head's right) or a file picked opens Changes beside the chat on the turn's diff ("This turn", always in its picker), at
-// that file. Turns that reports set going (no one's words between) carry the edits before them on: one block, under the
+// merged; a checkout in its checkpoint's second, if after it) isn't its edits, nor are files ignored since. Its head (Modified N
+// files) or a file picked opens Changes beside the chat on the turn's diff ("This turn", always in its picker), at
+// that file; past four files, See more lists the rest and See less hides them again. Turns that reports set going (no one's words between) carry the edits before them on: one block, under the
 // last. Driven through the built app, hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/turn-edits.js
 const { _electron: electron } = require("playwright-core");
@@ -163,16 +163,30 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     first.edits,
   );
   await blocks().first().waitFor({ timeout: 5000 });
-  check((await block(0).locator(".turn-edits-title").textContent()) === "3 files changed" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: 3 files changed, +2 −2", await block(0).textContent());
+  check((await block(0).locator(".turn-edits-title").textContent()) === "Modified 3 files" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: Modified 3 files, +2 −2", await block(0).textContent());
   check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: null, lines: "−1" }, { path: "src/new.ts", tag: null, lines: "+1" }]), "a row each: its name and lines, never New or Deleted", await rows(0));
   check(
     await block(0).evaluate((el) => {
       const head = el.querySelector(".turn-edits-head");
-      const view = head.lastElementChild;
-      return view.textContent === "View changes" && Math.abs(head.getBoundingClientRect().right - view.getBoundingClientRect().right - 6) < 0.5;
+      return head.querySelector(".turn-edits-open .turn-edits-title") !== null && !el.textContent.includes("See changes") && el.querySelectorAll("[aria-expanded]").length === 1;
     }),
-    "View changes last in its head, at its right, 6 from the edge",
+    "its head its words and its arrow, no See changes in it; open from the start",
   );
+  // Its arrow right after its words, the sidebar's (`.row-expand`; the user's call, Dec 23): folds its files away and back,
+  // opening nothing.
+  const arrow = block(0).locator(".turn-edits-head .row-expand");
+  const arrowAt = await block(0).evaluate((el) => {
+    const title = el.querySelector(".turn-edits-title").getBoundingClientRect();
+    const button = el.querySelector(".turn-edits-head .row-expand");
+    return { after: Math.round(button.getBoundingClientRect().left - title.right), open: button.getAttribute("aria-expanded"), turned: getComputedStyle(button.querySelector("svg")).rotate };
+  });
+  check(arrowAt.after >= 0 && arrowAt.after <= 4 && arrowAt.open === "true" && arrowAt.turned === "90deg", "its arrow right after its words, pointing down, its files shown", arrowAt);
+  const changesShown = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
+  const shownBefore = await changesShown();
+  await arrow.click();
+  check(await until(async () => (await rows(0)).length === 0, 3000) && (await arrow.getAttribute("aria-expanded")) === "false" && (await changesShown()) === shownBefore, "the arrow folds its files away, opening nothing", await rows(0));
+  await arrow.click();
+  check(await until(async () => (await rows(0)).length === 3, 3000) && (await arrow.getAttribute("aria-expanded")) === "true", "and back", await rows(0));
   check(
     (await page.evaluate(() => document.querySelector(".messages:not([hidden]) .reply:has(.turn-edits) > :last-child")?.classList.contains("turn-edits"))) === true,
     "the block is the reply's last part, after its words",
@@ -189,11 +203,8 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const began = [...new Set(saved().messages.filter((m) => m.role === "user").slice(-2).map((m) => `refs/void/checkpoints/${CHAT}/${m.checkpoint}`))].sort();
   check(added.length > 0 && same(added, began), "and no checkpoint is kept as either ended (only as each began)", { added, began });
 
-  // The entire body, including the separator and padding, goes away. View changes is independent of disclosure.
-  const toggle = block(0).locator(".turn-edits-toggle");
-  await toggle.click();
-  check(await block(0).evaluate((el) => !el.querySelector(".turn-edits-files") && el.clientHeight === el.querySelector(".turn-edits-head").offsetHeight), "collapsed edits are exactly the header");
-  await block(0).getByRole("button", { name: "View changes" }).click();
+  // Its head, anywhere on it, opens just this turn's changes; its files stay listed.
+  await block(0).locator(".turn-edits-head").click();
   const opened = await until(() =>
     page.evaluate(() => {
       const bar = document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent;
@@ -201,9 +212,8 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
       return bar?.includes("This turn") && names.length === 3 ? { bar, names } : null;
     }),
   );
-  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "View changes opens just this turn", opened);
-  check((await toggle.getAttribute("aria-expanded")) === "false", "viewing the diff leaves the card collapsed");
-  await toggle.click();
+  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "its head opens just this turn", opened);
+  check((await rows(0)).length === 3, "and its files stay listed under it", await rows(0));
   await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();
   const atTop = await until(() =>
     page.evaluate(() => {
@@ -231,7 +241,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- a newer turn ended: This turn is its changes; an earlier one's, opened from its card
   await ask(bash("perl -pi -e 's/^three$/THREE/' src/a.ts && printf 'export const c = 1;\\n' > src/c.ts"));
   check(await shows("This turn", ["a.ts", "c.ts"]), "a newer turn ended: This turn is that one's changes");
-  await block(0).getByRole("button", { name: "View changes" }).click();
+  await block(0).locator(".turn-edits-head").click();
   check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and an earlier one's, opened from its card");
 
   // ---- a branch 30 files ahead merged as a turn goes, between two edits of its own (the first committed), and a folder it
@@ -276,9 +286,9 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     same(last.edits.files.map((f) => f.path), ["src/a.ts", "src/new.ts"]) && last.edits.added === 2 && last.edits.removed === 1,
     "turns reports set going carry the edits since the message on, to the last (one that changed nothing too), the turn before keeping none",
     resumed().slice(-3).map((m) => m.edits ?? null));
-  await until(async () => (await blocks().count()) === 1 && (await block(0).locator(".turn-edits-title").textContent()) === "2 files changed", 5000);
+  await until(async () => (await blocks().count()) === 1 && (await block(0).locator(".turn-edits-title").textContent()) === "Modified 2 files", 5000);
   const one = await shown().evaluate((list, id) => [...list.querySelectorAll(".turn-edits")].map((b) => ({ title: b.querySelector(".turn-edits-title")?.textContent, last: b.parentElement?.lastElementChild === b && b.closest(".reply") === [...list.querySelectorAll(".reply")].at(-1), reply: b.closest(".reply")?.dataset.message === id })), head.id);
-  check(same(one, [{ title: "2 files changed", last: true, reply: true }]), "one block, the reply's last part (the turns joined under the message's reply)", one);
+  check(same(one, [{ title: "Modified 2 files", last: true, reply: true }]), "one block, the reply's last part (the turns joined under the message's reply)", one);
   const had = saved(RESUMED).messages.length;
   const between = toResumed([bash("perl -pi -e 's/^four$/FOUR/' src/a.ts"), later([bash("perl -pi -e 's/^five$/FIVE/' src/a.ts")], 3)].join("\n"), 2);
   await until(async () => saved(RESUMED).messages.length === had + 2 && saved(RESUMED).messages.at(-1).role === "assistant" && !(await replying(RESUMED)), 15000);
@@ -294,20 +304,20 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await page.locator('.kanban .task-row[data-title="Reports"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Reports");
   await until(async () => (await blocks().count()) === 2, 5000);
-  const more = block(1).getByRole("button", { name: "2 more files" });
-  // Its checkpoints made up, Changes can't read them: just that it's open (no Changes beside this chat before).
-  const changes = () => page.evaluate(() => !!document.querySelector('.side .review-bar button[aria-label="Changes shown"]'));
-  check((await rows(1)).length === 4 && await more.isVisible() && !(await changes()), "only four rows, with the remaining count");
+  const more = block(1).locator(".turn-edits-more");
+  check((await rows(1)).length === 4 && (await more.textContent()) === "See more", "only four rows, then See more, nothing else said");
   await more.click();
-  check(await until(changes) && (await rows(1)).length === 4 && await more.isVisible(), "the remaining count opens Changes beside the chat, the card keeping its four");
+  check((await until(async () => (await rows(1)).length === 6)) && (await more.textContent()) === "See less", "See more lists the rest under them, then says See less");
+  await more.click();
+  check((await until(async () => (await rows(1)).length === 4)) && (await more.textContent()) === "See more", "and See less its first four again");
   const placed = await shown().evaluate((list, ids) => [...list.querySelectorAll(".turn-edits")].map((block) => {
     const reply = block.closest(".reply");
     return { reply: reply?.dataset.message === ids.first ? "first" : reply?.dataset.message === ids.report ? "report" : reply?.dataset.message ?? null, last: reply?.lastElementChild === block, title: block.querySelector(".turn-edits-title")?.textContent ?? null };
   }), PIECES);
   check(
     same(placed, [
-      { reply: "first", last: true, title: "1 file changed" },
-      { reply: "report", last: true, title: "6 files changed" },
+      { reply: "first", last: true, title: "Modified 1 file" },
+      { reply: "report", last: true, title: "Modified 6 files" },
     ]),
     "a background report between two turns that changed files: each turn's edits under its own reply, none lost under the first",
     placed,

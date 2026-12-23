@@ -1,10 +1,10 @@
-import type { CustomScheme, Session, WebContents } from "electron";
+import type { CustomScheme, Session, WebContents, WebFrameMain } from "electron";
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { elsewhere, inFolder, located, onDisk } from "./agent/context";
+import { elsewhere, inFolder, located, onDisk, worktreeOnDisk } from "./agent/context";
 
 /**
  * A browser tab's pages from this Mac's files. A page at a file: URL reads any file it asks for: Electron's
@@ -36,6 +36,9 @@ const keys = new Map<string, { tab: string; given: Given; pass: string }>();
 const tabKeys = new Map<string, Map<string, string>>();
 /** The header a request's pass comes in: set by the tabs' session's listener, never seen by a page. */
 const PASS = "x-void-pass";
+
+/** An address of a file's page: a file: URL's, or a key's. */
+const FILE_PAGE = new RegExp(`^(?:file|${FILES_SCHEME}):`, "i");
 
 /** The tab a page's own address (FILES_SCHEME's) is its key's: undefined for another address, or a key that's gone. */
 export const keyTab = (url: string): string | undefined => (url.startsWith(`${FILES_SCHEME}:`) ? keys.get(URL.parse(url)?.hostname ?? "")?.tab : undefined);
@@ -82,7 +85,8 @@ export function fileOf(url: string): string | null {
 async function has(given: Given, file: string): Promise<string | null> {
   const folder = "folder" in given ? given.folder : path.dirname(given.file);
   const at = await located({ cwd: folder }, file).catch(() => null);
-  if (!at || at.failed || elsewhere(at.full, folder)) return null;
+  // The folder's share by its words, or as it is on disk (a link onto one; a Mac's /home/<name>, which is another's words).
+  if (!at || at.failed || (elsewhere(at.full, folder) && elsewhere(at.full, await worktreeOnDisk(folder)))) return null;
   return ("folder" in given ? !at.outside : at.full === given.file) ? at.full : null;
 }
 
@@ -143,14 +147,29 @@ export async function served(tab: string, url: string, given: Given | null): Pro
 
 /**
  * A tab's page kept to what its tab's given: it never goes to a file: URL (a file dropped on it, say: it'd be a page of a
- * file's, which reads any), nor to another tab's key, by a link, a redirect or a script. Each address it shows, as the app
- * shows it, is told to `shows` (`code`, a page's response's; null for one a script set: pushState).
+ * file's, which reads any), nor to another tab's key, by a link, a redirect or a script; and to a page under its own key only
+ * from that key's own pages (their links and scripts), never by a redirect (the app's pages send none: it's a site's): a site,
+ * even one framed in such a page (which can learn the key), or one it went to, can't take a frame or the tab there, where a
+ * page that acts on its own address could run what it sent as the key's. Loads the app starts (the user's, an agent's) aren't
+ * asked here. Each address it shows, as the app shows it, is told to `shows` (`code`, a page's response's; null for one a
+ * script set: pushState).
  */
 export function keepToTab(wc: WebContents, tab: string, shows: (url: string, code: number | null) => void): void {
-  const refuse = (event: { url: string; preventDefault: () => void }) => {
-    if (/^file:/i.test(event.url) || (event.url.startsWith(`${FILES_SCHEME}:`) && keyTab(event.url) !== tab)) event.preventDefault();
+  // Any doubt is a no: a frame that took it that's gone (whose origin can't be known, or throws), anything else that throws.
+  const refused = ({ url, initiator }: { url: string; initiator?: WebFrameMain | null }, redirect: boolean): boolean => {
+    try {
+      if (!FILE_PAGE.test(url)) return false;
+      const key = url.startsWith(`${FILES_SCHEME}:`) ? (URL.parse(url)?.hostname ?? "") : null;
+      return redirect || key === null || keyTab(url) !== tab || initiator?.isDestroyed() !== false || initiator.origin !== `${FILES_SCHEME}://${key}`;
+    } catch {
+      return true;
+    }
   };
-  wc.on("will-frame-navigate", refuse).on("will-redirect", refuse);
+  wc.on("will-frame-navigate", (event) => {
+    if (refused(event, false)) event.preventDefault();
+  }).on("will-redirect", (event) => {
+    if (refused(event, true)) event.preventDefault();
+  });
   // Only its page's: a frame's own addresses aren't the tab's (and there may be many of them).
   wc.on("did-navigate", (_event, url, code) => shows(url, code)).on("did-navigate-in-page", (_event, url, isMainFrame) => {
     if (isMainFrame) shows(url, null);

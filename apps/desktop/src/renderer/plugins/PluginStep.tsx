@@ -9,10 +9,10 @@ type Adding = ReturnType<typeof useAdding>;
 
 const verb = (server: RegistryServer, plugin?: PluginInfo) => !plugin && server.add === "package" ? "Add" : "Connect";
 
-/** No default submit: only a click on this proposal opens setup. */
+/** No default submit: only a click on this proposal opens setup. While it's on its way, its spinner says so, and a click does nothing. */
 function action(server: RegistryServer, plugin: PluginInfo | undefined, adding: Adding) {
   const button = (label: string, run?: () => void) => (
-    <button type="button" className="button primary" onClick={run} disabled={!run}>
+    <button type="button" className="button primary" onClick={run} aria-busy={!run || undefined}>
       {!run && <LoaderCircle size={14} className="spin" />}
       {label === "Add" && <Plus size={14} />}
       {label}
@@ -31,7 +31,7 @@ function action(server: RegistryServer, plugin: PluginInfo | undefined, adding: 
 }
 
 /** A live connection finishes the request, whether setup finished here, in Settings or after a slow download. */
-export function PluginStep({ ask, count, onDone }: { ask: AskOf<"plugin">; count: string | null; onDone: () => void }) {
+export function PluginStep({ ask, onDone }: { ask: AskOf<"plugin">; onDone: () => void }) {
   const { server } = ask;
   const plugin = usePlugins({ fresh: true })?.find((p) => p.name === server.name);
   const adding = useAdding();
@@ -45,21 +45,22 @@ export function PluginStep({ ask, count, onDone }: { ask: AskOf<"plugin">; count
     if (connected) finish();
   }, [connected]);
   if (connected) return null;
+  // The main one last, filled; Skip does nothing while a plugin's being added.
   const buttons = (
     <>
-      {action(server, plugin, adding)}
       {plugin?.status.state === "signing-in" ? (
         <button type="button" className="button" onClick={() => void api.cancelPluginSignIn(plugin.id)}>Cancel</button>
       ) : (
-        <button type="button" className="button" disabled={adding.busy.length > 0} onClick={() => answer(false)}>Skip</button>
+        <button type="button" className="button" onClick={() => adding.busy.length === 0 && answer(false)}>Skip</button>
       )}
+      {action(server, plugin, adding)}
     </>
   );
   const question = `${verb(server, plugin)} ${server.title}?`;
   const title = <span className="asks-plugin-title"><Logo url={server.icon} dark={server.iconDark} /><span>{question}</span></span>;
   return (
     <>
-      <Shell about={ask.about} title={title} count={count} buttons={buttons}>
+      <Shell what="Permission" about={ask.about} title={title} buttons={buttons}>
         <div className="asks-plugin">
           <span className="asks-plugin-source">{server.add === "package" ? "Local plugin" : "Web plugin"} · <bdi>{server.name}</bdi></span>
           <span>{ask.reason}</span>

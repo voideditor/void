@@ -1,7 +1,7 @@
 import type { AppState, NewProjectKind } from "../shared/types";
 import { api } from "./api";
 import { boardKey, moveDraft, shownTeam } from "./composerDrafts";
-import { addProject, queryClient, stateKey } from "./queries";
+import { addProject, putState, queryClient, stateKey } from "./queries";
 import type { Box, Shell } from "./shell";
 import { boardTarget } from "./target";
 import { report } from "./ui/ErrorPopups";
@@ -39,7 +39,7 @@ export function makeProject(s: Shell, name: string, make: () => Promise<string |
 /** A new project: its folder made, and (`how` says) its private repository on GitHub; one whose first push failed, said. */
 export const created = (name: string, how: NewProjectKind) => () =>
   api.createProject(name, how).then(({ state: next, projectId, error }) => {
-    queryClient.setQueryData(stateKey, next);
+    putState(next);
     if (error) report(new Error(error));
     return projectId;
   });

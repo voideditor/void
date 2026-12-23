@@ -88,6 +88,9 @@ export function withdrawPrompt(reply: Reply, id: string): boolean {
   return true;
 }
 
+/** Whether a reply ended for a Stop (the user's, a parent's, a reset's): stopped, never failed, though it hadn't started yet. */
+export const endedByStop = (reply: Going): boolean => reply.stopped && reply.controller.signal.aborted;
+
 /** Ordinary Stop keeps partial output. Withdrawing a prompt instead abandons the turn, even during startup. */
 export function checkPrompt(reply: Going) {
   if (reply.withdrawn) reply.controller.signal.throwIfAborted();

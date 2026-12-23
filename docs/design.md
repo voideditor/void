@@ -1376,13 +1376,15 @@ Actions sit on the left with the primary button first. Next visits the next unan
 when the user jumps ahead. Submit replaces Next when the rest have been answered or skipped. Both require an answer.
 Skip affects only the current question. Its tab shows a minus until the user selects an answer. The last decision
 sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
-(when available for a plugin) and Deny. A file outside the chat's worktree (read, written, edited, searched or shown) is
-never refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line,
+(when available for a plugin) and Deny. A file outside the chat's worktree (read, written, edited, searched, shown, or opened
+in a browser tab) is never refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line,
 the path cut short where there isn't room and whole in a tooltip while it is (the user's call, Dec 22): its start gives way
 with an ellipsis, so its folder's end, what says where the file goes, stays beside its file's name ("…/Library/LaunchAgents/
 com.apple.plist"); never all of the folder: `--path-least` of it stays (all of a shorter one), and past that the file's name
 gives way too, at its end. The path is the file's as it is on disk, each link in it followed (a link in the worktree to a
 file outside it is outside; links in a loop, or more than the system follows, an error), and that file is the one used.
+Nothing on another computer is looked at before the user's asked (Windows' `\\server\share`, which would be sent their login;
+`/net/<host>`): a path that goes there, or a link to one, is asked of as it's given.
 Bidirectional controls in it (U+202E and its kind, which turn the words after them around) show as what they are,
 `\u{202E}`, on its card, in its tooltip and in its notification. No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
@@ -2026,6 +2028,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   each agent's preview (list_agents gives them), which shows as its agent's
   tab's name › the preview ("Agent 1 › Settings page") and opens beside the Main agent's chat, where the user is, when it
   tells the user of it (a branch with nothing to see, its chat); a branch's agent ends with its preview's link, as its last reply is its report.
+- **A browser tab's files** (`main/browserFiles.ts`): a page at a `file:` address reads any file it asks for, its workers too
+  (Electron's GrantFileProtocolExtraPrivileges, which the app's own window, loaded from `file://`, needs on), and an agent
+  drives a tab's page. So no tab loads a `file:` address: a file's page is served at `void-file://<key>/<its path>`, the key
+  the tab's own, standing for what it was given: its chat's worktree, whose files load (with what's beside them: a page's
+  scripts, styles, frames, fetches); one file outside it, alone, once its agent's browser_open or browser_navigate was
+  allowed it, which asks first, as any use of a file outside the worktree does (Asks; Full access, unasked); or, for a file
+  the user typed there, everything on its disk (the user's call, Dec 23: "everything is allowed to load"). Each file a page
+  asks for is checked, as it is on disk; one its key doesn't give doesn't load ("…didn't load: it's outside this worktree",
+  and the agent's told to go there with browser_navigate). The address bar shows a page's
+  address as the file's (`file:///…`); Enter on the address a tab shows (a page sent it there) loads it again, giving it
+  nothing. An agent uses its own chat's tabs only. An upload's card shows its files as they are on disk, and it uploads those.
 - **A run** (`RunView.tsx`): a read-only page in the Background tab (Running). Its bar shows ← Background › the run's
   name. For a background agent (even one the parent's turn waited on), show what it's for. For a review, the bot's
   robot and name, not a link. A command's breadcrumb shows the same program name as in the

@@ -32,7 +32,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
     execute: async ({ title, prompt, reason }, { toolCallId }) => {
       const session = await sessionOf(store, await store.need(ctx.threadId));
       if (ctx.signal.aborted || (await ctx.unread?.())) return { shown: false, note: NOT_ASKED };
-      const answer = await ctx.ask(toolCallId, { kind: "session", title, prompt, reason });
+      const answer = await ctx.ask(toolCallId, { kind: "session", title, into: session.title, prompt, reason });
       if (answer !== true) return skipped(answer);
       const id = await startSession(store, session, { title, prompt });
       return { started: true, id, title, link: chatLink(title, id) };

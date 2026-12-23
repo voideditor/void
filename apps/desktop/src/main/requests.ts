@@ -31,7 +31,7 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
     case "questions":
       return request.questions.length === 1 ? "Answer a question" : "Answer questions";
     case "session":
-      return `Start “${request.title}”?`;
+      return `Start “${request.title}” under this session?`;
     case "merge":
       return `Move “${request.title}” under this session?`;
   }

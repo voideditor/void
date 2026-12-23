@@ -1392,9 +1392,10 @@ retry or skip. Once connected, even from elsewhere, the card closes without a se
 in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
 
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
-`Merge` for a move) and question (“Start “Fix the flaky login test”?”, “Move “Fix login” under this session?”), a line of
-what it'd be (`--text-sm`, `--muted`: “A new tab here”; a move's, as a drag's dialog says it: Moving sessions), the agent's reason (`--text-md`), and
-for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Move**, then
+`Merge` for a move) and question (“Start “Fix the flaky login test” under this session?”, “Move “Fix login” under this
+session?”), a line naming both sessions (`--text-sm`, `--muted`: “Start a new session “Fix the flaky login test” under “Plan
+the work”?”; a move's, as a drag's dialog says it: Moving sessions), the agent's reason (`--text-md`), and for a new session
+its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Move**, then
 **Skip**; no default submit, so only a click starts or moves one. Started, the session is made in the proposing chat's
 project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
 its first message the user's, and its reply starts: its row comes as its worktree's made, as an agent's tab does. Moved, the

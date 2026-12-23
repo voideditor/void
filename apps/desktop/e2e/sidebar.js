@@ -550,7 +550,10 @@ const savedThreads = () => savedChats(DATA);
   await titleField.fill("Plan the shop");
   await page.locator(".thread-composer textarea:visible").click();
   check((await titleIs("Plan the shop")) && same(await selected(), ["Pick a theme"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
-  const wholeFade = await page.locator('.project-tasks .row:not(.sub)[data-title="Plan the shop"] .row-main.fit > .label').evaluate(fade);
+  // The fade's its scroll timeline's, read by the browser as it draws a frame: a frame behind the name.
+  const whole = page.locator('.project-tasks .row:not(.sub)[data-title="Plan the shop"] .row-main.fit > .label');
+  for (let waited = 0; waited < 3000 && (await whole.evaluate(fade)) !== "0px"; waited += 50) await page.waitForTimeout(50);
+  const wholeFade = await whole.evaluate(fade);
   check(parseFloat(cutFade) > 0 && wholeFade === "0px", "its arrow right after it, a session's name fades at its end only when it's cut short", { cutFade, wholeFade });
   const boxReady = () => page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
@@ -1253,7 +1256,7 @@ const savedThreads = () => savedChats(DATA);
   const deleteAsk = await alertText();
   check(
     deleteAsk.title === `Delete “${savedThreads().filter((t) => t.worktreeLabel === "login-feature" && t.role !== "side").sort((a, b) => a.createdAt - b.createdAt)[0]?.title}”?` &&
-      deleteAsk.detail === "You're about to delete branch login-feature and its 2 chats. This can't be undone." &&
+      deleteAsk.detail === "You're about to delete branch login-feature and its 3 chats. This can't be undone." &&
       JSON.stringify(deleteAsk.buttons) === JSON.stringify(["Cancel", "Delete"]),
     "an archived worktree's More → Delete asks first",
     deleteAsk,
@@ -1269,8 +1272,7 @@ const savedThreads = () => savedChats(DATA);
     !fs.existsSync(path.join(WORK, ".archived")) &&
       !listedAt().includes(loginAway) &&
       git(shop, "branch", "--list", "login-feature") === "" &&
-      !fs.existsSync(threadFile("Add login")) &&
-      !fs.existsSync(threadFile("Old idea")),
+      ["Add login", "Fix login bug", "Old idea"].every((title) => !fs.existsSync(threadFile(title))),
     "Delete deletes its folder, its branch and its chats (closed ones too)",
     listedAt(),
   );

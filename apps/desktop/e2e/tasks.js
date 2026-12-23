@@ -496,17 +496,26 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   // the prompt, the user's
   const O = { id: "bbbbbbbb-0000-4000-8000-000000000002" };
   await showChat("Other work");
-  /** `text` sent in `t`'s chat, its card's `button` clicked once it's asked, and its reply once it's over. */
+  /** `text` sent in `t`'s chat, its card's `button` clicked once it's asked (`card`, its question and the line under it), and its reply once it's over. */
+  let card = [];
   const decide = async (t, text, button) => {
     const before = saved(t).messages.length;
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
-    await page.locator(".asks").getByRole("button", { name: button, exact: true }).click({ timeout: 15000 });
+    const answer = page.locator(".asks").getByRole("button", { name: button, exact: true });
+    await answer.waitFor({ timeout: 15000 });
+    card = await page.locator(".asks :is(.asks-plugin-title, .asks-plugin-source)").allInnerTexts();
+    await answer.click();
     await until(async () => saved(t).messages.length >= before + 2 && !(await replying(t.id)), 20000);
     return saved(t).messages.at(-1);
   };
   const proposed = { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it.", reason: "It's apart from this work." };
   message = await decide(O, tool("propose_session", proposed), "Skip");
+  check(
+    JSON.stringify(card) === JSON.stringify([`Start “${proposed.title}” under this session?`, `Start a new session “${proposed.title}” under “Other work”?`]),
+    "propose_session: its card asks to start it under this session, both by name",
+    card,
+  );
   check(outputOf(message, "propose_session")?.skipped === true && !savedThreads().some((t) => t.title === proposed.title), "propose_session, skipped: nothing's made, its agent told so", outputOf(message, "propose_session"));
   message = await decide(O, tool("propose_session", proposed), "Start");
   const made = savedThreads().find((t) => t.title === proposed.title);
@@ -553,6 +562,11 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_move")?.errorText ?? ""), "propose_session_move with its own session: refused, nothing asked");
   const mergedFrom = saved(M).worktreePath;
   message = await decide(O, tool("propose_session_move", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
+  check(
+    JSON.stringify(card) === JSON.stringify(["Move “Fix the login page” under this session?", "We'll make “Fix the login page” and its child nested under “Other work”."]),
+    "propose_session_move: its card says what moves, and where, by name",
+    card,
+  );
   const [joined, alongside] = [saved(M), saved(L)];
   check(
     outputOf(message, "propose_session_move")?.moved === true && joined.role === "agent" && joined.parentId === O.id && !alongside.parentId &&

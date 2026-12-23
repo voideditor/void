@@ -12,11 +12,12 @@ function outcomeOf(result: Record<string, unknown>): Outcome {
   return result.shown === false ? "unshown" : "asked";
 }
 
+/** A new one under this one (the user's words, Dec 23). */
 const SESSION: Record<Outcome, (title: string) => string> = {
   done: (title) => `Started ${title}`,
   skipped: (title) => `Skipped ${title}`,
   unshown: (title) => `Proposed ${title}`,
-  asked: (title) => `Start ${title}?`,
+  asked: (title) => `Start ${title} under this session?`,
 };
 
 /** Another session moved under this one (the user's words, Dec 23). */

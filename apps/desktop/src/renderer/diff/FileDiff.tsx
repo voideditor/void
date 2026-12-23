@@ -5,7 +5,7 @@ import { hoverAfterFold, useFileToggle } from "../changedFileToggle";
 import { FileIcon } from "../FileIcon";
 import { Near } from "../near";
 import { Lines, type Notes } from "./Lines";
-import { folderOf, nameOf, type ChangedFile, type Line } from "./text";
+import { folderOf, nameOf, wordsIn, type ChangedFile, type Line } from "./text";
 
 /** Files with more changed lines than this start closed: they'd put the others far down. */
 const LARGE = 1000;
@@ -84,7 +84,7 @@ export const FileDiff = memo(function FileDiff({ file, open, onOpenChange, onTog
       <Collapsible.Content>
         {file.binary && <p className="changed-file-note">Binary file</p>}
         {/* A short file's lines are drawn with it. A long one's tables' columns are as wide in each (fixed), so they line up as one. */}
-        {file.pieces.length === 1 ? lines(0) : <div>{file.pieces.map((piece, i) => <Near key={i} id={piece} room={piece.room} className="diff-chunk">{() => lines(i)}</Near>)}</div>}
+        {file.pieces.length === 1 ? lines(0) : <div>{file.pieces.map((piece, i) => <Near key={i} id={piece} room={piece.room} words={() => wordsIn(file, piece)} className="diff-chunk">{() => lines(i)}</Near>)}</div>}
         {footer}
       </Collapsible.Content>
     </Collapsible.Root>

@@ -11,7 +11,7 @@ import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileDiff, roomFor, startsOpen } from "./diff/FileDiff";
 import { spotsOf, type Notes } from "./diff/Lines";
 import { colorAhead, useKnown } from "./diff/read";
-import { rowsOf, type ChangedFile, type Line } from "./diff/text";
+import { rowsOf, wordsOf, type ChangedFile, type Line } from "./diff/text";
 import "./DiffView.css";
 import { Kept, useDrawn, useShown } from "./kept";
 import { Near, NearList, NearView } from "./near";
@@ -235,7 +235,7 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFil
         </div>
       )}
       <div className="changes">
-        <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))}>
+        <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))} wordsOf={(file) => wordsOf(file, isOpen(file))}>
           {(file) => {
             const { key, path } = file;
             const props = { file, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, open: isOpen(file), setOpen, onToggled: near.look };
@@ -264,7 +264,7 @@ interface PullRequestFileProps {
 /** A pull request's file, drawn once it's near the view. */
 const PullRequestFile = memo(function PullRequestFile(props: PullRequestFileProps) {
   const { file, open } = props;
-  return <Near id={file} room={roomFor(file, open)} path={file.path}>{() => <PullRequestChanges {...props} />}</Near>;
+  return <Near id={file} room={roomFor(file, open)} words={() => wordsOf(file, open)} path={file.path}>{() => <PullRequestChanges {...props} />}</Near>;
 });
 
 function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open, setOpen, onToggled }: PullRequestFileProps) {

@@ -1,11 +1,12 @@
 import type { Found } from "../../shared/find";
+import { undrawnAt } from "../near";
 import type { Finder, From } from "./finder";
 
 /**
- * Not looked in: bars (tabs, titles), the find bar's place, input boxes, keys' words kept for screen readers, what finds by
- * itself (provideFinder: a file's editor, a terminal), and what has no words to show.
+ * Not looked in: bars (tabs, titles), the find bar's place, input boxes, keys' words kept for screen readers, a diff's lines'
+ * numbers and counts, what finds by itself (provideFinder: a file's editor, a terminal), and what has no words to show.
  */
-const SKIP = ".bar, .find-place, .composer, .thread-composer, .new-chat, .key-text, [data-finds], svg, style, script, noscript, template, textarea, input, select, iframe";
+const SKIP = ".bar, .find-place, .composer, .thread-composer, .new-chat, .key-text, .diff-gutter, .diff-more, .changed-file-counts, [data-finds], svg, style, script, noscript, template, textarea, input, select, iframe";
 
 /** At most this many matches, in a page's words or a file's (a chat of 500 messages has 10,000 "e"s). */
 export const MOST = 10_000;
@@ -13,10 +14,13 @@ export const MOST = 10_000;
 /** What's typed as a pattern: as typed, any run of space finding any run of space (a line's end too); its case's ignored. */
 export const patternOf = (query: string): string => query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+");
 
-/** What's shown's words as one, where each text node starts in it: blocks a line apart, so no match runs from one into another. */
+/**
+ * What's shown's words as one, where each text node starts in it: blocks a line apart, so no match runs from one into another.
+ * A part of a long list that isn't drawn (near.tsx: a long diff's lines) is an element there, with the words it'd show.
+ */
 interface Words {
   text: string;
-  nodes: Text[];
+  nodes: (Text | Element)[];
   starts: number[];
 }
 
@@ -66,23 +70,34 @@ function wordsIn(root: Element): Words {
   const words: Words = { text: "", nodes: [], starts: [] };
   const skip = new Set(root.querySelectorAll(SKIP));
   const known = new Map<Element, Seen>();
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  // Its elements gone through too only where some of it isn't drawn: a long chat has tens of thousands.
+  const walker = document.createTreeWalker(root, root.querySelector("[data-room]") ? NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT : NodeFilter.SHOW_TEXT);
   let last: Element | null = null;
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const parent = node.parentElement;
-    const is = parent && node instanceof Text && node.data ? seenOf(parent, root, skip, known) : null;
-    if (!is?.seen || !(node instanceof Text)) continue;
-    if (last && (is.block !== last || node.previousSibling instanceof HTMLBRElement)) words.text += "\n";
-    last = is.block;
+  const add = (node: Text | Element, said: string, block: Element, apart: boolean) => {
+    if (last && (block !== last || apart)) words.text += "\n";
+    last = block;
     words.nodes.push(node);
     words.starts.push(words.text.length);
-    words.text += node.data;
+    words.text += said;
+  };
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof Element) {
+      const undrawn = undrawnAt(node);
+      if (undrawn) add(node, undrawn.words, node, true);
+      continue;
+    }
+    const parent = node.parentElement;
+    const is = parent && node instanceof Text && node.data ? seenOf(parent, root, skip, known) : null;
+    if (is?.seen && node instanceof Text) add(node, node.data, is.block, node.previousSibling instanceof HTMLBRElement);
   }
   return words;
 }
 
-/** The text node `offset` (in `words.text`) is in, and where in it; in a line between blocks, the end of the one before (a match's end) or the next's start. */
-function pointAt({ nodes, starts }: Words, offset: number, end: boolean): [Text, number] | null {
+/**
+ * The text node `offset` (in `words.text`) is in, and where in it; in a line between blocks, the end of the one before (a
+ * match's end) or the next's start. In what isn't drawn, its element.
+ */
+function pointAt({ nodes, starts }: Words, offset: number, end: boolean): [Text, number] | Element | null {
   let lo = 0;
   let hi = starts.length - 1;
   while (lo < hi) {
@@ -93,9 +108,21 @@ function pointAt({ nodes, starts }: Words, offset: number, end: boolean): [Text,
   const node = nodes[lo];
   const start = starts[lo];
   if (!node || start === undefined) return null;
+  if (node instanceof Element) return node;
   if (end ? offset <= start + node.length : offset < start + node.length) return [node, offset - start];
   const next = nodes[lo + 1];
-  return end || !next ? [node, node.length] : [next, 0];
+  if (end || !next) return [node, node.length];
+  return next instanceof Element ? next : [next, 0];
+}
+
+/** The matches in what isn't drawn are each its element, whole, the same range for all in it: how many are is how many times it's there. */
+const undrawnIn = new WeakMap<Range, Element>();
+function rangeOf(el: Element, before: Range | undefined): Range {
+  if (before && undrawnIn.get(before) === el) return before;
+  const range = new Range();
+  range.selectNode(el);
+  undrawnIn.set(range, el);
+  return range;
 }
 
 function matchesIn(words: Words, query: string): Range[] {
@@ -106,6 +133,14 @@ function matchesIn(words: Words, query: string): Range[] {
     const from = pointAt(words, match.index, false);
     const to = pointAt(words, pattern.lastIndex, true);
     if (!from || !to) continue;
+    if (from instanceof Element) {
+      ranges.push(rangeOf(from, ranges.at(-1)));
+      continue;
+    }
+    if (to instanceof Element) {
+      ranges.push(rangeOf(to, ranges.at(-1)));
+      continue;
+    }
     const range = new Range();
     range.setStart(...from);
     range.setEnd(...to);
@@ -165,6 +200,21 @@ function reveal(range: Range, root: Element, clear: number) {
   }
 }
 
+/**
+ * With the match at `index` in what isn't drawn, that drawn, in view, and what's found in it in place of it: the same one of
+ * them, as many as were before it there. Null once the match itself is drawn.
+ */
+function drawnAt(ranges: readonly Range[], index: number, query: string): [ranges: Range[], index: number] | null {
+  const range = ranges[index];
+  const el = range && undrawnIn.get(range);
+  if (!el) return null;
+  undrawnAt(el)?.show();
+  const inside = matchesIn(wordsIn(el), query);
+  const first = ranges.indexOf(range);
+  const end = ranges.findIndex((r, i) => i > first && r !== range);
+  return [[...ranges.slice(0, first), ...inside, ...(end < 0 ? [] : ranges.slice(end))], Math.min(index, first + Math.max(0, inside.length - 1))];
+}
+
 /** Every page's matches, lit (CSS's highlights: nothing's added to the page), and each place's picked one over them. */
 const lit = new Highlight();
 const picked = new Highlight();
@@ -194,6 +244,8 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
     if (tell) found({ index, count: ranges.length, more: ranges.length === MOST });
   };
   const show = () => {
+    // In what isn't drawn (a long diff's section, a file, its lines): drawn, one in the other.
+    for (let next = drawnAt(ranges, index, query); next; next = drawnAt(ranges, index, query)) paint(...next);
     const range = current();
     if (!range) return;
     reveal(range, root, clear());
@@ -210,11 +262,21 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
   // Its words read once while nothing in it changes: what's typed finds in them again at once (a chat of 500 messages has
   // 40,000 text nodes). Read ahead while nothing's typed yet, as the find opens.
   let words: Words | null = null;
+  const read = () => (words ??= wordsIn(root));
+  /** Found again as what's in it is now, on the match it was on. */
+  const again = () => {
+    const was = current();
+    const matches = matchesIn(read(), query);
+    const here = firstFrom(matches, was);
+    paint(matches, here >= 0 ? here : index);
+  };
   const changed = new MutationObserver((records) => {
-    if (records.some((r) => !(r.target instanceof Element ? r.target : r.target.parentElement)?.closest(".find-place"))) words = null;
+    if (!records.some((r) => !(r.target instanceof Element ? r.target : r.target.parentElement)?.closest(".find-place"))) return;
+    words = null;
+    // A diff's lines colored: their words the same, in new nodes. Lit again before the frame, not once it's rested (finder.ts).
+    if (ranges.length > 0 && records.some((r) => r.target instanceof Element && r.target.matches(".diff-code"))) again();
   });
   changed.observe(root, { childList: true, subtree: true, characterData: true });
-  const read = () => (words ??= wordsIn(root));
   const ahead = requestIdleCallback(() => {
     // Once a search is live, only refill an invalidated cache when updating the matches too (refresh below).
     if (!query) read();
@@ -233,11 +295,7 @@ export function domFinder(root: Element, found: (found: Found) => void, clear: (
       show();
     },
     refresh: () => {
-      if (words) return;
-      const was = current();
-      const matches = matchesIn(read(), query);
-      const here = firstFrom(matches, was);
-      paint(matches, here >= 0 ? here : index);
+      if (!words) again();
     },
     // What's lit in a page's words goes as its tab's left: shown again, its box is the page's again, found in anew.
     stop: () => {

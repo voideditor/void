@@ -8,7 +8,7 @@ import { ChangesBar, type ListedFile } from "./ChangesBar";
 import { isAsked, isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
 import { FileDiff, roomFor, startsOpen } from "./diff/FileDiff";
 import { colorAhead, colorNow, readDiff } from "./diff/read";
-import { folderOf, nameOf, type ChangedFile } from "./diff/text";
+import { folderOf, nameOf, wordsOf, type ChangedFile } from "./diff/text";
 import "./DiffView.css";
 import { useFileMenu } from "./fileMenu";
 import { useShown } from "./kept";
@@ -110,7 +110,7 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
       {!!files?.length && (
         <RightClickMenus>
           <div className="changes">
-            <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))}>
+            <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))} wordsOf={(file) => wordsOf(file, isOpen(file))}>
               {(file) => <FilePart key={file.key} file={file} cwd={cwd} onEdit={stable.onEdit} open={isOpen(file)} setOpen={setOpen} onToggled={near.look} />}
             </NearList>
           </div>
@@ -136,7 +136,7 @@ interface FilePartProps {
 /** A file in the changes, drawn once it's near the view; again only when what it shows changes, not for another file's. */
 const FilePart = memo(function FilePart(props: FilePartProps) {
   const { file, open } = props;
-  return <Near id={file} room={roomFor(file, open)} path={file.path}>{() => <FileChanges {...props} />}</Near>;
+  return <Near id={file} room={roomFor(file, open)} words={() => wordsOf(file, open)} path={file.path}>{() => <FileChanges {...props} />}</Near>;
 });
 
 /**

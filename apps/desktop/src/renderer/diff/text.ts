@@ -193,6 +193,32 @@ export function rowsOf(file: ChangedFile, piece: Piece): Row[] {
   return rows;
 }
 
+/** The words of a file's lines from `start` to `end` in its text, as they're drawn: to find in, though they aren't. Without making a line of each, a whole diff's being read at once. */
+export function wordsIn({ text }: ChangedFile, { start, end }: Pick<Piece, "start" | "end">): string {
+  const words: string[] = [];
+  for (let at = start; at < end; ) {
+    const stop = Math.min(endOf(text, at), end);
+    const mark = text.charAt(at);
+    const hunk = mark === "@" ? HUNK.exec(text.slice(at, Math.min(stop, at + 100))) : null;
+    if (hunk) {
+      if (headShown({ old: Number(hunk[1]), now: Number(hunk[3]) })) words.push(text.slice(at, stop));
+    } else if (mark !== "\\") words.push(text.slice(at + 1, stop));
+    at = stop + 1;
+  }
+  return words.join("\n");
+}
+
+const words = new WeakMap<ChangedFile, string>();
+/** The same of a file: its row's, and its lines' while it's open. */
+export function wordsOf(file: ChangedFile, open: boolean): string {
+  const row = file.from === undefined ? [nameOf(file.path), folderOf(file.path)].filter(Boolean).join("\n") : `${file.from} → ${file.path}`;
+  const [first] = file.pieces;
+  if (!open || !first) return row;
+  let lines = words.get(file);
+  if (lines === undefined) words.set(file, (lines = wordsIn(file, { start: first.start, end: file.text.length })));
+  return `${row}\n${lines}`;
+}
+
 /** A path's last part, the file's name; and the folder it's in ("", the worktree's own). */
 export const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 export const folderOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf("/"), 0));

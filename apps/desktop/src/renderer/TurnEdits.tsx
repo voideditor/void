@@ -110,7 +110,7 @@ function ManyFiles({ files, children }: { files: readonly TurnFile[]; children: 
         <span className="added">+{widest((file) => file.added)}</span>
         <span className="removed">−{widest((file) => file.removed)}</span>
       </span>
-      <NearRows view={near} runs={runs} height={ROW} className="turn-edits-run">{children}</NearRows>
+      <NearRows view={near} runs={runs} height={ROW} wordsOf={(file) => nameOf(file.path)} className="turn-edits-run">{children}</NearRows>
     </>
   );
 }

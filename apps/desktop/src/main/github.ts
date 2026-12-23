@@ -189,8 +189,9 @@ const Summary = z.object({
   author,
   headRefName: z.string(),
   createdAt: time,
-  // Not every gh (nor every test's) says it: none, 0.
+  // Not every gh (nor every test's) says them: none, 0.
   mergedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
+  closedAt: z.string().nullish().transform((iso) => (iso ? Date.parse(iso) : 0)),
 });
 const Listed = z.array(Summary.extend({ isCrossRepository: z.boolean() }));
 const Note = z.object({ id: z.string(), author, body: z.string() });
@@ -220,7 +221,7 @@ const listed = new Map<string, { at: number; prs: Promise<PullRequestSummary[]> 
 export function repoPullRequests(repo: string): Promise<PullRequestSummary[]> {
   const cached = listed.get(repo);
   if (cached && Date.now() - cached.at < 60_000) return cached.prs;
-  const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,mergedAt,isCrossRepository";
+  const fields = "number,title,url,state,isDraft,author,headRefName,createdAt,mergedAt,closedAt,isCrossRepository";
   const prs = json(Listed, ["pr", "list", "--state", "all", "--limit", "200", "--json", fields], { cwd: repo, timeout: 15_000 }).then(
     (all) => all.flatMap(({ isCrossRepository, ...pr }) => (isCrossRepository ? [] : [pr])).sort((a, b) => b.createdAt - a.createdAt),
     () => [],
@@ -271,7 +272,7 @@ async function resolvePullRequest(input: string, cwd: string | null): Promise<Pu
 export async function pullRequest(input: string, cwd: string | null): Promise<PullRequestDetails> {
   const ref = await resolvePullRequest(input, cwd);
   const number = String(ref.number);
-  const fields = "number,title,body,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,additions,deletions,comments,reviews";
+  const fields = "number,title,body,url,state,isDraft,author,baseRefName,headRefName,createdAt,mergedAt,closedAt,additions,deletions,comments,reviews";
   const [{ comments, reviews, ...view }, changes, lines] = await Promise.all([
     json(Viewed, ["pr", "view", number, "--repo", repoArg(ref), "--json", fields]),
     // A diff GitHub won't give (too large, say) leaves the rest to see.

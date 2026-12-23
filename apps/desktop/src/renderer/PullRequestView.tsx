@@ -1,10 +1,10 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ExternalLink, LoaderCircle, X } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { getChangeKey, type ChangeData, type FileData } from "react-diff-view";
-import type { DiffSide, PendingComment, PullRequestComment, PullRequestDetails, ReviewComment } from "../shared/types";
+import type { DiffSide, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
 import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
@@ -15,7 +15,7 @@ import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
-import { prQuery, readPr, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
+import { prQuery, prsQuery, readPr, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
@@ -41,13 +41,13 @@ export function PullRequestView({ url, part, projectId, onChoose, onPart }: Pull
   return url ? <PullRequestPage url={url} part={part} projectId={projectId} onPart={onPart} /> : <ChoosePullRequest projectId={projectId} onChoose={onChoose} />;
 }
 
-/** The project's newest pull requests (none without a project), as the PR tab lists them: read before it's drawn (Panes.tsx). */
-export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
+/** The newest 30 of a project's pull requests, as the PR tab lists them. */
+const newest = (prs: PullRequestSummary[]) => prs.slice(0, 30);
 
 /** A pull request by its number or URL, or one of the project's newest. */
 function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; onChoose: (url: string) => void }) {
   const client = useQueryClient();
-  const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null }).data;
+  const prs = useQuery({ ...prsQuery(projectId), enabled: projectId !== null, select: newest }).data;
   const [ref, setRef] = useState("");
   const choice = useReadChoice();
   const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});

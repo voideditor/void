@@ -372,8 +372,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await page.locator(".page-title .crumb").click();
   check(!!tabLit && !!subLit && (await row(noterNow()?.title ?? "").count()) === 0, "at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone", { tabLit, subLit });
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
-  // Its tab dragged onto its project in the sidebar, asked first (Separate): a session of its own, linked to none; its row
-  // dragged onto the session's, asked first (Merge): its tab again, linked to it (sessionDrag.tsx).
+  // Its tab dragged onto its project in the sidebar, asked first (Move): a session of its own, linked to none; its row dragged
+  // onto the session's, asked first (Move): its tab again, linked to it (sessionDrag.tsx).
   await row(WRITE.title).click();
   const sideRow = (title) => page.locator(`.project-tasks .row:not(.sub)[data-title="${title}"]`);
   const answer = async (action) => {
@@ -382,11 +382,11 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     await dialog.waitFor({ state: "detached" });
   };
   await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("notes")') }));
-  await answer("Separate");
+  await answer("Move");
   const ownSession = await until(() => !noterNow()?.role && !noterNow()?.taskId && !noterNow()?.parentId, 5000);
   await sideRow(noterNow()?.title ?? "").waitFor({ timeout: 5000 });
   await dragTo(page, sideRow(noterNow()?.title ?? ""), sideRow(WRITE.title));
-  await answer("Merge");
+  await answer("Move");
   const tabAgain = await until(() => noterNow()?.role === "agent" && noterNow()?.taskId === WRITE.id && noterNow()?.parentId === WRITE.id, 5000);
   check(!!ownSession && !!tabAgain, "in a plain folder, dragged out: a session of its own, linked to none; dragged back: its tab again, linked to the session", noterNow());
 

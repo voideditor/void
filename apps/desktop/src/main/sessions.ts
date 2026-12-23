@@ -82,11 +82,12 @@ export async function mergePlan(store: Store, into: ThreadHead, from: ThreadHead
 }
 
 /**
- * `from` merged into `into` (Merge on propose_session_merge's card, or the user's drag: sessionMoves.ts): its own chat and its
- * tabs `into`'s tabs now (linked to its own chat, its Main agent their parent, their tabs after those there, in the order they
- * had: `tabOrder`), so its row's gone from the board and `into`'s has them all; its closed tabs linked to `into` too, to come
- * back as its. Where each works stays as it is; its side chats and background agents stay with the chats they're beside or
- * helping. All in one write, both checked again first. The chats moved, by ID, its own first.
+ * `from` moved under `into` (Move on a drag, or Merge on propose_session_merge's card: sessionMoves.ts): its own chat and its
+ * tabs `into`'s tabs now (linked to its own chat, after those there, in the order they had: `tabOrder`), so its row's gone
+ * from the board and `into`'s has them all; its own chat a tab of `into`'s Main agent's (`parentId`), its tabs still its own
+ * chat's children (nested under it, they go where it goes); its closed tabs linked to `into` too, to come back as its. Where
+ * each works stays as it is; its side chats and background agents stay with the chats they're beside or helping. All in one
+ * write, both checked again first. The chats moved, by ID, its own first.
  */
 export function mergeSessions(store: Store, into: ThreadHead, from: ThreadHead): Promise<string[]> {
   return serialized(async () => {
@@ -97,9 +98,9 @@ export function mergeSessions(store: Store, into: ThreadHead, from: ThreadHead):
     const tabs = (await Promise.all(linked.map((t) => store.thread(t.id)))).filter((t): t is Thread => !!t);
     const moved = [other, ...tabs.filter((t) => !t.archivedAt).sort(byTabOrder)];
     const now = Date.now();
+    other.role = "agent";
+    other.parentId = lead.id;
     for (const [i, chat] of moved.entries()) {
-      chat.role = "agent";
-      chat.parentId = lead.id;
       chat.tabOrder = now + i;
       chat.taskId = lead.id;
       await store.saveThread(chat);

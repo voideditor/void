@@ -1,7 +1,8 @@
 import { chatLink } from "../shared/chatLinks";
 import type { MoveBrief, MovePlan } from "../shared/moves";
+import { byTabOrder } from "../shared/newChat";
 import { MOVED } from "../shared/reports";
-import { lookup, sessionIdOf, tabsIn } from "../shared/sessions";
+import { tabsIn } from "../shared/sessions";
 import { isAside, isHiddenChat, type Thread, type ThreadHead } from "../shared/types";
 import { line } from "./agent/reports";
 import { store as saved } from "./data";
@@ -14,11 +15,11 @@ import type { Store } from "./store";
 
 /**
  * Sessions moved by the user (docs/design.md, Moving sessions): one dropped on another (its row, or its own tab, on another's
- * row, or on the tab bar shown) merged into it, as Merge on propose_session_merge's card merges; a tab dropped on the sidebar,
- * a session of its own, or on another session's row, that one's tab; a tab dragged along its bar, its place there. Each asked
- * first by what it'd do (its plan, the dialog's), then done; every chat it moves, and the Main agents of the sessions it left
- * and joined, told by a line. A move changes links alone (shared/sessions.ts): no folder, branch or file, every chat working
- * where it did.
+ * row, or on the tab bar shown) moved under it, as Merge on propose_session_merge's card merges; a tab dropped on the sidebar,
+ * a session of its own, or on another session's row, that one's tab, its children with it; a tab dragged along its bar, its
+ * place there. Each asked first by what it'd do (its plan, the dialog's), then done; every chat it moves, and the Main agents
+ * of the sessions it left and joined, told by a line. A move changes links alone (shared/sessions.ts): no folder, branch or
+ * file, every chat working where it did.
  */
 
 /** Names in a sentence: "A", "A and B", "A, B and C". */
@@ -75,8 +76,21 @@ async function joinSession(store: Store, fromId: string, intoId: string): Promis
   await tellJoined(store, into, { from, moved });
 }
 
-/** A tab's move, as it'd be: the session it leaves and the one it joins (none: a session of its own), and its agents, which stay. */
-type TabMove = { chat: Thread; from: ThreadHead; into: ThreadHead | null; staying: ThreadHead[] };
+/**
+ * A tab's move, as it'd be: the session it leaves and the one it joins (none: a session of its own), and its children (the tabs
+ * it started, and theirs, open ones; `subtree`, closed ones too), which go with it, still its.
+ */
+type TabMove = { chat: Thread; from: ThreadHead; into: ThreadHead | null; children: ThreadHead[]; subtree: string[] };
+
+/** The tabs a tab started, and theirs, by their parents (`parentId`): its children, nested under it. */
+function descendantsOf(tabs: readonly ThreadHead[], chat: ThreadHead): ThreadHead[] {
+  const ids = new Set([chat.id]);
+  for (let size = 0; ids.size !== size; ) {
+    size = ids.size;
+    for (const t of tabs) if (t.parentId !== undefined && ids.has(t.parentId)) ids.add(t.id);
+  }
+  return tabs.filter((t) => t.id !== chat.id && ids.has(t.id));
+}
 
 /** Where a tab dropped on another session goes: another of the user's own sessions here, in its project and team. */
 async function checkInto(into: ThreadHead, from: ThreadHead): Promise<void> {
@@ -87,8 +101,9 @@ async function checkInto(into: ThreadHead, from: ThreadHead): Promise<void> {
 
 /**
  * A tab dragged out of its session (any but its own chat, the first: its row takes the whole session), and where to: another
- * session (`intoId`, any chat of its), or none, a session of its own. It goes alone (the user's call, Dec 22: "any of them
- * should be draggable out"): the agents it started stay, the session's own chat's.
+ * session (`intoId`, any chat of its), or none, a session of its own (the user's call, Dec 22: "any of them should be
+ * draggable out"). Its children go with it, still its (the user's call, Dec 23: "move this session and its N children to all
+ * be nested under …").
  */
 async function tabMove(store: Store, chatId: string, intoId: string | null): Promise<TabMove> {
   const chat = await store.need(chatId);
@@ -98,29 +113,14 @@ async function tabMove(store: Store, chatId: string, intoId: string | null): Pro
   if (into?.id === from.id) throw new Error(`${named(chat)} is a tab of ${named(from)} already.`);
   checkOwn(from, await currentSender());
   if (into) await checkInto(into, from);
-  const chats = (await store.threads()).filter((t) => !t.archivedAt && !isHiddenChat(t) && !isAside(t));
-  const staying = chats.filter((t) => t.role === "agent" && t.parentId === chat.id);
-  return { chat, from, into, staying };
-}
-
-/**
- * Where a tab that moves keeps working, if chats of another session than the one it'd be in then work there too: its folder's
- * name, and those sessions, by their own chats (side chats and background agents go with the chats they're beside or helping).
- */
-async function besideOf(store: Store, { chat, into }: TabMove): Promise<{ folder: string; sessions: MoveBrief[] } | null> {
-  if (chat.worktreePath === null) return null;
-  const threads = await store.threads();
-  const byId = lookup(threads);
-  const after = into?.id ?? chat.id;
-  const there = threads.filter((t) => t.worktreePath === chat.worktreePath && t.id !== chat.id && !t.archivedAt && !isAside(t) && !isHiddenChat(t));
-  const sessions = [...new Set(there.map((t) => sessionIdOf(t, byId)))].filter((id) => id !== after).flatMap((id) => byId(id) ?? []);
-  return sessions.length ? { folder: chat.worktreeLabel, sessions: sessions.map(brief) } : null;
+  const tabs = (await store.threads()).filter((t) => t.taskId === from.id && !isHiddenChat(t) && !isAside(t));
+  const subtree = descendantsOf(tabs, chat);
+  return { chat, from, into, children: subtree.filter((t) => !t.archivedAt).sort(byTabOrder), subtree: subtree.map((t) => t.id) };
 }
 
 async function planMove(store: Store, chatId: string, intoId: string | null): Promise<MovePlan> {
-  const m = await tabMove(store, chatId, intoId);
-  const { chat, from, into, staying } = m;
-  return { kind: into ? "move" : "apart", projectId: chat.projectId, chat: brief(chat), from: brief(from), into: into && brief(into), staying: staying.map(brief), beside: await besideOf(store, m) };
+  const { chat, from, into, children } = await tabMove(store, chatId, intoId);
+  return { kind: into ? "move" : "apart", projectId: chat.projectId, chat: brief(chat), from: brief(from), into: into && brief(into), children: children.map(brief) };
 }
 
 /** The tab moved: linked to `into`, after its tabs; or none, a session's own chat, none over it. It owes the agent it left nothing. */
@@ -140,37 +140,47 @@ function placeTab(thread: Thread, into: ThreadHead | null): void {
 }
 
 /**
- * A tab dragged out, done (tabMove's): `into`'s tab, or a session's own chat (placeTab), where it works as it was; its agents,
- * its session's own chat's. Then each told: it, and the Main agents of the sessions it left and joined.
+ * A tab dragged out, done (tabMove's): `into`'s tab, or a session's own chat (placeTab), where it works as it was; its children
+ * with it, still its, linked where it goes (to it, apart), after it in their order. Then each told: it and its children, and
+ * the Main agents of the sessions it left and joined.
  */
 async function moveTab(store: Store, chatId: string, intoId: string | null): Promise<void> {
   const m = await tabMove(store, chatId, intoId);
   await serialized(async () => {
     const tab = await store.thread(m.chat.id);
     if (!tab || tab.archivedAt || tab.taskId !== m.from.id) throw new Error("That tab changed meanwhile.");
-    for (const { id } of m.staying) {
-      const agent = await store.thread(id);
-      if (!agent) continue;
-      agent.parentId = m.from.id;
-      await store.saveThread(agent);
-    }
     placeTab(tab, m.into);
     await store.saveThread(tab);
+    const placed = new Map(m.children.map((t, i) => [t.id, i]));
+    const after = tab.tabOrder ?? Date.now();
+    for (const id of m.subtree) {
+      const child = await store.thread(id);
+      if (!child || child.taskId !== m.from.id) continue;
+      child.taskId = m.into?.id ?? tab.id;
+      const at = placed.get(id);
+      if (at !== undefined) child.tabOrder = after + 1 + at;
+      await store.saveThread(child);
+    }
   });
   await tellMoved(store, m);
 }
 
-/** A tab that moved told, and the Main agents of the sessions it left and joined, a line each. */
-async function tellMoved(store: Store, { chat, from, into, staying }: TabMove): Promise<void> {
-  const kept = staying.length ? ` Its agents ${list(staying.map((t) => named(t)))} stay here, yours now.` : "";
+/** A tab that moved told, and its children, and the Main agents of the sessions it left and joined, a line each. */
+async function tellMoved(store: Store, { chat, from, into, children }: TabMove): Promise<void> {
+  const names = list(children.map((t) => named(t)));
+  const kids = children.length ? `, its tabs ${names} with it` : "";
+  const reach = children.length ? "them" : "it";
   if (!into) {
-    await tell(from.id, chat.id, movedLine(chat, MOVED.left, `It's a session of its own now: reach it with message_chat.${kept}`));
-    await tell(chat.id, from.id, ownLine(`This chat left ${named(from)}`, `It's a session of its own now, apart from ${named(from)}, with no Main agent over it. Reach that session's chats with message_chat.`));
+    await tell(from.id, chat.id, movedLine(chat, MOVED.left, `It's a session of its own now${kids}: reach ${reach} with message_chat.`));
+    await tell(chat.id, from.id, ownLine(`This chat left ${named(from)}`, `It's a session of its own now${kids}, apart from ${named(from)}, with no Main agent over it. Reach that session's chats with message_chat.`));
+    for (const t of children) await tell(t.id, from.id, ownLine(`This chat left ${named(from)}`, `It went with ${named(chat)}, a session of its own now: reach it with message_agent (Main). Reach ${named(from)}'s chats with message_chat.`));
     return;
   }
-  await tell(from.id, chat.id, movedLine(chat, MOVED.left, `It's a tab of ${named(into)} now: reach it with message_chat.${kept}`));
-  await tell(into.id, chat.id, movedLine(chat, MOVED.joined, `A tab of ${named(from)} till now, it's a tab of this session now. Reach it with message_agent by name.`));
-  await tell(chat.id, into.id, ownLine(`This chat moved to ${named(into)}`, `It's a tab of ${named(into)} now, beside ${await among(store, into, chat.id)}: reach them with message_agent by name. Your answers still go to whoever asks you.`));
+  await tell(from.id, chat.id, movedLine(chat, MOVED.left, `It's a tab of ${named(into)} now${kids}: reach ${reach} with message_chat.`));
+  await tell(into.id, chat.id, movedLine(chat, MOVED.joined, `A tab of ${named(from)} till now, it's a tab of this session now${kids}. Reach ${reach} with message_agent by name.`));
+  for (const t of [chat, ...children]) {
+    await tell(t.id, into.id, ownLine(`This chat moved to ${named(into)}`, `It's a tab of ${named(into)} now, beside ${await among(store, into, t.id)}: reach them with message_agent by name. Your answers still go to whoever asks you.`));
+  }
 }
 
 /** A session's tabs, but its own (always first), dragged into this order along its bar: each its place (`tabOrder`), 0 on. */

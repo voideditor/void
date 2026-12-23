@@ -1130,8 +1130,8 @@ The × dismisses a confirmation or sign-in prompt like Escape. The image viewer 
 Radix's. Centered on whole pixels, on `--bg`, outlined, `--radius-lg`, `--shadow-lg`, over a dimmed page. While one's
 open (a menu too), what it's over can't be pointed at or clicked: a pane over the page takes the pointer (`ui.css`), never
 `pointer-events: none` on the page, which every element inherits (the page restyled whole as it opens and shuts). An alert is
-400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`), then its buttons at the right, 32 tall,
-Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
+400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`; none, for a question its title says whole: a
+move's, Moving sessions), then its buttons at the right, 32 tall, Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
 ("Delete Agent 1?", a task's "Delete “its title”?"). For a chat alone, the message reads "Deletes the chat. Can’t be undone."
 Deleting a session’s worktree or an agent’s branch lists what goes with it, naming the branch
 ("You're about to delete branch fix-totals, its 2 chats and its agent’s branch. This can't be undone.").
@@ -1831,8 +1831,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   prompt as the user's; `propose_session_merge`,
   another of the user's sessions in the project (by its chat's id, from list_chats) merged into the chat's own, when both
   work on the same thing (`main/sessions.ts`). Merged, the other session's chats (its own and its tabs, closed ones too) are
-  linked to this one's own chat (`taskId`), agents of its Main agent (`parentId`; their tabs after those there, in the
-  order they had), its row gone from the board, and this one's row says what all of them are doing; each works where it
+  linked to this one's own chat (`taskId`; their tabs after those there, in the order they had), its own chat an agent of
+  this one's Main agent (`parentId`), its tabs still its own chat's (nested under it, they go where it goes), its row gone
+  from the board, and this one's row says what all of them are doing; each works where it
   did: a merge changes links alone, no folder, branch or file (this one's line counts, history, archive and delete go over
   the folders its chats work in). Its side chats and background agents stay with the chats they're beside or helping.
   Only the user's own sessions on this computer, in the same project (and team), both under way, can be merged, wherever
@@ -1850,22 +1851,24 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   them should be draggable out into the sidebar globally, or to another item in the sidebar to cluster with that group
   instead, it should show a modal showing what they are about to do"): every session and tab of yours on this computer
   moves by dragging it. A session (its row in the sidebar, or its own tab, the first) dropped onto another session's row (or
-  a tab's row under it), or onto the tab bar shown, is merged into that one, as Merge on `propose_session_merge`'s card
-  merges, by the same rules (Agents): its chats that one's tabs, after its own; never one that repeats. A tab (any but a
-  session's own: in its bar, or its row under its session's in the sidebar) dropped onto the sidebar, anywhere but a
-  session's rows (its project lit), is a session of its own, a row in its project, no Main agent over it (linked to none);
-  dropped onto another session's row (or a tab's row under it), or onto the tab bar shown, that one's tab (linked to it),
-  after its tabs. It goes alone: the agents it started stay, its session's own chat's now. Every move changes links alone
-  (the user's call, Dec 22: where chats work "should be completely independent and unrelated" to whose they are): each
-  chat works where it did, no folder, branch, copy or git change. A tab dragged along its own bar takes its place there
-  (Tabs), asking nothing. Each other move asks first, in the app's dialog: its question ("Merge “Fix totals” into “Add the
-  checkout flow”?", "Make “Write the tests” a session of its own?", "Move “Write the tests” to “Fix totals”?"), what it'd do
-  in words (where its chats go, the agents that stay, who's told; a tab that'd keep working in a folder another session's
-  chats work in too, that, in one sentence: "It keeps working in plan-the-work, beside “Plan the work”'s chats."), and as
-  it'd look (`.move-preview`): each session it changes by name
-  (`--text-xs`), its tabs as its bar would have them then, its own first, as pills (`--hover`, `--radius-sm`, `--text-sm`),
-  the tabs it'd gain lit as a drop target is; then Merge, Separate or Move, or Cancel. What it'd do is the main process's
-  (`planJoin`, `planMove`), checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer
+  a tab's row under it), or onto the tab bar shown, is moved under that one, as Merge on `propose_session_merge`'s card
+  merges, by the same rules (Agents): its chats that one's tabs, after its own, its own chat under that one's Main agent,
+  its tabs still its own chat's children; never one that repeats. A tab (any but a session's own: in its bar, or its row
+  under its session's in the sidebar) dropped onto the sidebar, anywhere but a session's rows (its project lit), is a
+  session of its own, a row in its project, no Main agent over it (linked to none); dropped onto another session's row (or
+  a tab's row under it), or onto the tab bar shown, that one's tab (linked to it), after its tabs. Its children (the tabs
+  it started, and theirs) go with it, still its, after it (the user's call, Dec 23: "move this session and its N children
+  to all be nested under …"). Every move changes links alone (the user's call, Dec 22: where chats work "should be
+  completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
+  change. A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first, in the
+  app's dialog, simply (the user's call, Dec 23: "the modal you show is insane"): its title and at most one sentence, then
+  Cancel or Move, nothing else. A tab onto another session: "Move “Write the tests” to “Fix totals”?", "We'll move this
+  session under “Fix totals”." (with children: "We'll move this session and its 2 children to all be nested under “Fix
+  totals”.", one: "its child"); a session onto another: "Move “Fix totals” under “Add the checkout flow”?", and only if it
+  has tabs, "We'll move the session and its children to all be nested under “Add the checkout flow”."; a tab out:
+  "Move “Write the tests” out of “Fix totals”?", "We'll make this its own session." (with children: "We'll make this its
+  own session, with its 2 children nested under it."). What it'd do is the main process's (`planJoin`, `planMove`),
+  checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer
   drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting).
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a
   lifted card (`.drag-look`: `--input`, `--shadow-md`, no outline), its icon and name as its row or tab has them, as tall as

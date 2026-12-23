@@ -5,7 +5,7 @@ import type { AppState } from "../shared/types";
 import { api } from "./api";
 import { useConfirm, type Confirm } from "./ConfirmDialog";
 import { moveQuestion } from "./MovePreview";
-import { queryClient, stateKey, updateState } from "./queries";
+import { updateState } from "./queries";
 import { DRAG, dropClick } from "./sortableTabs";
 import { showError } from "./ui/ErrorPopups";
 
@@ -207,8 +207,7 @@ async function asked(plan: () => Promise<MovePlan>, done: () => Promise<AppState
   const what = await plan().catch((err: unknown) => {
     showError(failed, err);
   });
-  const state = queryClient.getQueryData<AppState>(stateKey);
-  if (what && state && (await ask(moveQuestion(what, state)))) regroup(done, failed, shown);
+  if (what && (await ask(moveQuestion(what)))) regroup(done, failed, shown);
 }
 
 /** A session dropped on another (its row, a tab's row under it, or its tab bar): merged into it, its chats that one's tabs. */

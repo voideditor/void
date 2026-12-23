@@ -413,48 +413,6 @@ svg {
 }
 
 /*
- * A move's picture, in the dialog asking first (MovePreview.tsx): each session it changes, by name (--text-xs, --muted), its
- * tabs as its bar would have them then, its own first, as pills (--hover, --radius-sm, --text-sm), those it'd gain lit as a
- * drop target is. All spans, laid out: the dialog's words are a paragraph.
- */
-.move-preview {
-  display: grid;
-  gap: 12px;
-}
-
-.move-strip {
-  display: grid;
-  gap: 4px;
-}
-
-.move-strip-name {
-  font-size: var(--text-xs);
-}
-
-.move-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.move-tab {
-  overflow: hidden;
-  max-width: 100%;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--hover);
-  color: var(--text);
-  font-size: var(--text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.move-tab[data-new] {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
-}
-
-/*
  * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
  * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
  */

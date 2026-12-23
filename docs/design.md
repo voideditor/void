@@ -1827,10 +1827,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.
-  Any chat but a background agent's or a review's can propose sessions, the user deciding on a card (Asks):
-  `propose_session`, a new one, a tab of the chat's own session (the user's call, Dec 22: "when the ai proposes starting a
-  session, it should start a new tab"), made as + makes one, its agent the user's (reporting to no one) and asked the
-  prompt as the user's; `propose_session_merge`,
+  Agents propose sessions, the user deciding on a card (Asks): `propose_session`, a session's own chat's alone (Main; the
+  user's call, Dec 23: "propose session should be runnable only by main"), a new one, a tab of its session (the user's
+  call, Dec 22: "when the ai proposes starting a session, it should start a new tab"), named in one to three words as any
+  session is, made as + makes one, its agent the user's (reporting to no one) and asked the prompt as the user's;
+  `propose_session_merge`, any chat's but a background agent's or a review's,
   another of the user's sessions in the project (by its chat's id, from list_chats) moved under the chat's own, when both
   work on the same thing (`main/sessions.ts`; its card's Move). Moved, the other session's chats (its own and its tabs, closed ones too) are
   linked to this one's own chat (`taskId`; their tabs after those there, in the order they had), its own chat an agent of

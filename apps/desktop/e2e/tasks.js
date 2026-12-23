@@ -4,9 +4,10 @@
 // chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
 // one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
-// on a card: a new one (propose_session), skipped or started; another merged into its own (propose_session_merge), its chats
-// (another made in its worktree too) then tabs there, its row gone, its work lighting the task's row and its tab. Sessions
-// are their chats' links, never their folders: moves change links alone, one in the repository's own checkout merges too.
+// on a card: a new one (propose_session, Main's alone), skipped or started; another merged into its own
+// (propose_session_merge), its chats (another made in its worktree too) then tabs there, its row gone, its work lighting the
+// task's row and its tab. Sessions are their chats' links, never their folders: moves change links alone, one in the
+// repository's own checkout merges too.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -531,6 +532,9 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const seen = await until(async () => (await dots()).split(",").includes("Agent 1:") && (saved(P).seenAt ?? 0) >= saved(P).finishedAt, 5000);
   check(seen, "the tab shown: seen, its dot gone", { tabs: await dots(), seenAt: saved(P).seenAt, finishedAt: saved(P).finishedAt });
+  // A new session is Main's alone to propose (the user's call, Dec 23), as it just did; the tab has its other tools.
+  const offered = (await ask(P, "/tools")).text.split(" ");
+  check(!offered.includes("propose_session") && offered.includes("propose_session_merge"), "the tab itself isn't offered propose_session", offered);
   await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await until(async () => (await shownTab()) === "Main agent");
 

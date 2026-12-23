@@ -30,6 +30,7 @@ const ctx = {
   cwd: "/tmp/project",
   worktreeLabel: "main",
   requestTarget: { threadId: "main" },
+  main: true,
   lead: { repo: "/tmp/project", task: "/tmp/project", projectId: "project", model: "model" },
   branch: false,
   background: null,
@@ -210,7 +211,7 @@ test("only successful question answers and known skips replace tool lines", () =
 });
 
 test("one prompt, the same messaging tools, and role limits enforced by tool availability", () => {
-  const child = { ...ctx, lead: null, parent: "parent" };
+  const child = { ...ctx, main: false, lead: null, parent: "parent" };
   const backgrounds = [false, true].map((readOnly) => ({ ...child, background: { readOnly, branch: null } }));
   for (const context of [ctx, { ...child, branch: true }, ...backgrounds]) {
     const tools = createTools(context, {});
@@ -223,7 +224,9 @@ test("one prompt, the same messaging tools, and role limits enforced by tool ava
     assert.equal(schema.safeParse({ message: "Which color?" }).success, false);
     assert.equal(schema.safeParse({ agent: "Main", message: " " }).success, false);
     assert.equal(!!tools.start_agent, !!context.lead);
-    for (const name of ["start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
+    // A new session is its session's own chat's (Main) alone to propose (the user's call, Dec 23).
+    assert.equal(!!tools.propose_session, context.main);
+    for (const name of ["propose_session_merge", "start_background_agent", "interrupt_agent", "kill_agent", "ask_user_options"]) assert.equal(!!tools[name], !context.background);
     if (context.background?.readOnly) assert.equal(tools.message_chat, undefined);
   }
 });

@@ -393,9 +393,8 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's
-  // not been changed before.
-  const sideTabs = async () => (await page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts()).filter((t) => t !== "Changes");
+  // The column's own tabs, its top half's.
+  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts();
   const shownSide = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected .label').innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });

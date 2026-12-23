@@ -634,16 +634,12 @@ async function teamScreens() {
     await page.mouse.move(0, 400);
     await shot("bot-run-instructions");
     // Its Jump to session: its task's page, its column's Background tab on its list (not on the run). Then that column as
-    // the task first opens it (Changes alone), for the screens after.
+    // the task first opens it (hidden, with no tabs), for the screens after.
     await page.locator(".bot-page .bot-transcript .go-to").click();
     await page.locator(".side-body .running-row").first().waitFor();
     await page.mouse.move(0, 400);
     await shot("bot-run-task");
-    await page.click('.side-tabs button[aria-label="New tab"]');
-    await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
-    // Changes, chosen, shows once its diff is read: then Background closed.
-    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
-    await page.locator('.side-tab[data-side-tab="running"] .side-tab-close').click();
+    await closeColumn();
   }
 
   await openTask("Add the checkout flow");
@@ -816,48 +812,38 @@ async function teamScreens() {
     await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
     await page.locator(".thread-composer textarea").waitFor();
   }
-  // Its column, shown as a task opens: a new tab (its changes in its place, once it has some); its bottom half shut, and +.
+  // Its column, shown by its button (hidden as a task opens, its changes or not): a new tab; its bottom half shut, and +.
   if ((await page.locator('.panel-toggles button[aria-label="Side panel"][aria-pressed="true"]').count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
   const lowClose = page.locator('.side-tabs[data-place="low"] .side-tab-close');
   while ((await lowClose.count()) > 0) await lowClose.first().click();
   await page.click('.side-tabs button[aria-label="New tab"]');
   await page.locator(".side-new-option").first().waitFor();
   await shot("side-new");
-  const changesFirst = false;
   const open = async (kind) => {
     await page.click('.side-tabs button[aria-label="New tab"]');
     await openByHand();
     await page.locator(".side-new-option", { hasText: kind }).click();
     await sleep(900);
   };
-  if (changesFirst) {
-    // The new tab shown: Files picked in it.
-    await page.locator(".side-new-option", { hasText: "Files" }).click();
-    await sleep(900);
-  } else {
-    // Files from the new tab, then Changes shown again.
-    await page.locator(".side-new-option", { hasText: "Files" }).click();
-    await page.locator('.side .side-tab.selected[data-side-tab="files"]').waitFor();
-    // The turn-edits shots above close their Changes tab. The task can also have opened one automatically.
-    const changes = page.locator('.side-tab[data-side-tab="changes"] .side-tab-main');
-    if (await changes.count()) await changes.click();
-    else await open("Changes");
-    await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
-    await sleep(1200);
-    await shot("side-changes");
-    // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
-    const tab = await page.locator('.side-tab[data-side-tab="changes"]').boundingBox();
-    const body = await page.locator(".side-body").first().boundingBox();
-    await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.8, { steps: 16 });
-    await sleep(200);
-    await shot("side-drop");
-    await page.mouse.up();
-    await sleep(600);
-    await shot("side-split");
-    await open("Files");
-  }
+  // Files from the new tab, then Changes.
+  await page.locator(".side-new-option", { hasText: "Files" }).click();
+  await page.locator('.side .side-tab.selected[data-side-tab="files"]').waitFor();
+  await open("Changes");
+  await page.locator('.side .side-tab.selected[data-side-tab="changes"]').waitFor();
+  await sleep(1200);
+  await shot("side-changes");
+  // Its tab dragged to the column's bottom: its bottom half lit as it's over it; let go, the column's split there.
+  const tab = await page.locator('.side-tab[data-side-tab="changes"]').boundingBox();
+  const body = await page.locator(".side-body").first().boundingBox();
+  await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(body.x + body.width / 2, body.y + body.height * 0.8, { steps: 16 });
+  await sleep(200);
+  await shot("side-drop");
+  await page.mouse.up();
+  await sleep(600);
+  await shot("side-split");
+  await open("Files");
   await shot("side-files");
   // A file's menu, its Open in open beside it.
   await page.locator('.file-node[data-path="src"]').click();

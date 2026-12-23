@@ -3,7 +3,6 @@ import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
 import type { Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
-import { readChangesOf } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
@@ -97,11 +96,10 @@ interface TaskRowProps {
   relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
 }
 
-/** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat and its changes; a teammate's, theirs. */
+/** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat; a teammate's, theirs. */
 export function reachRow(row: Row): void {
   if (row.kind === "remote") return readRemote(row.task);
   readAhead(row.attentionId ?? row.interruptedId ?? row.chat.id);
-  readChangesOf(row.chat.projectId, row.worktreePath);
 }
 
 /**

@@ -390,16 +390,9 @@ const RECORDER = `(() => {
   }
   await replied();
 
-  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Shown as
-  // the chat opens if it has changes. Otherwise open it on a new tab.
-  if (!(await page.locator(".side").count())) await page.click('button[aria-label="Side panel"]');
-  await page.locator(".side .side-tab").first().waitFor();
-  const changesTab = page.locator('.side .side-tab[data-side-tab="changes"]');
-  if ((await changesTab.count()) > 0) {
-    await changesTab.hover();
-    await changesTab.locator(".side-tab-close").click();
-    await page.click('button[aria-label="Side panel"]');
-  }
+  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Its
+  // button opens it on a new tab.
+  await page.click('button[aria-label="Side panel"]');
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   const sideView = () => {
     const code = [...document.querySelectorAll(".changes .diff-code")].find((c) => c.textContent.includes("export"));

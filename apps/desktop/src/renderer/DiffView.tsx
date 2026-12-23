@@ -104,6 +104,9 @@ export const diffQuery = (cwd: string, scope: ChangesScope) =>
 
 export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits", cwd], queryFn: () => api.branchCommits(cwd) });
 
+/** A worktree's changes (those not committed, as it shows them first) and its commits, as its Changes tab shows them: read before it's drawn, so it's drawn whole. */
+export const readChanges = (cwd: string) => Promise.all([queryClient.ensureQueryData(diffQuery(cwd, "uncommitted")), queryClient.ensureQueryData(commitsQuery(cwd))]);
+
 /** The files in the first two window heights of the changes, as far as that's told before they're drawn: those it opens on. */
 function firstOf(files: FileData[]): FileData[] {
   const first: FileData[] = [];

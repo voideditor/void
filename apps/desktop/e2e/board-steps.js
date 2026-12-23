@@ -1,10 +1,10 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order, Sessions newest written to
 // first; a task's state at its row's left (no Run; its dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
-// on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
-// it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, there with none
-// too, its + making one from an example, its page opened (bot-page.js has the rest of it), then a bot there, in a task's
-// columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
+// on on a new branch off the default branch, its earlier one's pull request still its; a task opened, nothing beside it
+// till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR
+// reviewers, there with none too, its + making one from an example, its page opened (bot-page.js has the rest of it),
+// then a bot there, in a task's columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -313,18 +313,17 @@ const reviewers = () => {
   check(!!beside && loginPage === "Ship the login", "a pull request picked in See history: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
   const shownPr = await page.locator(".pr-title").textContent({ timeout: 5000 }).catch(() => null);
   check(shownPr?.includes("Ship the login") ?? false, "its pull request shown there, as GitHub has it", shownPr);
-  // Its branch has changes: Changes, opening by itself the first time it's shown, goes behind the pull request, covering nothing.
+  // Its branch has changes: they don't open beside it by themselves, the pull request alone there.
   const column = () =>
     page.evaluate(() => ({
       tabs: [...document.querySelectorAll(".side-tabs .side-tab .label")].map((l) => l.textContent),
       front: document.querySelector(".side-tabs .side-tab.selected .label")?.textContent ?? null,
     }));
-  await until(async () => (await column()).tabs.includes("Changes"), 5000);
-  const withChanges = await column();
+  const prAlone = await column();
   check(
-    withChanges.tabs.at(-1) === "Changes" && !!withChanges.front?.includes("PR 3") && (await page.locator(".pr-title").count()) === 1,
-    "and its changes after it, behind it: Changes, opening by itself, never covers what was opened there",
-    withChanges,
+    prAlone.tabs.length === 1 && !!prAlone.front?.includes("PR 3") && (await page.locator(".pr-title").count()) === 1,
+    "and nothing else there: its changes, uncommitted, don't open Changes by themselves",
+    prAlone,
   );
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
@@ -370,9 +369,12 @@ const reviewers = () => {
   // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
   // commit not counted; Agent 1's: its 2). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
+  // Its Changes opened: its column's button, then Changes in its new tab.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side-new-option", { hasText: "Changes" }).click();
   const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
-  const changesFirst = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
-  check(same(changesFirst, { front: "Changes", totals: "+3 −0" }), "Changes opens in front with only the Main agent's uncommitted lines, not its commit or Agent 1's lines", changesFirst);
+  const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
+  check(same(opened, { front: "Changes", totals: "+3 −0" }), "Changes has only the Main agent's uncommitted lines, not its commit or Agent 1's lines", opened);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);

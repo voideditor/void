@@ -207,7 +207,7 @@ async function sweep(part, names, only = []) {
       await side(false);
       await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
       await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
-      // Its own column (its branch's changes open beside it): closed.
+      // Its own column: closed.
       await side(false);
     }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
     // The column beside the chat, each kind of tab.

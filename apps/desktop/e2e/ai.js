@@ -455,9 +455,11 @@ const litIn = (page, selector) =>
   msgs = threads()[0].messages;
   const partial = msgs[msgs.length - 1];
   check(partial.role === "assistant" && partial.text.length > 0 && !partial.text.includes("| Provider"), `stop (Esc): partial reply saved (${partial.text.length} chars)`);
-  const shown = await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "");
-  check(shown.includes("Stop me") && !shown.includes("Provider"), "stop: partial reply shown");
-  check((await page.$$eval(".markdown strong", (els) => els.at(-1)?.textContent)) === "Claude Haiku 5.5", "chat model: replies come from it");
+  // Shown back with the Undo reset, from its frame.
+  const shown = () => page.$$eval(".messages:not([hidden]) .messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "");
+  await until(async () => (await shown()).includes("Stop me"));
+  check((await shown()).includes("Stop me") && !(await shown()).includes("Provider"), "stop: partial reply shown");
+  check((await page.$$eval(".messages:not([hidden]) .markdown strong", (els) => els.at(-1)?.textContent)) === "Claude Haiku 5.5", "chat model: replies come from it");
 
   // 5. A failed request: a popup says the reply failed, and why, with Retry; nothing of it in the chat.
   await send(page, "fail");

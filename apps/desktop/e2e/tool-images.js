@@ -205,8 +205,8 @@ async function check(page, app) {
       }));
     });
     assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
-    // A single image, several in an opened group, or the folded group's +N all on a row under their line, at its left (the
-    // user's call, Dec 23: "where images appear on right of collapsible thing instead put them on row below to left").
+    // A single image, several in an opened group, or the folded group's all on a row under their line, at its left (the user's
+    // call, Dec 23: "where images appear on right of collapsible thing instead put them on row below to left").
     const starts = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
       const row = strip.closest(".tool-call, .tool-group");
       const head = row.querySelector(":scope > :is(.tool-call-head, .tool-group-head)");
@@ -237,11 +237,13 @@ async function check(page, app) {
   };
   await toggle.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert.deepEqual(await thumbs.locator("img").evaluateAll((imgs) => imgs.map((img) => window.images.indexOf(img.src))), [0, 1, 2]);
-  assert.equal(await group.locator(".tool-images-more").innerText(), "+2");
-  const title = await toggle.boundingBox();
+  // Every picture, never a +N in place of some (the user's call, Dec 23: "don't say +1 etc just show them all since we have the
+  // space"), on a row under the line, at its words' left.
+  assert.deepEqual(await thumbs.locator("img").evaluateAll((imgs) => imgs.map((img) => window.images.indexOf(img.src))), [0, 1, 2, 3, 4]);
+  assert.equal(await group.locator(".tool-images-more").count(), 0);
+  const title = await group.locator(".tool-group-title").first().boundingBox();
   const first = await thumbs.first().boundingBox();
-  assert.ok(first.x >= title.x + title.width && Math.abs(first.y + first.height / 2 - title.y - title.height / 2) <= 1);
+  assert.ok(first.y >= title.y + title.height && Math.abs(first.x - title.x) <= 2, JSON.stringify({ title, first }));
   // Pointed at: --hover behind the line, its words and chevron in their own color (the user's rule: hover adds a background,
   // never recolors).
   const look = () => toggle.evaluate((el) => {
@@ -321,9 +323,9 @@ async function check(page, app) {
   await viewer.waitFor({ state: "hidden" });
   assert.ok(await second.evaluate((el) => document.activeElement === el));
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  console.log("ok the first three thumbnails open the right slides, with keyboard and button navigation and focus restored");
+  console.log("ok the thumbnails open the right slides, with keyboard and button navigation and focus restored");
 
-  await group.locator(".tool-images-more").click();
+  await thumbs.nth(3).click();
   await selected(3);
   await fitted();
   await button("Next image").click();

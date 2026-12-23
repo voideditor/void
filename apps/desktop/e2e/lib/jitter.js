@@ -297,7 +297,6 @@ async function sweep(part, names, only = []) {
     // As in flicker.js: once the plan shows, only the long-running command can still be active.
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);
     await input.press("Enter");
-    const plan = page.locator(".chat-plan button.tool-call-head");
     const tools = page.locator(".tool-group-head", { hasText: "Running tools" });
     const agent = page.locator('.main-header .main-tab[data-view^="agent:"]');
     const main = page.locator('.main-header .main-tab[data-view="chat"]');
@@ -309,9 +308,8 @@ async function sweep(part, names, only = []) {
     const go = switches("working");
     // Unlike the crawler, click the tabs cold: no pause on hover to prefetch their contents.
     await go("switch to an agent", cold(agent), other);
+    // The plan never folds (its head's nothing to click): gone back to, it's there whole.
     await go("click back to the plan", cold(main), steps);
-    await go("fold the plan", plan, steps, "hidden");
-    await go("open the plan", plan, steps);
     await go("open the running tools", tools, page.locator(".tool-group-body").last());
     await go("fold the running tools", tools, page.locator(".tool-group-body").last(), "hidden");
     await go("show the side panel", panel, page.locator(".side"));

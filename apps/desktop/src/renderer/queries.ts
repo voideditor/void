@@ -52,7 +52,7 @@ const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.thread
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
   const making = useMaking();
-  const { data: state, isLoadingError, error } = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam });
+  const { data: state, isLoadingError, error } = useQuery({ queryKey: stateKey, queryFn: () => api.getState().then(withPending), structuralSharing: shareState, select: ofTeam });
   // Only a failed read with nothing usable to show belongs at the app boundary. Keep the last board on a failed refresh.
   if (isLoadingError) throw error;
   return useMemo(() => state && withMaking(state, making), [state, making]);
@@ -324,6 +324,12 @@ const pending = new Map<number, (state: AppState) => AppState>();
 let asked = 0;
 
 /**
+ * A state the main process sent, the changes shown before it has them still laid over it (updateState): a read as one's on
+ * its way (a reset waiting for its agent to end its turn, say) mustn't undo it for a while.
+ */
+export const withPending = (state: AppState): AppState => [...pending.values()].reduce((next, change) => change(next), state);
+
+/**
  * Makes a project of the folder at `path`, or of one the system's folder picker asks for: its ID, or null if none was made
  * (why, in an error popup; none picked, nothing). Made, it's no longer suggested.
  */
@@ -361,7 +367,7 @@ export async function updateState(request: () => Promise<AppState>, optimistic?:
   try {
     const next = await request();
     pending.delete(id);
-    queryClient.setQueryData(stateKey, [...pending.values()].reduce((state, change) => change(state), next));
+    queryClient.setQueryData(stateKey, withPending(next));
   } catch (err) {
     pending.delete(id);
     void queryClient.invalidateQueries({ queryKey: stateKey });
@@ -379,6 +385,24 @@ export const save = (request: () => Promise<AppState>, optimistic?: (state: AppS
  * it has it (calls are answered in turn), not one begun before.
  */
 export const showStopping = (id: string) => save(() => api.getState(), (s) => (s.stopping.includes(id) ? s : { ...s, stopping: [...s.stopping, id] }));
+
+/** A message sent as the chat `id`'s stopped reply ends: its turn's next, shown going on at once (main/threads.ts send). */
+export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
+
+/**
+ * The user's queued messages `ids` in the chat `id` sent now (their queue's send, or a Stop: chatEditing.ts stopOrReset), the
+ * reply stopping for them (main/queues.ts): shown sent from the frame it's asked, not once the main process has them.
+ */
+export const sendQueued = (id: string, ids: readonly string[]) => {
+  const sent = new Set(ids);
+  const shown = (s: AppState): AppState => {
+    const held = s.messages?.[id];
+    if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
+    const steers = held.steers.map((x) => (sent.has(x.id) ? { ...x, queue: "now" as const, sending: true as const } : x));
+    return { ...s, messages: { ...s.messages, [id]: { ...held, steers } } };
+  };
+  return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
+};
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));

@@ -139,12 +139,8 @@ test("a message sent as the reply goes waits in the send-now queue, then interru
   assert.equal(await log.locator(".steers").count(), 0);
   assert.equal(await sent("Also check refunds").count(), 1);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
-  // The plan follows the chat's end, under the message sent after the reply that wrote it, the activity line under it.
-  const planAfter = (text) => sent(text).evaluate((node) => {
-    const plan = node.closest(".messages")?.querySelector(".chat-plan");
-    return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-  assert.ok(await planAfter("Also check refunds"), "the plan follows the chat's end, under the message sent after its reply");
+  // The plan's its turn's (the user's call, Dec 23): the message sent began another, which hasn't touched it, so none's shown.
+  assert.equal(await log.locator(".chat-plan").count(), 0, "a message sent begins a turn: the earlier plan's not shown till it's updated");
   // Stop as the reply stops for a message: the message stays, unanswered, and nothing follows it.
   await send("Check shipping too");
   await going("Check shipping too").waitFor();
@@ -281,6 +277,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await control.evaluate((c) => c.ready.resolve());
   await log.locator(".steer").first().waitFor({ state: "detached" });
   await helper.waitFor();
+  // Taken in as the reply goes, in its turn: its plan stays shown.
   assert.deepEqual(await log.locator(".chat-plan .todo-step:visible").allTextContents(), ["Check totals"], "the plan stays open after the report and steers are delivered");
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", burst]);
   assert.ok(await sent("Second burst").evaluate((node) => node.nextElementSibling?.matches(".reply-pending")),
@@ -293,11 +290,15 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   assert.ok(await cube.isVisible(), "the same cube stays, Thinking, as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
   // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
-  // under the messages sent after the reply that wrote it.
+  // under the messages taken in as its reply went.
   const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Running tools" });
   await active.locator("canvas.void-braille").waitFor();
   assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
-  assert.ok(await planAfter("Second burst"), "the plan follows the chat's end, under the messages sent after its reply");
+  const planAfter = (text) => sent(text).evaluate((node) => {
+    const plan = node.closest(".messages")?.querySelector(".chat-plan");
+    return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.ok(await planAfter("Second burst"), "the plan follows the chat's end, under the messages taken in as its reply went");
   await active.click();
   await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).waitFor();
   await active.click();
@@ -368,10 +369,12 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await rows.nth(1).waitFor();
   assert.deepEqual(await rows.allTextContents(), ["Read fees.ts", "Read rates.ts"]);
   await plan(5);
-  await log.locator(".chat-plan").waitFor({ state: "detached" });
+  // Done, it stays shown, checked off, till the next message the user sends (its turn's: the user's call, Dec 23); its earlier
+  // version leads the group, Updated the plan.
+  await log.locator(".chat-plan .todo-step.completed").nth(4).waitFor();
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
-  await rows.nth(3).waitFor();
-  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts", "Updated the plan"]);
+  await rows.nth(2).waitFor();
+  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts"]);
   await emit({ type: "compaction", state: "started" });
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
   assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");

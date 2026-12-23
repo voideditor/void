@@ -249,7 +249,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     "Running the tests first.",
     "",
     "- Run npm test --watch=false (failed)",
-    "- Edit src/api.ts",
+    "- Modify src/api.ts",
     "",
     "Done: **all routes** moved.",
     "",

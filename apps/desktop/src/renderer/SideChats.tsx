@@ -9,7 +9,7 @@ import { latestTurn } from "./changesScope";
 import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
-import { answer, changeSettings, chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
+import { answer, changeSettings, chatOriginQuery, goingOn, queryClient, stateKey, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
@@ -150,7 +150,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onOpenFile={actions.openFile}
       onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
-      onSteer={(text, files, id, how) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how }))}
+      onSteer={(text, files, id, { sending, ...how } = {}) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how }), sending && goingOn(chat.id))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
       restore={restoreOf(state, chat)}

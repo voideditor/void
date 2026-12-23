@@ -46,7 +46,8 @@ function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: Readon
  * agents'. Elsewhere, and for a chat without a folder, each chat, with the agents linked to it.
  */
 function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewing: ReadonlySet<string>) {
-  const replying = new Set(state.replying);
+  // A chat stopped is idle from the frame it's stopped, not once its agent's ended its turn (ThreadView).
+  const replying = new Set(state.replying.filter((id) => !state.stopping.includes(id)));
   const open = state.threads.filter((t) => t.projectId === project.id && !t.archivedAt);
   const background = new Set<string>();
   for (const t of open) {

@@ -5,8 +5,6 @@ import { LineCounts } from "./LineCounts";
 import type { Lines } from "./toolLines";
 import { MenuOn } from "./RightClickMenu";
 
-const PREVIEWS = 3;
-
 /** Only use bytes the tool returned. A path or web address alone may no longer show what the agent saw. */
 function image(data: unknown, mediaType: unknown, filename: string): FileUIPart[] {
   if (typeof data !== "string" || !data || typeof mediaType !== "string" || !mediaType.startsWith("image/")) return [];
@@ -56,12 +54,12 @@ export function ToolImages(pictures: Pictures) {
   );
 }
 
+/** Each of them, never a +N in place of some: they've the row under the line to themselves (the user's call, Dec 23: "don't say +1 etc just show them all since we have the space"). */
 function Thumbnails({ gallery, start, count }: Pictures) {
   if (!count) return null;
-  const more = count - PREVIEWS;
   return (
     <div className="tool-images">
-      {gallery.slice(start, start + Math.min(count, PREVIEWS)).map((file, i) => (
+      {gallery.slice(start, start + count).map((file, i) => (
         <MenuOn key={i} entries={() => imageMenu(file)}>
           <button
             type="button"
@@ -74,17 +72,6 @@ function Thumbnails({ gallery, start, count }: Pictures) {
           </button>
         </MenuOn>
       ))}
-      {more > 0 && (
-        <button
-          type="button"
-          className="tool-images-more"
-          aria-haspopup="dialog"
-          aria-label={`View ${more} more ${more === 1 ? "image" : "images"}`}
-          onClick={(e) => viewFrom(gallery, e.currentTarget, start + PREVIEWS)}
-        >
-          +{more}
-        </button>
-      )}
     </div>
   );
 }

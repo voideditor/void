@@ -28,9 +28,10 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
  * A chat's messages (`children`), then those waiting to be taken in (`end`), then, while its reply works, its activity line
  * (`activity`): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd). Once the reply's over or
  * waits on the user, the line it had fades out where it was (out of sight, or with reduced motion, it's just gone); should
- * the reply go on meanwhile, it's back at once.
+ * the reply go on meanwhile, it's back at once. `stopped`, its reply's stopped: gone at once, never a cube turning on as it
+ * fades (the user's call, Dec 23: "when I stop there's a loading symbol fuck that").
  */
-export function EndsWithActivity({ children, end, activity }: { children: ReactNode; end: ReactNode; activity: Activity | null }) {
+export function EndsWithActivity({ children, end, activity, stopped = false }: { children: ReactNode; end: ReactNode; activity: Activity | null; stopped?: boolean }) {
   const [runs] = useState(() => new Set<string>());
   const shown = useShown();
   // What it last said, and whether it's on: from the render before, as derived state (the words a string, so they settle).
@@ -41,7 +42,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
   if (working !== (activity !== null)) {
     setWorking(activity !== null);
     // Its run, if it had one, is in its reply now: it leaves with its words alone.
-    setLeft(!activity && words && shown && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
+    setLeft(!activity && words && shown && !stopped && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
   }
   // Should its transition's end never come (the chat hidden as it fades), it goes anyway: once it's faded and closed.
   useEffect(() => {
@@ -49,7 +50,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
     const timer = setTimeout(() => setLeft(null), LINE_FADE + CLOSE + 200);
     return () => clearTimeout(timer);
   }, [left]);
-  const line = activity ?? left;
+  const line = activity ?? (stopped ? null : left);
   return (
     <ActivityAtEnd.Provider value>
       <OpenRuns.Provider value={runs}>

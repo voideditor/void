@@ -7,6 +7,16 @@ import type { Attachment, CreateThreadInput, Message, Steer, Thread, ThreadHead,
 /** Only adjacent inputs typed here can be one message. Never fold an incoming message or report into the user's words. */
 export const localInput = (m: Steer | Message) => !m.app && !m.inboxId && !m.viaChat && !m.fromAgent;
 
+/**
+ * What a reset to `message` puts back in the input box (main/edits.ts resetChat; shown at once, renderer/chatEditing.ts): its
+ * words and files, then those of the user's own messages still queued (`steers`, of all queued).
+ */
+export function putBackOf(message: Message, steers: Steer[] = []): { text: string; files: FileUIPart[] } {
+  const queued = steers.filter(localInput);
+  const files = (message.parts ?? []).filter((part): part is FileUIPart => part.type === "file");
+  return { text: [message.text, ...queued.map((s) => s.text)].filter(Boolean).join("\n\n"), files: [...files, ...queued.flatMap((s) => s.files ?? [])] };
+}
+
 /** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
 export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "text", "message", "plugin"]);
 

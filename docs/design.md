@@ -484,11 +484,15 @@ Dec 17); then a chevron (`ChevronRight`, 14, `--faint`), then its title, cut sho
 the project's name is. At the title bar's right, a task's facts, as its row on the board has them (`TaskFacts`): who made
 it (a pill only to read: their Avatar and name), pointed at as any pill is. No priority or status (the user's call, Dec 21).
 Command approvals appear in the conversation (Asks). Submit review is in the PR tab.
-A stopped reply can take a while to end (a coding agent ends its own turn): from the click till it has, Stop's place in
-the empty input box shows a spinning `LoaderCircle` (16) (not for a reply stopping for the user's message, Interrupting a
-reply: its Stop stays till it's pressed), disabled as Send is while it sends, named “Stopping” (the user's
-call, Dec 22: "pressing stop doesnt always immediately sotp the chat ... show something indicating that the chat is
-stopping, like a spinner where the stop button is").
+A stopped reply can take a while to end (a coding agent ends its own turn), which the user never waits on: from the frame
+Stop's pressed the chat shows as the stop leaves it, never a spinner (the user's call, Dec 23: "when I stop there's a loading
+symbol fuck that stops and their subsequent behavior should appear to happen instantly"). Its activity line's gone, its
+calls going show Stopped, the board and sidebar show it idle, and the empty input box offers Resume. A message sent
+meanwhile goes at once, shown sent, the next turn: answered once the agent's ended (`main/threads.ts` queued). Stop with
+the user's messages queued sends them all at once, as their queues' sends do, the reply stopping for them: shown sent, its
+line Thinking into the next turn. A reset (Stop on a turn's one message, or Reset) and its Undo reset show at once too, the
+main process catching up behind them; what's sent meanwhile goes after (`chatDraft.ts` inTurn). A change shown before the
+main process has it stays over every state read till it answers (`queries.ts` withPending).
 When you stop a chat, a reply runs out of steps, or Void quits during a reply,
 the empty input box offers Resume in Send’s place (`CirclePlay`, 22px, tooltip “Resume”). Typing or attaching a file
 brings Send back. Resume takes an explicit click or keyboard activation. An empty Return in the text field does nothing.
@@ -816,8 +820,7 @@ that changed it, its lines added and removed after its words, opens its change i
 diff, gone to the file, or, its turn still going, on what's not committed (Dec 23: "when there's +- change it should take you
 to the diff thing not the raw file"). In an opened run, its row filled across with `--hover` as it's pointed at. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
 at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
-"dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the thumbnails, gets
-`--hover` behind it. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+"dont like them feeling like buttons ... just normal with no bg"). A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
 the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
 plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
 line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
@@ -857,8 +860,9 @@ An unanswered choice shows `MessageCircleQuestion` in `--busy`. A group containi
 Keep the label, its line counts and its caret together on the left. Put the thumbnails on a row of their own under the line,
 at its left, however wide it is (the user's call, Dec 23: "where images appear on right of collapsible thing instead put them
 on row below to left"); what the line opens to goes under them. A file, screenshot or plugin image the agent saw gets a thumbnail.
-A run of calls shows its first three images in order even when folded. Each is a small control (24 square, 4 apart,
-`--radius-sm`, `--border`), cropped to fill. A small `+N` after the third opens the first image past those shown.
+A run of calls shows all its images in order even when folded, never a `+N` in place of some (the user's call, Dec 23:
+"don't say +1 etc just show them all since we have the space"), wrapping onto more rows if they must. Each is a small
+control (24 square, 4 apart, `--radius-sm`, `--border`), cropped to fill.
 Opening the run shows each call's own thumbnails under its line. A call that returns an image has no extra
 fold for the image. Click its thumbnail to see it at full size. Right-click the image for Copy image and Save image.
 Right-click the tool label for the call's input and output.
@@ -1289,7 +1293,8 @@ words change in place at most once a second, the new crossfading over the old in
 the pauses between calls and after prose, and goes only while the agent waits on the user, and when the reply ends: it fades
 out where it was over 400ms (`--line-fade`), then its row closes over 250ms, what's under it gliding up (the user's call,
 Dec 22: “when it disappears can we make it fade out instead of abruptly vanishing”); out of sight or with reduced motion,
-at once; should the reply go on meanwhile, it's back at once. It's
+at once; stopped, at once too, from the frame Stop's pressed, no cube turning as it fades (the user's call, Dec 23: "when I
+stop there's a loading symbol fuck that"); should the reply go on meanwhile, it's back at once. It's
 the only cube in the chat: a call still running in a reply, or a message being sent, keeps its own icon. Small cubes all turn
 by the page's clock, so one drawn again carries on its turn. Background work alone never shows it.
 
@@ -2325,8 +2330,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the chat. A message edited before this keeps its Undo edit. A bot's instructions are still edited, as below.
   Stop, while a turn's one message is the user's, nothing sent into it or queued since, resets to that message, as its Reset
   would (the user's call, Dec 23: "if it's the only message in the turn nothing in queue or sent then pressing stop buttpn
-  should count as if I pressed reset button on that message I sent"); Escape in the box too, as it's Stop. Undo reset then
-  brings the turn back as Stop would have left it, stopped by the user, Resume there. Otherwise Stop stops, as ever.
+  should count as if I pressed reset button on that message I sent"); Escape in the box too, as it's Stop. A chat's first
+  message is one too: Stop leaves the chat empty till its Undo reset. Undo reset then brings the turn back as Stop would have
+  left it, stopped by the user, Resume there. With the user's messages queued, Stop sends them now; otherwise Stop stops.
 - **Editing a message** (a bot's instructions, and a chat's before Dec 23; `UserBubble`, `main/edits.ts`): a message the user
   typed, including an answer, has a pencil under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent
   without words have none. Copy and Edit sit on the right.
@@ -2472,7 +2478,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (the user's calls,
   Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if agent isn't
   running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their own words:
-  there ⌘↩ queues nothing. Stop stays Stop while it stops: pressed, the queued messages go as its reply ends, as ever. The
+  there ⌘↩ queues nothing. Stop with messages queued sends them all now, shown sent at once, the reply stopping for them. The
   app quitting, crashing or stopped with messages queued, they count as sent (the user's call, Dec 23): kept as they're
   queued, they're sent as it starts again, in their order (`steering.ts` sendLeftOver), and the reply the quit cut off goes on
   and takes them in (`resumeAfterQuit.ts`).

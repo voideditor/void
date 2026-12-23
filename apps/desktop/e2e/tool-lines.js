@@ -123,9 +123,10 @@ async function check(page) {
   assert.deepEqual(await countsOf(group), [total]);
   const counts = group.locator(IN_LINE);
   assert.equal(await toggle.locator(".tool-lines").count(), 1);
-  // Its words what its calls did, the edits first, each file once (a patch's each), its failed edit not counted; its icon theirs.
+  // Its words what its calls did, the edits first, each file once (a patch's each), its failed edit not counted; no icon before
+  // them (lines start with an action word, never an icon).
   assert.equal(await toggle.locator(".tool-group-title").textContent(), "Modified 8 files, read cart.ts, used 1 other tool");
-  assert.equal(await toggle.locator("svg").first().getAttribute("class").then((c) => c.includes("lucide-file-pen")), true);
+  assert.equal(await toggle.evaluate((el) => el.firstElementChild?.className), "tool-group-title");
   assert.equal(await counts.getAttribute("aria-label"), `Changes: ${total[0]} lines added, ${total[1]} removed`);
   const look = await counts.evaluate((el) => {
     const color = (name) => {

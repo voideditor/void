@@ -1018,9 +1018,10 @@ function installRecorder() {
         answered("Make the first page"),
         [...streaming, "said", "buttons", "placeholder"],
       );
+      // Its box's words (the user's call, Dec 22): Send a message, and while it replies, that ⌘↩ queues one.
       check(
-        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
-        "the new chat offers Steer while replying, then Reply, in step with the send button",
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Send a message, ⌘↩ adds to queue" : "Send a message")),
+        "the new chat says ⌘↩ queues while replying, then Send a message, in step with the send button",
         [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;

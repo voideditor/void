@@ -2,7 +2,7 @@ import { useLayoutEffect } from "react";
 import type { AppState, ChatMessages, Thread, ThreadInfo } from "../shared/types";
 import { api, held, heldNow, holdWith, keepHeld, readChatNow } from "./api";
 import { makingNow } from "./making";
-import { queryClient, stateKey } from "./queries";
+import { queryClient, stateKey, withPending } from "./queries";
 
 // A chat's messages are read only where they're shown (main/store.ts keeps none but the few in use): the page holds those of
 // the chats it shows and keeps drawn (KeptChats), those being made, those replying here (chat.ts), and a few read ahead as
@@ -23,7 +23,7 @@ holdWith(() => new Set([...holders.keys(), ...makingNow().making.map((t) => t.id
 
 /** The page's state with the messages it holds now (none it's let go). */
 function showHeld(): void {
-  queryClient.setQueryData<AppState>(stateKey, (state) => state && { ...state, messages: heldNow() });
+  queryClient.setQueryData<AppState>(stateKey, (state) => state && withPending({ ...state, messages: heldNow() }));
 }
 
 /** A chat's messages as the page's state has them: one read ahead alone isn't put in it (what's drawn reads it) till it's shown. */

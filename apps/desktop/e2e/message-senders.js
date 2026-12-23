@@ -120,8 +120,9 @@ test("a send during settlement requests a follow-up even after the final drain a
   assert.deepEqual(await takeSteers(chat.id), []);
   assert.equal(await addSteer(chat.id, steerOf("Third", [], "c")), false);
   assert.equal(chat.steers, undefined);
-  // The first two were waiting together; the third arrived after they were saved.
-  assert.deepEqual(chat.messages.map((m) => [m.id, m.text]), [["b", "First\nSecond"], ["c", "Third"]]);
+  // The first two were waiting, each a message of its own (never joined: the user's call, Dec 23); the third arrived after
+  // they were saved.
+  assert.deepEqual(chat.messages.map((m) => [m.id, m.text]), [["a", "First"], ["b", "Second"], ["c", "Third"]]);
 });
 
 test("a message from another chat stays attributed through the queue and cannot undo Stop", async () => {

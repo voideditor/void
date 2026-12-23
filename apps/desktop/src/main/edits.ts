@@ -1,6 +1,6 @@
 import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
-import { extendPrompt, savedFiles, unansweredPrompt } from "../shared/newChat";
+import { extendPrompt, putBackOf, savedFiles, unansweredPrompt } from "../shared/newChat";
 import type { Message, Steer, Thread } from "../shared/types";
 import { interrupt, replyTo, sendSteers } from "./ai";
 import { noteTeamSend } from "./teamSync";
@@ -19,7 +19,6 @@ import { loadState, stateChanged } from "./state";
 
 /** The user's own, typed in the chat's box: what a reset takes back to the box with its message, still queued. */
 const own = (s: Steer) => !s.app && !s.inboxId && !s.viaChat && !s.fromAgent;
-const filesOf = (m: Message) => (m.parts ?? []).filter((part) => part.type === "file");
 
 /** Where the user's message `id` is in the chat; an error, if it's gone. */
 function placeOf(thread: Thread, id: string): number {
@@ -113,9 +112,7 @@ export const editHandlers: Pick<Handlers, "editMessage" | "undoEdit" | "recallMe
     failed.delete(threadId);
     emit("chat:saved", threadId);
     stateChanged();
-    const { message, queued } = taken;
-    const text = [message.text, ...queued.map((s) => s.text)].filter(Boolean).join("\n\n");
-    return { state: await loadState(), text, files: [...filesOf(message), ...queued.flatMap((s) => s.files ?? [])] };
+    return { state: await loadState(), ...putBackOf(taken.message, taken.queued) };
   },
   undoReset: async (threadId) => {
     await interrupt(threadId, true);

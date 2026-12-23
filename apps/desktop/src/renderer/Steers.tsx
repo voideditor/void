@@ -7,6 +7,7 @@ import { api } from "./api";
 import { IncomingMessage } from "./ChatMessage";
 import { FileCards } from "./FileCards";
 import { MessageText } from "./MessageText";
+import { sendQueued } from "./queries";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 import { UserBubble } from "./UserBubble";
@@ -85,7 +86,7 @@ export function useSteers(thread: Thread, messages: UIMessage[], restore: (words
     setTakenBack((was) => new Set([...was, ...taken.map((s) => s.id)]));
     restore(taken.map((s) => s.text).filter(Boolean).join("\n\n"), taken.flatMap((s) => s.files ?? []));
   }).catch((err: unknown) => showError("Couldn’t take it out of the queue", err));
-  const go = (ids: string[]) => void api.sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
+  const go = (ids: string[]) => void sendQueued(thread.id, ids).catch((err: unknown) => showError("Couldn’t send it", err));
   return (
     <div className="steers">
       {steers.filter((s) => !now.includes(s) && !later.includes(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}

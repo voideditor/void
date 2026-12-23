@@ -454,7 +454,7 @@ function launch() {
 
   // ---- the chat's own copy: the original deleted, the app started again, the image's still there, whole; where it came from
   // kept only as words, its folder's. Every reply over first: one a quit cut off would go on by itself as the app started
-  // again (main/resumeAfterQuit.ts), its box saying Steer.
+  // again (main/resumeAfterQuit.ts).
   // Polled here: page.waitForFunction takes an async predicate's promise for a truthy answer, waiting on nothing.
   for (const until = Date.now() + 30000; (await page.evaluate(() => window.api.getState())).replying.length > 0;) {
     if (Date.now() > until) throw new Error("timed out waiting for the replies to end before quitting");
@@ -522,8 +522,8 @@ function launch() {
   await plus.waitFor({ timeout: 5000 });
   const placed = await plusIn(".thread");
   check(
-    placed.placeholder === "Reply" && placedWell(placed),
-    "chat: its box (Reply) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
+    placed.placeholder === "Send a message" && placedWell(placed),
+    "chat: its box (Send a message) has a + before its words, Add: its middle 22 in from the box's left as Send's is from its right, level with Send's, the words 6 after it",
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system

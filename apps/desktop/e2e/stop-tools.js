@@ -115,14 +115,16 @@ async function launch(extra = {}) {
   const showing = (words) => until(() => page.locator(".thread:not([hidden]) .tool-call-title", { hasText: words }).count(), 10000);
   /**
    * The input box's Stop, then the reply's end: how long that took. Its turn's one message, Stop resets the chat to it (the
-   * user's call, Dec 23): Undo reset brings the turn back as Stop leaves it, its calls ended Stopped, stopped by the user.
+   * user's call, Dec 23), Undo reset there from the frame it's pressed: that brings the turn back as Stop leaves it, its calls
+   * ended Stopped, stopped by the user. A turn with more in it (an agent's report it woke for, say) is stopped as ever.
    */
   const stop = async () => {
     const from = Date.now();
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying()), 10000);
     const took = Date.now() - from;
-    await page.locator(".thread:not([hidden]) .reset-undo button").click({ timeout: 5000 });
+    const undo = page.locator(".thread:not([hidden]) .reset-undo button");
+    if (await undo.count()) await undo.click();
     await until(() => saved().messages.at(-1)?.role === "assistant", 5000);
     return took;
   };

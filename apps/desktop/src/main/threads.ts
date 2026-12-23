@@ -1,8 +1,9 @@
+import type { FileUIPart } from "ai";
 import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
+import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Message, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
@@ -140,19 +141,30 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
   return { threadId, text, files, id, sender, questions };
 }
 
+/**
+ * A message of its own, never joined to the prompt or the one before it, waiting in its queue (the user's call, Dec 23): send-now
+ * (Enter) goes 10 s after the newest of it came, the reply interrupted for it; `later` (⌘↩) once the turn's ended. An agent
+ * waiting on the user's answer (`asked`) has its question put away by Enter's, so it goes at once, the reply interrupted before
+ * the agent's told they wrote instead; one for later leaves the question up, the turn's end waiting on it. As a reply the user
+ * stopped ends, Enter's goes at once, its turn's next: nothing's left to wait for (the user's call, Dec 23: "stops and their
+ * subsequent behavior should appear to happen instantly"). An edit's or reset's stop takes the user's own back to the box
+ * (edits.ts), so one sent meanwhile waits for it.
+ */
+async function queued(threadId: string, { text, files, source, later, asked }: { text: string; files: FileUIPart[]; source: Pick<Message, "id" | "sender">; later: boolean; asked: boolean }) {
+  const ending = going(threadId);
+  const editing = !!ending?.stopped && ending.keepSteers;
+  const atOnce = !later && (asked || (!!ending?.stopped && !editing));
+  await steered(threadId, text, files, { ...source, queue: later ? "later" : "now", ...(atOnce && { sending: true as const }) });
+  if (!later && !editing) await (atOnce ? sendNowAtOnce(threadId) : sendNowSoon(threadId));
+}
+
 /** The page starts an idle chat's reply. If a steer misses the end of a reply, start the next one here. */
 async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   const { threadId, text, files, id, sender, questions } = await prepare(args);
   const source = { id, ...(sender && { sender }) };
   const later = steer && args[3]?.queue === "later";
-  if (steer) {
-    // A message of its own, never joined to the prompt or the one before it, waiting in its queue (the user's call, Dec 23):
-    // send-now (Enter) goes 10 s after the newest of it came, the reply interrupted for it; later (⌘↩) once the turn's ended.
-    await steered(threadId, text, files, { ...source, queue: later ? "later" : "now", ...(!later && questions.asked && { sending: true as const }) });
-    // An agent waiting on the user's answer has its question put away by this message, so it goes at once, the reply
-    // interrupted before the agent's told they wrote instead; one for later leaves the question up, the turn's end waiting on it.
-    if (!later) await (questions.asked ? sendNowAtOnce(threadId) : sendNowSoon(threadId));
-  } else {
+  if (steer) await queued(threadId, { text, files, source, later, asked: questions.asked });
+  else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);
       // The chat's gone on from its last reset: Undo reset's gone (main/edits.ts).

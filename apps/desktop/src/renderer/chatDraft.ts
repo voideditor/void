@@ -69,6 +69,24 @@ function useStoredDraft(key: string) {
 }
 
 /** Show each submission immediately. Serialize just the saves so a follow-up cannot overtake the message before it. */
+/**
+ * `work` after the writes `waiting` before it, those after it waiting for it, nothing shown for it: a reset, so what's sent after
+ * it goes once the chat's reset, never into the reply it's stopping. Failed, what's after it goes all the same.
+ */
+async function inTurnOf<T>(waiting: Write[], setSaving: (saving: boolean) => void, work: () => Promise<T>): Promise<T> {
+  const result = (waiting.at(-1)?.done ?? Promise.resolve()).then(work);
+  const entry: Write = { id: crypto.randomUUID(), text: "", files: [], done: result.then(() => {}, () => {}) };
+  waiting.push(entry);
+  setSaving(true);
+  try {
+    return await result;
+  } finally {
+    const at = waiting.indexOf(entry);
+    if (at >= 0) waiting.splice(at, 1);
+    if (!waiting.length) setSaving(false);
+  }
+}
+
 export function useDraft(thread: Thread, received: UIMessage[]) {
   // A prompt replaced or recalled in main can outlive its save briefly in the old SDK stream.
   const last = received.at(-1);
@@ -144,6 +162,7 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
       if (!waiting.length) setSaving(false);
     }
   };
+  const inTurn = <T>(work: () => Promise<T>) => inTurnOf(writes.current, setSaving, work);
   /** What's typed, with the box's files, the box emptied. */
   const submit = (typed: string, kind: Outgoing["kind"], save: Save, how?: SteerShown) => {
     setText("");
@@ -157,5 +176,5 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
   const composer = { text, onTextChange: setText, focusEnd, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
   const sendingMessage = pending.some((o) => o.kind === "chat");
-  return { composer, busy: busy || saving, files, setText, restoreInput, takeOut, sending, submit, say, shown, sendingMessage };
+  return { composer, busy: busy || saving, files, setText, restoreInput, takeOut, sending, inTurn, submit, say, shown, sendingMessage };
 }

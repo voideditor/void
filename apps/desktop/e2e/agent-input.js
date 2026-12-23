@@ -57,7 +57,7 @@ test("a chat message skips only questions already waiting in that chat when it w
   answerRequest("answered", { "Color?": "Blue" });
   wait("answered");
   wait("later");
-  saved();
+  saved.skip();
   assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "answered", "later"]);
   assert.equal(await original, false);
   assert.deepEqual(await answered, { "Color?": "Blue" });
@@ -77,7 +77,7 @@ for (const request of [
       assert.equal(await result, answer === true);
     }
     const skipped = wait();
-    questionsAtSend("chat")();
+    questionsAtSend("chat").skip();
     assert.equal(await skipped, false);
   });
 }
@@ -190,7 +190,7 @@ for (const [name, input] of Object.entries({
     assert.ok(unasked({ type: `tool-${name}`, state: "output-available", output }));
     const skipped = await run(false, (id, request) => {
       const answer = ask({ id, threadId: "chat", ...request }, ctx.signal, () => {});
-      questionsAtSend("chat")();
+      questionsAtSend("chat").skip();
       return answer;
     });
     assert.equal(skipped.skipped, true);

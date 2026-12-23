@@ -87,7 +87,7 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
   // Files opened or closed by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => (current[key] === open ? current : { ...current, [key]: open })), []);
-  const [near] = useState(() => new NearView((el) => el.closest<HTMLElement>(".changes")));
+  const [near] = useState(() => new NearView());
   useEffect(() => colorAhead((files ?? []).filter(startsOpen)), [files]);
   const isOpen = (file: ChangedFile) => opened[file.key] ?? startsOpen(file);
   const goTo = (file: ChangedFile | undefined) => {

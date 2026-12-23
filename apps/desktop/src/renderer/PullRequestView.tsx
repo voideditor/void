@@ -222,8 +222,8 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFil
   // Files opened or folded by hand, by key; the others open unless they're long.
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open })), []);
-  // Scrolled by its tab's content. Only what's near the view is drawn, as in Changes; never a comment being written put away.
-  const [near] = useState(() => new NearView((el) => el.closest<HTMLElement>(".pr-tab-content"), (el) => el.querySelector(".pr-comment-editor") !== null));
+  // Only what's near the view is drawn, as in Changes; a comment being written is never put away.
+  const [near] = useState(() => new NearView((el) => el.querySelector(".pr-comment-editor") !== null));
   useEffect(() => colorAhead(files.filter(startsOpen)), [files]);
   const isOpen = (file: ChangedFile) => opened[file.key] ?? startsOpen(file);
   return (

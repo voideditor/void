@@ -1,6 +1,6 @@
 import { Component, createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { scrollQuietly } from "./scroll";
+import { scrollerOf, scrollQuietly } from "./scroll";
 
 // A long list draws what's near its view, never all of it (docs/design.md, Nothing freezes): what a frame takes goes by how
 // much the view shows, not by how long the list is. Each part of it is a Near: its room alone, as tall as what's in it was, or
@@ -14,6 +14,8 @@ const KEPT = 4;
 const SLICE = 5;
 /** Past this many, a list's parts are in sections of as many: one of thousands is a few dozen rooms, but for those near. */
 const SECTION = 100;
+/** Rows drawn together, of a list of rows all as tall (NearRows). */
+const RUN = 20;
 
 interface Part {
   el: HTMLElement;
@@ -46,17 +48,14 @@ export class NearView {
   sections: ReadonlyMap<object, object> = new Map();
   private readonly places: object[] = [];
 
-  /** `viewOf`: the box a part's scrolled in. `keep`: a part never put away (what's typed in it would go with it). */
-  constructor(
-    private readonly viewOf: (el: Element) => HTMLElement | null,
-    private readonly keep: (el: Element) => boolean = () => false,
-  ) {}
+  /** `keep`: a part never put away (what's typed in it would go with it). */
+  constructor(private readonly keep: (el: Element) => boolean = () => false) {}
 
   /** A part there from now on, till what this gives is called: drawn at once if it's in view. */
   add(part: Part): () => void {
     const run = part.el.parentElement;
     if (!run) return () => {};
-    if (!this.view) this.watch(this.viewOf(run));
+    if (!this.view) this.watch(scrollerOf(run));
     this.parts.set(part.el, part);
     if (!this.runs.has(run)) this.sizes.observe(run);
     this.runs.set(run, (this.runs.get(run) ?? 0) + 1);
@@ -77,6 +76,15 @@ export class NearView {
   /** A section by its place: the same from one drawing to the next, as its room's kept by it. */
   section(place: number): object {
     return (this.places[place] ??= {});
+  }
+
+  /** What the part `el` is in shows (the innermost). */
+  holding(el: Element | null): object | undefined {
+    for (let at = el; at; at = at.parentElement) {
+      const part = this.parts.get(at);
+      if (part) return part.id;
+    }
+    return undefined;
   }
 
   /** How tall what a part shows was as it was last drawn, if it's been. */
@@ -133,7 +141,10 @@ export class NearView {
   /** The parts between two heights on the screen, run by run, from the top: found by halves, so a long list's others aren't looked at. */
   private between({ top, bottom }: Span): Part[] {
     const found: Part[] = [];
-    for (const { children } of this.runs.keys()) {
+    for (const run of this.runs.keys()) {
+      // In what isn't laid out itself (a message far up a long chat): asked where it is, it would be, all of it.
+      if (!run.checkVisibility({ contentVisibilityAuto: true })) continue;
+      const { children } = run;
       let [low, high] = [0, children.length];
       while (low < high) {
         const middle = (low + high) >> 1;
@@ -245,8 +256,18 @@ class Steady extends Component<{ view: NearView; children: ReactNode }> {
   }
 }
 
-/** A list's `items`, each drawn as `children` draws it (a Near of its own), `roomOf` one what it's likely to take: only those near `view`. */
-export function NearList<T extends object>({ view, items, roomOf, children }: { view: NearView; items: readonly T[]; roomOf: (item: T) => number; children: (item: T) => ReactNode }) {
+interface NearListProps<T> {
+  view: NearView;
+  items: readonly T[];
+  /** What an item's likely to take, till it's drawn. */
+  roomOf: (item: T) => number;
+  /** The list's own, and its sections'. */
+  className?: string | undefined;
+  children: (item: T) => ReactNode;
+}
+
+/** A list's `items`, each drawn as `children` draws it (a Near of its own): only those near `view`. */
+export function NearList<T extends object>({ view, items, roomOf, className, children }: NearListProps<T>) {
   const sections = useMemo(() => {
     if (items.length <= SECTION) return [];
     return Array.from({ length: Math.ceil(items.length / SECTION) }, (_, i) => ({ id: view.section(i), items: items.slice(i * SECTION, (i + 1) * SECTION) }));
@@ -257,9 +278,9 @@ export function NearList<T extends object>({ view, items, roomOf, children }: { 
   return (
     <NearTo.Provider value={view}>
       <Steady view={view}>
-        <div>
+        <div className={className}>
           {sections.length > 0
-            ? sections.map(({ id, items }, i) => <Near key={i} id={id} room={items.reduce((sum, item) => sum + roomOf(item), 0)}>{() => items.map(children)}</Near>)
+            ? sections.map(({ id, items }, i) => <Near key={i} id={id} className={className} room={items.reduce((sum, item) => sum + roomOf(item), 0)}>{() => items.map(children)}</Near>)
             : items.map(children)}
         </div>
       </Steady>
@@ -271,7 +292,7 @@ export function NearList<T extends object>({ view, items, roomOf, children }: { 
  * A part of a long list: `children`, once it's near the view (NearTo); till then its room, as tall as it was, or `room`. `id`,
  * what it shows. A part can have parts of its own (a file's row and its lines), drawn as each is near.
  */
-export function Near({ id, room, className, path, children }: { id: object; room: number; className?: string; path?: string; children: () => ReactNode }) {
+export function Near({ id, room, className, path, children }: { id: object; room: number; className?: string | undefined; path?: string; children: () => ReactNode }) {
   const view = useContext(NearTo);
   const box = useRef<HTMLDivElement>(null);
   const [drawn, setDrawn] = useState(false);
@@ -283,5 +304,23 @@ export function Near({ id, room, className, path, children }: { id: object; room
     <div ref={box} className={className} data-path={path} style={shown ? undefined : { height: view.roomOf(id) ?? room }}>
       {shown && children()}
     </div>
+  );
+}
+
+/** Some rows of a long list in a row: which is its first. */
+export interface Run<T> {
+  first: number;
+  items: readonly T[];
+}
+
+export const runsOf = <T,>(items: readonly T[]): Run<T>[] => Array.from({ length: Math.ceil(items.length / RUN) }, (_, i) => ({ first: i * RUN, items: items.slice(i * RUN, (i + 1) * RUN) }));
+
+/** A long list of rows all as tall (`height`), some drawn at a time (`runsOf`), those near `view`. */
+export function NearRows<T>({ view, runs, height, className, children }: { view: NearView; runs: readonly Run<T>[]; height: number; className?: string; children: (item: T, i: number) => ReactNode }) {
+  const roomOf = (run: Run<T>) => run.items.length * height;
+  return (
+    <NearList view={view} items={runs} roomOf={roomOf} className={className}>
+      {(run) => <Near key={run.first} id={run} room={roomOf(run)} className={className}>{() => run.items.map((item, i) => children(item, run.first + i))}</Near>}
+    </NearList>
   );
 }

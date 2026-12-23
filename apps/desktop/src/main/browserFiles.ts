@@ -1,10 +1,10 @@
-import type { CustomScheme, Session } from "electron";
+import type { CustomScheme, Session, WebContents } from "electron";
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { located } from "./agent/context";
+import { elsewhere, located } from "./agent/context";
 
 /**
  * A browser tab's pages from this Mac's files. A page at a file: URL reads any file it asks for: Electron's
@@ -14,20 +14,52 @@ import { located } from "./agent/context";
  * tab its own keys, none guessable): its chat's worktree, whose files load as read_file reads them unasked; one file outside
  * it, alone, once its agent was allowed it (browser_open and browser_navigate ask first); or, a file the user typed there,
  * everything on its disk (the user's call). Each file a page asks for is checked, as it is on disk (located: each link
- * followed, nothing on another computer looked at), against what its key gives. The app shows such an address as the file's
- * (file:///…); the page has its own.
+ * followed, nothing on another computer looked at), against what its key gives. And a key is its tab's alone: the tabs'
+ * session's listener gives its pass to its own tab's pages' requests and refuses another tab's (serveFiles), and what has no
+ * pass (a worker's: no listener sees its requests) isn't served. The app shows such an address as the file's (file:///…),
+ * the agent's tools too (unkeyed), so no key goes into a chat; the page has its own.
  */
 export const FILES_SCHEME = "void-file";
 
-/** Registered before the app's ready (main.ts): each key a page's origin, its scripts modules, its media streamed. */
-export const filesScheme: CustomScheme = { scheme: FILES_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } };
+/**
+ * Registered before the app's ready (main.ts): each key a page's origin, its scripts modules, its media streamed. Not CORS's
+ * (corsEnabled): another origin's page, or its worker, is refused another key's files outright.
+ */
+export const filesScheme: CustomScheme = { scheme: FILES_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } };
 
 /** What a tab's given: a folder's files (its chat's worktree's; for a file the user typed, its disk's), or one file, alone. */
 export type Given = { folder: string } | { file: string };
 
-/** What each key gives, and to which tab; each tab's keys, by what they give. */
-const keys = new Map<string, { tab: string; given: Given }>();
+/** What each key gives, to which tab, and the pass its tab's own pages' requests bring; each tab's keys, by what they give. */
+const keys = new Map<string, { tab: string; given: Given; pass: string }>();
 const tabKeys = new Map<string, Map<string, string>>();
+/** The header a request's pass comes in: set by the tabs' session's listener, never seen by a page. */
+const PASS = "x-void-pass";
+
+/** The tab a page's own address (FILES_SCHEME's) is its key's: undefined for another address, or a key that's gone. */
+export const keyTab = (url: string): string | undefined => (url.startsWith(`${FILES_SCHEME}:`) ? keys.get(URL.parse(url)?.hostname ?? "")?.tab : undefined);
+
+/** Text with no page's key in it, for the agent's tools: a page's own address as the app shows it, any key left over unnamed. */
+export function unkeyed(text: string): string {
+  let out = text.replace(new RegExp(`${FILES_SCHEME}://[0-9a-f]{32}`, "gi"), "file://");
+  for (const key of keys.keys()) out = out.replaceAll(key, "(key)");
+  return out;
+}
+
+/** An object `output` with no page's key in its strings (unkeyed), as redact (envVars.ts) hides secrets. */
+export function unkeyedIn<T>(output: T): T {
+  if (typeof output !== "object" || output === null) return output;
+  const hide = (value: object): void => {
+    for (const name of Object.keys(value)) {
+      const item: unknown = Reflect.get(value, name);
+      if (typeof item === "string") Reflect.set(value, name, unkeyed(item));
+      else if (typeof item === "object" && item !== null) hide(item);
+    }
+  };
+  const copy = structuredClone(output);
+  hide(copy);
+  return copy;
+}
 
 /** A file: URL's file, by its path as given; null for another URL, or a file of another computer's (a host's). */
 export function fileOf(url: string): string | null {
@@ -40,10 +72,14 @@ export function fileOf(url: string): string | null {
   }
 }
 
-/** `file` as it is on disk, if what's given has it: in the worktree, or that one file. Else null. */
+/**
+ * `file` as it is on disk, if what's given has it: in the worktree (or on the disk), or that one file. Else null: and so is one
+ * whose way couldn't be found, or one on another computer than the folder's (the whole disk isn't /net/<host>).
+ */
 async function has(given: Given, file: string): Promise<string | null> {
-  const at = await located({ cwd: "folder" in given ? given.folder : path.dirname(given.file) }, file).catch(() => null);
-  if (!at) return null;
+  const folder = "folder" in given ? given.folder : path.dirname(given.file);
+  const at = await located({ cwd: folder }, file).catch(() => null);
+  if (!at || at.failed || elsewhere(at.full, folder)) return null;
   return ("folder" in given ? !at.outside : at.full === given.file) ? at.full : null;
 }
 
@@ -53,25 +89,45 @@ function keyOf(tab: string, given: Given): string {
   const own = tabKeys.get(tab) ?? new Map<string, string>();
   const key = own.get(what) ?? randomBytes(16).toString("hex");
   tabKeys.set(tab, own.set(what, key));
-  keys.set(key, { tab, given });
+  if (!keys.has(key)) keys.set(key, { tab, given, pass: randomBytes(16).toString("hex") });
   return key;
 }
 
+/** Which of a tab's keys a page is served under first: its worktree's (a page there has what's beside it), a file's, the disk's. */
+const rank = (given: Given | undefined): number => {
+  if (!given) return 3;
+  if ("file" in given) return 1;
+  return path.parse(path.resolve(given.folder)).root === path.resolve(given.folder) ? 2 : 0;
+};
+
 /**
  * Where a tab loads a file: URL (its address on FILES_SCHEME), if the tab may have that file: given it now (`given`), or
- * before; null if not, or if it's no file of this Mac's. Its worktree's key first, so a page there has what's beside it.
+ * before; null if not, or if it's no file of this Mac's. Under the first of its keys that has it (rank).
  */
 export async function served(tab: string, url: string, given: Given | null): Promise<string | null> {
   const file = fileOf(url);
   if (file === null) return null;
   if (given) keyOf(tab, given);
   const { pathname, search, hash } = new URL(url);
-  const own = [...(tabKeys.get(tab)?.entries() ?? [])].sort(([a], [b]) => Number(b.startsWith("folder")) - Number(a.startsWith("folder")));
-  for (const [, key] of own) {
+  const own = [...(tabKeys.get(tab)?.values() ?? [])].sort((a, b) => rank(keys.get(a)?.given) - rank(keys.get(b)?.given));
+  for (const key of own) {
     const known = keys.get(key);
     if (known && (await has(known.given, file)) !== null) return `${FILES_SCHEME}://${key}${pathname}${search}${hash}`;
   }
   return null;
+}
+
+/**
+ * A tab's page kept to what its tab's given: it never goes to a file: URL (a file dropped on it, say: it'd be a page of a
+ * file's, which reads any), nor to another tab's key, by a link, a redirect or a script. Each address it shows, as the app
+ * shows it, is told to `shows` (`code`, a page's response's; null for one a script set: pushState).
+ */
+export function keepToTab(wc: WebContents, tab: string, shows: (url: string, code: number | null) => void): void {
+  const refuse = (event: { url: string; preventDefault: () => void }) => {
+    if (/^file:/i.test(event.url) || (event.url.startsWith(`${FILES_SCHEME}:`) && keyTab(event.url) !== tab)) event.preventDefault();
+  };
+  wc.on("will-frame-navigate", refuse).on("will-redirect", refuse);
+  wc.on("did-navigate", (_event, url, code) => shows(url, code)).on("did-navigate-in-page", (_event, url) => shows(url, null));
 }
 
 /** A tab closed: its keys give nothing. */
@@ -124,13 +180,13 @@ function bodyOf(file: string): ReadableStream<Uint8Array> {
   });
 }
 
-/** A page's request: the file, if its key gives it (as it is on disk); else, as text, why not. */
+/** A page's request: the file, if its key gives it (as it is on disk) and it's the key's tab's (its pass); else, as text, why not. */
 async function serve(request: Request): Promise<Response> {
   const asked = displayed(request.url);
   if (request.method !== "GET" && request.method !== "HEAD") return said(405, `${request.method} isn't how a file's read.`);
   const key = keys.get(new URL(request.url).hostname);
   const file = fileOf(asked);
-  if (!key || file === null) return said(404, `${asked} isn't there.`);
+  if (!key || request.headers.get(PASS) !== key.pass || file === null) return said(404, `${asked} isn't there.`);
   const full = await has(key.given, file);
   if (full === null) return said(403, `${asked} didn't load: it's outside this worktree. Go there with browser_navigate, which asks the user first.`);
   const info = await stat(full).catch(() => null);
@@ -140,11 +196,17 @@ async function serve(request: Request): Promise<Response> {
 }
 
 /**
- * FILES_SCHEME served in the tabs' session, from the start. And, as no page of theirs is a file: URL (main/browser.ts loads
- * none, and keeps a page from going to one), any file: request of theirs is refused too: so a page that somehow was one makes
- * nothing of it. (Electron keeps one such listener a session: this is the tabs' only one, and nothing rests on it alone.)
+ * FILES_SCHEME served in the tabs' session, from the start: a key's files to its own tab's pages (`tabOfPage` finds a request's
+ * tab by its page) and to nothing else, their requests given its pass, another tab's refused. As no page of theirs is a file:
+ * URL (main/browser.ts loads none, and keeps a page from going to one), any file: request of theirs is refused too. (Electron
+ * keeps one listener of each a session: these are the tabs' only ones. Without them, nothing has a pass, and no file's served.)
  */
-export function serveFiles(ses: Session): void {
+export function serveFiles(ses: Session, tabOfPage: (webContentsId: number | undefined) => string | undefined): void {
   ses.protocol.handle(FILES_SCHEME, (request) => serve(request).catch(() => said(500, `${displayed(request.url)} couldn't be read.`)));
   ses.webRequest.onBeforeRequest({ urls: ["file:///*"] }, (_details, callback) => callback({ cancel: true }));
+  ses.webRequest.onBeforeSendHeaders({ urls: [`${FILES_SCHEME}://*/*`] }, (details, callback) => {
+    const key = keys.get(URL.parse(details.url)?.hostname ?? "");
+    if (!key || key.tab !== tabOfPage(details.webContentsId)) callback({ cancel: true });
+    else callback({ requestHeaders: { ...details.requestHeaders, [PASS]: key.pass } });
+  });
 }

@@ -324,6 +324,31 @@ const server = http.createServer((req, res) => {
     code: `const plain = await fetch(${JSON.stringify(outside)}).then((r) => r.text(), (e) => "failed: " + e); const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}]))); w.postMessage(0); ({ plain, worker: await new Promise((r) => { w.onmessage = (e) => r(e.data); w.onerror = (e) => r("no worker: " + e.message); }) })`,
   });
   check(r.out?.value?.plain?.startsWith("failed") && r.out.value.worker?.startsWith("failed"), "the page reads no file outside it: by a fetch of its own, nor by its worker's", r.out);
+  // A key is its own tab's: another chat's tab, given its address (as a page or a chat could let it out), gets nothing by it:
+  // no fetch, no worker's, and it can't go there (its own next page, after, says it stayed).
+  const keyed = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((wc) => wc.getURL()).find((u) => u.startsWith("void-file://")));
+  const other = await page.evaluate((chat) => window.api.browserOpen(chat), earlier);
+  await page.evaluate(([id, url]) => window.api.browserNavigate(id, url), [other, `${site}/`]);
+  await until(() => js("document.readyState === 'complete'").catch(() => false), "another chat's tab");
+  const steal = `onmessage = async () => postMessage(await fetch(${JSON.stringify(keyed)}).then((r) => r.text(), (e) => "failed: " + e))`;
+  const stolen = await js(`(async () => {
+    const fetched = await fetch(${JSON.stringify(keyed)}, { mode: "no-cors" }).then((r) => "fetched " + r.type, () => "refused");
+    const worker = await new Promise((r) => { const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(steal)}]))); w.onmessage = (e) => r(String(e.data)); w.onerror = () => r("no worker"); w.postMessage(0); });
+    location.href = ${JSON.stringify(keyed)};
+    setTimeout(() => (location.href = ${JSON.stringify(`${site}/?stayed`)}), 300);
+    return { fetched, worker };
+  })()`);
+  await until(() => app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((wc) => wc.getURL() === url), `${site}/?stayed`), "the other tab's own next page");
+  check(keyed?.startsWith("void-file://") && stolen.fetched === "refused" && stolen.worker.startsWith("failed"), "another chat's tab can't use a tab's key: no fetch, no worker's, and it never went there", { keyed: keyed?.slice(0, 12), stolen });
+  await page.evaluate((id) => window.api.browserClose(id), other);
+  // An address its page set itself (pushState), sent from the bar (Enter), gives nothing either.
+  await call("browser_eval", { code: `history.pushState(null, "", "../outside/secret.txt")` });
+  await until(async () => (await bar()) === outside, "the bar to show what the page set");
+  await page.locator(".side .browser-address").click();
+  await page.keyboard.press("Enter");
+  const pushed = (await call("browser_tabs")).out?.tabs?.find((t) => t.url === outside);
+  check((await textAt(outside))?.includes("In the worktree") && pushed?.blocked, "an address its page set (pushState), sent from the bar, gives the tab nothing", { text: await textAt(outside), pushed });
+  await call("browser_navigate", { url: inside });
   r = await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "notes.txt")).href }, { answer: "Deny" });
   check(r.asked === `Open ${fs.realpathSync(OUTSIDE)}, outside this worktree` && r.error?.includes("declined"), "one outside it asks first (a link in it to one too), naming the file itself", r);
   check((await textAt(outside)) === null && (await textAt(pathToFileURL(path.join(REPO, "notes.txt")).href)) === null, "denied, it isn't loaded");

@@ -174,7 +174,8 @@
   margin-left: auto;
 }
 
-.asks .button:not(.primary) {
+/* What answers an ask, or a teammate's request (.chat-request-actions): the main one filled, the rest words alone. */
+:is(.asks, .chat-request-actions) .button:not(.primary) {
   border-color: transparent;
 }
 

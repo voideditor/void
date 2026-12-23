@@ -1,10 +1,9 @@
 /*
  * A turn's edits (docs/design.md, A turn's edits): a box under its reply, a hairline round it and no fill, no line inside it (the
- * user's call, Dec 22: "no dividder line"). A row for its head, each file, and See more where there are more than four. Its head
- * nothing to point at, See changes in it a button of words alone, no fill ever (the user's call, Dec 22: "see changs on hover
- * should not be present"); a file's row and See more each one button, filled across as it's pointed at, 4 from the box's edge
- * so its corners follow the box's. Lines added and removed in a column each down all its rows; a row with one kind, its number
- * in the middle of the two.
+ * user's call, Dec 22: "no dividder line"). A row for its head, each file, and See more where there are more than four: every
+ * row one button, filled across as it's pointed at, 4 from the box's edge so its corners follow the box's ("EVERY row should be
+ * interactible (clcik anywhere = interact) with a bg hover effect"; its head's too, no See changes in it, Dec 23). Lines added
+ * and removed in a column each down all its rows; a row with one kind, its number in the middle of the two.
  */
 .turn-edits {
   display: grid;
@@ -31,37 +30,23 @@
   cursor: default;
 }
 
-:is(.turn-edits-file, .turn-edits-more):hover {
+:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover {
   background: var(--hover);
 }
 
-.turn-edits-view:focus-visible,
+.turn-edits-head:focus-visible .turn-edits-title,
 .turn-edits-file:focus-visible .turn-edits-name,
 .turn-edits-more:focus-visible > span {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-/* What was done, in the text's color, never faded or bold; See changes beside it, 8 after it, in --muted. */
-.turn-edits-words {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
+/* What was done, in the text's color, never faded or bold. */
 .turn-edits-title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.turn-edits-view {
-  flex: none;
-  color: var(--muted);
-  white-space: nowrap;
-  cursor: default;
 }
 
 .turn-edits-file-main {

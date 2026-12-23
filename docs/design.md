@@ -2347,18 +2347,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   The card is a box under the reply (a hairline of `--edge`, `--radius-lg`, no fill), open from the start and never shut: no
   caret, no toggle, no line inside it (the user's calls, Dec 22: "should start autoexpanded and shoulkd not be collapsible
   except for show more/showless and should have next to Chaged X files a button that says See changes", "no dividder line").
-  Its rows are 30 tall at least, 4 in from the box's edge, their words 10 in. Its head, “Changed 3 files” (what was done first,
-  in `--text`, never bold), **See changes** beside it, 8 after it, and the totals at its right, is nothing to point at: no fill
-  ever (the user's call, Dec 22: "see changs on hover should not be present"). See changes, words alone in `--muted`, no fill
-  pointed at either, opens the Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with
-  what the turn counts from as its parent). Every other row is one button, filled across with `--hover` as it's pointed at
-  ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"). A turn's edits have no Undo (the user's call, Dec 22: “it's
+  Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
+  pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Changed 3
+  files” (what was done first, in `--text`, never bold), and the totals at its right, no See changes in it (the user's call,
+  Dec 23: "why is the see changes still ... present and that row isnt hoverable anymore"); clicked anywhere, it opens the
+  Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn counts from as
+  its parent). A turn's edits have no Undo (the user's call, Dec 22: “it's
   unnecessary and adds complexity”). Then its first four files; with more, a last row says **See more** (in `--muted`, where
   the files' names start; nothing more said, never “2 more files”), which lists the rest under them and then says **See less**,
   which hides them again. Each file's row: `FileIcon` 14, its name, its folder (`--muted`, `--text-sm`, cut short), and its line
   counts at the right; nothing says it's new or deleted (the user's call, Dec 22). Lines added and removed are a column each down
-  all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing See changes or
-  a file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
+  all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
+  file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.
 - **Adding attachments** (`AttachMenu`): a + at the left of the chat field (`Plus` 18, `--text`, on a `--control-lg`
   icon button) opens Add file or folder (`Paperclip` 14, ⌘U). Windows and Linux offer Add file (Ctrl+U) and Add folder
   (`Folder` 14) separately. In the board's multiline box, the + starts the controls row below the text.

@@ -168,10 +168,9 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   check(
     await block(0).evaluate((el) => {
       const head = el.querySelector(".turn-edits-head");
-      const view = head?.querySelector(".turn-edits-title + button.turn-edits-view");
-      return !(head instanceof HTMLButtonElement) && view?.textContent === "See changes" && !el.querySelector("[aria-expanded]");
+      return head instanceof HTMLButtonElement && !el.textContent.includes("See changes") && !el.querySelector("[aria-expanded]");
     }),
-    "its head nothing to point at, See changes a button beside its words; open from the start, nothing to shut it with four files or fewer",
+    "its head one button, no See changes in it; open from the start, nothing to shut it with four files or fewer",
   );
   check(
     (await page.evaluate(() => document.querySelector(".messages:not([hidden]) .reply:has(.turn-edits) > :last-child")?.classList.contains("turn-edits"))) === true,
@@ -189,8 +188,8 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   const began = [...new Set(saved().messages.filter((m) => m.role === "user").slice(-2).map((m) => `refs/void/checkpoints/${CHAT}/${m.checkpoint}`))].sort();
   check(added.length > 0 && same(added, began), "and no checkpoint is kept as either ended (only as each began)", { added, began });
 
-  // See changes, in its head, opens just this turn's changes; its files stay listed.
-  await block(0).locator(".turn-edits-view").click();
+  // Its head, anywhere on it, opens just this turn's changes; its files stay listed.
+  await block(0).locator(".turn-edits-head").click();
   const opened = await until(() =>
     page.evaluate(() => {
       const bar = document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent;
@@ -198,7 +197,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
       return bar?.includes("This turn") && names.length === 3 ? { bar, names } : null;
     }),
   );
-  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "See changes opens just this turn", opened);
+  check(!!opened && same(opened.names, ["a.ts", "gone.ts", "new.ts"]), "its head opens just this turn", opened);
   check((await rows(0)).length === 3, "and its files stay listed under it", await rows(0));
   await block(0).locator('.turn-edits-file[data-path="src/a.ts"]').click();
   const atTop = await until(() =>
@@ -227,7 +226,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   // ---- a newer turn ended: This turn is its changes; an earlier one's, opened from its card
   await ask(bash("perl -pi -e 's/^three$/THREE/' src/a.ts && printf 'export const c = 1;\\n' > src/c.ts"));
   check(await shows("This turn", ["a.ts", "c.ts"]), "a newer turn ended: This turn is that one's changes");
-  await block(0).locator(".turn-edits-view").click();
+  await block(0).locator(".turn-edits-head").click();
   check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and an earlier one's, opened from its card");
 
   // ---- a branch 30 files ahead merged as a turn goes, between two edits of its own (the first committed), and a folder it

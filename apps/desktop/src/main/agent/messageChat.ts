@@ -24,8 +24,8 @@ const inputSchema = z.strictObject({
 
 /** The app supplies the destination. Full access and typed replies cannot approve a message. */
 function confirm(ctx: ToolContext, toolCallId: string, text: string) {
-  return async ({ id, by, title }: { id: string; by: string; title: string }) => {
-    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, by, title, text });
+  return async ({ id, by, title }: { id: string; by?: string; title: string }) => {
+    const answer = await ctx.ask(toolCallId, { kind: "message", chatId: id, ...(by && { by }), title, text });
     return answer === true && !ctx.signal.aborted;
   };
 }
@@ -51,8 +51,9 @@ async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
 }
 
 /**
- * An automatic reply, including one that resumes with a report, must not start a chat-to-chat loop: after a message from
- * another of the user's chats, this chat can write to that one alone (`to`), its answer marked, which can't be answered.
+ * Who sends, and whether the user must allow it first (`held`): a chat whose last message came from another chat mustn't go
+ * on to message chats by itself, including when it resumes with a report, or two could loop. It can answer that one, if
+ * it's another of the user's own (`to`), its answer marked so that one can't answer it in turn; any other send asks.
  */
 async function senderFor(ctx: ToolContext, store: Store, to?: ThreadHead) {
   const source = await store.need(ctx.threadId);
@@ -65,10 +66,8 @@ async function senderFor(ctx: ToolContext, store: Store, to?: ThreadHead) {
   // Its root's messages read from its file only if this chat has none of the user's.
   const said = last(source.messages) ?? last(root.id === source.id ? source.messages : ((await store.whole(root.id, { keep: false }))?.messages ?? []));
   const via = said?.viaChat;
-  const answer = answerable(via);
-  if (answer && to?.id !== via.id) throw new Error("A message from another chat lets you answer only that chat. Wait for the user to ask before messaging others.");
-  if (via && !answer) throw new Error("Don’t relay or reply to another chat automatically. Wait for the user to ask.");
-  return { source, root, sender, answer };
+  const answer = answerable(via) && to?.id === via.id;
+  return { source, root, sender, answer, held: !!via && !answer };
 }
 
 async function checkProject(store: Store, chat: Thread): Promise<void> {
@@ -80,25 +79,36 @@ async function checkProject(store: Store, chat: Thread): Promise<void> {
   if (!listed || (listed.deletedBefore !== undefined && chat.createdAt <= listed.deletedBefore)) throw new Error("This chat’s project was removed from the team.");
 }
 
-/** Recheck the route, including a Main agent replacement under the same id, in order with archive, deletion and
- * reply settlement. Never fall back to the cloud for a local id that failed a check. */
-async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: string) {
+/** The route to a chat as it is now, including a Main agent replacement under the same id, and who sends (senderFor). */
+async function routeTo(ctx: ToolContext, store: Store, target: Thread) {
   const { id } = target;
-  // What checkProject asks of git, before the queue every chat's saved in, where they'd all wait if it's stuck: the
-  // repository's known from then on (repoOf).
+  const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
+  if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");
+  if (chat.role === "background") throw new Error("Background agents receive messages within their task with message_agent.");
+  const family = await rootOf(store, chat);
+  await checkProject(store, chat);
+  const from = await senderFor(ctx, store, chat);
+  if (family.id === from.root.id) throw new Error("Use message_agent within your task.");
+  checkHere(chat, from.sender);
+  checkHere(family, from.sender);
+  if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");
+  return { chat, ...from };
+}
+
+/** Check the route, ask the user if they must allow it (outside the queue every chat's saved in, which would wait on them
+ * too), then recheck it in order with archive, deletion and reply settlement. Never fall back to the cloud for a local id
+ * that failed a check. */
+async function sendHere(ctx: ToolContext, store: Store, target: Thread, { text, toolCallId }: { text: string; toolCallId: string }) {
+  const { id } = target;
+  // What checkProject asks of git, before the queue, where they'd all wait if it's stuck: the repository's known from then
+  // on (repoOf).
   const project = target.teamId ? (await store.projects()).find((p) => p.id === target.projectId) : undefined;
   if (project) await projectRepo(project);
+  const { held } = await routeTo(ctx, store, target);
+  if (held && !(await confirm(ctx, toolCallId, text)({ id, title: target.title }))) return { id, title: target.title, status: "declined" as const };
   const { title, result } = await serialized(async () => {
-    const [chat, layout] = await Promise.all([store.need(id), store.layout()]);
-    if (chat.id !== id || chat.conversationId !== target.conversationId || chat.projectId !== target.projectId) throw new Error("This chat changed. Check the destination again.");
-    if (chat.role === "background") throw new Error("Background agents receive messages within their task with message_agent.");
-    const family = await rootOf(store, chat);
-    await checkProject(store, chat);
-    const { source, root, sender, answer } = await senderFor(ctx, store, chat);
-    if (family.id === root.id) throw new Error("Use message_agent within your task.");
-    checkHere(chat, sender);
-    checkHere(family, sender);
-    if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");
+    const { chat, source, sender, answer, held: now } = await routeTo(ctx, store, target);
+    if (now && !held) throw new Error("A message from another chat just came in. Send it again to ask the user.");
     const viaChat = { id: source.id, title: source.title, ...(answer && { answer: true as const }) };
     const result = acceptIncoming(chat, { id: randomUUID(), text, viaChat, ...(sender && { sender }) }, going(id));
     await store.saveThread(chat);
@@ -110,7 +120,7 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: st
 
 export function messageChatTool(ctx: ToolContext, store: Store) {
   return tool({
-    description: 'Send one message to another chat by id. Default to the user’s own Main chats in this project (list_chats with who: "me", kind: ["task"] and project). A busy chat takes it in without interruption. Void follows the user’s outgoing message setting for teammates. The user’s own chats need no approval. Returns sent, queued, requested (a teammate request) or declined, never proof of action. No report follows; use read_chat to check. For your own agents use message_agent.',
+    description: 'Send one message to another chat by id. Default to the user’s own Main chats in this project (list_chats with who: "me", kind: ["task"] and project). A busy chat takes it in without interruption. Void follows the user’s outgoing message setting for teammates. The user’s own chats need no approval, unless this chat’s last message came from another chat: then only an answer to that chat goes unasked. Returns sent, queued, requested (a teammate request) or declined, never proof of action. No report follows; use read_chat to check. For your own agents use message_agent.',
     inputSchema,
     execute: async ({ id, message }, { toolCallId }) => {
       const key = id.toLowerCase();
@@ -118,9 +128,9 @@ export function messageChatTool(ctx: ToolContext, store: Store) {
       ctx.signal.throwIfAborted();
       const target = await store.thread(key);
       if (target && target.id !== key) throw new Error("Invalid chat id.");
-      if (target) return sendHere(ctx, store, target, message);
-      const { source } = await senderFor(ctx, store);
-      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal });
+      if (target) return sendHere(ctx, store, target, { text: message, toolCallId });
+      const { source, held } = await senderFor(ctx, store);
+      return sendRemoteChat(key, message, confirm(ctx, toolCallId, message), { source, signal: ctx.signal, ask: held });
     },
   });
 }

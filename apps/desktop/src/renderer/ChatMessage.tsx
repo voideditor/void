@@ -49,9 +49,11 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
 /** Only the checked request provides these controls. The tool input is never an authorization. */
 export function SendMessage({ request, answer }: { request: MessagePermission; answer: (send: boolean) => void }) {
   const { chatId, by, title, text } = request;
+  // A teammate's chat by its shared id and its owner; one of the user's own by its id, linked as a sent message's is.
+  const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
-    <div className="message-row chat-request pending-request" role="group" aria-label={`Send message to ${by}’s agent ${title}`}>
-      <ChatMessage sharedId={chatId} sender={by} title={title} text={text} status="confirm" defaultOpen hideCopy />
+    <div className="message-row chat-request pending-request" role="group" aria-label={by ? `Send message to ${by}’s agent ${title}` : `Send message to ${title}`}>
+      <ChatMessage {...destination} title={title} text={text} status="confirm" defaultOpen hideCopy />
       {/* What it is, then its buttons on the line under it, at the row's left as every ask's are, the main one first. */}
       <div className="chat-request-actions">
         <span className="field-about"><ActivityDot activity="asking" />Message permission</span>

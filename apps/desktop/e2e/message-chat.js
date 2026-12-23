@@ -125,8 +125,9 @@ async function rejected(page) {
   console.log("ok   rejects self, blank, archived, other account and other device without sending");
 }
 
-// A chat can answer the chat whose message came last, and no other; the chat its answer reaches can't answer that, so chats
-// can't loop. Each message carries the /tool lines of the chat it reaches (mock.ts payloadOf).
+// A chat answers the chat whose message came last unasked; any other send from it asks the user, as does the chat its
+// answer reaches to answer that, so chats can't loop on their own. Each message carries the /tool lines of the chat it
+// reaches (mock.ts payloadOf).
 async function answered(page) {
   const again = send(target, "Did the pull work?");
   const script = [send(third, "Pull the latest changes too."), send(source, again)].join("\n");
@@ -134,32 +135,35 @@ async function answered(page) {
   await box.fill(send(target, script));
   await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
   await box.press("Enter");
-  const asked = (log) => log.findLast((m) => m.role === "user");
-  const tried = (log) => log.slice(log.indexOf(asked(log))).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-message_chat");
+  const last = (log) => log.findLast((m) => m.role === "user");
+  const tried = (log, text) => log.slice(log.findIndex((m) => m.text === text)).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-message_chat");
+  const asks = [];
   const end = Date.now() + 60_000;
   let from;
   let to;
   for (;;) {
     const [state, ...logs] = await page.evaluate((ids) => Promise.all([window.api.getState(), ...ids.map((id) => window.api.readChat(id))]), [source.id, target.id]);
-    if (state.requests.length || state.teammateRequests.length) throw new Error("Unexpected approval for a local message");
     [from, to] = logs.map((log) => log.messages);
-    if (!state.replying.length && asked(from).viaChat && from.at(-1).finished && to.at(-1).finished) break;
-    if (Date.now() > end) throw new Error("Waiting for the answer: " + JSON.stringify(tried(to).map((p) => p.errorText ?? p.output)));
+    const ask = state.requests.find((r) => !asks.some((a) => a.id === r.id));
+    // The third chat's rejected (its chat isn't on screen); the answer's answer approved on its card.
+    if (ask?.chatId === third.id) await page.evaluate((id) => window.api.answerRequest(id, false), ask.id);
+    else if (ask) await thread(page, source).getByRole("group", { name: `Send message to ${target.title}`, exact: true }).getByRole("button", { name: "Approve", exact: true }).click();
+    if (ask) asks.push(ask);
+    else if (!state.replying.length && !state.requests.length && to.at(-1).finished && last(to).text === "Did the pull work?") break;
+    if (Date.now() > end) throw new Error("Waiting for the answer: " + JSON.stringify({ asks, sends: tried(to, script).map((p) => p.output ?? p.errorText) }));
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
-  assert.equal(asked(to).text, script);
-  const [other, back] = tried(to);
-  assert.equal(other?.state, "output-error");
-  assert.match(other.errorText, /answer only that chat/);
+  assert.deepEqual(asks.map((a) => [a.kind, a.threadId, a.chatId, a.title, a.by]), [["message", target.id, third.id, third.title, undefined], ["message", source.id, target.id, target.title, undefined]]);
+  const [other, back] = tried(to, script);
+  assert.deepEqual([other?.state, other?.output?.status], ["output-available", "declined"]);
+  assert.equal(saved(third).messages.length, 2, "nothing reaches a third chat");
   assert.equal(back?.state, "output-available", back?.errorText);
   assert.match(back.output.status, /^(sent|queued)$/, "delivered, or queued while that chat's reply went on");
-  assert.equal(saved(third).messages.length, 2, "nothing reaches a third chat");
-  assert.deepEqual([asked(from).text, asked(from).viaChat], [again, { ...target, answer: true }]);
-  const [loop] = tried(from);
-  assert.equal(loop?.state, "output-error");
-  assert.match(loop.errorText, /Don’t relay or reply/);
-  assert.ok(!to.some((m) => m.text === "Did the pull work?"), "an answer isn't answered");
-  console.log("ok   a chat answers only the chat that messaged it, and its answer can't be answered");
+  const answer = from.find((m) => m.viaChat?.answer);
+  assert.deepEqual([answer?.text, answer?.viaChat], [again, { ...target, answer: true }]);
+  assert.match(tried(from, again)[0]?.output?.status ?? "", /^(sent|queued)$/, "approved");
+  assert.deepEqual(last(to).viaChat, source, "the user's to send, so no answer mark");
+  console.log("ok   a chat answers the chat that messaged it unasked; its other sends, and an answer's answer, ask the user");
 }
 
 async function capture(page, name, open) {

@@ -195,7 +195,8 @@ async function sharedSource(s: Host, teamId: string, source: ThreadHead) {
   return null;
 }
 
-type Sending = { source: ThreadHead; signal: AbortSignal };
+/** `ask`: the user allows it whatever their setting (a chat that can't message unasked: agent/messageChat.ts senderFor). */
+type Sending = { source: ThreadHead; signal: AbortSignal; ask?: boolean };
 
 /** The recipient’s inbox applies the same rules to a teammate and their AI. */
 export async function sendRemoteChat(
@@ -214,7 +215,7 @@ export async function sendRemoteChat(
   const permission = own ? "immediate" : await profileMessages(s.client, s.me.id, "outgoing_agent_messages").catch(() => "ask");
   signal.throwIfAborted();
   if (s !== host) throw new Error("Your account changed.");
-  if (permission !== "immediate" && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
+  if ((permission !== "immediate" || sending.ask) && !(await approve({ id: chat, title, by }))) return { id: chat, title, by, status: "declined" };
 
   const inboxId = await sendApproved(s, recipient, body, sending);
   return own ? { id: chat, title, status: "queued" } : { id: chat, title, by, status: "requested", inboxId };

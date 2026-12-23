@@ -25,7 +25,7 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
     case "env":
       return `Enter ${request.name}`;
     case "message":
-      return `Send a message to ${request.by}’s agent`;
+      return request.by ? `Send a message to ${request.by}’s agent` : `Send a message to ${request.title}`;
     case "plugin":
       return `Connect ${request.server.title}?`;
     case "questions":

@@ -578,16 +578,16 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
     noProject,
   );
-  // The same group dot and task kinds on No project's box as on a project board's (no status or priority: the user's call,
-  // Dec 21).
-  const noProjectBox = { group: await page.locator(".kanban .new-chat .composer-label").count() };
+  // The same task kinds on No project's box as on a project board's, and no group picker in it, as in none (no status or
+  // priority: the user's call, Dec 21; no group picker: Dec 22).
+  const noProjectBox = { group: await page.locator('.kanban .new-chat button[aria-label^="Group"]').count() };
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
   check(
-    same(noProjectBox, { group: 1, makes: ["Session", "Repeats"] }),
-    "No project's box has the same group and task kinds as a project board's",
+    same(noProjectBox, { group: 0, makes: ["Session", "Repeats"] }),
+    "No project's box has the same task kinds as a project board's, and no group picker",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });

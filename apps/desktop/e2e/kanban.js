@@ -568,9 +568,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // Named New session till its first message names it (main/chatNames.ts NEW_TAB).
   const agent = await until(() => savedThreads().find((t) => t.role === "agent" && t.title === "New session"), 10000);
   check(
-    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent",
-    "+ makes an agent with a branch and worktree of its own under the task",
-    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role },
+    !!agent && agent.worktreePath !== TASK && layout().branches[agent.worktreePath] === TASK && fs.existsSync(agent.worktreePath) && agent.role === "agent" && agent.taskId === T.id,
+    "+ makes an agent with a branch and worktree of its own off the task's, linked to the task's own chat",
+    agent && { worktreePath: agent.worktreePath, task: layout().branches[agent.worktreePath], role: agent.role, taskId: agent.taskId },
   );
   await until(async () => (await shownTab()) === "Agent 1");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "its tab, Agent 1, shows, after Main agent", { tabs: await tabs(), shown: await shownTab() });
@@ -602,7 +602,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await page.locator(".alert").waitFor();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
-  // Its mark in the layout goes after its chat (main/projects.ts, forget).
+  // Its mark in the layout goes after its chat (main/sessionLife.ts, forgetFolder).
   await until(() => !(agent.worktreePath in layout().branches), 5000);
   check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Main agent");

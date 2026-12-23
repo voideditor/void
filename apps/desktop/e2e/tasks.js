@@ -5,7 +5,8 @@
 // one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
 // on a card: a new one (propose_session), skipped or started; another merged into its own (propose_session_merge), its chats
-// (another made in its worktree too) then tabs there, its row gone, its work lighting the task's row and its tab.
+// (another made in its worktree too) then tabs there, its row gone, its work lighting the task's row and its tab. Sessions
+// are their chats' links, never their folders: moves change links alone, one in the repository's own checkout merges too.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -172,9 +173,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(BRANCH === path.join(HOME, ".void", "worktrees", "demo", branch), "in the worktrees folder, under its repository's name", BRANCH);
   check(git(BRANCH, "branch", "--show-current") === branch && git(TASK, "branch", "--show-current") === "task", "on a branch of its own; the task stays on its");
   check(fs.existsSync(path.join(BRANCH, "deps/lib.js")), "with the task's ignored files (its dependencies) copied");
-  check(layout().branches?.[BRANCH] === TASK, "the app remembers whose branch it is", layout().branches);
+  check(layout().branches?.[BRANCH] === TASK, "the app remembers what its worktree was made off", layout().branches);
   const branchChat = savedThreads().find((t) => t.worktreePath === BRANCH);
   check(branchChat?.title === "Add the page" && branchChat.messages[0]?.text === "Write the page", "its chat is named after the title, and starts with the prompt", branchChat);
+  check(branchChat?.taskId === T.id, "and it's a tab of the task's by its link, wherever it works", branchChat && { taskId: branchChat.taskId });
   check(started?.link === `[Add the page](void-desktop://chat/${branchChat?.id})`, "start_agent gives its chat's link, for what the agent tells the user of it", started);
   const B = { id: branchChat?.id };
   const answered = await until(() => {
@@ -457,7 +459,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   );
   check(/^Mark as (un)?read U$/.test(planMenu[0] ?? "") && planMenu.filter((entry) => /^Mark as (un)?read/.test(entry)).length === 1, "a task with a reply finished has one read action, its menu's first", planMenu);
 
-  // ---- archiving a task archives its branches; restoring it brings them back
+  // ---- archiving a task archives its tabs' chats and branches; restoring it brings them back
   await showKanban();
   await taskRow("Plan the work").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Archive" }).click();
@@ -466,14 +468,18 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await until(async () => (await state()).projects[0].archived.some((w) => w.path === TASK));
   const archived = (await state()).projects[0];
   check(
-    !archived.worktrees.some((w) => w.path === TASK || w.path === BRANCH) && [TASK, BRANCH].every((p) => archived.archived.some((w) => w.path === p)),
-    "archiving the task archives its branch with it",
+    !archived.worktrees.some((w) => w.path === TASK || w.path === BRANCH) && [TASK, BRANCH].every((p) => archived.archived.some((w) => w.path === p)) && !!saved(T).archivedAt && !!saved(B).archivedAt,
+    "archiving the task archives its tab with it, the tab's branch too",
     { worktrees: archived.worktrees.map((w) => w.label), archived: archived.archived.map((w) => w.label) },
   );
   await page.evaluate((task) => window.api.archiveWorktree("p-demo", task, false), TASK);
   await page.evaluate(() => window.api.getState());
   const restored = (await state()).projects[0];
-  check(restored.worktrees.find((w) => w.path === BRANCH)?.task === TASK && restored.worktrees.some((w) => w.path === TASK), "restoring it brings its branch back, still its", restored.worktrees.map((w) => w.label));
+  check(
+    restored.worktrees.find((w) => w.path === BRANCH)?.from === TASK && restored.worktrees.some((w) => w.path === TASK) && !saved(T).archivedAt && !saved(B).archivedAt && saved(B).taskId === T.id,
+    "restoring it brings its tab back, still its, and the tab's branch",
+    restored.worktrees.map((w) => w.label),
+  );
 
   // ---- deleting a task deletes its branch with it (its agent's)
   await page.evaluate((task) => window.api.deleteWorktree("p-demo", task), TASK);
@@ -505,7 +511,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const made = savedThreads().find((t) => t.title === proposed.title);
   const P = { id: made?.id };
   check(
-    outputOf(message, "propose_session")?.started === true && made?.role === "agent" && made.parentId === O.id && !made.owed && layout().branches[made.worktreePath] === OTHER &&
+    outputOf(message, "propose_session")?.started === true && made?.role === "agent" && made.parentId === O.id && made.taskId === O.id && !made.owed && layout().branches[made.worktreePath] === OTHER &&
       made.messages[0]?.text === proposed.prompt && !made.messages[0]?.app && !made.messages[0]?.viaChat,
     "propose_session, started: a new tab of this session (named as proposed, on a branch of its own), its agent the user's (owing no one a report), its first message the prompt, as the user's",
     made && { output: outputOf(message, "propose_session"), role: made.role, parent: made.parentId, owed: made.owed, branch: layout().branches[made.worktreePath], first: made.messages[0] },
@@ -535,17 +541,19 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(!!saved(M).worktreePath && !(saved(M).worktreePath in layout().branches), "a session of its own to merge, in a worktree of its own", saved(M).worktreePath);
   const beside = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "Check the login page too", title: "Check the login page" }), saved(M).worktreePath);
   const L = { id: beside.threadId };
+  check(saved(L).taskId === M.id && !saved(L).role, "made in a worktree a session works in: that session's tab, linked to it as it's made", { taskId: saved(L).taskId, role: saved(L).role });
 
   // ---- propose_session_merge: never this session itself; asked (Merge), the other's chats tabs here, its row gone from the
-  // board, its worktree this one's branch
+  // board, each still working where it did
   message = await ask(O, tool("propose_session_merge", { session: O.id, reason: "Same work." }));
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_merge")?.errorText ?? ""), "propose_session_merge with its own session: refused, nothing asked");
+  const mergedFrom = saved(M).worktreePath;
   message = await decide(O, tool("propose_session_merge", { session: M.id, reason: "The flaky test is in this work's code." }), "Merge");
   const [joined, alongside] = [saved(M), saved(L)];
   check(
-    outputOf(message, "propose_session_merge")?.merged === true && [joined, alongside].every((t) => t.role === "agent" && t.parentId === O.id && t.tabOrder !== undefined) && layout().branches[joined.worktreePath] === OTHER,
-    "propose_session_merge, merged: its chats (its own, the one beside it) agents of this session's, its worktree this one's branch",
-    { output: outputOf(message, "propose_session_merge"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], branch: layout().branches[joined.worktreePath] },
+    outputOf(message, "propose_session_merge")?.merged === true && [joined, alongside].every((t) => t.role === "agent" && t.parentId === O.id && t.taskId === O.id && t.tabOrder !== undefined && t.worktreePath === mergedFrom) && !(mergedFrom in layout().branches),
+    "propose_session_merge, merged: its chats (its own, the one beside it) tabs of this session's, linked to it, each still working where it did",
+    { output: outputOf(message, "propose_session_merge"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], links: [joined.taskId, alongside.taskId], places: [joined.worktreePath, alongside.worktreePath] },
   );
   check(JSON.stringify(outputOf(message, "propose_session_merge")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
   await until(async () => (await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))).includes("Agent 3"), 5000);
@@ -563,8 +571,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await until(async () => !(await replying(M.id)), 20000);
 
   // ---- moving sessions (docs/design.md): a branch's tab dragged onto its project in the sidebar, asked first (Separate), a
-  // session of its own, its branch its worktree; its row then dragged onto the session's, asked first (Merge), its tab again,
-  // after the others. Each time, the chat that moved and its session's Main agent told by a line
+  // session of its own, still working where it did; its row then dragged onto the session's, asked first (Merge), its tab
+  // again, after the others. Each time, only links change, and the chat that moved and its session's Main agent told by a line
   await showChat("Other work");
   const sideRow = (title) => page.locator(`.project-tasks .row:not(.sub)[data-title="${title}"]`);
   const told = (t, head) => until(() => saved(t).messages.some((m) => m.app && m.text.startsWith(`[agent report] ${head}\n`)), 5000);
@@ -577,25 +585,35 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     await dialog.waitFor({ state: "detached" });
     return asked;
   };
+  const tabAt = saved(P).worktreePath;
   let litOn = await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), projectRow);
   let asked = await answer("Separate");
-  const apart = await until(() => !saved(P).role && !saved(P).parentId && !(saved(P).worktreePath in layout().branches), 5000);
+  const apart = await until(() => !saved(P).role && !saved(P).parentId && !saved(P).taskId, 5000);
   check(
-    apart && JSON.stringify(litOn) === JSON.stringify(["project:p-demo"]) && asked === `Make “${proposed.title}” a session of its own?` && (await told(O, `${proposed.title} left`)) && (await told(P, "This chat left “Other work”")),
-    "a branch's tab dragged onto its project in the sidebar: lit, asked first; a session of its own, its branch its worktree; each told",
-    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, branch: layout().branches[saved(P).worktreePath] },
+    apart && saved(P).worktreePath === tabAt && layout().branches[tabAt] === OTHER && JSON.stringify(litOn) === JSON.stringify(["project:p-demo"]) && asked === `Make “${proposed.title}” a session of its own?` && (await told(O, `${proposed.title} left`)) && (await told(P, "This chat left “Other work”")),
+    "a branch's tab dragged onto its project in the sidebar: lit, asked first; a session of its own, linked to none, its folder as it was; each told",
+    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, at: saved(P).worktreePath },
   );
   await sideRow(proposed.title).waitFor({ timeout: 5000 });
   litOn = await dragTo(page, sideRow(proposed.title), sideRow("Other work"));
   asked = await answer("Merge");
-  const back = await until(() => saved(P).role === "agent" && saved(P).parentId === O.id && layout().branches[saved(P).worktreePath] === OTHER, 5000);
+  const back = await until(() => saved(P).role === "agent" && saved(P).parentId === O.id && saved(P).taskId === O.id, 5000);
   check(
-    back && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === `Merge “${proposed.title}” into “Other work”?` && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
-    "its row dragged onto the session's: that row lit, asked first; its tab again, its worktree a branch of it; each told",
-    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, branch: layout().branches[saved(P).worktreePath] },
+    back && saved(P).worktreePath === tabAt && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === `Merge “${proposed.title}” into “Other work”?` && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
+    "its row dragged onto the session's: that row lit, asked first; its tab again, linked to it, its folder as it was; each told",
+    { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, at: saved(P).worktreePath },
   );
   const tabsAgain = await until(async () => JSON.stringify(await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]) && (await shownTab()) === "Agent 3", 5000);
   check(tabsAgain && (await sideRow(proposed.title).count()) === 0, "after the others, and shown; its row gone", await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place)));
+
+  // ---- a session in the repository's own checkout merged into another (refused while sessions were their folders): its chat
+  // that one's tab, still working in the checkout (the user's call, Dec 22: where they work is "completely independent")
+  const checkout = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "Tidy the readme", title: "Tidy the readme" }), REPO);
+  const C = { id: checkout.threadId };
+  const merging = await page.evaluate(([from, into]) => window.api.planJoin(from, into).then((plan) => plan, (err) => ({ error: err.message })), [C.id, O.id]);
+  await page.evaluate(([from, into]) => window.api.joinSession(from, into), [C.id, O.id]);
+  const inCheckout = await until(() => saved(C).taskId === O.id && saved(C).role === "agent" && saved(C).worktreePath === REPO, 5000);
+  check(merging.kind === "join" && !!inCheckout, "a session in the repository's own checkout merges into another: its tab now, still working in the checkout", { merging, taskId: saved(C).taskId, at: saved(C).worktreePath });
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

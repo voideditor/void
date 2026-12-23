@@ -90,7 +90,7 @@ const saved = () =>
     }
   });
 const byId = (id) => saved().find((t) => t.id === id);
-/** The task each branch is (`layout.branches`: a branch's worktree, its task's), and a worktree's last commit. */
+/** What each branch the app made was made off (`layout.branches`: a branch's worktree, that one's), and a worktree's last commit. */
 const branches = () => {
   const file = path.join(DATA, "sidebar.json");
   return (fs.existsSync(file) && JSON.parse(fs.readFileSync(file, "utf8")).branches) || {};
@@ -312,8 +312,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(!!receipt && !receipt.role && !!receipt.worktreePath && receipt.worktreePath !== TASK, "Run gives the receipt task a separate worktree from the checkout", receipt && { role: receipt.role, worktreePath: receipt.worktreePath });
   const went = await until(() => !!receipt && branches()[byId(receiptAgent?.id)?.worktreePath] === receipt.worktreePath && byId(receiptAgent.id), 15000);
   check(
-    !!went && !went.taskId && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
-    "the agent added before the task started gets its own branch off the task's worktree",
+    !!went && went.taskId === RECEIPT.id && went.worktreePath !== receipt.worktreePath && fs.existsSync(went.worktreePath),
+    "the agent added before the task started gets its own branch off the task's worktree, still the task's tab by its link",
     went && { worktreePath: went.worktreePath, taskId: went.taskId },
   );
   await start(POLICY.id);

@@ -707,14 +707,19 @@ Rename: the user's call, Dec 22, "put group below rename"; G, its groups by thei
 dot), then Archive, Delete…; a chat's with no worktree has Repeats if
 scheduled, Mark as unread, Rename, Group ›, Archive (its chat closed) and Delete…. No Priority or Status anywhere (the
 user's call, Dec 21). Every row of yours has Delete… (the user's call, Dec 19: "u should always have the ability to delete
-a row if it belongs to you"): a worktree's deletes it; one in its repository's own checkout deletes its chats, never the
-checkout (and has no Archive: the checkout isn't the app's).
+a row if it belongs to you"): its chats (its own and its tabs, and theirs: side chats, background agents) and the folders
+the app made that they work in and no other chat does, asked first ("You're about to delete branch db-refactor and its
+chat."; `main/sessionLife.ts`); never the repository's own checkout, nor a worktree the app didn't make (one whose own chat
+works in either has no Archive: neither is the app's to put away).
 
-Stop ends a running reply and Archive takes a task off the board, its chats and files kept.
+Stop ends a running reply and Archive takes a session off the board: its chats closed together (its own, its tabs, and
+theirs), the folders the app made that they work in moved into .archived once no open chat works in one; its chats and
+files kept. Restored (its own chat or a tab of its, from Settings › Closed chats or its Archived notice; or a worktree of
+its, from Archived worktrees), its chats come back together, those closed before it staying closed, and their folders first.
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
 it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
 as it is) (its name and
-the next number: `billing-page-2`), its agents' branches (those with nothing left out of it) off that, so its next pull
+the next number: `billing-page-2`), its tabs' branches (each one only its chats work in, with nothing left out of it) off that, so its next pull
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See history.
 
@@ -1532,9 +1537,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   them between, nor a status's button or picker. A folded section opens as something's added to it, so it shows there: a
   row new on the board or come from the other section (out of Repeats), a bot made; not as a board's first shown, nor for
   a teammate's task first synced in (the user's call, Dec 17: "if something gets added to a category ... it should always
-  do this"). The sidebar shows all your sessions, in board order. An archived task (its menu's Archive: its worktree
-  archived, the app's, or its own chat closed) isn't on the board, nor in the sidebar: Settings has them, to restore or
-  delete (Archived worktrees, Closed chats: each Restore with the one restore icon, `ArchiveRestore`, in both lists; the
+  do this"). The sidebar shows all your sessions, in board order. An archived task (its menu's Archive: its chats closed
+  together, the folders the app made that they work in with them) isn't on the board, nor in the sidebar: Settings has
+  them, to restore or delete (Archived worktrees; Closed chats, a session there by its own chat, its tabs coming back with
+  it: each Restore with the one restore icon, `ArchiveRestore`, in both lists; the
   user's call, Dec 19, "just use the typical restore icon"); one shown (from a link) opens only to read, with the
   borderless Archived notice in place of its input box (see Notice). A task never moves on its own: it rises as you write
   to it. Its state as it's worked out and shared with the team (`TaskStatus`: working, needs you, ready, in PR, backlog,
@@ -1756,8 +1762,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   it); each as wide as its name, at most as a side tab is (220), its name cut short past that, at least 64 (a short name's
   middle never under the × laid over its end). In their order (where they
   were dragged along the bar, else oldest first; one merged in from elsewhere after those there then: `Thread.tabOrder`),
-  the same chats as its row's (each on a branch a tab: one merged in with its branch's agent too), each with its × (an
-  agent on a branch, its branch too), which deletes it after asking. Every tab but the first is dragged along the bar into
+  the same chats as its row's: those linked to its own chat (`Thread.taskId`, shared/sessions.ts), wherever each works (the
+  user's call, Dec 22: "we are simply saying one tab reports to the other. Where they work should be completely independent
+  and unrelated"), a chat's folder only where it works, never whose it is; each with its × (one alone on a branch the app made
+  for it, its branch too), which deletes it after asking. Every tab but the first is dragged along the bar into
   another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
   session's own, dragged, takes the whole session, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
   tab is basically a session"): before its words, what its agent's doing (`tabState`, `chatState`), its status as its row
@@ -1770,12 +1778,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);
-  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
-  its own, as the Main agent's start_agent makes one (a worktree of the task's as it is then, its uncommitted changes
-  too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
-  commit yet, in the task's own worktree; a task with none (in a folder that isn't a repository's), beside
-  its chat, linked to it (`Thread.taskId`: in its row, deleted with it, each on a branch of its own once Start makes the
-  task's worktree) (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
+  then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat linked to the
+  session's own chat (`Thread.taskId`), on a branch of its own, as the Main agent's start_agent makes one (a worktree of
+  where the session's own chat works, as it is then, its uncommitted changes too, a copy, cloned by the copy-on-write tool,
+  marked as made off it, `Worktree.from`, what its work's compared with: no two tabs share a worktree; tabs made one at a
+  time); in a repository with no commit yet, or a folder that isn't a repository's, where the session's own chat works; a
+  session with no worktree yet, in none, each on a branch of its own once Start makes the session's worktree; a chat made
+  from a board's box in a worktree a session works in, that session's tab, linked as it's made
+  (`Thread.role` "agent": its tab and chat are there in the frame + is clicked, as they'll be saved, its
   tab's line counts as its branch will have them (what its task hasn't committed, copied), in the
   task's worktree till its own is made, and what's typed in it waits till then), its tab shown,
   its chat ready to type in. An agent the Main agent starts (start_agent) is a plain chat too, on a branch of its
@@ -1820,15 +1830,14 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   session, it should start a new tab"), made as + makes one, its agent the user's (reporting to no one) and asked the
   prompt as the user's; `propose_session_merge`,
   another of the user's sessions in the project (by its chat's id, from list_chats) merged into the chat's own, when both
-  work on the same thing (`main/sessions.ts`). Merged, the other session's chats (its own, its agents, and in a repository
-  any made in its worktree beside it, from a board's box) are agents of this one's Main agent (`parentId`; their tabs
-  after those there, in the order they had; on a branch, each of its chats a tab), its row gone from the board, and this
-  one's row says what all of them are doing; in a repository, its worktree and its branches are this one's branches
-  (`layout.branches`: Merge branches, history, archive and delete take them with this one's), else each is linked to
-  this one's own chat (`taskId`). Its side chats and background agents stay with the chats they're beside or helping.
-  Only the user's own sessions on this computer, in the same project (and team), both under way, can be merged, the same
-  kind (both in worktrees of the repository, or both without), never one that repeats or works in the repository's own
-  checkout. The call returns the tabs it gained, to reach with `message_agent`; the chats merged in and this session's Main
+  work on the same thing (`main/sessions.ts`). Merged, the other session's chats (its own and its tabs, closed ones too) are
+  linked to this one's own chat (`taskId`), agents of its Main agent (`parentId`; their tabs after those there, in the
+  order they had), its row gone from the board, and this one's row says what all of them are doing; each works where it
+  did: a merge changes links alone, no folder, branch or file (this one's line counts, history, archive and delete go over
+  the folders its chats work in). Its side chats and background agents stay with the chats they're beside or helping.
+  Only the user's own sessions on this computer, in the same project (and team), both under way, can be merged, wherever
+  each works (the repository's own checkout too), never one that repeats (nor one with a tab that does). The call returns
+  the tabs it gained, to reach with `message_agent`; the chats merged in and this session's Main
   agent are told by a line each, as a drag tells them (Moving sessions), but the chat that proposed it, which the
   call's answer tells.
   A child with background agents at work isn't done till their reports are in and that turn's
@@ -1842,17 +1851,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   instead, it should show a modal showing what they are about to do"): every session and tab of yours on this computer
   moves by dragging it. A session (its row in the sidebar, or its own tab, the first) dropped onto another session's row (or
   a tab's row under it), or onto the tab bar shown, is merged into that one, as Merge on `propose_session_merge`'s card
-  merges, by the same rules (Agents): its chats that one's tabs, after its own; in a repository its worktree and branches
-  that one's branches; never one that repeats. A tab (any but a session's own: in its bar, or its row under its session's in
-  the sidebar) dropped onto the sidebar, anywhere but a session's rows (its project lit), is a session of its own, a row in
-  its project, no Main agent over it; dropped onto another session's row (or a tab's row under it), or onto the tab bar
-  shown, that one's tab, after its tabs. It goes alone: the agents it started stay, its session's own chat's now. In a
-  repository it takes its own branch, if it's alone there; else (in its session's own worktree, or on a branch beside
-  another chat) it gets a copy of where it works, uncommitted changes too, as + makes a tab's (with no commit yet to copy
-  from, it stays). A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first,
-  in the app's dialog: its question ("Merge “Fix totals” into “Add the checkout flow”?", "Make “Write the tests” a session of
-  its own?", "Move “Write the tests” to “Fix totals”?"), what it'd do in words (where its chats go, what becomes of its
-  worktree, the agents that stay, who's told), and as it'd look (`.move-preview`): each session it changes by name
+  merges, by the same rules (Agents): its chats that one's tabs, after its own; never one that repeats. A tab (any but a
+  session's own: in its bar, or its row under its session's in the sidebar) dropped onto the sidebar, anywhere but a
+  session's rows (its project lit), is a session of its own, a row in its project, no Main agent over it (linked to none);
+  dropped onto another session's row (or a tab's row under it), or onto the tab bar shown, that one's tab (linked to it),
+  after its tabs. It goes alone: the agents it started stay, its session's own chat's now. Every move changes links alone
+  (the user's call, Dec 22: where chats work "should be completely independent and unrelated" to whose they are): each
+  chat works where it did, no folder, branch, copy or git change. A tab dragged along its own bar takes its place there
+  (Tabs), asking nothing. Each other move asks first, in the app's dialog: its question ("Merge “Fix totals” into “Add the
+  checkout flow”?", "Make “Write the tests” a session of its own?", "Move “Write the tests” to “Fix totals”?"), what it'd do
+  in words (where its chats go, the agents that stay, who's told; a tab that'd keep working in a folder another session's
+  chats work in too, that, in one sentence: "It keeps working in plan-the-work, beside “Plan the work”'s chats."), and as
+  it'd look (`.move-preview`): each session it changes by name
   (`--text-xs`), its tabs as its bar would have them then, its own first, as pills (`--hover`, `--radius-sm`, `--text-sm`),
   the tabs it'd gain lit as a drop target is; then Merge, Separate or Move, or Cancel. What it'd do is the main process's
   (`planJoin`, `planMove`), checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer

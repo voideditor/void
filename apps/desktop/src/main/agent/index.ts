@@ -18,6 +18,7 @@ import { browserTools } from "./browser";
 import { terminalTools } from "./panels";
 import { previewTools } from "./preview";
 import { reviewerPrompt, reviewerTools } from "./review";
+import { sessionTools } from "./sessions";
 import { shellTools, taskTools } from "./shell";
 import { teamLines } from "./team";
 import { userTools } from "./user";
@@ -100,7 +101,9 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...(ctx.review && reviewerTools(ctx.review)),
   };
   if (ctx.background) return { ...tools, ...family };
-  return { ...tools, ...userTools(ctx), ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
+  // Proposing sessions is the user's chats' alone: not a review's, nor a hidden chat asking in its task's.
+  const sessions = !ctx.review && !ctx.requestTarget.reviewer && sessionTools(ctx, store);
+  return { ...tools, ...userTools(ctx), ...sessions, ...(ctx.lead && leadTools(ctx, store, ctx.lead)), ...backgroundTools(ctx, store), ...parentTools(ctx, store), ...family };
 }
 
 /** The project's instructions for agents (AGENTS.md, read by most of them, and Claude Code's CLAUDE.md), as the system prompt has them. */

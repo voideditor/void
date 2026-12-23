@@ -23,7 +23,8 @@ export interface AgentTab {
   /** Its branch's worktree. */
   key: string;
   label: string;
-  attention?: "asking" | "interrupted" | undefined;
+  /** What its agent's doing (taskTabs.ts tabAttention): asking you, at work, or cut off by a quit. */
+  attention?: "asking" | "running" | "interrupted" | undefined;
   onPick: () => void;
   /** Only the owner can close an agent on a shared task. */
   onClose?: CloseAction;
@@ -77,7 +78,7 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, attention: pending, onPick, onClose, lines: counts, read: reach }) => {
-          const icon = pending === "asking" ? <ActivityDot activity="asking" tab /> : tabs.length > 1 && pending === "interrupted" && <InterruptedIcon tab />;
+          const icon = tabIcon(pending, tabs.length > 1);
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
         })}
         {onAddAgent && (
@@ -89,6 +90,18 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
       {scrollbar.bar}
     </Tabs.Root>
   );
+}
+
+/**
+ * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task): asking you, the orange dot, on any tab;
+ * with more than one, so it's told which, at work, Beacon (the dot its task's row has for them all), or cut off by a quit,
+ * Interrupted.
+ */
+function tabIcon(attention: AgentTab["attention"], several: boolean): ReactNode {
+  if (attention === "asking") return <ActivityDot activity="asking" tab />;
+  if (!several) return null;
+  if (attention === "running") return <ActivityDot activity="running" tab />;
+  return attention === "interrupted" && <InterruptedIcon tab />;
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {

@@ -278,3 +278,9 @@
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
+
+/* A proposed session's or merge's icon, where a plugin's logo is: --muted, as every icon beside words is. */
+.asks-proposal-icon {
+  flex: none;
+  color: var(--muted);
+}

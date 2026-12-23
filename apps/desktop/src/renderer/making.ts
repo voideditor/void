@@ -148,12 +148,15 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
 /**
  * A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
  * Agent N among the task's agents (its branches' too), with the latest settings a task's chats start with (`ai`'s).
- * Shown in the task's worktree till its own branch is made.
+ * Shown in the task's worktree till its own branch is made; a task with no worktree's, or one in a folder that isn't a
+ * repository's, linked to its own chat (`taskId`).
  */
 export function agentBeingMade(state: AppState, manager: ThreadHead, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = manager;
-  const branches = new Set(state.projects.find((p) => p.id === projectId)?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
-  const ofTask = (t: ThreadHead) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
+  const project = state.projects.find((p) => p.id === projectId);
+  const linked = worktreePath === null || !project?.git;
+  const branches = new Set(project?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
+  const ofTask = (t: ThreadHead) => (linked ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
   const inTask = state.threads.filter((t) => !t.archivedAt && ofTask(t));
   const teamId = manager.teamId ?? state.cloud.currentTeam;
   const now = Date.now();
@@ -162,7 +165,7 @@ export function agentBeingMade(state: AppState, manager: ThreadHead, id: string,
     projectId,
     worktreePath,
     worktreeLabel,
-    ...(worktreePath === null && { taskId: manager.id }),
+    ...(linked && { taskId: manager.id }),
     title: `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`,
     createdAt: now,
     updatedAt: now,

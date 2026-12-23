@@ -11,7 +11,7 @@ import { going } from "../replies";
 import { acceptIncoming } from "../steering";
 import type { Store } from "../store";
 import { listedIn } from "../teamProjects";
-import { parentOf } from "./agents";
+import { rootOf } from "./agents";
 import { tool, type ToolContext } from "./context";
 import { incomingSaved } from "./incoming";
 
@@ -34,19 +34,6 @@ function checkHere(chat: ThreadHead, sender: Thread["creator"]): void {
   if (isHiddenChat(chat) || chat.reviewFor || chat.readOnly || chat.archivedAt !== undefined || chat.unassigned) throw new Error("This chat is not available for messages.");
   if (!ownsSession(chat, sender?.id) || (chat.deviceId && chat.deviceId !== installId())) throw new Error("This chat belongs to another account or device.");
   if ((chat.teamId ?? null) !== cloudState().currentTeam) throw new Error("This chat isn’t in the current team.");
-}
-
-/** Walk only the parent chain, not the whole family, including agents from before parentId was saved. */
-async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
-  const seen = new Set<string>();
-  let root = chat;
-  while (root.parentId || root.role === "agent") {
-    seen.add(root.id);
-    const parent = await parentOf(store, root);
-    if (!parent || seen.has(parent.id)) throw new Error("This agent’s parent is no longer available.");
-    root = parent;
-  }
-  return root;
 }
 
 /** An automatic reply, including one that resumes with a report, must not start a chat-to-chat loop. */

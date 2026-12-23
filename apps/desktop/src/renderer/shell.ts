@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { flushSync } from "react-dom";
+import { byTabOrder } from "../shared/newChat";
 import { isSideChat, type AgentThread, type AiSettings, type AppState, type NewProjectKind, type Project, type RepoReviewer, type ThreadInfo, type Worktree } from "../shared/types";
 import { api } from "./api";
 import { agentKey, NEW_TAB } from "./ChatTabs";
@@ -117,9 +118,9 @@ export interface AgentChat {
 }
 
 /**
- * A task's agents, as its header's tabs have them, oldest first; every task's (so any can have more): in its worktree, its
- * chats but its own, and on each of its branches, the first; those linked to its own chat (a task with no worktree's, `task`
- * none).
+ * A task's agents, as its header's tabs have them, oldest first (one merged in from a session of its own, as it joined:
+ * byTabOrder); every task's (so any can have more): in its worktree, its chats but its own, and on each of its branches, the
+ * first; those linked to its own chat (a task with no worktree's, `task` none).
  */
 function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
@@ -129,7 +130,7 @@ function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): A
         ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
       ]
     : [];
-  return [...inWorktree, ...linked].sort((a, b) => a.chat.createdAt - b.chat.createdAt);
+  return [...inWorktree, ...linked].sort((a, b) => byTabOrder(a.chat, b.chat));
 }
 
 /** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */

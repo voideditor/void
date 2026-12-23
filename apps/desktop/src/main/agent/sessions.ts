@@ -1,0 +1,63 @@
+import { z } from "zod";
+import { chatLink } from "../../shared/chatLinks";
+import type { RequestAnswer } from "../../shared/types";
+import { mergePlan, mergeSessions, sessionOf, startSession } from "../sessions";
+import { stateChanged } from "../state";
+import type { Store } from "../store";
+import { familyOf } from "./agents";
+import { tool, type ToolContext } from "./context";
+import { NOT_ASKED, WROTE_INSTEAD } from "./user";
+
+const REASON = z.string().trim().min(1).max(500).describe("Why, in a sentence the user sees");
+
+/** Skipped (Skip, null), or passed over by a message the user wrote in the chat instead (false). */
+const skipped = (answer: RequestAnswer) => ({ skipped: true as const, note: answer === false ? WROTE_INSTEAD : "The user skipped this. Don't propose it again unless they ask." });
+
+/**
+ * A chat's (but a background agent's or a review's): a new session to propose to the user, made only as they start it; and
+ * another of their sessions to merge into its own, its chats this one's tabs then (docs/design.md, Agents; main/sessions.ts).
+ */
+export function sessionTools(ctx: ToolContext, store: Store) {
+  return {
+    propose_session: tool({
+      description:
+        "Propose a new session when work deserves one of its own, apart from this one: its own row on the user's board, with its own agent (in a repository, in a new worktree off the checkout, as the board makes one). It waits for the user to start or skip it. Started, its first message is your prompt, sent as the user's. For help with this session's own work, use start_agent or start_background_agent instead.",
+      inputSchema: z.strictObject({
+        title: z.string().trim().min(1).max(80).describe('Its name, two to six words in sentence case, e.g. "Fix the flaky login test"'),
+        prompt: z.string().trim().min(1).max(20_000).describe("Everything its agent needs to do the work: it can't see this chat"),
+        reason: REASON,
+      }),
+      execute: async ({ title, prompt, reason }, { toolCallId }) => {
+        const session = await sessionOf(store, await store.need(ctx.threadId));
+        if (ctx.signal.aborted || (await ctx.unread?.())) return { shown: false, note: NOT_ASKED };
+        const answer = await ctx.ask(toolCallId, { kind: "session", title, prompt, reason });
+        if (answer !== true) return skipped(answer);
+        const id = await startSession(session, { title, prompt });
+        return { started: true, id, title, link: chatLink(title, id) };
+      },
+    }),
+    propose_session_merge: tool({
+      description:
+        "Propose merging another of the user's sessions in this project into this one, when both work on the same thing: its chats become agent tabs of this session (in a repository, its worktree a branch of this one's), and its row leaves the board. It waits for the user to merge or skip it. Find the session with list_chats (kind task).",
+      inputSchema: z.strictObject({
+        session: z.string().trim().min(1).describe("The other session's chat id, from list_chats or search_chats"),
+        reason: REASON,
+      }),
+      execute: async ({ session, reason }, { toolCallId }) => {
+        const into = await sessionOf(store, await store.need(ctx.threadId));
+        const other = await store.thread(session.toLowerCase());
+        if (!other) throw new Error("No session on this computer has that id. Check list_chats.");
+        const from = await sessionOf(store, other);
+        const plan = await mergePlan(store, into, from);
+        if (ctx.signal.aborted || (await ctx.unread?.())) return { session: from.title, shown: false, note: NOT_ASKED };
+        const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, chats: 1 + plan.agents.length, reason });
+        if (answer !== true) return { session: from.title, ...skipped(answer) };
+        const moved = await mergeSessions(store, into, from, plan);
+        stateChanged();
+        const family = await familyOf(store, await store.need(into.id));
+        const tabs = family.filter((m) => moved.includes(m.chat.id)).map((m) => ({ id: m.chat.id, tab: m.tab ?? m.chat.title, title: m.chat.title }));
+        return { merged: true, session: from.title, tabs, note: "Its chats are agents of this session now: reach them with message_agent by tab." };
+      },
+    }),
+  };
+}

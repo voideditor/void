@@ -41,6 +41,13 @@ export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
   return [...ids];
 }
 
+/**
+ * A task's agents' tabs' order (Agent 1, 2…), the main process's and the page's alike: by when each was made, or one merged in
+ * from a session of its own (`joinedAt`), when it joined, after those there then; those that joined together, by age.
+ */
+export const byTabOrder = (a: Pick<ThreadHead, "createdAt" | "joinedAt">, b: Pick<ThreadHead, "createdAt" | "joinedAt">): number =>
+  (a.joinedAt ?? a.createdAt) - (b.joinedAt ?? b.createdAt) || a.createdAt - b.createdAt;
+
 /** A file's name without its folder or extension: "notes" for "docs/notes.md". */
 function fileStem(filename: string): string {
   const base = filename.split(/[\\/]/).at(-1) ?? "";

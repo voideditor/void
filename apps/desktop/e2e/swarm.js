@@ -1,7 +1,8 @@
 // A task's swarm (docs/design.md, A task): its Main agent's tab, and + for an agent, a plain chat on a branch of its own
 // off the task's (a worktree of its own), its tab there at once, no page swapped in meanwhile and nothing frozen,
 // nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
-// agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat. Deleting the task deletes
+// agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat, as a plain folder's tasks' agents
+// are (a tab each, no row of their own; at work, their tab and their task's row say so). Deleting the task deletes
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
 // project's tasks on one board. A board's name typed in place: no box, picked out to type over. No project: a project as
 // any other, its own repository, a task sent there in a worktree, with +.
@@ -26,6 +27,7 @@ const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
 const REPO = path.join(WORK, "demo");
 const OTHER = path.join(WORK, "site");
+const NOTES = path.join(WORK, "notes"); // a plain folder, no repository's
 const HOME = path.join(WORK, "home");
 const TASK = path.join(HOME, ".void", "worktrees", "demo", "checkout");
 
@@ -38,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 fs.rmSync(WORK, { recursive: true, force: true });
-for (const dir of [DATA, path.join(DATA, "threads"), REPO, OTHER, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
+for (const dir of [DATA, path.join(DATA, "threads"), REPO, OTHER, NOTES, BIN, HOME]) fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(BIN, "gh"), "#!/bin/sh\necho '[]'\n", { mode: 0o755 });
 const env = { ...process.env, HOME, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
 for (const repo of [REPO, OTHER]) {
@@ -53,7 +55,7 @@ execFileSync("git", ["worktree", "add", "-qb", "checkout", TASK], { cwd: REPO, e
 const README = "# Demo\n\nThe checkout page, under way.\n";
 fs.writeFileSync(path.join(TASK, "README.md"), README);
 fs.writeFileSync(path.join(TASK, "checkout.md"), "Not committed yet.\n");
-fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }]));
+fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: REPO }, { id: "p-site", name: "site", path: OTHER }, { id: "p-notes", name: "notes", path: NOTES }]));
 if (mode === "git") fs.writeFileSync(path.join(DATA, "worktree-mode.json"), JSON.stringify({ mode }));
 const at = Date.now() - 3_600_000;
 const chat = (n, title, extra) => ({
@@ -74,7 +76,9 @@ const RECEIPT = chat(1, "Show a receipt on the checkout page", { unassigned: tru
 const POLICY = chat(2, "Write the privacy policy", { unassigned: true });
 const SITE = chat(4, "Redo the landing", { projectId: "p-site", unassigned: true });
 const NOTE = chat(5, "Draft the release note", { unassigned: true });
-for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+// A session in a folder that isn't a repository's.
+const WRITE = chat(6, "Write the notes", { projectId: "p-notes", worktreePath: NOTES, worktreeLabel: "notes", messages: [{ id: "m-6", role: "user", text: "Write the notes", createdAt: at }, { id: "r-6", role: "assistant", text: "Written.", createdAt: at }] });
+for (const t of [MANAGER, RECEIPT, POLICY, SITE, NOTE, WRITE]) fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
 /** The chats saved, each read as it is: one deleted (or being written) between its listing and its reading isn't. */
 const saved = () =>
   fs.readdirSync(path.join(DATA, "threads")).filter((f) => f.endsWith(".json")).flatMap((f) => {
@@ -350,6 +354,20 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await until(async () => (await showing()) === ids["Agent 1"], 3000);
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Agent 1" && (await showing()) === ids["Agent 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
+
+  // ---- + in a folder that isn't a repository's: its agent there, linked to the session's chat (taskId), a tab, never a row of
+  // its own; at work, its tab and the session's row say so
+  await page.locator(".tree .row-main").filter({ has: page.locator(".label", { hasText: /^notes$/ }) }).click();
+  await addAgent(WRITE.title);
+  const noter = await until(() => saved().find((t) => t.role === "agent" && t.projectId === "p-notes"), 15000);
+  check(noter?.taskId === WRITE.id && noter.worktreePath === NOTES && same(await tabs(), ["Main agent", "Agent 1"]), "+ in a plain folder: its agent there, linked to the session's chat, its tab", noter && { taskId: noter.taskId, worktreePath: noter.worktreePath, tabs: await tabs() });
+  await page.fill(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "/tool@3000 list_agents {}");
+  await page.press(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "Enter");
+  const tabLit = await until(() => page.locator('.main-header .main-tab-item:has-text("Agent 1") .activity-dot[data-activity="running"]').count(), 3000);
+  await page.locator(".page-title .crumb").click();
+  const rowLit = await until(() => row(WRITE.title).locator('.activity-dot[data-activity="running"]').count(), 3000);
+  check(!!tabLit && !!rowLit && (await row("Agent 1").count()) === 0, "at work: its tab's dot, and the session's row, the only one (no row of the agent's)", { tabLit, rowLit });
+  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
 
   // ---- the sidebar's Projects: every project's tasks, each with its project's name
   await page.locator(".sidebar-head-label").click();

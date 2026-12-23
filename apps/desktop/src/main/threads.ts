@@ -192,15 +192,18 @@ const change = (threadId: string, edit: (thread: Thread) => void) => stated(stor
 /** Agents made one at a time: each numbered after those before it, and no two branches made in a repository at once. */
 const makingAgents = oneAtATime();
 
-type Place = Pick<Thread, "worktreePath" | "worktreeLabel">;
+type Place = Pick<Thread, "worktreePath" | "worktreeLabel" | "taskId">;
 
 /**
  * Where a task's agent works: on a branch of its own off the task's last commit (branchOf), so no two agents share a worktree;
- * in a repository with no commit to branch from yet, in the task's worktree.
+ * in a repository with no commit to branch from yet, in the task's worktree; in a folder that isn't a repository's, there too,
+ * linked to the task's own chat (`taskId`), as a task with none's are, so it's a tab of the task's, not a row of its own.
  */
-async function agentPlace(projectId: string | null, task: { worktreePath: string; worktreeLabel: string }, title: string): Promise<Place> {
+async function agentPlace(projectId: string | null, task: { id: string; worktreePath: string; worktreeLabel: string }, title: string): Promise<Place> {
   const repo = (await liveProject(projectId))?.path;
-  return repo && (await hasCommit(repo)) ? placeOf(await branchOf(store, repo, task.worktreePath, title)) : task;
+  if (repo && (await hasCommit(repo))) return placeOf(await branchOf(store, repo, task.worktreePath, title));
+  const place = { worktreePath: task.worktreePath, worktreeLabel: task.worktreeLabel };
+  return repo && (await worktreesOf(repo)).git ? place : { ...place, taskId: task.id };
 }
 
 /**
@@ -219,7 +222,7 @@ function saveAgent(id: string, task: string): Promise<void> {
     const inTask = (t: ThreadHead) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
     const now = Date.now();
     const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
-    const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { worktreePath, worktreeLabel }, title);
+    const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { id: manager.id, worktreePath, worktreeLabel }, title);
     const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), role: "agent", parentId: manager.id, ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);
   });
@@ -295,10 +298,10 @@ async function start(threadId: string, to?: "in_progress") {
   await makingAgents(async () => {
     for (const agent of await agentsLinkedTo(threadId)) {
       // A branch that can't be made: the task's worktree, as Start's made, its agent no less there.
-      const place = worktree ? await agentPlace(thread.projectId, { worktreePath: worktree.path, worktreeLabel: worktree.label }, agent.title).catch(() => placeOf(worktree)) : placeOf(null);
+      const place: Place = worktree ? await agentPlace(thread.projectId, { id: threadId, worktreePath: worktree.path, worktreeLabel: worktree.label }, agent.title).catch(() => placeOf(worktree)) : placeOf(null);
       await store.update(agent.id, (t) => {
         Object.assign(t, place);
-        if (worktree) delete t.taskId;
+        if (worktree && place.taskId === undefined) delete t.taskId;
       });
     }
   });

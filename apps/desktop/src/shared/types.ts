@@ -7,8 +7,8 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { QuestionRequest, TextRequest } from "./questions";
-export { answersTaken, isActionQuestion, replyTaken, type Question, type QuestionRequest, type TextRequest } from "./questions";
+import type { MergeProposal, QuestionRequest, SessionProposal, TextRequest } from "./questions";
+export { answersTaken, isActionQuestion, replyTaken, type MergeProposal, type Question, type QuestionRequest, type SessionProposal, type TextRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 
@@ -222,11 +222,14 @@ export interface AppUpdate {
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
 export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
 
-/** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
+/**
+ * A tool call waiting for the user to approve it, answer questions, add a plugin, provide a secret for project commands, or
+ * start a new session or merge another into its own.
+ */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
   | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest | PluginRequest
+  | EnvRequest | PluginRequest | SessionProposal | MergeProposal
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
@@ -397,6 +400,11 @@ export interface ThreadHead {
   parentId?: string;
   /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
+  /**
+   * When it joined its task's tabs from a session of its own, merged in (main/sessions.ts): its tab goes after those there then
+   * (byTabOrder), so theirs keep their names.
+   */
+  joinedAt?: number;
   /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
   stopped?: { at: number; by: StopBy };
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */

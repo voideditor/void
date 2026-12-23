@@ -1,4 +1,5 @@
 import { chatLink } from "../../shared/chatLinks";
+import { byTabOrder } from "../../shared/newChat";
 import { CUT, ENDED } from "../../shared/reports";
 import { savedLog } from "../../shared/messages";
 import type { Message, StopBy, Thread, ThreadHead, ThreadInfo, WorkItem, WorkLog } from "../../shared/types";
@@ -57,12 +58,13 @@ function finalAnswer(last: Message | undefined, state: AgentState): string {
 }
 
 /**
- * A chat's children, oldest first: those it started (`parentId`); a task's own chat's, its task's agents from before agents had
- * parents too (on its branches, or linked to it).
+ * A chat's children, in their tabs' order (oldest first; one merged in from a session of its own, as it joined: byTabOrder):
+ * those it started or took in (`parentId`); a task's own chat's, its task's agents from before agents had parents too (on its
+ * branches, or linked to it).
  */
 async function childrenIn(store: Store) {
   const [{ branches }, threads] = await Promise.all([store.layout(), store.threads()]);
-  const agents = threads.filter((t) => !t.archivedAt && (t.role === "agent" || t.role === "background")).sort((a, b) => a.createdAt - b.createdAt);
+  const agents = threads.filter((t) => !t.archivedAt && (t.role === "agent" || t.role === "background")).sort(byTabOrder);
   return (chat: ThreadHead) => {
     const ofTask = (t: ThreadInfo) => !chat.role && t.role === "agent" && (t.taskId === chat.id || (!!t.worktreePath && !!chat.worktreePath && branches[t.worktreePath] === chat.worktreePath));
     return agents.filter((t) => t.projectId === chat.projectId && (t.parentId ? t.parentId === chat.id : ofTask(t)));
@@ -210,6 +212,19 @@ export async function parentOf(store: Store, chat: ThreadHead): Promise<ThreadHe
   if (chat.taskId) return store.info(chat.taskId);
   const task = chat.worktreePath ? (await store.layout()).branches[chat.worktreePath] : undefined;
   return (task && (await store.threads()).find((t) => t.worktreePath === task && !t.role && !t.archivedAt)) || null;
+}
+
+/** Its task's own chat: up its parents only, not the whole family, including agents from before parentId was saved. */
+export async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
+  const seen = new Set<string>();
+  let root = chat;
+  while (root.parentId || root.role === "agent") {
+    seen.add(root.id);
+    const parent = await parentOf(store, root);
+    if (!parent || seen.has(parent.id)) throw new Error("This agent’s parent is no longer available.");
+    root = parent;
+  }
+  return root;
 }
 
 /** A line for its parent, which wakes nothing: it was stopped by you, archived, deleted, or cut off as the app quit. */

@@ -1,8 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
-import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
+import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X, type LucideIcon } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactElement } from "react";
 import { reportBody, reportedAs } from "../shared/reports";
@@ -11,6 +10,7 @@ import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/t
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
 import { Markdown } from "./Markdown";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
+import { isProposal, proposalLine } from "./proposalLines";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { BotIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
@@ -224,10 +224,11 @@ const TOOLS: [string, Describe][] = [
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 
 function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"): Step {
+  const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
+  if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result));
   if (name === "propose_plugin") {
     const requested = str(inputOf(part).name);
     if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
-    const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
     return named(Blocks, proposalLabel(requested, result));
   }
   const plugin = pluginCall(name, part.title);

@@ -21,6 +21,28 @@ export interface TextRequest {
   what: string;
 }
 
+/**
+ * A new session an agent proposes (propose_session; docs/design.md, Asks): its name, what it's to be asked, and why. Made, in the
+ * agent's project, only as the user starts it.
+ */
+export interface SessionProposal {
+  kind: "session";
+  title: string;
+  prompt: string;
+  reason: string;
+}
+
+/**
+ * Another of the user's sessions an agent proposes merging into its own (propose_session_merge): its name, how many of its chats
+ * become tabs here, and why. Merged only as the user merges it.
+ */
+export interface MergeProposal {
+  kind: "merge";
+  title: string;
+  chats: number;
+  reason: string;
+}
+
 /** Their answers to `questions`, as they're taken: each one given, trimmed and cut to 4,000 characters, by its question; none, null. */
 export function answersTaken(questions: Pick<Question, "question">[], answer: unknown): Record<string, string> | null {
   if (typeof answer !== "object" || answer === null) return null;

@@ -31,10 +31,17 @@ export function reachTab(chat: Pick<ThreadInfo, "id" | "projectId">, worktree: s
   readChangesOf(chat.projectId, worktree);
 }
 
+/**
+ * What a tab's agent is doing, by its tab's icon (ChatTabs), as its task's row says of them all together (shared/kanban.ts
+ * taskStatus): asking you (a teammate's request, a question or an approval its reply waits on), at work (a reply, its
+ * background agents or commands), or cut off by a quit.
+ */
 export function tabAttention(state: AppState, chat: ThreadInfo | undefined): AgentTab["attention"] {
   if (!chat) return;
-  if (state.teammateRequests.some((request) => request.chatId === chat.id)) return "asking";
-  return chat.stopped?.by === "quit" && !state.replying.includes(chat.id) ? "interrupted" : undefined;
+  const { id } = chat;
+  if (state.teammateRequests.some((r) => r.chatId === id) || state.requests.some((r) => r.threadId === id) || chat.awaiting) return "asking";
+  if (state.replying.includes(id) || (state.subagents[id] ?? 0) > 0 || state.work[id]?.some((w) => w.background && w.endedAt === null)) return "running";
+  return chat.stopped?.by === "quit" ? "interrupted" : undefined;
 }
 
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {

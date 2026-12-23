@@ -1287,7 +1287,8 @@ whose line opens its page.
 ### Asks — `Asks`, `.asks`
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
-(`ask_user_text`), request a secret (`ask_user_env_var`) or suggest a plugin (`propose_plugin`). Void also asks for permission to run tools,
+(`ask_user_text`), request a secret (`ask_user_env_var`), suggest a plugin (`propose_plugin`), propose a new session
+(`propose_session`) or propose merging another session into its own (`propose_session_merge`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
@@ -1323,8 +1324,9 @@ The bubble lets the user copy the answer. A text prompt appears once, on the wai
 version's, above the user's next message; never above a steer, sent before its reply ended asking). A text or choice
 question asked while the user's messages wait isn't asked at all (no card, no notification, no line left in the chat): its
 agent's told they wrote without seeing it and that their words come next, to answer, then ask again if it still needs to.
-Sending a regular message skips the choice and text questions, message drafts and plugin proposals waiting in that
-chat once the message is saved or queued. It never approves a tool or installs a plugin.
+Sending a regular message skips the choice and text questions, message drafts and proposals (a plugin, a session, a
+merge) waiting in that chat once the message is saved or queued. It never approves a tool, installs a plugin, or starts or
+merges a session.
 Skipping the whole batch completes the call and leaves no question in the conversation.
 Other calls keep their lines. A failed call replaces its tool icon
 with a yellow `TriangleAlert` (13px, `--warning`, “Tool failed”).
@@ -1349,6 +1351,17 @@ package offers **+ Add** and **Skip**, with confirmation of its command before i
 Keys stay in the setup dialog, never in the chat. The card waits through sign-in. Cancel or failure leaves it open to
 retry or skip. Once connected, even from elsewhere, the card closes without a second prompt. The agent can use the plugin
 in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
+
+A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
+`Merge` for a merge) and question (“Start “Fix the flaky login test”?”, “Merge “Fix login” into this session?”), a line of
+what it'd be (`--text-sm`, `--muted`: “New session”, “Its 3 chats become tabs here”), the agent's reason (`--text-md`), and
+for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Merge**, then
+**Skip**; no default submit, so only a click starts or merges one. Started, the session is made in the proposing chat's
+project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
+its first message the user's, and its reply starts: its row comes as its worktree's made, as an agent's tab does. Merged, the
+other session's own chat and its agents become agent tabs of this one (Agents). The call's line says how it went: “Started
+“Fix the flaky login test””, “Merged “Fix login” into this session”, or Skipped. Sending a message skips a proposal waiting,
+as it does a plugin's.
 
 ### Empty — `EmptyState`, `.empty`
 
@@ -1697,7 +1710,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   place, even on an agent’s tab. The field starts with the whole title selected. Enter or clicking away saves;
   Escape or an empty title keeps the original. A teammate’s title is read-only.
   The tab bar starts with Main agent, then Agent 1, Agent 2…,
-  oldest first, each with its × (an agent on a branch, its branch too), which deletes it after asking;
+  oldest first (one merged in from a session of its own, after those there as it joined, so theirs keep their names:
+  `Thread.joinedAt`), each with its × (an agent on a branch, its branch too), which deletes it after asking. Before a
+  tab's words, what its agent's doing (`tabAttention`), as its row says of them all together: asking you, the orange dot
+  (`ActivityDot`, on any tab); with more than one tab, so it's told which, at work (a reply, its background agents or
+  commands), Beacon, and cut off by a quit, Interrupted; else nothing;
   then + at the very right, on every task (its tooltip "New agent ⌘T"; ⌘T too): a new agent, a plain chat on a branch of
   its own, as the Main agent's start_agent makes one (a worktree of the task's as it is then, its uncommitted changes
   too, a copy, cloned by the copy-on-write tool, `Worktree.task` the task's: no two agents share a worktree; agents made one at a time); in a repository with no
@@ -1742,6 +1759,17 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A delegated turn sends one final answer, not progress or a separate recap, to the original parent, even when another
   agent messaged it. Direct messages arrive independently. Completion reports start a single parent turn after the
   children finish. If the parent is busy, they wait for it to finish.
+  Any chat but a background agent's or a review's can propose sessions, the user deciding on a card (Asks):
+  `propose_session`, a new one of its own (its row on the board, its agent asked the prompt); `propose_session_merge`,
+  another of the user's sessions in the project (by its chat's id, from list_chats) merged into the chat's own, when both
+  work on the same thing (`main/sessions.ts`). Merged, the other session's own chat and its agents are agents of this one's
+  Main agent (`parentId`; their tabs after those there, in the order they had), its row gone from the board, and this
+  one's row says what all of them are doing; in a repository, its worktree and its branches are this one's branches
+  (`layout.branches`: Merge branches, history, archive and delete take them with this one's), else each is linked to
+  this one's own chat (`taskId`). Its side chats and background agents stay with the chats they're beside or helping.
+  Only the user's own sessions on this computer, in the same project (and team), both under way, can be merged, the same
+  kind (both in worktrees of the repository, or both without), never one that repeats or works in the repository's own
+  checkout. The call returns the tabs it gained, to reach with `message_agent`.
   A child with background agents at work isn't done till their reports are in and that turn's
   over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or

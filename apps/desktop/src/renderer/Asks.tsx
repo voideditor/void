@@ -1,11 +1,14 @@
 import type { UIMessage } from "ai";
-import { ArrowUpRight, Blocks, Check, Hourglass, KeyRound, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Blocks, Check, Hourglass, KeyRound, Merge, MessageCircle, MessageCircleQuestion, Minus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 import { Checkbox, RadioGroup } from "radix-ui";
-import { Suspense, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
+import { Suspense, useRef, useState, type Dispatch, type MouseEvent, type Ref, type SetStateAction } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
-import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { isActionQuestion, type EnvRequest, type KeyScope, type MergeProposal, type MessagePermission, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type SessionProposal, type UserRequest } from "../shared/types";
+import { Shell } from "./AskShell";
 import { SendMessage } from "./ChatMessage";
+import { ProposalStep } from "./ProposalStep";
+import { SessionIcon } from "./stateIcons";
 import { Tip } from "./Tip";
 import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
 import "./Asks.css";
@@ -16,7 +19,7 @@ requestIdleCallback(() => void PluginStep.preload());
 
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
-  | ((QuestionRequest | MessagePermission | PluginRequest) & { answer: (answer: RequestAnswer) => void })
+  | ((QuestionRequest | MessagePermission | PluginRequest | SessionProposal | MergeProposal) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; send?: (text: string) => void }
@@ -61,6 +64,10 @@ function tabOf(step: Step, answers: Answers): [LucideIcon, string] {
       return [ask.icon, clip(ask.title)];
     case "plugin":
       return [Blocks, clip(ask.server.title)];
+    case "session":
+      return [SessionIcon, clip(ask.title)];
+    case "merge":
+      return [Merge, clip(ask.title)];
     case "secret":
       return [KeyRound, ask.name];
     case "text":
@@ -126,44 +133,14 @@ function Shown({ step, count, answers, setAnswers, onNext, onDone }: ShownProps)
       return <ApprovalStep ask={ask} count={count} onDone={onDone} />;
     case "plugin":
       return <Suspense fallback={null}><PluginStep ask={ask} count={count} onDone={onDone} /></Suspense>;
+    case "session":
+    case "merge":
+      return <ProposalStep ask={ask} count={count} onDone={onDone} />;
     case "secret":
       return <SecretStep ask={ask} count={count} onDone={onDone} />;
     case "text":
       return <TextStep ask={ask} count={count} onDone={onDone} />;
   }
-}
-
-interface ShellProps {
-  about?: string | undefined;
-  title: ReactNode;
-  count: string | null;
-  /** Enter in a field. For actions this sends only the typed reply. */
-  onSubmit?: () => void;
-  buttons?: ReactNode;
-  children?: ReactNode;
-}
-
-/** A step: what it's about, its question or line, what answers it; under it its buttons at its left (its main one first), how far along at its right. */
-export function Shell({ about, title, count, onSubmit, buttons, children }: ShellProps) {
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    onSubmit?.();
-  };
-  return (
-    <form className="asks-shown" onSubmit={submit}>
-      <div className="asks-body">
-        {about && <p className="asks-about">{about}</p>}
-        <p className="asks-title">{title}</p>
-        {children}
-      </div>
-      {(count || buttons) && (
-        <div className="asks-foot">
-          {buttons}
-          {count && <span className="asks-count">{count}</span>}
-        </div>
-      )}
-    </form>
-  );
 }
 
 /** Both layouts return answers by question. Skipped questions have no entry. */
@@ -400,6 +377,8 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "message":
     case "plugin":
     case "questions":
+    case "session":
+    case "merge":
       return { ...request, key, about: request.reviewer, answer };
     case "text":
       return { kind: "text", key, about: request.reviewer ?? "Waiting for you", what: request.what, send: answer };

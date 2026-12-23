@@ -486,7 +486,9 @@ function installRecorder() {
     const at = frames.findIndex((f) => JSON.stringify(f) !== first);
     const after = at > 0 ? frames.slice(at) : [];
     const odd = after.filter((f) => strip(f) !== strip(frames.at(-1)));
-    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1)));
+    // What the first odd frame has that the last hasn't, first, as `short` leaves some out.
+    const unlike = odd.length ? Object.keys(odd[0]).filter((k) => !changing.includes(k) && JSON.stringify(odd[0][k]) !== JSON.stringify(frames.at(-1)[k])).map((k) => `${k}: ${JSON.stringify(odd[0][k])} → ${JSON.stringify(frames.at(-1)[k])}`) : [];
+    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, [...unlike, ...short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1))]);
     check(after.every((f) => f.gap === null || f.gap <= 1), `${what}: at its bottom in every frame`, short(after.filter((f) => f.gap > 1)));
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
     return after;

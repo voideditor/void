@@ -271,7 +271,7 @@ const savedThreads = () => savedChats(DATA);
         { timeout: 5000 },
       )
       .then(() => true, () => false);
-  /** The shown task's chats' tabs over its chat, in order, the shown one starred: its own chat's (Main agent), then its agents'. */
+  /** The shown task's chats' tabs over its chat, by their names, in order, the shown one starred: its own (the session's title), then its other tabs'. */
   const chatTabs = () =>
     page.evaluate(() =>
       [...document.querySelectorAll(".main-header .main-tab-item")]
@@ -722,7 +722,7 @@ const savedThreads = () => savedChats(DATA);
   const planRows = (await kanbanTasks()).filter((t) => ["Plan the shop", "Pick a theme", "Set up payments"].includes(t));
   await taskRow("Plan the shop").click();
   check(
-    same(planRows, ["Plan the shop"]) && (await shows("Plan the shop")) && (await tabsAre(["Main agent *", "Agent 1", "Agent 2"])),
+    same(planRows, ["Plan the shop"]) && (await shows("Plan the shop")) && (await tabsAre(["Plan the shop *", "Pick a theme", "Set up payments"])),
     "a task's row opens its first chat, its other chats with no rows of their own: they're its page's tabs",
     { planRows, tabs: await chatTabs() },
   );
@@ -746,7 +746,7 @@ const savedThreads = () => savedChats(DATA);
   const wrapped = await shows("Plan the shop", chatOrder.at(-1));
   check(second && third && backOne && backTwo, "⇧⌘] / ⇧⌘[ and ⌃Tab / ⌃⇧Tab go through the worktree's chats in order, its task's tabs", chatOrder);
   check(wrapped, "and wrap around at the ends");
-  check(same(await selected(), ["Plan the shop"]), "its row in its project's list the selected one, whichever of its chats shows", await selected());
+  check(same(await selected(), ["Set up payments"]), "the row of whichever of its chats shows, under its session's in its project's list, the selected one", await selected());
   await shortcut("N", "meta");
   const boxFocused = await boxReady();
   const boardTitle = await page.locator(".kanban .board-title").textContent().catch(() => null);
@@ -956,13 +956,13 @@ const savedThreads = () => savedChats(DATA);
     return items.find((item) => item.role === "close")?.accelerator;
   });
   check(closeWindow === "CmdOrCtrl+Shift+W", "the window closes with ⇧⌘W instead", closeWindow);
-  // The agent's chat, closed, reopened from Settings › Closed chats: its tab again, in its place (the older, Agent 1).
+  // The agent's chat, closed, reopened from Settings › Closed chats: its tab again, in its place (the older, first after the session's own).
   await showTab("Plan the shop");
   await closeChat("Pick a theme");
-  check(await tabsAre(["Main agent *", "Agent 1"]), "closed, an agent's chat is no tab of its task's: its other agent's is Agent 1 now", await chatTabs());
+  check(await tabsAre(["Plan the shop *", "Set up payments"]), "closed, an agent's chat is no tab of its task's", await chatTabs());
   await reopenFromSettings("Pick a theme");
   await showTab("Plan the shop");
-  check(await tabsAre(["Main agent *", "Agent 1", "Agent 2"]), "reopened, it has its tab again, in its place", await chatTabs());
+  check(await tabsAre(["Plan the shop *", "Pick a theme", "Set up payments"]), "reopened, it has its tab again, in its place", await chatTabs());
   await page.hover('.panel-toggles button[aria-label="Side panel"]');
   const keysTip = page.getByRole("tooltip").filter({ hasText: "Side panel" });
   await keysTip.waitFor({ timeout: 5000 });
@@ -1113,15 +1113,15 @@ const savedThreads = () => savedChats(DATA);
   await closeAgent.click();
   await alert.waitFor({ timeout: 5000 });
   const chatAsk = await alertText();
-  check(chatAsk.title === "Delete Agent 1?" && chatAsk.detail === "Deletes the chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
+  check(chatAsk.title === "Delete Fix login bug?" && chatAsk.detail === "Deletes the chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
   await page.keyboard.press("Escape");
   await alert.waitFor({ state: "detached" });
-  check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Main agent", "Agent 1 *"]), "Escape keeps it", await chatTabs());
+  check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Add login", "Fix login bug *"]), "Escape keeps it", await chatTabs());
   await closeAgent.click();
   await alert.getByRole("button", { name: "Delete" }).click();
   await closeAgent.waitFor({ state: "detached", timeout: 5000 });
   check(!fs.existsSync(threadFile("Fix login bug")), "Delete deletes it");
-  check((await shows("Add login")) && (await tabsAre(["Main agent *"])), "and shows the worktree's other chat, its task's own", await chatTabs());
+  check((await shows("Add login")) && (await tabsAre(["Add login *"])), "and shows the worktree's other chat, its task's own", await chatTabs());
 
   await blogRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();

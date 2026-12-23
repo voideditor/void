@@ -550,9 +550,10 @@ const server = http.createServer((req, res) => {
   const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
   const linkedWrite = { title: "GPT chat", body: `Allow a file change: Write ${linkedTo}, outside this worktree (1 lines)` };
   const keyRead = { title: "GPT chat", body: `Allow reading a file: Read ${key}, outside this worktree` };
+  const fiftyRead = { title: "GPT chat", body: `Allow reading a file: Read ${path.join(FEATURE, fifty)}, outside this worktree` };
   const controlRead = { title: "GPT chat", body: `Allow reading a file: Read ${WORK}/a\\u{202E}txt.plist, outside this worktree` };
-  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, keyRead, controlRead]),
-    "so far six notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, where links led, and the name with a control in it", await notes());
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, fiftyRead, fiftyRead, keyRead, controlRead]),
+    "so far eight notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, fifty links (asked of as given) twice, where links led, and the name with a control in it", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
   await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });

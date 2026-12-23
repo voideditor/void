@@ -533,7 +533,7 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
 
 /*
  * A PR review's verdict (docs/design.md, Running): a magnifier, a check (--added) once it passed the commit, a cross
- * (--removed) once it failed it.
+ * (--removed) once it failed it; its place's (a .state-icon: IconIn), its icon in it in its color.
  */
 .reviewer-icon {
   flex: none;

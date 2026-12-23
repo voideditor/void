@@ -533,6 +533,45 @@ const short = (sha) => sha.slice(0, 7);
     { calls, cwd, checkedRuns },
   );
 
+  // ---- its verdict coming in where its row stays, on its bot's Runs (docs/design.md, State icon): another such test held
+  // for its approval, the Docs bot's Runs shown, then allowed (its button's answer): the run's at-work dot fades out over
+  // its verdict, never popping; its place let go once faded.
+  await until(async () => !(await state()).replying.includes(manager));
+  const again = commit(TASK, "reviewer-check-again.txt", "VOID_MOCK_REVIEW_ASSERT\n", "Verify the reviewer test fixture again");
+  await askDocs(true);
+  const heldAsk = await until(async () => (await state()).requests.find((q) => q.kind === "approval" && q.tool === "bash" && q.reviewer === `Docs · ${again.slice(0, 7)}`));
+  const heldRun = runs().find((r) => r.commit.sha === again && r.reviewer === "Docs");
+  await board();
+  await page.locator('.kanban .bot-row[data-bot="Docs"]').click();
+  const verdictIcon = `.bot-page .running-row[data-running="run:${heldRun?.id}"] .reviewer-icon`;
+  const shownRunning = await page.locator(`${verdictIcon}[data-verdict="running"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  // Its icon each frame: its verdict, the icon's opacity, and what its place draws fading out (data-icon-was, its ::before).
+  await page.evaluate((selector) => {
+    const frames = (window.__verdictFrames = []);
+    const tick = () => {
+      const slot = document.querySelector(selector);
+      const icon = slot?.firstElementChild;
+      frames.push({ verdict: slot?.dataset.verdict ?? null, was: slot?.dataset.iconWas ?? null, icon: icon ? Number(getComputedStyle(icon).opacity) : null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
+      if (frames.length < 2400 && !window.__verdictDone) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }, verdictIcon);
+  if (heldAsk) await page.evaluate((id) => window.api.answerRequest(id, true), heldAsk.id);
+  const settled = await until(() => page.evaluate((selector) => {
+    const slot = document.querySelector(selector);
+    return !!slot && slot.dataset.verdict !== "running" && !slot.dataset.iconWas;
+  }, verdictIcon), 20000);
+  const verdictFrames = await page.evaluate(() => ((window.__verdictDone = true), window.__verdictFrames));
+  const ended = verdictFrames.slice(Math.max(0, verdictFrames.findIndex((f) => f.verdict !== null && f.verdict !== "running")));
+  const fadedOut = ended[0]?.was === "running" && ended[0].ghost > 0.5 && ended[0].icon < 0.5 && ended.some((f) => f.was === "running" && f.ghost > 0.05 && f.ghost < 0.95);
+  check(
+    !!heldAsk && shownRunning && !!settled && fadedOut && ended.at(-1)?.was === null && ended.at(-1)?.icon === 1,
+    "its verdict coming in on its bot's Runs, where its row stays: its at-work dot fades out over its verdict, never popping; its place let go once faded",
+    { held: !!heldAsk, shownRunning, settled, first: ended[0], last: ended.at(-1), frames: verdictFrames.length },
+  );
+  await until(async () => !(await state()).replying.includes(manager));
+
   check(logs.length === 0, "no errors in the page", logs);
   await app.close();
   console.log(failures ? `\n${failures} failed` : "\nall passed");

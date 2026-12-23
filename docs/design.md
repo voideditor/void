@@ -746,7 +746,8 @@ only working and waiting states. Bots use their robot icon.
 
 A state's icon never pops in or out where it's seen (the user's call, Dec 22: "the state icons (like the blue dot indicating
 unread etc) dont abruptly appear/disappear, but transition cleanly"): a row's dot or triangle, the dot over Repeats'
-arrows, a chat tab's, a background run's, changing, crossfades in its place over 250ms (`--name-fade`), as a name does
+arrows, a chat tab's, a background run's, a review's (its verdict coming in on its bot's Runs, where its row stays),
+changing, crossfades in its place over 250ms (`--name-fade`), as a name does
 (`IconIn`): the new fades in over the old, the two adding up to one where they overlap, never dimmer midway. The old is
 drawn alone (its place's `::before`, as a line's old words are), so nothing reads it, a check or a screen reader, as what's
 there now; only a dot (a run's at work too) and the triangle fade out (a spinner or Repeats' arrows leaving go at once). A tab's

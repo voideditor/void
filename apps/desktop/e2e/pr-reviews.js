@@ -434,8 +434,9 @@ const short = (sha) => sha.slice(0, 7);
     "a review picked: its page in the side column's Background tab (Background › Bot: its bot, its robot), its review chat from its first message, then at its end its Verdict (Failed, what it found, all of it) (the commit and its files, what it read, its finish_review), nothing to type in",
     { ...opened, firstName, given: opened.given.slice(0, 160) },
   );
-  // What it did, a line each (a run's calls opened): it read the commit's changes, then its verdict (finish_review's); not its
-  // first message's Instructions.md.
+  // What it did, a line each once its runs of calls are opened (closed at first, as a chat's are): it read the commit's
+  // changes, then its verdict (finish_review's); not its first message's Instructions.md.
+  for (const head of await page.locator('.side-body .run-view .tool-group-head[aria-expanded="false"]:not(.void-message *)').all()) await head.click();
   const steps = await page.locator(".side-body .run-view .tool-call-title:not(.void-message *)").allInnerTexts();
   check(same(steps.slice(0, 2), ["Read the commit's changes", "Failed: It says do not ship"]), "what it did, a line each: Read the commit's changes, then its verdict (finish_review's: Failed, what it found)", steps);
   await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();

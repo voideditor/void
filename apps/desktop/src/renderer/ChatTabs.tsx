@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
+import { Plus, Search, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
 import { useMemo, useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { AgentThread, Review } from "../shared/types";
@@ -44,13 +44,21 @@ export const agentTabValue = (key: string) => `agent:${key}`;
 
 /**
  * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
- * turning while it reviews, slashed once it's canceled (a newer commit came).
+ * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
+ * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
  */
-const VERDICTS: Record<Review["state"], [LucideIcon, string?]> = { none: [Search], running: [LoaderCircle], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
+const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
   const verdict = review?.state ?? "none";
+  if (verdict === "running") {
+    return (
+      <span className="reviewer-icon state-icon" data-verdict={verdict}>
+        <ActivityDot activity="running" />
+      </span>
+    );
+  }
   const [Icon, label] = VERDICTS[verdict];
-  return <Icon size={14} className={clsx(verdict === "running" && "spin", "reviewer-icon")} data-verdict={verdict} aria-label={label} />;
+  return <Icon size={14} className="reviewer-icon" data-verdict={verdict} aria-label={label} />;
 }
 
 /**

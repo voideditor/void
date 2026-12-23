@@ -292,8 +292,6 @@ interface ItemProps {
   onRun?: ((command: string) => void) | undefined;
   /** The checklist at the end of the chat (its call's ID), omitted from the reply that wrote it. */
   planId: string | null;
-  /** Its runs of tool calls opened at first, a line each (a run's tab: docs/design.md, A run). */
-  openCalls?: boolean | undefined;
   /** Its reply still going: only then does a compaction being written show (Compacting); stopped, it's nothing. */
   going?: boolean | undefined;
   /**
@@ -465,7 +463,7 @@ function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number
 const runningCall = (part: UIMessage["parts"][number]) => isToolUIPart(part) && running(part);
 
 const MessageItem = memo(function MessageItem(props: ItemProps) {
-  const { message: m, previous, workingPlan, planId, openCalls, going, live, later, edits, newFrom } = props;
+  const { message: m, previous, workingPlan, planId, going, live, later, edits, newFrom } = props;
   if (m.role === "user") return newAbove(newFrom, <UserMessage message={m} previous={previous} />);
   const shown: ReactNode[] = [];
   const afterPlan: ReactNode[] = [];
@@ -478,7 +476,7 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
     // The run a working reply ends with is on its activity line (MessageList's activityLine), till something follows it.
     const onLine = last && live && runOf(calls, planId).length > 0;
     const target = going && (last || visible.some(running)) ? afterPlan : shown;
-    if (first && visible.length && !onLine) put(target, <ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} opened={openCalls} />);
+    if (first && visible.length && !onLine) put(target, <ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} />);
     calls = [];
   };
   for (const [i, part] of m.parts.entries()) {

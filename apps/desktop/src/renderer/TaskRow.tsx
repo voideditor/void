@@ -1,8 +1,9 @@
-import { ArrowUp, LoaderCircle } from "lucide-react";
+import { useQueries } from "@tanstack/react-query";
+import { createLucideIcon, LoaderCircle } from "lucide-react";
 import { useContext, type MouseEvent, type ReactNode } from "react";
 import type { BoardGroup, TaskStatus } from "../shared/kanban";
 import type { Label } from "../shared/labels";
-import type { Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
+import type { AppState, Project, PullRequestSummary, Recurring, RemoteTask, ThreadInfo } from "../shared/types";
 import { readChangesOf } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import type { Statuses } from "./Kanban";
@@ -11,7 +12,7 @@ import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
 import { LabelDot, LabelPicker } from "./labels";
 import { PullRequestIcon } from "./PullRequestIcon";
-import { readPr, useReadMenu } from "./queries";
+import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
@@ -24,8 +25,11 @@ import { NameIn } from "./ui/NameIn";
 /** A pull request a task made (its branch's, its earlier branches', its agents'), as its row lists it. */
 export type RowPr = Pick<PullRequestSummary, "number" | "title" | "url" | "state" | "isDraft">;
 
-/** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged since). */
+/** What was done with a task's work, as its row's history lists it: a push, or a pull request (opened, or merged or closed since). */
 export type RowEvent = { kind: "push"; at: number } | { kind: "pr"; at: number; pr: RowPr };
+
+/** When a pull request was last moved on: merged, closed, else opened. */
+const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | "closedAt">) => pr.mergedAt || (pr.state === "CLOSED" ? pr.closedAt : 0) || pr.createdAt;
 
 /**
  * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
@@ -41,20 +45,39 @@ export type Row = { key: string; title: string; group: BoardGroup; status: TaskS
 
 /**
  * A task's pushes and pull requests, including its agents' and earlier branches, newest first.
- * Each pull request appears once, at its merge time if merged, otherwise when opened.
+ * Each pull request appears once, when it was merged or closed, otherwise when it was opened.
  */
 export function historyOf(projects: Project[], statuses: Statuses, task: string): RowEvent[] {
   const paths = [task, ...projects.flatMap((p) => p.worktrees).filter((w) => w.task === task).map((w) => w.path)];
   const pushes = paths.flatMap((path) => (statuses[path]?.pushes ?? []).map((at): RowEvent => ({ kind: "push", at })));
   const all = paths.flatMap((path) => statuses[path]?.prs ?? []);
-  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: pr.mergedAt || pr.createdAt, pr }));
+  const prs = all.filter((pr, i) => all.findIndex((other) => other.url === pr.url) === i).map((pr): RowEvent => ({ kind: "pr", at: prAt(pr), pr }));
   // Pushes have second precision. Prefer the PR when both timestamps are identical.
   return [...prs, ...pushes].sort((a, b) => b.at - a.at);
 }
 
-/** A teammate's task's pull request, as the team's cloud has it: open, or merged once its task's done (when, its task's last change). */
-export const remoteHistory = (task: RemoteTask): RowEvent[] =>
-  task.prNumber && task.prUrl ? [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }] : [];
+/**
+ * A teammate's task's pull request (their app shares it while it's open or merged), as GitHub lists it (`prs`, by its URL):
+ * its state, and when it was merged, closed or opened. One not listed, as the team's cloud has it: open, or merged once its
+ * task's Done (when, its task's last change), a guess, as Done's set by hand.
+ */
+export function remoteHistory(task: RemoteTask, prs: ReadonlyMap<string, PullRequestSummary>): RowEvent[] {
+  if (!task.prNumber || !task.prUrl) return [];
+  const listed = prs.get(task.prUrl);
+  if (listed) return [{ kind: "pr", at: prAt(listed), pr: listed }];
+  return [{ kind: "pr", at: task.updatedAt, pr: { number: task.prNumber, title: task.title, url: task.prUrl, state: task.status === "done" ? "MERGED" : "OPEN", isDraft: false } }];
+}
+
+const prsByUrl = (lists: { data?: PullRequestSummary[] | undefined }[]): ReadonlyMap<string, PullRequestSummary> => new Map(lists.flatMap((q) => q.data ?? []).map((pr) => [pr.url, pr]));
+
+/**
+ * The pull requests of `projects` with a shared task in one (a teammate's, or the user's on another computer), as GitHub
+ * lists them, by their URL (remoteHistory); read again `every` ms (a project's own board's, as its statuses are), or not.
+ */
+export function useTeammatePrs(state: AppState, projects: Project[], every: number | false): ReadonlyMap<string, PullRequestSummary> {
+  const ids = projects.filter((p) => state.remoteTasks.some((t) => t.projectId === p.id && t.prUrl)).map((p) => p.id);
+  return useQueries({ queries: ids.map((id) => ({ ...prsQuery(id), refetchInterval: every })), combine: prsByUrl });
+}
 
 /**
  * A started task's lines (+N −M), each worktree's as its tab counts them (what it hasn't committed yet): the Main agent's,
@@ -194,20 +217,42 @@ function RowTime({ at }: { at: number }) {
   return <span className="task-time">{since(at, now)}</span>;
 }
 
-/** A push's icon (the green button's), or a pull request's in its state's color. */
-const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <ArrowUp size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+/**
+ * A push's: a circle with a line coming out below it, the stem every pull request's icon starts from, so the five read as
+ * one (the user's call, Dec 22: "i dont want any arrows ... it should be like a circle with a line coming out of it below";
+ * ArrowUp till then). Drawn as lucide's are.
+ */
+const PushIcon = createLucideIcon("Push", [
+  ["circle", { cx: "12", cy: "6", r: "3", key: "tip" }],
+  ["path", { d: "M12 9v12", key: "stem" }],
+]);
+
+/** A push's icon (--muted, as its button's or its menu line's words are), or a pull request's in its state's color. */
+const EventIcon = ({ event }: { event: RowEvent }) => (event.kind === "push" ? <PushIcon size={14} className="push-icon" /> : <PullRequestIcon pr={event.pr} />);
+
+/** A history's events, pushes one after another as one: the newest of them, and how many. */
+function runsOf(history: RowEvent[]): { event: RowEvent; pushes: number }[] {
+  const runs: { event: RowEvent; pushes: number }[] = [];
+  for (const event of history) {
+    const last = runs.at(-1);
+    if (event.kind === "push" && last?.event.kind === "push") last.pushes++;
+    else runs.push({ event, pushes: 1 });
+  }
+  return runs;
+}
 
 /**
- * Show the newest event's icon on the history button. The menu lists the same events in order:
- * a push opens Changes, a pull request opens the PR.
+ * Show the newest event's icon on the history button. The menu lists the same events in order, pushes one after another
+ * as one line ("Pushed 3 times", the newest's age): a pull request opens the PR; a push is only said, nothing to pick (the
+ * user's call, Dec 22: Changes shows what isn't committed, a branch or a commit, never what one push sent).
  */
-export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url: string) => void; onChanges: () => void }) {
+export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) => void }) {
   const { menu, entry, loading } = useReadMenu();
   const { history } = row;
   const [newest] = history;
   if (!newest) return null;
-  const entries: MenuEntry[] = history.map((event, index) => {
-    if (event.kind === "push") return { id: `push ${event.at} ${index}`, label: "Pushed", icon: <EventIcon event={event} />, detail: since(event.at), run: onChanges };
+  const entries = runsOf(history).map(({ event, pushes }, index): MenuEntry => {
+    if (event.kind === "push") return { id: `push ${event.at} ${index}`, note: pushes > 1 ? `Pushed ${pushes} times` : "Pushed", icon: <EventIcon event={event} />, detail: since(event.at) };
     const { url, number, title } = event.pr;
     const show = () => onOpen(url);
     const pick = row.kind === "remote" ? { run: show } : entry(url, () => readPr(url, row.chat.projectId), show);

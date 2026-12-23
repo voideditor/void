@@ -270,6 +270,7 @@ export interface Api {
   /** The names (never the values) of the environment variables given to a project's agents. */
   envVarNames: (projectId: string) => Promise<string[]>;
   removeEnvVar: (projectId: string, name: string) => Promise<string[]>;
+  /** The project's repository's pull requests, the newest 200, newest first (its forks' aside). */
   listPullRequests: (projectId: string) => Promise<PullRequestSummary[]>;
   /** A pull request by its URL, or by its number in the project's repository. */
   getPullRequest: (ref: string, projectId: string | null) => Promise<PullRequestDetails>;

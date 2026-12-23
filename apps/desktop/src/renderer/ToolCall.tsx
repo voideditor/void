@@ -223,14 +223,14 @@ const TOOLS: [string, Describe][] = [
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 
-function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"): Step {
+/** How a call's words are asked for (describeCall). */
+type View = "short" | "whole" | "waiting" | "doing";
+
+function otherCall(name: string, part: Part, view: View): Step {
   const result = part.state === "output-available" && isRecord(part.output) ? part.output : {};
   if (isProposal(name)) return named(...proposalLine(name, inputOf(part), result));
-  if (name === "propose_plugin") {
-    const requested = str(inputOf(part).name);
-    if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
-    return named(Blocks, proposalLabel(requested, result));
-  }
+  const requested = str(inputOf(part).name);
+  if (name === "propose_plugin") return running(part) && view !== "waiting" ? step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`) : named(Blocks, proposalLabel(requested, result));
   const plugin = pluginCall(name, part.title);
   if (!plugin) return named(Blocks, part.title || name);
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
@@ -239,8 +239,9 @@ function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"
 /**
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
+ * `doing`: what it does as it's under way ("Running npm"), whether it still is or not (a reply's activity line, ActivityLine).
  */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
+export function describeCall(part: Part, view: View = "short", approval?: Approval): [LucideIcon, string] {
   const name = getToolName(part);
   // Approvals show the command the runner will receive, including any co-author trailer.
   const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
@@ -251,7 +252,7 @@ export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
   const said = part.state === "output-available" ? done : verb;
-  return [icon, `${running(part) && view !== "waiting" ? doing : said} ${what}`.trim()];
+  return [icon, `${view === "doing" || (running(part) && view !== "waiting") ? doing : said} ${what}`.trim()];
 }
 
 /** Skips and denials keep their tool's icon and open to the user's answer. */
@@ -294,8 +295,8 @@ export function useRows(calls: GroupItem[]) {
 }
 
 /** A run of calls in a reply, as one line; opened, a line each. Done, a single call shows its own line. `id`: its first's. */
-export function ToolGroup({ id, calls, opened = false }: { id: string; calls: GroupItem[]; opened?: boolean | undefined }) {
-  const [open, setOpen] = useRunOpen(id, opened);
+export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
+  const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const words = busy ? "Running tools" : "Ran tools";

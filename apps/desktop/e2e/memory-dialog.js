@@ -245,8 +245,8 @@ async function check(page) {
   console.log("ok the whole Team project row opens settings, with the chevron beside the name and Delete at the bottom");
   await settings.locator(".settings-nav-item", { hasText: /^Internal prompts$/ }).click();
   await clickAndCheckFrames(settings.locator('[data-prompt="system-prompt"] .internal-prompt-trigger'));
-  assert.deepEqual(await settings.locator(".internal-prompt-name").allInnerTexts(), ["System prompt"]);
-  assert.equal(await settings.locator(".internal-prompt-text").inputValue(), "The main agent’s instructions.");
+  assert.deepEqual(await settings.locator(".internal-prompt-name").allInnerTexts(), ["Chat title", "System prompt"]);
+  assert.equal(await settings.locator('[data-prompt="system-prompt"] .internal-prompt-text').inputValue(), "The main agent’s instructions.");
   await screenshots("internal-prompts");
   await settings.locator(".settings-nav-item", { hasText: /^Providers$/ }).click();
   await removeProvider(page, "Test provider");

@@ -53,7 +53,7 @@ export function openRow(row: Row, { state, actions }: MenuContext) {
 export function rowDetails(row: Row, { projects, statuses, actions }: MenuContext) {
   return {
     lines: linesOfRow(row, projects, statuses),
-    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
+    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 
@@ -62,13 +62,6 @@ function openPr(row: Row, url: string, actions: BoardActions) {
   if (row.kind === "remote") return void api.openExternal(url).catch(report);
   actions.openChat(row.chat.id);
   actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "pr", url));
-}
-
-/** A push in its history: its Changes beside its chat (a teammate's task has none here). */
-function openChanges(row: Row, actions: BoardActions) {
-  if (row.kind === "remote") return;
-  actions.openChat(row.chat.id);
-  actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "changes"));
 }
 
 /**

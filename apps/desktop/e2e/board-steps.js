@@ -49,8 +49,12 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"], [MERGED, "merge
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// Both branches were pushed after opening their PRs. Only Ship the login has a later merge.
+// Both branches were pushed after opening their PRs. Only Ship the login has a later merge. Fix the totals' was pushed
+// twice in a row (once at its base, a moment before): its history says so in one line.
 const pushedAt = Math.floor(Date.now() / 1000) + 1100;
+execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", "main"], {
+  cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt - 5} +0000` },
+});
 for (const branch of ["merged", "in-pr"]) {
   execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", `refs/remotes/origin/${branch}`, branch], {
     cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt} +0000` },
@@ -69,8 +73,8 @@ fs.writeFileSync(
   path.join(WORK, "gh.json"),
   JSON.stringify([
     { number: 7, title: "In a PR", url: "https://github.com/acme/demo/pull/7", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "in-pr", createdAt: later, isCrossRepository: false },
-    // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): merged.
-    { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), isCrossRepository: false },
+    // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): closed, after #7 was opened.
+    { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "CLOSED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), closedAt: new Date(Date.now() + 1050_000).toISOString(), isCrossRepository: false },
     { number: 3, title: "Ship the login", url: "https://github.com/acme/demo/pull/3", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "merged", createdAt: later, mergedAt: new Date((pushedAt + 60) * 1000).toISOString(), isCrossRepository: false },
   ]),
 );
@@ -218,9 +222,9 @@ const reviewers = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-arrow-up") &&
+    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-push") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows an up arrow for a push after a PR opens, and a merge icon for a subsequent merge",
+    "history shows a push's icon (no arrow) for a push after a PR opens, and a merge icon for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -238,8 +242,9 @@ const reviewers = () => {
   const justMe = (title) => row(title).locator(":scope > .task-person > .task-share-icon").count();
   check((await row("Add the receipt").locator(".task-title > .label:only-child").count()) === 1 && (await justMe("Add the receipt")) === 1, "without history or changes a private task's title contains only its name; Just me in its who column");
   check((await row("Fix the totals").locator(".task-title > .line-counts:last-child").count()) === 1 && (await justMe("Fix the totals")) === 1, "on a private task with changes, the counts end its title; Just me in its who column");
-  // Pointed at, no tooltip (its name, See history, for screen readers alone), and no background (the user's call, Dec 21:
-  // "the bg on hover for PR/merge history column is bad remove"); its menu open, the background every open button has.
+  // Pointed at, no tooltip (its name, See history, for screen readers alone), and never a background, pointed at or its menu
+  // open (the user's calls, Dec 21: "the bg on hover for PR/merge history column is bad remove"; Dec 22: "no bg on hover or
+  // active or any time").
   const boardHistory = row("Fix the totals").locator(".row-pr");
   const background = () => boardHistory.evaluate((el) => getComputedStyle(el).backgroundColor);
   await boardHistory.hover();
@@ -249,10 +254,13 @@ const reviewers = () => {
   await boardHistory.click();
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();
-  check(openBackground !== "rgba(0, 0, 0, 0)", "its history's menu open: the button has the open background", openBackground);
+  check(openBackground === "rgba(0, 0, 0, 0)", "its history's menu open: still no background", openBackground);
+  // A push is only said, its age at its right: nothing to pick (Changes can't show what one push sent; the user's call, Dec 22).
+  const pushLine = await page.locator(".menu .menu-item", { hasText: "Pushed" }).evaluate((el) => ({ note: el.matches(".menu-note[data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
+  check(pushLine.note && !!pushLine.age, "a push in history is a line with its age, nothing to pick", pushLine);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["Pushed", "#7 In a PR", "#5 Totals, first go"]), "history keeps the latest push above both pull requests", listed);
+  check(same(listed, ["Pushed 2 times", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
@@ -292,6 +300,9 @@ const reviewers = () => {
     "the sidebar keeps the title, changes and history in place to the left of ⋯ on hover",
     { resting, pointed },
   );
+  // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
+  const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(sideBackground !== "rgba(0, 0, 0, 0)", "the sidebar's history pointed at: a background, as its ⋯ has", sideBackground);
   await historyButton.click();
   await page.locator(".menu .menu-item").first().waitFor();
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();

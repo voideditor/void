@@ -9,21 +9,26 @@ import { Keys } from "./ui/Keys";
 /**
  * `detail`: what it's on, at its right, faint (a commit's hash and when, a file's folder and lines); `id`, its own when
  * its label may not be (two commits of one subject).
- * `key`: pressed while its menu's open (a submenu too), it's chosen. `keep`: chosen, the menu stays open, its entries changed
- * in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it shows,
- * read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of the group
- * under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in its first
- * entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick (Empty).
+ * `key`: pressed while its menu's open (a submenu too), it's chosen; a submenu's entry's opens its submenu, the focus in it,
+ * as → gives (Group's G, then a group's number: the user's call, Dec 22). `keep`: chosen, the menu stays open, its entries
+ * changed in place. `checked`: the one picked, or on (its background says so, as in every menu: no check). `read`: what it
+ * shows, read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of
+ * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
+ * its first entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick
+ * (Empty). `note`: words with an icon, in --muted, nothing to pick (a task's history's pushes), its `detail` at its right too.
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }
-  | { label: string; submenu: MenuEntry[]; icon?: ReactNode }
+  | { label: string; submenu: MenuEntry[]; key?: string; icon?: ReactNode }
   // Fields of its own in the menu (a recurring task's schedule): what's typed or picked in it stays in it.
   | { panel: ReactNode; id: string }
   | { heading: string }
-  | { note: string; icon: ReactNode }
+  | { note: string; icon: ReactNode; detail?: ReactNode; id?: string }
   | { empty: string }
   | "separator";
+
+/** An entry's key by its place in its menu (`i`, from 0): 1 to 9, none past 9 (Open in's editors, Group's groups). */
+export const numbered = (i: number): { key?: string } => (i < 9 ? { key: String(i + 1) } : {});
 
 type Kit = typeof ContextMenu | typeof DropdownMenu;
 
@@ -153,16 +158,20 @@ export function useInstantSub(levelRef: Way | null, onOpenChange?: (open: boolea
   return { open, onOpenChange: change, trigger, content };
 }
 
-/** A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at. */
+/**
+ * A menu's entry with entries of its own: its row, and beside it its submenu, open the moment it's pointed at. Its key, if
+ * it has one, before its chevron.
+ */
 function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { submenu: MenuEntry[] }>; kit: Kit; level: Way; render: (level: Way) => (entry: MenuEntry, i: number) => ReactNode }) {
   const bounds = usePopupBounds();
   const [own] = useState<Way>(() => ({ current: null, trail: [] }));
   const sub = useInstantSub(level);
   return (
     <kit.Sub open={sub.open} onOpenChange={sub.onOpenChange}>
-      <kit.SubTrigger className="menu-item" {...sub.trigger}>
+      <kit.SubTrigger className="menu-item" data-key={entry.key} aria-keyshortcuts={entry.key?.toUpperCase()} {...sub.trigger}>
         {entry.icon}
         <span className="label">{entry.label}</span>
+        {entry.key && <Keys keys={entry.key.toUpperCase()} className="menu-key" hidden />}
         <ChevronRight size={12} className="menu-sub-chevron" />
       </kit.SubTrigger>
       <kit.Portal>
@@ -173,6 +182,9 @@ function SubEntry({ entry, kit, level, render }: { entry: Extract<MenuEntry, { s
     </kit.Sub>
   );
 }
+
+/** The submenu open from `entry`, a submenu's entry, while it's open. */
+const openFrom = (entry: Element | null) => (entry?.getAttribute("aria-expanded") === "true" ? document.getElementById(entry.getAttribute("aria-controls") ?? "") : null);
 
 /**
  * A menu's entries and its content's props, for a right-click menu and a ⋯ one alike (Radix's parts are the same). Once an
@@ -196,9 +208,10 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
       if ("heading" in entry) return <kit.Label key={`heading:${entry.heading}`} className="menu-label">{entry.heading}</kit.Label>;
       if ("note" in entry) {
         return (
-          <kit.Item key={`note:${entry.note}`} className="menu-item menu-note" disabled>
+          <kit.Item key={entry.id ?? `note:${entry.note}`} className="menu-item menu-note" disabled>
             {entry.icon}
             <span className="label">{entry.note}</span>
+            {entry.detail !== undefined && <span className="menu-value">{entry.detail}</span>}
           </kit.Item>
         );
       }
@@ -246,12 +259,15 @@ function useMenu(entries: MenuEntry[], kit: Kit, back = false) {
     onKeyDown(event: KeyboardEvent<HTMLElement>) {
       if (event.metaKey || event.ctrlKey || event.altKey || event.key.length !== 1) return;
       const at = event.target instanceof Element ? event.target : null;
-      const opened = at?.getAttribute("aria-expanded") === "true" ? document.getElementById(at.getAttribute("aria-controls") ?? "") : null;
       const keyed = `[data-key="${CSS.escape(event.key.toLowerCase())}"]`;
-      const found = opened?.querySelector<HTMLElement>(keyed) ?? at?.closest('[role="menu"]')?.querySelector<HTMLElement>(keyed);
+      const found = openFrom(at)?.querySelector<HTMLElement>(keyed) ?? at?.closest('[role="menu"]')?.querySelector<HTMLElement>(keyed);
       if (!found) return;
       event.preventDefault();
-      found.click();
+      // A submenu's entry: clicked, its submenu opens, the focus in it (Radix's, as the keys are used); open already (the
+      // pointer opened it), the focus put in it, as → does.
+      const sub = openFrom(found);
+      if (sub) sub.focus();
+      else found.click();
     },
     onCloseAutoFocus(event: Event) {
       if (!chosen.current) return;

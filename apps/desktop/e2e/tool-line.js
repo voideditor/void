@@ -1,8 +1,9 @@
 // A working reply's one activity line at the chat's end (docs/design.md, Waiting for a reply), seen frame by frame: from the
 // moment a message is sent till the reply ends, exactly one cube, on one line, last in the chat, below the plan, never
-// beside it, never gone while the agent writes, thinks or runs tools. Thinking, then Running tools for the whole run of
-// calls it's on (never Thinking between them), the run opening under it; once prose follows, the run is its reply's, as Ran
-// tools, opened if it was, and the line says Thinking again. Its words change at most once a second, crossfading in place;
+// beside it, never gone while the agent writes, thinks or runs tools. Thinking, then, for the whole run of calls it's on,
+// the call it's on, by name (never Thinking between them), the run opening under it; once prose follows, the run is its
+// reply's, as Ran tools, opened if it was, and the line says Thinking again. Its words change at most once a second,
+// crossfading in place;
 // with reduced motion, at once. Waiting on the user, it fades out, and it's straight back if the reply goes on as it does;
 // as the reply stops for a message the user sent, it says Thinking, the run it was on in its reply. Come back to while a call
 // of its run still goes (its New line over that call): each call drawn once, never in its reply and on the line both.
@@ -72,7 +73,7 @@ function changes(frames) {
   return out;
 }
 
-test("one activity line at the chat's end: Thinking, Running tools for the whole run, never gone while the reply works", async (t) => {
+test("one activity line at the chat's end: Thinking, then the run's call by name, never gone while the reply works", async (t) => {
   const { app, page, errors } = await folderless(t, RETINA);
   // Stub the agent: the test says what it does, and when, and ends its turn.
   const control = await app.evaluateHandle(({ app, BrowserWindow }) => {
@@ -145,13 +146,15 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
     await page.waitForTimeout(1200);
     assert.equal(await line.count(), 1, "the line stays while the agent thinks after writing");
 
-    // A plan, then a run of calls with pauses between them: one line, Running tools, never Thinking between calls.
+    // A plan, then a run of calls with pauses between them: one line naming the call it's on (the user's call, Dec 22:
+    // "Instead of saying Running tools, we would say {current tool in tool group that's running}ing"), never Thinking
+    // between calls.
     await plan(`plan-${motion}`, 0);
     // Its current step turns while the reply works (a circled dot as it waits or once it's over: newtools.js).
     await log.locator(".chat-plan .todo-step.in_progress > svg.spin").waitFor();
     for (const [i, id] of ["a", "b", "c"].map((n) => `${n}-${motion}`).entries()) {
       await read(id);
-      if (i === 0) await lineSays("Running tools");
+      if (i === 0) await lineSays(`Reading ${id}\\.ts`);
       await page.waitForTimeout(150);
       await done(id);
       await page.waitForTimeout(i === 1 ? 1300 : 200);
@@ -177,7 +180,7 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
     await lineSays("Thinking");
     await plan(`plan2-${motion}`, 1);
     await read(`d-${motion}`);
-    await lineSays("Running tools");
+    await lineSays(`Reading d-${motion}\\.ts`);
     await done(`d-${motion}`);
     await say(`All done (${motion}).`);
     await log.getByText(`All done (${motion}).`).waitFor();
@@ -196,8 +199,14 @@ test("one activity line at the chat's end: Thinking, Running tools for the whole
     const wrong = problems(frames);
     assert.deepEqual(wrong, [], wrong.join("\n"));
     const said = changes(frames);
-    assert.deepEqual(said.map((c) => c.words), ["Thinking", "Running tools", "Thinking", "Compacting", "Thinking", "Running tools", "Thinking"].filter((w, i, all) => w !== all[i - 1]),
-      JSON.stringify(said.map((c) => c.words)));
+    // The runs' words each a call's own as it's under way, in the order they ran: a's first (a hold may skip one that came
+    // and went within it), d's last.
+    const reads = said.map((c) => c.words).filter((w) => w.startsWith("Reading "));
+    const order = ["a", "b", "c", "d"].map((n) => `Reading ${n}-${motion}.ts`);
+    assert.ok(reads[0] === order[0] && reads.at(-1) === order[3] && reads.every((w, i) => i === 0 || order.indexOf(w) > order.indexOf(reads[i - 1])),
+      `the runs' words, each a later call's: ${JSON.stringify(reads)}`);
+    const kinds = said.map((c) => (c.words.startsWith("Reading ") ? "Reading" : c.words)).filter((w, i, all) => w !== all[i - 1]);
+    assert.deepEqual(kinds, ["Thinking", "Reading", "Thinking", "Compacting", "Thinking", "Reading", "Thinking"], JSON.stringify(said.map((c) => c.words)));
     // At most once a second (a frame's slack), each crossfading; with reduced motion, at once.
     for (const change of said.slice(1)) assert.ok(change.after >= 1000 - 20, `"${change.words}" only ${Math.round(change.after)}ms after the last words`);
     for (const change of said.slice(1)) assert.equal(change.faded, motion === "no-preference", `"${change.words}": crossfaded with ${motion}`);
@@ -272,7 +281,7 @@ test("answered as its line fades out, a reply's line is straight back; a message
   // A run of calls, then a message sent as it works: the reply stops for it, its run in it, no longer live, and its line says
   // Thinking; the message waits between them, and the line stays the chat's last.
   await emit({ type: "tool-start", id: "slow", server: null, name: "bash", input: { command: "sleep 30" } });
-  await lineSays("Running tools");
+  await lineSays("Running sleep");
   await input.fill("Also check the footer");
   await input.press("Enter");
   await log.locator(".steers").waitFor();
@@ -325,7 +334,7 @@ test("come back to while a call of its run still goes, the New line over it: eac
     await emit({ type: "tool-start", id, server: null, name: "read_file", input: { path: `${id}.ts` } });
     if (id !== "c") await emit({ type: "tool-end", id, output: "Done.", error: false });
   }
-  await line.locator(".tool-group-title", { hasText: /^Running tools$/ }).waitFor();
+  await line.locator(".tool-group-title", { hasText: /^Reading c\.ts$/ }).waitFor();
   // Put away (its board shown) and come back to, c still going: c's new (a call not over), the New line over it.
   await page.locator(".tree .row-main", { hasText: "No project" }).click();
   await page.locator(".kanban .task-row").click();

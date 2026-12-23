@@ -71,18 +71,16 @@ function EditedFiles({ edits, read, open }: { edits: TurnEdits; read: () => void
   );
 }
 
-/** What a file's tag says it is, where it isn't just changed. */
-const TAG: Partial<Record<TurnFile["status"], string>> = { added: "New", deleted: "Deleted" };
-
-/** A file the turn changed: its icon, its name (New or Deleted after it, as it was), its folder and its lines. */
+/**
+ * A file the turn changed: its icon, its name, its folder and its lines. Never New or Deleted by it (the user's call, Dec 22:
+ * "don't write 'New' or 'Deleted' or whatever just put the file name and location").
+ */
 function EditedFile({ file, onRead, onOpen }: { file: TurnFile; onRead: () => void; onOpen: () => void }) {
   const folder = folderOf(file.path);
-  const tag = TAG[file.status];
   return (
     <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
       <FileIcon name={nameOf(file.path)} size={14} />
       <span className="turn-edits-name">{nameOf(file.path)}</span>
-      {tag && <span className="count">{tag}</span>}
       {folder && (
         <span className="turn-edits-folder">
           <bdi>{folder}</bdi>

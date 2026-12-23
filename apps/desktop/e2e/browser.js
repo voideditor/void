@@ -140,10 +140,16 @@ setTimeout(() => parent.postMessage("stayed", "*"), 800);
 window.open(to);
 location.href = to;
 </script>`;
+/** How many pages the site's sent back where they came from (`to`), by a redirect. */
+let bounced = 0;
 const server = http.createServer((req, res) => {
   if (req.url === "/api/data") {
     res.setHeader("content-type", "application/json");
     return res.end(JSON.stringify({ answer: 42 }));
+  }
+  if (req.url.startsWith("/bounce")) {
+    bounced++;
+    return res.writeHead(302, { location: new URL(req.url, "http://site").searchParams.get("to") }).end();
   }
   res.setHeader("content-type", "text/html");
   if (req.url.startsWith("/peek")) return res.end(PEEK);
@@ -360,6 +366,11 @@ const server = http.createServer((req, res) => {
     code: `const f = document.createElement("iframe"); f.src = ${JSON.stringify(`${site}/send?p=`)} + encodeURIComponent(location.pathname); document.body.append(f); await new Promise((r) => addEventListener("message", (e) => r(e.data), { once: true }))`,
   });
   check(r.out?.value === "stayed" && (await textAt(inside))?.includes("In the worktree"), "a site in a frame of it can't send itself or the tab to a page under its key", { out: r.out, text: await textAt(inside) });
+  // Nor can a site it goes to send it back under its key, by a redirect (the app's pages send none): its own next page, after,
+  // says it stayed.
+  await call("browser_eval", { code: `setTimeout(() => (location.href = "inside.html?stayed"), 800); location.href = ${JSON.stringify(`${site}/bounce?to=`)} + encodeURIComponent(location.href + "?bounced"); "sent"` });
+  await until(async () => (await textAt(`${inside}?stayed`)) !== null, "the page's own next page");
+  check(bounced === 1, "a site the page goes to can't send it back under its key, by a redirect", { bounced });
   // A key is its own tab's: another chat's tab, given its address (as a page or a chat could let it out), gets nothing by it:
   // no fetch, no worker's, and it can't go there (its own next page, after, says it stayed).
   const keyed = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((wc) => wc.getURL()).find((u) => u.startsWith("void-file://")));

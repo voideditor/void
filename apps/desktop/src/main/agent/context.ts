@@ -139,9 +139,12 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
 export async function located(ctx: Pick<WorktreeContext, "cwd">, file: string): Promise<{ full: string; outside: boolean; failed: Error | null }> {
   const given = path.resolve(ctx.cwd, file);
   // The worktree as it is on disk is where its links are followed from: one reached through a link onto a share (~/code ->
-  // /net/<host>/code) has that share's names looked at, as one there by its own path does.
+  // /net/<host>/code) has that share's names looked at, as one there by its own path does. A file in it by its words is
+  // walked from there (as findFiles' are), not from the top again: a worktree whose path, as it is, is another share's words
+  // (a Mac's /home/<name>, /System/Volumes/Data/home/<name>) would have every file of it on another computer, as given.
   const root = await worktreeOnDisk(ctx.cwd);
-  const full = await onDisk(given, root).catch((err: unknown) => (err instanceof Error ? err : new Error(`Couldn't look at ${given}.`)));
+  const from = inFolder(ctx.cwd, given) ? path.join(root, path.relative(ctx.cwd, given)) : given;
+  const full = await onDisk(from, root).catch((err: unknown) => (err instanceof Error ? err : new Error(`Couldn't look at ${given}.`)));
   // Where it leads not to be found (no access, links in a loop): asked of as it's given, then failed (`failed`), so nothing
   // on disk is told of before the user's asked.
   if (full instanceof Error) return { full: given, outside: true, failed: full };
@@ -166,11 +169,12 @@ export const inFolder = (folder: string, full: string): boolean => {
 /**
  * Paths that reach another computer as they're looked at, which nothing here looks at before the user's asked: Windows'
  * \\server\share (looked at, it's sent the user's login), and what the Mac and Linux mount by themselves (/net/<host>). Each
- * names its share: what's on one is one computer's.
+ * names its share: what's on one is one computer's. The Mac's are found as its disk finds names, whatever their case, by
+ * Unicode's folding (U+017F is "s", the Kelvin sign "k"): one written so is mounted all the same as it's looked at.
  */
 const SHARES: Partial<Record<string, RegExp>> = {
   win32: /^[\\/]{2}[^\\/]*(?:[\\/]+[^\\/]*)?/,
-  darwin: /^(?:\/System\/Volumes\/Data)?\/(?:(?:net|home)(?:\/[^/]+)?|Network(?:\/[^/]+){0,2})(?=\/|$)/i,
+  darwin: /^(?:\/System\/Volumes\/Data)?\/(?:(?:net|home)(?:\/[^/]+)?|Network(?:\/[^/]+){0,2})(?=\/|$)/iu,
 };
 const SHARE = SHARES[process.platform] ?? /^\/(?:net|misc)(?:\/[^/]+)?(?=\/|$)/;
 /** Windows' \\?\UNC\server\share and \\.\UNC\server\share, which are \\server\share. */
@@ -291,7 +295,8 @@ export async function realIn(folder: string, file: string): Promise<string | nul
   };
   const base = await worktreeOnDisk(folder);
   const of = await real(base, base);
-  const found = of === null ? null : await real(file, of);
+  // One in it by its words walked from it as it is, as located's is.
+  const found = of === null ? null : await real(inFolder(folder, file) ? path.join(of, path.relative(folder, file)) : file, of);
   return found && of && inFolder(of, found) ? found : null;
 }
 

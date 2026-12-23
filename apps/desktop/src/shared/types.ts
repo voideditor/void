@@ -403,10 +403,10 @@ export interface ThreadHead {
   /** A delegated turn still owes its result to the parent (kept so a restart can say it was cut off). */
   owed?: true;
   /**
-   * When it joined its task's tabs from a session of its own, merged in (main/sessions.ts): its tab goes after those there then
-   * (byTabOrder), so theirs keep their names.
+   * Its tab's place among its session's (byTabOrder), the session's own always first: where the user dragged it (its place in
+   * the bar, from 0), or when it joined from elsewhere (main/sessions.ts: after those there then); none, by when it was made.
    */
-  joinedAt?: number;
+  tabOrder?: number;
   /** Its last turn was stopped, and none has started since: when, and by whom (you, its parent, or the app quitting). */
   stopped?: { at: number; by: StopBy };
   /** A background agent's: it only reads and searches (start_background_agent's read_only). */

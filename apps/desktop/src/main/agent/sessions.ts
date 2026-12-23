@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import type { RequestAnswer } from "../../shared/types";
-import { mergePlan, mergeSessions, sessionOf, startSession, tellJoined } from "../sessions";
+import { tellJoined } from "../sessionMoves";
+import { mergePlan, mergeSessions, sessionOf, startSession } from "../sessions";
 import { stateChanged } from "../state";
 import type { Store } from "../store";
 import { familyOf } from "./agents";
@@ -22,7 +23,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
   return {
     propose_session: tool({
       description:
-        "Propose a new session when work deserves one of its own, apart from yours: a new tab of this session, the user's own agent (in a repository, on a branch of its own, as the tab bar's + makes one). It waits for the user to start or skip it. Started, its first message is your prompt, sent as the user's, and it doesn't report to you: reach it with message_agent by its tab. For help with your own work, use start_agent (it reports to you) or start_background_agent instead.",
+        "Propose a new session when work deserves one of its own, apart from yours: a new tab of this session, the user's own agent (in a repository, on a branch of its own, as the tab bar's + makes one). It waits for the user to start or skip it. Started, its first message is your prompt, sent as the user's, and it doesn't report to you: reach it with message_agent by its name (its title). For help with your own work, use start_agent (it reports to you) or start_background_agent instead.",
       inputSchema: z.strictObject({
         title: z.string().trim().min(1).max(80).describe('Its name, two to six words in sentence case, e.g. "Fix the flaky login test"'),
         prompt: z.string().trim().min(1).max(20_000).describe("Everything its agent needs to do the work: it can't see this chat"),
@@ -34,8 +35,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         const answer = await ctx.ask(toolCallId, { kind: "session", title, prompt, reason });
         if (answer !== true) return skipped(answer);
         const id = await startSession(store, session, { title, prompt });
-        const tab = (await familyOf(store, await store.need(session.id))).find((m) => m.chat.id === id)?.tab;
-        return { started: true, id, title, ...(tab && { tab }), link: chatLink(title, id) };
+        return { started: true, id, title, link: chatLink(title, id) };
       },
     }),
     propose_session_merge: tool({
@@ -59,8 +59,8 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         await tellJoined(store, into, { from, moved }, ctx.threadId);
         stateChanged();
         const family = await familyOf(store, await store.need(into.id));
-        const tabs = family.filter((m) => moved.includes(m.chat.id)).map((m) => ({ id: m.chat.id, tab: m.tab ?? m.chat.title, title: m.chat.title }));
-        return { merged: true, session: from.title, tabs, note: "Its chats are agents of this session now: reach them with message_agent by tab." };
+        const tabs = family.filter((m) => moved.includes(m.chat.id)).map((m) => ({ id: m.chat.id, title: m.chat.title }));
+        return { merged: true, session: from.title, tabs, note: "Its chats are tabs of this session now: reach them with message_agent by name." };
       },
     }),
   };

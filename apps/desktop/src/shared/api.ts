@@ -9,6 +9,7 @@ import type { WorkState } from "./kanban";
 import type { Label } from "./labels";
 import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from "./teams";
 import type { WorktreeMode } from "./worktreeMode";
+import type { MovePlan } from "./moves";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
 /** The ID of the message the page is already showing, and whether the chat's branch was merged. */
@@ -157,12 +158,16 @@ export interface Api {
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /**
-   * A session's row dragged onto another's in the sidebar, or onto the tab bar of the one shown (docs/design.md, Sessions
-   * dragged together): `from`'s chats `into`'s tabs, as Merge on propose_session_merge's card makes them, each told by a line.
+   * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
+   * `from`'s chats `into`'s tabs, as Merge on propose_session_merge's card makes them, each told by a line.
    */
+  planJoin: (from: string, into: string) => Promise<MovePlan>;
   joinSession: (from: string, into: string) => Promise<AppState>;
-  /** A tab dragged out of its session: onto its project in the sidebar, a session of its own (`into` null); onto another session's row, that one's tab. */
+  /** A tab dragged out of its session: a session of its own (`into` null), or another session's tab; asked first (`planMove`). */
+  planMove: (chat: string, into: string | null) => Promise<MovePlan>;
   moveTab: (chat: string, into: string | null) => Promise<AppState>;
+  /** A session's tabs, but its own (always first), dragged into this order along its tab bar. */
+  orderTabs: (session: string, tabs: string[]) => Promise<AppState>;
   /**
    * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
    * the AI said, each by its message that has them.

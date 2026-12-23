@@ -42,11 +42,11 @@ export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
 }
 
 /**
- * A task's agents' tabs' order (Agent 1, 2…), the main process's and the page's alike: by when each was made, or one merged in
- * from a session of its own (`joinedAt`), when it joined, after those there then; those that joined together, by age.
+ * A session's tabs' order after its own, the main process's and the page's alike (`tabOrder`): where the user dragged each
+ * (its place, 0 on), one that joined from elsewhere when it joined, any other when it was made; those level, by age.
  */
-export const byTabOrder = (a: Pick<ThreadHead, "createdAt" | "joinedAt">, b: Pick<ThreadHead, "createdAt" | "joinedAt">): number =>
-  (a.joinedAt ?? a.createdAt) - (b.joinedAt ?? b.createdAt) || a.createdAt - b.createdAt;
+export const byTabOrder = (a: Pick<ThreadHead, "createdAt" | "tabOrder">, b: Pick<ThreadHead, "createdAt" | "tabOrder">): number =>
+  (a.tabOrder ?? a.createdAt) - (b.tabOrder ?? b.createdAt) || a.createdAt - b.createdAt;
 
 /** A file's name without its folder or extension: "notes" for "docs/notes.md". */
 function fileStem(filename: string): string {

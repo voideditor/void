@@ -14,11 +14,11 @@ import { appMessage, branchName } from "../messages";
 import { origin } from "../origin";
 import { listed, runReviewers, writeInstructions } from "../reviewAsks";
 import type { Store } from "../store";
-import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, tabNamesOf, waitFor } from "./agents";
+import { childrenOf, describe, familyOf, findChild, killTree, namedAgent, stoppedBy, stoppedEarly, waitFor } from "./agents";
 import { tool, type TaskLead, type ToolContext } from "./context";
 import { deliver } from "./reports";
 
-const AGENT = z.string().trim().min(1).describe("Main, a tab name (Agent 1), a unique title or an id from list_agents");
+const AGENT = z.string().trim().min(1).describe("Main, its name (its tab's: a unique title) or an id from list_agents");
 const FORK = z.boolean().optional().describe("It starts as a copy of this chat, then the prompt, so it knows all you do (else only its prompt)");
 const TITLE = z.string().describe('What it does, in a few words, e.g. "Add the settings page": its name');
 
@@ -102,18 +102,18 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
         const on = modelFrom(ctx, model, lead.model);
         const worktree = await branchOf(store, repo, task, name);
         const source = await origin(lead);
-        const { thread, tab } = await serialized(async () => {
-          const tab = `Agent ${tabNamesOf(await childrenOf(store, me)).size + 1}`;
+        const thread = await serialized(async () => {
           const now = Date.now();
-          const messages = firstMessages(me, prompt, fork, { now, name: tab, parent: "Main" });
-          const thread: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, owed: true, ...source, messages };
-          await store.saveThread(thread);
-          return { thread, tab };
+          // Named as its tab is: its title (unique among its parent's: titleFor), never its place.
+          const messages = firstMessages(me, prompt, fork, { now, name, parent: "Main" });
+          const made: Thread = { id: randomUUID(), projectId: lead.projectId, worktreePath: worktree.path, worktreeLabel: worktree.label, title: name, createdAt: now, updatedAt: now, ...inheritedSettings(me, on), role: "agent", parentId: me.id, owed: true, ...source, messages };
+          await store.saveThread(made);
+          return made;
         });
         track("branch_started");
         emit("state:changed");
         replyTo(thread.id);
-        return { agent: name, tab, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
+        return { agent: name, id: thread.id, branch: worktree.label, worktree: worktree.path, link: chatLink(thread.title, thread.id) };
       },
     }),
     ...reviewerTools(ctx, lead),

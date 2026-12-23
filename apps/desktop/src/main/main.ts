@@ -48,7 +48,7 @@ import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, seenByTab, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
-import { sessionHandlers } from "./sessions";
+import { sessionHandlers } from "./sessionMoves";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";

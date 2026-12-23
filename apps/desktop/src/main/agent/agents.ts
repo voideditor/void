@@ -75,12 +75,13 @@ export async function childrenOf(store: Store, chat: ThreadHead): Promise<Thread
   return (await childrenIn(store))(chat);
 }
 
-/** Its agents' tabs' names (Agent 1, 2…, oldest first, as its task's tabs have them). */
-export const tabNamesOf = (children: ThreadHead[]): Map<string, string> => new Map(children.filter((c) => c.role === "agent").map((c, i) => [c.id, `Agent ${i + 1}`]));
-
+/**
+ * One of a task's: by `tab` its session's own chat alone (Main); every other by its name, its chat's title, as its tab has it
+ * (the user's call, Dec 22: tabs "all get the name of their session"), never by its place, which the user reorders.
+ */
 type Member = { chat: ThreadHead; tab?: string | undefined; relation: string; parentId?: string | undefined };
 
-/** Resolve within the supplied scope only. An exact id or tab wins over a title. */
+/** Resolve within the supplied scope only. An exact id, or Main, wins over a title. */
 export function namedAgent(members: Member[], name: string): Member {
   const exact = members.find((m) => m.chat.id === name) ?? members.find((m) => m.tab === name);
   if (exact) return exact;
@@ -93,9 +94,7 @@ export function namedAgent(members: Member[], name: string): Member {
 
 /** Control is restricted to children, even though messages can cross the tree. */
 export async function findChild(store: Store, chat: ThreadHead, name: string): Promise<ThreadHead> {
-  const children = await childrenOf(store, chat);
-  const tabs = tabNamesOf(children);
-  return namedAgent(children.map((c) => ({ chat: c, tab: tabs.get(c.id), relation: "your child" })), name).chat;
+  return namedAgent((await childrenOf(store, chat)).map((c) => ({ chat: c, relation: "your child" })), name).chat;
 }
 
 /** The same addresses from every chat in the task. Include the sender when numbering tabs. */
@@ -113,13 +112,11 @@ export async function familyOf(store: Store, me: ThreadHead): Promise<Member[]> 
   const seen = new Set([root.id]);
   for (const { chat: parent } of family) {
     if (parent.role === "background") continue;
-    const children = childrenFor(parent);
-    const tabs = tabNamesOf(children);
-    for (const chat of children) {
+    for (const chat of childrenFor(parent)) {
       if (seen.has(chat.id)) continue;
       seen.add(chat.id);
       const relation = relationship(chat.id, parent.id, me.id, up[0]?.id);
-      family.push({ chat, tab: tabs.get(chat.id), relation, parentId: parent.id });
+      family.push({ chat, relation, parentId: parent.id });
     }
   }
   return family;

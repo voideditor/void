@@ -46,8 +46,12 @@ export function sectionsOf(creators: SessionGroup[], person: Person | null) {
   });
 }
 
-/** How many of a part's sessions show at a time, as the sidebar's (Sidebar.tsx); See more shows as many again. */
-const PAGE = 10;
+/**
+ * How many of a part's sessions show at first, as the sidebar's (Sidebar.tsx), and how many more each See more shows (the
+ * user's call, Dec 22: "see more on the project board should show 50 more chats at a time"; the sidebar's stays ten).
+ */
+const FIRST = 10;
+const MORE = 50;
 
 /**
  * A section's sessions in two parts, a line between them and each with its See more (the user's calls, Dec 22): yours, then
@@ -56,21 +60,25 @@ const PAGE = 10;
 export type Part = "yours" | "team";
 const PARTS = ["yours", "team"] as const;
 
-/** How many pages each section's parts show, by `${section}:${part}`: one, if it's not there. */
+/** How many pages each section's parts show, by `${section}:${part}`: one (its first ten), if it's not there. */
 type Pages = Readonly<Record<string, number>>;
 const NO_PAGES: Pages = {};
 const pagesOf = (pages: Pages, group: SectionId, part: Part) => pages[`${group}:${part}`] ?? 1;
+/** How many sessions so many pages show: the first ten, then fifty for each See more. */
+const shownBy = (pages: number) => FIRST + (pages - 1) * MORE;
+/** The pages that show the session `at` (from 0) in its part. */
+const pagesTo = (at: number) => (at < FIRST ? 1 : Math.ceil((at + 1 - FIRST) / MORE) + 1);
 
 /** A person's list as it shows: its first `shown` rows. */
 export type ShownList = SessionGroup & { shown: number };
 
 /**
- * A section's lists in their two parts, each showing its first pages × PAGE sessions (a teammate past those not at all), and
- * whether there are more past them: its See more.
+ * A section's lists in their two parts, each showing as many sessions as its pages do (shownBy; a teammate past those not
+ * at all), and whether there are more past them: its See more.
  */
 function partsOf(group: SectionId, lists: SessionGroup[], pages: Pages): Record<Part, { lists: ShownList[]; more: boolean }> {
   const partOf = (part: Part) => {
-    let left = pagesOf(pages, group, part) * PAGE;
+    let left = shownBy(pagesOf(pages, group, part));
     const shown: ShownList[] = [];
     for (const list of lists.filter((l) => l.own === (part === "yours"))) {
       const count = Math.min(left, list.rows.length);
@@ -104,7 +112,7 @@ export function usePages(board: string, sections: readonly { id: SectionId; list
       for (const part of PARTS) {
         const rows = lists.filter((l) => l.own === (part === "yours")).flatMap((l) => l.rows);
         const at = rows.reduce((last, row, i) => (keys.has(row.key) ? i : last), -1);
-        const need = Math.floor(at / PAGE) + 1;
+        const need = pagesTo(at);
         if (at >= 0 && need > pagesOf(next ?? pages, id, part)) (next ??= { ...pages })[`${id}:${part}`] = need;
       }
     }
@@ -113,7 +121,7 @@ export function usePages(board: string, sections: readonly { id: SectionId; list
   return { pages, more, show };
 }
 
-/** A part's See more, under its rows, as the sidebar's: its words in --muted where their titles start; clicked, PAGE more. */
+/** A part's See more, under its rows, as the sidebar's: its words in --muted where their titles start; clicked, MORE more. */
 function SeeMore({ onClick }: { onClick: () => void }) {
   return (
     <button type="button" className="list-item kanban-more" onClick={onClick}>

@@ -33,7 +33,8 @@ export function useSelection() {
       const to = keys.indexOf(key);
       const from = anchor === null ? -1 : keys.indexOf(anchor);
       const start = from === -1 ? to : from;
-      setSelection({ selected: new Set([...selected, ...keys.slice(Math.min(start, to), Math.max(start, to) + 1)]), anchor: from === -1 ? key : anchor });
+      // The range from the anchor, in place of what was picked: a ⇧-click inside it narrows it (as Finder's and Linear's).
+      setSelection({ selected: new Set(keys.slice(Math.min(start, to), Math.max(start, to) + 1)), anchor: from === -1 ? key : anchor });
       return true;
     }
     if (selected.size > 0) setSelection(none);

@@ -901,13 +901,17 @@
   place-items: center;
 }
 
+/*
+ * Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover looks (its ⋯'s background,
+ * once its menu shut) a frame behind (the boards' jitter sweep).
+ */
 .task-label-button[data-empty] {
-  opacity: 0;
+  visibility: hidden;
 }
 
 /* Only while pointed at: focus or its picker (it kept the focus once shut) left it there after No label was picked. */
 .task-row:hover .task-label-button[data-empty] {
-  opacity: 1;
+  visibility: visible;
 }
 
 .task-label-dot {

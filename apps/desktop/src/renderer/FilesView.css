@@ -72,7 +72,6 @@
 
 /* Its words on a 19px line, which puts them as high on a 1x screen as on a 2x one. */
 .file-tab-main {
-  --tab-clear: 22px;
   flex: 1;
   gap: 5px;
   min-width: 0;
@@ -80,7 +79,7 @@
   line-height: 19px;
 }
 
-/* The × overlays the file name and unsaved dot (panels.css). */
+/* The ×, at the tab's end in room of its own, never over its name or unsaved dot (panels.css). */
 .file-tab-close {
   display: flex;
   flex: none;

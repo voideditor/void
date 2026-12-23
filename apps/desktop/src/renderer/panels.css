@@ -121,24 +121,25 @@
   white-space: nowrap;
 }
 
-/* Close over the content without widening the tab. The main tab's end already has a 4px margin. */
-.main-tab-end:has(> .main-tab-close:only-child) {
-  position: absolute;
-  right: 0;
-}
-
+/*
+ * A tab with a × and no line counts keeps the ×'s room at its end, there pointed at or not, so its name never goes under it
+ * and nothing moves as it's pointed at (the user's call, Dec 23: "save space for X button in tabs; but if line numbers are
+ * present inthe tab, dont save that space"): its words 4 from it, it 4 from the tab's end. With counts, the × takes their place
+ * as it shows (below).
+ */
 .side-tab-close,
 .file-tab-close {
-  position: absolute;
-  right: 4px;
+  margin-right: 4px;
 }
 
-/* The × starts 22px from the edge. Labels end 10px in, counts 4px in, and the file trigger
-   includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
-.main-tab:has(+ .main-tab-end > .main-tab-close:only-child) > .label,
-.main-tab-lines:has(+ .main-tab-close),
-.side-tab-main:has(+ .side-tab-close) > .label,
-.file-tab-main {
+.main-tab:has(+ .main-tab-end > .main-tab-close:only-child),
+.side-tab-main:has(+ .side-tab-close),
+.file-tab-main:has(+ .file-tab-close) {
+  padding-right: 4px;
+}
+
+/* The × over a tab's counts, as it shows: they clear under it, with a 12px fade before it. */
+.main-tab-lines:has(+ .main-tab-close) {
   --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);
   mask-image: linear-gradient(to left, transparent var(--tab-clear, 12px), black var(--tab-fade-end));
   mask-size: calc(100% + var(--tab-fade-end)) 100%;

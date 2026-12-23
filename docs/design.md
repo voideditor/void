@@ -2351,14 +2351,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   caret, no toggle, no line inside it (the user's calls, Dec 22: "should start autoexpanded and shoulkd not be collapsible
   except for show more/showless and should have next to Chaged X files a button that says See changes", "no dividder line").
   Every row is one button, 30 tall at least, 4 in from the box's edge, its words 10 in, filled across with `--hover` as it's
-  pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Changed 3
-  files” (what was done first, in `--text`, never bold), and the totals at its right, no See changes in it (the user's call,
+  pointed at ("EVERY row should be interactible (clcik anywhere = interact) with a bg hover effect"): its head, “Modified 3
+  files” (what was done first, in `--text`, never bold; the user's call, Dec 23: "Changed X files -> Modified X files"), and the
+  totals at its right, no See changes in it (the user's call,
   Dec 23: "why is the see changes still ... present and that row isnt hoverable anymore"); clicked anywhere, it opens the
   Changes tab beside the chat on the whole turn's diff (scope “This turn”, the end checkpoint with what the turn counts from as
   its parent). A turn's edits have no Undo (the user's call, Dec 22: “it's
   unnecessary and adds complexity”). Then its first four files; with more, a last row says **See more** (in `--muted`, where
   the files' names start; nothing more said, never “2 more files”), which lists the rest under them and then says **See less**,
-  which hides them again. Each file's row: `FileIcon` 14, its name, its folder (`--muted`, `--text-sm`, cut short), and its line
+  which hides them again. Clicked, See more (or See less) keeps looking pointed at where it went, and nothing else around it
+  does, till the pointer moves (`holdHover`), as every See more does: a long message's, a board part's, a project's in the
+  sidebar (the user's call, Dec 23: "when u clcik see more in places, it shoud carry the hover over to the see less so its
+  clear"). Each file's row: `FileIcon` 14, its name, its folder (`--muted`, `--text-sm`, cut short), and its line
   counts at the right; nothing says it's new or deleted (the user's call, Dec 22). Lines added and removed are a column each down
   all its rows, the head's too, a row with only one kind its number in the middle of the two. Hovering or focusing the head or a
   file's row preloads the turn's diff. Clicking a file's row opens Changes directly at that file.

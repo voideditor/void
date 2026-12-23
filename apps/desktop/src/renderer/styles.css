@@ -1592,6 +1592,7 @@ svg.interrupted-icon {
    messages should never have bold in them"). */
 .message-title {
   display: block;
+  font-weight: inherit;
 }
 
 .message {

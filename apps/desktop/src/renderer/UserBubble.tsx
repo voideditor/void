@@ -191,7 +191,7 @@ function EditBox({ value, title, busy, action, ready, files, onFiles, onChange, 
   return (
     <div ref={box} className={clsx("message editing", dropping && "dropping")}>
       {files && <FileCards className="message-edit-files" files={files} onRemove={(file) => onFiles((current) => current.filter((f) => f !== file))} />}
-      {title && <strong className="message-title">{title}</strong>}
+      {title && <span className="message-title">{title}</span>}
       <textarea
         ref={field}
         className="message-field"

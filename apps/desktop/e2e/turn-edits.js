@@ -1,8 +1,8 @@
 // A turn's edits (docs/design.md, A turn's edits): a reply whose turn changed files in its chat's worktree ends with a block of
 // them (how many, their lines; a row each, New or Deleted where so), kept on it as two checkpoints, the second a commit on the
 // first. A turn that changes nothing, or changes a file and puts it back, has none; what git brings in as it goes (a branch
-// merged; a checkout in its checkpoint's second, if after it) isn't its edits, nor are files ignored since. Its head (Changed N
-// files, See changes) or a file picked opens Changes beside the chat on the turn's diff ("This turn", always in its picker), at
+// merged; a checkout in its checkpoint's second, if after it) isn't its edits, nor are files ignored since. Its head (Modified N
+// files) or a file picked opens Changes beside the chat on the turn's diff ("This turn", always in its picker), at
 // that file; past four files, See more lists the rest and See less hides them again. Turns that reports set going (no one's words between) carry the edits before them on: one block, under the
 // last. Driven through the built app, hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/turn-edits.js
@@ -163,7 +163,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     first.edits,
   );
   await blocks().first().waitFor({ timeout: 5000 });
-  check((await block(0).locator(".turn-edits-title").textContent()) === "Changed 3 files" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: Changed 3 files, +2 −2", await block(0).textContent());
+  check((await block(0).locator(".turn-edits-title").textContent()) === "Modified 3 files" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: Modified 3 files, +2 −2", await block(0).textContent());
   check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: null, lines: "−1" }, { path: "src/new.ts", tag: null, lines: "+1" }]), "a row each: its name and lines, never New or Deleted", await rows(0));
   check(
     await block(0).evaluate((el) => {
@@ -271,9 +271,9 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
     same(last.edits.files.map((f) => f.path), ["src/a.ts", "src/new.ts"]) && last.edits.added === 2 && last.edits.removed === 1,
     "turns reports set going carry the edits since the message on, to the last (one that changed nothing too), the turn before keeping none",
     resumed().slice(-3).map((m) => m.edits ?? null));
-  await until(async () => (await blocks().count()) === 1 && (await block(0).locator(".turn-edits-title").textContent()) === "Changed 2 files", 5000);
+  await until(async () => (await blocks().count()) === 1 && (await block(0).locator(".turn-edits-title").textContent()) === "Modified 2 files", 5000);
   const one = await shown().evaluate((list, id) => [...list.querySelectorAll(".turn-edits")].map((b) => ({ title: b.querySelector(".turn-edits-title")?.textContent, last: b.parentElement?.lastElementChild === b && b.closest(".reply") === [...list.querySelectorAll(".reply")].at(-1), reply: b.closest(".reply")?.dataset.message === id })), head.id);
-  check(same(one, [{ title: "Changed 2 files", last: true, reply: true }]), "one block, the reply's last part (the turns joined under the message's reply)", one);
+  check(same(one, [{ title: "Modified 2 files", last: true, reply: true }]), "one block, the reply's last part (the turns joined under the message's reply)", one);
   const had = saved(RESUMED).messages.length;
   const between = toResumed([bash("perl -pi -e 's/^four$/FOUR/' src/a.ts"), later([bash("perl -pi -e 's/^five$/FIVE/' src/a.ts")], 3)].join("\n"), 2);
   await until(async () => saved(RESUMED).messages.length === had + 2 && saved(RESUMED).messages.at(-1).role === "assistant" && !(await replying(RESUMED)), 15000);
@@ -301,8 +301,8 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   }), PIECES);
   check(
     same(placed, [
-      { reply: "first", last: true, title: "Changed 1 file" },
-      { reply: "report", last: true, title: "Changed 6 files" },
+      { reply: "first", last: true, title: "Modified 1 file" },
+      { reply: "report", last: true, title: "Modified 6 files" },
     ]),
     "a background report between two turns that changed files: each turn's edits under its own reply, none lost under the first",
     placed,

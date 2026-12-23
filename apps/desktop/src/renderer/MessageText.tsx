@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { FileCards } from "./FileCards";
 import { Tip } from "./Tip";
 import { Avatar } from "./ui/Avatar";
+import { holdHover } from "./ui/holdHover";
 
 export function MessageSender({ name }: { name: string }) {
   return (
@@ -34,7 +35,7 @@ export function useMessageFold(text: string, title?: string | null) {
     return () => observer.disconnect();
   }, [text, title, open]);
   const more = long && (
-    <button type="button" className="button ghost small message-more" aria-expanded={open} onClick={() => setOpen(!open)}>
+    <button type="button" className="button ghost small message-more" aria-expanded={open} onClick={(e) => { holdHover(e); setOpen(!open); }}>
       {open ? "See less" : "See more"}
     </button>
   );
@@ -49,7 +50,7 @@ export function MessageText({ title, text, files = [], sender }: { title: string
       {sender && <MessageSender name={sender} />}
       <FileCards className="message-attachments" files={files} />
       <div ref={words} className="message-text">
-        {title && <strong className="message-title">{title}</strong>}
+        {title && <span className="message-title">{title}</span>}
         {text}
       </div>
       {more}

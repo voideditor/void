@@ -30,7 +30,8 @@
   cursor: default;
 }
 
-:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover {
+:is(.turn-edits-head, .turn-edits-file, .turn-edits-more):hover,
+.turn-edits-more[data-hover-held] {
   background: var(--hover);
 }
 

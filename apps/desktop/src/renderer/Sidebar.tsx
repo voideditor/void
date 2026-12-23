@@ -28,6 +28,7 @@ import { syncIconAnimation } from "./stateIcons";
 import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
+import { holdHover } from "./ui/holdHover";
 
 type SidebarActions = Pick<ShellActions, "openKanban" | "openSettings" | "openShare" | "openChatRequests" | "newTask" | "newTaskIn" | "askNewProject" | "nameProject" | "openPendingProject" | "openAll" | "reachProjectDelete" | "showProjectDelete"> & BoardActions;
 
@@ -212,7 +213,8 @@ type RowProps = {
   icon?: ReactNode;
   label: string;
   selected?: boolean;
-  onClick?: () => void;
+  /** Its click (the row's name's button's); `e`, that click, for what needs where it was (holdHover). */
+  onClick?: (e?: MouseEvent<HTMLElement>) => void;
   onDoubleClick?: () => void;
   /** dnd-kit's listeners and attributes. */
   dragProps?: object;
@@ -236,10 +238,10 @@ function Row({ icon, label, selected = false, onClick, onDoubleClick, dragProps,
     <div
       {...trigger}
       className={clsx("row", selected && "selected", className)}
-      onClick={(e) => onRow(e, "button") && onClick?.()}
+      onClick={(e) => onRow(e, "button") && onClick?.(e)}
       onDoubleClick={(e) => onRow(e, "button:not(.row-main)") && onDoubleClick?.()}
     >
-      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(); }}>
+      <button type="button" className={clsx("row-main", after !== undefined && "fit")} aria-current={selected || undefined} {...dragProps} onClick={(e) => { if (!onDoubleClick || e.detail < 2) onClick?.(e); }}>
         {icon}
         <span className="label">{label}</span>
       </button>
@@ -321,7 +323,7 @@ function ProjectTasks({ board, project, rows, statuses, current, actions }: { bo
           onRename={row.kind === "local" ? () => setRenaming(row.key) : undefined}
         />
       ))}
-      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
+      {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={(e) => { if (e) holdHover({ ...e, currentTarget: e.currentTarget.closest(".row") }); setPages(pages + 1); }} />}
     </div>
   );
 }

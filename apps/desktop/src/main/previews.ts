@@ -13,7 +13,7 @@ import { TYPES } from "./browserFiles";
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
-import { realIn } from "./agent/context";
+import { inFolder, realIn } from "./agent/context";
 import { commandEnded } from "./agent/reports";
 import { commandTask, startTask, stopTaskById, type CommandEnded } from "./tasks";
 
@@ -139,8 +139,7 @@ async function askedFile(preview: Preview | undefined, asked: string): Promise<s
   const file = path.resolve(folder, decodeURIComponent(asked) || path.basename(preview.file));
   if (preview.alone === true || preview.file === ownPageFile(preview.id)) return file === preview.file ? file : null;
   // As text first, so no path outside its folder is looked up on disk (on Windows, \\host\share\x would reach out to host).
-  const relative = path.relative(folder, file);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  if (!inFolder(folder, file)) return null;
   const worktree = await worktreeOf(preview);
   return worktree !== null && (await realIn(folder, file)) !== null && (await realIn(worktree, file)) !== null ? file : null;
 }

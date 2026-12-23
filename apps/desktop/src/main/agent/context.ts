@@ -145,9 +145,14 @@ export async function located(ctx: Pick<WorktreeContext, "cwd">, file: string): 
   // Where it leads not to be found (no access, links in a loop): asked of as it's given, then failed (`failed`), so nothing
   // on disk is told of before the user's asked.
   if (full instanceof Error) return { full: given, outside: true, failed: full };
-  const relative = path.relative(root, full);
-  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative), failed: null };
+  return { full, outside: !inFolder(root, full), failed: null };
 }
+
+/** Whether `full` is in `folder` by their words (a name like "..foo" in it is; "..", or another drive, isn't). */
+export const inFolder = (folder: string, full: string): boolean => {
+  const relative = path.relative(folder, full);
+  return relative.split(path.sep)[0] !== ".." && !path.isAbsolute(relative);
+};
 
 /**
  * Paths that reach another computer as they're looked at, which nothing here looks at before the user's asked: Windows'
@@ -159,8 +164,11 @@ const SHARES: Partial<Record<string, RegExp>> = {
   darwin: /^(?:\/System\/Volumes\/Data)?\/(?:(?:net|home)(?:\/[^/]+)?|Network(?:\/[^/]+){0,2})(?=\/|$)/i,
 };
 const SHARE = SHARES[process.platform] ?? /^\/(?:net|misc)(?:\/[^/]+)?(?=\/|$)/;
+/** Windows' \\?\UNC\server\share and \\.\UNC\server\share, which are \\server\share. */
+const LONG_UNC = /^[\\/]{2}[?.][\\/]UNC[\\/]/i;
+const plainUnc = (full: string): string => full.replace(LONG_UNC, "\\\\");
 const shareOf = (full: string): string | null => {
-  const share = SHARE.exec(full)?.[0];
+  const share = SHARE.exec(plainUnc(full))?.[0];
   if (share === undefined) return null;
   // The Mac's and Windows' names are the same whatever their case, Windows' whichever way their slashes lean.
   return process.platform === "linux" ? share : share.replaceAll("/", path.sep).toLowerCase();
@@ -200,10 +208,15 @@ export async function onDisk(full: string, home: string | null = null): Promise<
   return typeof end === "string" ? end : path.join(await realpath(end.at), ...end.missing);
 }
 
-/** Where onDisk's walk of `full` starts: its root, and its names after it. */
+/**
+ * Where onDisk's walk of `full` starts: its root, and its names after it. On a share, the share's own path (\\server\share,
+ * /net/<host>, /home/<name>): the names above it are this computer's way to it, another computer's each (walk), and the
+ * worktree's share is looked at only from there.
+ */
 export function top(full: string): { at: string; names: string[] } {
-  const at = path.parse(full).root;
-  return { at, names: full.slice(at.length).split(NAMES).filter(Boolean) };
+  const plain = plainUnc(full);
+  const at = (isRemote(plain) ? SHARE.exec(plain)?.[0] : undefined) ?? path.parse(plain).root;
+  return { at, names: plain.slice(at.length).split(NAMES).filter(Boolean) };
 }
 
 /**
@@ -253,8 +266,7 @@ export async function realIn(folder: string, file: string): Promise<string | nul
     return at === null || elsewhere(at, folder) ? null : realpath(at).catch(() => null);
   };
   const [found, of] = await Promise.all([real(file), real(folder)]);
-  const relative = found && of ? path.relative(of, found) : "..";
-  return relative.startsWith("..") || path.isAbsolute(relative) ? null : found;
+  return found && of && inFolder(of, found) ? found : null;
 }
 
 /** Bidirectional controls: on screen they turn the words after them around ("a\u{202E}txt.plist" reads "atsilp.txt"). */

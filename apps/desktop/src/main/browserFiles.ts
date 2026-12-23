@@ -3,8 +3,8 @@ import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { elsewhere, located } from "./agent/context";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { elsewhere, inFolder, located, onDisk } from "./agent/context";
 
 /**
  * A browser tab's pages from this Mac's files. A page at a file: URL reads any file it asks for: Electron's
@@ -15,9 +15,10 @@ import { elsewhere, located } from "./agent/context";
  * it, alone, once its agent was allowed it (browser_open and browser_navigate ask first); or, a file the user typed there,
  * everything on its disk (the user's call). Each file a page asks for is checked, as it is on disk (located: each link
  * followed, nothing on another computer looked at), against what its key gives. And a key is its tab's alone: the tabs'
- * session's listener gives its pass to its own tab's pages' requests and refuses another tab's (serveFiles), and what has no
- * pass (a worker's: no listener sees its requests) isn't served. The app shows such an address as the file's (file:///…),
- * the agent's tools too (unkeyed), so no key goes into a chat; the page has its own.
+ * session's listener gives its pass to its own tab's pages' requests, a page's own (its frame the key's), and refuses
+ * another's (serveFiles); what has no pass (a worker's: no listener sees its requests) isn't served. The app shows such an
+ * address as the file's (file:///…), and the agent's tools take keys out of what they give (unkeyed), so one seldom reaches a
+ * chat: though a page can still draw its own (a screenshot), its key gets nothing without its pass. The page has its own.
  */
 export const FILES_SCHEME = "void-file";
 
@@ -46,14 +47,16 @@ export function unkeyed(text: string): string {
   return out;
 }
 
-/** An object `output` with no page's key in its strings (unkeyed), as redact (envVars.ts) hides secrets. */
+/** An object `output` with no page's key in its strings, its names too (unkeyed), as redact (envVars.ts) hides secrets. */
 export function unkeyedIn<T>(output: T): T {
   if (typeof output !== "object" || output === null) return output;
   const hide = (value: object): void => {
     for (const name of Object.keys(value)) {
       const item: unknown = Reflect.get(value, name);
-      if (typeof item === "string") Reflect.set(value, name, unkeyed(item));
-      else if (typeof item === "object" && item !== null) hide(item);
+      const shown = unkeyed(name);
+      if (shown !== name) Reflect.deleteProperty(value, name);
+      Reflect.set(value, shown, typeof item === "string" ? unkeyed(item) : item);
+      if (typeof item === "object" && item !== null) hide(item);
     }
   };
   const copy = structuredClone(output);
@@ -81,6 +84,24 @@ async function has(given: Given, file: string): Promise<string | null> {
   const at = await located({ cwd: folder }, file).catch(() => null);
   if (!at || at.failed || elsewhere(at.full, folder)) return null;
   return ("folder" in given ? !at.outside : at.full === given.file) ? at.full : null;
+}
+
+/** Each folder as it is on disk (onDisk), once: a page's ask is in it by its words, as given or as that is (byName). */
+const realFolders = new Map<string, Promise<string>>();
+const realFolder = (folder: string): Promise<string> => {
+  const known = realFolders.get(folder) ?? onDisk(path.resolve(folder), folder).catch(() => folder);
+  realFolders.set(folder, known);
+  return known;
+};
+
+/**
+ * Whether a page's ask may be what's given, by its words alone: in the folder (as given, or as it is on disk), or that one file.
+ * One that isn't is refused before anything's looked at (has), where the Mac would ask the user to let Void see it.
+ */
+async function byName(given: Given, file: string): Promise<boolean> {
+  const plain = path.resolve(file);
+  if ("file" in given) return plain === given.file;
+  return inFolder(given.folder, plain) || inFolder(await realFolder(given.folder), plain);
 }
 
 /** The tab's key for what it's given, made the first time it's given it. */
@@ -112,7 +133,10 @@ export async function served(tab: string, url: string, given: Given | null): Pro
   const own = [...(tabKeys.get(tab)?.values() ?? [])].sort((a, b) => rank(keys.get(a)?.given) - rank(keys.get(b)?.given));
   for (const key of own) {
     const known = keys.get(key);
-    if (known && (await has(known.given, file)) !== null) return `${FILES_SCHEME}://${key}${pathname}${search}${hash}`;
+    const full = known ? await has(known.given, file) : null;
+    // One file given alone is served at its own path (a link to it, as it is): what its page asks for is it, or refused (byName).
+    const at = known && "file" in known.given && full !== null ? pathToFileURL(full).pathname : pathname;
+    if (full !== null) return `${FILES_SCHEME}://${key}${at}${search}${hash}`;
   }
   return null;
 }
@@ -127,7 +151,10 @@ export function keepToTab(wc: WebContents, tab: string, shows: (url: string, cod
     if (/^file:/i.test(event.url) || (event.url.startsWith(`${FILES_SCHEME}:`) && keyTab(event.url) !== tab)) event.preventDefault();
   };
   wc.on("will-frame-navigate", refuse).on("will-redirect", refuse);
-  wc.on("did-navigate", (_event, url, code) => shows(url, code)).on("did-navigate-in-page", (_event, url) => shows(url, null));
+  // Only its page's: a frame's own addresses aren't the tab's (and there may be many of them).
+  wc.on("did-navigate", (_event, url, code) => shows(url, code)).on("did-navigate-in-page", (_event, url, isMainFrame) => {
+    if (isMainFrame) shows(url, null);
+  });
 }
 
 /** A tab closed: its keys give nothing. */
@@ -187,7 +214,7 @@ async function serve(request: Request): Promise<Response> {
   const key = keys.get(new URL(request.url).hostname);
   const file = fileOf(asked);
   if (!key || request.headers.get(PASS) !== key.pass || file === null) return said(404, `${asked} isn't there.`);
-  const full = await has(key.given, file);
+  const full = (await byName(key.given, file)) ? await has(key.given, file) : null;
   if (full === null) return said(403, `${asked} didn't load: it's outside this worktree. Go there with browser_navigate, which asks the user first.`);
   const info = await stat(full).catch(() => null);
   if (!info?.isFile()) return said(404, `${asked} isn't a file.`);
@@ -205,8 +232,12 @@ export function serveFiles(ses: Session, tabOfPage: (webContentsId: number | und
   ses.protocol.handle(FILES_SCHEME, (request) => serve(request).catch(() => said(500, `${displayed(request.url)} couldn't be read.`)));
   ses.webRequest.onBeforeRequest({ urls: ["file:///*"] }, (_details, callback) => callback({ cancel: true }));
   ses.webRequest.onBeforeSendHeaders({ urls: [`${FILES_SCHEME}://*/*`] }, (details, callback) => {
-    const key = keys.get(URL.parse(details.url)?.hostname ?? "");
-    if (!key || key.tab !== tabOfPage(details.webContentsId)) callback({ cancel: true });
+    const host = URL.parse(details.url)?.hostname ?? "";
+    const key = keys.get(host);
+    // A page loaded in its tab, or what a page of the key's own asks for: not what another frame in it does (a site it shows,
+    // which can learn the key's origin, then run its scripts or try its files by their names).
+    const own = details.resourceType === "mainFrame" || details.resourceType === "subFrame" || details.frame?.origin === `${FILES_SCHEME}://${host}`;
+    if (!key || key.tab !== tabOfPage(details.webContentsId) || !own) callback({ cancel: true });
     else callback({ requestHeaders: { ...details.requestHeaders, [PASS]: key.pass } });
   });
 }

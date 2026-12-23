@@ -311,21 +311,3 @@ export function LabelPicker({ labels, value, onChange, trigger, side = "top", al
     </Popover.Root>
   );
 }
-
-/** The board's box's group: its dot (with none, No group's ring), its picker above it. */
-export function ComposerLabel({ labels, value, onChange }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void }) {
-  const picked = labels.find((l) => l.id === value);
-  const name = picked ? `Group: ${picked.name}` : "Group";
-  return (
-    <LabelPicker
-      labels={labels}
-      value={value}
-      onChange={onChange}
-      trigger={
-        <button type="button" className="icon-button composer-label" aria-label={name}>
-          <LabelDot color={picked?.color} hollow={!picked} />
-        </button>
-      }
-    />
-  );
-}

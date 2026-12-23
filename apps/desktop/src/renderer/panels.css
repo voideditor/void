@@ -78,19 +78,15 @@
   background: var(--bg);
 }
 
-/*
- * Its words in --text, as a row's are, shown or not (nothing darkens as it's clicked); an icon in it --muted. An open file's
- * tab's too (FilesView.css). Every kind spaced alike, 8 apart by what's drawn: its edge, its words, its counts, the ×'s mark,
- * its other edge (the user's calls, Dec 23: "for the x button in tabs it seems like more space it the left than the right",
- * "less space in general to left and right"). The ×'s mark is 7 of its 18 (5.5 either side), its words' ink half a pixel in.
- */
+/* Its words in --text, as a row's are, shown or not (nothing darkens as it's clicked); an icon in it --muted. An open
+   file's tab's too (FilesView.css). */
 .main-tab,
 .side-tab-main,
 .file-tab-main {
   display: flex;
   align-items: center;
   height: 100%;
-  padding: 0 8px;
+  padding: 0 10px;
   cursor: pointer;
 }
 
@@ -106,7 +102,7 @@
   align-items: center;
   width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
-  margin-right: 3px;
+  margin-right: 4px;
   cursor: pointer;
 }
 
@@ -117,33 +113,32 @@
 
 .main-tab-end > .main-tab-lines {
   --tab-clear: 18px;
-  /* With the end's 3px margin, the 8 before the tab's name. */
-  padding-right: 5px;
+  /* With the end's 4px margin, match the 10px before the tab name. */
+  padding-right: 6px;
   gap: 4px;
   pointer-events: none;
   font-size: var(--text-xs);
   white-space: nowrap;
 }
 
-/*
- * A tab with a × and no line counts keeps the ×'s room at its end, there pointed at or not, so its name never goes under it
- * and nothing moves as it's pointed at (the user's call, Dec 23: "save space for X button in tabs; but if line numbers are
- * present inthe tab, dont save that space"): its words' ink 8 from the ×'s mark, the mark 8 from the tab's end. With counts,
- * the × takes their place as it shows (below).
- */
+/* Close over the content without widening the tab. The main tab's end already has a 4px margin. */
+.main-tab-end:has(> .main-tab-close:only-child) {
+  position: absolute;
+  right: 0;
+}
+
 .side-tab-close,
 .file-tab-close {
-  margin-right: 3px;
+  position: absolute;
+  right: 4px;
 }
 
-.main-tab:has(+ .main-tab-end > .main-tab-close:only-child),
-.side-tab-main:has(+ .side-tab-close),
-.file-tab-main:has(+ .file-tab-close) {
-  padding-right: 2px;
-}
-
-/* The × over a tab's counts, as it shows: they clear under it, with a 12px fade before it. */
-.main-tab-lines:has(+ .main-tab-close) {
+/* The × starts 22px from the edge. Labels end 10px in, counts 4px in, and the file trigger
+   includes its padding and unsaved dot. Clear only the overlap, with a 12px fade before it. */
+.main-tab:has(+ .main-tab-end > .main-tab-close:only-child) > .label,
+.main-tab-lines:has(+ .main-tab-close),
+.side-tab-main:has(+ .side-tab-close) > .label,
+.file-tab-main {
   --tab-fade-end: calc(var(--tab-clear, 12px) + 12px);
   mask-image: linear-gradient(to left, transparent var(--tab-clear, 12px), black var(--tab-fade-end));
   mask-size: calc(100% + var(--tab-fade-end)) 100%;

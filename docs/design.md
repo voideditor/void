@@ -448,7 +448,7 @@ list is a select's (`Picker`), or, where one of its entries leads to more (the p
 (a key typed then picks nothing: it goes to the chat's input box, as one typed on any button does). One
 only to read (`.static`: Just me, a task's maker) is pointed at the same, with no text cursor and
 nothing to select. The × on Just me, file chips, pending comments, errors, search fields and individual settings
-shows on hover, with its space reserved, as a tab's does (Tabs).
+shows on hover, with its space reserved. Tabs overlay their × on the content.
 
 ### Bar — `.bar`
 
@@ -572,13 +572,11 @@ bar narrows (the column beside the chat opening as it's clicked), it's scrolled 
 its bar scrolling. The tabs' bar is as wide as its tabs and their +, no wider (narrowing, as more than fit, to scroll).
 Agent, side panel and file tabs show their × while the pointer is over the tab, including when closing is disabled.
 Tabbing to the close button also reveals it, with a focus ring and a tooltip naming the action and the tab.
-The 18px square button has room of its own at the tab's end, there pointed at or not, so the name never goes under it and
-nothing moves as it's pointed at; with line counts, it takes their place as it shows, they fading out in the 12px before it.
-Every kind of tab (an agent's, the side column's, a file's) is spaced alike, 8 apart by what's drawn: the tab's edge, its
-words, its counts, the ×'s mark, the tab's other edge (the user's calls, Dec 23: "for the x button in tabs it seems like more
-space it the left than the right", "less space in general to left and right"); so 8 before the words, the button 2 after
-them and 3 from the tab's end (its mark is 7 of its 18), counts 5 from the end, 4 between them. The × appears and goes in one
-frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
+The 18px square button sits 4px from the right edge, over the label, line counts or unsaved file dot.
+The content fades to transparent in the 12px before the ×. Both the mask and button appear and disappear
+in the same frame. The tab keeps its width. File tabs are at least 48px wide so a click in the center selects the file.
+A task tab has 10px of padding at each end, 8px from its name to the line counts, and 4px between the counts (Andrew's
+spacing, back at the user's call, Dec 23: "tab spaces should just be what Andrew had ... no space devoted to x").
 Each tab and its × show the pointing hand. The bar behind them shows the arrow.
 A count after a tab's words is a `.count`. A header tab's words are as wide as they are rounded up to a
 whole pixel, so whatever follows the tabs (a task's +) sits on whole pixels, whatever the tabs say.
@@ -989,7 +987,8 @@ tall `--bubble` pill till then).
 
 Words in `--link` (a calm blue), underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22:
 "links show up link colored and with underline"): a reply's links,
-the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
+the files it names (in `code` or not: in the reply's font, without code's box; the user's call, Dec 23: "file links shoud look
+like blue links no?"), a search's results. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
 a Main agent links its agents), the hand over it and `ArrowUpRight` (12, its words' color, 2 after them) ending it, as every
 link to a session or an agent has (the user's call, Dec 22: "links to other sessions/agents should be cursor and have link

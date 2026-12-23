@@ -6,6 +6,7 @@ import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUs
 import { settingsOf } from "../shared/chatSettings";
 import { isHarnessId } from "../shared/harnesses";
 import { NAMING } from "../shared/internalPrompts";
+import { forward, runHarnessAfterTurn } from "./aiStream";
 import { getHarness } from "./harnesses";
 import { harnessHandlers } from "./harnesses/installer";
 import { setHarnessInstallRoot } from "./harnesses/vendor";
@@ -306,10 +307,7 @@ export async function reply(id: string, requested = false, model?: string): Prom
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {
         const outcome = outcomeOf(id, entry);
-        const plan = prepared.ctx.harness;
-        if (plan) {
-          void getHarness(plan.id).afterTurn?.({ threadId: id, cwd: prepared.ctx.cwd, projectId: thread.projectId, outcome }).catch(() => {});
-        }
+        runHarnessAfterTurn(prepared.ctx.harness, { threadId: id, cwd: prepared.ctx.cwd, projectId: thread.projectId, outcome });
         app().onChange();
         ended(id, outcome);
       });
@@ -451,25 +449,6 @@ async function compactChat(id: string): Promise<Message> {
   if (!(await update(id, (t) => void t.messages.push(message)))) throw new Error("Chat not found.");
   app().onChange();
   return message;
-}
-
-/** Forward chunks and record how the turn ended. A thrown stream still has a partial reply to save. */
-async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk) => void) {
-  const seen = new Set<string>();
-  let steps = 0;
-  let finishReason: string | undefined;
-  try {
-    for await (const chunk of chunks) {
-      seen.add(chunk.type);
-      if (chunk.type === "start-step") steps++;
-      if (chunk.type === "finish") finishReason = chunk.finishReason;
-      send(chunk);
-    }
-  } catch (err) {
-    seen.add("error");
-    send({ type: "error", errorText: messageOf(err) });
-  }
-  return { seen, steps, finishReason };
 }
 
 /**

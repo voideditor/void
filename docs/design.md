@@ -1131,8 +1131,9 @@ too"): at the box's bottom left as Send is at its bottom right, its middle 22 in
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
 Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
 picker immediatel open"): Add file or folder (⌘U; the system's picker, files and folders at once, `main/pickAttachments.ts`:
-Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are), and on a Mac Take a screenshot (the Mac's
-own, a part of the screen picked, `main/screenshot.ts`), attached as a dropped image is. A folder contributes only its path.
+Andrew's, Dec 20; off a Mac, Add file and Add folder apart, as their pickers are). No Take a screenshot (the user's call,
+Dec 23: "it seems nonstandard, i think the person can take a screnshot"): one's pasted or dropped in. A folder contributes
+only its path.
 The picker accepts the same files as a drop, including binary files. Local files over 20 MiB are linked.
 Every input box that takes files has it (the
 user's call, Dec 19: "plus button should be on all chat bars ... not just the agent but also projectboard"): a chat's, and

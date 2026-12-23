@@ -1,11 +1,11 @@
 /**
  * What titles a new chat by its first message (ai.ts nameTask), shown in Settings › Internal prompts: an extremely brief
- * title, one to five words, naming only the key idea (the user's call, Dec 22: "extremely brief 1 - 5 word title for each
- * chat that just mentions the key idea in the prompt"), in sentence case (the user's call, Dec 19: "sessions should be
- * sentence case too").
+ * title, one to four words, naming only the key idea (the user's calls, Dec 22: "extremely brief 1 - 5 word title for each
+ * chat that just mentions the key idea in the prompt", then "change it to 1-4 plain words"), in sentence case (the user's
+ * call, Dec 19: "sessions should be sentence case too").
  */
 export const NAMING =
-  "Write an extremely brief title for a chat from its first message: one to five plain words that name only the key idea of what it asks. Reply with only the title, in sentence case (only its first word capitalized, unless a word is always written so, as React or UI are), no quotes, no period at its end.";
+  "Write an extremely brief title for a chat from its first message: one to four plain words that name only the key idea of what it asks. Reply with only the title, in sentence case (only its first word capitalized, unless a word is always written so, as React or UI are), no quotes, no period at its end.";
 
 /**
  * Check for overlap: a paragraph of every task's own system prompt, whether the user's in a team or not (the user's call,

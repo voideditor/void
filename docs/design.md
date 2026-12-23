@@ -2300,9 +2300,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   how each task, branch or review gets its worktree. “Void's version (fast)” uses copy-on-write to include
   ignored files such as node_modules. “Git's default (slow)” leaves them out. On Windows, Void copies file by file,
   so the speed labels switch places. The faster mode starts selected (`defaultWorktreeMode`).
-  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Ask.
-  **Teammates can message my AI** covers both teammates and their AI agents. New accounts start on Ask for incoming
-  messages too (the user's call, Dec 20), so nobody else's message runs an agent unasked. Existing accounts keep their choice. Each setting applies across all teams and devices.
+  **Team** starts with two adjacent Ask / Allow dropdowns. **My AI can message teammates** starts on Allow (the user's
+  call, Dec 23). **Teammates can message my AI** covers both teammates and their AI agents. It starts on Ask (the user's
+  call, Dec 20), so nobody else's message runs an agent unasked. Those are for new accounts: existing ones keep their choice. Each setting applies across all teams and devices.
   Each team's Members are one list under its name, each other member's Remove member at its right (owners'); its last row Add a member,
   at its left, and Delete team (an owner's, but the account's only team) or Leave team at its right (the user's call,
   Dec 20: "delete team/leave team should go in last row with add a team member but on rhs"). Its name, an owner's, a field at

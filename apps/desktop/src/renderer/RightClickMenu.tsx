@@ -15,8 +15,7 @@ import { Keys } from "./ui/Keys";
  * shows, read as it's reached (pointed at, or by the keyboard), so it's drawn whole as it's chosen. `heading`: the name of
  * the group under it (`.menu-label`, docs/design.md). `empty`: a group with nothing in it saying so (No pull requests), in
  * its first entry's place, as tall, its words where an entry's are, in --muted, but no entry: nothing to point at or pick
- * (Empty). `note`: words with an icon, in --muted, nothing to pick (a task's history's pushes), its `detail` at its right
- * too.
+ * (Empty). `note`: words with an icon, in --muted, nothing to pick (a task's history's pushes), its `detail` at its right too.
  */
 export type MenuEntry =
   | { label: string; run: () => void; key?: string; danger?: boolean; icon?: ReactNode; keep?: boolean; checked?: boolean; disabled?: boolean; detail?: ReactNode; id?: string; read?: () => void }

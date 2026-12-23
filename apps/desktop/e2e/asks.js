@@ -199,7 +199,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     first,
   );
   // Something else, a row as the options are: its number in their column, what's typed in it where their words are, no field of
-  // its own (no outline, no fill).
+  // its own (no outline, no fill). The text cursor over it alone: an option's words, though selectable, under the arrow as the
+  // option is (the user's call, Dec 23: "the cursor is line editor thing" over options that can't be edited).
   const own = await asks.evaluate((el) => {
     const rows = [...el.querySelectorAll(".question-options > .question-option")];
     const [option, last] = [rows[0], rows.at(-1)];
@@ -210,9 +211,14 @@ const saved = (t) => JSON.parse(threadFile(t));
       fill: typed && getComputedStyle(typed).backgroundColor,
       number: !!typed && left(last, ".question-place") === left(option, ".question-place"),
       words: !!typed && left(last, ".question-other") === left(option, ".question-option-label"),
+      cursors: [option, option.querySelector(".question-option-label"), option.querySelector(".question-option-description"), last, typed].map((e) => e && getComputedStyle(e).cursor),
     };
   });
-  check(own.outline === "0px" && own.fill === "rgba(0, 0, 0, 0)" && own.number && own.words, "Something else a row as the options are: its number in their column, its words where theirs are, no field of its own", own);
+  check(
+    own.outline === "0px" && own.fill === "rgba(0, 0, 0, 0)" && own.number && own.words && JSON.stringify(own.cursors) === JSON.stringify(["default", "default", "default", "text", "text"]),
+    "Something else a row as the options are: its number in their column, its words where theirs are, no field of its own; the text cursor over it alone, an option's words under the arrow",
+    own,
+  );
   // One surface: its last row on the box's own background (no strip of a gray of its own), ‹ 1 of 2 › at its left, what answers
   // the one shown at its right, as far in from the box's right as its words are from its left (the user's call, Dec 22: "the <n
   // of N> should go in last row, skip/select on right in that row").

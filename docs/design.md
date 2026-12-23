@@ -1432,7 +1432,9 @@ high nor low: the user's call, Dec 22, "spacing with number and number ring is a
 means on a line of its own under them (`--text-md`, `--muted`); nothing at rest, `--hover` pointed at, and picked, the row
 `--picked`, pointed at or not, and nothing else, no check, ring or box (the user's calls, Dec 22: "instead 1 2 3 4", "the 1 2 3
 should have bg", "circular", "numbers should be valigned in their row", "just darken the row no checkmark too on selection"; the
-numbers counted in CSS, never read as the answers' words). A click only picks: nothing's sent till Select; clicked again, it's
+numbers counted in CSS, never read as the answers' words). Pointed at, an option shows the arrow, its words too, which a drag
+can still select: the text cursor only where words are typed, Something else's row (the user's call, Dec 23: "the cursor is
+line editor thing" over options that can't be edited). A click only picks: nothing's sent till Select; clicked again, it's
 unpicked. Of one answer, each picked takes the place of the one that was; of several, each is its own. The last row is
 Something else…, its number the last, no field of its own: what's typed in it where an option's words are, in theirs (its
 placeholder `--muted`). Going into it (a click anywhere on its row, its room and number too, or the keyboard) picks it, as

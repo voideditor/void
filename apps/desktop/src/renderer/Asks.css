@@ -75,9 +75,14 @@
 }
 
 .asks-about,
-.asks-title,
-.asks .question-option-text {
+.asks-title {
   cursor: auto;
+  user-select: text;
+}
+
+/* An option's words, selectable, are pointed at as the option is: the arrow, as a click picks it. Only what's typed in shows
+   the text cursor (Something else's row). */
+.asks .question-option-text {
   user-select: text;
 }
 

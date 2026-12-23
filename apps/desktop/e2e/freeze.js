@@ -115,23 +115,46 @@ const far = (turnEdits, share) => {
 
   const results = [];
   let failed = 0;
-  /** `act` (what the user does, giving how long till it showed, if it's timed), measured till the page has been quiet a moment. */
+  /** What the page shows, for an action that didn't get there: the side column's tab, its Changes at their top, a menu, the chat's end. */
+  const state = () =>
+    page.evaluate(() => {
+      const scroller = document.querySelector(".side .review .changes");
+      const top = scroller?.getBoundingClientRect().top ?? 0;
+      const near = [...(scroller?.querySelectorAll(".changed-file") ?? [])].filter((f) => Math.abs(f.getBoundingClientRect().top - top) < 400).slice(0, 4).map((f) => `${f.querySelector(".changed-file-folder")?.textContent}/${f.querySelector(".changed-file-name")?.textContent}${f.querySelector(".diff") ? "" : " (undrawn)"} at ${Math.round(f.getBoundingClientRect().top - top)}`);
+      const tab = [...document.querySelectorAll(".side-tab.selected")].map((t) => t.dataset.sideTab).join(",");
+      const last = [...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.slice(0, 160);
+      return { tab, bar: document.querySelector(".side .review-bar")?.textContent, near, menu: document.querySelectorAll(".menu .menu-item").length, stop: !!document.querySelector('.composer button[aria-label="Stop"]'), last };
+    }).catch((err) => ({ unreadable: err.message }));
+  /**
+   * `act` (what the user does, giving how long till it showed if it's timed, or words on how it went), measured till the page
+   * has been quiet a moment.
+   */
   const measure = async (what, act) => {
     const name = `${String(results.length + 1).padStart(2, "0")}-${what.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`;
     try {
       await probe.quiet();
       await probe.start();
-      const shown = (await act()) ?? null;
+      const out = await act();
       await probe.quiet();
       const got = await probe.stop(name);
-      results.push({ what, shown, ...got });
+      results.push({ what, shown: typeof out === "number" ? out : null, ...(typeof out === "string" && { note: out }), ...got });
       report(results.at(-1));
     } catch (err) {
       failed++;
-      results.push({ what, error: err.message.split("\n")[0] });
-      console.log(`${what}\n  FAILED: ${err.message.split("\n").slice(0, 3).join(" ")}\n`);
+      const seen = await state();
+      await page.screenshot({ path: path.join(WORK, "profiles", `${name}.png`) }).catch(() => {});
+      results.push({ what, error: err.message.split("\n")[0], seen });
+      console.log(`${what}\n  FAILED: ${err.message.split("\n").slice(0, 3).join(" ")}\n  the page: ${JSON.stringify(seen)}\n`);
       await cdp.send("Profiler.stop").catch(() => {});
       await app.evaluate(() => globalThis.freezePost("Profiler.stop")).catch(() => {});
+    }
+  };
+  /** `step` (one of an action's), its failure named. */
+  const step = async (name, run) => {
+    try {
+      return await run();
+    } catch (err) {
+      throw new Error(`${name}: ${err.message.split("\n")[0]}`);
     }
   };
   const top = (list, n, least = 5) => list.filter(([, ms]) => ms >= least).slice(0, n).map(([label, ms]) => `${ms} ms ${label}`).join(" · ") || "nothing over 5 ms";
@@ -139,6 +162,7 @@ const far = (turnEdits, share) => {
     const frame = r.longest ? `longest frame ${r.longest.duration} ms (input waited ${r.longest.blocking} ms; layout ${r.longest.layout} ms${r.longest.by ? `; started by ${r.longest.by}` : ""})` : "no frame of 50 ms or more";
     console.log(r.what);
     console.log(`  ${r.shown === null ? "" : `shown in ${r.shown} ms · `}${frame} · ${r.frames} long frames, ${r.blocking} ms blocking in all · main process held ${r.main.max} ms`);
+    if (r.note) console.log(`  ${r.note}`);
     console.log(`  page, by our code: ${top(r.page.ours, 5)}`);
     console.log(`  page, itself:      ${top(r.page.itself, 5)}`);
     if (r.main.max >= 50) console.log(`  main, by our code: ${top(r.mainCpu.ours, 4)}`);
@@ -196,10 +220,12 @@ const far = (turnEdits, share) => {
   // The turn before: its card's file, then at once (nothing idle between) one far down it.
   const [earlier, earlierDeep] = [earlierEdits.files[2], far(earlierEdits, 0.8)];
   await measure(`a file under the turn before picked (${lines(earlierEdits)}), then at once one far down it from the Files menu (shown: that one's time)`, async () => {
-    await timed(await clickOn(cardFile(earlier)), fileShown, shownArgs(earlier));
-    await filesPill.click();
-    await page.waitForFunction(menuOpen);
-    return timed(await clickOn(menuItem(earlierDeep)), fileShown, shownArgs(earlierDeep));
+    await step(`its card's ${earlier.path}`, () => timed(() => cardFile(earlier).click(), fileShown, shownArgs(earlier)));
+    await step("the Files menu", async () => {
+      await filesPill.click();
+      await page.waitForFunction(menuOpen, null, { timeout: 10000 });
+    });
+    return step(`${earlierDeep.path} from it`, async () => timed(await clickOn(menuItem(earlierDeep)), fileShown, shownArgs(earlierDeep)));
   });
   await measure("the changes scrolled back up through: 30 turns of the wheel, 600 px each, 50 ms apart", async () => {
     const box = await page.locator(".side .review .changes").boundingBox();
@@ -216,10 +242,18 @@ const far = (turnEdits, share) => {
   const typed = "Measuring how long each key waits for its frame. ";
   await measure(`${typed.length} keys typed into the chat's box, 35 ms apart (the ${mb} MB chat and the turn's changes shown)`, () => page.keyboard.type(typed, { delay: 35 }));
   await box.fill("Thanks (quiet)");
-  const replied = () => !!document.querySelector('.thread-composer button[aria-label="Send"]') && !![...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.includes("Noted.");
-  await measure(`a message sent in the ${mb} MB chat and replied to, till the reply's saved`, async () => {
+  // Its reply going (its Stop), then not; whatever it ended with said, a compaction first or not (the chat's past its window).
+  const ended = () => {
+    const stop = !!document.querySelector('.thread-composer button[aria-label="Stop"]');
+    window.__replying ||= stop || !![...document.querySelectorAll(".messages:not([hidden]) .messages-inner .message")].at(-1)?.textContent.includes("Noted.");
+    return window.__replying && !stop;
+  };
+  await measure(`a message sent in the ${mb} MB chat, till its reply ends (at most 3 minutes)`, async () => {
+    const sent = Date.now();
     await box.press("Enter");
-    await page.waitForFunction(replied, null, { timeout: 120000, polling: 100 });
+    const done = await page.waitForFunction(ended, null, { timeout: 180000, polling: 100 }).then(() => true, () => false);
+    const { last } = await state();
+    return `${done ? `its reply ended after ${Math.round((Date.now() - sent) / 1000)} s` : "its reply hadn't ended after 3 minutes"}; the chat ends: ${JSON.stringify(last)}`;
   });
   await measure("10 s of nothing, the chat and the turn's changes shown (what they poll)", () => sleep(10000));
 

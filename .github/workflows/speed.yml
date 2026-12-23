@@ -141,7 +141,8 @@ jobs:
           { echo '```'; cat "$RUNNER_TEMP/$CHECK.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
-      # freeze.js's CPU profiles (open them in Chrome's DevTools, Performance) and its numbers, freeze.json.
+      # freeze.js's CPU profiles (open them in Chrome's DevTools, Performance), its numbers (freeze.json), and a screenshot of
+      # any action that didn't get where it was going.
       - name: Profiles
         if: always() && matrix.check == 'freeze'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -149,6 +150,7 @@ jobs:
           name: freeze-profiles
           path: |
             ${{ runner.temp }}/e2e/freeze/profiles/*.cpuprofile
+            ${{ runner.temp }}/e2e/freeze/profiles/*.png
             ${{ runner.temp }}/e2e/freeze/freeze.json
           if-no-files-found: ignore
           retention-days: 14

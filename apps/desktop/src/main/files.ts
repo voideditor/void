@@ -13,8 +13,9 @@ const MAX_SHOWN = 5 * 1024 * 1024;
 
 const isFile = (file: string) => stat(file).then((s) => s.isFile(), () => false);
 
-export async function readStart(file: string, limit: number): Promise<Buffer> {
-  const handle = await open(file, "r");
+/** A file's start, `limit` bytes at most; opened with `flags` (status.ts's: never through a link, nor waiting on a pipe). */
+export async function readStart(file: string, limit: number, flags: string | number = "r"): Promise<Buffer> {
+  const handle = await open(file, flags);
   try {
     const { bytesRead, buffer } = await handle.read(Buffer.alloc(limit), 0, limit, 0);
     return buffer.subarray(0, bytesRead);
@@ -106,12 +107,13 @@ export async function fileContents(file: string): Promise<FileContents> {
 
 /**
  * A worktree's files for its explorer: what git has and new ones it doesn't ignore, but not ones deleted since. A plain
- * folder's, which git doesn't know: all of them but node_modules'.
+ * folder's, which git doesn't know: all of them but node_modules', its links not followed (one to / would be the whole disk;
+ * one into /net/<host>, mounted).
  */
 export async function listFiles(worktree: string): Promise<string[]> {
   const ls = async (...args: string[]) => (await git(worktree, "ls-files", "-z", ...args)).split("\0").filter(Boolean);
   const listed = await Promise.all([ls("--cached", "--others", "--exclude-standard"), ls("--deleted")]).catch(() => null);
-  if (!listed) return (await glob("**/*", { cwd: worktree, dot: true, ignore: ["**/node_modules/**", "**/.git/**"] })).sort().slice(0, MAX_LISTED);
+  if (!listed) return (await glob("**/*", { cwd: worktree, dot: true, followSymbolicLinks: false, ignore: ["**/node_modules/**", "**/.git/**"] })).sort().slice(0, MAX_LISTED);
   const gone = new Set(listed[1]);
   return [...new Set(listed[0])].filter((f) => !gone.has(f)).slice(0, MAX_LISTED);
 }

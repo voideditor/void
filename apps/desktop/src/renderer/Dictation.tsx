@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { api, canDictate, on } from "./api";
 import { useShown } from "./kept";
 import { Tip } from "./Tip";
+import { writeSpeech } from "./textUndo";
 import { showError } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
@@ -180,7 +181,7 @@ function Dictation({ phase, toggle, busy }: DictationProps) {
   return (
     <Tip label={<>{label}<Keys keys={phase ? "↩" : "⌥V"} className="tip-keys" /></>}>
       <button type="button" className="icon-button dictation" aria-label={finishing ? "Finishing dictation" : label}
-        aria-keyshortcuts={phase ? "Enter Alt+V Control+Shift+D" : "Alt+V Control+Shift+D"} disabled={busy || finishing}
+        aria-keyshortcuts={phase ? "Enter Escape Alt+V Control+Shift+D" : "Alt+V Control+Shift+D"} disabled={busy || finishing}
         onPointerEnter={prepare} onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.detail <= 1 && toggle()}>
         {face()}
       </button>
@@ -223,8 +224,8 @@ function speechSpot(text: string, box: HTMLTextAreaElement) {
     said = heard;
   };
   /** The draft with all that's been heard, and the caret after it. */
-  const place = (transcript: string, el: HTMLTextAreaElement | null) => {
-    if (el && (el.selectionStart !== caret.start || el.selectionEnd !== caret.end)) keep(el);
+  const place = (transcript: string, el: HTMLTextAreaElement) => {
+    if (el.selectionStart !== caret.start || el.selectionEnd !== caret.end) keep(el);
     heard = transcript;
     const spoken = unsaid(transcript, said);
     const next = insert(base, at.start, at.end, spoken);
@@ -250,7 +251,7 @@ interface Recording {
   keep: (box: HTMLTextAreaElement) => void;
   /** Writes the speech held while an input method composed. */
   resume: () => void;
-  stop: (reason: "finish" | "cancel" | "leave" | "send") => void;
+  stop: (reason: "finish" | "leave" | "send") => void;
 }
 
 /** The text box's keys, edits and focus, for the recording under way. */
@@ -262,7 +263,8 @@ function useBoxEvents(current: RefObject<Recording | null>) {
     if (event.key !== "Escape" && (event.key !== "Enter" || event.shiftKey)) return false;
     event.preventDefault();
     event.stopPropagation();
-    if (!event.repeat) current.current.stop(event.key === "Escape" ? "cancel" : "finish");
+    // Either stops it and keeps its words: ⌘Z takes them back (writeSpeech).
+    if (!event.repeat) current.current.stop("finish");
     return true;
   };
   const blur = (event: FocusEvent) => {
@@ -306,19 +308,23 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
     const spot = speechSpot(draft.text, el);
     let held: [string, boolean] | null = null;
     const write = (text: string, final: boolean) => {
-      if (current.current?.id !== session) return;
+      const el = input.current;
+      if (current.current?.id !== session || !el) return;
       // An input method's unfinished characters would be lost.
       if (composing.current) return void (held = [text, final]);
-      const next = spot.place(text, input.current);
+      const next = spot.place(text, el);
       const tail = !final && /\S+$/u.exec(next.spoken.trim())?.[0];
       recording.text = next.text;
-      // Drawn at once, so an edit always lands on the words it saw, and the caret never waits for a later draw.
-      flushSync(() => {
-        setWord(tail ? { start: next.end - tail.length, end: next.end } : null);
-        draft.onTextChange(next.text);
-        draft.onClearError();
+      // Undone as one step with the rest of this dictation's, till the user edits or moves the caret.
+      writeSpeech(el, session, () => {
+        // Drawn at once, so an edit always lands on the words it saw, and the caret never waits for a later draw.
+        flushSync(() => {
+          setWord(tail ? { start: next.end - tail.length, end: next.end } : null);
+          draft.onTextChange(next.text);
+          draft.onClearError();
+        });
+        el.setSelectionRange(next.start, next.end);
       });
-      input.current?.setSelectionRange(next.start, next.end);
     };
     const keep = (box: HTMLTextAreaElement) => {
       spot.keep(box);
@@ -348,7 +354,6 @@ export function useDictation(input: RefObject<HTMLTextAreaElement | null>, draft
     });
     const stop: Recording["stop"] = (reason) => {
       const cancel = reason !== "finish";
-      if (reason === "cancel") write("", true);
       if (cancel) done();
       else setPhase("finishing");
       void api.stopDictation(session, cancel).catch(done);

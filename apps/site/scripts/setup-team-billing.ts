@@ -8,7 +8,7 @@ export async function configure(stripe: Stripe) {
   const { data } = await stripe.prices.list({ lookup_keys: [lookup] });
   const price = data[0] ?? await stripe.prices.create({
     lookup_key: lookup, currency: "usd", unit_amount: 2000, recurring: { interval: "month", usage_type: "licensed" },
-    product_data: { name: "Void Team" },
+    product_data: { name: "Void" },
   }, { idempotencyKey: lookup });
 
   const configs = stripe.billingPortal.configurations.list({ active: true, limit: 100 });

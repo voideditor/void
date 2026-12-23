@@ -1,7 +1,7 @@
 // The board's task box, filters, order and groups (docs/design.md, The board): every session in one Sessions list, newest
-// written to first; a row's group (its dot) changed from its dot or its menu's Group ›; the creator filter. The box: its
-// group's dot at its bottom left (no Name, Status or Priority: the user's call, Dec 21), the task picker (Session, and
-// Repeats, which runs a task now and again on its schedule).
+// written to first; a row's group (its dot) changed from its dot or its menu's Group › (or its keys: G, 1); the creator
+// filter. The box: its group's dot at its bottom left (no Name, Status or Priority: the user's call, Dec 21), the task
+// picker (Session, and Repeats, which runs a task now and again on its schedule).
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -278,6 +278,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "a row's dot, clicked: the picker, Bugs picked out; No group: saved, a ring for its dot; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
+  // From the keys alone (the user's call, Dec 22: "right click and press G 1 and just have that label apply"): its sidebar
+  // row right-clicked, G opens Group ›, 1 puts it in the first group (Bugs), the menu shut.
+  await page.locator(`.project-tasks .row[data-title="${await made.getAttribute("data-title")}"]`).click({ button: "right" });
+  await page.locator(".menu").waitFor();
+  await page.keyboard.press("g");
+  await page.keyboard.press("1");
+  const keyed = await until(async () => (await page.locator(".menu").count()) === 0 && saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
+  check(!!keyed, "its sidebar row right-clicked, then G, 1: in the first group (Bugs), the menu shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, menus: await page.locator(".menu").count() });
   // The box's group back to none, for what's made below.
   await boxGroup.click();
   await page.locator(".label-menu .menu-item", { hasText: "No group" }).click();

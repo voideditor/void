@@ -286,7 +286,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   // Its reply kept going a while by a command (a stream of its own as long would keep a page under load busy, not the reply).
   await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 3"}');
   await page.press(".thread-composer textarea", "Enter");
-  const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
+  const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   await edit("sleep 3");
   await page.keyboard.type("Shorter (quiet)");
   await page.keyboard.press("Enter");

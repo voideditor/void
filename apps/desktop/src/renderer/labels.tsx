@@ -8,7 +8,7 @@ import { api } from "./api";
 import { useConfirm } from "./ConfirmDialog";
 import { usePopupBounds } from "./popups";
 import { queryClient, stateKey, updateState } from "./queries";
-import { MoreMenu, type MenuEntry } from "./RightClickMenu";
+import { MoreMenu, numbered, type MenuEntry } from "./RightClickMenu";
 import { showError } from "./ui/ErrorPopups";
 
 const NO_LABELS: Label[] = [];
@@ -49,7 +49,7 @@ export function setLabel(threadIds: string[], labelId: string | null) {
 /** The next color a new label takes: the first not taken yet (gray's the default's, never), else round again. */
 const nextColor = (labels: Label[]): LabelColor => {
   const colors = LABEL_COLORS.filter((c) => c !== "gray");
-  return colors.find((c) => !labels.some((l) => l.color === c)) ?? colors[labels.length % colors.length] ?? "blue";
+  return colors.find((c) => !labels.some((l) => l.color === c)) ?? colors[labels.length % colors.length] ?? "red";
 };
 
 /** A new label named `name`, saved; its id, to put sessions under it. */
@@ -99,8 +99,9 @@ function NewLabelField({ labels, onMade }: { labels: Label[]; onMade: (label: La
 }
 
 /**
- * A menu's Label › for sessions (`chats`, one or many picked): each label by its dot, the one they all have picked; No label;
- * then a field to make one, which they're put under.
+ * A menu's Group › for sessions (`chats`, one or many picked): No group; each group by its dot, the one they all have
+ * picked; then a field to make one, which they're put under. G opens it, and a group's number (1 to 9, in order) picks
+ * it: right-click, G, 1, the first (the user's call, Dec 22).
  */
 export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
   const ids = chats.map((c) => c.id);
@@ -109,9 +110,10 @@ export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
   const none = chats.every((c) => !known(c.labelId) || !c.labelId);
   return {
     label: "Group",
+    key: "g",
     submenu: [
       { label: "No group", icon: <LabelDot hollow />, checked: none, run: () => setLabel(ids, null) },
-      ...labels.map((l): MenuEntry => ({ id: l.id, label: l.name, icon: <LabelDot color={l.color} />, checked: all(l.id), run: () => setLabel(ids, l.id) })),
+      ...labels.map((l, i): MenuEntry => ({ id: l.id, label: l.name, ...numbered(i), icon: <LabelDot color={l.color} />, checked: all(l.id), run: () => setLabel(ids, l.id) })),
       "separator",
       { id: "new-label", panel: <NewLabelField labels={labels} onMade={(l) => setLabel(ids, l.id)} /> },
     ],

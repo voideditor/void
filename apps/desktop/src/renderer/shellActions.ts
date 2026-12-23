@@ -267,11 +267,11 @@ function taskActions(s: Shell) {
       })().catch(report),
     deleteWorktree: (projectId: string, path: string, asked = false) => removeOnce(path, () => removeWorktree(s, projectId, path, { asked })),
     removeAgent: (id: string, projectId: string, branch: string, name: string) => removeOnce(id, () => removeWorktree(s, projectId, branch, { name })),
-    /** A chat opened: with its changes beside it, whole, from its first frame; `alongside`, what else opening it changes, then too. */
+    /** A chat opened; `alongside`, what else opening it changes, then too. */
     openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
-      s.pickThread(threadId, () => {
+      s.openThread(threadId, () => {
         if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
       });

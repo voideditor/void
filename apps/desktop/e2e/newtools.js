@@ -438,6 +438,8 @@ const server = http.createServer((req, res) => {
     "open, with each step and whether it's done",
     steps,
   );
+  const pending = await currentPlan.locator(".todo-step.pending").evaluate((el) => ({ dashed: !!el.querySelector(":scope > svg.lucide-circle-dashed"), select: getComputedStyle(el).userSelect, cursor: getComputedStyle(el).cursor }));
+  check(pending.dashed && pending.select === "none" && pending.cursor === "default", "a step not started is a dashed ring; steps are the app's, not text to select", pending);
   const position = () => currentPlan.evaluate((plan) => {
     const scroll = plan.closest(".messages");
     const box = scroll.closest(".thread").querySelector(".thread-composer");
@@ -597,11 +599,12 @@ const server = http.createServer((req, res) => {
           // The run's on the reply's activity line, right below the plan, with the chat's one cube.
           const active = transcript.locator(":scope > .reply-pending");
           await active.locator(".tool-group-head canvas.void-braille").waitFor({ timeout: 10000 });
-          // Its words change at most once a second; the line before (waiting on the approval) fades out a moment.
-          await active.locator(".tool-group-title", { hasText: /^Running tools$/ }).waitFor({ timeout: 5000 });
+          // Its words change at most once a second, naming the call that runs (`until test …`'s program); the line before
+          // (waiting on the approval) fades out a moment.
+          await active.locator(".tool-group-title", { hasText: /^Running test$/ }).waitFor({ timeout: 5000 });
           await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
           const belowPlan = await active.evaluate((line) => !!line.previousElementSibling?.matches(".reply") && !!line.previousElementSibling.lastElementChild?.matches(".chat-plan"));
-          check(belowPlan && await active.innerText() === "Running tools" && (await transcript.locator("canvas.void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, Running tools");
+          check(belowPlan && await active.innerText() === "Running test" && (await transcript.locator("canvas.void-braille").count()) === 1, "one cube, on the activity line immediately below the plan, naming its call: Running test");
           await active.locator(".tool-group-head").click();
           check(await active.locator(".tool-call-head").count() === (grouped ? 2 : 1), "expanding the group shows its tools");
         } finally {

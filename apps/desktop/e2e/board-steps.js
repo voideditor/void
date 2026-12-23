@@ -1,10 +1,10 @@
 // A project's board (docs/design.md, The board; Task row; State dot): its groups in order, Sessions newest written to
 // first; a task's state at its row's left (no Run; its dot alone: blue till it's seen), its history (See history: a
 // menu, newest first; opened beside its chat), its uncommitted lines; written to once its pull request merged, a task goes
-// on on a new branch off the default branch, its earlier one's pull request still its; a task opened, its changes beside
-// it and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR reviewers, there with none
-// too, its + making one from an example, its page opened (bot-page.js has the rest of it), then a bot there, in a task's
-// columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
+// on on a new branch off the default branch, its earlier one's pull request still its; a task opened, nothing beside it
+// till its Changes is opened, and nothing over its input box (what ships its work is its Main agent's); and Bots, its PR
+// reviewers, there with none too, its + making one from an example, its page opened (bot-page.js has the rest of it),
+// then a bot there, in a task's columns: shared, who made it; clicked, its page. And the app's dark until a theme's picked.
 // Usage: node e2e/board-steps.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -49,8 +49,12 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"], [MERGED, "merge
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// Both branches were pushed after opening their PRs. Only Ship the login has a later merge.
+// Both branches were pushed after opening their PRs. Only Ship the login has a later merge. Fix the totals' was pushed
+// twice in a row (once at its base, a moment before): its history says so in one line.
 const pushedAt = Math.floor(Date.now() / 1000) + 1100;
+execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", "main"], {
+  cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt - 5} +0000` },
+});
 for (const branch of ["merged", "in-pr"]) {
   execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", `refs/remotes/origin/${branch}`, branch], {
     cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt} +0000` },
@@ -69,8 +73,8 @@ fs.writeFileSync(
   path.join(WORK, "gh.json"),
   JSON.stringify([
     { number: 7, title: "In a PR", url: "https://github.com/acme/demo/pull/7", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "in-pr", createdAt: later, isCrossRepository: false },
-    // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): merged.
-    { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), isCrossRepository: false },
+    // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): closed, after #7 was opened.
+    { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "CLOSED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), closedAt: new Date(Date.now() + 1050_000).toISOString(), isCrossRepository: false },
     { number: 3, title: "Ship the login", url: "https://github.com/acme/demo/pull/3", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "merged", createdAt: later, mergedAt: new Date((pushedAt + 60) * 1000).toISOString(), isCrossRepository: false },
   ]),
 );
@@ -218,9 +222,9 @@ const reviewers = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-arrow-up") &&
+    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-push") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows an up arrow for a push after a PR opens, and a merge icon for a subsequent merge",
+    "history shows a push's icon (no arrow) for a push after a PR opens, and a merge icon for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -251,9 +255,12 @@ const reviewers = () => {
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();
   check(openBackground === "rgba(0, 0, 0, 0)", "its history's menu open: still no background", openBackground);
+  // A push is only said, its age at its right: nothing to pick (Changes can't show what one push sent; the user's call, Dec 22).
+  const pushLine = await page.locator(".menu .menu-item", { hasText: "Pushed" }).evaluate((el) => ({ note: el.matches(".menu-note[data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
+  check(pushLine.note && !!pushLine.age, "a push in history is a line with its age, nothing to pick", pushLine);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["Pushed", "#7 In a PR", "#5 Totals, first go"]), "history keeps the latest push above both pull requests", listed);
+  check(same(listed, ["Pushed 2 times", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(
@@ -313,18 +320,17 @@ const reviewers = () => {
   check(!!beside && loginPage === "Ship the login", "a pull request picked in See history: the task's page, its pull request in a tab beside its chat (PR #3)", { beside, loginPage });
   const shownPr = await page.locator(".pr-title").textContent({ timeout: 5000 }).catch(() => null);
   check(shownPr?.includes("Ship the login") ?? false, "its pull request shown there, as GitHub has it", shownPr);
-  // Its branch has changes: Changes, opening by itself the first time it's shown, goes behind the pull request, covering nothing.
+  // Its branch has changes: they don't open beside it by themselves, the pull request alone there.
   const column = () =>
     page.evaluate(() => ({
       tabs: [...document.querySelectorAll(".side-tabs .side-tab .label")].map((l) => l.textContent),
       front: document.querySelector(".side-tabs .side-tab.selected .label")?.textContent ?? null,
     }));
-  await until(async () => (await column()).tabs.includes("Changes"), 5000);
-  const withChanges = await column();
+  const prAlone = await column();
   check(
-    withChanges.tabs.at(-1) === "Changes" && !!withChanges.front?.includes("PR 3") && (await page.locator(".pr-title").count()) === 1,
-    "and its changes after it, behind it: Changes, opening by itself, never covers what was opened there",
-    withChanges,
+    prAlone.tabs.length === 1 && !!prAlone.front?.includes("PR 3") && (await page.locator(".pr-title").count()) === 1,
+    "and nothing else there: its changes, uncommitted, don't open Changes by themselves",
+    prAlone,
   );
 
   // ---- written to once its pull request merged: it goes on on a new branch off the default branch (merged-2), its old
@@ -370,9 +376,12 @@ const reviewers = () => {
   // ---- each of a task's tabs says what its worktree hasn't committed yet at its end (the Main agent's: its 3 lines, its
   // commit not counted; Agent 1's: its 2). The × fades over the right end without moving the tab.
   await row("Fix the totals").click();
+  // Its Changes opened: its column's button, then Changes in its new tab.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side-new-option", { hasText: "Changes" }).click();
   const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
-  const changesFirst = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
-  check(same(changesFirst, { front: "Changes", totals: "+3 −0" }), "Changes opens in front with only the Main agent's uncommitted lines, not its commit or Agent 1's lines", changesFirst);
+  const opened = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
+  check(same(opened, { front: "Changes", totals: "+3 −0" }), "Changes has only the Main agent's uncommitted lines, not its commit or Agent 1's lines", opened);
   const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);

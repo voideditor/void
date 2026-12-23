@@ -64,33 +64,36 @@ function bridge() {
   };
 }
 
-/** What's beside each of `rows`: [added, removed] as it reads, or null. */
-const countsOf = (rows) => rows.evaluateAll((els) => els.map((el) => {
-  const counts = el.querySelector(":scope > .tool-lines");
+const IN_LINE = ":scope > :is(.tool-group-head, .tool-call-head) > .tool-lines";
+
+/** What's in each of `rows`' lines: [added, removed] as it reads, or null. */
+const countsOf = (rows) => rows.evaluateAll((els, inLine) => els.map((el) => {
+  const counts = el.querySelector(inLine);
   if (!counts) return null;
   return [".added", ".removed"].map((side) => Number(counts.querySelector(side).textContent.replace(/^[+−]/, "")));
-}));
+}), IN_LINE);
 
-/** Each one's counts right after its line, 8 on, on its words' baseline (not at the right: the user's call, Dec 22). */
+/**
+ * Each one's counts in its line, 8 after its words, its caret (where it has one) 7 after them, on its words' baseline (not at
+ * the right, and in its fold button: the user's calls, Dec 22).
+ */
 async function aligned(rows) {
-  const offsets = await rows.locator(":scope > .tool-lines").evaluateAll((counts) => counts.map((el) => {
-    const row = el.closest(".tool-group, .tool-call");
-    const head = row.querySelector(".tool-group-head, .tool-call-head");
+  const offsets = await rows.locator(IN_LINE).evaluateAll((counts) => counts.map((el) => {
+    const words = el.parentElement.querySelector(".tool-group-title, .tool-call-title");
+    const caret = el.nextElementSibling?.matches(".tool-call-chevron") ? el.nextElementSibling.getBoundingClientRect().left - el.getBoundingClientRect().right : 7;
     // Where its words sit: a box with no height put on their baseline.
-    const baseline = (words) => {
+    const baseline = (line) => {
       const probe = document.createElement("span");
       probe.style.cssText = "display: inline-block; width: 0; height: 0";
-      words.append(probe);
+      line.append(probe);
       const at = probe.getBoundingClientRect().top;
       probe.remove();
       return at;
     };
-    return {
-      gap: el.getBoundingClientRect().left - head.getBoundingClientRect().right,
-      baseline: baseline(el.querySelector(".added")) - baseline(head.querySelector(".tool-group-title, .tool-call-title")),
-    };
+    return { gap: el.getBoundingClientRect().left - words.getBoundingClientRect().right, caret, baseline: baseline(el.querySelector(".added")) - baseline(words) };
   }));
-  assert.ok(offsets.length && offsets.every(({ gap, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(baseline) <= 0.5), JSON.stringify(offsets));
+  const fits = ({ gap, caret, baseline }) => Math.abs(gap - 8) <= 0.5 && Math.abs(caret - 7) <= 0.5 && Math.abs(baseline) <= 0.5;
+  assert.ok(offsets.length && offsets.every(fits), JSON.stringify(offsets));
 }
 
 async function check(page) {
@@ -114,11 +117,15 @@ async function check(page) {
   };
   await toggle.waitFor();
 
-  // Folded, the run's lines added up, right after its line, its digits in --added and --removed.
+  // Folded, the run's lines added up, in its line, its fold button, its digits in --added and --removed.
   const expected = await page.evaluate(() => window.expected);
   const total = expected.reduce(([a, r], lines) => (lines ? [a + lines[0], r + lines[1]] : [a, r]), [0, 0]);
   assert.deepEqual(await countsOf(group), [total]);
-  const counts = group.locator(":scope > .tool-lines");
+  const counts = group.locator(IN_LINE);
+  assert.equal(await toggle.locator(".tool-lines").count(), 1);
+  // Its words what its calls did, the edits first, each file once (a patch's each), its failed edit not counted; its icon theirs.
+  assert.equal(await toggle.locator(".tool-group-title").textContent(), "Edited 8 files, read cart.ts, used 1 other tool");
+  assert.equal(await toggle.locator("svg").first().getAttribute("class").then((c) => c.includes("lucide-file-pen")), true);
   assert.equal(await counts.getAttribute("aria-label"), `Changes: ${total[0]} lines added, ${total[1]} removed`);
   const look = await counts.evaluate((el) => {
     const color = (name) => {
@@ -137,6 +144,14 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
+  // Pointed at, it stays as it is: no background, nor a new color (a line of the reply, not a button: the user's call, Dec 22);
+  // the arrow over it, and its words not text to select (the app's, not text: Dec 22).
+  const drawn = () => toggle.evaluate((el) => [el, el.querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e, "::before").content]));
+  const rest = await drawn();
+  await counts.hover();
+  assert.deepEqual(await drawn(), rest);
+  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
+  await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");
 

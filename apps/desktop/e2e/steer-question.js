@@ -128,7 +128,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   // ---- a message sent as its reply works: it interrupts the reply before it asks, and the next turn answers the message
   let had = saved().messages.length;
   // After the read, during the next step: before any output a send would extend the initial prompt instead. The read's on
-  // the reply's activity line (Running tools, folded) till what follows it, the question.
+  // the reply's activity line (naming its call, folded) till what follows it, the question.
   await send('/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
   await chat.locator(".tool-call-title", { hasText: "Read README.md" }).waitFor({ timeout: 10000 });
   const interrupting = await until(async () => (await placeholder()) === "Steer", "Steer", 5000).then(() => true, () => false);

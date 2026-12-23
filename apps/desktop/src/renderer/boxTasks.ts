@@ -53,7 +53,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
-    // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
+    // with none, the task's is its own first one (hidden, with no tabs).
     const owner = root.id;
     s.setSides((all) => {
       const boards = all[NEW_TAB];

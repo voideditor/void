@@ -187,10 +187,10 @@ const mutedNow = (page) => page.evaluate(() => {
   const copiedOutput = (await page.evaluate(() => window.copied)).at(-1) ?? "";
   check(JSON.stringify(callMenu) === JSON.stringify(["Copy input", "Copy output"]) && copiedOutput.includes("hello world"), "right-clicking it copies what it was given, or what came back", { callMenu, copiedOutput });
 
-  // ---- tool calls in a row: one quiet line, Ran tools, closed until opened
+  // ---- tool calls in a row: one quiet line saying what they did, closed until opened
   ({ reply } = await ask([view("README.md"), view("src/app.txt"), tool("glob", { pattern: "**/*.txt" })].join("\n")));
   const groupHead = { title: await reply.locator(".tool-group-title").textContent(), icon: await reply.locator(".tool-group-head svg").first().getAttribute("class") };
-  check(groupHead.title === "Ran tools" && groupHead.icon.includes("lucide-wrench"), "calls in a row show as one line, Ran tools, its icon none of theirs", groupHead);
+  check(groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.icon.includes("lucide-file-text"), "calls in a row show as one line saying what they did, its icon its first part's", groupHead);
   check((await reply.locator(".tool-call").count()) === 0, "closed at first: the calls themselves don't show");
   await reply.locator(".tool-group-head").click();
   const rowTitles = await reply.locator(".tool-call-title").allTextContents();
@@ -254,8 +254,8 @@ const mutedNow = (page) => page.evaluate(() => {
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
-      // Even just one live call has the cube. Its own line inside still says what's running.
-      const active = page.locator(".tool-group-head", { hasText: "Running tools" });
+      // Even just one live call has the cube, on the line naming it. Its own line inside still says what's running.
+      const active = page.locator(".tool-group-head", { hasText: "Running sleep" });
       await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
       await active.click();
       await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });
@@ -401,9 +401,8 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's
-  // not been changed before.
-  const sideTabs = async () => (await page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts()).filter((t) => t !== "Changes");
+  // The column's own tabs, its top half's.
+  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts();
   const shownSide = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected .label').innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });

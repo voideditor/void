@@ -294,11 +294,10 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     "the sidebar's and the Kanban's rows have no pull requests button: a branch's are in its Changes tab",
   );
   /**
-   * Changes' picker of what shows, opened (Changes opened first, if it isn't: a branch with changes opens with them beside it,
-   * else its column's shown and Changes opened in it): its Pull requests, each one under that heading till the menu's end.
+   * Changes' picker of what shows, opened (Changes opened first, if it isn't: its column's shown and Changes opened in it): its
+   * Pull requests, each one under that heading till the menu's end.
    */
   const pastPrs = async () => {
-    await sleep(300);
     if ((await page.locator(".side .review").count()) === 0) {
       if ((await page.locator(".side-tabs").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
       await page.locator(".side-tabs .side-tab", { hasText: "New tab" }).first().locator(".side-tab-main").click();
@@ -318,7 +317,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
     .waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Port from env" && !document.querySelector(".new-chat"), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(featureShown, "the task's row on the Kanban opens its chat");
-  // Its column stays hidden: its branch's changes are committed, none since its latest commit (pastPrs opens Changes).
+  // Its column hidden, as every chat's starts: pastPrs opens Changes.
   await pastPrs();
   await until(async () => (await pastRows.count()) > 0);
   const prRows = await pastRows.evaluateAll((els) =>

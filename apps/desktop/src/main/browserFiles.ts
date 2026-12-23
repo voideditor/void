@@ -1,4 +1,4 @@
-import type { CustomScheme, Session, WebContents } from "electron";
+import type { CustomScheme, Session, WebContents, WebFrameMain } from "electron";
 import { randomBytes } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, stat } from "node:fs/promises";
@@ -143,12 +143,17 @@ export async function served(tab: string, url: string, given: Given | null): Pro
 
 /**
  * A tab's page kept to what its tab's given: it never goes to a file: URL (a file dropped on it, say: it'd be a page of a
- * file's, which reads any), nor to another tab's key, by a link, a redirect or a script. Each address it shows, as the app
- * shows it, is told to `shows` (`code`, a page's response's; null for one a script set: pushState).
+ * file's, which reads any), nor to another tab's key, by a link, a redirect or a script; and to a page under its own key only
+ * from that key's own pages (their links and scripts): a site, even one framed in such a page (which can learn the key), can't
+ * take a frame or the tab there, where a page that acts on its own address could run what it sent as the key's. Loads the app
+ * starts (the user's, an agent's) aren't asked here. Each address it shows, as the app shows it, is told to `shows` (`code`, a
+ * page's response's; null for one a script set: pushState).
  */
 export function keepToTab(wc: WebContents, tab: string, shows: (url: string, code: number | null) => void): void {
-  const refuse = (event: { url: string; preventDefault: () => void }) => {
-    if (/^file:/i.test(event.url) || (event.url.startsWith(`${FILES_SCHEME}:`) && keyTab(event.url) !== tab)) event.preventDefault();
+  const refuse = (event: { url: string; initiator?: WebFrameMain | null; preventDefault: () => void }) => {
+    const key = event.url.startsWith(`${FILES_SCHEME}:`) ? (URL.parse(event.url)?.hostname ?? "") : null;
+    const own = key !== null && keyTab(event.url) === tab && event.initiator?.origin === `${FILES_SCHEME}://${key}`;
+    if (/^file:/i.test(event.url) || (key !== null && !own)) event.preventDefault();
   };
   wc.on("will-frame-navigate", refuse).on("will-redirect", refuse);
   // Only its page's: a frame's own addresses aren't the tab's (and there may be many of them).

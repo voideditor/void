@@ -132,6 +132,14 @@ fetch(u, { mode: "no-cors" }).then(() => "fetched", () => "refused").then((fetch
   document.head.append(s);
 });
 </script>`;
+// Such a site taking the key from the page around it (ancestorOrigins), then sending itself, and the tab, to a page under it:
+// it says it stayed, if it did.
+const SEND = `<!doctype html><script>
+const to = location.ancestorOrigins[0] + new URLSearchParams(location.search).get("p");
+setTimeout(() => parent.postMessage("stayed", "*"), 800);
+window.open(to);
+location.href = to;
+</script>`;
 const server = http.createServer((req, res) => {
   if (req.url === "/api/data") {
     res.setHeader("content-type", "application/json");
@@ -139,6 +147,7 @@ const server = http.createServer((req, res) => {
   }
   res.setHeader("content-type", "text/html");
   if (req.url.startsWith("/peek")) return res.end(PEEK);
+  if (req.url.startsWith("/send")) return res.end(SEND);
   res.end(req.url === "/long" ? LONG : LAB);
 });
 
@@ -346,6 +355,11 @@ const server = http.createServer((req, res) => {
     code: `const own = await fetch("conf.js").then((r) => r.text()); const f = document.createElement("iframe"); f.src = ${JSON.stringify(`${site}/peek?u=`)} + encodeURIComponent(new URL("conf.js", location.href).href); document.body.append(f); ({ own, framed: JSON.parse(await new Promise((r) => addEventListener("message", (e) => r(e.data), { once: true }))) })`,
   });
   check(r.out?.value?.own?.includes("IN-WORKTREE-JS") && JSON.stringify(r.out.value.framed) === JSON.stringify({ fetched: "refused", script: "refused" }), "the page fetches its own files; a site in a frame of it, none (no fetch, no script)", r.out);
+  // Nor can that site send itself, or the tab, to a page under the key (where a page acting on its address could run its words).
+  r = await call("browser_eval", {
+    code: `const f = document.createElement("iframe"); f.src = ${JSON.stringify(`${site}/send?p=`)} + encodeURIComponent(location.pathname); document.body.append(f); await new Promise((r) => addEventListener("message", (e) => r(e.data), { once: true }))`,
+  });
+  check(r.out?.value === "stayed" && (await textAt(inside))?.includes("In the worktree"), "a site in a frame of it can't send itself or the tab to a page under its key", { out: r.out, text: await textAt(inside) });
   // A key is its own tab's: another chat's tab, given its address (as a page or a chat could let it out), gets nothing by it:
   // no fetch, no worker's, and it can't go there (its own next page, after, says it stayed).
   const keyed = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((wc) => wc.getURL()).find((u) => u.startsWith("void-file://")));

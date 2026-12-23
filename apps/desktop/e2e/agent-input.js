@@ -517,6 +517,27 @@ test("a legacy project keeps its local merge target and repository instructions 
   assert.equal(Object.hasOwn((await store.projects())[0], "gitPermissions"), false);
 });
 
+test("a worktree on a share follows its links there, by a whole path or up past its mount point, reached through a link too", async (t) => {
+  const { elsewhere, located } = require("../dist/main/agent/context");
+  // A share that isn't there (/net/fs), seen through the test's own looks: a worktree on it, and ~/code a link to the share. Its
+  // links a (by its whole path) and up (by its words, past /net) lead to b, and b to this computer's own file.
+  const links = { "/net/fs/proj/a": "/net/fs/proj/b", "/net/fs/proj/up": "../../../net/fs/proj/b", "/net/fs/proj/b": "/proc/self/environ", "/Users/me/code": "/net/fs" };
+  const there = new Set(["/net/fs", "/net/fs/proj", "/proc", "/proc/self", "/proc/self/environ", "/Users", "/Users/me"]);
+  const fsp = require("node:fs/promises");
+  t.mock.method(fsp, "lstat", async (name) => {
+    if (!(name in links) && !there.has(name)) throw Object.assign(new Error(`ENOENT: ${name}`), { code: "ENOENT" });
+    return { isSymbolicLink: () => name in links };
+  });
+  t.mock.method(fsp, "readlink", async (name) => links[name]);
+  t.mock.method(fsp, "realpath", async (name) => name);
+  const environ = { full: "/proc/self/environ", outside: true, failed: null };
+  assert.deepEqual(await located({ cwd: "/net/fs/proj" }, "a"), environ, "a link by its whole path, through /net");
+  assert.deepEqual(await located({ cwd: "/net/fs/proj" }, "up"), environ, "a link up past the share's mount point");
+  assert.deepEqual(await located({ cwd: "/Users/me/code/proj" }, "a"), environ, "the worktree reached through a link onto the share");
+  // A share named with the Kelvin sign (U+212A), not "K", isn't the worktree's: the system can find another computer by it.
+  assert.equal(elsewhere("/net/Kost/x", "/net/kost/proj"), true);
+});
+
 test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const { asSchema } = await import("ai");
   const chatTools = createTools(ctx, {});

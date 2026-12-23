@@ -455,11 +455,23 @@ svg {
 }
 
 /*
- * A session's tabs under its row in the sidebar (Sidebar.tsx SubItem), a level in: their marks where its title starts (its
- * mark's 14 and its gap's 8 past its own), as its row is a level past its project's.
+ * A session's tabs under its row in the sidebar (SidebarSessions.tsx SubItem), a level in: their names 13 past its title's
+ * (31: 8 in, its mark's 14, 9 past it), no room kept before them for a status (the user's call, Dec 22: "ignore the spacing
+ * to the left ... only if the item is indented"); one's status hung in the room before its name, its 14 centered under the
+ * session's title's start, so names stay in line whether or not they have one.
  */
 .project-tasks .row.sub > .row-main {
-  padding-left: calc(8px + 14px + 8px);
+  position: relative;
+  padding-left: calc(8px + 14px + 9px + 13px);
+}
+
+.project-tasks .row.sub > .row-main > .row-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(8px + 14px + 9px - 7px);
+  width: 14px;
+  margin: 0;
 }
 
 /* A session's arrow (its tabs under it shown or folded) right after its name, as a project's is: no room kept for buttons after it. */

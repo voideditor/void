@@ -127,7 +127,8 @@ function SubItem({ chat, session, selected, going, context }: { chat: ThreadInfo
   const target = useMemo(() => (own ? rowTarget(id, projectId) : null), [own, id, projectId]);
   const drop = useDropTarget(`sub:${chat.id}`, target);
   const state = chatState(chat, going, session.doneAt !== undefined || !!session.canceledAt);
-  const mark = <span className="row-mark">{state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} />}</span>;
+  // None without a status: no room kept before its name (styles.css, .row.sub).
+  const mark = state && <span className="row-mark">{state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} />}</span>;
   const dragged: Dragged | null = own ? { kind: "tab", id: chat.id, session: session.id, projectId: chat.projectId, label: chat.title, icon: mark } : null;
   return (
     <Row

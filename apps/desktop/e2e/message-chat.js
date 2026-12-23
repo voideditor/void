@@ -162,15 +162,19 @@ async function openMessage(page, row, name, chat, takeShots) {
   assert.equal(await row.locator(".chat-message-body:visible, .message-copy:visible").count(), 0);
   if (takeShots) await capture(page, name, false);
 
-  // Blank space beyond the caret neither highlights nor opens the message. The leading arrow does both.
+  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the arrow cursor, and no
+  // background (a line of the chat, not a button: the user's calls, Dec 22).
   const { width, height } = await row.boundingBox();
   await row.click({ position: { x: width - 8, y: height / 2 } });
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  const fill = () => head.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
-  const rest = await fill();
+  const look = () => head.evaluate((el, y) => {
+    const { left, top } = el.getBoundingClientRect();
+    return { fill: getComputedStyle(el, "::before").backgroundColor, cursor: getComputedStyle(document.elementFromPoint(left + 6, top + y)).cursor };
+  }, height / 2);
+  const rest = await look();
   const arrow = { position: { x: 6, y: height / 2 } };
   await head.hover(arrow);
-  assert.notEqual(await fill(), rest);
+  assert.deepEqual(await look(), { ...rest, cursor: "default" });
   await head.click(arrow);
   await text.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
@@ -209,7 +213,7 @@ async function bothSides(page, takeShots) {
   const group = log.locator(".tool-group");
   assert.equal(await group.getAttribute("data-state"), "closed");
   const titles = await log.locator(".tool-group-title, .chat-message-route, .tool-call-title").allTextContents();
-  assert.deepEqual(titles, ["Ran tools", `Sent a message to ${target.title}`, "Read a chat"]);
+  assert.deepEqual(titles, ["Looked through chats", `Sent a message to ${target.title}`, "Read a chat"]);
   await openMessage(page, sent, "sent", target, takeShots);
   if (!takeShots) {
     assert.equal(await group.getAttribute("data-state"), "closed");

@@ -1,20 +1,21 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, CircleCheck, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext, type ReactElement } from "react";
-import { reportBody, reportedAs } from "../shared/reports";
+import { createContext, use, useContext } from "react";
+import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
-import { Markdown } from "./Markdown";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
+import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon, StepDotIcon } from "./stateIcons";
-import { imagesOf, ToolImages, type Pictures } from "./ToolImages";
+import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
+import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
 import { VoidBraille } from "./ui/VoidBraille";
 import { ActivityAtEnd, useRunOpen } from "./activity";
 import "./ToolCall.css";
@@ -25,9 +26,7 @@ export type GroupItem = Part | CompactionRow;
 type Input = Record<string, unknown>;
 export type OnAnswer = (id: string, answer: RequestAnswer) => void;
 
-export const isRecord = (value: unknown): value is Input => typeof value === "object" && value !== null;
-const isString = (value: unknown): value is string => typeof value === "string";
-const str = (value: unknown) => (isString(value) ? value : "");
+export { isRecord, outputText };
 export const inputOf = (part: Part): Input => (isRecord(part.input) ? part.input : {});
 export const running = (part: GroupItem) => part.type !== "compacted" && (part.state === "input-streaming" || part.state === "input-available");
 
@@ -238,18 +237,23 @@ function otherCall(name: string, part: Part, view: View): Step {
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
 }
 
+/** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
+function stepOf(part: Part, view: View, approval?: Approval): Step {
+  const name = getToolName(part);
+  // Approvals show the command the runner will receive, including any co-author trailer.
+  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
+    ? { ...inputOf(part), command: approval.summary }
+    : inputOf(part);
+  return tools.get(name)?.(input) ?? otherCall(name, part, view);
+}
+
 /**
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
  * `doing`: what it does as it's under way ("Running npm"), whether it still is or not (a reply's activity line, ActivityLine).
  */
 export function describeCall(part: Part, view: View = "short", approval?: Approval): [LucideIcon, string] {
-  const name = getToolName(part);
-  // Approvals show the command the runner will receive, including any co-author trailer.
-  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
-    ? { ...inputOf(part), command: approval.summary }
-    : inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(input) ?? otherCall(name, part, view);
+  const { icon, verb, what, full } = stepOf(part, view, approval);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -296,20 +300,29 @@ export function useRows(calls: GroupItem[]) {
   return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };
 }
 
-/** A run of calls in a reply, as one line; opened, a line each. Done, a single call shows its own line. `id`: its first's. */
+/** What a finished run's calls did, for its line (runWords): each done, but plans, and what arrived (reports, compactions). */
+const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.type === "compacted" || arrived(part) || part.state !== "output-available" || isTodo(part)
+  ? []
+  : [{ ...stepOf(part, "short"), name: getToolName(part), words: describeCall(part)[1] }]));
+
+/**
+ * A run of calls in a reply, as one line, what they did ("Edited ToolCall.css, ran 2 commands"); opened, a line each. Done,
+ * a single call shows its own line. `id`: its first's.
+ */
 export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
   const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
-  const words = busy ? "Running tools" : "Ran tools";
+  const [icon, words] = busy ? [Wrench, "Running tools"] : runWords(doneOf(calls));
   return (
-    <Collapsible.Root className={clsx("tool-group", (gallery.length > 0 || lines) && "with-aside")} open={open} onOpenChange={setOpen}>
+    <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
-        <CallIcon icon={waiting ? MessageCircleQuestion : Wrench} failed={false} busy={busy} waiting={waiting} />
+        <CallIcon icon={waiting ? MessageCircleQuestion : icon} failed={false} busy={busy} waiting={waiting} />
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
+        <ToolLines lines={lines} />
         {chevron}
       </Collapsible.Trigger>
-      <ToolImages gallery={gallery} start={0} count={gallery.length} lines={lines} />
+      <ToolImages gallery={gallery} start={0} count={gallery.length} />
       {/* Closed, no body, rather than Radix's hidden one: a long chat has hundreds of groups. */}
       {open && <Collapsible.Content className="tool-group-body">{rows.map(groupLine)}</Collapsible.Content>}
     </Collapsible.Root>
@@ -381,14 +394,15 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
     <>
       <CallIcon icon={icon} failed={failed} busy={false} waiting={waiting} />
       <span className="tool-call-title">{words}</span>
+      <ToolLines lines={lines} />
       {body && chevron}
     </>
   );
   return (
     <MenuOn entries={() => menuOf(part)}>
-      <Collapsible.Root className={clsx("tool-call", failed && "failed", (pictures.count > 0 || lines) && "with-aside")}>
+      <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
         {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
-        <ToolImages {...pictures} lines={lines} />
+        <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
@@ -432,13 +446,16 @@ export const TodoList = ({ part, open = false, state = "paused" }: { part: Part;
 
 const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };
 
-/** Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). */
+/**
+ * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
+ * started is a dashed ring (the user's call, Dec 22: "incomplete items are dashed circles instead of being closed circles").
+ */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
         const turning = state === "working" && todo.status === "in_progress";
-        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
+        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? CircleDashed;
         return (
           <li key={i} className={clsx("todo-step", todo.status)}>
             <Icon size={14} className={clsx(turning && "spin")} />
@@ -450,57 +467,3 @@ function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   );
 }
 
-/** Its text where it has one, else all of it. */
-export function outputText(output: unknown): string {
-  const o = isRecord(output) ? output : {};
-  return [output, o.output, o.content, o.screen, o.report, o.matches, o.transcript].find(isString) ?? JSON.stringify(output, null, 2);
-}
-
-const isLink = (value: unknown): value is { url: string; title?: unknown } => isRecord(value) && isString(value.url);
-
-/** What's said after a command's output: it timed out, or the code it exited with, where that isn't 0. */
-function exitNote(exitCode: unknown, timedOut: unknown): string | null {
-  if (timedOut === true) return "Timed out";
-  return typeof exitCode === "number" && exitCode !== 0 ? `Exit code ${exitCode}` : null;
-}
-
-/** A command's output as it printed it, its exit code after it where that isn't 0 (timed out, said so); nothing to show, null. */
-function commandOutput(printed: string, exitCode: unknown, timedOut: unknown): ReactElement | null {
-  const note = exitNote(exitCode, timedOut);
-  if (!printed.trim() && !note) return null;
-  return (
-    <>
-      {printed.trim() && <pre className="tool-call-output">{printed.trimEnd()}</pre>}
-      {note && <p className="tool-call-note">{note}</p>}
-    </>
-  );
-}
-
-/** What opens under the line. Images and screenshots open from their thumbnails alone. */
-function shownOutput(output: unknown): ReactElement | null {
-  if (!isRecord(output)) return null;
-  return wordsOutput(output) ?? mediaOutput(output);
-}
-
-/** A command's output, or a background agent's report: words, as it gave them. */
-function wordsOutput(output: Input): ReactElement | null {
-  if (isString(output.output) && "exitCode" in output) return commandOutput(output.output, output.exitCode, output.timedOut);
-  const body = isString(output.report) ? reportBody(output.report) : "";
-  return body.trim() ? <div className="tool-call-report"><Markdown text={body} /></div> : null;
-}
-
-/** A file other than an image, a search's links, answers. */
-function mediaOutput(output: Input): ReactElement | null {
-  const { data, mediaType, sources, answers } = output;
-  if (isString(data) && isString(mediaType) && !mediaType.startsWith("image/")) {
-    return <p className="tool-call-note">{`${str(output.path ?? output.url)} (${mediaType})`}</p>;
-  }
-  const links = [output, sources].find((value): value is unknown[] => Array.isArray(value)) ?? [];
-  if (links.length > 0 && links.every(isLink)) {
-    return <ul className="tool-call-links">{links.map((r, i) => <li key={i}><a className="link" href={r.url} target="_blank" rel="noreferrer">{str(r.title) || r.url}</a></li>)}</ul>;
-  }
-  if (isRecord(answers)) {
-    return <dl className="tool-call-answers">{Object.entries(answers).map(([question, answer]) => <div key={question}><dt>{question}</dt><dd>{str(answer)}</dd></div>)}</dl>;
-  }
-  return null;
-}

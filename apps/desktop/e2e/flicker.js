@@ -141,7 +141,8 @@ const NONE = "No project";
 let calls = 0;
 const call = (name, input, output) => ({ type: `tool-${name}`, toolCallId: `c${++calls}`, state: "output-available", input, output });
 const links = [{ url: "https://example.com/a", title: "Example A" }, { url: "https://example.com/b", title: "Example B" }];
-// A reply: text, three commands in a row (one line, "Ran tools"), a web search (whose results open), text.
+// A reply: text, three calls in a row (one line, "Ran npm, read app.ts, searched for total"), a web search (whose results
+// open), text.
 const reply = (i) => [
   { type: "step-start" },
   { type: "text", text: `Looking into part ${i}.` },

@@ -6,12 +6,12 @@ import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 import { Keys } from "./ui/Keys";
 
-/** Physical keys: macOS sends √ for Option-V. */
+/** Physical keys: macOS sends ∂ for Option-D (the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then). */
 function isShortcut(event: KeyboardEvent) {
   if (!canDictate || event.defaultPrevented || event.isComposing || event.metaKey) return false;
-  const optionV = event.altKey && !event.ctrlKey && !event.shiftKey && event.code === "KeyV";
+  const optionD = event.altKey && !event.ctrlKey && !event.shiftKey && event.code === "KeyD";
   const controlD = event.ctrlKey && event.shiftKey && !event.altKey && event.code === "KeyD";
-  return optionV || controlD;
+  return optionD || controlD;
 }
 
 /** Leave other fields (including the terminal) and menus alone. */
@@ -165,9 +165,9 @@ function Dictation({ phase, toggle, busy }: DictationProps) {
   };
   const label = phase ? "Stop dictation" : "Start dictation";
   return (
-    <Tip label={<>{label}<Keys keys={phase ? "↩" : "⌥V"} className="tip-keys" /></>}>
+    <Tip label={<>{label}<Keys keys={phase ? "↩" : "⌥D"} className="tip-keys" /></>}>
       <button type="button" className="icon-button dictation" aria-label={finishing ? "Finishing dictation" : label}
-        aria-keyshortcuts={phase ? "Enter Alt+V Control+Shift+D" : "Alt+V Control+Shift+D"} disabled={busy || finishing}
+        aria-keyshortcuts={phase ? "Enter Alt+D Control+Shift+D" : "Alt+D Control+Shift+D"} disabled={busy || finishing}
         onPointerEnter={prepare} onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.detail <= 1 && toggle()}>
         {face()}
       </button>

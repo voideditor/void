@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, shell, webContents, type MenuItemConstructorOptions } from "electron";
+import { app, BrowserWindow, Menu, protocol, shell, webContents, type MenuItemConstructorOptions } from "electron";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { appearance, windowBackground } from "./appearance";
 import { forgetBackgroundWorktrees } from "./backgroundWorktrees";
 import { billingHandlers } from "./billing";
 import { browserHandlers, unpinch } from "./browser";
+import { filesScheme } from "./browserFiles";
 import { caffeinateHandlers, keepAwake } from "./caffeinate";
 import { forget } from "./checkpoints";
 import { exec, startReaper, stopChildren } from "./children";
@@ -53,7 +54,7 @@ import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
 import { confirmUpdateOnQuit, disarmUpdatesOnQuit, keepUpdated, prepareUpdateOnQuit, updateHandlers, updateReady } from "./updates";
-import { registerWidgetScheme, serveWidgets } from "./widget";
+import { serveWidgets, widgetScheme } from "./widget";
 
 // Before anything's started: what stops whatever the app starts if it's killed outright.
 startReaper();
@@ -92,7 +93,8 @@ app.on("open-url", (event, url) => {
   openBillingSettings();
 });
 if (hidden) quitWithParent();
-registerWidgetScheme();
+// The app's own schemes, both at once (Electron takes them once, before it's ready): agents' visuals, and browser tabs' files.
+protocol.registerSchemesAsPrivileged([widgetScheme, filesScheme]);
 if (process.platform === "darwin") app.on("session-created", blockPageMicrophone);
 openStore();
 

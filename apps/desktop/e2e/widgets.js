@@ -142,6 +142,15 @@ const BOX = '<div id="box" style="height:140px;background:var(--accent);color:va
     "a link in it opens in a browser tab beside the chat; ⌘-clicked, in the system's browser; the visual stays",
     { browsers: await browsers(), opened: await app.evaluate(() => globalThis.__opened), frame: frame.url().slice(0, 30) },
   );
+  // Its own script can post any address: only a web page's opens (a file's would open as if the user had typed it).
+  await page.evaluate(() => {
+    window.__links = [];
+    addEventListener("void:open-link", ({ detail }) => window.__links.push(detail.url));
+  });
+  await frame.evaluate(() => ["file:///etc/hosts", "https://example.com/w"].forEach((link) => parent.postMessage({ link }, "*")));
+  await page.waitForFunction(() => window.__links.length > 0);
+  const posted = await page.evaluate(() => window.__links);
+  check(JSON.stringify(posted) === '["https://example.com/w"]' && (await browsers()) === 1, "a link its script posts opens only if it's a web page's", { posted, browsers: await browsers() });
 
   // ---- a second task's SVG appears in its reply at its measured height, without a disclosure button.
   await openTask("Plan");

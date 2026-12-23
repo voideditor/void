@@ -15,6 +15,8 @@ const ALLOW: Record<string, string> = {
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",
   browser_upload: "Allow an upload",
+  browser_open: "Allow opening a file",
+  browser_navigate: "Allow opening a file",
 };
 
 /** A request in a few words, as its notification says it: a text question, what it waits for. */

@@ -6,9 +6,6 @@
 // (xterm's search) and a browser tab's page (Chromium's own, its bar in the toolbar).
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/find.js
-const fs = require("node:fs");
-const path = require("node:path");
-const { pathToFileURL } = require("node:url");
 const { seed, launch } = require("./lib/world");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -19,8 +16,8 @@ function check(ok, what, got) {
 }
 
 const world = seed("find");
-const PAGE = path.join(world.WORK, "page.html");
-fs.writeFileSync(PAGE, "<!doctype html><title>Find</title><p>Find me in the page.</p><p>And find me again.</p>");
+// Not a file's: a page from a file loads in a tab only once the user's typed it there (main/browserFiles.ts).
+const PAGE = `data:text/html,${encodeURIComponent("<!doctype html><title>Find</title><p>Find me in the page.</p><p>And find me again.</p>")}`;
 
 const MAIN = ".conversation";
 const SIDE = '[data-pane="side"] .side-body';
@@ -203,7 +200,7 @@ async function run(app, page) {
   await page.locator(`${SIDE} .side-new-option`, { hasText: "Browser" }).click();
   await page.locator(`${SIDE} .browser-address`).waitFor();
   // The world's address bar goes nowhere (lib/world.js stubs it): the page loaded in the tab from the main process.
-  await app.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.loadURL(url), pathToFileURL(PAGE).href);
+  await app.evaluate(({ BrowserWindow }, url) => BrowserWindow.getAllWindows()[0].contentView.children.at(-1).webContents.loadURL(url), PAGE);
   await page.locator(`${SIDE} .browser-viewport[data-page]`).waitFor({ timeout: 10000 });
   await command("find", true);
   await page.locator(`${SIDE} .browser-bar .find-bar`).waitFor({ timeout: 5000 });

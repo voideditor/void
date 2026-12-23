@@ -8,7 +8,8 @@ import { setTimeout as delay } from "node:timers/promises";
 import { previewLink } from "../shared/chatLinks";
 import type { Thread } from "../shared/types";
 import { projectEnv } from "./ai";
-import { closeTab, hasTab, navigate, openLoading, pageComing, tabUrl } from "./browser";
+import { closeTab, hasTab, openLoading, pageComing, showPage, tabUrl } from "./browser";
+import { TYPES } from "./browserFiles";
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
@@ -90,14 +91,6 @@ function listening(port: number): Promise<boolean> {
     });
   return Promise.any([at("127.0.0.1"), at("::1")]).then(() => true, () => false);
 }
-
-/** Content types of what a page loads, by its extension; anything else as bytes. */
-const TYPES: Partial<Record<string, string>> = {
-  ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".svg": "image/svg+xml",
-  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".ico": "image/x-icon",
-  ".woff": "font/woff", ".woff2": "font/woff2", ".wasm": "application/wasm", ".mp4": "video/mp4", ".webm": "video/webm",
-};
 
 /**
  * The app's server for previews' pages, at /<a preview's id>/, started as the first is opened: only on IPv4's loopback, only
@@ -321,7 +314,7 @@ async function shown(threadId: string, id: string, url: string, waitMs: number):
   const was = tabs.get(tabKey(id, threadId));
   const tab = was && hasTab(was) ? was : openLoading(threadId);
   tabs.set(tabKey(id, threadId), tab);
-  const loaded = await Promise.race([navigate(threadId, url, tab).then(() => true), delay(waitMs, false)]);
+  const loaded = await Promise.race([showPage(threadId, url, tab).then(() => true), delay(waitMs, false)]);
   if (tab === was) emit("browser:opened", threadId, tab);
   return { tab, loaded };
 }
@@ -358,7 +351,7 @@ export const previewHandlers = {
     const { tab, made } = front(preview, into);
     try {
       const url = await pageOf(preview, PREVIEW_WAIT_S * 1000, (coming) => pageComing(tab, coming));
-      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await navigate(into, url, tab);
+      if (made || siteOf(tabUrl(tab)) !== siteOf(url)) await showPage(into, url, tab);
       return { chat: into, url };
     } catch (err) {
       if (made) {

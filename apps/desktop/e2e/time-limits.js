@@ -48,7 +48,7 @@ mock("data", {
 });
 mock("shellEnv", { shellEnv: async () => process.env, commandLine: (script) => ["/bin/sh", ["-c", script]] });
 mock("browser", {
-  normalizeUrl: (url) => url, openPage: never, navigate: never, openLoading: () => "b1",
+  normalizeUrl: (url) => url, openPage: never, navigate: never, showPage: never, openLoading: () => "b1",
   agentTab: () => ({ cdp: {}, view: { webContents: { executeJavaScript: never, capturePage: never } } }),
 });
 const { browserTools } = require("../dist/main/agent/browser");

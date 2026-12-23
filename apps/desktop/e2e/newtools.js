@@ -710,6 +710,9 @@ const server = http.createServer((req, res) => {
   const sent = Date.now();
   globs = await globbed(`a${"/".repeat(5000)}b`);
   check(globs.said === null && globs.call?.state === "output-error" && Date.now() - sent < 10_000, "a 5000-character pattern is refused at once", { said: globs.said, state: globs.call?.state, ms: Date.now() - sent });
+  // So is one with more * than glob can match quickly: each a loop over a name's letters, ten of them took a long name forever.
+  globs = await globbed("*a*a*a*a*a*a*a*a*a*a*b");
+  check(globs.said === null && !!globs.call?.errorText?.includes("more than glob can match quickly"), "a pattern of ten * is refused, unasked", globs);
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

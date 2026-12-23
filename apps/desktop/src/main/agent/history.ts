@@ -4,12 +4,14 @@ import type { Label } from "../../shared/labels";
 import { isHiddenChat, type Message, type Thread, type ThreadHead, type ThreadInfo } from "../../shared/types";
 import { liveReply, replyingThreads } from "../ai";
 import { runningSubagents } from "../backgroundChats";
-import { repoOf } from "../cloudSync";
 import { messageOf } from "../cli-agents/types";
 import { projectWorktreeStatus } from "../projects";
 import { pendingRequests } from "../requests";
+import { boardRepo } from "../state";
+import { lastStatuses } from "../status";
 import type { Store, StoredProject } from "../store";
 import { ago, readTeamChat, snippet, teamChats, teamHits, timeOf, whoTakesMe, type ChatEntry, type ChatFilters, type ChatKind } from "../teamChats";
+import { timeLimited } from "../timeLimit";
 import { linesOf, textOf } from "../transcript";
 import { tool, type ToolContext } from "./context";
 import { groupWords, taskLabels } from "./groups";
@@ -32,6 +34,8 @@ const READ_CHARS = 40_000;
 /** What of a tool call's result search_chats looks in; what a task was asked, cut to. */
 const SEARCHED_CHARS = 20_000;
 const ASKED = 400;
+/** How long a lookup waits for a project's pull requests: git stuck there (a drive that's gone), its tasks are said as last read. */
+const WAIT_MS = 3_000;
 
 const STATUSES = ["needs_you", "working", "ready", "in_pr", "unassigned", "done"] as const satisfies readonly TaskStatus[];
 const KINDS = ["task", "agent", "side", "background"] as const satisfies readonly ChatKind[];
@@ -98,7 +102,7 @@ function statuses(threads: ThreadInfo[], keyOf: (t: ThreadHead) => string) {
       const project = root?.projectId ?? chats[0]?.projectId;
       let merge = project ? merges.get(project) : undefined;
       // Only whether each has a pull request open or merged: as last read will do (no worktree in focus), not all read afresh.
-      if (project && !merge) merges.set(project, (merge = projectWorktreeStatus(project, []).catch(() => ({}))));
+      if (project && !merge) merges.set(project, (merge = timeLimited(WAIT_MS, "Git is late.", () => projectWorktreeStatus(project, [])).catch(lastStatuses)));
       const worktrees: Partial<Record<string, { merge?: string }>> = (await merge) ?? {};
       const state = worktrees[key]?.merge;
       return taskStatus(chats, { replying, requests: pendingRequests(), subagents: runningSubagents(), merge: state === "pr-open" || state === "merged" ? state : "none" });
@@ -109,11 +113,11 @@ function statuses(threads: ThreadInfo[], keyOf: (t: ThreadHead) => string) {
 }
 
 /** Whether a project's this one: by its name, or its repository on GitHub. */
-async function projectIs(project: { name: string; path?: string } | undefined, wanted: string): Promise<boolean> {
+async function projectIs(project: StoredProject | undefined, wanted: string): Promise<boolean> {
   if (!project) return false;
   const q = wanted.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^github\.com\//, "").replace(/(?:\.git)?\/*$/, "");
   if (project.name.toLowerCase() === q) return true;
-  const repo = project.path ? (await repoOf(project.path))?.replace(/^github\.com\//, "") : null;
+  const repo = project.path ? (await boardRepo(project))?.replace(/^github\.com\//, "") : null;
   return !!repo && (repo === q || repo.endsWith(`/${q}`));
 }
 
@@ -197,13 +201,10 @@ async function localChats(ctx: ToolContext, store: Store, f: ChatFilters): Promi
   const window = { since: f.since === undefined ? -Infinity : timeOf(f.since), until: f.until === undefined ? Infinity : timeOf(f.until) };
   const groupOf = labels.length === 0 ? () => null : taskLabels(threads, branches, labels);
   const seen: Seen = { named: new Map(projects.map((p) => [p.id, p])), keyOf, roots, statusOf: statuses(threads, keyOf), groupOf, window };
-  const found: Local[] = [];
-  // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read.
-  for (const thread of threads.filter((t) => !isHiddenChat(t))) {
-    const local = await localOf(thread, ctx.threadId, f, seen);
-    if (local) found.push(local);
-  }
-  return found;
+  // A PR review's chat, or a reviewer agent's from before, is no chat of the user's to read. All at once: projects that are
+  // late are waited for together.
+  const found = await Promise.all(threads.filter((t) => !isHiddenChat(t)).map((t) => localOf(t, ctx.threadId, f, seen)));
+  return found.filter((local) => local !== null);
 }
 
 /** The team's part, or what went wrong reading it (said, not thrown: this computer's chats are still there). */

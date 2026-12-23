@@ -154,6 +154,8 @@ a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less
 it, `--inset`, as any pane's content. Between buttons with words, 8; icon buttons, 2 to 4; groups of rows, 12; rows in a list, 2.
 
 Project lists, boards, chats, input boxes, settings, dialogs, menus, file views and side panels reserve a stable scrollbar gutter (`--scrollbar-size`, 10px).
+A picker's searched list (a chat's branch's, a worktree's) has neither gutter nor scrollbar: its entries are as wide as its search
+(the user's call, Dec 22: "why do the branches have padding to their right"), its end fading where there's more.
 Boards and chats include it in their right inset so the rows still line up with the input box as content grows.
 In the project list the gutter fits the sidebar’s 8px inset. Show the thumb only while scrolling or dragging
 and hide it after 800 ms of inactivity, even when the pointer stays over the list. Restoring a chat’s scroll

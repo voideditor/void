@@ -1837,8 +1837,12 @@
   flex: none;
 }
 
+/* A picker's searched list (a chat's branch, a worktree): its entries as wide as its search, no scrollbar nor room kept for
+   one (styles.css keeps it for every .command-list; the user's call, Dec 22). Its end fades where there's more. */
 .select-menu .command-list {
   box-sizing: content-box;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
 }
 
 /* A pill's list that's a menu (PillMenu), as a select's is: at least as wide as its pill, scrolled where it's long (420 at most). */

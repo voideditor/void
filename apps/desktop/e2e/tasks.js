@@ -543,12 +543,12 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const L = { id: beside.threadId };
   check(saved(L).taskId === M.id && !saved(L).role, "made in a worktree a session works in: that session's tab, linked to it as it's made", { taskId: saved(L).taskId, role: saved(L).role });
 
-  // ---- propose_session_merge: never this session itself; asked (Merge), the other's chats tabs here, its row gone from the
+  // ---- propose_session_merge: never this session itself; asked (Move), the other's chats tabs here, its row gone from the
   // board, each still working where it did
   message = await ask(O, tool("propose_session_merge", { session: O.id, reason: "Same work." }));
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_merge")?.errorText ?? ""), "propose_session_merge with its own session: refused, nothing asked");
   const mergedFrom = saved(M).worktreePath;
-  message = await decide(O, tool("propose_session_merge", { session: M.id, reason: "The flaky test is in this work's code." }), "Merge");
+  message = await decide(O, tool("propose_session_merge", { session: M.id, reason: "The flaky test is in this work's code." }), "Move");
   const [joined, alongside] = [saved(M), saved(L)];
   check(
     outputOf(message, "propose_session_merge")?.merged === true && joined.role === "agent" && joined.parentId === O.id && !alongside.parentId &&
@@ -557,6 +557,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
     { output: outputOf(message, "propose_session_merge"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], links: [joined.taskId, alongside.taskId], places: [joined.worktreePath, alongside.worktreePath] },
   );
   check(JSON.stringify(outputOf(message, "propose_session_merge")?.tabs?.map((t) => t.title)) === JSON.stringify(["Fix the login page", "Check the login page"]), "and their tabs by name, for message_agent");
+  check((await lines()).includes("Moved “Fix the login page” under this session"), "its call's line says it moved it under this session", await lines());
   await until(async () => (await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))).includes("Agent 3"), 5000);
   check(JSON.stringify(await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place))) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]), "their tabs here, after those there, both on its branch", await page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place)));
   // Its agent at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone.

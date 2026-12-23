@@ -980,7 +980,7 @@ async function teamScreens() {
   }
 
   // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Start or
-  // Skip. Then another of the user's merged into this one (propose_session_merge), Fix totals: its two chats tabs here. Skipped.
+  // Skip. Then another of the user's moved under this one (propose_session_merge), Fix totals: its chats nested here. Skipped.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();

@@ -40,7 +40,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
     }),
     propose_session_merge: tool({
       description:
-        "Propose merging another of the user's sessions in this project into this one, when both work on the same thing: its chats become agent tabs of this session, each still working where it does, and its row leaves the board. It waits for the user to merge or skip it. Find the session with list_chats (kind task).",
+        "Propose moving another of the user's sessions in this project under this one, when both work on the same thing: its chats become agent tabs of this session, each still working where it does, and its row leaves the board. It waits for the user to move it or skip it. Find the session with list_chats (kind task).",
       inputSchema: z.strictObject({
         session: z.string().trim().min(1).describe("The other session's chat id, from list_chats or search_chats"),
         reason: REASON,

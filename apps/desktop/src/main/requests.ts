@@ -33,7 +33,7 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
     case "session":
       return `Start “${request.title}”?`;
     case "merge":
-      return `Merge “${request.title}” into this session?`;
+      return `Move “${request.title}” under this session?`;
   }
 }
 

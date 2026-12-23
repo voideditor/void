@@ -82,7 +82,7 @@ export async function mergePlan(store: Store, into: ThreadHead, from: ThreadHead
 }
 
 /**
- * `from` moved under `into` (Move on a drag, or Merge on propose_session_merge's card: sessionMoves.ts): its own chat and its
+ * `from` moved under `into` (Move on a drag, or on propose_session_merge's card: sessionMoves.ts): its own chat and its
  * tabs `into`'s tabs now (linked to its own chat, after those there, in the order they had: `tabOrder`), so its row's gone
  * from the board and `into`'s has them all; its own chat a tab of `into`'s Main agent's (`parentId`), its tabs still its own
  * chat's children (nested under it, they go where it goes); its closed tabs linked to `into` too, to come back as its. Where

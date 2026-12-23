@@ -1321,7 +1321,7 @@ whose line opens its page.
 
 An agent can offer choices (`ask_user_options`, one step per question), ask for a reply in the user's own words
 (`ask_user_text`), request a secret (`ask_user_env_var`), suggest a plugin (`propose_plugin`), propose a new session
-(`propose_session`) or propose merging another session into its own (`propose_session_merge`). Void also asks for permission to run tools,
+(`propose_session`) or propose moving another session under its own (`propose_session_merge`). Void also asks for permission to run tools,
 including background agents' tools. In Ask mode, all shell commands use the same Allow and Deny buttons.
 A card (`--border`, `--radius-lg`): with
 more than one step, a row of them along its top, 6 in, each a button 24 tall (its icon and a word or two: a question's
@@ -1386,15 +1386,16 @@ retry or skip. Once connected, even from elsewhere, the card closes without a se
 in that reply (`use_plugin`); a tool that needs permission still shows its actual action and input before it can run.
 
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
-`Merge` for a merge) and question (“Start “Fix the flaky login test”?”, “Merge “Fix login” into this session?”), a line of
-what it'd be (`--text-sm`, `--muted`: “A new tab here”, “Its 3 chats become tabs here”), the agent's reason (`--text-md`), and
-for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Merge**, then
-**Skip**; no default submit, so only a click starts or merges one. Started, the session is made in the proposing chat's
+`Merge` for a move) and question (“Start “Fix the flaky login test”?”, “Move “Fix login” under this session?”), a line of
+what it'd be (`--text-sm`, `--muted`: “A new tab here”; a move's only when the other session has tabs, the user's words,
+Dec 23: “We'll move the session and its children to all be nested under this one.”), the agent's reason (`--text-md`), and
+for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Move**, then
+**Skip**; no default submit, so only a click starts or moves one. Started, the session is made in the proposing chat's
 project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
-its first message the user's, and its reply starts: its row comes as its worktree's made, as an agent's tab does. Merged, the
-other session's chats (its own, its agents, any beside it) become agent tabs of this one (Agents). The call's line says how it went: “Started
-“Fix the flaky login test””, “Merged “Fix login” into this session”, or Skipped. Sending a message skips a proposal waiting,
-as it does a plugin's.
+its first message the user's, and its reply starts: its row comes as its worktree's made, as an agent's tab does. Moved, the
+other session's chats (its own and its tabs) become tabs of this one, nested under it (Agents). The call's line says how it
+went: “Started “Fix the flaky login test””, “Moved “Fix login” under this session”, or Skipped (“Skipped moving “Fix
+login””). Sending a message skips a proposal waiting, as it does a plugin's.
 
 ### Empty — `EmptyState`, `.empty`
 
@@ -1829,8 +1830,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   `propose_session`, a new one, a tab of the chat's own session (the user's call, Dec 22: "when the ai proposes starting a
   session, it should start a new tab"), made as + makes one, its agent the user's (reporting to no one) and asked the
   prompt as the user's; `propose_session_merge`,
-  another of the user's sessions in the project (by its chat's id, from list_chats) merged into the chat's own, when both
-  work on the same thing (`main/sessions.ts`). Merged, the other session's chats (its own and its tabs, closed ones too) are
+  another of the user's sessions in the project (by its chat's id, from list_chats) moved under the chat's own, when both
+  work on the same thing (`main/sessions.ts`; its card's Move). Moved, the other session's chats (its own and its tabs, closed ones too) are
   linked to this one's own chat (`taskId`; their tabs after those there, in the order they had), its own chat an agent of
   this one's Main agent (`parentId`), its tabs still its own chat's (nested under it, they go where it goes), its row gone
   from the board, and this one's row says what all of them are doing; each works where it
@@ -1851,7 +1852,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   them should be draggable out into the sidebar globally, or to another item in the sidebar to cluster with that group
   instead, it should show a modal showing what they are about to do"): every session and tab of yours on this computer
   moves by dragging it. A session (its row in the sidebar, or its own tab, the first) dropped onto another session's row (or
-  a tab's row under it), or onto the tab bar shown, is moved under that one, as Merge on `propose_session_merge`'s card
+  a tab's row under it), or onto the tab bar shown, is moved under that one, as Move on `propose_session_merge`'s card
   merges, by the same rules (Agents): its chats that one's tabs, after its own, its own chat under that one's Main agent,
   its tabs still its own chat's children; never one that repeats. A tab (any but a session's own: in its bar, or its row
   under its session's in the sidebar) dropped onto the sidebar, anywhere but a session's rows (its project lit), is a

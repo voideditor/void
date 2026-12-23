@@ -2,7 +2,7 @@ import type { UIMessageChunk } from "ai";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
 import { PROVIDER_WANTED } from "../shared/settingsWords";
-import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, Thread } from "../shared/types";
+import type { AiSettings, ConnectMethod, Effort, Message, ModelOption, OutsideUse, Thread } from "../shared/types";
 import { settingsOf } from "../shared/chatSettings";
 import { BOT_NAMING, modelChoices, NAMING, systemPrompt, type ToolContext } from "./agent";
 import { releaseAttachments } from "./agent/attachments";
@@ -349,7 +349,7 @@ function requestAddress(ctx: ToolContext, toolCallId: string) {
 /** Asks the user to allow a tool call (offering "always", for a plugin's), unless asking's off: its reply waits on them meanwhile (Going.asking). */
 const approval =
   (ctx: ToolContext, entry: Going, always: boolean) =>
-  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string }): Promise<boolean | "always"> => {
+  async (toolCallId: string, tool: string, summary: string, plugin?: { action: string; input: string } | { outside: OutsideUse }): Promise<boolean | "always"> => {
     const chat = await app().store.info(ctx.requestTarget.threadId);
     if (autoApprovedIn(chat, await saved().catch(() => ({})))) return true;
     ctx.notify(`${requestLabel({ kind: "approval", tool })}: ${summary}`);
@@ -373,7 +373,7 @@ async function prepare(thread: Thread, entry: Going): Promise<Turn> {
     requestTarget,
     model: via ? agentOnly(option) : await providerModel(option, effort, fast),
     signal,
-    approve: async (toolCallId, tool, summary) => (await approval(ctx, entry, false)(toolCallId, tool, summary)) !== false,
+    approve: async (toolCallId, tool, summary, outside) => (await approval(ctx, entry, false)(toolCallId, tool, summary, outside && { outside })) !== false,
     ask: (toolCallId, request) => {
       notify(requestLabel(request));
       return asking(entry, ask({ ...requestAddress(ctx, toolCallId), ...request }, signal, onChange));

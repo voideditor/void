@@ -1,6 +1,6 @@
 import type { Experimental_Steering as Steering, UIMessage, UIMessageChunk } from "ai";
 import { inlineFile, MAX_SNAPSHOT_BYTES } from "../../shared/attachmentTypes";
-import { savedLog } from "../../shared/messages";
+import { answerable, savedLog } from "../../shared/messages";
 import type { Message, ModelOption, Thread } from "../../shared/types";
 import { estimate, fromLatest, type Compaction } from "../compaction";
 import { carry, compactIdle, Compactor, measuredSize } from "../compactor";
@@ -37,7 +37,10 @@ function from({ viaChat, sender }: Message): string {
   if (!viaChat) return `From teammate ${JSON.stringify(sender?.name ?? "Teammate")}.`;
   const chat = viaChat === true || !("title" in viaChat) ? "" : ` (${JSON.stringify(viaChat.title)})`;
   const by = sender ? ` on behalf of ${JSON.stringify(sender.name)}` : "";
-  return `From another chat’s agent${chat}${by}, not typed by the user. Don’t reply or forward it automatically.`;
+  const then = answerable(viaChat)
+    ? `If it asks for an answer, you can send one to that chat (message_chat, id ${JSON.stringify(viaChat.id)}); don’t forward it.`
+    : "Don’t reply or forward it automatically.";
+  return `From another chat’s agent${chat}${by}, not typed by the user. ${then}`;
 }
 
 /** Add attribution and attachment references only to the agent's copy of the message. */

@@ -1308,7 +1308,10 @@ Actions sit on the left with the primary button first. Next visits the next unan
 when the user jumps ahead. Submit replaces Next when the rest have been answered or skipped. Both require an answer.
 Skip affects only the current question. Its tab shows a minus until the user selects an answer. The last decision
 sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
-(when available for a plugin) and Deny. No buttons for a field
+(when available for a plugin) and Deny. A file outside the chat's worktree (read, written, edited, searched or shown) is
+never refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line,
+the path cut short in its middle where there isn't room (its start gives way with an ellipsis, its file's name stays) and
+whole in a tooltip while it is (the user's call, Dec 22). No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
 once, and the next one waiting shows. A request for the user's own words (`ask_user_text`) shows “Waiting for you”,
 then the question and a line to reply on (`ReplyField`). Its call returns the answer and the reply continues with it (the user's call, Dec 20: "change the tool that waits for a user's

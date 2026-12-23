@@ -1,4 +1,4 @@
-// Two independent Main chats in the built app, --mock-ai and its test account. No repository or cloud.
+// Three independent Main chats in the built app, --mock-ai and its test account. No repository or cloud.
 // Usage: node e2e/message-chat.js   (VOID_MESSAGE_SHOTS=<folder> for both chats, collapsed and open, light and dark)
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -17,6 +17,7 @@ const save = (thread) => fs.writeFileSync(file(thread), JSON.stringify(thread));
 const saved = (chat) => JSON.parse(fs.readFileSync(file(chat), "utf8"));
 const source = { id: randomUUID(), title: "Sync project branches" };
 const target = { id: randomUUID(), title: "Add sidebar shortcut" };
+const third = { id: randomUUID(), title: "Tidy the release notes" };
 const body = "Please pull the latest changes from origin/main. Keep any local edits intact.";
 const unavailable = [
   { id: randomUUID(), title: "Review keyboard navigation", archivedAt: Date.now() },
@@ -38,6 +39,7 @@ function seed() {
   ];
   save({ ...base, ...source, messages: exchange("Which session is working on the sidebar?", "**Add sidebar shortcut** is adding a keyboard shortcut to show and hide it.") });
   save({ ...base, ...target, messages: exchange("Add a keyboard shortcut to toggle the sidebar on Mac and Windows.", "I wired up `⌘B` on macOS and `Ctrl+B` on Windows. Both use the same action as the sidebar button, so the menu stays in sync.") });
+  save({ ...base, ...third, messages: exchange("Tidy the release notes for 2.0.", "I grouped the notes by area and cut the duplicates.") });
   for (const chat of unavailable) save({ ...base, ...chat, createdAt: at - 60_000, messages: [] });
 }
 
@@ -121,6 +123,47 @@ async function rejected(page) {
   assert.equal(saved(target).messages.length, 4);
   for (const chat of unavailable) assert.deepEqual(saved(chat).messages, []);
   console.log("ok   rejects self, blank, archived, other account and other device without sending");
+}
+
+// A chat answers the chat whose message came last unasked; any other send from it asks the user, as does the chat its
+// answer reaches to answer that, so chats can't loop on their own. Each message carries the /tool lines of the chat it
+// reaches (mock.ts payloadOf).
+async function answered(page) {
+  const again = send(target, "Did the pull work?");
+  const script = [send(third, "Pull the latest changes too."), send(source, again)].join("\n");
+  const box = thread(page, source).locator(".thread-composer textarea");
+  await box.fill(send(target, script));
+  await thread(page, source).locator('.thread-composer button[aria-label="Send"]:enabled').waitFor();
+  await box.press("Enter");
+  const last = (log) => log.findLast((m) => m.role === "user");
+  const tried = (log, text) => log.slice(log.findIndex((m) => m.text === text)).flatMap((m) => m.parts ?? []).filter((p) => p.type === "tool-message_chat");
+  const asks = [];
+  const end = Date.now() + 60_000;
+  let from;
+  let to;
+  for (;;) {
+    const [state, ...logs] = await page.evaluate((ids) => Promise.all([window.api.getState(), ...ids.map((id) => window.api.readChat(id))]), [source.id, target.id]);
+    [from, to] = logs.map((log) => log.messages);
+    const ask = state.requests.find((r) => !asks.some((a) => a.id === r.id));
+    // The third chat's rejected (its chat isn't on screen); the answer's answer approved on its card.
+    if (ask?.chatId === third.id) await page.evaluate((id) => window.api.answerRequest(id, false), ask.id);
+    else if (ask) await thread(page, source).getByRole("group", { name: `Send message to ${target.title}`, exact: true }).getByRole("button", { name: "Approve", exact: true }).click();
+    if (ask) asks.push(ask);
+    else if (!state.replying.length && !state.requests.length && to.at(-1).finished && last(to).text === "Did the pull work?") break;
+    if (Date.now() > end) throw new Error("Waiting for the answer: " + JSON.stringify({ asks, sends: tried(to, script).map((p) => p.output ?? p.errorText) }));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  assert.deepEqual(asks.map((a) => [a.kind, a.threadId, a.chatId, a.title, a.by]), [["message", target.id, third.id, third.title, undefined], ["message", source.id, target.id, target.title, undefined]]);
+  const [other, back] = tried(to, script);
+  assert.deepEqual([other?.state, other?.output?.status], ["output-available", "declined"]);
+  assert.equal(saved(third).messages.length, 2, "nothing reaches a third chat");
+  assert.equal(back?.state, "output-available", back?.errorText);
+  assert.match(back.output.status, /^(sent|queued)$/, "delivered, or queued while that chat's reply went on");
+  const answer = from.find((m) => m.viaChat?.answer);
+  assert.deepEqual([answer?.text, answer?.viaChat], [again, { ...target, answer: true }]);
+  assert.match(tried(from, again)[0]?.output?.status ?? "", /^(sent|queued)$/, "approved");
+  assert.deepEqual(last(to).viaChat, source, "the user's to send, so no answer mark");
+  console.log("ok   a chat answers the chat that messaged it unasked; its other sends, and an answer's answer, ask the user");
 }
 
 async function capture(page, name, open) {
@@ -235,7 +278,10 @@ async function exercise(takeShots) {
     await page.locator(`.kanban .task-row[data-title="${source.title}"]`).click();
     const chats = takeShots ? null : await delivery(page);
     await bothSides(page, takeShots);
-    if (!takeShots) await rejected(page);
+    if (!takeShots) {
+      await rejected(page);
+      await answered(page);
+    }
     assert.deepEqual(errors, []);
     return chats;
   } finally {

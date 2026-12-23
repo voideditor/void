@@ -9,11 +9,11 @@ import type { ProviderModel } from "./connections";
 /**
  * The model for checks (`--mock-ai`): it streams Markdown quoting the message, word by word. "/tool <name> <json>" calls that
  * tool, then reports its result (several "/tool" lines call each in turn; "/tool@<ms>", that long after the step begins, as a
- * model writing a while first does; a report's too, those its command printed); "fail", "fail long", "/fail once" (last) and
- * "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its commands answer in words. A
- * PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to summarize, long enough to see it
- * written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a long one would take minutes, word
- * by word).
+ * model writing a while first does; a report's too, those its command printed, and another chat's message's); "fail", "fail
+ * long", "/fail once" (last) and "/overflow" fail as a provider can, "fail signed out" as a coding agent signed out does; its
+ * commands answer in words. A PR review gives its verdict (toolAnswer). A chat that says "(slow compaction)" takes 2 s to
+ * summarize, long enough to see it written (Compacting). A message that says "(quiet)" is answered "Noted.", not quoted (a
+ * long one would take minutes, word by word).
  */
 
 /** What it was sent. */
@@ -73,10 +73,14 @@ export async function mockModel(option: ModelOption): Promise<ProviderModel> {
   });
 }
 
-/** Test commands belong to the payload, not the app's sender and assignment line; a report's, its "/tool" lines (a command's output). */
+/**
+ * Test commands belong to the payload, not the app's sender and assignment line; a report's, its "/tool" lines (a command's
+ * output), and another chat's message's, those after its attribution (agent/loop.ts).
+ */
 function payloadOf(said: string): string {
   if (said.startsWith("[Agent message from ")) return said.slice(said.indexOf("\n") + 1);
-  const calls = said.startsWith("[agent report] ") ? said.split("\n").filter((line) => line.startsWith("/tool")) : [];
+  const scripted = said.startsWith("[agent report] ") || said.startsWith("From another chat’s agent");
+  const calls = scripted ? said.split("\n").filter((line) => line.startsWith("/tool")) : [];
   return calls.length ? calls.join("\n") : said;
 }
 

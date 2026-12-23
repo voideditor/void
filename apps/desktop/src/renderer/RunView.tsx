@@ -116,7 +116,7 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
   const turns = data?.chat?.map((m, i, all) => (i === all.length - 1 && m.role === "assistant" ? settled(m, data.item) : m));
   return (
     <RunView head={data && <WorkHead item={data.item} />} cwd={cwd} onOpenFile={onOpenFile} loading={data === undefined}>
-      {turns ? <MessageList messages={turns} openCalls /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} openCalls />}
+      {turns ? <MessageList messages={turns} /> : data?.log && <MessageList messages={[settled(data.log, data.item)]} />}
     </RunView>
   );
 }

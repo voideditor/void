@@ -297,8 +297,8 @@ export function useRows(calls: GroupItem[]) {
 }
 
 /** A run of calls in a reply, as one line; opened, a line each. Done, a single call shows its own line. `id`: its first's. */
-export function ToolGroup({ id, calls, opened = false }: { id: string; calls: GroupItem[]; opened?: boolean | undefined }) {
-  const [open, setOpen] = useRunOpen(id, opened);
+export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
+  const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const words = busy ? "Running tools" : "Ran tools";

@@ -295,16 +295,21 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   const cameBack = await flashOf(page, `.side-body .running-row[data-running="work:${command}"]`).catch(() => null);
   check((await page.locator(".side-body .running-page").count()) === 1 && JSON.stringify(cameBack) === JSON.stringify({ duration: 3200, on: "::before", ringed: false }), "Back: the list again, the command's row flashing blue", cameBack);
 
-  // ---- the agent's line clicked: its page in the same tab, its steps as they come, no Stop on it
+  // ---- the agent's line clicked: its page in the same tab, its run of calls closed at first, as a chat's are (the user's
+  // call, Dec 22: "why on earth do all the tools start expanded"), its steps as they come once it's opened, no Stop on it
   await chatPane.locator(`.tool-call[data-work="${agent}"] .tool-call-head`).click();
+  const run = page.locator(".side-body .running-item .run-view .tool-group-head").first();
+  await run.waitFor({ timeout: 8000 });
+  const closedAtFirst = (await run.getAttribute("aria-expanded")) === "false";
+  await run.click();
   const steps = await until(async () => {
     const titles = await page.locator(".side-body .running-item .run-view .tool-call-title").allInnerTexts().catch(() => []);
     return titles.includes("Read README.md") && titles;
   }, 8000);
   check(
-    !!steps && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === "Look around" && (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .running-item .run-head button").count()) === 0,
-    "its line clicked: the background agent's page, in the same Background tab, its steps as they come, no Stop on it",
-    steps,
+    closedAtFirst && !!steps && (await page.locator(".side-body .sub-bar .bar-title").innerText()) === "Look around" && (await page.locator('.side-tab[data-side-tab="running"]').count()) === 1 && (await page.locator(".side-body .running-item .run-head button").count()) === 0,
+    "its line clicked: the background agent's page, in the same Background tab, its run of calls closed at first, its steps as they come once it's opened, no Stop on it",
+    { closedAtFirst, steps },
   );
 
   // ---- Stop on its card leaves the command alone in the chat

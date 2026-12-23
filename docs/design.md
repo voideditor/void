@@ -2007,8 +2007,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while it's still reviewing (the commit and its files it was given, what it read: the commit's changes, files; its
   finish_review a line with its verdict's magnifier, "Failed: " or "Passed: " and what it found). A command's is its terminal (`CommandTerminal`, xterm, as the Terminal tab's: its
   font and colors), 4 under its line, in a box of its own (on `--bubble`, `--radius-md`, its words 8 by 12 in), as tall as
-  what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read. Show just the program
-  name after the prompt (`$`, dimmed). Leave the output as a terminal shows it (its colors, its lines written over),
+  what it shows up to 14 rows, past which it scrolls in it (the page never grows), only to read. Show the whole command
+  after the prompt (`$`, dimmed), as a terminal echoes it, its card and crumb keeping its program (the user's call, Dec 22:
+  "even when i expand its just showing the first 2 letters which i am pretty certain is just wrong"; the program alone
+  till then). Leave the output as a terminal shows it (its colors, its lines written over),
   read four times a second while it runs, following what comes while it's at its end. Opened from its card in the Background tab, its line in the chat, or
   (a review) its card in its bot's Runs. A background agent's stays (it's a chat); a command's is only for this run of the app:
   the app restarted, it's gone (what its report said, or check_background gave, stays in the chat).

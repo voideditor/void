@@ -11,7 +11,6 @@ import { ActivityDot, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
-import { commandPreview } from "./ToolCall";
 
 type OpenFile = (file: string, line: number | null) => void;
 
@@ -108,7 +107,9 @@ export function WorkView({ chat, id, cwd, onOpenFile }: { chat: string; id: stri
         <div className="run-head">
           <WorkHead item={data.item} />
         </div>
-        <CommandTerminal command={commandPreview(data.item.title)} output={data.output} />
+        {/* The whole command after its prompt, as a terminal echoes it (the user's call, Dec 22: "even when i expand its just
+            showing the first 2 letters which i am pretty certain is just wrong"); its row and crumb keep its program. */}
+        <CommandTerminal command={data.item.title} output={data.output} />
       </div>
     );
   }

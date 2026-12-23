@@ -224,7 +224,7 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFil
   const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open })), []);
   // Only what's near the view is drawn, as in Changes; a comment being written is never put away.
   const [near] = useState(() => new NearView((el) => el.querySelector(".pr-comment-editor") !== null));
-  useEffect(() => colorAhead(files.filter(startsOpen)), [files]);
+  useEffect(() => colorAhead(files, startsOpen), [files]);
   const isOpen = (file: ChangedFile) => opened[file.key] ?? startsOpen(file);
   return (
     <div className="pr-files">

@@ -107,7 +107,7 @@ const BLOCK = 20;
 /** At most this many at once: the next asked for is the one wanted most by then. */
 const AT_ONCE = 2;
 /** Colored ahead, at most: a longer diff's others are as they come near. */
-const AHEAD = 200;
+const AHEAD = 1000;
 
 interface Block {
   file: ChangedFile;
@@ -150,9 +150,13 @@ function next(): void {
   }
 }
 
-/** Files' colors worked out ahead, from the first, so one gone or scrolled to is colored in the frame it's drawn in. */
-export function colorAhead(files: readonly ChangedFile[]): void {
-  ahead = files.flatMap(blocksOf).filter((block) => !block.asked).slice(0, AHEAD);
+/** Files' colors worked out ahead, from the first, so one gone or scrolled to is colored in the frame it's drawn in. `shown`: those whose lines are. */
+export function colorAhead(files: readonly ChangedFile[], shown: (file: ChangedFile) => boolean): void {
+  ahead = [];
+  for (const file of files) {
+    if (ahead.length >= AHEAD) break;
+    if (shown(file)) ahead.push(...blocksOf(file).filter((block) => !block.asked));
+  }
   next();
 }
 

@@ -76,7 +76,8 @@ export function ChangesBar(props: BarProps) {
   const { files, onGoTo } = props;
   const { menu, entry, loading } = useReadMenu();
   const listed = files ?? [];
-  const fileMenu: MenuEntry[] = listed.length
+  // Made as it opens: a turn can have hundreds, and this is drawn again with each change to them.
+  const fileMenu = (): MenuEntry[] => listed.length
     ? listed.map((f) => ({ id: f.key, label: f.name, icon: <FileIcon name={f.name} size={14} />, detail: <>{f.folder && <span className="review-bar-folder"><bdi>{f.folder}</bdi></span>}<span className="review-bar-lines">{counts(f.added, f.removed)}</span></>, run: () => onGoTo(f.key) }))
     : [{ empty: "No changed files" }];
   const added = listed.reduce((n, f) => n + f.added, 0);

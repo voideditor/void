@@ -63,9 +63,8 @@ export class NearView {
   private frame = 0;
   /** A part's to be gone to first (`hold`): drawing what's in view before is for nothing. */
   private held = false;
-  /** What each of a long list's parts shows, and the section it's in (NearList); and each section's own, by its place. */
-  sections: ReadonlyMap<object, object> = new Map();
-  private readonly places: object[] = [];
+  /** The section each of a great many parts is in, by what each shows (NearParts). */
+  private readonly sections = new WeakMap<object, object>();
 
   /** `keep`: a part never put away (what's typed in it would go with it). */
   constructor(private readonly keep: (el: Element) => boolean = () => false) {}
@@ -93,9 +92,9 @@ export class NearView {
     };
   }
 
-  /** A section by its place: the same from one drawing to the next, as its room's kept by it. */
-  section(place: number): object {
-    return (this.places[place] ??= {});
+  /** What a section's parts will show, once it's drawn: gone to, it is first. */
+  inSection(section: object, items: readonly object[]): void {
+    for (const item of items) this.sections.set(item, section);
   }
 
   partOf(el: Element): Part | undefined {
@@ -278,38 +277,53 @@ class Steady extends Component<{ view: NearView; children: ReactNode }> {
   }
 }
 
-interface NearListProps<T> {
-  view: NearView;
+interface NearPartsProps<T> {
   items: readonly T[];
   /** What an item's likely to take, till it's drawn; and what's in it, in words. */
   roomOf: (item: T) => number;
   wordsOf?: ((item: T) => string) | undefined;
-  /** The list's own, and its sections'. */
+  /** The box they're in, and their sections'. */
   className?: string | undefined;
-  children: (item: T) => ReactNode;
+  /** An item, drawn: a Near of its own. */
+  children: (item: T, i: number) => ReactNode;
 }
 
-/** A list's `items`, each drawn as `children` draws it (a Near of its own): only those near `view`. */
-export function NearList<T extends object>({ view, items, roomOf, wordsOf, className, children }: NearListProps<T>) {
+const sectionIds = new WeakMap<object, object>();
+/** A section's own, by the first in it: the same from one drawing to the next, as its room's kept by it. */
+function sectionOf(first: object): object {
+  let id = sectionIds.get(first);
+  if (!id) sectionIds.set(first, (id = {}));
+  return id;
+}
+
+/** `items`, one under the other, each a part of the list they're in (NearList), or of one of its parts: a great many, in sections. */
+export function NearParts<T extends object>({ items, roomOf, wordsOf, className, children }: NearPartsProps<T>) {
+  const view = useContext(NearTo);
   const sections = useMemo(() => {
-    if (items.length <= SECTION) return [];
-    return Array.from({ length: Math.ceil(items.length / SECTION) }, (_, i) => ({ id: view.section(i), items: items.slice(i * SECTION, (i + 1) * SECTION) }));
-  }, [view, items]);
+    const starts = items.length > SECTION ? items.filter((_, i) => i % SECTION === 0) : [];
+    return starts.map((first, i) => ({ id: sectionOf(first), first: i * SECTION, items: items.slice(i * SECTION, (i + 1) * SECTION) }));
+  }, [items]);
   useLayoutEffect(() => {
-    Object.assign(view, { sections: new Map(sections.flatMap(({ id, items }) => items.map((item): [object, object] => [item, id]))) });
+    for (const { id, items } of sections) view?.inSection(id, items);
   }, [view, sections]);
+  if (sections.length === 0) return <div className={className}>{items.map(children)}</div>;
+  return (
+    <div className={className}>
+      {sections.map(({ id, first, items }) => (
+        <Near key={first} id={id} className={className} room={items.reduce((sum, item) => sum + roomOf(item), 0)} words={wordsOf && (() => items.map(wordsOf).join("\n"))}>
+          {() => items.map((item, i) => children(item, first + i))}
+        </Near>
+      ))}
+    </div>
+  );
+}
+
+/** A long list's `items` (NearParts), only those near `view` drawn. */
+export function NearList<T extends object>({ view, ...props }: NearPartsProps<T> & { view: NearView }) {
   return (
     <NearTo.Provider value={view}>
       <Steady view={view}>
-        <div className={className}>
-          {sections.length > 0
-            ? sections.map(({ id, items }, i) => (
-                <Near key={i} id={id} className={className} room={items.reduce((sum, item) => sum + roomOf(item), 0)} words={wordsOf && (() => items.map(wordsOf).join("\n"))}>
-                  {() => items.map(children)}
-                </Near>
-              ))
-            : items.map(children)}
-        </div>
+        <NearParts {...props} />
       </Steady>
     </NearTo.Provider>
   );

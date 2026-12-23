@@ -1,6 +1,7 @@
 import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter, highlightCode, type Highlighter } from "@lezer/highlight";
+import { LONGEST } from "./text";
 
 // These classes have no style in tokens.css. Let Lezer join them to adjacent plain text instead of
 // mounting a span for every operator, bracket and variable. Keep styled combinations such as tok-definition.
@@ -27,7 +28,7 @@ export interface Colors {
 export function runsOf(text: string, colors: Colors | null, line: number): { text: string; className: string }[] {
   const runs: { text: string; className: string }[] = [];
   let from = 0;
-  for (let i = line > 0 ? (colors?.ends[line - 1] ?? 0) : 0; colors && i < (colors.ends[line] ?? 0); i++) {
+  for (let i = line > 0 ? (colors?.ends[line - 1] ?? 0) : 0; colors && i < (colors.ends[line] ?? 0) && from < text.length; i++) {
     const span = colors.spans[i] ?? 0;
     const to = span >>> 8;
     runs.push({ text: text.slice(from, to), className: colors.classes[span & 255] ?? "" });
@@ -42,7 +43,7 @@ const MARK = { old: "-", new: "+" };
 /**
  * The colors of `part`, some of a file's hunks as its diff has them (`name`, the file's: its language goes by it), as the Files
  * tab's editor colors a file (CodeMirror's parser, its tok-… classes): each side's lines read as one text, a blank line between
- * hunks; a line on both sides is colored as it is now. Null for a file whose language it doesn't know.
+ * hunks; a line on both sides is colored as it is now; a line's as far as it's drawn. Null for a file whose language it doesn't know.
  */
 export async function colorsOf(name: string, part: string): Promise<Colors | null> {
   const description = LanguageDescription.matchFilename(languages, name);
@@ -62,7 +63,7 @@ export async function colorsOf(name: string, part: string): Promise<Colors | nul
     for (const [i, line] of lines.entries()) {
       const mark = line.charAt(0);
       if (mark === MARK[side === "old" ? "new" : "old"]) continue;
-      text.push(mark === "@" ? "" : line.slice(1));
+      text.push(mark === "@" ? "" : line.slice(1, LONGEST + 1));
       to.push(mark === "@" || (side === "old" && mark !== MARK.old) ? -1 : (places[i] ?? -1));
     }
     let [at, end] = [0, 0];

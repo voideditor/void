@@ -5,6 +5,8 @@
 /** Lines drawn together, at most, and characters: few enough that drawing them never holds the page (docs/design.md, Nothing freezes). */
 const PIECE = 50;
 const PIECE_CHARS = 20_000;
+/** A line's characters drawn, at most (a bundle's one line can be megabytes): the rest told, not drawn. */
+export const LONGEST = 10_000;
 /** A line's height, and an @@ line's; and where a line's taken to wrap: how tall a piece is likely to be, till it's drawn. */
 const LINE = 18;
 const HEAD = 22;
@@ -142,7 +144,7 @@ function cut(text: string, start: number): Pick<ChangedFile, "pieces" | "added" 
       continue;
     }
     piece.lines++;
-    piece.room += LINE * Math.max(1, Math.ceil((line.end - line.at - 1) / WRAPS_AT));
+    piece.room += LINE * Math.max(1, Math.ceil(Math.min(line.end - line.at - 1, LONGEST) / WRAPS_AT));
     chars += line.end - line.at;
     if (line.mark === "+") added++;
     else if (line.mark === "-") removed++;

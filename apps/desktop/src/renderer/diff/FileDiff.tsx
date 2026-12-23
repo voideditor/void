@@ -3,9 +3,9 @@ import { Collapsible } from "radix-ui";
 import { memo, useRef, type ReactNode } from "react";
 import { hoverAfterFold, useFileToggle } from "../changedFileToggle";
 import { FileIcon } from "../FileIcon";
-import { Near } from "../near";
+import { Near, NearParts } from "../near";
 import { Lines, type Notes } from "./Lines";
-import { folderOf, nameOf, wordsIn, type ChangedFile, type Line } from "./text";
+import { folderOf, nameOf, wordsIn, type ChangedFile, type Line, type Piece } from "./text";
 
 /** Files with more changed lines than this start closed: they'd put the others far down. */
 const LARGE = 1000;
@@ -15,6 +15,7 @@ const HEADER = 28;
 /** A file's lines show at first unless it has none, or a great many. */
 export const startsOpen = (file: ChangedFile): boolean => (file.pieces.length > 0 || file.binary) && file.added + file.removed <= LARGE;
 
+const roomOf = ({ room }: Piece) => room;
 /** How tall a file's likely to be, its row and, open, its lines: the room it takes till it's near the view (Near). */
 export const roomFor = (file: ChangedFile, open: boolean): number => HEADER + (open ? file.pieces.reduce((sum, piece) => sum + piece.room, 0) : 0);
 
@@ -84,7 +85,12 @@ export const FileDiff = memo(function FileDiff({ file, open, onOpenChange, onTog
       <Collapsible.Content>
         {file.binary && <p className="changed-file-note">Binary file</p>}
         {/* A short file's lines are drawn with it. A long one's tables' columns are as wide in each (fixed), so they line up as one. */}
-        {file.pieces.length === 1 ? lines(0) : <div>{file.pieces.map((piece, i) => <Near key={i} id={piece} room={piece.room} words={() => wordsIn(file, piece)} className="diff-chunk">{() => lines(i)}</Near>)}</div>}
+        {file.pieces.length === 1 && lines(0)}
+        {file.pieces.length > 1 && (
+          <NearParts items={file.pieces} roomOf={roomOf} wordsOf={(piece) => wordsIn(file, piece)}>
+            {(piece, i) => <Near key={i} id={piece} room={piece.room} words={() => wordsIn(file, piece)} className="diff-chunk">{() => lines(i)}</Near>}
+          </NearParts>
+        )}
         {footer}
       </Collapsible.Content>
     </Collapsible.Root>

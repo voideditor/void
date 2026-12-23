@@ -2,7 +2,7 @@ import clsx from "clsx";
 import { Fragment, memo, useMemo, type ReactNode } from "react";
 import { runsOf, type Colors } from "./color";
 import { useColors } from "./read";
-import { rowsOf, type ChangedFile, type Line } from "./text";
+import { LONGEST, rowsOf, type ChangedFile, type Line } from "./text";
 
 /** What's under a file's lines (a pull request's comments), by the line each is on: its side and number there (`spotsOf`). */
 export type Notes = ReadonlyMap<string, ReactNode>;
@@ -10,12 +10,9 @@ export type Notes = ReadonlyMap<string, ReactNode>;
 /** Where a line is, as GitHub has it: on the left by its number before, on the right by its number now; one that's not changed, both. */
 export const spotsOf = ({ old, now }: Pick<Line, "old" | "now">): string[] => [...(now === null ? [] : [`RIGHT:${now}`]), ...(old === null ? [] : [`LEFT:${old}`])];
 
-/** A line's characters drawn, at most (a bundle's one line can be megabytes): the rest told, not drawn. */
-const MOST = 10_000;
-
 function code(line: Line, colors: Colors | null, at: number): ReactNode {
   if (!line.text) return " ";
-  const text = line.text.slice(0, MOST);
+  const text = line.text.slice(0, LONGEST);
   const more = line.text.length - text.length;
   return (
     <>

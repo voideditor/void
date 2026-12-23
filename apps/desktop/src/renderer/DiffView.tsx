@@ -88,7 +88,7 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
   const [opened, setOpened] = useState<Record<string, boolean>>({});
   const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => (current[key] === open ? current : { ...current, [key]: open })), []);
   const [near] = useState(() => new NearView());
-  useEffect(() => colorAhead((files ?? []).filter(startsOpen)), [files]);
+  useEffect(() => colorAhead(files ?? [], startsOpen), [files]);
   const isOpen = (file: ChangedFile) => opened[file.key] ?? startsOpen(file);
   const goTo = (file: ChangedFile | undefined) => {
     if (file) flushSync(() => setOpen(file.key, true));

@@ -666,7 +666,7 @@ async function teamScreens() {
     const created = { command: "create", path: "src/discount.ts", file_text: "export const discount = (cents: number, percent: number) =>\n  Math.round(cents * (1 - percent / 100));\n" };
     await send(CHAT, [edit, created].map((input) => `/tool str_replace_based_edit_tool ${JSON.stringify(input)}`).join("\n"));
     const run = page.locator(".messages:not([hidden]) .tool-group").last();
-    await run.locator(":scope > .tool-lines").waitFor();
+    await run.locator(":scope > .tool-group-head > .tool-lines").waitFor();
     await run.locator(".tool-group-head").click();
     await run.locator(".tool-group-body .line-counts").nth(1).waitFor();
     await page.mouse.move(0, 0);

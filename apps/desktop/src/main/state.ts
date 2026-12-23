@@ -132,7 +132,7 @@ const lastRepoOf = (projectId: string): string | null =>
   [...projectByRepo].reverse().find(([, id]) => id === projectId)?.[0] ?? teamProjects().find((r) => r.id === projectId)?.repo ?? null;
 
 /** A project's repository: till git's said, as the team's board last had it. */
-async function boardRepo(project: StoredProject): Promise<string | null> {
+export async function boardRepo(project: StoredProject): Promise<string | null> {
   if (!project.path) return projectRepo(project);
   const repo = await repos(project.path);
   return repo === undefined ? lastRepoOf(project.id) : repo;

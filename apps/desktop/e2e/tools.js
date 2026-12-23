@@ -187,10 +187,10 @@ const mutedNow = (page) => page.evaluate(() => {
   const copiedOutput = (await page.evaluate(() => window.copied)).at(-1) ?? "";
   check(JSON.stringify(callMenu) === JSON.stringify(["Copy input", "Copy output"]) && copiedOutput.includes("hello world"), "right-clicking it copies what it was given, or what came back", { callMenu, copiedOutput });
 
-  // ---- tool calls in a row: one quiet line, Ran tools, closed until opened
+  // ---- tool calls in a row: one quiet line saying what they did, closed until opened
   ({ reply } = await ask([view("README.md"), view("src/app.txt"), tool("glob", { pattern: "**/*.txt" })].join("\n")));
   const groupHead = { title: await reply.locator(".tool-group-title").textContent(), icon: await reply.locator(".tool-group-head svg").first().getAttribute("class") };
-  check(groupHead.title === "Ran tools" && groupHead.icon.includes("lucide-wrench"), "calls in a row show as one line, Ran tools, its icon none of theirs", groupHead);
+  check(groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.icon.includes("lucide-file-text"), "calls in a row show as one line saying what they did, its icon its first part's", groupHead);
   check((await reply.locator(".tool-call").count()) === 0, "closed at first: the calls themselves don't show");
   await reply.locator(".tool-group-head").click();
   const rowTitles = await reply.locator(".tool-call-title").allTextContents();

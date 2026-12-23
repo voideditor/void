@@ -282,7 +282,7 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   check(!!awaited && (await cubes()) === 1, "one cube, on the activity line, while waiting for compaction to finish", { titles: await titles(), cubes: await cubes() });
   await until(async () => saved(AHEAD_SLOW).messages.length >= slowAheadBefore + 2 && !(await replying(AHEAD_SLOW)), 60000);
   const group = page.locator(".messages:not([hidden]) .reply .tool-group");
-  const head = group.locator(".tool-group-head", { hasText: "Ran tools" });
+  const head = group.locator(".tool-group-head", { hasText: "Read 4 files" });
   await head.waitFor();
   await marker.waitFor({ state: "detached" });
   check((await head.getAttribute("aria-expanded")) === "false", "the four reads and Compacted fold together by default");

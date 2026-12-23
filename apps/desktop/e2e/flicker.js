@@ -141,7 +141,8 @@ const NONE = "No project";
 let calls = 0;
 const call = (name, input, output) => ({ type: `tool-${name}`, toolCallId: `c${++calls}`, state: "output-available", input, output });
 const links = [{ url: "https://example.com/a", title: "Example A" }, { url: "https://example.com/b", title: "Example B" }];
-// A reply: text, three commands in a row (one line, "Ran tools"), a web search (whose results open), text.
+// A reply: text, three calls in a row (one line, "Ran npm, read app.ts, searched for total"), a web search (whose results
+// open), text.
 const reply = (i) => [
   { type: "step-start" },
   { type: "text", text: `Looking into part ${i}.` },
@@ -486,7 +487,10 @@ function installRecorder() {
     const at = frames.findIndex((f) => JSON.stringify(f) !== first);
     const after = at > 0 ? frames.slice(at) : [];
     const odd = after.filter((f) => strip(f) !== strip(frames.at(-1)));
-    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1)));
+    // Where the first odd frame isn't as the last: the short form leaves most of a frame out.
+    const last = frames.at(-1);
+    const differ = odd.length ? Object.keys(odd[0]).filter((k) => !changing.includes(k) && JSON.stringify(odd[0][k]) !== JSON.stringify(last[k])).map((k) => `${k}: ${JSON.stringify(odd[0][k])} → ${JSON.stringify(last[k])}`) : [];
+    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, odd.length ? [...differ, ...short([frames[0], ...odd, last])] : short(frames.slice(-1)));
     check(after.every((f) => f.gap === null || f.gap <= 1), `${what}: at its bottom in every frame`, short(after.filter((f) => f.gap > 1)));
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
     return after;
@@ -773,12 +777,14 @@ function installRecorder() {
     // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
     await resize(1200);
     await page.waitForFunction(() => window.innerHeight === 800);
+    // Its reply's one line may change as the result streams in, naming each call as it goes at most once a second (the
+    // user's call, Dec 22), as the check above lets it: not the switch's doing.
     const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
       await shortcut("Tab", "control");
       await page.waitForFunction(...shown("Beta chat"));
       const height = await page.locator(".messages:not([hidden])").evaluate((el) => el.scrollHeight);
       await page.waitForFunction((h) => document.querySelector(".messages:not([hidden])").scrollHeight > h, height);
-    }, shown("Beta chat"), ["content", "top", "gap"]);
+    }, shown("Beta chat"), ["content", "top", "gap", "tool", "thinking"]);
     check([...tools, ...stream].every((f) => f.plan && f.buttons.includes("Stop")), "the open plan and Stop show from the first frame");
     await page.click('.composer button[aria-label="Stop"]');
     await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'));

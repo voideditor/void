@@ -208,7 +208,7 @@ async function check(app) {
 
   await input.fill("Keep this draft");
   await input.evaluate((el) => el.setSelectionRange(5, 9));
-  const second = await listen("Alt+v");
+  const second = await listen("Alt+d");
   await say(second, "the", "Keep the draft");
   await input.press("Escape");
   assert.equal(await stopped(second), true);

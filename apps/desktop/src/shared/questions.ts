@@ -33,12 +33,13 @@ export interface SessionProposal {
 }
 
 /**
- * Another of the user's sessions an agent proposes moving under its own (propose_session_move): its name, how many of its chats
- * become tabs here, and why. Moved only as the user moves it.
+ * Another of the user's sessions an agent proposes moving under its own (propose_session_move): its name, its own's (`into`), how
+ * many of its chats become tabs here, and why. Moved only as the user moves it.
  */
 export interface MergeProposal {
   kind: "merge";
   title: string;
+  into: string;
   chats: number;
   reason: string;
 }

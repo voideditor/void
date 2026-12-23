@@ -1,6 +1,6 @@
 // A task's swarm (docs/design.md, A task): its Main agent's tab, and + for an agent, a plain chat on a branch of its own
 // off the task's (a worktree of its own), its tab there at once, no page swapped in meanwhile and nothing frozen,
-// nothing over its input box and its × taking its branch away; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
+// nothing over its input box and its × putting it away, its branch kept; no reviewer agents (start_reviewer is no tool of the Main agent's), nothing on an
 // agent's tab makes it one. Saved unstarted tasks can have agents linked to their chat, as a plain folder's tasks' agents
 // are (a tab each, no row of their own; at work, their tab and their task's row say so). Deleting the task deletes
 // its agents. Run gives the task its own worktree and each agent a separate branch. The sidebar's Projects: every
@@ -199,24 +199,26 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await page.locator(".messages:not([hidden])").waitFor();
   check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");
 
-  // ---- its ×, asked first: gone at once, nothing held up
+  // ---- its ×, asked first: archived, gone at once, nothing held up
   await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
   await seen();
   const asked = Date.now();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
   await until(async () => !(await tabs()).includes("Agent 1"), 3000);
   const gone = { took: Date.now() - asked, ...(await seen()) };
-  check(!(await tabs()).includes("Agent 1") && gone.took < 400 && gone.long.every((ms) => ms < 200), "×, Delete: its tab gone at once, nothing held up", gone);
+  check(!(await tabs()).includes("Agent 1") && gone.took < 400 && gone.long.every((ms) => ms < 200), "×, Archive: its tab gone at once, nothing held up", gone);
   check((await shownTab()) === "Main agent", "and its task's Main agent shows");
   const kept = () => execFileSync("git", ["branch", "--list", agent.worktreeLabel], { cwd: REPO, env, encoding: "utf8" }).trim();
-  const swept = await until(() => !byId(agent.id) && !fs.existsSync(agent.worktreePath) && !kept() && !(agent.worktreePath in branches()), 10000);
-  check(!!swept, "and its chat and its branch deleted meanwhile: its worktree's folder, its branch and its mark", { chat: !!byId(agent.id), folder: fs.existsSync(agent.worktreePath), kept: kept() });
+  const put = await until(() => !!byId(agent.id)?.archivedAt && !fs.existsSync(agent.worktreePath), 10000);
+  check(!!put && !!kept() && branches()[agent.worktreePath] === TASK, "and its chat archived, its worktree's folder put away with it, its branch kept", { chat: byId(agent.id)?.archivedAt, folder: fs.existsSync(agent.worktreePath), kept: kept() });
+  await page.evaluate((where) => window.api.deleteWorktree("p-demo", where), agent.worktreePath);
+  const swept = await until(() => !byId(agent.id) && !kept() && !(agent.worktreePath in branches()), 10000);
+  check(!!swept, "deleted then, by its folder (Settings' Archived worktrees): its chat, its branch and its mark", { chat: !!byId(agent.id), kept: kept() });
   console.log(`  + took ${took}ms, × ${gone.took}ms (as Playwright sees it, its own few ms in it)`);
 
-  // ---- + and its × at once. Hold Git at both ends: the tab must go before its branch exists, and stay
-  // gone as the saved agent arrives and its worktree is cleaned up. Just waiting for zero branches can
-  // pass before the work even starts. Both worktree modes call git worktree add (sometimes with -c).
+  // ---- + and its × at once. Hold Git as its branch is made: the tab must go before it exists, and stay gone as the
+  // saved agent arrives and is archived. Both worktree modes call git worktree add (sometimes with -c).
   fs.writeFileSync(marker("hold"), "");
   // A new tab's branch, named New session till its first message names it (main/chatNames.ts).
   const agentBranches = () => execFileSync("git", ["branch", "--list", "new-session-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
@@ -235,31 +237,34 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     };
     frame();
   }, MANAGER.id);
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
   await page.waitForFunction(() => window.__closing.frames > 0);
   check(same(await tabs(), ["Main agent"]) && (await shownTab()) === "Main agent", "confirmed before creation: the very next view is Main agent", await tabs());
   check(await until(() => fs.existsSync(marker("add")), 15000), "creation reached Git while the tab was closed");
   fs.writeFileSync(marker("add.go"), "");
+  const branch = await until(() => {
+    const { archivedAt, worktreePath } = byId(pendingId) ?? {};
+    return archivedAt && !fs.existsSync(worktreePath) && worktreePath;
+  }, 30000);
+  const closing = await page.evaluate(() => (cancelAnimationFrame(window.__closing.raf), window.__closing));
+  check(!!branch && branches()[branch] === TASK && same(await tabs(), ["Main agent"]) && !closing.wrong, "+ and its × at once: made, it's archived, its folder put away; its tab never returns", { at: byId(pendingId), closing });
+
+  // ---- deleted twice at once, by its chat and by its folder (Settings' Closed chats, Archived worktrees): another arriving
+  // while Git is still busy joins the first, never removing the same tree twice
+  const repeat = () => page.evaluate(([id, where]) => Promise.all([window.api.deleteWorktree("p-demo", where), window.api.deleteThread(id)]).then(() => null, (err) => err.message), [pendingId, branch]);
+  const first = repeat();
   const deleting = await until(() => fs.existsSync(marker("drop")), 30000);
   check(deleting, "the agent's own branch reached deletion");
-  // Another delete arriving while Git is still busy must join the first, not try to remove the same tree twice.
-  const branch = Object.entries(branches()).find(([, task]) => task === TASK)?.[0];
-  const repeat = () => page.evaluate(([id, where]) => {
-    const repeated = [window.api.deleteThread(id)];
-    if (where) repeated.push(window.api.deleteWorktree("p-demo", where));
-    return Promise.all(repeated).then(() => null, (err) => err.message);
-  }, [pendingId, branch]);
   const concurrent = repeat();
   await page.evaluate(() => window.api.getState());
   fs.writeFileSync(marker("drop.go"), "");
-  const again = await concurrent;
+  const again = (await first) ?? (await concurrent);
   const left = () => ({ agents: saved().filter((t) => t.role === "agent").length, marked: Object.values(branches()).filter((task) => task === TASK).length, git: agentBranches() });
   const clean = await until(() => same(left(), { agents: 0, marked: 0, git: "" }), 15000);
   const later = await repeat();
   check(!later, "a delete arriving after cleanup is harmless too", later);
   fs.unlinkSync(marker("hold"));
-  const closing = await page.evaluate(() => (cancelAnimationFrame(window.__closing.raf), window.__closing));
-  check(!!clean && (await shownTab()) === "Main agent" && !closing.wrong && branch && !fs.existsSync(branch), "+ and its × at once: the tab never returns and nothing is left behind", { ...left(), closing });
+  check(!!clean && (await shownTab()) === "Main agent", "and nothing of it is left behind", left());
   check(!again && branch && deleting && fs.readFileSync(marker("drop"), "utf8").trim().split("\n").length === 1 && !(await page.locator(".error-popup").count()), "repeated chat and worktree deletion: one Git removal and no error", again);
   check(!!byId(MANAGER.id) && status(TASK) === " M README.md\n?? checkout.md\n", "the task and its uncommitted changes are untouched");
 

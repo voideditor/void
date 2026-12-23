@@ -421,20 +421,20 @@ const reviewers = () => {
   await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
   const pickedByCounts = await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Main agent", 3000);
   check(!!pickedByCounts, "clicking the counts beside the × picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
-  // The Main agent's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
+  // The session's own tab's ×: asked first as a tab's × is, its button a menu of its other tabs, for which leads next; Cancel keeps it.
   await page.locator(`.main-tab-item[data-place="Main agent"]`).hover();
   await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-close").click();
   const closeAsk = page.getByRole("alertdialog");
   await closeAsk.waitFor({ timeout: 3000 });
-  await closeAsk.getByRole("button", { name: "Replace" }).hover();
+  await closeAsk.getByRole("button", { name: "Choose" }).hover();
   const offered = await page.locator(".menu.alert-menu .menu-item").allInnerTexts();
   const asked = { title: await closeAsk.locator(".alert-title").textContent(), offered };
   await page.keyboard.press("Escape");
   if (await closeAsk.isVisible()) await closeAsk.getByRole("button", { name: "Cancel" }).click();
   await closeAsk.waitFor({ state: "detached" });
   check(
-    asked.title === "Close “Fix the totals”?" && same(asked.offered, ["Agent 1"]) && (await page.locator(`.main-tab-item[data-place="Main agent"]`).count()) === 1,
-    "the Main agent's ×: Close Main agent?, its Replace a menu of its agents (Agent 1); Cancel keeps it",
+    asked.title === "Archive “Fix the totals”?" && same(asked.offered, ["Agent 1"]) && (await page.locator(`.main-tab-item[data-place="Main agent"]`).count()) === 1,
+    "the session's own tab's ×: Archive?, its Choose a menu of its other tabs; Cancel keeps it",
     asked,
   );
   await page.locator(".page-title .crumb").click();

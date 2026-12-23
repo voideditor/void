@@ -46,6 +46,54 @@ export function tabsIn<T extends Linked & Pick<ThreadHead, "createdAt" | "tabOrd
   return threads.filter((t) => t.taskId === session && !isAside(t) && !isHiddenChat(t)).sort(byTabOrder);
 }
 
+/** The tabs a tab started, and theirs, by their parents (`parentId`): its children, nested under it. */
+export function descendantsOf<T extends Linked>(tabs: readonly T[], chat: Linked): T[] {
+  const ids = new Set([chat.id]);
+  for (let size = 0; ids.size !== size; ) {
+    size = ids.size;
+    for (const t of tabs) if (t.parentId !== undefined && ids.has(t.parentId)) ids.add(t.id);
+  }
+  return tabs.filter((t) => t.id !== chat.id && ids.has(t.id));
+}
+
+/** A chat's subsessions among `open` chats, in their tabs' order: a session's own chat's, all its tabs; a tab's, its children. */
+export function subsessionsOf<T extends Linked & Pick<ThreadHead, "createdAt" | "tabOrder">>(open: readonly T[], chat: Linked): T[] {
+  return chat.taskId === undefined ? tabsIn(open, chat.id) : descendantsOf(tabsIn(open, chat.taskId), chat);
+}
+
+/** What a session's own chat says of its session's row: where it is on the board, and who sees it. */
+const ROW = ["todo", "shelved", "doneAt", "canceledAt", "priority", "labelId", "rank", "visibility"] as const;
+
+/**
+ * `t`'s links changed in place, as `next`, a subsession of `chat`'s, takes its place (the user's call, Dec 23: "Which
+ * subsession should become the new leader?"), the main process's and the page's alike: whether any did. In a session's own
+ * chat's place, `next` is the session's own, its row's place and sharing with it, every other tab linked to it, `chat` one of
+ * them; in a tab's, it's under what that was. Either way the agents `chat` started are its; helpers and side chats stay `chat`'s.
+ */
+export function relink(t: ThreadHead, chat: ThreadHead, next: ThreadHead): boolean {
+  const own = chat.taskId === undefined;
+  if (t.id === next.id) {
+    // It owes the agent it was under nothing.
+    delete t.owed;
+    delete t.parentId;
+    if (!own) {
+      if (chat.parentId !== undefined) t.parentId = chat.parentId;
+      return true;
+    }
+    for (const key of ["role", "taskId", "tabOrder", ...ROW] as const) delete t[key];
+    Object.assign(t, Object.fromEntries(ROW.flatMap((key) => (chat[key] === undefined ? [] : [[key, chat[key]]]))));
+    // In the Backlog still, if that one never started: this one has.
+    if (chat.unassigned) t.shelved = true;
+    return true;
+  }
+  const linked = own && (t.taskId === chat.id || t.id === chat.id);
+  const under = t.role === "agent" && t.parentId === chat.id;
+  if (linked) t.taskId = next.id;
+  if (under) t.parentId = next.id;
+  if (own && t.id === chat.id) Object.assign(t, { role: "agent", parentId: next.id, tabOrder: Date.now() });
+  return linked || under;
+}
+
 /**
  * The session a chat made in `folder` from a board's box joins, in a repository: the session of the oldest open chat working
  * there, if one does (its own chat, or a tab of any session's); none, a session of its own.

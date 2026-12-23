@@ -680,7 +680,7 @@ function installRecorder() {
     await toggle(`${label}: a group of tool calls, in a chat`, ".tool-group-head", -1, "bottom");
     await show(`${label}: Back, the Kanban of Alpha's project`, await click(back), kanban());
 
-    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Deleting the chat shown,
+    // Back, on a task's page whichever tab shows: its project's Kanban (⌘W is its tab's ×, asking first). Archiving the chat shown,
     // an agent's, by its tab's ×: the chat shown before it, in the frame it goes.
     /** The chat `shown` shows (its task's own), and the agent's tab `gone` (its key), if given, is no longer there. */
     const backTo = (shown, gone = null) => [([shown, gone]) => window.flicker.shows(shown) && !(gone && document.querySelector(`.main-header .main-tab[data-view="${gone}"]`)), [shown, gone]];
@@ -692,9 +692,9 @@ function installRecorder() {
     await show(`${label}: Back, on an agent's tab: its project's Kanban`, await click(back), kanban());
     await open(`Doomed ${n}`);
     await page.locator(".main-header .main-tab-item", { has: page.locator(`.main-tab[data-view="${AGENTS[`Doomed ${n}`][1]}"]`) }).locator(".main-tab-close").click();
-    const sure = page.locator('.alert button:has-text("Delete")');
+    const sure = page.locator('.alert button:has-text("Archive")');
     await sure.waitFor();
-    await show(`${label}: its tab's × (an agent's), Delete, on the chat shown`, await click(sure), backTo("Delta one", AGENTS[`Doomed ${n}`][1]));
+    await show(`${label}: its tab's × (an agent's), Archive, on the chat shown`, await click(sure), backTo("Delta one", AGENTS[`Doomed ${n}`][1]));
 
   };
 

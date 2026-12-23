@@ -206,8 +206,8 @@ async function forgetFolder(where: string, worktree: Worktree | undefined): Prom
 
 /**
  * A folder's worktree deleted, found where git has it (git's record of it and its branch too), and its marks once it's gone:
- * whether it is, and what went wrong. Shared by whoever asks at once (a tab's ×, a chat being deleted, its session's Delete…
- * can all reach the same branch): only one asks git.
+ * whether it is, and what went wrong. Shared by whoever asks at once (a chat being deleted, its session's Delete…, can both
+ * reach the same branch): only one asks git.
  */
 const removeFolder = sharePending(async (projectId: string, where: string): Promise<{ deleted: boolean; failure: Error | null }> => {
   const found = await deletable(projectId, where);
@@ -221,12 +221,11 @@ const removeFolder = sharePending(async (projectId: string, where: string): Prom
   return { deleted, failure };
 });
 
-/** Chats deleted, each with what goes with it, their parents told first (`told`); one that repeats, no longer. */
-async function deleteAll(ids: readonly string[], told = true): Promise<void> {
+/** Chats deleted, each with what goes with it, their parents told first; one that repeats, no longer. */
+async function deleteAll(ids: readonly string[]): Promise<void> {
   const threads = await store.threads();
   const chats = ids.flatMap((id) => threads.find((t) => t.id === id) ?? []);
-  if (told) await toldOf(ids, "deleted");
-  else ids.forEach(forgetBackgroundChat);
+  await toldOf(ids, "deleted");
   for (const id of ids) {
     stopChat(id);
     await store.deleteThread(id);
@@ -251,7 +250,7 @@ async function removeAll(folders: readonly Folder[]): Promise<void> {
 }
 
 /**
- * A folder deleted by its path (Settings' Archived worktrees, a tab's branch by its ×): it first, then, once it's gone, its
+ * A folder deleted by its path (Settings' Archived worktrees): it first, then, once it's gone, its
  * chats (closed ones too), each with what goes with it, and the folders they worked in that no chat left works in.
  */
 export const deleteFolder = sharePending(async (projectId: string, where: string): Promise<boolean> => {
@@ -313,14 +312,14 @@ export async function deleteSession(threadId: string): Promise<void> {
 }
 
 /**
- * A chat deleted (a tab's ×, a closed chat's Delete), its parent told (`told`): it, with what goes with it; then the folders they
+ * A chat deleted (a closed chat's Delete), its parent told: it, with what goes with it; then the folders they
  * worked in that no chat left works in and that have nothing of their own: each made off another (a tab's branch), with no
  * commit that one hasn't and its files as that one's are (it starts with them; that one changed since, it's kept).
  */
-export async function deleteChat(threadId: string, told = true): Promise<void> {
+export async function deleteChat(threadId: string): Promise<void> {
   const ids = await withFamilies([threadId]);
   const places = await placesOf(ids);
-  await deleteAll(ids, told);
+  await deleteAll(ids);
   const { branches } = await store.layout();
   const unused = [];
   for (const folder of await foldersWith(places, () => true)) {

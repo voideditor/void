@@ -54,7 +54,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         const from = await sessionOf(store, other);
         const plan = await mergePlan(store, into, from);
         if (ctx.signal.aborted || (await ctx.unread?.())) return { session: from.title, shown: false, note: NOT_ASKED };
-        const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, chats: 1 + plan.agents.length, reason });
+        const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, into: into.title, chats: 1 + plan.agents.length, reason });
         if (answer !== true) return { session: from.title, ...skipped(answer) };
         const joined = await mergeSessions(store, into, from);
         // Told as a drag tells them (the user's call, Dec 22): but this chat, which this answer tells.

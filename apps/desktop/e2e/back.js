@@ -175,7 +175,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);
   check(
-    asked === "Close “Fix the totals”?" && stayed.ok && viaKeys.ok,
+    asked === "Archive “Fix the totals”?" && stayed.ok && viaKeys.ok,
     "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Runs",
     { asked, stayed, viaKeys },
   );

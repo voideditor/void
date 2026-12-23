@@ -67,6 +67,10 @@ export function tabBarOf({ taskRoot: root, state }: Pick<Shell, "taskRoot" | "st
   return root && ownsSession(root, state.accountId) ? { session: root.id, projectId: root.projectId } : undefined;
 }
 
+/** A tab's ×, the session's own too: its session archived, asked first (sessionActions.ts); none on another account's. */
+export const closeOf = ({ taskRoot, state }: Pick<Shell, "taskRoot" | "state">, chat: ThreadInfo, actions: ShellActions): (() => void) | null =>
+  taskRoot && ownsSession(taskRoot, state.accountId) ? () => actions.closeTab(chat.id) : null;
+
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
   const { agentChats, task, pickThread } = shell;
   const going = goingOf(shell.state);
@@ -81,8 +85,7 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     lines: linesOf(statuses?.[ownWorktree(branch?.path, chat.worktreePath, task?.worktreePath) ?? ""]),
     read: () => reachTab(chat, branch?.path ?? chat.worktreePath),
     onPick: () => pickThread(chat.id),
-    // One alone on a branch the app made goes with its branch, any other with its chat: asking first, either way.
-    onClose: () => (branch && chat.projectId ? actions.removeAgent(chat.id, chat.projectId, branch.path, label) : actions.remove(chat.id, label)),
+    onClose: closeOf(shell, chat, actions),
   });
   // Each by its own name, as a session is (the user's call, Dec 22: "they all get the name of their session").
   return (agentChats ?? []).map((a) => toTab(a, a.chat.title));

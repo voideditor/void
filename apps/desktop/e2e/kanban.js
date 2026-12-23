@@ -527,7 +527,7 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   // ⌘W's command, as its shortcut sends it (the main process takes the keys before the page; a check's keys don't reach it):
   // its tab's ×, asking first (Escape: nothing closed, still on the task).
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "close-tab", false)));
-  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Close “Plan the work”?";
+  const viaClose = (await page.locator(".alert-title").textContent({ timeout: 5000 }).catch(() => null)) === "Archive “Plan the work”?";
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = (await page.locator(".page-title .bar-title").textContent().catch(() => null)) === "Plan the work";
@@ -600,11 +600,9 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   await until(async () => (await shownTab()) === "Agent 1");
   await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
-  const gone = await until(() => !savedThreads().some((t) => t.id === agent.id), 10000);
-  // Its mark in the layout goes after its chat (main/sessionLife.ts, forgetFolder).
-  await until(() => !(agent.worktreePath in layout().branches), 5000);
-  check(gone && fs.existsSync(TASK) && !fs.existsSync(agent.worktreePath) && !(agent.worktreePath in layout().branches), "× deletes its chat and its branch, once asked; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
+  const gone = await until(() => !!savedThreads().find((t) => t.id === agent.id)?.archivedAt && !fs.existsSync(agent.worktreePath), 10000);
+  check(gone && fs.existsSync(TASK) && agent.worktreePath in layout().branches, "× archives it, once asked, its worktree put away; the task's worktree stays", { task: fs.existsSync(TASK), branch: fs.existsSync(agent.worktreePath) });
   await until(async () => (await shownTab()) === "Main agent");
   check(JSON.stringify(await tabs()) === JSON.stringify(["Main agent"]) && (await shownTab()) === "Main agent", "and the task's Main agent shows", { tabs: await tabs(), shown: await shownTab() });
 

@@ -619,12 +619,12 @@ const byId = (id) => saved().find((t) => t.id === id);
   const agentMenus = [await tabMenu("Agent 1"), await tabMenu("Agent 2")];
   check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
-  // branch's), as one is long before it's closed: its × goes with its branch at once (removeAgent), not after its making.
+  // branch's), as one is long before it's closed: its × archives it at once, not after its making.
   // Named New session (main/chatNames.ts NEW_TAB) till its first message names it.
   const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session"), 15000);
   await until(async () => (await page.locator(`.main-tab-item[data-place="Agent 2"] .main-tab`).getAttribute("data-view").catch(() => null)) === `agent:${second?.worktreePath}`, 5000);
   await page.locator('.main-header .main-tab-item[data-place="Agent 2"] .main-tab-close').click();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
   const deleted = Date.now();
   await until(async () => !(await tabs()).includes("Agent 2"), 3000);
   check(!(await tabs()).includes("Agent 2") && Date.now() - deleted < 400, "35. An agent's × (asked first): gone at once", { took: Date.now() - deleted });

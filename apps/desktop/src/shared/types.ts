@@ -322,7 +322,7 @@ export type AppCommand = "next-chat" | "previous-chat" | "toggle-terminal" | "to
 /** A chat's own fields, without its messages and steers: what a chat listed (ThreadInfo) and a chat read whole (Thread) share. */
 export interface ThreadHead {
   id: string;
-  /** A replacement Main agent keeps the chat's id. A queued prompt belongs to just one conversation. */
+  /** One whose Main agent was replaced, in a version that kept the chat's id (none does now). A queued prompt belongs to just one conversation. */
   conversationId?: string;
   /** null: not in a project. */
   projectId: string | null;

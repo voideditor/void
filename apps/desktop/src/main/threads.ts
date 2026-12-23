@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
+import { changedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
 import { lookup, sessionAt, sessionIdOf } from "../shared/sessions";
@@ -11,7 +11,6 @@ import { nameByModel, nameTab, NEW_TAB } from "./chatNames";
 import { track, trackStatusChange } from "./analytics";
 import { nameBotByModel, nameNewBot } from "./botNames";
 import { keepLatest } from "./chatSettings";
-import { handOver } from "./checkpoints";
 import { setRanks } from "./cloud";
 import { noteTeamSend } from "./teamSync";
 import { store } from "./data";
@@ -27,7 +26,7 @@ import { going, stopGoing } from "./replies";
 import * as repoReviewers from "./repoReviewers";
 import { allowWaiting, questionsAtSend } from "./requests";
 import { archiveChat, deleteChat, deleteSession, sessionDeletion } from "./sessionLife";
-import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
+import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, newWorktree } from "./taskLife";
@@ -363,7 +362,7 @@ export const threadHandlers = {
   // A chat archived, or back (sessionLife.ts): a session's own, its tabs too, and their side chats and background agents, the
   // folders no open chat works in then with them; back, those archived with it (not one closed before), its folders first.
   archiveThread: (threadId, archived) => stated(archiveChat(threadId, archived)),
-  // A chat deleted (a tab's ×, a closed one's Delete): a session's own, its tabs too, and what goes with each; a folder of theirs
+  // A chat deleted (a closed one's Delete): a session's own, its tabs too, and what goes with each; a folder of theirs
   // the app made off another, too, if it's left with nothing of its own (sessionLife.ts deleteChat).
   deleteThread: sharePending(async (threadId: string) => {
     if (!isThreadId(threadId)) throw new Error("Chat not found.");
@@ -377,31 +376,6 @@ export const threadHandlers = {
     if (!(await store.thread(threadId))) return loadState();
     return stated(deleteSession(threadId));
   }),
-  // A task's Main agent closed (its tab's ×): the agent picked takes its place, its conversation the task's own chat's
-  // now (its settings too: an agent from before each had its own, its model alone; a coding agent's session only if it worked in the same folder), its own chat deleted, its
-  // branch kept if it has work on it; none picked, a new one starts there, the chat emptied. The task stays as it was: its
-  // own chat's ID, title, place, status and who sees it.
-  replaceManager: async (managerId, agentId) => {
-    const [manager, sender, agent] = await Promise.all([store.need(managerId), currentSender(), agentId ? store.need(agentId) : null]);
-    if (!ownsSession(manager, sender?.id)) throw new Error("Only the owner can close the Main agent.");
-    stopChat(managerId);
-    // The checkpoints of the conversation it takes on (checkpoints.ts), its own gone.
-    await handOver(manager, agent);
-    await store.update(managerId, (t) => {
-      t.conversationId = randomUUID();
-      delete t.steers;
-      if (agent?.stopped) t.stopped = agent.stopped;
-      else delete t.stopped;
-      t.messages = agent?.messages ?? [];
-      t.updatedAt = Date.now();
-      if (agent) putSettings(t, agent.autoApprove === undefined ? inheritedSettings(t, agent.model) : inheritedSettings(agent));
-      if (agent?.agentSession && agent.worktreePath === t.worktreePath) t.agentSession = agent.agentSession;
-      else delete t.agentSession;
-    });
-    // Its own chat's messages now: no one's told it went.
-    if (agent) await deleteChat(agent.id, false);
-    return loadState();
-  },
   // Made, its task made too: which it is, so it opens as any task does.
   addRecurring: async (input) => {
     const id = await recurring.add(input);

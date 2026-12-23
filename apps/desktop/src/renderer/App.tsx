@@ -12,7 +12,7 @@ import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, ownTabDrag, ownTabLabel, reachTab, tabBarOf, tabState } from "./taskTabs";
+import { agentTabs, closeOf, linesOf, ownTabDrag, ownTabLabel, reachTab, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, useHeldKept } from "./chatMessages";
@@ -365,7 +365,7 @@ function TaskTabs({ shell, actions }: PageProps) {
       lines={shell.agentChats ? linesOf(shell.task ? statuses?.[shell.task.worktreePath] : undefined) : undefined}
       {...(chat && {
         read: () => reachTab(chat, chat.worktreePath),
-        onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
+        onClose: closeOf(shell, chat, actions),
       })}
       onChange={pickMain}
       {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent, into: tabBarOf(shell), drag: ownTabDrag(shell) })}

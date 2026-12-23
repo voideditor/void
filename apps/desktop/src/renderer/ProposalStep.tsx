@@ -1,6 +1,7 @@
 import { Merge } from "lucide-react";
 import type { AskOf } from "./Asks";
 import { Shell } from "./AskShell";
+import { movedUnder } from "./MovePreview";
 import { SessionIcon } from "./stateIcons";
 
 /**
@@ -26,9 +27,7 @@ export function ProposalStep({ ask, count, onDone }: { ask: AskOf<"session"> | A
       <span>{session ? `Start “${ask.title}”?` : `Move “${ask.title}” under this session?`}</span>
     </span>
   );
-  // The user's words (Dec 23).
-  let what = "A new tab here";
-  if (!session) what = ask.chats > 1 ? "We'll move the session and its children to all be nested under this one." : "We'll move the session under this one.";
+  const what = session ? "A new tab here" : movedUnder(ask, ask.chats - 1, { title: ask.into });
   return (
     <Shell about={ask.about} title={title} count={count} buttons={buttons}>
       <div className="asks-plugin">

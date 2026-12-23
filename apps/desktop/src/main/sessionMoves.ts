@@ -2,13 +2,14 @@ import { chatLink } from "../shared/chatLinks";
 import type { MoveBrief, MovePlan } from "../shared/moves";
 import { byTabOrder } from "../shared/newChat";
 import { MOVED } from "../shared/reports";
-import { tabsIn } from "../shared/sessions";
-import { isAside, isHiddenChat, type Thread, type ThreadHead } from "../shared/types";
+import { descendantsOf, relink, subsessionsOf, tabsIn } from "../shared/sessions";
+import { isAside, isHiddenChat, ownsSession, type Thread, type ThreadHead } from "../shared/types";
 import { line } from "./agent/reports";
 import { store as saved } from "./data";
 import type { Handlers } from "./ipc";
 import { serialized } from "./layout";
 import { currentSender } from "./origin";
+import { archiveChat } from "./sessionLife";
 import { checkOwn, mergePlan, mergeSessions, named, sessionOf } from "./sessions";
 import { loadState } from "./state";
 import type { Store } from "./store";
@@ -81,16 +82,6 @@ async function joinSession(store: Store, fromId: string, intoId: string): Promis
  * it started, and theirs, open ones; `subtree`, closed ones too), which go with it, still its.
  */
 type TabMove = { chat: Thread; from: ThreadHead; into: ThreadHead | null; children: ThreadHead[]; subtree: string[] };
-
-/** The tabs a tab started, and theirs, by their parents (`parentId`): its children, nested under it. */
-function descendantsOf(tabs: readonly ThreadHead[], chat: ThreadHead): ThreadHead[] {
-  const ids = new Set([chat.id]);
-  for (let size = 0; ids.size !== size; ) {
-    size = ids.size;
-    for (const t of tabs) if (t.parentId !== undefined && ids.has(t.parentId)) ids.add(t.id);
-  }
-  return tabs.filter((t) => t.id !== chat.id && ids.has(t.id));
-}
 
 /** Where a tab dropped on another session goes: another of the user's own sessions here, in its project and team. */
 async function checkInto(into: ThreadHead, from: ThreadHead): Promise<void> {
@@ -183,6 +174,33 @@ async function tellMoved(store: Store, { chat, from, into, children }: TabMove):
   }
 }
 
+/**
+ * A session archived, `nextId`, one of its subsessions, in its place first (the user's call, Dec 23: "This will archive this
+ * session. Which subsession should become the new leader?"): links alone, as a move's (shared/sessions.ts relink), the new
+ * leader told by a line; then it alone, its helpers and side chats with it. Restored, it's a tab of the session it was in.
+ */
+async function archiveLeader(store: Store, chatId: string, nextId: string): Promise<void> {
+  const [chat, asked] = [await store.need(chatId), await store.need(nextId)];
+  if (!ownsSession(await sessionOf(store, chat), (await currentSender())?.id)) throw new Error("Only the owner can archive this session.");
+  const next = await serialized(async () => {
+    const threads = await store.threads();
+    const found = chat.archivedAt ? undefined : subsessionsOf(threads.filter((t) => !t.archivedAt), chat).find((t) => t.id === asked.id);
+    if (!found) throw new Error(`${named(asked)} isn't under ${named(chat)} any more.`);
+    for (const t of threads) {
+      if (!relink({ ...t }, chat, found)) continue;
+      const thread = await store.thread(t.id);
+      if (thread && relink(thread, chat, found)) await store.saveThread(thread);
+    }
+    return found;
+  });
+  if (chat.taskId === undefined) {
+    const tabs = await tabNames(store, next, chat.id);
+    const over = tabs.length ? ` It's over ${list(tabs)}: reach them with message_agent by name.` : "";
+    await tell(next.id, chat.id, ownLine("This chat leads the session now", `${named(chat)} was archived, so this is the session's own chat (Main).${over}`));
+  }
+  await archiveChat(chat.id, true);
+}
+
 /** A session's tabs, but its own (always first), dragged into this order along its bar: each its place (`tabOrder`), 0 on. */
 async function orderTabs(store: Store, sessionId: string, ids: readonly string[]): Promise<void> {
   const session = await sessionOf(store, await store.need(sessionId));
@@ -204,6 +222,10 @@ export const sessionHandlers = {
   planMove: (chat, into) => planMove(saved, chat, into),
   moveTab: async (chat, into) => {
     await moveTab(saved, chat, into);
+    return loadState();
+  },
+  archiveLeader: async (chat, next) => {
+    await archiveLeader(saved, chat, next);
     return loadState();
   },
   orderTabs: async (session, tabs) => {

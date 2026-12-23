@@ -365,12 +365,12 @@ function installRecorder() {
   await until(async () => (await side()).tabs.length === 2);
   check(same((await side()).tabs.map((t) => t.replace("*", "")), ["Side Chat 1", "Side Chat 2"]), "after a restart, the Main agent's column, opened: its side chats", await side());
 
-  // ---- gone with its chat: Agent 1's ×, its branch and its side chat; the task deleted, all of them
+  // ---- away with its chat: Agent 1's ×, its worktree and its side chat; the task deleted, all of them, closed or not
   await showTab("Agent 1");
   await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
-  await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
-  await until(() => !byId(agent.id), 10000);
-  check(!byId(agent.id) && !byId(agentChat.id) && !fs.existsSync(agent.worktreePath), "Agent 1 deleted: its side chat with it", { agent: !!byId(agent.id), chat: !!byId(agentChat.id) });
+  await page.locator(".alert").getByRole("button", { name: "Archive" }).click();
+  const away = await until(() => !!byId(agent.id)?.archivedAt && !!byId(agentChat.id)?.archivedAt && !fs.existsSync(agent.worktreePath), 10000);
+  check(!!away, "Agent 1 archived: its side chat with it", { agent: byId(agent.id)?.archivedAt, chat: byId(agentChat.id)?.archivedAt });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await row(MANAGER.title).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Delete…" }).click();

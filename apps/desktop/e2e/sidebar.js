@@ -913,8 +913,8 @@ const savedThreads = () => savedChats(DATA);
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    closeAsked === "Close “Outline a talk”?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
-    "⌘W on a chat's page is its tab's ×: it asks first (Close Main agent?); let be, nothing's closed: Back, its row's still there",
+    closeAsked === "Archive “Outline a talk”?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
+    "⌘W on a chat's page is its tab's ×: it asks first; let be, nothing's closed: Back, its row's still there",
     { closeAsked, wentBack, tasks: await kanbanTasks() },
   );
   await shortcut("W", "meta");
@@ -1111,20 +1111,22 @@ const savedThreads = () => savedChats(DATA);
   check(git(shop, "branch", "--list", "db-refactor") === "" && !worktreeBranches(shop).includes("db-refactor"), "and its branch");
   check(!fs.existsSync(threadFile("Refactor the DB")), "and its chat");
 
-  // A chat's Delete… asks in the app too: a task's agent's (Add login's, Fix login bug), from its tab's ×, as it has no row.
+  // A tab's × asks in the app too, by its name (Add login's, Fix login bug): it archives its session, never deletes it.
   await showTab("Add login", "Agent 1");
   const closeAgent = page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close');
   await closeAgent.click();
   await alert.waitFor({ timeout: 5000 });
   const chatAsk = await alertText();
-  check(chatAsk.title === "Delete Fix login bug?" && chatAsk.detail === "Deletes the chat. Can’t be undone.", "deleting an agent's tab asks first, in the app, by its tab's name", chatAsk);
+  check(chatAsk.title === "Archive “Fix login bug”?" && chatAsk.detail === "This will archive the session.", "a tab's × asks first, in the app, by its name", chatAsk);
   await page.keyboard.press("Escape");
   await alert.waitFor({ state: "detached" });
   check(fs.existsSync(threadFile("Fix login bug")) && JSON.stringify(await chatTabs()) === JSON.stringify(["Add login", "Fix login bug *"]), "Escape keeps it", await chatTabs());
   await closeAgent.click();
-  await alert.getByRole("button", { name: "Delete" }).click();
+  await alert.getByRole("button", { name: "Archive" }).click();
   await closeAgent.waitFor({ state: "detached", timeout: 5000 });
-  check(!fs.existsSync(threadFile("Fix login bug")), "Delete deletes it");
+  const archivedBug = () => !!JSON.parse(fs.readFileSync(threadFile("Fix login bug"), "utf8")).archivedAt;
+  for (let waited = 0; waited < 5000 && !archivedBug(); waited += 50) await page.waitForTimeout(50);
+  check(archivedBug(), "Archive archives it");
   check((await shows("Add login")) && (await tabsAre(["Add login *"])), "and shows the worktree's other chat, its task's own", await chatTabs());
 
   await blogRow.click({ button: "right" });

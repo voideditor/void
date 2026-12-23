@@ -679,14 +679,14 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     const deleted = [];
     for (const gone of doomed) {
       await show(gone);
-      // An agent's: its tab's ×, which deletes it, once asked.
+      // An agent's: its tab's ×, which archives it, once asked.
       await click(page.locator(`.main-header .main-tab-item[data-place="${where(gone)[1]}"] .main-tab-close`));
-      const sure = page.locator('.alert button:has-text("Delete")');
+      const sure = page.locator('.alert button:has-text("Archive")');
       await sure.waitFor();
       deleted.push(await timed(await clickOn(sure), shownFor, [...where(base), lastSaid(base), `agent:${gone.id}`]));
       await idle();
     }
-    within("an agent's tab's ×, deleting the chat shown: the one shown before it", deleted, SWITCH);
+    within("an agent's tab's ×, archiving the chat shown: the one shown before it", deleted, SWITCH);
     // Light A, an agent's tab over a repository's task: its crumb, its project's Kanban.
     const returned = [];
     for (let i = 0; i < 3; i++) {

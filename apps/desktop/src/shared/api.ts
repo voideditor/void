@@ -164,6 +164,8 @@ export interface Api {
   sendMessage: (threadId: string, text: string, files?: FileUIPart[], options?: SendOptions) => Promise<AppState>;
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
+  /** A session with subsessions archived (its tab's ×), `next`, one of them, in its place: the session's own chat, over the others. */
+  archiveLeader: (threadId: string, next: string) => Promise<AppState>;
   /**
    * A session dragged onto another (docs/design.md, Moving sessions): what it'd do, its dialog's (`planJoin`); then done,
    * `from`'s chats `into`'s tabs, as Move on propose_session_move's card makes them, each told by a line.
@@ -214,8 +216,6 @@ export interface Api {
    */
   setChatSettings: (threadId: string, change: SettingsChange) => Promise<AppState>;
   deleteThread: (threadId: string) => Promise<AppState>;
-  /** A task's Main agent (`managerId`, its own chat) replaced: by the agent picked (its conversation moved in, its chat deleted), or, null, a new one. */
-  replaceManager: (managerId: string, agentId: string | null) => Promise<AppState>;
   /** Git state of each of a project's worktrees, by path. */
   /** With `focus` (the worktrees a task's page shows), the others' as read in the last 30 s, unless a commit's moved since. */
   getStatus: (projectId: string, focus?: string[]) => Promise<Record<string, WorktreeStatus>>;

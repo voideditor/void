@@ -599,7 +599,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   let asked = await answer();
   const apart = await until(() => !saved(P).role && !saved(P).parentId && !saved(P).taskId, 5000);
   check(
-    apart && saved(P).worktreePath === tabAt && layout().branches[tabAt] === OTHER && JSON.stringify(litOn) === JSON.stringify(["project:p-demo"]) && asked === asks(`Move “${proposed.title}” out of “Other work”?`, "We'll make this its own session.") && (await told(O, `${proposed.title} left`)) && (await told(P, "This chat left “Other work”")),
+    apart && saved(P).worktreePath === tabAt && layout().branches[tabAt] === OTHER && JSON.stringify(litOn) === JSON.stringify(["project:p-demo"]) && asked === asks(`Move “${proposed.title}” out of “Other work”?`, `We'll make “${proposed.title}” its own session.`) && (await told(O, `${proposed.title} left`)) && (await told(P, "This chat left “Other work”")),
     "a branch's tab dragged onto its project in the sidebar: lit, asked first; a session of its own, linked to none, its folder as it was; each told",
     { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, at: saved(P).worktreePath },
   );
@@ -615,7 +615,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   asked = await answer();
   const back = await until(() => saved(P).role === "agent" && saved(P).parentId === O.id && saved(P).taskId === O.id && saved(K).taskId === O.id, 5000);
   check(
-    back && saved(K).parentId === P.id && saved(P).worktreePath === tabAt && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === asks(`Move “${proposed.title}” under “Other work”?`, "We'll move the session and its children to all be nested under “Other work”.") && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
+    back && saved(K).parentId === P.id && saved(P).worktreePath === tabAt && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === asks(`Move “${proposed.title}” under “Other work”?`, `We'll make “${proposed.title}” and its child nested under “Other work”.`) && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
     "its row dragged onto a tab's row under the session's: the session's rows lit as one, asked first; its tab again, linked to it, its folder as it was, its child with it, still its; each told",
     { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, child: [saved(K).taskId, saved(K).parentId] },
   );
@@ -625,7 +625,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   asked = await answer();
   const withChild = await until(() => !saved(P).taskId && saved(K).taskId === P.id && saved(K).parentId === P.id, 5000);
   check(
-    !!withChild && asked === asks(`Move “${proposed.title}” out of “Other work”?`, "We'll make this its own session, with its child nested under it.") && (await told(K, "This chat left “Other work”")),
+    !!withChild && asked === asks(`Move “${proposed.title}” out of “Other work”?`, `We'll make “${proposed.title}” its own session, with its child nested under it.`) && (await told(K, "This chat left “Other work”")),
     "dragged out again: its child goes with it, still its, told so",
     { asked, taskId: saved(P).taskId, child: [saved(K).taskId, saved(K).parentId] },
   );

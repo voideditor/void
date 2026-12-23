@@ -711,12 +711,18 @@ user's call, Dec 21). Every row of yours has Delete… (the user's call, Dec 19:
 a row if it belongs to you"): its chats (its own and its tabs, and theirs: side chats, background agents) and the folders
 the app made that they work in and no other chat does, asked first ("You're about to delete branch db-refactor and its
 chat."; `main/sessionLife.ts`); never the repository's own checkout, nor a worktree the app didn't make (one whose own chat
-works in either has no Archive: neither is the app's to put away).
+works in either has no Archive here: neither is the app's to put away; its tab's × archives its chat, the folder left).
 
 Stop ends a running reply and Archive takes a session off the board: its chats closed together (its own, its tabs, and
 theirs), the folders the app made that they work in moved into .archived once no open chat works in one; its chats and
 files kept. Restored (its own chat or a tab of its, from Settings › Closed chats or its Archived notice; or a worktree of
 its, from Archived worktrees), its chats come back together, those closed before it staying closed, and their folders first.
+A tab's × archives that session alone, its side chats and background agents with it, its folder put away as above. With a new
+leader picked (Dialog), links alone change first (`main/sessionMoves.ts` `archiveLeader`; `relink`, the page's too, so it's at
+once): in the session's own chat's place, that one's the session's own, its row by its name, where it was on the board and
+shared as it was, every other tab linked to it, and the agents the old one started its; in a tab's, it's under what that was,
+its other children under it. A session's new own chat is told, by a line ("This chat leads the session now"). The one
+archived is a tab of the session it was in: restored, it's back there.
 Its pull request merged (its chats' turns all over, its Main agent having merged it; or written to after one merged by hand),
 it goes on at once on a branch of its own off the default branch's newest as origin has it now (0 changes, the repository
 as it is) (its name and
@@ -1131,20 +1137,19 @@ The × dismisses a confirmation or sign-in prompt like Escape. The image viewer 
 Radix's. Centered on whole pixels, on `--bg`, outlined, `--radius-lg`, `--shadow-lg`, over a dimmed page. While one's
 open (a menu too), what it's over can't be pointed at or clicked: a pane over the page takes the pointer (`ui.css`), never
 `pointer-events: none` on the page, which every element inherits (the page restyled whole as it opens and shuts). An alert is
-400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`; none, for a question its title says whole: a
-move's, Moving sessions), then its buttons at the right, 32 tall, Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
-("Delete Agent 1?", a task's "Delete “its title”?"). For a chat alone, the message reads "Deletes the chat. Can’t be undone."
-Deleting a session’s worktree or an agent’s branch lists what goes with it, naming the branch
+400 wide, 20 in: its title (`--text-xl`, 600), what it's asking (`--muted`), then its buttons at the right, 32 tall, Cancel first. Its title and words can be selected and copied, as a message's can. A delete asks by the name you clicked
+("Delete “its title”?"). For a closed chat, the message reads "Deletes the chat. Can’t be undone."
+Deleting a session or a worktree lists what goes with it, naming the branch
 ("You're about to delete branch fix-totals, its 2 chats and its agent’s branch. This can't be undone.").
 What can't be undone and takes others' work with it (a team's Delete) asks for its name typed first, as GitHub does:
 "Type “Acme” to confirm" over a field, its red button off till it's typed exactly (Enter then goes ahead).
 When viewing a teammate’s session, its own tab's × is disabled. It appears at 40% opacity on hover.
-For the owner, the session's own tab's × asks "Close “its title”?". With other tabs, "Deletes its chat. The
-tab you pick takes over as this session's own.", its red Replace (a chevron after it) a menu of them, by name,
-opening as it's pointed at or clicked: the one picked takes over, its conversation the Main agent's (its settings, A chat's settings, and mode
-too), its own chat and tab gone, its branch kept with any work on it. With none, "Deletes the chat and starts a new one.
-Can't be undone.", Start new (no menu): the Main agent's chat emptied. The task stays as it was (its own chat's ID,
-title, place, status, who sees it).
+For the owner, a tab's × (any tab's, the session's own first one's too) archives its session, never deletes it nor starts
+another (the user's calls, Dec 23: "x should just offer to archive the session (not delete), not to start a new one
+afterwards", and their words, `closeQuestion`): "Archive “its title”?", "This will archive the session.", Archive. One with
+subsessions (the session's own tab, its other tabs; a tab, its children) asks "This will archive this session. Which
+subsession should become the new leader?", its button, Choose (a chevron after it), a menu of them, by name, opening as it's
+pointed at or clicked: the one picked takes its place (Archive, below See history).
 One that asks for something has it between (`.alert-body`): a command to read (Code), labeled fields, 16 under its words
 and 12 apart. One without a Cancel (`cancelOnBackdrop`) cancels on a click outside, its × taking initial focus.
 
@@ -1388,8 +1393,7 @@ in that reply (`use_plugin`); a tool that needs permission still shows its actua
 
 A session proposal (`ProposalStep`) is laid out as a plugin's: its icon (16, `--muted`: `SessionIcon` for a new session,
 `Merge` for a move) and question (“Start “Fix the flaky login test”?”, “Move “Fix login” under this session?”), a line of
-what it'd be (`--text-sm`, `--muted`: “A new tab here”; a move's, the user's words, Dec 23: “We'll move the session under
-this one.”, with tabs “We'll move the session and its children to all be nested under this one.”), the agent's reason (`--text-md`), and
+what it'd be (`--text-sm`, `--muted`: “A new tab here”; a move's, as a drag's dialog says it: Moving sessions), the agent's reason (`--text-md`), and
 for a new session its first message as it'll be sent (Code, 240 tall at most, then it scrolls). **Start** or **Move**, then
 **Skip**; no default submit, so only a click starts or moves one. Started, the session is made in the proposing chat's
 project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
@@ -1766,8 +1770,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   were dragged along the bar, else oldest first; one moved in from elsewhere after those there then: `Thread.tabOrder`),
   the same chats as its row's: those linked to its own chat (`Thread.taskId`, shared/sessions.ts), wherever each works (the
   user's call, Dec 22: "we are simply saying one tab reports to the other. Where they work should be completely independent
-  and unrelated"), a chat's folder only where it works, never whose it is; each with its × (one alone on a branch the app made
-  for it, its branch too), which deletes it after asking. Every tab but the first is dragged along the bar into
+  and unrelated"), a chat's folder only where it works, never whose it is; each with its ×, which
+  archives it after asking (Dialog). Every tab but the first is dragged along the bar into
   another place, a line in `--accent` where it'd go (never before the first), or out of it (Moving sessions); the first, the
   session's own, dragged, takes the whole session, as its row does. Each tab is as a session is (the user's call, Dec 22: "a
   tab is basically a session"): before its words, what its agent's doing (`tabState`, `chatState`), its status as its row
@@ -1865,13 +1869,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
   change. A tab dragged along its own bar takes its place there (Tabs), asking nothing. Each other move asks first, in the
   app's dialog, simply (the user's call, Dec 23: "the modal you show is insane"): its title and one sentence, then Cancel
-  or Move, nothing else. A tab onto another session: "Move “Write the tests” to “Fix totals”?", "We'll move this
-  session under “Fix totals”." (with children: "We'll move this session and its 2 children to all be nested under “Fix
-  totals”.", one: "its child"); a session onto another: "Move “Fix totals” under “Add the checkout flow”?",
-  "We'll move this session under “Add the checkout flow”." (with tabs: "We'll move the session and its children to all be
-  nested under “Add the checkout flow”."); a tab out:
-  "Move “Write the tests” out of “Fix totals”?", "We'll make this its own session." (with children: "We'll make this its
-  own session, with its 2 children nested under it."). What it'd do is the main process's (`planJoin`, `planMove`),
+  or Move, nothing else. A tab onto another session: "Move “Write the tests” to “Fix totals”?", "We'll move
+  “Write the tests” under “Fix totals”." (with children, the user's words, Dec 23: "We'll make “Write the tests” and its
+  children all nested under “Fix totals”.", one: "and its child nested"); a session onto another: "Move “Fix totals” under
+  “Add the checkout flow”?", and the same; a tab out: "Move “Write the tests” out of “Fix totals”?", "We'll make “Write the
+  tests” its own session." (with children: "…, with its children nested under it."). What it'd do is the main process's (`planJoin`, `planMove`),
   checked as it's done: one that can't be says why, in an error, in place of the dialog. The pointer
   drags, a few pixels first so a click's a click (not the browser's own drag, which a tab's press keeps from starting).
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a

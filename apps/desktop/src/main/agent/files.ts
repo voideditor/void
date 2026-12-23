@@ -239,10 +239,11 @@ export function searchTools(ctx: WorktreeContext) {
       // files by their full paths. tinyglobby is given the rest, from there, and mustn't start anywhere else.
       execute: async ({ pattern }, { toolCallId }) => {
         const { start, rest } = startAndRest(pattern);
-        const { full, outside } = await located(ctx, start);
+        const { full, outside, failed } = await located(ctx, start);
         const options = { cwd: full, dot: true, followSymbolicLinks: false, ignore: ["**/node_modules/**", "**/.git/**"], signal: ctx.signal };
         if ((await startOf(rest, options)) !== full) throw new Error(`Can't tell where ${pattern} looks: begin it with the folder to look in, no wildcards in it (src/**/*.ts, ../notes/*.md).`);
         if (outside) await approveOutside(ctx, toolCallId, "glob", { verb: "List", path: full });
+        if (failed) throw failed;
         const files = (await glob(rest, options)).map((file) => (outside ? path.join(full, file) : path.posix.join(start, file))).sort();
         return { count: files.length, files: files.slice(0, 500), truncated: files.length > 500 };
       },

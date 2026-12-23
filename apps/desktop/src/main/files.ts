@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { glob } from "tinyglobby";
 import type { FileContents, FoundFile } from "../shared/types";
-import { isRemote, onDisk } from "./agent/context";
+import { elsewhere, onDisk } from "./agent/context";
 import { git } from "./git";
 
 /** The most files a worktree's explorer lists, and the most of a file its tab shows. */
@@ -25,15 +25,16 @@ export async function readStart(file: string, limit: number): Promise<Buffer> {
 /**
  * Which paths a reply mentions are files, relative to the worktree, absolute or in ~/: by each as written, its absolute path
  * and its path in the worktree. A reply's words ask nothing of the user, so a path on another computer, or a link to one, is
- * never looked at (onDisk, isRemote): Windows would send it the user's login (\\host\share), a Mac would mount it (/net/host).
+ * never looked at (onDisk, elsewhere; one on the worktree's own share is): Windows would send it the user's login
+ * (\\host\share), a Mac would mount it (/net/host).
  */
 export async function findFiles(worktree: string, written: string[]): Promise<Record<string, FoundFile>> {
   const found: Record<string, FoundFile> = {};
   await Promise.all(
     written.slice(0, 200).map(async (file) => {
       const full = file.startsWith("~/") ? path.join(homedir(), file.slice(2)) : path.resolve(worktree, file);
-      const real = await onDisk(full).catch(() => null);
-      if (real === null || isRemote(real) || !(await isFile(real))) return;
+      const real = await onDisk(full, worktree).catch(() => null);
+      if (real === null || elsewhere(real, worktree) || !(await isFile(real))) return;
       const relative = path.relative(worktree, full);
       found[file] = { path: full, relative: relative.startsWith("..") || path.isAbsolute(relative) ? full : relative };
     }),

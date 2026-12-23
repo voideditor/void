@@ -231,8 +231,7 @@ export type OutsideUse = { verb: string; path: string };
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse }
-  | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest | PluginRequest
+  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */

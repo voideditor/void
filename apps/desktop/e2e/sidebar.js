@@ -463,11 +463,10 @@ const savedThreads = () => savedChats(DATA);
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  // A row's first column its group's dot, its status after its history (the user's call, Dec 22).
-  const ready = { group: "sessions", status: "ready", why: null, first: "task-label", dot: null };
+  const ready = { group: "sessions", status: "ready", why: null, first: "task-state", dot: null };
   check(
-    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-label", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by their dot, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
+    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the dot at their left, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");

@@ -179,24 +179,22 @@ const reviewers = () => {
   );
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
-  // since it was last shown (--dot-new's hue shift: the user's call, Dec 21), 8 across (Claude's), in the middle of its
-  // status column, after its history (its group's dot first, under its heading's name: the user's call, Dec 22, "switch the
-  // position of the status and group label thingy"); no state icon by the title
+  // since it was last shown (--dot-new's hue shift: the user's call, Dec 21), 8 across (Claude's), under its heading's name:
+  // its middle 7 in from where the name starts, less the 5 its column is out, further from its title (the user's call, Dec
+  // 19); no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
     const dot = mine.getBoundingClientRect();
     const [title, name] = [r.querySelector(".task-title .label").getBoundingClientRect(), r.closest(".kanban-group").querySelector(".kanban-heading .label").getBoundingClientRect()];
-    const [cell, history] = [r.querySelector(":scope > .task-state").getBoundingClientRect(), r.querySelector(":scope > .task-history").getBoundingClientRect()];
     const probe = document.createElement("span");
     probe.style.backgroundImage = "var(--dot-new)";
     document.body.append(probe);
     const blue = getComputedStyle(probe).backgroundImage;
     probe.remove();
     return {
-      // True, or how far its middle is from its column's.
-      centered: Math.abs(cell.left + cell.width / 2 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (cell.left + cell.width / 2)).toFixed(2),
-      afterHistory: cell.left >= history.right,
+      // True, or how far its middle is from there.
+      centered: Math.abs(name.left + 7 - 5 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7 - 5)).toFixed(2),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -204,8 +202,8 @@ const reviewers = () => {
     };
   });
   check(
-    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, afterHistory: true, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a blue dot 8 across in the middle of its status column, after its history. A seen task has no activity dot. Neither has a state icon by its title",
+    states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
+    "an unseen task has a blue dot 8 across under the heading's name (its middle 2 in: 7, less the 5 its column is out). A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 

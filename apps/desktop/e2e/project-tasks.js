@@ -164,28 +164,23 @@ const launch = async () => {
     "an empty project, opened from the keyboard: nothing under it, no line saying so", { closed, ...none });
   await toggle.click();
 
-  // A session keeps its title in place: its group's dot before it, its board row's (with none, a ring while it's pointed at),
-  // over the room its name keeps for it; its status at its end, where ⋯ shows while it's pointed at (the user's calls, Dec 22:
-  // "switch the position of the status and group label thingy", "the same exact group ui everywhere").
+  // A session keeps its title and status in place as the menu appears in a dedicated slot.
   const listRow = page.locator('.project-tasks > .row[data-title="Started two"]');
   const rowLook = () =>
     listRow.evaluate((row) => {
       const r = (el) => el.getBoundingClientRect();
       const title = r(row.querySelector(".row-main > .label"));
       const end = row.querySelector(".row-end");
-      const mark = row.querySelector(".row-main > .row-mark");
-      const ring = row.querySelector(":scope > .task-label > .task-label-button[data-empty]");
+      const mark = row.querySelector(".row-mark");
       const more = end.querySelector(".row-buttons");
       return {
         aligned: [...row.parentElement.querySelectorAll(".row-main > .label")].every((label) => r(label).left === title.left),
         end: Math.round(r(row).right - r(end).right),
-        ring: ring ? getComputedStyle(ring).visibility : null,
-        ringOnMark: !!ring && Math.abs(r(ring).left + r(ring).width / 2 - (r(mark).left + r(mark).width / 2)) < 0.5,
-        status: getComputedStyle(end.querySelector(".row-mark")).visibility,
+        status: getComputedStyle(mark).visibility,
         more: getComputedStyle(more).visibility,
         separate: r(mark).width === 14 && r(mark).right < title.left && title.right <= r(end).left && r(end).width === 24,
         titleWidth: title.width,
-        groupLeft: r(mark).left,
+        statusLeft: r(mark).left,
       };
     });
   const atRest = await rowLook();
@@ -193,39 +188,27 @@ const launch = async () => {
   const pointed = await rowLook();
   await page.mouse.move(700, 400);
   check(
-    atRest.aligned && atRest.end === 4 && atRest.separate && atRest.ring === "hidden" && atRest.ringOnMark && atRest.status === "visible" && atRest.more === "hidden" &&
-      same(pointed, { ...atRest, ring: "visible", status: "hidden", more: "visible" }) && !(await listRow.locator(".avatar").count()),
-    "a session's group's ring left of aligned titles while it's pointed at, with no avatar; its status at its end, ⋯ in its place while it's pointed at",
+    atRest.aligned && atRest.end === 4 && atRest.separate && atRest.status === "visible" && atRest.more === "hidden" &&
+      same(pointed, { ...atRest, more: "visible" }) && !(await listRow.locator(".avatar").count()),
+    "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
     { atRest, pointed },
   );
-  // Its dot clicked: its board row's picker; a group made there, its dot; No group, its ring again.
-  await listRow.hover();
-  await listRow.locator(".task-label-button").click();
-  await page.locator(".label-menu .command-input").fill("Sidebar");
-  await page.locator(".label-menu .menu-item", { hasText: "New group “Sidebar”" }).click();
-  await page.locator(".label-menu").waitFor({ state: "detached" });
-  const groupDot = await until(async () => (await listRow.locator('.task-label-button:not([data-empty]) .label-dot[data-color]').count()) === 1, 3000);
-  await listRow.locator(".task-label-button").click();
-  await page.locator(".label-menu .menu-item", { hasText: "No group" }).click();
-  await page.locator(".label-menu").waitFor({ state: "detached" });
-  const ungrouped = await until(async () => (await listRow.locator(".task-label-button[data-empty]").count()) === 1, 3000);
-  await page.mouse.move(700, 400);
-  check(!!groupDot && !!ungrouped, "a sidebar session's dot opens its board row's picker: a group made there is its dot; No group, its ring again", { groupDot, ungrouped });
-  // The session shown, the pointer away: no ⋯, its status at its end (the user's call, Dec 22: "for the left sidebar row
-  // that's currently selected, i dont want ... to be foreced to be there. only do it on hover like everyting else").
+  // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
+  // dont want ... to be foreced to be there. only do it on hover like everyting else"; Mathew's, Dec 20, had it there), its
+  // status still at its start (Andrew's, Dec 21: "I want status on the left side").
   const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
   const endLook = () => shownRow.evaluate((row) => ({
     selected: row.classList.contains("selected"),
-    status: getComputedStyle(row.querySelector(".row-end > .row-mark")).visibility,
+    status: getComputedStyle(row.querySelector(".row-main > .row-mark")).visibility,
     more: getComputedStyle(row.querySelector(".row-end > .row-buttons")).visibility,
   }));
   const shownEnd = await until(async () => {
     const got = await endLook();
     return got.selected && got.status === "visible" && got.more === "hidden" ? got : null;
   }, 3000);
-  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status at its end", shownEnd ?? (await endLook()));
+  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status still left of its title", shownEnd ?? (await endLook()));
   // Back to its board, no session shown, as the checks after this have it.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();

@@ -69,7 +69,7 @@ write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passe
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
 // Two groups, each by its dot in the box's group picker (kanban-box); no session's in one.
-fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "blue" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "purple" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -483,6 +483,18 @@ async function teamScreens() {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
     await shot("kanban-hover");
+    // Its group's dot clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
+    // user's call, Dec 22).
+    await page.locator(".kanban .task-row").first().locator(".task-label-button").click();
+    await page.locator(".label-menu").waitFor();
+    await sleep(200);
+    await shot("kanban-group-picker");
+    await page.locator(".label-menu .menu-item", { hasText: "New group" }).click();
+    await page.locator(".label-menu .label-swatches").waitFor();
+    await sleep(200);
+    await shot("kanban-group-new");
+    for (let i = 0; i < 3 && (await page.locator(".label-menu").count()); i++) await page.keyboard.press("Escape");
+    await page.locator(".label-menu").waitFor({ state: "detached" });
     const mod = process.platform === "darwin" ? "Meta" : "Control";
     for (const row of await page.locator(".kanban .task-row:not(.sub)").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
     await page.mouse.move(0, 400);
@@ -805,26 +817,6 @@ async function teamScreens() {
   // A session's history pointed at: a background, as its ⋯ has.
   await page.locator('.project-tasks .row-pr[aria-label="See history"]').first().hover();
   await shot("sidebar-history");
-  // Its group's dot at its start, its board row's: with none, a ring while it's pointed at; clicked, its picker. A group picked
-  // there (Checkout) is its dot; clicked again, the picker, Checkout picked out.
-  const grouped = page.locator('.project-tasks > .row[data-title="Add the checkout flow"]');
-  await grouped.hover();
-  await grouped.locator(".task-label-button").hover();
-  await shot("sidebar-group-ring");
-  await grouped.locator(".task-label-button").click();
-  await page.locator(".label-menu .command-input").fill("Checkout");
-  await page.locator(".label-menu .label-item", { hasText: "Checkout" }).click();
-  await page.locator(".label-menu").waitFor({ state: "detached" });
-  await grouped.locator('.task-label-button:not([data-empty]) .label-dot').waitFor();
-  await page.mouse.move(0, 0);
-  await sleep(300);
-  await shot("sidebar-group");
-  await grouped.locator(".task-label-button").click();
-  await page.locator(".label-menu").waitFor();
-  await sleep(300);
-  await shot("sidebar-group-picker");
-  await page.keyboard.press("Escape");
-  await page.locator(".label-menu").waitFor({ state: "detached" });
   await page.mouse.move(0, 0);
   await projectArrow.click();
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.

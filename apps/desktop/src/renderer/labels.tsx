@@ -49,7 +49,7 @@ export function setLabel(threadIds: string[], labelId: string | null) {
 /** The next color a new label takes: the first not taken yet (gray's the default's, never), else round again. */
 const nextColor = (labels: Label[]): LabelColor => {
   const colors = LABEL_COLORS.filter((c) => c !== "gray");
-  return colors.find((c) => !labels.some((l) => l.color === c)) ?? colors[labels.length % colors.length] ?? "blue";
+  return colors.find((c) => !labels.some((l) => l.color === c)) ?? colors[labels.length % colors.length] ?? "red";
 };
 
 /** A new label named `name`, saved; its id, to put sessions under it. */

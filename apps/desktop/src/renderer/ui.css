@@ -761,8 +761,8 @@
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
-    [lead] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [status] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
+    [history] var(--control-sm) [label] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -775,12 +775,11 @@
 }
 
 /*
- * A bot's robot, 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable thing is too
- * close to the text it should be further left"); a session's group's dot there, its middle where the robot's is, and its
- * status after its history (the user's call, Dec 22: "switch the position of the status and group label thingy").
+ * Its status (a bot's robot), 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable
+ * thing is too close to the text it should be further left").
  */
 .task-state {
-  grid-column: lead;
+  grid-column: state;
   display: grid;
   /* Its track as big as its status button (28), centered on its 14 both ways, so the icon and dot stay where the box is. */
   place-content: center;
@@ -810,16 +809,7 @@
 }
 
 .task-label {
-  grid-column: lead;
-  justify-self: end;
-  width: var(--control-sm);
-}
-
-.task-row > .task-state {
-  grid-column: status;
-  justify-self: stretch;
-  width: auto;
-  margin-right: 0;
+  grid-column: label;
 }
 
 .task-person {
@@ -899,11 +889,9 @@
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
-[data-color="orange"] { --label-color: var(--label-orange); }
 [data-color="yellow"] { --label-color: var(--label-yellow); }
 [data-color="green"] { --label-color: var(--label-green); }
 [data-color="teal"] { --label-color: var(--label-teal); }
-[data-color="blue"] { --label-color: var(--label-blue); }
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
@@ -922,7 +910,7 @@
 }
 
 /* Only while pointed at: focus or its picker (it kept the focus once shut) left it there after No label was picked. */
-:is(.task-row, .sidebar .row):hover .task-label-button[data-empty] {
+.task-row:hover .task-label-button[data-empty] {
   visibility: visible;
 }
 

@@ -95,7 +95,9 @@ VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`
 `--bot-purple`, `--bot-pink`) have the color their makers pick, one bot to a color in a project: on their badges and the
 tag their comments start with (their robot's `--muted`, as every icon's: Bot icon).
 Labels (`--label-gray` … `--label-pink`: each a hue shift, a 134° gradient from its hue to its neighbour's, as are a row's
-`--dot-asking` and `--dot-new`) are the color a session's group has (called a group on screen, never a label): a dot (`.label-dot`,
+`--dot-asking` and `--dot-new`) are the color a session's group has (called a group on screen, never a label); seven, no
+orange or blue, those being the asking and new-to-you dots' (the user's call, Dec 22: "they look identical to other states
+in the app"; a group saved in one takes its nearest, red or purple, or another no group has): a dot (`.label-dot`,
 `--dot` across) on its board row and its sidebar row (where its ⋯ is, while that's hidden), in the menus that pick one, and
 in the board's box (No group's ring while none's picked). A group's name is only in menus and tooltips, never on a row.
 
@@ -619,12 +621,10 @@ with no logo has. Its chat line uses the provider's name, not an MCP tool id: �
 ### Task row — `.task-row`
 
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
-group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's
-dot (Group dot), under its heading's caret (a box as wide as a row button, its center where the caret's is). Its status,
-after its history in a column of its own (the user's call, Dec 22: "switch the position of the status and group label
-thingy"), is its dot, only while there's something to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at
-work, silver in a hue shift (`--running-from` to `--running-to`) flowing through it every 2.4s, lit at its top left, a
-faint glow of its own (`--running-glow`) breathing out
+group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
+its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver in a hue shift (`--running-from` to
+`--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
 and back as it flows. Every dot at work flows and breathes in step across boards and the sidebar, a dot's first frame too.
 For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at work); done since you
 last looked, `--dot-new`; none once you've seen it.
@@ -637,7 +637,7 @@ until the last one ends, even if the reply has finished. Past items and side cha
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a section's heading. On
-hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, its status (where its group's dot was),
+hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, its group's dot (where a priority was),
 who (a face, or Just me) and time each have a 24px column, even when empty, their centers 32px apart. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
@@ -658,7 +658,7 @@ or otherwise when it was opened. A PR takes precedence over a push with the same
 (no #). A teammate’s PR opens on GitHub. The line counts use each
 worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
-and `--removed`, its digits tabular; no tooltip, they say what they are). Then its status (its dot, above). Then a
+and `--removed`, its digits tabular; no tooltip, they say what they are). Then its group's dot (Group dot, below). Then a
 teammate's Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on
 private ones. The last column shows when you last wrote to it, 12 in from the row's end (24, right-aligned,
 `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
@@ -712,16 +712,16 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
 one each at most, every project's alike, kept on this computer (`labels.json`; called labels in the code, groups on
-screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) at its row's start, where its status was
-(the user's call, Dec 22: "switch the position of the status and group label thingy"); your own row's
+screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) in its row's group column, after its
+history, its status at the row's start (the user's call, Dec 22, back from trying them swapped: "i liked it more the
+original way"); your own row's
 a row button (`.task-label-button`, "Group" or "Group: Bugs" for screen readers): with none, No group's ring, only while
 its row's pointed at (hidden, not faded, so nothing else of the row's hover lags behind it); a teammate's, the dot alone
-(`.task-label-dot`), its name its tooltip. In the sidebar, the same (`RowLabel`, never less: the user's calls, Dec 22, "make
-it so they are selectable even in the sidebar", "the same exact group ui everywhere"), over the room its row's name keeps
-for it (its middle where a row's icon's is), the ring only while its row's pointed at. Clicked (or
+(`.task-label-dot`), its name its tooltip. In the sidebar, the dot alone where its row's ⋯ is, while that's hidden (its
+group set from its menu's Group ›). Clicked (or
 the box's dot, Task box), its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
 its dot, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
-Back, its name, its colors, nine, evenly spaced; its ⋯'s Delete group, red with a trash can, asked first while sessions are
+Back, its name, its colors, seven, evenly spaced; its ⋯'s Delete group, red with a trash can, asked first while sessions are
 in it, "N sessions are in it. They’ll stay, in no group."), then New group… (Cancel and Create at its foot, or Enter), or
 New group “…” for a name typed that isn't one. A row's menu's Group › has the same: No group, each group, and a field to
 make one. Its key is G, and its first nine groups' are their numbers, 1 to 9, in its order (No group's none), so a group's
@@ -1443,13 +1443,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   while the list is open. The sidebar lists all your sessions, including those on your other computers and Repeats, in
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
-  things"). Its group's dot sits to the left of the title, its board row's, a button with its picker (Group dot), its status
-  at its end (the user's call, Dec 22: "switch the position of the status and group label thingy").
+  things"). Its dot (`RowState`; Repeats' icon) or opening spinner sits to the left of the title.
   Keep its space when there’s no indicator and when renaming. A clipped title stays faded on hover, without a tooltip.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
-  and while renaming, its dot (`RowState`; Repeats' icon) or opening spinner is where it goes. The
+  its group's dot (Group dot) is where it goes. The
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
@@ -1521,7 +1520,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its heading's top and bottom; always shown, the heading's `--hover` kept while it's pointed at), which starts a new bot's
   onboarding (A bot; on All projects, with several repositories, from a menu of them): the user's call, Dec 22, tried ("remove
   the Review bot from the main chat thing ... the bot thing has a + icon which starts the onboarding"; the box's Makes made
-  one till then); each bot a row as a task's is, in its columns (Task row): its robot where a task's group's dot is
+  one till then); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is
   (Bot icon, `--muted`, as its heading's: no row brighter than another), its name where a title is (its name alone, no
   "Bot: " before it on a board: the user's call, Dec 18; swapped in place as it changes, NameIn). Bots belong to the team: no personal avatar or owner, and the creator filter leaves them
   visible. A bot's ⋯ sits where

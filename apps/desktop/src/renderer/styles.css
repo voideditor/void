@@ -618,18 +618,6 @@ svg {
   background: linear-gradient(var(--row-tint), var(--row-tint)), var(--sidebar);
 }
 
-/*
- * A session's group's dot, its board row's (RowLabel: the user's calls, Dec 22, "make it so they are selectable even in the
- * sidebar", "the same exact group ui everywhere"), over the room its name keeps for it (.row-mark), its middle where that's
- * is: 8 (.row-main's padding) + 3 (.row-mark's margin) + 7 (half its 14) in.
- */
-.sidebar .row > .task-label {
-  position: absolute;
-  top: 50%;
-  left: calc(18px - var(--control-sm) / 2);
-  translate: 0 -50%;
-}
-
 .see-more .label {
   color: var(--muted);
 }

@@ -340,15 +340,15 @@ function kanbanRows() {
       ghost: box(row.querySelector(":scope > .task-person > .task-share-icon svg")),
       background: [getComputedStyle(row).background, fill.background, fill.boxShadow].join(" "),
       label: text(title?.querySelector(":scope > .label")),
-      // Its state's dot, in its status column, after its history (RowState's; the user's call, Dec 22).
+      // Its state's dot, in its first column (RowState's).
       dot: box(row.querySelector(":scope > .task-state .activity-dot")),
       // A Repeats row's icon there instead (the user's call, Dec 17: icons on rows, none on headings).
       icon: box(row.querySelector(":scope > .task-state > .state-icon")),
-      // Its group's dot (with none, the ring a row of yours shows while pointed at), in its first column.
-      groupDot: box(row.querySelector(":scope > .task-label .label-dot")),
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
+      // Its group's dot, where a priority was.
+      groupCell: box(row.querySelector(":scope > .task-label")),
       creator: box(row.querySelector(":scope > .task-person")),
       added: text(title?.querySelector(":scope > .line-counts .added")),
       prs: box(row.querySelector(":scope > .task-history .row-pr svg")),
@@ -610,8 +610,8 @@ function checkSidebar(theme, { rows, head, heading, update }) {
  * The Kanban's task rows: their dots, pull requests' buttons, avatars and buttons on their names' lowercase letters'
  * middle, in their rows' middle; their smaller words (who made it, when) on their names' baseline; all on whole pixels;
  * names, places and every column each at one edge. Each group's heading: its caret and icon on its name's lowercase
- * letters' middle, in its background's middle; as tall and wide as its rows; their titles under its name, their group's
- * dots under its caret.
+ * letters' middle, in its background's middle; as tall and wide as its rows; their titles under its name, their dots under
+ * its icon.
  */
 function checkKanban(theme, { rows, headings }) {
   const at = (what) => `${theme}: ${what}`;
@@ -634,12 +634,11 @@ function checkKanban(theme, { rows, headings }) {
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
-    // Its status after history, where its group's dot was (the user's call, Dec 22), its dot or icon in its middle.
-    rows.every((r) => [r.history, r.state, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
-      && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)
-      && [r.dot, r.icon].every((mark) => !mark || mark.cx === r.state.cx)),
-    at("history, status, who and time columns are centered 32px apart with empty columns reserved, a status's dot or icon in its middle"),
-    rows.map((r) => [r.name, r.history.cx, r.state?.cx, r.dot?.cx, r.icon?.cx, r.creator.cx, r.timeCell.cx]),
+    // The group's dot after history, where a priority was.
+    rows.every((r) => [r.history, r.groupCell, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
+      && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
+    at("history, group, who and time columns are centered 32px apart with empty columns reserved"),
+    rows.map((r) => [r.name, r.history.cx, r.groupCell?.cx, r.creator.cx, r.timeCell.cx]),
   );
   const centered = offCenter(
     rows.flatMap((r) => [
@@ -704,16 +703,16 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their group's dots where their status
-      // was (the user's call, Dec 22), its 14 of room 5 further out than where its name starts (STATUS_OUT): a dot by its
-      // middle 2 in (7 − 5).
-      ...offBy(under.filter((r) => r.groupDot).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s group's dot`, h.label.left + 7 - STATUS_OUT, r.groupDot.cx])),
+      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status 5 further out than where
+      // its name starts (STATUS_OUT): their icons 5 before its name, a dot (8 across) by its middle 2 in (7 − 5).
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s icon`, h.label.left - STATUS_OUT, r.icon.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s dot`, h.label.left + 7 - STATUS_OUT, r.dot.cx])),
       ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their group's dots 5 out from where it starts"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their icons and dots 5 out from where it starts"), heads);
 }
 
 /**

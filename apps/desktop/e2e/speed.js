@@ -680,7 +680,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     for (const gone of doomed) {
       await show(gone);
       // An agent's: its tab's ×, which deletes it, once asked.
-      await click(page.locator(`.main-header button[aria-label="Close ${where(gone)[1]}"]`));
+      await click(page.locator(`.main-header .main-tab-item[data-place="${where(gone)[1]}"] .main-tab-close`));
       const sure = page.locator('.alert button:has-text("Delete")');
       await sure.waitFor();
       deleted.push(await timed(await clickOn(sure), shownFor, [...where(base), lastSaid(base), `agent:${gone.id}`]));

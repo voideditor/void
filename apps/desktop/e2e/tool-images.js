@@ -45,7 +45,8 @@ function bridge() {
     { type: "text", text: "I checked the final version separately." },
     png("final.png", 5),
     { type: "text", text: "I also checked the report." },
-    call("check_background", { id: "review" }, { report: "![App icon](../../build/icon.png)\n\n" + "Review notes.\n\n".repeat(30) }),
+    // An image in a report shows if it's in the report itself (data:): one elsewhere is a link to it, never loaded.
+    call("check_background", { id: "review" }, { report: `![The tall cover](${window.images[4]})\n\n` + "Review notes.\n\n".repeat(30) }),
   ];
   const now = Date.now();
   const text = "Review the images.";

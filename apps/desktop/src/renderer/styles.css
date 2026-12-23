@@ -1037,9 +1037,12 @@ svg {
 }
 
 /* A row's at work, asking or new to you: its dot over its group's icon (StateIcon's `activity`), as small as a ring's dot. */
-/* Over a Todo or Backlog row's icon, in its ring (StateIcon's activity): 6 across. A run's own (RunView's), a row's 8. */
-.state-icon[data-state] > .activity-dot,
-.state-icon[data-state]:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
+/*
+ * Over a row's icon (RowState's: Repeats' arrows), 6 across. A run's own (RunView's), a row's 8: told apart by where it is,
+ * not [data-state], which a run's has too, as a tooltip's trigger (Tip).
+ */
+:is(.task-state, .row-mark) > .state-icon > .activity-dot,
+:is(.task-state, .row-mark) > .state-icon:is([data-icon-was="running"], [data-icon-was="asking"], [data-icon-was="new"])::before {
   width: 6px;
   height: 6px;
 }

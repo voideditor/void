@@ -994,6 +994,13 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
+  if (!ONLY.length || ONLY.includes("settings-find")) {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("app:command", "find", false));
+    const find = page.locator(".page.settings .find-input");
+    await find.fill("worktree");
+    await shot("settings-find");
+    await find.press("Escape");
+  }
 
   // A newer version, downloaded: its small round button over Settings, at the left.
   await page.keyboard.press("Escape");

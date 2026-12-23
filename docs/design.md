@@ -1013,7 +1013,9 @@ shows every project's tasks), `align` end: its right edge at the row's.
 that appears in the top right of the main content section and the other that appears in the top right of ... the actual
 right sidebar"): the main area (a chat, a board, a bot's page, a teammate's session) and the column beside it (the tab in
 front in the half last clicked in, where it's split; a bot's Transcript). Which is where the user last clicked or moved the
-focus: in the column, its; anywhere else, the main area's; a browser tab's page having the focus, that tab's. Its bar floats
+focus: in the column, its; anywhere else, the main area's; a browser tab's page having the focus, that tab's. In Settings
+or Project settings, ⌘F and ⌘G use the page in front instead, across all its sections but not the navigation. Each page has
+its own find. Escape in the field closes just Find; another dialog over the page blocks Find underneath it. Its bar floats
 at that place's top right, 6 under the bar over it (and under a tab's own bars: Changes', a pull request's parts', Files'
 open files', a run's) and 16 in from its right, as a field (28 tall, `--input`, outlined in `--border` whether it's typed in
 or not, as a list's search is; `--radius-sm`) that floats (`--shadow-md`), 280 wide (less where there's less room): what's

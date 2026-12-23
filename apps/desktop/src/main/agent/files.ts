@@ -74,11 +74,14 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
       toModelOutput: asModelOutput,
       execute: async (input, { toolCallId }) => {
         const file = input.path;
-        const { full, outside } = await located(ctx, file);
+        const { full, outside, failed } = await located(ctx, file);
         const view = input.command === "view";
         // Outside the worktree the user allows it before it's read (a failed match would say what's there), once.
         const early = outside && input.command !== "create";
         if (early) await approveOutside(ctx, toolCallId, view ? "read_file" : "str_replace_based_edit_tool", { verb: view ? "Read" : "Edit", path: full });
+        // Where it leads couldn't be found: asked of as it's given, then failed.
+        if (failed && !early) await approveOutside(ctx, toolCallId, "str_replace_based_edit_tool", { verb: "Write", path: full });
+        if (failed) throw failed;
         const write = async (text: string, summary: string, done: string) => {
           // A file made outside the worktree asks here; one changed there asked before it was read.
           if (outside && !early) await approveOutside(ctx, toolCallId, "str_replace_based_edit_tool", { verb: "Write", path: full, detail: `(${text.split("\n").length} lines)` });
@@ -131,8 +134,9 @@ export function editTools(ctx: WorktreeContext) {
         limit: z.number().int().min(1).max(2000).optional().describe("How many lines (default 1000)"),
       }),
       execute: async ({ path: file, offset = 1, limit = 1000 }, { toolCallId }): Promise<FileOutput | { path: string; totalLines: number; content: string }> => {
-        const { full, outside } = await located(ctx, file);
+        const { full, outside, failed } = await located(ctx, file);
         if (outside) await approveOutside(ctx, toolCallId, "read_file", { verb: "Read", path: full });
+        if (failed) throw failed;
         const asFile = await readAsFile(full, file);
         if (asFile) return asFile;
         const text = await readFile(full, "utf8");
@@ -144,10 +148,11 @@ export function editTools(ctx: WorktreeContext) {
       description: "Create a file, or replace all of one's contents (to change part of one, use edit_file). The user is asked first.",
       inputSchema: z.object({ path: where, content: z.string() }),
       execute: async ({ path: file, content }, { toolCallId }) => {
-        const { full, outside } = await located(ctx, file);
+        const { full, outside, failed } = await located(ctx, file);
         const lines = `(${content.split("\n").length} lines)`;
         if (outside) await approveOutside(ctx, toolCallId, "write_file", { verb: "Write", path: full, detail: lines });
         else await approve(ctx, toolCallId, "write_file", `Write ${file} ${lines}`);
+        if (failed) throw failed;
         await mkdir(path.dirname(full), { recursive: true });
         await writeFile(full, content);
         return { path: file, written: true };
@@ -157,9 +162,10 @@ export function editTools(ctx: WorktreeContext) {
       description: "Replace text in a file. old_string must appear exactly once (include enough context), unless replace_all is set. The user is asked first.",
       inputSchema: z.object({ path: where, old_string: z.string().min(1), new_string: z.string(), replace_all: z.boolean().optional() }),
       execute: async ({ path: file, old_string, new_string, replace_all }, { toolCallId }) => {
-        const { full, outside } = await located(ctx, file);
+        const { full, outside, failed } = await located(ctx, file);
         // Outside the worktree the user allows it before it's read: a failed match would say what's there.
         if (outside) await approveOutside(ctx, toolCallId, "edit_file", { verb: "Edit", path: full });
+        if (failed) throw failed;
         const text = await readFile(full, "utf8");
         const count = text.split(old_string).length - 1;
         if (count === 0) throw new Error(`old_string isn't in ${file}.`);
@@ -183,6 +189,7 @@ async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCal
   const away = where ? await located(ctx, where) : null;
   if (away?.outside) {
     await approveOutside(ctx, toolCallId, "grep", { verb: "Search", path: away.full });
+    if (away.failed) throw away.failed;
     const cwd = path.dirname(away.full);
     return { cwd, plain: true, scope: `./${path.basename(away.full)}`, base: path.join(cwd, path.sep) };
   }

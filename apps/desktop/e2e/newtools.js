@@ -446,11 +446,15 @@ const server = http.createServer((req, res) => {
   const key = path.join(WORK, "id_rsa");
   fs.mkdirSync(loop);
   fs.writeFileSync(key, "PRIVATE-KEY");
-  // "s" its own folder, in the worktree, fifty times over (more links than the system follows), then a link out: an error.
+  // "s" its own folder, in the worktree, fifty times over (more links than the system follows), then a link out: where it
+  // leads can't be found, so it's asked of as it's given (nothing on disk told of before), and then it fails.
   fs.symlinkSync(".", path.join(loop, "s"));
   fs.symlinkSync(key, path.join(loop, "key"));
-  let denied = await readDenied(`loop/${"s/".repeat(50)}key`);
-  check(!denied.read && denied.said === null && denied.call?.state === "output-error", "fifty links back into the worktree, then one out: an error, never read unasked", denied);
+  const fifty = `loop/${"s/".repeat(50)}key`;
+  let denied = await readDenied(fifty);
+  check(!denied.read && denied.said === `Read ${path.join(FEATURE, fifty)}, outside this worktree` && denied.call?.state === "output-error", "fifty links back into the worktree, then one out: asked of as given, never read", denied);
+  ({ message } = await ask(C, tool("read_file", { path: fifty }), { during: answer("Allow") }));
+  check(partOf(message, "tool-read_file")?.state === "output-error" && !JSON.stringify(message).includes("PRIVATE-KEY"), "and allowed, it fails: still never read", partOf(message, "tool-read_file"));
   // A link up past a name that isn't there ("x/..", which the system won't follow though its words cancel), then one out:
   // what's under the first looked at again where it leads, so it asks of the file it comes to.
   fs.symlinkSync("x/..", path.join(loop, "up"));
@@ -546,9 +550,10 @@ const server = http.createServer((req, res) => {
   const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
   const linkedWrite = { title: "GPT chat", body: `Allow a file change: Write ${linkedTo}, outside this worktree (1 lines)` };
   const keyRead = { title: "GPT chat", body: `Allow reading a file: Read ${key}, outside this worktree` };
+  const fiftyRead = { title: "GPT chat", body: `Allow reading a file: Read ${path.join(FEATURE, fifty)}, outside this worktree` };
   const controlRead = { title: "GPT chat", body: `Allow reading a file: Read ${WORK}/a\\u{202E}txt.plist, outside this worktree` };
-  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, keyRead, controlRead]),
-    "so far six notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, where links led, and the name with a control in it", await notes());
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, fiftyRead, fiftyRead, keyRead, controlRead]),
+    "so far eight notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, fifty links (asked of as given) twice, where links led, and the name with a control in it", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
   await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });

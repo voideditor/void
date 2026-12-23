@@ -1920,7 +1920,8 @@
   display: contents;
 }
 
-.menu-value + .menu-sub-chevron {
+/* Before a submenu's chevron, what's picked in it, or its key (Group's G): the chevron right after it. */
+:is(.menu-value, .menu-key) + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;
 }

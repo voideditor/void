@@ -4,7 +4,7 @@ import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
 import type { Dragged } from "./sessionDrag";
 import { chatState, goingOf, type ChatState } from "./sessionState";
-import { tabNames, type AgentChat, type Shell } from "./shell";
+import type { AgentChat, Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
 
 const NO_LINES = { added: 0, removed: 0 };
@@ -54,6 +54,9 @@ function draggedOf(shell: Shell, { branch, chat }: AgentChat, label: string): Dr
   return { kind: "tab", id: chat.id, session: root.id, projectId: chat.projectId, label };
 }
 
+/** A session's own tab's name, as its row has it: its title (another coding agent's chat with no session, Chat). */
+export const ownTabLabel = ({ taskRoot, agentThread, thread }: Pick<Shell, "taskRoot" | "agentThread" | "thread">): string => taskRoot?.title ?? (agentThread ? "Chat" : (thread?.title ?? "Chat"));
+
 /** The tab bar of a session of yours: another of your sessions dragged onto it joins it (sessionDrag.tsx). */
 export function tabBarOf({ taskRoot: root, state }: Pick<Shell, "taskRoot" | "state">): { session: string; projectId: string | null } | undefined {
   return root && ownsSession(root, state.accountId) ? { session: root.id, projectId: root.projectId } : undefined;
@@ -76,8 +79,6 @@ export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<
     // A branch's agent goes with its branch, one working here with its chat: asking first, either way.
     onClose: () => (branch && task ? actions.removeAgent(chat.id, task.projectId, branch.path, label) : actions.remove(chat.id, label)),
   });
-  const all = agentChats ?? [];
-  // Named as links to them are too (tabNameOf): Agent 1, 2…
-  const names = tabNames(all);
-  return all.map((a) => toTab(a, names.get(a.chat.id) ?? ""));
+  // Each by its own name, as a session is (the user's call, Dec 22: "they all get the name of their session").
+  return (agentChats ?? []).map((a) => toTab(a, a.chat.title));
 }

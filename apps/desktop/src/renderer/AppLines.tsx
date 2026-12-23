@@ -8,7 +8,6 @@ import { ChatButton, ChatOf, Markdown } from "./Markdown";
 import { MenuOn } from "./RightClickMenu";
 import { Caret } from "./ui/Caret";
 import { useAppState } from "./queries";
-import { tabNameOf } from "./shell";
 import { agentLabel, CallIcon, commandPreview, inputOf, isRecord, menuOf, running, WorkLinks, type Part } from "./ToolCall";
 
 export const chevron = <ChevronRight size={12} className="tool-call-chevron" />;
@@ -73,7 +72,8 @@ function AgentName({ id, name }: Pick<AgentLineProps, "id" | "name">) {
   const chat = useContext(ChatOf);
   const links = useContext(WorkLinks);
   const local = state?.threads.find((t) => t.id === id);
-  if (local && state) return <ChatButton chat={id} cut>{tabNameOf(state, id) ?? agentLabel(name || local.title)}</ChatButton>;
+  // A chat here by its name as it is now (a tab's, its session's: never its place).
+  if (local) return <ChatButton chat={id} cut>{local.title}</ChatButton>;
   const work = chat ? state?.work[chat]?.find((w) => w.kind === "agent" && w.id === id) : undefined;
   if (work && links) return <button type="button" className="chat-link link label" onClick={() => links.open(id)}>{work.title}</button>;
   return <bdi className="label">{agentLabel(name)}</bdi>;

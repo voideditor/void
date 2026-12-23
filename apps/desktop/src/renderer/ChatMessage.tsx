@@ -10,7 +10,6 @@ import { MessageSender, useMessageFold } from "./MessageText";
 import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
-import { tabNameOf } from "./shell";
 import { ActivityDot } from "./stateIcons";
 import { Tip } from "./Tip";
 import { CallIcon, failedCall, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
@@ -125,7 +124,7 @@ function LocalRoute(props: RouteProps) {
   const away = useAway(props.id);
   const local = state?.threads.find((thread) => thread.id === props.id);
   if (!local || !state) return <RouteLabel {...props} />;
-  const title = tabNameOf(state, local.id) ?? (props.title || local.title);
+  const title = props.title || local.title;
   return <RouteLabel {...props} title={title} chat={local.id} away={away} />;
 }
 

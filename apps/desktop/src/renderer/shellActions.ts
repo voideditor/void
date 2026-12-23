@@ -19,7 +19,7 @@ import type { NewTask } from "./NewChat";
 import { addFolder, created, makeProject } from "./projectMaking";
 import type { NewProjectAsk } from "./newProject";
 import { aiSettingsKey, chatOriginQuery, editThread, openWhenRead, queryClient, refreshWorktree, renameProject, restoreWorktree, setProjectFolder, setUpProject, settingsProject, stateKey, statusQuery, unarchive, updateState, useStableCallbacks } from "./queries";
-import { botPage, boxAt, boxOf, showing, tabNames, type Box, type Shell, type View } from "./shell";
+import { botPage, boxAt, boxOf, showing, type Box, type Shell, type View } from "./shell";
 import { focusSideChat, newSideChat } from "./SideChats";
 import { chooseBrowser, closedSide, closeFile, closeSide, openBrowser, openFile, openSide, showKey, tabsOf, withPanes, type Panes, type SideTab } from "./sideTabs";
 import { boardTarget, type Target } from "./target";
@@ -199,22 +199,22 @@ function projectActions(s: Shell) {
 }
 
 /**
- * A task's Main agent's × (its own chat's tab), asked first as a tab's × is: with agents, its red button a menu of them,
- * opening as it's pointed at, the one picked taking over (its conversation the Main agent's, its own chat and tab gone);
- * with none, Start new, a new Main agent there. Either way the old one's chat goes; the task stays as it was.
+ * A session's own tab's × (its first, its Main agent's), asked first as a tab's × is: with other tabs, its red button a menu of
+ * them, opening as it's pointed at, the one picked taking over (its conversation the session's own, its own chat and tab
+ * gone); with none, Start new, a new chat there. Either way the old one's chat goes; the session stays as it was.
  */
 function closeManager(s: Shell) {
   void (async () => {
     const root = s.taskRoot;
     if (!root) return;
-    const names = tabNames(s.agentChats ?? []);
     const agents = s.agentChats ?? [];
+    const title = `Close “${root.title}”?`;
     let picked: string | null;
     if (agents.length > 0) {
-      const choices = agents.map((a) => ({ value: a.chat.id, label: names.get(a.chat.id) ?? a.chat.title }));
-      picked = await s.choose({ title: "Close Main agent?", description: "Deletes its chat. The agent you pick takes over.", action: "Replace", danger: true, choices });
+      const choices = agents.map((a) => ({ value: a.chat.id, label: a.chat.title }));
+      picked = await s.choose({ title, description: "Deletes its chat. The tab you pick takes over as this session's own.", action: "Replace", danger: true, choices });
     } else {
-      picked = (await s.confirm({ title: "Close Main agent?", description: "Deletes the chat and starts a new one. Can't be undone.", action: "Start new", danger: true })) ? "" : null;
+      picked = (await s.confirm({ title, description: "Deletes the chat and starts a new one. Can't be undone.", action: "Start new", danger: true })) ? "" : null;
     }
     if (picked === null) return;
     await updateState(() => api.replaceManager(root.id, picked || null), (st) => ({ ...st, threads: st.threads.filter((t) => t.id !== picked) }));

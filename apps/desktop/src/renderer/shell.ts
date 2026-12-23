@@ -132,16 +132,13 @@ function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): A
   return [...inWorktree, ...linked].sort((a, b) => byTabOrder(a.chat, b.chat));
 }
 
-/** A task's agents' tabs' names (docs/design.md, A task), by their chats: Agent 1, 2… by age. */
-export const tabNames = (agents: AgentChat[]): Map<string, string> => new Map(agents.map((a, i) => [a.chat.id, `Agent ${i + 1}`]));
-
-/** A chat's tab's name on its task's page, as its tab has it (Agent 1, 2…): none for a task's own chat, or one in no task. */
-export function tabNameOf(state: AppState, chatId: string): string | null {
-  const chat = state.threads.find((t) => t.id === chatId);
-  const root = chat && taskRootOf(state, chat);
-  if (!chat || !root || root.id === chat.id) return null;
-  const project = state.projects.find((p) => p.id === chat.projectId);
-  return tabNames(agentsOf(state.threads, project?.git ? taskAt(project, chat) : null, root)).get(chat.id) ?? null;
+/**
+ * A session's tabs but its own (docs/design.md, A task), in their order: each its chat, named as a session is, by its
+ * title (the user's call, Dec 22: "they all get the name of their session"), never by its place.
+ */
+export function sessionTabsOf(state: AppState, root: ThreadInfo): AgentChat[] {
+  const project = state.projects.find((p) => p.id === root.projectId);
+  return agentsOf(state.threads, project?.git ? taskAt(project, root) : null, root);
 }
 
 /** A box's board: its project's (with a worktree picked in the box, that's the box's); with none, every project's. */

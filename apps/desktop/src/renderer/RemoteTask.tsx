@@ -101,11 +101,11 @@ export function RemoteTaskPage({ task, viewer, shownId, setShownId, crumb, setup
       </header>
       <header className="bar main-header">
         <MainTabs
-          manager
+          label={task.title}
           view={shown && shown !== manager ? agentTabValue(shown.id) : "chat"}
           onChange={() => setShownId(null)}
           onClose={null}
-          agents={agents.map((chat, i) => ({ key: chat.id, label: `Agent ${i + 1}`, onPick: () => setShownId(chat.id) }))}
+          agents={agents.map((chat) => ({ key: chat.id, label: chat.title, onPick: () => setShownId(chat.id) }))}
         />
       </header>
       <Find id={findKey(task, shown)} region="main" />

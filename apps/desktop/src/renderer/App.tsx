@@ -12,7 +12,7 @@ import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, reachTab, tabBarOf, tabState } from "./taskTabs";
+import { agentTabs, linesOf, ownTabLabel, reachTab, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, useHeldKept } from "./chatMessages";
@@ -351,14 +351,14 @@ function useTaskStatusFocus({ task, taskRoot, agentChats }: PageProps["shell"]) 
 
 /** Selecting the main tab returns to the task's own chat. */
 function TaskTabs({ shell, actions }: PageProps) {
-  const { thread, taskRoot: chat, agentChats, agentThread } = shell;
+  const { thread, taskRoot: chat, agentChats } = shell;
   const shownAgent = agentChats?.find((a) => a.chat.id === thread?.id);
   const pickMain = () => { if (chat && shownAgent) shell.pickThread(chat.id); };
   const statuses = useProjectStatus(shell.task?.projectId ?? null);
   useTaskStatusFocus(shell);
   return (
     <MainTabs
-      manager={!!chat || !agentThread}
+      label={ownTabLabel(shell)}
       state={tabState(shell, chat)}
       view={shownAgent ? agentTabValue(shownAgent.key) : "chat"}
       // A task's page (its agents' + there): its slot from the first frame, its worktree made or not yet.

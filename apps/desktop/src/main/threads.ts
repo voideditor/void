@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import { changedSettings, inheritedSettings, kindOf, newSettings, putSettings, type SettingsChange } from "../shared/chatSettings";
 import { boardGroupOf, moveTo } from "../shared/kanban";
 import { chatFamily, chatTitle, givenOf, namesOf, userMessage } from "../shared/newChat";
-import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type ThreadHead, type Worktree } from "../shared/types";
+import { ownsSession, isAside, NO_PROJECT, type CreateThreadInput, type Recurring, type Thread, type Worktree } from "../shared/types";
 import { branchOf } from "./agent/agentTools";
 import { cutOff } from "./agent/agents";
 import { incomingSaved } from "./agent/incoming";
-import { aiSettings, nameTask, replyTo } from "./ai";
+import { aiSettings, replyTo } from "./ai";
+import { nameByModel, nameTab, NEW_TAB } from "./chatNames";
 import { track, trackStatusChange } from "./analytics";
 import { nameBotByModel, nameNewBot } from "./botNames";
 import { keepLatest } from "./chatSettings";
@@ -29,7 +30,7 @@ import { allowWaiting, questionsAtSend } from "./requests";
 import { liveProject, loadState, oneLine, say, stateChanged, stated, statedIfThere, steered, stopChat } from "./state";
 import { acceptTeammate, appendSteers, type TeammateMessage } from "./steering";
 import { isThreadId, type StoredProject } from "./store";
-import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
+import { goOnPastMerge, newWorktree } from "./taskLife";
 
 /** Use the selected worktree or create one when the project has a folder. */
 async function worktreeFor(project: StoredProject | null, { worktreePath, baseBranch }: CreateThreadInput, name: string) {
@@ -97,26 +98,6 @@ export async function createThread(input: CreateThreadInput, repeat?: { automati
   return thread.id;
 }
 
-/**
- * A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. The new
- * worktree made for it, on a branch named after its first line, its branch named after the model's name then (nameBranch):
- * first, so the page's told of both at once, and draws them in one go.
- */
-async function nameByModel(threadId: string, was: string, text: string, worktree: Worktree | null): Promise<void> {
-  const name = await nameTask(text);
-  if (!name || name === was) return;
-  const renamed = await store
-    .update(threadId, (thread) => {
-      if (thread.title !== was) return false;
-      thread.title = name;
-      return true;
-    })
-    .catch(() => false);
-  if (!renamed) return;
-  if (worktree) await nameBranch(worktree, name).catch((err: unknown) => console.error("couldn't name a task's branch after it:", err));
-  stateChanged();
-}
-
 /** A recurring task, due: its task asked its words again, as the user would; with none (the first time, or it's gone), made. */
 export async function makeRecurring(r: Recurring, hasCustomTitle = false): Promise<void> {
   const [task] = (await store.threads()).filter((t) => t.recurringId === r.id && !t.archivedAt).sort((a, b) => b.createdAt - a.createdAt);
@@ -166,15 +147,20 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
       await steered(threadId, text, files, source);
     }
   } else {
-    await store.update(threadId, (thread) => {
+    const naming = await store.update(threadId, (thread) => {
       appendSteers(thread);
       thread.updatedAt = Date.now();
+      // A new tab's first message names it, as a session's does: its first line at once, the model's name after (nameTab).
+      const named = thread.role === "agent" && thread.title === NEW_TAB && text.trim() !== "";
+      if (named) thread.title = chatTitle("", text);
       const message = userMessage({ ...source, typed: text, files, createdAt: thread.updatedAt });
       thread.messages.push(message);
       noteTeamSend(thread, message);
+      return named;
     });
     // A reply may have started after the page chose the idle-chat path. Its cursor skips inputs already in the prompt.
     going(threadId)?.onQueued?.();
+    if (naming) void nameTab(threadId, text);
   }
   skipQuestions();
   track("message_sent", { kind: "message", with_files: files.length > 0 });
@@ -207,10 +193,11 @@ async function agentPlace(projectId: string | null, task: { id: string; worktree
 }
 
 /**
- * A task's new agent saved, as `id`: a plain chat with the latest settings a task's chats start with, Agent N among the task's agents (its branches' too), on a
- * branch of its own (agentPlace); a task with no worktree's, linked to its own chat till it has one (startThread).
+ * A task's new tab saved, as `id`: a plain chat with the latest settings a task's chats start with, named `title` (New
+ * session till its first message names it: nameTab), on a branch of its own named after it (agentPlace); a task with no
+ * worktree's, linked to its own chat till it has one (startThread).
  */
-export function saveAgent(id: string, task: string): Promise<void> {
+export function saveAgent(id: string, task: string, title = NEW_TAB): Promise<void> {
   return makingAgents(async () => {
     const threads = (await store.threads()).filter((t) => !t.archivedAt);
     // By its worktree; or by its own chat, a task with none (or whose worktree was made as + was pressed: the page asked by its
@@ -218,10 +205,7 @@ export function saveAgent(id: string, task: string): Promise<void> {
     const manager = threads.find((t) => t.worktreePath === task && !t.role) ?? threads.find((t) => t.id === task && !t.role);
     if (!manager) throw new Error("Session not found.");
     const { projectId, worktreePath, worktreeLabel } = manager;
-    const { branches } = await store.layout();
-    const inTask = (t: ThreadHead) => (worktreePath === null ? t.taskId === manager.id : t.worktreePath !== null && (t.worktreePath === worktreePath || branches[t.worktreePath] === worktreePath));
     const now = Date.now();
-    const title = `Agent ${threads.filter((t) => t.role === "agent" && inTask(t)).length + 1}`;
     const place = worktreePath === null ? { worktreePath, worktreeLabel, taskId: manager.id } : await agentPlace(projectId, { id: manager.id, worktreePath, worktreeLabel }, title);
     const thread: Thread = { id, projectId, ...place, title, createdAt: now, updatedAt: now, ...newSettings(await aiSettings(), "main"), role: "agent", parentId: manager.id, ...(await origin(manager)), messages: [] };
     await store.saveThread(thread);

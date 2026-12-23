@@ -61,10 +61,10 @@ export async function sessionOf(store: Store, chat: ThreadHead): Promise<ThreadH
  */
 export async function startSession(store: Store, session: ThreadHead, { title, prompt }: { title: string; prompt: string }): Promise<string> {
   const id = randomUUID();
-  await saveAgent(id, session.id);
+  // Its branch named after it.
+  await saveAgent(id, session.id, title);
   const sender = await currentSender();
   await store.update(id, (thread) => {
-    thread.title = title;
     const message = userMessage({ id: randomUUID(), typed: prompt, files: [], createdAt: Date.now(), ...(sender && { sender }) });
     thread.messages.push(message);
     noteTeamSend(thread, message);

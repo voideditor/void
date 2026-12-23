@@ -62,18 +62,20 @@ export function reviewerIcon(review: Review | undefined) {
 }
 
 /**
- * Across the chat's header: the chat's tab (Main agent for a task), its agents' tabs, then + for another (⌘T).
+ * Across the chat's header: the session's own tab, first, named as the session is (`label`), then its other tabs, each named
+ * as its chat is, then + for another (⌘T).
  */
-export function MainTabs({ view, manager = false, state, lines, read, onChange, onClose, agents = [], onAddAgent, into }: {
+export function MainTabs({ view, label, state, lines, read, onChange, onClose, agents = [], onAddAgent, into }: {
   /** The session shown, its own chat's: another session of its project dropped on the bar joins it (sessionDrag.tsx). */
   into?: { session: string; projectId: string | null } | undefined;
+  /** The session's own tab's name: its title, as its row has it. */
+  label: string;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
   /** As its tab's reached (AgentTab's). */
   read?: (() => void) | undefined;
   /** The tab shown: the chat's, or an agent's (`agentTabValue`). */
   view: string;
-  manager?: boolean;
   state?: AgentTab["state"];
   onChange: () => void;
   /** The owner can replace the Main agent after confirming. */
@@ -85,7 +87,7 @@ export function MainTabs({ view, manager = false, state, lines, read, onChange, 
   const scrollbar = useTabScrollbar(list);
   useShownTabInView(list, view);
   const tabs: (AgentTab & { value: string })[] = [
-    { key: "chat", value: "chat", label: manager ? "Main agent" : "Chat", state, onPick: onChange, lines, read, onClose },
+    { key: "chat", value: "chat", label, state, onPick: onChange, lines, read, onClose },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
   const { session, projectId } = into ?? {};

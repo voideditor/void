@@ -10,7 +10,6 @@ import { decoded, FileLink, parseFileRef, useFileLinks } from "./fileLinks";
 import { Tip } from "./Tip";
 import { useAppState } from "./queries";
 import { crumbsOf, taskOf } from "./chatCrumbs";
-import { tabNameOf } from "./shell";
 import { CrumbSeparator } from "./ui/CrumbSeparator";
 import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
@@ -125,12 +124,6 @@ function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> &
   return <ChatLink chat={chat}>{children}</ChatLink>;
 }
 
-/** An agent's name as its tab on its task's page has it (Agent 1, 2…), if it's one of a task's agents here. */
-function useTabName(chat: string): string | null {
-  const state = useAppState();
-  return state ? tabNameOf(state, chat) : null;
-}
-
 /**
  * Where a chat is, whole (crumbsOf), if it's away: in another task than the chat the link's in (ChatOf), or the link's in
  * none; null if it's in the same one, or this computer doesn't have it.
@@ -144,10 +137,9 @@ export function useAway(chat: string | undefined): string[] | null {
   }, [state, here, chat]);
 }
 
-/** A link to a chat (docs/design.md, Link): an agent's named as its tab is (Agent 1…), any other's by its words; clicked, it opens. */
+/** A link to a chat (docs/design.md, Link): by its words; clicked, it opens. */
 function ChatLink({ chat, children }: { chat: string; children: ReactNode }) {
-  const tab = useTabName(chat);
-  return <ChatButton chat={chat} away={useAway(chat)}>{tab ?? children}</ChatButton>;
+  return <ChatButton chat={chat} away={useAway(chat)}>{children}</ChatButton>;
 }
 
 /**
@@ -175,10 +167,9 @@ export const ChatOf = createContext<string | null>(null);
  */
 function PreviewLink({ chat, id, children }: { chat: string; id: string; children: ReactNode }) {
   const here = useContext(ChatOf);
-  const tab = useTabName(chat);
   const title = useAppState()?.threads.find((t) => t.id === chat)?.title;
-  // Its agent, unless it's the chat it's in (or one this computer doesn't have): by its tab's name, else its chat's.
-  const agent = chat === here ? undefined : (tab ?? title);
+  // Its agent, unless it's the chat it's in (or one this computer doesn't have): by its chat's name.
+  const agent = chat === here ? undefined : title;
   const open = () => void api.previewOpen(id, here).catch((err: unknown) => showError("Couldn’t open the preview", err));
   return (
     <button type="button" className="chat-link link preview-link" onClick={open}>

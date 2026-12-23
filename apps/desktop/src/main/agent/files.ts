@@ -205,25 +205,56 @@ const WILD = /[*?[\]{}()!\\]/;
 const MAX_PATTERN = 4096;
 
 /**
- * What a glob pattern may ask of picomatch, which makes it a regular expression that backtracks: each * a loop over a name's
- * letters, each ** over a path's names, each {…} or (…) a choice, every way tried for each file before it's passed over.
- * Past these, a long file name (which an agent can make) takes the main process minutes, frozen: in a name of 255 letters,
- * three * take 5 ms, four 0.3 s, six minutes; three ** in a path 500 deep, 0.2 s. Within them, 16 µs a crafted file.
- * Extglobs (+(*)) are off: one alone took 2.5 s on 25 letters.
+ * What a glob pattern may ask of picomatch, which makes it a regular expression that backtracks, every way tried for each file
+ * before it's passed over: each * a loop over a name's letters, each ** over a path's names, each {…} a choice. Past these,
+ * a long file name (which an agent can make) takes the main process minutes, frozen. On names of 255 letters: three * in one
+ * take 5 ms, four 0.3 s, six minutes; two in each of two names 15 ms, of three 3.7 s; three ** in a path 500 deep, 0.2 s;
+ * {…} making 4096 combinations before two *, 0.2 s (64, 0.8 ms). Within them, under a ms a crafted file (0.2 s for 1000 of
+ * them, the worst way). Extglobs are off (+(*) took 2.5 s on 25 letters), and what picomatch passes through as
+ * regular-expression syntax is refused (rawRegex).
  */
-const LIMIT = { stars: 3, globstars: 2, inAName: 2, groups: 4, choices: 32 };
+const LIMIT = { globstars: 2, inAName: 2, choices: 16 };
 
-/** Why `pattern` is more than glob can match quickly; null if it isn't. A run of * (**) is one. */
+/**
+ * Whether `pattern` has regular-expression syntax picomatch leaves as it is: a + after ], } or ) (a repeat: ([ -~]+)+ runs
+ * over a path of 40 letters for hours), and ( ) | (groups and choices of its own). Each escaped (\+) is its letter.
+ */
+function rawRegex(pattern: string): boolean {
+  for (let i = 0, last = ""; i < pattern.length; i++) {
+    const letter = pattern[i] ?? "";
+    if (letter === "\\") {
+      i++;
+      last = "";
+    } else if (letter === "(" || letter === ")" || letter === "|" || (letter === "+" && (last === "]" || last === "}" || last === ")"))) return true;
+    else last = letter;
+  }
+  return false;
+}
+
+/** How many ways a pattern's {…} can match together: each group's choices (a nested one's too) multiplied, past LIMIT stopped. */
+function choices(pattern: string): number {
+  const open: number[] = [];
+  let product = 1;
+  for (let i = 0; i < pattern.length && product <= LIMIT.choices; i++) {
+    const letter = pattern[i];
+    if (letter === "\\") i++;
+    else if (letter === "{") open.push(1);
+    else if (letter === "," && open.length > 0) open.push((open.pop() ?? 1) + 1);
+    else if (letter === "}" && open.length > 0) product *= open.pop() ?? 1;
+  }
+  return product;
+}
+
+/** Why `pattern` is more than glob can match quickly; null if it isn't. A run of * is one; a name of only * is a **. */
 function tooHard(pattern: string): string | null {
-  const runs = (words: string) => words.match(/\*+/g) ?? [];
-  const stars = runs(pattern);
-  const fits =
-    stars.length <= LIMIT.stars &&
-    stars.filter((run) => run.length > 1).length <= LIMIT.globstars &&
-    pattern.split("/").every((name) => runs(name).length <= LIMIT.inAName) &&
-    (pattern.match(/[{(]/g)?.length ?? 0) <= LIMIT.groups &&
-    (pattern.match(/[,|]/g)?.length ?? 0) <= LIMIT.choices;
-  return fits ? null : `${pattern} is more than glob can match quickly: at most 3 * or ** (2 of them **, and 2 in one name), and 4 {…} or (…) with 32 choices in all. Use a simpler pattern, or grep.`;
+  if (rawRegex(pattern)) return `${pattern} has regular-expression syntax glob doesn't take: a + after ], } or ), or ( ) |. For one of several, use {a,b}.`;
+  const names = pattern.split("/");
+  const globstar = (name: string) => /^\*{2,}$/.test(name);
+  const runs = names.map((name) => (globstar(name) ? 0 : (name.match(/\*+/g)?.length ?? 0)));
+  if (names.filter(globstar).length > LIMIT.globstars || runs.some((n) => n > LIMIT.inAName) || runs.filter((n) => n === LIMIT.inAName).length > 1) {
+    return `${pattern} has more * than glob can match quickly: at most 2 **, and 2 * in one of its names (1 in each other). Use a simpler pattern, or grep.`;
+  }
+  return choices(pattern) > LIMIT.choices ? `${pattern}'s {…} make more than ${LIMIT.choices} combinations: use fewer, or glob for them in turn.` : null;
 }
 
 /**
@@ -270,7 +301,7 @@ export function searchTools(ctx: WorktreeContext) {
   return {
     glob: tool({
       description:
-        "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first. At most 3 * or ** in a pattern (2 in one name) and 4 {…}.",
+        "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first. At most 2 **, and 2 * in one name (1 in each other); {a,b} for choices, no ( ) | or regex +.",
       inputSchema: z.object({ pattern: z.string().max(MAX_PATTERN) }),
       // Where it looks is its pattern's start, as it is on disk (located): outside the worktree, once the user allows it, its
       // files by their full paths. tinyglobby is given the rest, from there, and mustn't start anywhere else.

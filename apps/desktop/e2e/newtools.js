@@ -712,7 +712,13 @@ const server = http.createServer((req, res) => {
   check(globs.said === null && globs.call?.state === "output-error" && Date.now() - sent < 10_000, "a 5000-character pattern is refused at once", { said: globs.said, state: globs.call?.state, ms: Date.now() - sent });
   // So is one with more * than glob can match quickly: each a loop over a name's letters, ten of them took a long name forever.
   globs = await globbed("*a*a*a*a*a*a*a*a*a*a*b");
-  check(globs.said === null && !!globs.call?.errorText?.includes("more than glob can match quickly"), "a pattern of ten * is refused, unasked", globs);
+  check(globs.said === null && !!globs.call?.errorText?.includes("than glob can match quickly"), "a pattern of ten * is refused, unasked", globs);
+  // And regular-expression syntax picomatch passes through as it is: ([ -~]+)+ would run over any path of 40 letters for hours.
+  globs = await globbed("**/([ -~]+)+QQQ");
+  check(globs.said === null && !!globs.call?.errorText?.includes("regular-expression syntax"), "a regular expression's repeat is refused, unasked", globs);
+  // Two * in one name and one in another, as agents write: taken.
+  globs = await globbed("packages/*/src/**/*.test.*");
+  check(globs.said === null && globs.call?.state === "output-available", "packages/*/src/**/*.test.* is taken", globs);
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

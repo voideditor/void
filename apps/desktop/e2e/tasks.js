@@ -4,8 +4,8 @@
 // chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
 // one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column. A chat proposes sessions
-// on a card: a new one (propose_session), skipped or started; another merged into its own (propose_session_merge), its chat
-// then a tab there, its row gone, its work lighting the task's row and its tab.
+// on a card: a new one (propose_session), skipped or started; another merged into its own (propose_session_merge), its chats
+// (another made in its worktree too) then tabs there, its row gone, its work lighting the task's row and its tab.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -503,21 +503,24 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const lines = () => page.locator(`.thread[data-chat="${O.id}"] .tool-call-title`).allInnerTexts();
   check((await lines()).includes(`Started “${proposed.title}”`), "its call's line says it started", await lines());
   await until(async () => saved(M).messages.length >= 2 && !(await replying(M.id)), 20000);
+  // Another chat in its worktree, made there as a board's box makes one: its tab, so it goes with it.
+  const beside = await page.evaluate((worktreePath) => window.api.createThread({ projectId: "p-demo", worktreePath, text: "Check the login page too", title: "Check the login page" }), made?.worktreePath);
+  const B = { id: beside.threadId };
 
-  // ---- propose_session_merge: never this session itself; asked (Merge), the other's chat a tab here, its row gone from the
+  // ---- propose_session_merge: never this session itself; asked (Merge), the other's chats tabs here, its row gone from the
   // board, its worktree this one's branch
   message = await ask(O, tool("propose_session_merge", { session: O.id, reason: "Same work." }));
   check(/That's this session/.test(message.parts?.find((p) => p.type === "tool-propose_session_merge")?.errorText ?? ""), "propose_session_merge with its own session: refused, nothing asked");
   message = await decide(O, tool("propose_session_merge", { session: M.id, reason: "The flaky test is in this work's code." }), "Merge");
-  const joined = saved(M);
+  const [joined, alongside] = [saved(M), saved(B)];
   check(
-    outputOf(message, "propose_session_merge")?.merged === true && joined.role === "agent" && joined.parentId === O.id && !!joined.joinedAt && layout().branches[joined.worktreePath] === OTHER,
-    "propose_session_merge, merged: its chat an agent of this session's, its worktree this one's branch",
-    { output: outputOf(message, "propose_session_merge"), role: joined.role, parentId: joined.parentId, branch: layout().branches[joined.worktreePath] },
+    outputOf(message, "propose_session_merge")?.merged === true && [joined, alongside].every((t) => t.role === "agent" && t.parentId === O.id && !!t.joinedAt) && layout().branches[joined.worktreePath] === OTHER,
+    "propose_session_merge, merged: its chats (its own, the one beside it) agents of this session's, its worktree this one's branch",
+    { output: outputOf(message, "propose_session_merge"), roles: [joined.role, alongside.role], parents: [joined.parentId, alongside.parentId], branch: layout().branches[joined.worktreePath] },
   );
-  check(JSON.stringify(outputOf(message, "propose_session_merge")?.tabs?.map((t) => t.tab)) === JSON.stringify(["Agent 1"]), "and its tab named, for message_agent");
-  await until(async () => (await page.locator(".main-header .main-tab .label").allInnerTexts()).includes("Agent 1"), 5000);
-  check(JSON.stringify(await page.locator(".main-header .main-tab .label").allInnerTexts()) === JSON.stringify(["Main agent", "Agent 1"]), "its tab here, after the Main agent's", await page.locator(".main-header .main-tab .label").allInnerTexts());
+  check(JSON.stringify(outputOf(message, "propose_session_merge")?.tabs?.map((t) => t.tab)) === JSON.stringify(["Agent 1", "Agent 2"]), "and their tabs named, for message_agent");
+  await until(async () => (await page.locator(".main-header .main-tab .label").allInnerTexts()).includes("Agent 2"), 5000);
+  check(JSON.stringify(await page.locator(".main-header .main-tab .label").allInnerTexts()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2"]), "their tabs here, after the Main agent's, both on its branch", await page.locator(".main-header .main-tab .label").allInnerTexts());
   // Its agent at work: its tab's dot, and this session's row says so.
   await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
   await page.locator(`.thread[data-chat="${M.id}"] .thread-composer textarea`).waitFor();

@@ -91,7 +91,8 @@ const todos = [
   { content: "Round refunds the same way", status: "in_progress" },
   { content: "Test half-cent amounts", status: "pending" },
 ];
-thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
+const TOTALS = randomUUID();
+thread(TOTALS, WT2, "fix-totals", "Fix totals", {
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
@@ -953,6 +954,26 @@ async function teamScreens() {
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
+  // A session an agent proposes (propose_session): its icon and question, what it'd be, why, its first message; Start or
+  // Skip. Then another of the user's merged into this one (propose_session_merge), Fix totals: its two chats tabs here. Skipped.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("chat-proposal"))) {
+    await openTask("Add the checkout flow");
+    await page.locator(".thread-composer textarea").waitFor();
+    const card = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
+    const proposals = [
+      ["chat-proposal", "propose_session", { title: "Fix the flaky login test", prompt: "The login test fails one run in five. Find why and fix it, then run it ten times.", reason: "It's apart from the checkout work." }],
+      ["chat-proposal-merge", "propose_session_merge", { session: TOTALS, reason: "Both change how totals round, so they should land together." }],
+    ];
+    for (const [name, tool, input] of proposals) {
+      await page.fill(".thread-composer textarea", `/tool ${tool} ${JSON.stringify(input)}`);
+      await page.press(".thread-composer textarea", "Enter");
+      await card.getByRole("button", { name: "Skip", exact: true }).waitFor();
+      await shot(name);
+      await card.getByRole("button", { name: "Skip", exact: true }).click();
+      await until(async () => !(await replying(CHAT)), 30000);
+    }
+  }
+
   await openTask("Fix totals");
   await page.locator(".thread-composer textarea").waitFor();
   await page.locator(".messages:not([hidden]) .chat-plan .todo-step.in_progress").waitFor();
@@ -973,6 +994,23 @@ async function teamScreens() {
     await group.locator(".compacted .tool-call-head").click();
     await group.locator(".compacted-summary").waitFor();
     await shot("chat-compacted");
+  }
+  // A tab's agent at work, among more than one: Beacon before its name, as its task's row has it for them all (tabAttention).
+  if (!ONLY.length || ONLY.includes("task-tab-running")) {
+    const tab = (name) => page.locator(".main-header .main-tab", { hasText: name });
+    await tab("Agent 1").click();
+    const composer = page.getByTestId("conversation").locator(".thread-composer textarea");
+    await composer.fill('/tool bash {"command":"sleep 5"}');
+    await composer.press("Enter");
+    await tab("Main agent").click();
+    const beacon = page.locator('.main-header .main-tab-item:has-text("Agent 1") .activity-dot[data-activity="running"]');
+    await beacon.waitFor();
+    await page.mouse.move(0, 0);
+    await shot("task-tab-running");
+    await beacon.waitFor({ state: "detached", timeout: 30000 });
+    // Its reply seen, so nothing's new on the board after.
+    await tab("Agent 1").click();
+    await tab("Main agent").click();
   }
 
   await openTask("Add the checkout flow", { button: "right" });

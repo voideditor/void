@@ -1359,7 +1359,7 @@ for a new session its first message as it'll be sent (Code, 240 tall at most, th
 **Skip**; no default submit, so only a click starts or merges one. Started, the session is made in the proposing chat's
 project, shared as its session is, as the board's box makes one (in a repository, a worktree of its own off the checkout),
 its first message the user's, and its reply starts: its row comes as its worktree's made, as an agent's tab does. Merged, the
-other session's own chat and its agents become agent tabs of this one (Agents). The call's line says how it went: “Started
+other session's chats (its own, its agents, any beside it) become agent tabs of this one (Agents). The call's line says how it went: “Started
 “Fix the flaky login test””, “Merged “Fix login” into this session”, or Skipped. Sending a message skips a proposal waiting,
 as it does a plugin's.
 
@@ -1711,7 +1711,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Escape or an empty title keeps the original. A teammate’s title is read-only.
   The tab bar starts with Main agent, then Agent 1, Agent 2…,
   oldest first (one merged in from a session of its own, after those there as it joined, so theirs keep their names:
-  `Thread.joinedAt`), each with its × (an agent on a branch, its branch too), which deletes it after asking. Before a
+  `Thread.joinedAt`), the same chats as its row's (each on a branch a tab: one merged in with its branch's agent too), each
+  with its × (an agent on a branch, its branch too), which deletes it after asking. Before a
   tab's words, what its agent's doing (`tabAttention`), as its row says of them all together: asking you, the orange dot
   (`ActivityDot`, on any tab); with more than one tab, so it's told which, at work (a reply, its background agents or
   commands), Beacon, and cut off by a quit, Interrupted; else nothing;
@@ -1762,8 +1763,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Any chat but a background agent's or a review's can propose sessions, the user deciding on a card (Asks):
   `propose_session`, a new one of its own (its row on the board, its agent asked the prompt); `propose_session_merge`,
   another of the user's sessions in the project (by its chat's id, from list_chats) merged into the chat's own, when both
-  work on the same thing (`main/sessions.ts`). Merged, the other session's own chat and its agents are agents of this one's
-  Main agent (`parentId`; their tabs after those there, in the order they had), its row gone from the board, and this
+  work on the same thing (`main/sessions.ts`). Merged, the other session's chats (its own, its agents, and in a repository
+  any made in its worktree beside it, from a board's box) are agents of this one's Main agent (`parentId`; their tabs
+  after those there, in the order they had; on a branch, each of its chats a tab), its row gone from the board, and this
   one's row says what all of them are doing; in a repository, its worktree and its branches are this one's branches
   (`layout.branches`: Merge branches, history, archive and delete take them with this one's), else each is linked to
   this one's own chat (`taskId`). Its side chats and background agents stay with the chats they're beside or helping.

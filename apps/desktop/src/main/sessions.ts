@@ -16,17 +16,30 @@ import { createThread } from "./threads";
 
 const named = (chat: ThreadHead) => `“${chat.title}”`;
 
+/** How a session's chats are its: a worktree's, in a repository (its branches' too); or linked to its own chat (`taskId`). */
+type Kind = "worktree" | "linked";
+
+async function kindOf(chat: ThreadHead): Promise<Kind> {
+  if (chat.worktreePath === null) return "linked";
+  const project = await liveProject(chat.projectId);
+  return project?.path && (await worktreesOf(project.path)).git ? "worktree" : "linked";
+}
+
+/** A worktree's chats with no role, oldest first: in a repository, its task's own chat, then any made there beside it (a board's box's). */
+const plainChatsIn = async (store: Store, worktree: string) =>
+  (await store.threads()).filter((t) => t.worktreePath === worktree && !t.role && !t.archivedAt && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt);
+
 /**
  * A chat's session, by its own chat (its Main agent's, as its row on the board has it): up its parents (an agent's, one merged
- * in); a side chat's, the chat's it's beside; one of its own on a task's branch (made there from a board's box), its task's.
+ * in); a side chat's, the chat's it's beside; in a repository, its task's own (one made beside it, in its worktree or on a
+ * branch of its, from a board's box).
  */
 export async function sessionOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
   const beside = chat.role === "side" && chat.sideOf ? await store.info(chat.sideOf) : null;
   const root = await rootOf(store, beside ?? chat);
-  const task = root.worktreePath === null ? undefined : (await store.layout()).branches[root.worktreePath];
-  if (task === undefined) return root;
-  const own = (await store.threads()).filter((t) => t.worktreePath === task && !t.role && !t.archivedAt).sort((a, b) => a.createdAt - b.createdAt);
-  return own[0] ?? root;
+  if (root.worktreePath === null || (await kindOf(root)) === "linked") return root;
+  const task = (await store.layout()).branches[root.worktreePath] ?? root.worktreePath;
+  return (await plainChatsIn(store, task))[0] ?? root;
 }
 
 /**
@@ -41,16 +54,10 @@ export async function startSession(from: ThreadHead, { title, prompt }: { title:
   return id;
 }
 
-/** How a session's chats are its: a worktree's, in a repository (its branches' too); or linked to its own chat (`taskId`). */
-type Kind = "worktree" | "linked";
-
-async function kindOf(chat: ThreadHead): Promise<Kind> {
-  if (chat.worktreePath === null) return "linked";
-  const project = await liveProject(chat.projectId);
-  return project?.path && (await worktreesOf(project.path)).git ? "worktree" : "linked";
-}
-
-/** What merging one session into another takes: how its chats are its, and its agents (each a tab of the other's then, as it is). */
+/**
+ * What merging one session into another takes: how its chats are its, and those but its own (its agents; in a repository, any
+ * made in its worktree beside it), each a tab of the other's then, as it is.
+ */
 export type MergePlan = { kind: Kind; agents: string[] };
 
 /** One of the user's own sessions here, on the board and under way. */
@@ -87,13 +94,25 @@ export async function mergePlan(store: Store, into: ThreadHead, from: ThreadHead
   const [kind, other] = await Promise.all([kindOf(from), kindOf(into)]);
   if (kind !== other) throw new Error("These sessions can't be merged: only one of them works in a worktree of the project's repository.");
   if (kind === "worktree") await checkWorktrees(store, into, from);
-  const agents = (await childrenOf(store, from)).filter((c) => c.role === "agent");
-  return { kind, agents: agents.map((a) => a.id) };
+  return { kind, agents: await othersOf(store, kind, from) };
 }
 
 /**
- * `from` merged into `into` (the user's Merge on propose_session_merge's card): its own chat and its agents agents of `into`'s
- * now (its Main agent their parent, their tabs after those there, in the order they had: `joinedAt`); in a repository, its
+ * A session's chats but its own, each a tab of the one it's merged into then: its agents; in a repository, any made in its
+ * worktree beside it (from a board's box: its tabs as much as its agents are), and theirs.
+ */
+async function othersOf(store: Store, kind: Kind, from: ThreadHead): Promise<string[]> {
+  const beside = kind === "worktree" && from.worktreePath !== null ? (await plainChatsIn(store, from.worktreePath)).filter((t) => t.id !== from.id) : [];
+  const repeats = beside.find((t) => t.recurringId);
+  if (repeats) throw new Error(`${named(repeats)}, in ${named(from)}'s worktree, repeats on a schedule, so ${named(from)} can't be merged into another session.`);
+  const agents = (await Promise.all([from, ...beside].map((chat) => childrenOf(store, chat)))).flat().filter((c) => c.role === "agent");
+  return [...new Set([...beside, ...agents].map((t) => t.id))];
+}
+
+/**
+ * `from` merged into `into` (the user's Merge on propose_session_merge's card): its chats (its own, its agents, those beside it:
+ * othersOf) agents of `into`'s now (its Main agent their parent, their tabs after those there, in the order they had:
+ * `joinedAt`); in a repository, its
  * worktree and its branches `into`'s branches (`layout.branches`), so its row's gone from the board and `into`'s has them all;
  * else each linked to `into`'s own chat (`taskId`). Its side chats and background agents stay with the chats they're beside or
  * helping. All in one write, both checked again first. The chats moved, by ID.

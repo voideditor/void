@@ -119,16 +119,15 @@ export interface AgentChat {
 
 /**
  * A task's agents, as its header's tabs have them, oldest first (one merged in from a session of its own, as it joined:
- * byTabOrder); every task's (so any can have more): in its worktree, its chats but its own, and on each of its branches, the
- * first; those linked to its own chat (a task with no worktree's, `task` none).
+ * byTabOrder); every task's (so any can have more): in its worktree, its chats but its own, and on each of its branches, its
+ * chats (its agent, keyed by the branch its × takes; any after, merged in with it, by its own); those linked to its own chat
+ * (a task with no worktree's, `task` none). The same chats as its row's (Kanban tasksOf).
  */
 function agentsOf(threads: ThreadInfo[], task: Task | null, root: ThreadInfo): AgentChat[] {
   const linked = threads.filter((t) => t.taskId === root.id && !t.archivedAt).map((chat) => ({ key: chat.id, branch: null, chat }));
+  const onBranch = (branch: Worktree) => chatsIn(threads, branch.path).map((chat, i) => (i === 0 ? { key: branch.path, branch, chat } : { key: chat.id, branch: null, chat }));
   const inWorktree = task
-    ? [
-        ...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })),
-        ...task.branches.flatMap((branch) => chatsIn(threads, branch.path).slice(0, 1).map((chat) => ({ key: branch.path, branch, chat }))),
-      ]
+    ? [...chatsIn(threads, task.worktreePath).filter((t) => t.id !== root.id).map((chat) => ({ key: chat.id, branch: null, chat })), ...task.branches.flatMap(onBranch)]
     : [];
   return [...inWorktree, ...linked].sort((a, b) => byTabOrder(a.chat, b.chat));
 }

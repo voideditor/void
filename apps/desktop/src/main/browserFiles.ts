@@ -11,17 +11,18 @@ import { located } from "./agent/context";
  * GrantFileProtocolExtraPrivileges, which the app's own window needs (main.ts loads it from file://, its scripts Vite's
  * modules), lets it fetch files, its workers too, and read frames of them as its own. So no tab loads a file: URL. A file's
  * page is served from FILES_SCHEME instead, at void-file://<key>/<its path>, the key standing for what the tab was given (each
- * tab its own keys, none guessable): its chat's worktree, whose files load as read_file reads them unasked; or one file outside
- * it, alone, once the user typed it there or allowed its agent to (browser_open and browser_navigate ask first). Each file a
- * page asks for is checked, as it is on disk (located: each link followed, nothing on another computer looked at), against
- * what its key gives. The app shows such an address as the file's (file:///…); the page has its own.
+ * tab its own keys, none guessable): its chat's worktree, whose files load as read_file reads them unasked; one file outside
+ * it, alone, once its agent was allowed it (browser_open and browser_navigate ask first); or, a file the user typed there,
+ * everything on its disk (the user's call). Each file a page asks for is checked, as it is on disk (located: each link
+ * followed, nothing on another computer looked at), against what its key gives. The app shows such an address as the file's
+ * (file:///…); the page has its own.
  */
 export const FILES_SCHEME = "void-file";
 
 /** Registered before the app's ready (main.ts): each key a page's origin, its scripts modules, its media streamed. */
 export const filesScheme: CustomScheme = { scheme: FILES_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } };
 
-/** What a tab's given: its chat's worktree's files (`folder`), or one file (as it is on disk), alone. */
+/** What a tab's given: a folder's files (its chat's worktree's; for a file the user typed, its disk's), or one file, alone. */
 export type Given = { folder: string } | { file: string };
 
 /** What each key gives, and to which tab; each tab's keys, by what they give. */

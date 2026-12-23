@@ -3,10 +3,8 @@ import { once } from "node:events";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserState, SearchEngine } from "../shared/types";
-import { located, onDisk } from "./agent/context";
 import { Cdp } from "./browserCdp";
 import { displayed, fileOf, FILES_SCHEME, forget, served, serveFiles, type Given } from "./browserFiles";
-import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
 import { readJson, writeJson } from "./store";
@@ -331,14 +329,13 @@ export async function showPage(threadId: string, url: string, id: string) {
   return page(tab);
 }
 
-/** What a page from a file the user opens gives its tab: its chat's worktree, if it's in that; else the file alone. */
-async function userGiven(tab: Tab, url: string): Promise<Given | null> {
+/**
+ * What a page from a file the user opens gives its tab: everything on its disk, as a page of a file's would load (the user's
+ * call, Dec 23: "everything is allowed to load"), though never as a file: page (browserFiles.ts).
+ */
+function userGiven(url: string): Given | null {
   const file = fileOf(url);
-  if (file === null) return null;
-  const worktree = tab.owner === null ? null : ((await store.info(tab.owner).catch(() => null))?.worktreePath ?? null);
-  if (worktree === null) return { file: await onDisk(path.resolve(file)) };
-  const { full, outside } = await located({ cwd: worktree }, file);
-  return outside ? { file: full } : { folder: worktree };
+  return file === null ? null : { folder: path.parse(path.resolve(file)).root };
 }
 
 export const listTabs = (threadId: string) => [...tabs.values()].filter((tab) => tab.owner === threadId).map(page);
@@ -396,7 +393,7 @@ export async function browserHandlers(dir: string) {
       const showing = displayed(tab.dropped?.url ?? tab.view.webContents.getURL());
       restore(tab);
       const address = normalizeUrl(addressUrl(url));
-      return load(tab, address, address === showing || address === tab.blocked ? null : await userGiven(tab, address));
+      return load(tab, address, address === showing || address === tab.blocked ? null : userGiven(address));
     },
     browserBack: (id) => live(id)?.navigationHistory.goBack(),
     browserForward: (id) => live(id)?.navigationHistory.goForward(),

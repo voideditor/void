@@ -4,15 +4,14 @@ import os from "node:os";
 import path from "node:path";
 import { appOutput } from "../shared/messages";
 import type { Thread } from "../shared/types";
-import { exec, GIT_MS, NO_LIMIT, spawnChild } from "./children";
+import { exec, GIT_MS, spawnChild } from "./children";
 import { store } from "./data";
 import { oneAtATime } from "./layout";
 
 /**
- * A worktree's files as they were when a message was sent, as Conductor keeps them (docs/design.md, Editing a message): its
- * tracked and untracked files (not those it ignores), a commit on its HEAD kept by a private ref
- * (refs/void/checkpoints/<chat>/<commit>), apart from its branch's history. An edit puts them back (edits.ts): the files as
- * they were, its branch, commits and staging left as they are.
+ * A worktree's files as a reply starts, as Conductor keeps them (docs/design.md, A turn's edits): its tracked and untracked
+ * files (not those it ignores), a commit on its HEAD kept by a private ref (refs/void/checkpoints/<chat>/<commit>), apart from
+ * its branch's history. What its turn changed counts from them (turnEdits.ts). Only read: nothing puts the files back.
  */
 
 /** Where a chat's checkpoints are kept: under it, a ref each (refs/void/checkpoints/<chat>/<commit>). */
@@ -34,21 +33,38 @@ function inTurn<T>(worktree: string, task: () => Promise<T>): Promise<T> {
   return turn(task);
 }
 
+/** What git lists with `-z`, NUL apart. */
+export const fieldsOf = (out: string) => out.split("\0").filter(Boolean);
+
+/** The files in `index` that the worktree ignores: once one's in an index, git goes on adding it, ignored since or not. */
+const ignoredIn = async (worktree: string, index: string) => new Set(fieldsOf(await git(worktree, ["ls-files", "-ciz", "--exclude-standard"], { GIT_INDEX_FILE: index })));
+
 /**
  * The worktree's files as they are, as a tree: written from an index of the app's own (its git folder's void-index), kept
- * between checkpoints so the files unchanged since the last aren't read again; at first, a copy of the worktree's.
+ * between checkpoints so the files unchanged since the last aren't read again; at first, a copy of the worktree's. Copied again
+ * where git has moved the files (`moved`: gitMoves.ts), which the worktree's has as git wrote them; and where the ignored files
+ * the two have differ, leaving out those ignored since they were added (`dropped`: still there, no longer the worktree's).
  */
-const treeOf = (worktree: string) =>
+export const filesOf = (worktree: string, moved?: Promise<boolean>): Promise<{ tree: string; dropped: Set<string> }> =>
   inTurn(worktree, async () => {
-    const index = path.resolve(worktree, await git(worktree, ["rev-parse", "--git-path", "void-index"]));
+    const [index = "", its = ""] = (await git(worktree, ["rev-parse", "--git-path", "void-index", "--git-path", "index"])).split("\n").map((file) => path.resolve(worktree, file));
+    const copy = () => copyFile(its, index).catch(() => rm(index, { force: true }));
+    const add = () => git(worktree, ["add", "-A"], { GIT_INDEX_FILE: index }, ADD_MS);
+    const write = () => git(worktree, ["write-tree"], { GIT_INDEX_FILE: index });
     const own = await stat(index).then(() => true, () => false);
-    if (!own) await copyFile(path.resolve(worktree, await git(worktree, ["rev-parse", "--git-path", "index"])), index).catch(() => {});
-    await git(worktree, ["add", "-A"], { GIT_INDEX_FILE: index }, ADD_MS);
-    return git(worktree, ["write-tree"], { GIT_INDEX_FILE: index });
+    if (!own) await copy();
+    await add();
+    const [tree, ignored, tracked, again] = await Promise.all([write(), ignoredIn(worktree, index), ignoredIn(worktree, its), moved]);
+    const dropped = new Set([...ignored].filter((file) => !tracked.has(file)));
+    if (!again && dropped.size === 0 && tracked.size === ignored.size) return { tree, dropped };
+    await copy();
+    await add();
+    return { tree: await write(), dropped };
   });
+const treeOf = async (worktree: string) => (await filesOf(worktree)).tree;
 
 /** The files `tree` as a commit on `parent` (none: the first), kept for `chat` by a ref of its own. */
-async function kept(worktree: string, chat: string, tree: string, parent: string): Promise<string> {
+export async function kept(worktree: string, chat: string, tree: string, parent: string): Promise<string> {
   const commit = await git(worktree, ["commit-tree", tree, ...(parent ? ["-p", parent] : []), "-m", "Void checkpoint"]);
   await git(worktree, ["update-ref", `${PREFIX}${chat}/${commit}`, commit]);
   return commit;
@@ -64,50 +80,34 @@ export async function checkpoint(worktree: string, chat: string): Promise<string
   }
 }
 
-/**
- * A checkpoint of the worktree's files as they are, on the checkpoint `parent` (a turn's end, on its start: turnEdits.ts), so
- * that commit's changes are what changed since; null where nothing has. Throws where git fails.
- */
-export async function checkpointSince(worktree: string, chat: string, parent: string): Promise<string | null> {
-  const [tree, before] = await Promise.all([treeOf(worktree), git(worktree, ["rev-parse", `${parent}^{tree}`])]);
-  return tree === before ? null : kept(worktree, chat, tree, parent);
-}
-
-/** Whether the worktree's files are other than they were at the checkpoint `commit`. */
-export async function changedSince(worktree: string, commit: string): Promise<boolean> {
-  const [now, then] = await Promise.all([treeOf(worktree), git(worktree, ["rev-parse", `${commit}^{tree}`])]);
-  return now !== then;
-}
-
-/** At most so many files named in one git command. */
-const BATCH = 200;
-
-/**
- * The worktree's files put back as they were at the checkpoint `commit`: those that differ written as they were (from an index
- * of their own, gone after), those it didn't have removed.
- */
-export async function restore(worktree: string, commit: string): Promise<void> {
-  const now = await treeOf(worktree);
-  const fields = (await git(worktree, ["diff-tree", "-r", "--no-renames", "--name-status", "-z", now, commit])).split("\0").filter(Boolean);
-  const back: string[] = [];
-  const gone: string[] = [];
-  for (let i = 0; i + 1 < fields.length; i += 2) (fields[i] === "D" ? gone : back).push(fields[i + 1] ?? "");
-  await Promise.all(gone.map((file) => rm(path.join(worktree, file), { force: true })));
-  if (back.length === 0) return;
+/** An index of its own holding the files of `commit`, for `go`, gone after; `files` given to it so many at a time, as one git command names them. */
+async function withIndex<T>(worktree: string, commit: string, go: (run: (args: string[], files?: string[]) => Promise<string>) => Promise<T>): Promise<T> {
   const env = { GIT_INDEX_FILE: path.join(os.tmpdir(), `void-index-${randomUUID()}`) };
+  const BATCH = 200;
   try {
     await git(worktree, ["read-tree", commit], env);
-    // However long it takes: stopped partway, only some would be back.
-    for (let i = 0; i < back.length; i += BATCH) await git(worktree, ["checkout-index", "-f", "--", ...back.slice(i, i + BATCH)], env, NO_LIMIT);
+    return await go(async (args, files) => {
+      if (!files) return git(worktree, args, env);
+      for (let i = 0; i < files.length; i += BATCH) await git(worktree, [...args, "--", ...files.slice(i, i + BATCH)], env);
+      return "";
+    });
   } finally {
     await rm(env.GIT_INDEX_FILE, { force: true });
   }
 }
 
+/** The files of `commit`, but `files` as `tree` has them (or hasn't), as a commit. */
+export const withFiles = (worktree: string, commit: string, tree: string, files: string[]): Promise<string> =>
+  withIndex(worktree, commit, async (run) => {
+    await run(["--literal-pathspecs", "reset", "-q", tree], files);
+    return git(worktree, ["commit-tree", await run(["write-tree"]), "-m", "Void checkpoint"]);
+  });
+
 /**
  * As a reply starts, its worktree's files as they are (where its turn's edits count from: turnEdits.ts): as Conductor takes
- * one, kept on the message the user typed it replies to, unless that has them; not on the app's own (an agent's report, a
- * command's output), which aren't edited, nor on a reply it goes on with. Null with no worktree, or git failing.
+ * one, kept on the message the user typed it replies to, unless that has them (a reply to it again counts from there too);
+ * not on the app's own (an agent's report, a command's output), nor on a reply it goes on with. Null with no worktree, or git
+ * failing.
  */
 export async function checkpointed(thread: Thread): Promise<string | null> {
   const last = thread.messages.at(-1);

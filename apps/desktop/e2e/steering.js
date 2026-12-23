@@ -816,7 +816,7 @@ test("a reply stopping for the user's message shows as it's saved from the frame
   await enter(page, "And taxes");
   await until("the message saved", async () => (await savedChat(page, id)).steers?.some((s) => s.text === "And taxes"));
   const shipping = (await savedChat(page, id)).messages.find((m) => m.text === "Review shipping");
-  await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }, false), [id, shipping.id]);
+  await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }), [id, shipping.id]);
   await log.getByText("Checking the cart").waitFor();
   await line.filter({ hasText: "Running tools" }).waitFor();
   assert.equal(await log.locator(".reply", { hasText: "Run ls" }).count(), 0, "the edit's reply's command runs on the activity line");

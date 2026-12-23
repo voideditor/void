@@ -383,8 +383,9 @@ const server = http.createServer((req, res) => {
   check(iconColors.length === 3 && new Set(iconColors).size === 1, "its steps' icons are one gray, done and current too", iconColors);
   const inline = page.locator(".messages:visible .reply .todo");
   const planAtEnd = async (title) => (await page.locator(".messages:visible .chat-plan").count()) === 1 &&
-    (await currentPlan.isVisible()) && (await currentPlan.getAttribute("data-state")) === "open" && (await currentPlan.locator(".tool-call-title").innerText()) === title;
-  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "one plan, the last item in the conversation, saying how far along it is");
+    (await currentPlan.isVisible()) && (await currentPlan.locator("button, [aria-expanded]").count()) === 0 && (await currentPlan.locator(".todo-list").isVisible()) && (await currentPlan.locator(".tool-call-title").innerText()) === title;
+  check((await planAtEnd("Plan · 1 of 3 done")) && !(await inline.count()), "one plan, the last item in the conversation, saying how far along it is, its steps shown, nothing to fold");
+  check((await currentPlan.locator(".todo-step.completed > svg.lucide-step-done").count()) === 1, "a done step's check a solid disc, not a ring");
   const steps = await currentPlan.locator(".todo-step").evaluateAll((els) => els.map((el) => [el.innerText.trim(), el.className.replace("todo-step", "").trim()]));
   check(
     JSON.stringify(steps) === JSON.stringify([["Read the docs", "completed"], ["Add the widget", "in_progress"], ["Run the tests", "pending"]]),

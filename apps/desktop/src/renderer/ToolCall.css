@@ -308,6 +308,12 @@ button:is(.tool-call-head, .tool-group-head),
   color: var(--muted);
 }
 
+/* A done step's check, cut out of its disc in the page's color (StepDoneIcon). */
+.step-done-check {
+  stroke: var(--bg);
+  stroke-width: 2.5px;
+}
+
 .todo-step.cancelled > span {
   text-decoration: line-through;
 }

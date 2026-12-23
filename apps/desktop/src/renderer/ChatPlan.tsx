@@ -1,5 +1,5 @@
 import { isToolUIPart, type UIMessage } from "ai";
-import { isTodo, planDone, showsToolCall, TodoList, type Part, type PlanState } from "./ToolCall";
+import { isTodo, planDone, PlanBox, showsToolCall, type Part, type PlanState } from "./ToolCall";
 
 /** The current plan (latestPlan), and its active step's state: working, waiting on the user, or paused (its reply's over). */
 export interface ShownPlan {
@@ -35,7 +35,7 @@ export function latestPlan(messages: UIMessage[]): Part | null {
 }
 
 export function ChatPlan({ part, state = "paused" }: { part: Part | null; state?: PlanState }) {
-  return part && <div className="chat-plan"><TodoList part={part} open state={state} /></div>;
+  return part && <div className="chat-plan"><PlanBox part={part} state={state} /></div>;
 }
 
 /**

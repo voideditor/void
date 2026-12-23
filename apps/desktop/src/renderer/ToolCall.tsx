@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, CircleCheck, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -13,7 +13,7 @@ import { useOpenFile } from "./fileLinks";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
-import { BotIcon, StepDotIcon } from "./stateIcons";
+import { BotIcon, StepDoneIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
 import { isRecord, isString, outputText, shownOutput, str } from "./ToolOutput";
@@ -454,13 +454,24 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
   return { icon, about: request.always ? "A background agent wants to use this:" : `A background agent wants to ${verb?.toLowerCase() ?? request.tool}:` };
 }
 
-/** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
+/** A checklist an agent keeps, as a reply wrote it (an earlier version of the plan): a line saying how far it's got, which opens to its steps. */
 export type PlanState = "working" | "waiting" | "paused";
 export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
   <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
 );
 
-const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };
+/**
+ * The chat's current plan (ChatPlan): its line, how far it's got, its steps always shown under it, nothing to fold (the user's
+ * call, Dec 22: "Plan 4 of 7 done shouldnt be collapsible").
+ */
+export const PlanBox = ({ part, state = "paused" }: { part: Part; state?: PlanState }) => (
+  <div className="todo plan-box">
+    <div className="tool-call-head"><span className="tool-call-title">{plan(inputOf(part)).what}</span></div>
+    <PlanSteps part={part} state={state} />
+  </div>
+);
+
+const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: StepDoneIcon, in_progress: StepDotIcon, cancelled: CircleX };
 
 /**
  * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not

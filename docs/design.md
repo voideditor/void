@@ -831,8 +831,9 @@ folds: its steps are always shown under it (the user's call, Dec 22: "Plan 4 of 
 version of it, in the reply that wrote it, is a line that opens to its steps. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
-"it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `CircleDashed` to do (the user's
-call, Dec 22: "incomplete items are dashed circles instead of being closed circles"). The active step's
+"it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec
+22: "make them ... solid rings"; till then dashed, a call from Andrew's branch, Dec 22: "incomplete items are dashed circles
+instead of being closed circles"). The active step's
 `LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply stops with the plan
 unfinished, `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
 paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,

@@ -135,10 +135,13 @@ function useCloseInto(back: () => HTMLElement | null, onClose: () => void) {
     closing.current = true;
     keyed.current = document.documentElement.hasAttribute("data-tabbing");
     const button = back();
+    // Shown while it's drawn into and flashing, though a heading's + shows only while its row's pointed at (styles.css).
+    button?.setAttribute("data-landing", "");
     void drawInto(content.current, overlay.current, button).then(() => {
       onClose();
       // On the button itself: it has no row's film behind its words.
-      if (button?.isConnected) flash(button, "itself");
+      const flashing = button?.isConnected ? flash(button, "itself") : null;
+      void (flashing?.finished ?? Promise.resolve()).catch(() => null).finally(() => button?.removeAttribute("data-landing"));
       after?.();
     });
   };

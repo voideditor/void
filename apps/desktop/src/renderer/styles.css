@@ -976,18 +976,28 @@ svg {
 }
 
 /*
- * A heading's +, that adds to its group (Bots'): a small icon button over its right end, always shown, as far in from its
- * background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Beside the heading's own button, not
- * in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
+ * A heading's +, that adds to its group (Bots' a review bot, Sessions' a session): a small icon button over its right end, as
+ * far in from its background's end as from its top and bottom (34 tall: 5), so it's over its rows' ⋯. Shown only while its
+ * heading's row is pointed at, as a row's ⋯ is (the user's call, Dec 22: "bots and sessions should only have + button visible
+ * on hover over that row on projectboard"), its menu's open, it has the focus (an onboarding closed from the keyboard hands it
+ * back, with no ring), or an onboarding's drawn back into it
+ * (data-landing); hidden by its opacity, so it's there to be tabbed to and clicked where it is. Beside the heading's own
+ * button, not in it: the heading's background stays while it's pointed at, as a row's does (ui.css).
  */
-.kanban-group:has(> .new-bot) {
+.kanban-group:has(> .heading-add) {
   position: relative;
 }
 
-.kanban-group > .new-bot {
+.kanban-group > .heading-add {
   position: absolute;
   top: calc((36px - var(--control-sm)) / 2);
   right: calc((34px - var(--control-sm)) / 2);
+  opacity: 0;
+}
+
+.kanban-group:has(> .kanban-heading:hover) > .heading-add,
+.kanban-group > .heading-add:is(:hover, :focus, [aria-expanded="true"], [data-landing]) {
+  opacity: 1;
 }
 
 /*

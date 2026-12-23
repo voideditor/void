@@ -35,14 +35,14 @@ function NewBot({ places }: { places: BotPlace[] }) {
   const label = "New review bot";
   if (places.length > 1) {
     return (
-      <MoreMenu className="icon-button small new-bot" label={label} entries={places}>
+      <MoreMenu className="icon-button small heading-add new-bot" label={label} entries={places}>
         <Plus size={14} />
       </MoreMenu>
     );
   }
   return (
     <Tip label={label}>
-      <button type="button" className="icon-button small new-bot" aria-label={label} onClick={only.run}>
+      <button type="button" className="icon-button small heading-add new-bot" aria-label={label} onClick={only.run}>
         <Plus size={14} />
       </button>
     </Tip>

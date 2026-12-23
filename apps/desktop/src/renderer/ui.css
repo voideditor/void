@@ -30,7 +30,7 @@
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
-.kanban-group:has(> .new-bot:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+.kanban-group:has(> .heading-add:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,

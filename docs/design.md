@@ -1527,7 +1527,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   project's, on All projects, each with its project's name), there with none in it too where one can be made (a repository's
   board, one with its folder here), so its first has a place to be made from: its heading a group's, and at its right end a +
   that makes one (`.new-bot`: a small icon button, `Plus` 14, its tooltip "New review bot", over its rows' ⋯, as far in as from
-  its heading's top and bottom; always shown, the heading's `--hover` kept while it's pointed at), which starts a new bot's
+  its heading's top and bottom; shown only while its heading's row is pointed at, its menu's open, it has the focus or an
+  onboarding's drawn back into it, the heading's `--hover` kept while it's pointed at: the user's call, Dec 22, "bots and
+  sessions should only have + button visible on hover over that row on projectboard"; Sessions' heading has one too, New
+  session, the board's box making a Session as New › Session does), which starts a new bot's
   onboarding (A bot; on All projects, with several repositories, from a menu of them): the user's call, Dec 22, tried ("remove
   the Review bot from the main chat thing ... the bot thing has a + icon which starts the onboarding"; the box's Makes made
   one till then); each bot a row as a task's is, in its columns (Task row): its robot where a task's dot is

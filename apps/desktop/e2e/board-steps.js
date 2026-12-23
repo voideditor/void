@@ -514,6 +514,17 @@ const reviewers = () => {
   // started: a bot of the project's, local, with the example's name and words, no GitHub asked for: its page, once it's made;
   // back (⌘←), in Bots
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  // Its + shows only while its heading's row is pointed at, as Sessions' does (the user's call, Dec 22: "bots and sessions should
+  // only have + button visible on hover over that row on projectboard").
+  const plusShown = async (group) => {
+    const plus = page.locator(`.kanban .kanban-group[data-group="${group}"] > .heading-add`);
+    return (await plus.count()) ? plus.evaluate((el) => getComputedStyle(el).opacity) : null;
+  };
+  await page.mouse.move(0, 0);
+  const plusAtRest = { bots: await plusShown("bots"), sessions: await plusShown("sessions") };
+  await page.locator('.kanban .kanban-group[data-group="bots"] > .kanban-heading').hover();
+  const plusPointed = await plusShown("bots");
+  check(plusAtRest.bots === "0" && plusAtRest.sessions !== "1" && plusPointed === "1", "Bots' + (and Sessions') shows only while its heading's row is pointed at", { plusAtRest, plusPointed });
   await page.locator(".kanban .new-bot").click();
   await page.locator(".onboard-starter", { hasText: "Tests" }).click();
   await page.locator(".onboard-next").click();

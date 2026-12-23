@@ -407,9 +407,19 @@ const RECORDER = `(() => {
     const tab = page.locator(".side-tab").first();
     await tab.locator(".side-tab-main").click();
     await openByHand(page);
-    await page.locator('.side-new-option:has-text("Changes")').waitFor();
+    // Chosen once first, then closed (the column opened again on a new tab), so what it shows is read, as a pointer resting
+    // on it would have it read: a choice waits for its read only 150 ms (Panes.tsx), this click comes at once, and a first
+    // read on a loaded runner can take longer.
+    const changes = page.locator('.side-new-option:has-text("Changes")');
+    await changes.click();
+    await page.locator(".changes .diff-code").first().waitFor({ timeout: 15000 });
+    await page.locator('.side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+    await page.locator(".side").waitFor({ state: "detached" });
+    await page.click('button[aria-label="Side panel"]');
+    await openByHand(page);
     const log = await watch(sideView, async () => {
-      await page.click('.side-new-option:has-text("Changes")');
+      await changes.click();
       await page.locator(".changes .diff-code").first().waitFor({ timeout: 15000 });
     });
     // The new tab's choices, then the changes, colored: nothing between.

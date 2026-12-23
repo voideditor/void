@@ -6,6 +6,7 @@ import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
+import { loadHighlighters } from "./diffColors";
 import { heldMessages, useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -148,8 +149,23 @@ export const fileQuery = (file: string) => queryOptions({ queryKey: ["file", fil
 /** A worktree's files, as the Files tab's tree lists them. */
 export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
 
-/** A pull request's page, as its tab shows it. */
-export const prQuery = (url: string, projectId: string | null) => queryOptions({ queryKey: ["pr", url], queryFn: () => api.getPullRequest(url, projectId), staleTime: 30_000 });
+/**
+ * The project's newest pull requests (none without a project): the PR tab lists some, read before it's drawn (Panes.tsx); a
+ * teammate's task's row finds its own in them (useTeammatePrs).
+ */
+export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
+
+/** A pull request's page, as its tab shows it: its files' highlighters loaded with it, so they show colored from their first frame. */
+export const prQuery = (url: string, projectId: string | null) =>
+  queryOptions({
+    queryKey: ["pr", url],
+    queryFn: async () => {
+      const pr = await api.getPullRequest(url, projectId);
+      await loadHighlighters(pr.diff);
+      return pr;
+    },
+    staleTime: 30_000,
+  });
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */
 export const readPr = (url: string, projectId: string | null) => queryClient.ensureQueryData({ ...prQuery(url, projectId), revalidateIfStale: true });
 
@@ -268,14 +284,6 @@ export const agentThreadQuery = (thread: Pick<AgentThread, "agent" | "id">) =>
     queryFn: async () => ({ readAt: Date.now(), messages: await api.readAgentThread(thread.agent, thread.id) }),
     staleTime: Infinity,
   });
-
-/**
- * An agent's branch's status as it'll be, while it's made and till it's read: a copy of its task's worktree (`task`),
- * uncommitted changes too (main/agent/agentTools.ts), so its lines are what the task hasn't committed, no commits of its
- * own (its branch at the task's commit).
- */
-export const copiedStatus = (task: WorktreeStatus | undefined): WorktreeStatus | undefined =>
-  task && { added: task.added, removed: task.removed, total: { added: task.added, removed: task.removed }, merge: "none", pushed: false, pushes: [], prs: [], activeAt: task.activeAt };
 
 export function useProjectStatus(projectId: string | null): Record<string, WorktreeStatus> | undefined {
   return useQuery({ ...statusQuery(projectId ?? ""), enabled: projectId !== null, refetchInterval: STATUS_EVERY, refetchOnWindowFocus: true }).data;

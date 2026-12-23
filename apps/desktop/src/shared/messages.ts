@@ -25,6 +25,13 @@ export const appOutput = (message: Pick<Message, "text" | "sender" | "inboxId" |
   !message.sender && !message.inboxId && !message.viaChat && !message.fromAgent && fromApp(userCall(message.text));
 
 /**
+ * Whether a chat whose last message came from this source can answer it (main/agent/messageChat.ts): one from another of the
+ * user's own chats, there alone, its answer marked; not a teammate's chat's, nor an answer, so chats can't go on in a loop.
+ */
+export const answerable = (via: Message["viaChat"]): via is { id: string; title: string; answer?: true } =>
+  via !== undefined && via !== true && "id" in via && !via.answer;
+
+/**
  * A report that went on with the reply before it, no one's words (renderer/backgroundReports.ts joins them so): an agent's or
  * a command's ([agent report]), or a background agent's message.
  */

@@ -1,14 +1,15 @@
-import fs from "node:fs";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { agentTab, closeTab, listTabs, navigate, openPage, page, settle, type Tab } from "../browser";
+import { agentTab, closeTab, listTabs, navigate, normalizeUrl, openPage, ownTab, page, settle, type Tab } from "../browser";
 import { answered, type Request } from "../browserCdp";
+import { fileOf, unkeyed, unkeyedIn, type Given } from "../browserFiles";
 import { modifierBits } from "../browserKeys";
 import { FILE_INPUT, FOCUS, HAS_TEXT, POINT, SELECT, SNAPSHOT } from "../browserScripts";
 import { emit } from "../ipc";
 import { MAX_PAGE_S, PAGE_S, timeLimited } from "../timeLimit";
-import { approve, tool, type ToolContext } from "./context";
+import { approve, approveOutside, located, tool, type ToolContext } from "./context";
 
 /**
  * Browser tabs beside the chat, which the user sees and can use too: one per page the agent opens; each tool works in the tab it
@@ -82,19 +83,52 @@ const loaded = <T>(url: string, load: () => Promise<T>, seconds = PAGE_S): Promi
   return timeLimited(seconds * 1000, late, load);
 };
 
+/**
+ * What a page from this Mac's files gives its tab (main/browserFiles.ts), its file as it is on disk (located): the chat's
+ * worktree, if it's in that; else the file alone, once the user allows it, as any use of a file outside it is (approveOutside;
+ * Full access allows it unasked). Null for a web page.
+ */
+async function pageGiven(ctx: ToolContext, toolCallId: string, tool: string, url: string): Promise<Given | null> {
+  const address = normalizeUrl(url);
+  if (!/^file:/i.test(address)) return null;
+  const file = fileOf(address);
+  if (file === null) throw new Error(`${url} isn't a file on this computer.`);
+  const { full, outside, failed } = await located({ cwd: ctx.cwd ?? path.parse(path.resolve(file)).root }, file);
+  if (!outside && ctx.cwd !== null) return { folder: ctx.cwd };
+  await approveOutside(ctx, toolCallId, tool, { verb: "Open", path: full });
+  if (failed) throw failed;
+  return { file: full };
+}
+
+/** What a tool did, or why it failed, with no page's key in it (unkeyed): it goes into the chat, which other chats' agents read. */
+function unkeyedRun<T>(run: Promise<T>): Promise<T> {
+  return run.then(unkeyedIn, (err: unknown) => {
+    throw new Error(unkeyed(err instanceof Error ? err.message : "It failed."));
+  });
+}
+
 /** Opening pages, reading them, and closing them. */
-function pageTools({ threadId }: ToolContext) {
+function pageTools(ctx: ToolContext) {
+  const { threadId } = ctx;
   return {
     browser_open: tool({
       description:
         "Open a URL in a new browser tab beside this chat, e.g. a local dev server or a docs page; the user sees it and can use it too. Each page you open gets its own tab. Read it with browser_snapshot.",
       inputSchema: z.object({ url: z.string(), timeout_seconds }),
-      execute: async ({ url, timeout_seconds }) => loaded(url, () => openPage(threadId, url), timeout_seconds),
+      execute: async ({ url, timeout_seconds }, { toolCallId }) => {
+        const given = await pageGiven(ctx, toolCallId, "browser_open", url);
+        return unkeyedRun(loaded(url, () => openPage(threadId, url, given), timeout_seconds));
+      },
     }),
     browser_navigate: tool({
       description: "Go to a URL in a browser tab that's open (the one you last used if not given), or in a new one if none is.",
       inputSchema: z.object({ url: z.string(), tab, timeout_seconds }),
-      execute: async ({ url, tab, timeout_seconds }) => loaded(url, () => navigate(threadId, url, tab), timeout_seconds),
+      execute: async ({ url, tab, timeout_seconds }, { toolCallId }) => {
+        // Another chat's tab is refused before the user's asked anything for it.
+        ownTab(threadId, tab);
+        const given = await pageGiven(ctx, toolCallId, "browser_navigate", url);
+        return unkeyedRun(loaded(url, () => navigate(threadId, url, tab, given), timeout_seconds));
+      },
     }),
     browser_tabs: tool({
       description: "The browser tabs opened beside this chat that are still open, with their URLs and titles.",
@@ -117,7 +151,7 @@ function pageTools({ threadId }: ToolContext) {
       inputSchema: z.object({ page: z.number().int().min(1).optional().describe("Which part of a long page; 1 if not given"), tab }),
       execute: async ({ page: n = 1, tab: id }): Promise<unknown> => {
         const tab = agentTab(threadId, id);
-        return { tab: tab.id, ...Snapshot.parse(await run(tab, SNAPSHOT, JSON.stringify({ page: n, query: null }))) };
+        return unkeyedRun(run(tab, SNAPSHOT, JSON.stringify({ page: n, query: null })).then((found) => ({ tab: tab.id, ...Snapshot.parse(found) })));
       },
     }),
     browser_find: tool({
@@ -126,7 +160,7 @@ function pageTools({ threadId }: ToolContext) {
       inputSchema: z.object({ query: z.string(), tab }),
       execute: async ({ query, tab: id }): Promise<unknown> => {
         const tab = agentTab(threadId, id);
-        return { tab: tab.id, ...Found.parse(await run(tab, SNAPSHOT, JSON.stringify({ page: 1, query }))) };
+        return unkeyedRun(run(tab, SNAPSHOT, JSON.stringify({ page: 1, query })).then((found) => ({ tab: tab.id, ...Found.parse(found) })));
       },
     }),
     browser_screenshot: tool({
@@ -283,6 +317,15 @@ function keyTools({ threadId, signal }: ToolContext) {
   };
 }
 
+/**
+ * A file to upload, as it is on disk (located: each link followed, nothing on another computer looked at): what's asked of.
+ * One whose way couldn't be found is asked of as it's given, and fails (`failed`) once the user's answered.
+ */
+async function toUpload(cwd: string | null, file: string) {
+  if (cwd === null && !path.isAbsolute(file)) throw new Error(`${file}: give its full path.`);
+  return located({ cwd: cwd ?? path.parse(path.resolve(file)).root }, file);
+}
+
 /** What a developer's tools show of the page, and files given to it. */
 function devTools(ctx: ToolContext) {
   const { threadId } = ctx;
@@ -292,15 +335,15 @@ function devTools(ctx: ToolContext) {
       inputSchema: z.object({ code: z.string(), tab }),
       execute: async ({ code, tab: id }): Promise<unknown> => {
         const tab = agentTab(threadId, id);
-        const value = await tab.cdp.evaluate(code);
+        const value = await unkeyedRun(tab.cdp.evaluate(code));
         const json = JSON.stringify(value);
-        return { tab: tab.id, value: json.length > OUTPUT_CHARS ? clip(json) : value };
+        return unkeyedIn({ tab: tab.id, value: json.length > OUTPUT_CHARS ? clip(json) : value });
       },
     }),
     browser_console: tool({
       description: "A tab's recent console messages: logs, warnings and errors.",
       inputSchema: z.object({ tab }),
-      execute: async ({ tab }) => ({ messages: agentTab(threadId, tab).console.slice(-50) }),
+      execute: async ({ tab }) => unkeyedIn({ messages: agentTab(threadId, tab).console.slice(-50) }),
     }),
     browser_network: tool({
       description:
@@ -314,25 +357,28 @@ function devTools(ctx: ToolContext) {
           const { body, base64Encoded } = await tab.cdp.body(request).catch(() => {
             throw new Error(`Request ${request}'s response isn't kept: it may not have come yet, or have no body.`);
           });
-          return { request: requestLine(known), body: base64Encoded ? `[${Buffer.byteLength(body, "base64")} bytes, not text]` : clip(body) };
+          return unkeyedIn({ request: requestLine(known), body: base64Encoded ? `[${Buffer.byteLength(body, "base64")} bytes, not text]` : clip(body) });
         }
+        // Each address as the agent's shown it (unkeyed), what its filter's matched against too.
         const words = filter?.toLowerCase() ?? "";
-        const all = [...tab.cdp.requests.values()].filter((r) => r.url.toLowerCase().includes(words));
-        return { tab: tab.id, requests: all.slice(-REQUESTS_LISTED).map(requestLine), ...(all.length > REQUESTS_LISTED && { earlier: all.length - REQUESTS_LISTED }) };
+        const all = [...tab.cdp.requests.values()].filter((r) => unkeyed(r.url).toLowerCase().includes(words));
+        return unkeyedIn({ tab: tab.id, requests: all.slice(-REQUESTS_LISTED).map(requestLine), ...(all.length > REQUESTS_LISTED && { earlier: all.length - REQUESTS_LISTED }) });
       },
     }),
     browser_upload: tool({
       description: "Put files (paths in the worktree, or absolute) into a page's file input, by its ref (or a label or button with one), as choosing them would. The user is asked first.",
       inputSchema: z.object({ ref, files: z.array(z.string()).min(1), tab }),
       execute: async ({ ref, files, tab: id }, { toolCallId }) => {
-        await approve(ctx, toolCallId, "browser_upload", files.join(", "));
+        // Its tab first: another chat's is refused before the user's asked anything for it.
         const tab = agentTab(threadId, id);
-        const paths = files.map((file) => {
-          const full = ctx.cwd === null ? file : path.resolve(ctx.cwd, file);
-          if (!path.isAbsolute(full)) throw new Error(`${file}: give its full path.`);
-          if (!fs.statSync(full, { throwIfNoEntry: false })?.isFile()) throw new Error(`${file} isn't a file.`);
-          return full;
-        });
+        const found = await Promise.all(files.map((file) => toUpload(ctx.cwd, file)));
+        const paths = found.map(({ full }) => full);
+        await approve(ctx, toolCallId, "browser_upload", paths.join(", "));
+        // Whether each is a file, only once the user's allowed it: nothing's told of what's on disk before.
+        for (const { full, failed } of found) {
+          if (failed) throw failed;
+          if (!(await stat(full).catch(() => null))?.isFile()) throw new Error(`${full} isn't a file.`);
+        }
         if ((await run(tab, "(el) => !!el", byRef(ref))) !== true) throw noRef(ref);
         if (!(await tab.cdp.setFiles(`(${FILE_INPUT})(${byRef(ref)})`, paths))) throw new Error(`${ref} isn't a file input, or a label or button with one.`);
         await settle(tab.view.webContents);

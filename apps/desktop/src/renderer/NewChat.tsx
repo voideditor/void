@@ -82,7 +82,7 @@ const HINT: Record<Kind, string> = {
 };
 
 /** What the box sends: what it makes, its name (blank, the model names it), its label and who sees it. */
-export type NewTask = { title: string; labelId?: string; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
+export type NewTask = { title: string; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
 
 type Fields = { kind: Kind };
 const NO_FIELDS: Fields = { kind: "run" };

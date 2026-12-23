@@ -774,7 +774,7 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The composer starts with +, its icon's middle the logos'; no group's dot under it. */
+/** The composer starts with +, its icon's middle the logos' (no group picker in the box: the user's call, Dec 22). */
 function checkNewChat(theme, nc) {
   const off = !nc
     ? ["no chats to go on with"]
@@ -787,12 +787,7 @@ function checkNewChat(theme, nc) {
             ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
             ["gap after the attachment button − 6px", nc.textLeft - nc.plus.r, 6],
           ]),
-          ...offBy(
-            [
-              ...nc.items.map((i) => [`"${i.label.text}" logo's middle − the +'s icon's`, i.icon.cx, nc.plusIcon.cx]),
-            ],
-            1,
-          ),
+          ...offBy(nc.items.map((i) => [`"${i.label.text}" logo's middle − the +'s icon's`, i.icon.cx, nc.plusIcon.cx]), 1),
         ];
   check(off.length === 0, `${theme}: Continue in Void and the new session box align`, off);
 }

@@ -26,7 +26,7 @@ export async function openChatRequest(shell: Shell, id?: string) {
   shell.setSettingsOpen(false);
   shell.setProjectSettingsFor(null);
   shell.setRequestToShow({ id: request.id });
-  shell.pickThread(request.chatId);
+  shell.openThread(request.chatId);
 }
 
 /** Declined messages stay above outstanding requests. Only accepted messages enter the agent's transcript. */

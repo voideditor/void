@@ -10,10 +10,15 @@ const ALLOW: Record<string, string> = {
   bash: "Allow a command",
   run_in_terminal: "Allow a command",
   start_preview: "Allow a command",
+  read_file: "Allow reading a file",
+  grep: "Allow a search",
+  glob: "Allow a search",
   write_file: "Allow a file change",
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",
   browser_upload: "Allow an upload",
+  browser_open: "Allow opening a file",
+  browser_navigate: "Allow opening a file",
 };
 
 /** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
@@ -24,7 +29,7 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
     case "env":
       return `Enter ${request.name}`;
     case "message":
-      return `Send a message to ${request.by}’s agent`;
+      return request.by ? `Send a message to ${request.by}’s agent` : `Send a message to ${request.title}`;
     case "plugin":
       return `Connect ${request.server.title}?`;
     case "questions":

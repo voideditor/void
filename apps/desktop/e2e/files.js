@@ -1,5 +1,5 @@
-// The column beside the chat: shown to start on the chat's changes, its tab closed, opened again on a new tab (+ adding
-// more at the end), the terminal as a tab, and the Files tab: the worktree's files (not ignored ones), each opened as a tab
+// The column beside the chat: hidden to start though the chat has changes, opened on a new tab (+ adding more at the
+// end), the terminal as a tab, and the Files tab: the worktree's files (not ignored ones), each opened as a tab
 // over an editor with syntax colors, edited and saved with ⌘S (its task's line counts on the Kanban following at once); a
 // file's menu in the tree and on its tab (Open in an editor); and Changes: each file's row (icon, name, folder, counts, ↗
 // and ⋯), its lines in syntax colors, and right-click Edit file, at its line.
@@ -130,19 +130,15 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   await openTask();
   await page.locator(".thread-composer textarea").waitFor();
 
-  // ---- a chat with changes starts with them beside it: its column shown, Changes alone in it, its button pressed; their tab
-  // closed, the column hides. Its button opens it again on a new tab. + adds another at the end.
+  // ---- a chat with changes starts with its column hidden, its button not pressed: Changes opens only when it's chosen. Its
+  // button opens it on a new tab; + adds another at the end.
   const sideButton = page.locator('.panel-toggles button[aria-label="Side panel"]');
   /** Each half's tabs, its top's then its bottom's ("name *" the one in front). */
   const halves = () => page.locator(".side-tabs").evaluateAll((bars) => bars.map((bar) => [...bar.querySelectorAll(".side-tab")].map((el) => `${el.innerText.trim()}${el.classList.contains("selected") ? " *" : ""}`)));
-  await page.locator('.side .side-tab[data-side-tab="changes"]').waitFor({ timeout: 5000 }).catch(() => {});
+  // Its changes counted (its tab's lines): they're known, and still nothing's beside it.
+  await page.locator(".main-tab-item .main-tab-lines").waitFor({ timeout: 5000 });
   const first = { halves: await halves(), pressed: await sideButton.getAttribute("aria-pressed") };
-  check(same(first, { halves: [["Changes *"]], pressed: "true" }), "a chat with changes starts with them beside it: its column shown, Changes alone in it", first);
-  await page.locator('.side .side-tab[data-side-tab="changes"]').hover();
-  await page.locator('.side button[aria-label="Close Changes"]').click();
-  await page.locator(".side").waitFor({ state: "detached" });
-  const closed = { side: await page.locator(".side, .side-tab").count(), pressed: await sideButton.getAttribute("aria-pressed") };
-  check(same(closed, { side: 0, pressed: "false" }), "closing the only tab hides the column and releases its button", closed);
+  check(same(first, { halves: [], pressed: "false" }), "a chat with changes starts with its column hidden: Changes doesn't open by itself", first);
   await sideButton.click();
   await page.locator(".side").waitFor();
   check(same(await sideTabs(), ["New tab"]) && (await shownSideTab()) === "New tab", "its button opens it on a new tab", await sideTabs());
@@ -172,6 +168,16 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await sideTabs(), ["Changes", "Terminal", "Files"]) && (await shownSideTab()) === "Files", "Files is a tab of its own", await sideTabs());
   await checkTabOverlay(page, page.locator('.side-tab[data-side-tab="files"]'), check);
   check(same(await nodes(), ["src", ".gitignore", "notes.txt", "README.md"]), "it lists the worktree's files, folders first, without what git ignores", await nodes());
+  // A folder git doesn't know is listed as it is on disk, its links not followed (one to / would be the whole disk, one into
+  // /net/<host> mounted).
+  const plain = path.join(WORK, "plain");
+  fs.mkdirSync(path.join(plain, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(plain, "docs", "a.md"), "a\n");
+  fs.mkdirSync(path.join(WORK, "away"));
+  fs.writeFileSync(path.join(WORK, "away", "far.md"), "far\n");
+  fs.symlinkSync(path.join(WORK, "away"), path.join(plain, "linked"));
+  const plainFiles = await page.evaluate((folder) => window.api.listFiles(folder), plain);
+  check(same(plainFiles, ["docs/a.md"]), "a folder git doesn't know: its files, its links not followed", plainFiles);
   await node("src").click();
   await until(async () => (await nodes()).includes("src/app.ts"));
   check(same(await nodes(), ["src", "src/util", "src/app.ts", ".gitignore", "notes.txt", "README.md"]), "clicking a folder opens it", await nodes());

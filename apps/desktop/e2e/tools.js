@@ -264,8 +264,8 @@ const mutedNow = (page) => page.evaluate(() => {
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
-      // Even just one live call has the cube. Its own line inside still says what's running.
-      const active = page.locator(".tool-group-head", { hasText: "Running tools" });
+      // Even just one live call has the cube, on the line naming it. Its own line inside still says what's running.
+      const active = page.locator(".tool-group-head", { hasText: "Running sleep" });
       await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
       await active.click();
       await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).waitFor({ timeout: 15000 });
@@ -288,6 +288,15 @@ const mutedNow = (page) => page.evaluate(() => {
   check((await replyText(reply)).includes("src/app.txt") && (await replyText(reply)).includes("approved.txt"), "glob finds files", await replyText(reply));
   ({ reply } = await ask(tool("grep", { pattern: "version" })));
   check((await replyText(reply)).includes("src/app.txt:1:version = 2"), "grep finds lines", await replyText(reply));
+  // The name it's given is a path, never git's magic: ":(top)" is a file of that name, not the top of the repository it's in
+  // (whose README says hello too); in the worktree, and outside it (unasked, with Full access).
+  for (const [dir, where] of [[REPO, ":(top)"], [path.join(MAIN, "src"), path.join(MAIN, "src", ":(top)")]]) {
+    fs.writeFileSync(path.join(dir, ":(top)"), "hello from a file named :(top)\n");
+    ({ saved } = await ask(tool("grep", { pattern: "hello", path: where })));
+    const found = saved.parts?.find((p) => p.type === "tool-grep")?.output;
+    check(found?.count === 1 && found.matches === `${where}:1:hello from a file named :(top)`, `grep ${dir === REPO ? "in" : "outside"} the worktree: a name like :(top) is that file, not its repository's top`, found);
+    fs.rmSync(path.join(dir, ":(top)"));
+  }
   ({ reply } = await ask(tool("bash", { command: "cd src && FOO=1 cat app.txt" })));
   check((await toolTitle(reply)) === "Ran cat", "a command shows as its program, past the cd and the variables", await toolTitle(reply));
   ({ reply } = await ask(view("../outside.txt")));
@@ -403,9 +412,8 @@ const mutedNow = (page) => page.evaluate(() => {
   await page.waitForSelector('button[aria-label="Send"]', { timeout: 15000 });
 
   // ---- the browser: each page the agent opens gets a tab of its own beside the chat
-  // The column's own tabs, its top half's; Changes aside: it opens by itself once the agent's written something, if the column's
-  // not been changed before.
-  const sideTabs = async () => (await page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts()).filter((t) => t !== "Changes");
+  // The column's own tabs, its top half's.
+  const sideTabs = () => page.locator('.side-tabs[data-place="top"] .side-tab .label').allInnerTexts();
   const shownSide = () => page.locator('.side-tabs[data-place="top"] .side-tab.selected .label').innerText();
   ({ reply } = await ask(tool("browser_navigate", { url: `${site}/` })));
   await page.locator(".side .browser-view").waitFor({ timeout: 5000 });

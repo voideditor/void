@@ -7,7 +7,7 @@ import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
 import { chevron } from "./AppLines";
 import { useShown } from "./kept";
 import { arrived } from "./runWords";
-import { groupLine, useRows, type GroupItem } from "./ToolCall";
+import { describeCall, groupLine, running, useRows, type GroupItem, type Part } from "./ToolCall";
 import { ToolImages, ToolLines } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
 import { useHeld, WordsIn } from "./ui/WordsIn";
@@ -68,7 +68,7 @@ export function EndsWithActivity({ children, end, activity, stopped = false }: {
 
 /**
  * The going reply's one line, at the chat's end (docs/design.md, Waiting for a reply): the cube, and what it's doing now
- * (Thinking, Running tools, Compacting), its words crossfading in place as they change, at most once a second. The run of
+ * (Thinking, its call's words, Compacting), its words crossfading in place as they change, at most once a second. The run of
  * calls it's on (`calls`) opens under it; once something follows them, they're in their reply, and the line goes on.
  * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
@@ -104,10 +104,21 @@ export function ActivityLine({ id, calls, words, atOnce = false, leaving = false
   );
 }
 
-/** What the working reply's doing, for its activity line: writing a compaction, running its last calls, or else thinking. */
+/**
+ * What the working reply's doing, for its activity line: writing a compaction; on a run of calls, what its call does, as it's
+ * under way ("Reading ToolCall.tsx"), through the pause after it too (the user's call, Dec 22: "Instead of saying Running
+ * tools, we would say {current tool in tool group that's running}ing"); or else thinking.
+ */
 export function activityWords(reply: UIMessage | null, run: GroupItem[]): string {
   if (reply?.parts.some((part) => part.type === "data-compaction" && compactionShown(part.data) === "compacting")) return "Compacting";
-  return run.length ? "Running tools" : "Thinking";
+  const call = callOf(run);
+  return call ? describeCall(call, "doing")[1] : "Thinking";
+}
+
+/** The call a run's line names: of the agent's own, its latest whose input's all in and still going, else its latest going, else its latest. */
+function callOf(run: GroupItem[]): Part | undefined {
+  const own = run.filter((item): item is Part => !arrived(item)).reverse();
+  return own.find((part) => part.state === "input-available") ?? own.find(running) ?? own[0];
 }
 
 /**

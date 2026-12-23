@@ -487,7 +487,10 @@ function installRecorder() {
     const at = frames.findIndex((f) => JSON.stringify(f) !== first);
     const after = at > 0 ? frames.slice(at) : [];
     const odd = after.filter((f) => strip(f) !== strip(frames.at(-1)));
-    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, short(odd.length ? [frames[0], ...odd, frames.at(-1)] : frames.slice(-1)));
+    // Where the first odd frame isn't as the last: the short form leaves most of a frame out.
+    const last = frames.at(-1);
+    const differ = odd.length ? Object.keys(odd[0]).filter((k) => !changing.includes(k) && JSON.stringify(odd[0][k]) !== JSON.stringify(last[k])).map((k) => `${k}: ${JSON.stringify(odd[0][k])} → ${JSON.stringify(last[k])}`) : [];
+    check(after.length > 0 && odd.length === 0, `${what}: no frame in between`, odd.length ? [...differ, ...short([frames[0], ...odd, last])] : short(frames.slice(-1)));
     check(after.every((f) => f.gap === null || f.gap <= 1), `${what}: at its bottom in every frame`, short(after.filter((f) => f.gap > 1)));
     check(noBar(bars), `${what}: no scrollbar shows`, bars);
     return after;
@@ -698,9 +701,9 @@ function installRecorder() {
   };
 
   /**
-   * Each tab's column, and each chat's outside one, starts hidden (a task's with changes opens with them beside it, as they're
-   * read); a task's page has its board panel at the chat's right. The column opened on a lone new tab, or hidden, in each task's
-   * own chat the passes show, and in Alpha two; the other agents' kept hidden (theirs are their own).
+   * Each tab's column, and each chat's outside one, starts hidden, its changes or not; a task's page has its board panel at
+   * the chat's right. The column opened on a lone new tab, or hidden, in each task's own chat the passes show, and in Alpha
+   * two; the other agents' kept hidden (theirs are their own).
    */
   let othersClosed = false;
   const columns = async (opened) => {
@@ -708,27 +711,15 @@ function installRecorder() {
     const pressed = async () => (await button.getAttribute("aria-pressed")) === "true";
     for (const title of ["Alpha one", "Alpha two", "Beta chat", "Docs chat", "Heavy one", "Delta one", "Notes chat", "Notes two", "Loose chat"]) {
       await open(title);
-      // Shown by its button first, unless its changes have opened it already: once it's been changed, its changes don't open it
-      // after (changesFirst.ts), whenever they're read. Clicked again if they opened it just as it was clicked (hiding it).
-      for (let tries = 0; tries < 5 && !(await pressed()); tries++) {
-        await button.click();
-        await sleep(200);
-      }
-      await page.locator(".side .side-tab").first().waitFor();
-      // Close Changes if it opened with the chat, then reopen the column on a new tab.
-      const changes = page.locator('.side .side-tab[data-side-tab="changes"]');
-      if ((await changes.count()) > 0) {
-        await changes.hover();
-        await changes.locator(".side-tab-close").click();
-        await button.click();
-      }
+      // Shown by its button, on a new tab.
+      if (!(await pressed())) await button.click();
       await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]"));
       if (!opened) await button.click();
       await page.waitForFunction((opened) => (opened ? document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side .side-tab.selected[data-side-tab=new]") : !document.querySelector(".side .side-tab")), opened);
     }
     if (othersClosed) return;
     othersClosed = true;
-    // Their worktrees have no changes: their columns stay hidden as they start.
+    // Their columns stay hidden as they start.
     for (const title of ["Beta short", "Fix agent", "Heavy two", "Delta two", "Doomed 1", "Doomed 2", "Doomed 3"]) {
       await open(title);
       if (await pressed()) await button.click();
@@ -756,13 +747,13 @@ function installRecorder() {
     // Keep a group of calls running until the tab is back, then let it advance without adding any lines. Each says it's begun
     // (../holding-<name>), so what's checked waits on it.
     const hold = (name) => `bash {"command":"touch ../holding-${name}; for i in {1..600}; do [ -f ../${name} ] && break; sleep 0.05; done"}`;
-    // The plan comes after the quick command, so the first Running tools we see with it is the held one.
-    // Give the mock a thinking interval between the two held calls (providers/mock.ts).
+    // The plan comes after the quick command (Running echo), so the first Running touch we see with it is the held one (each
+    // held call's program is touch). Give the mock a thinking interval between the two held calls (providers/mock.ts).
     const prompt = [`/tool bash {"command":"echo one"}`, `/tool todo_write ${JSON.stringify({ todos })}`, `/tool ${hold("next")}`, `/tool@1000 ${hold("finish")}`, `/tool bash {"command":"echo w{1..700}"}`];
     await page.fill(".composer textarea", prompt.join("\n"));
     await page.press(".composer textarea", "Enter");
     await page.locator(".chat-plan .todo-step.in_progress").waitFor();
-    await page.locator('.tool-group-title:text-is("Running tools")').waitFor();
+    await page.locator('.tool-group-title:text-is("Running touch")').waitFor();
     const away = await show("leave a running tab with a plan", () => agentTab("Beta short").click(), shown("Beta short"));
     // Replay the switch with one old frame planted after the new tab painted.
     const reversal = between([away[0], away.at(-1), away[0], away.at(-1)]);
@@ -772,26 +763,28 @@ function installRecorder() {
       await backToMain();
       // Release the first call only once its frame was recorded, even on a busy Mac.
       const recorded = (tool) => page.waitForFunction((name) => window.flicker.last()?.tool === name, tool);
-      await recorded("Running tools");
+      await recorded("Running touch");
       fs.writeFileSync(path.join(WORK, "next"), "");
       // The next call comes after a second's thinking (the mock's /tool@1000), on the same line.
       while (!fs.existsSync(path.join(WORK, "holding-finish"))) await sleep(50);
-      await recorded("Running tools");
+      await recorded("Running touch");
     }, shown("Beta chat"), ["tool", "thinking"]);
     const states = tools.map((f) => `${f.tool}${f.thinking ? " Thinking" : ""}`).filter((s, i, all) => s !== all[i - 1]);
-    check(states.join(" / ") === "Running tools", "the run's one line says Running tools between its calls too: Thinking never splits off it", states);
+    check(states.join(" / ") === "Running touch", "the run's one line names its call between its calls too: Thinking never splits off it", states);
     fs.writeFileSync(path.join(WORK, "finish"), "");
     await page.locator(".messages-inner > .reply").last().getByText("Tool result").waitFor();
     await agentTab("Beta short").click();
     // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
     await resize(1200);
     await page.waitForFunction(() => window.innerHeight === 800);
+    // Its reply's one line may change as the result streams in, naming each call as it goes at most once a second (the
+    // user's call, Dec 22), as the check above lets it: not the switch's doing.
     const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
       await shortcut("Tab", "control");
       await page.waitForFunction(...shown("Beta chat"));
       const height = await page.locator(".messages:not([hidden])").evaluate((el) => el.scrollHeight);
       await page.waitForFunction((h) => document.querySelector(".messages:not([hidden])").scrollHeight > h, height);
-    }, shown("Beta chat"), ["content", "top", "gap"]);
+    }, shown("Beta chat"), ["content", "top", "gap", "tool", "thinking"]);
     check([...tools, ...stream].every((f) => f.plan && f.buttons.includes("Stop")), "the open plan and Stop show from the first frame");
     await page.click('.composer button[aria-label="Stop"]');
     await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'));

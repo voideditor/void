@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { lstat, readFile } from "node:fs/promises";
 import path from "node:path";
 import { glob } from "tinyglobby";
 import { parse } from "yaml";
@@ -65,12 +65,29 @@ const KINDS: Kind[] = [
   { provider: "AWS CodeBuild", files: ["buildspec.{yml,yaml}"] },
 ];
 
+/**
+ * Whether the folders a CI file's pattern names before it (".github/workflows") are folders in the worktree, none a link:
+ * tinyglobby starts in them, reading through any (a cloned repository's link can lead anywhere: onto another computer,
+ * which a Mac mounts and Windows sends the user's login to). Each looked at, not followed.
+ */
+async function inFolders(worktree: string, pattern: string): Promise<boolean> {
+  let at = worktree;
+  for (const name of pattern.split("/").slice(0, -1)) {
+    // A wildcard: tinyglobby starts above it, and follows no link below.
+    if (/[*?[\]{}()!\\]/.test(name)) break;
+    at = path.join(at, name);
+    if (!(await lstat(at).then((info) => info.isDirectory(), () => false))) return false;
+  }
+  return true;
+}
+
 /** The CI files in the worktree, each with a link to its pipeline's runs where the remote tells where they are. */
 export async function ciConfigs(worktree: string): Promise<CiConfig[]> {
   const remote = await remoteOf(worktree);
   const found = await Promise.all(
     KINDS.map(async (kind) => {
-      const files = (await glob(kind.files, { cwd: worktree, dot: true, onlyFiles: true, followSymbolicLinks: false })).sort();
+      const patterns = (await Promise.all(kind.files.map(async (pattern) => ((await inFolders(worktree, pattern)) ? [pattern] : [])))).flat();
+      const files = patterns.length ? (await glob(patterns, { cwd: worktree, dot: true, onlyFiles: true, followSymbolicLinks: false })).sort() : [];
       return Promise.all(
         files.map(async (file): Promise<CiConfig> => {
           const url = remote && kind.runs?.(remote, file);

@@ -193,8 +193,9 @@ const launch = async () => {
     "the status stays left of aligned titles, with no avatar, when ⋯ appears on the right",
     { atRest, pointed },
   );
-  // The session shown: its row's ⋯ at its end, the pointer away or not (Mathew's call, Dec 20: "if row is selected in sidebar it
-  // should show ..."), its status still at its start (Andrew's, Dec 21: "I want status on the left side").
+  // The session shown, the pointer away: no ⋯ (the user's call, Dec 22: "for the left sidebar row that's currently selected, i
+  // dont want ... to be foreced to be there. only do it on hover like everyting else"; Mathew's, Dec 20, had it there), its
+  // status still at its start (Andrew's, Dec 21: "I want status on the left side").
   const shownRow = page.locator('.project-tasks > .row[data-title="Started three"]');
   await shownRow.locator(".row-main").click();
   await page.mouse.move(700, 400);
@@ -205,9 +206,9 @@ const launch = async () => {
   }));
   const shownEnd = await until(async () => {
     const got = await endLook();
-    return got.selected && got.status === "visible" && got.more === "visible" ? got : null;
+    return got.selected && got.status === "visible" && got.more === "hidden" ? got : null;
   }, 3000);
-  check(!!shownEnd, "the session shown: its row's ⋯ at its end, the pointer away, its status still left of its title", shownEnd ?? (await endLook()));
+  check(!!shownEnd, "the session shown, the pointer away: no ⋯, its status still left of its title", shownEnd ?? (await endLook()));
   // Back to its board, no session shown, as the checks after this have it.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
@@ -261,6 +262,19 @@ const launch = async () => {
       side: [...document.querySelectorAll(".project-tasks .row")].find((r) => r.querySelector(".label")?.textContent === t)?.querySelector(".activity-dot")?.dataset.activity ?? null,
       board: document.querySelector(`.kanban .task-row[data-title="${t}"] .activity-dot`)?.dataset.activity ?? null,
     }), title);
+  // Its board row's dot each frame meanwhile (docs/design.md, State icon): its opacity, and what its place draws fading out
+  // (data-icon-was, its ::before's opacity).
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => {
+    const frames = (window.__dotFrames = []);
+    const tick = () => {
+      const slot = document.querySelector('.kanban .task-row[data-title="Started one"] .task-state');
+      const dot = slot?.querySelector(".activity-dot");
+      frames.push({ dot: dot ? Number(getComputedStyle(dot).opacity) : null, was: slot?.dataset.iconWas ?? null, ghost: slot ? Number(getComputedStyle(slot, "::before").opacity) : null });
+      if (frames.length < 1200 && !window.__dotDone) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await sideMenu("Started one");
   await page.locator(".menu .menu-item", { hasText: "Mark as unread" }).click();
   const unread = await until(async () => {
@@ -274,6 +288,14 @@ const launch = async () => {
     return got.side === null && got.board === null ? got : null;
   }, 3000);
   check(!!unread && again.labels[1] === "Mark as read" && !!read, "Mark as unread: its blue dot in the sidebar and on its board; its menu then Mark as read, which takes it off", { unread, again: again.labels, read: read ?? (await dots("Started one")) });
+  // Faint its first frame, then more; gone, still drawn fading out (its place's ::before), then let go: never a pop either way.
+  await sleep(500);
+  const dotFrames = await page.evaluate(() => ((window.__dotDone = true), window.__dotFrames));
+  const lit = dotFrames.filter((f) => f.dot !== null);
+  const unlit = dotFrames.slice(dotFrames.findLastIndex((f) => f.dot !== null) + 1);
+  const fadedIn = lit.length > 0 && lit[0].dot < 0.5 && lit.some((f) => f.dot > 0.05 && f.dot < 0.95);
+  const fadedOut = unlit[0]?.was === "new" && unlit[0].ghost > 0.5 && unlit.some((f) => f.was === "new" && f.ghost > 0.05 && f.ghost < 0.95);
+  check(fadedIn && fadedOut && unlit.at(-1)?.was === null, "its dot fades in as it's marked unread and out as it's read, never popping; its place let go once faded", { first: lit[0], unlit: unlit.slice(0, 3), last: unlit.at(-1), frames: dotFrames.length });
 
   // ---- A Repeats row too (the user's call, Dec 20: "repeats should be able to have a status (read/unread, orange) which
   // showsup in middle as a dot if present overlayed over status symbol"): Mark as unread in its board menu, its blue dot over

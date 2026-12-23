@@ -118,7 +118,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
     if (scenario === "an update") {
       const { options, closing } = await cancelUpdate(first.app);
       assert.deepEqual(options.buttons, ["Cancel", "Interrupt and Update"]);
-      assert.equal(options.detail, "You can easily resume your sessions after updating.");
+      assert.equal(options.detail, "Your interrupted sessions will resume automatically after the update.");
       assert.equal(closing, false);
       assert.ok(await first.page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), id));
     }
@@ -340,7 +340,8 @@ test("Stop shows the chat as it leaves it from the frame it's pressed, however s
   // A turn of two messages (sent together, before its reply starts), so Stop stops it, never resets to one.
   const id = await page.locator(".thread").getAttribute("data-chat");
   await page.evaluate((id) => Promise.all([window.api.sendSteer(id, "Check shipping too", []), window.api.sendSteer(id, "And the fees", [])]), id);
-  await log.locator(".reply-pending").filter({ hasText: "Running tools" }).waitFor();
+  // Its activity line on the call (it names it: the user's call, Dec 22).
+  await log.locator(".reply-pending").filter({ hasText: "Running sleep" }).waitFor();
   // Each frame from the Stop: whether anything says it's going (its activity line, even fading out; Stop; a spinner) and
   // whether Resume's there.
   await page.evaluate(() => {

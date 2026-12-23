@@ -709,18 +709,10 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a group of tool calls, closed", d, SWITCH);
   }
 
-  // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts hidden (a
-  // chat with changes opens with them beside it).
+  // ---- the column beside the chat: a new tab, each kind of tab, switching between them. The task's column starts hidden,
+  // its changes or not: its button shows it on a new tab.
   await show(heavyC);
-  // Close Changes if it opened with the chat, then show the column on a new tab for the checks below.
-  await sleep(300);
-  const changesTab = page.locator('.side .side-tab[data-side-tab="changes"]');
-  if ((await changesTab.count()) > 0) {
-    await changesTab.hover();
-    await changesTab.locator(".side-tab-close").click();
-    await page.locator(".side").waitFor({ state: "detached" });
-  }
-  if ((await page.locator(".side").count()) === 0) await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   await idle();
   const sideTab = (kind) => page.locator(`.side-tab[data-side-tab="${kind}"] .side-tab-main`);

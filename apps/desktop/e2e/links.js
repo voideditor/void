@@ -64,6 +64,8 @@ const REPLY = [
   "",
   "Not files: `missing/file.ts`, `npm test`, `true`, and [the site](https://example.com).",
   "",
+  "On another computer: `/net/void-e2e-host/share/a.txt`, `//void-e2e-host/share/a.txt`, `\\\\void-e2e-host\\share\\a.txt`, [its share](//void-e2e-host/share/b.txt) and ![a diagram](//void-e2e-host/share/c.png).",
+  "",
   "```ts",
   'const file = "src/app.ts";',
   "```",
@@ -100,6 +102,21 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
     globalThis.revealed = [];
     ipcMain.removeHandler("files:reveal");
     ipcMain.handle("files:reveal", (_event, file) => void globalThis.revealed.push(file));
+  });
+  // A look at a path on another computer (as the app has them: /net/<host> here, \\host\share on Windows) is noted, and
+  // fails as if nothing were there: never made.
+  await app.evaluate(({ app }) => {
+    const { isRemote } = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js")("./agent/context");
+    const io = process.getBuiltinModule("node:fs/promises");
+    globalThis.remoteLooks = [];
+    for (const name of ["access", "lstat", "open", "readFile", "readlink", "realpath", "stat"]) {
+      const look = io[name];
+      io[name] = (file, ...rest) => {
+        if (!(typeof file === "string" && isRemote(file))) return look(file, ...rest);
+        globalThis.remoteLooks.push(`${name} ${file}`);
+        return Promise.reject(Object.assign(new Error(`ENOENT: ${file}`), { code: "ENOENT" }));
+      };
+    }
   });
   const page = await app.firstWindow();
   const logs = [];
@@ -178,6 +195,15 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");
   check((await reply.locator("pre .file-link").count()) === 0, "nor anything in a code block");
+  // A path on another computer isn't looked at for one (Windows would send it the user's login, a Mac would mount it); an
+  // image isn't loaded (from the app's file: page, //host is a file there): it's a link to it, by its words.
+  const remote = {
+    looks: await app.evaluate(() => globalThis.remoteLooks),
+    images: await reply.locator(".markdown img").count(),
+    diagram: await reply.locator("a.link", { hasText: "a diagram" }).getAttribute("href"),
+  };
+  check(remote.looks.length === 0 && plainCode.includes("/net/void-e2e-host/share/a.txt"), "a path on another computer it mentions is never looked at, so it's no link", remote);
+  check(remote.images === 0 && remote.diagram === "//void-e2e-host/share/c.png", "an image isn't loaded: it's a link to it, by its words", remote);
   // As any link looks, in `code` or not (the user's call, Dec 23: "file links shoud look like blue links no?"): in --link,
   // underlined, in the reply's font, without code's box.
   const looks = await links.first().evaluate((el) => {

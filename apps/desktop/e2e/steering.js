@@ -302,7 +302,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
   // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
   // under the messages taken in as its reply went.
-  const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Running tools" });
+  const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Reading cart.ts" });
   await active.locator("canvas.void-braille").waitFor();
   assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
   const planAfter = (text) => sent(text).evaluate((node) => {
@@ -339,13 +339,14 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
   await emit({ type: "tool-start", id: "read2", server: null, name: "read_file", input: { path: "totals.ts" } });
-  await toggle.getByText("Running tools").waitFor();
-  await group.getByText("Reading totals.ts").waitFor();
+  // The run's line names its call (the user's call, Dec 22), as the call's own line in it does.
+  await toggle.getByText("Reading totals.ts").waitFor();
+  await group.locator(".tool-call-head", { hasText: "Reading totals.ts" }).waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await emit({ type: "tool-end", id: "read2", output: "Done.", error: false });
-  // Between calls the run's line still says Running tools: Thinking never splits off it.
+  // Between calls the run's line still names its last: Thinking never splits off it.
   await page.waitForTimeout(1200);
-  await toggle.getByText("Running tools").waitFor();
+  await toggle.getByText("Reading totals.ts").waitFor();
   assert.equal(await log.locator(".reply-pending").count(), 1);
   // Prose after it: the run's its reply's, saying what it did (its plan and reports not counted), still open, and the
   // line below says Thinking.
@@ -837,7 +838,7 @@ test("a reply stopping for the user's message shows as it's saved from the frame
   const log = page.locator(".messages:not([hidden])");
   const line = log.locator(".reply-pending");
   await enter(page, "Review checkout");
-  await line.filter({ hasText: "Running tools" }).waitFor();
+  await line.filter({ hasText: "Running sleep" }).waitFor();
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   // Each frame from the send till the next turn answers (as it changes): the chat's words, its first reply's, and whether a
   // run of a reply says it's going.
@@ -875,13 +876,13 @@ test("a reply stopping for the user's message shows as it's saved from the frame
   await until("the reply over", async () => !(await page.evaluate(async () => (await window.api.getState()).replying.length)));
   await enter(page, "Review shipping");
   await log.getByText("Checking turn 3").waitFor();
-  await line.filter({ hasText: "Running tools" }).waitFor();
+  await line.filter({ hasText: "Running sleep" }).waitFor();
   await enter(page, "And taxes");
   await until("the message saved", async () => (await savedChat(page, id)).steers?.some((s) => s.text === "And taxes"));
   const shipping = (await savedChat(page, id)).messages.find((m) => m.text === "Review shipping");
   await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }), [id, shipping.id]);
   await log.getByText("Checking the cart").waitFor();
-  await line.filter({ hasText: "Running tools" }).waitFor();
+  await line.filter({ hasText: "Running ls" }).waitFor();
   assert.equal(await log.locator(".reply", { hasText: "Run ls" }).count(), 0, "the edit's reply's command runs on the activity line");
   assert.equal(await log.locator(".steer", { hasText: "And taxes" }).count(), 1);
   await control.evaluate((c) => c.release.resolve());

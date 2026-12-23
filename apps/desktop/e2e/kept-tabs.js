@@ -55,8 +55,10 @@ async function run(page, app) {
     check(frames.problems.length === 0 && same(now, was), `${what}: as it was left, from the frame it shows`, { now, was, frames: describe(frames) });
   };
 
-  // ---- a task's column: Changes in front (its worktree has changes), scrolled, a file folded
+  // ---- a task's column: Changes (its button, then Changes in its new tab), scrolled, a file folded
   await openTask("Add the checkout flow");
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(".side-body .side-new-option", { hasText: "Changes" }).click();
   await page.locator(".side-body .review .changes .changed-file").first().waitFor();
   await page.locator(".side-body .changed-file-toggle", { hasText: "receipt.ts" }).click();
   await page.locator(".side-body .changes").evaluate((el) => (el.scrollTop = 240));

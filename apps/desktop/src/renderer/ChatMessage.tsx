@@ -52,12 +52,14 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
  */
 export function SendMessage({ request, answer }: { request: MessagePermission; answer: (send: boolean) => void }) {
   const { chatId, by, title, text } = request;
+  // A teammate's chat by its shared id and its owner; one of the user's own by its id, linked as a sent message's is.
+  const destination = by ? { sharedId: chatId, sender: by } : { id: chatId };
   return (
-    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`Send message to ${by}’s agent ${title}`}>
+    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={by ? `Send message to ${by}’s agent ${title}` : `Send message to ${title}`}>
       <AskHead what="Message permission" />
       <div className="asks-box">
         <div className="asks-body">
-          <ChatMessage sharedId={chatId} sender={by} title={title} text={text} status="confirm" defaultOpen hideCopy />
+          <ChatMessage {...destination} title={title} text={text} status="confirm" defaultOpen hideCopy />
         </div>
         <AskFoot>
           <button type="button" className="button" onClick={() => answer(false)}>Reject</button>

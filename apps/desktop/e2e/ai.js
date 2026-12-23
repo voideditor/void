@@ -598,7 +598,8 @@ const litIn = (page, selector) =>
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: true }), chatId);
   const runTool = async (command) => {
     await send(page, `/tool bash ${JSON.stringify({ command })}`);
-    await page.locator(".messages .tool-group-head", { hasText: "Running tools" }).waitFor({ timeout: 10000 });
+    // The reply's activity line names its call as it runs ("Running sleep").
+    await page.locator(".messages .tool-group-head", { hasText: /^Running / }).waitFor({ timeout: 10000 });
   };
   const input = page.locator(".composer textarea");
   const attach = async (name) => {
@@ -741,6 +742,8 @@ const litIn = (page, selector) =>
       .then(() => true, () => false);
   const working = await statusIs("working", 5000);
   await shot(app, "7-in-progress.png");
+  // Its dot faded in, if it came while the board was shown (docs/design.md, State icon: over 250ms).
+  await until(() => taskRow.evaluate((row) => [...row.querySelectorAll(".task-state .activity-dot")].every((dot) => getComputedStyle(dot).opacity === "1")), 2000);
   const marks = await taskRow.evaluate((row) => {
     const title = [...row.querySelector(".task-title").children];
     const dot = row.querySelector(".task-state .activity-dot");

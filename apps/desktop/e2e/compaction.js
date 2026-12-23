@@ -307,7 +307,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
   await until(async () => !(await replying(AHEAD_STOP)), 15000);
   await until(async () => !(await titles()).includes("Compacting") && !(await activity.count()), 5000);
   const resetTo = saved(AHEAD_STOP).messages.length === stopBefore && (await page.locator(".thread-composer textarea").inputValue()) === views;
-  const stoppedAt = saved(AHEAD_STOP).messages.length === stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
+  // Stopped, its message kept (with what reply there was: none, before its summary came), stopped by the user.
+  const stoppedAt = saved(AHEAD_STOP).messages[stopBefore]?.text === views && saved(AHEAD_STOP).messages.length <= stopBefore + 2 && saved(AHEAD_STOP).stopped?.by === "you";
   check(!!stopWaiting && compactions(AHEAD_STOP).length === 0 && (resetTo || stoppedAt) && !(await titles()).includes("Compacting") && !(await activity.count()), "stopped while its summary's awaited: none's kept, and Compacting's gone", { titles: await titles(), made: compactions(AHEAD_STOP).length, resetTo, stoppedAt });
   check((await page.locator('.error-popup[data-state="open"]').count()) === 0, "and no error shows");
 

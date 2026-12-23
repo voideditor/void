@@ -1,12 +1,13 @@
 import type { JSONValue, Tool } from "ai";
+import type { Dirent } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { glob } from "tinyglobby";
+import { glob, type FileSystemAdapter, type GlobOptions } from "tinyglobby";
 import { z } from "zod";
 import { exec } from "../children";
 import { isRepository } from "../git";
 import { clip } from "../tasks";
-import { approve, inside, tool, type NativeTools, type WorktreeContext } from "./context";
+import { approve, approveOutside, located, tool, type NativeTools, type WorktreeContext } from "./context";
 
 const MB = 1024 * 1024;
 /** Files the model reads as they are: images and PDFs, up to what the providers take. */
@@ -74,9 +75,18 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
       toModelOutput: asModelOutput,
       execute: async (input, { toolCallId }) => {
         const file = input.path;
-        const full = inside(ctx, file);
+        const { full, outside, failed } = await located(ctx, file);
+        const view = input.command === "view";
+        // Outside the worktree the user allows it before it's read (a failed match would say what's there), once.
+        const early = outside && input.command !== "create";
+        if (early) await approveOutside(ctx, toolCallId, view ? "read_file" : "str_replace_based_edit_tool", { verb: view ? "Read" : "Edit", path: full });
+        // Where it leads couldn't be found: asked of as it's given, then failed.
+        if (failed && !early) await approveOutside(ctx, toolCallId, "str_replace_based_edit_tool", { verb: "Write", path: full });
+        if (failed) throw failed;
         const write = async (text: string, summary: string, done: string) => {
-          await approve(ctx, toolCallId, "str_replace_based_edit_tool", summary);
+          // A file made outside the worktree asks here; one changed there asked before it was read.
+          if (outside && !early) await approveOutside(ctx, toolCallId, "str_replace_based_edit_tool", { verb: "Write", path: full, detail: `(${text.split("\n").length} lines)` });
+          else if (!outside) await approve(ctx, toolCallId, "str_replace_based_edit_tool", summary);
           await mkdir(path.dirname(full), { recursive: true });
           await writeFile(full, text);
           return done;
@@ -115,17 +125,19 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
 }
 
 export function editTools(ctx: WorktreeContext) {
-  const where = z.string().describe("Relative to the worktree");
+  const where = z.string().describe("Relative to the worktree, or absolute: outside it, the user is asked first");
   return {
     read_file: tool({
-      description: "Read a file in the worktree: a text file as numbered lines (use offset and limit for long files); an image (PNG, JPEG, GIF, WebP) or a PDF as itself, so you can see it.",
+      description: "Read a file: a text file as numbered lines (use offset and limit for long files); an image (PNG, JPEG, GIF, WebP) or a PDF as itself, so you can see it. Outside the worktree, the user is asked first.",
       inputSchema: z.object({
         path: where,
         offset: z.number().int().min(1).optional().describe("First line to read, from 1"),
         limit: z.number().int().min(1).max(2000).optional().describe("How many lines (default 1000)"),
       }),
-      execute: async ({ path: file, offset = 1, limit = 1000 }): Promise<FileOutput | { path: string; totalLines: number; content: string }> => {
-        const full = inside(ctx, file);
+      execute: async ({ path: file, offset = 1, limit = 1000 }, { toolCallId }): Promise<FileOutput | { path: string; totalLines: number; content: string }> => {
+        const { full, outside, failed } = await located(ctx, file);
+        if (outside) await approveOutside(ctx, toolCallId, "read_file", { verb: "Read", path: full });
+        if (failed) throw failed;
         const asFile = await readAsFile(full, file);
         if (asFile) return asFile;
         const text = await readFile(full, "utf8");
@@ -134,26 +146,32 @@ export function editTools(ctx: WorktreeContext) {
       toModelOutput: asModelOutput,
     }),
     write_file: tool({
-      description: "Create a file in the worktree, or replace all of one's contents (to change part of one, use edit_file). The user is asked first.",
+      description: "Create a file, or replace all of one's contents (to change part of one, use edit_file). The user is asked first.",
       inputSchema: z.object({ path: where, content: z.string() }),
       execute: async ({ path: file, content }, { toolCallId }) => {
-        const full = inside(ctx, file);
-        await approve(ctx, toolCallId, "write_file", `Write ${file} (${content.split("\n").length} lines)`);
+        const { full, outside, failed } = await located(ctx, file);
+        const lines = `(${content.split("\n").length} lines)`;
+        if (outside) await approveOutside(ctx, toolCallId, "write_file", { verb: "Write", path: full, detail: lines });
+        else await approve(ctx, toolCallId, "write_file", `Write ${file} ${lines}`);
+        if (failed) throw failed;
         await mkdir(path.dirname(full), { recursive: true });
         await writeFile(full, content);
         return { path: file, written: true };
       },
     }),
     edit_file: tool({
-      description: "Replace text in a file in the worktree. old_string must appear exactly once (include enough context), unless replace_all is set. The user is asked first.",
+      description: "Replace text in a file. old_string must appear exactly once (include enough context), unless replace_all is set. The user is asked first.",
       inputSchema: z.object({ path: where, old_string: z.string().min(1), new_string: z.string(), replace_all: z.boolean().optional() }),
       execute: async ({ path: file, old_string, new_string, replace_all }, { toolCallId }) => {
-        const full = inside(ctx, file);
+        const { full, outside, failed } = await located(ctx, file);
+        // Outside the worktree the user allows it before it's read: a failed match would say what's there.
+        if (outside) await approveOutside(ctx, toolCallId, "edit_file", { verb: "Edit", path: full });
+        if (failed) throw failed;
         const text = await readFile(full, "utf8");
         const count = text.split(old_string).length - 1;
         if (count === 0) throw new Error(`old_string isn't in ${file}.`);
         if (count > 1 && !replace_all) throw new Error(`old_string appears ${count} times in ${file}; include more context or set replace_all.`);
-        await approve(ctx, toolCallId, "edit_file", `Modify ${file}`);
+        if (!outside) await approve(ctx, toolCallId, "edit_file", `Modify ${file}`);
         // A function replacement, so "$" in new_string is taken literally.
         await writeFile(full, replace_all ? text.split(old_string).join(new_string) : text.replace(old_string, () => new_string));
         return { path: file, replacements: replace_all ? count : 1 };
@@ -162,36 +180,106 @@ export function editTools(ctx: WorktreeContext) {
   };
 }
 
+/**
+ * Where grep searches, and what goes before its matches' paths. Outside the worktree, once the user allows it: from the
+ * folder `where` is in, as a plain folder, its matches by their full paths. A plain folder, which git doesn't know, has its
+ * files searched as they are, but node_modules. A name's given to git as a path (./), so it never reads it as magic
+ * (`:(top)`, `:/`, `:(glob)../**`: from the top of the repository the folder's in, past it), and a glob still matches.
+ */
+async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCallId: string) {
+  const away = where ? await located(ctx, where) : null;
+  if (away?.outside) {
+    await approveOutside(ctx, toolCallId, "grep", { verb: "Search", path: away.full });
+    if (away.failed) throw away.failed;
+    const cwd = path.dirname(away.full);
+    return { cwd, plain: true, scope: `./${path.basename(away.full)}`, base: path.join(cwd, path.sep) };
+  }
+  const plain = !(await isRepository(ctx.cwd));
+  const scope = where && !path.isAbsolute(where) ? `./${where}` : where;
+  return { cwd: ctx.cwd, plain, scope: scope || (plain ? "." : ""), base: "" };
+}
+
+/** A name with a wildcard in it (or an escape): a pattern's start, the folder it looks in, ends before it. */
+const WILD = /[*?[\]{}()!\\]/;
+/** The longest glob pattern: past it, no folder's that deep (and it's work for nothing). */
+const MAX_PATTERN = 4096;
+
+/**
+ * A glob pattern's start, the folder it names before any wildcard ("../notes", "/etc", "src"; "", the worktree), and the
+ * rest, from there. Its last name is the rest's (a file's, matched as itself), but for "." and "..": all that's in them.
+ */
+function startAndRest(pattern: string): { start: string; rest: string } {
+  // Its slashes at its end left off, the first one kept: a loop, as a pattern for it (/(.)\/+$/) takes as long as their
+  // count squared when something comes after them.
+  let end = pattern.length;
+  while (end > 1 && pattern[end - 1] === "/") end--;
+  const names = pattern.slice(0, end).split("/");
+  let i = 0;
+  while (i < names.length - 1 && !WILD.test(names[i] ?? "")) i++;
+  if (i === names.length - 1 && /^\.\.?$/.test(names[i] ?? "")) i++;
+  return { start: names.slice(0, i).join("/") || (i > 0 ? "/" : ""), rest: names.slice(i).join("/") || (i > 0 ? "**" : "") };
+}
+
+/**
+ * Where tinyglobby would start to look for `pattern`: the first folder its crawler (fdir) reads, here read as empty, so
+ * nothing on disk is; anything else it'd look at (a link's target, sync or async) throws, so nothing's looked at unasked if a
+ * new version did. It moves its start by itself: up from its cwd for a pattern that leads with ".." (even "..*") or that it
+ * takes as absolute, and down to a fixed start, through a link if one's there. And it takes every "\" out of where it
+ * starts, so "lin\k/\.." starts in link/..: as words, its cwd; on disk, the folder above where the link leads. A start with a
+ * "." or ".." in it (tinyglobby's own never has one) is none: undefined.
+ */
+async function startOf(pattern: string, options: GlobOptions): Promise<string | undefined> {
+  const read: string[] = [];
+  const none = (folder: string, _options: unknown, done: (error: null, entries: Dirent[]) => void) => {
+    read.push(folder);
+    done(null, []);
+  };
+  const never = () => {
+    throw new Error("glob looked at a file in its dry run.");
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- fdir reads a folder as readdir(folder, { withFileTypes: true }, done)
+  const disk = { readdir: none, readdirSync: never, realpath: never, realpathSync: never, stat: never, statSync: never } as unknown as FileSystemAdapter;
+  await glob(pattern, { ...options, fs: disk });
+  const [start] = read;
+  return start === undefined || start.split(/[\\/]/).some((name) => name === "." || name === "..") ? undefined : path.resolve(start);
+}
+
 export function searchTools(ctx: WorktreeContext) {
   return {
     glob: tool({
-      description: "Find files in the worktree by glob pattern, e.g. src/**/*.ts. Skips node_modules and .git.",
-      inputSchema: z.object({ pattern: z.string() }),
-      execute: async ({ pattern }) => {
-        const files = (await glob(pattern, { cwd: ctx.cwd, dot: true, ignore: ["**/node_modules/**", "**/.git/**"] })).sort();
+      description: "Find files by glob pattern, e.g. src/**/*.ts, in the worktree. Skips node_modules and .git, and doesn't follow links. A pattern outside the worktree (../x/*, /x/*) asks the user first.",
+      inputSchema: z.object({ pattern: z.string().max(MAX_PATTERN) }),
+      // Where it looks is its pattern's start, as it is on disk (located): outside the worktree, once the user allows it, its
+      // files by their full paths. tinyglobby is given the rest, from there, and mustn't start anywhere else.
+      execute: async ({ pattern }, { toolCallId }) => {
+        const { start, rest } = startAndRest(pattern);
+        const { full, outside, failed } = await located(ctx, start);
+        const options = { cwd: full, dot: true, followSymbolicLinks: false, ignore: ["**/node_modules/**", "**/.git/**"], signal: ctx.signal };
+        if ((await startOf(rest, options)) !== full) throw new Error(`Can't tell where ${pattern} looks: begin it with the folder to look in, no wildcards in it (src/**/*.ts, ../notes/*.md).`);
+        if (outside) await approveOutside(ctx, toolCallId, "glob", { verb: "List", path: full });
+        if (failed) throw failed;
+        const files = (await glob(rest, options)).map((file) => (outside ? path.join(full, file) : path.posix.join(start, file))).sort();
         return { count: files.length, files: files.slice(0, 500), truncated: files.length > 500 };
       },
     }),
     grep: tool({
       description:
-        "Search file contents in the worktree with a regular expression (git grep: tracked and untracked files, not ignored ones; in a folder that isn't a repository, all but node_modules). Returns path:line:text matches.",
+        "Search file contents in the worktree with a regular expression (git grep: tracked and untracked files, not ignored ones; in a folder that isn't a repository, all but node_modules). Returns path:line:text matches. A path outside the worktree asks the user first.",
       inputSchema: z.object({
         pattern: z.string().describe("An extended regular expression"),
         path: z.string().optional().describe("A file, folder or glob to search in"),
         ignore_case: z.boolean().optional(),
       }),
-      execute: async ({ pattern, path: where, ignore_case }) => {
-        // A plain folder, which git doesn't know: its files as they are, but node_modules.
-        const plain = !(await isRepository(ctx.cwd));
-        const scope = where || (plain ? "." : "");
+      execute: async ({ pattern, path: where, ignore_case }, { toolCallId }) => {
+        const { cwd, plain, scope, base } = await searchIn(ctx, where, toolCallId);
         const paths = [...(scope ? [scope] : []), ...(plain ? [":(exclude,glob)**/node_modules/**"] : [])];
         const args = ["grep", "-n", "-I", plain ? "--no-index" : "--untracked", "-E", ...(ignore_case ? ["-i"] : []), "-e", pattern, "--", ...paths];
         // git grep exits 1 when nothing matches; its reply stopped, it's stopped.
-        const { stdout } = await exec("git", args, { cwd: ctx.cwd, maxBuffer: 32 * MB, signal: ctx.signal }).catch((err: unknown) => {
+        const { stdout } = await exec("git", args, { cwd, maxBuffer: 32 * MB, signal: ctx.signal }).catch((err: unknown) => {
           if (err instanceof Error && "code" in err && err.code === 1) return { stdout: "" };
           throw new Error((err instanceof Error && "stderr" in err && typeof err.stderr === "string" && err.stderr.trim()) || String(err));
         });
-        const lines = stdout.split("\n").filter(Boolean);
+        const lines = stdout.split("\n").filter(Boolean).map((line) => base + line);
         return { count: lines.length, matches: clip(lines.slice(0, 300).join("\n")), truncated: lines.length > 300 };
       },
     }),

@@ -53,7 +53,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   if (ownsSession(root, accountOf(s.state, [chat]))) openProject(chat.projectId);
   if (!stay) {
     // Its task keeps the column its board had, if it had tabs (shown if it was), and the boards' is closed and empty again;
-    // with none, the task's is its own first one (hidden, till its changes come: changesFirst.ts).
+    // with none, the task's is its own first one (hidden, with no tabs).
     const owner = root.id;
     s.setSides((all) => {
       const boards = all[NEW_TAB];
@@ -100,7 +100,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
 /** What a box makes, of what's typed and attached in it: on every project's board, in the project picked in it (or none). */
 export async function makeTask(s: Shell, { target }: Box, sent: { text: string; files: FileUIPart[]; task: NewTask; stay?: boolean }): Promise<void> {
   const { text, files, task, stay = false } = sent;
-  const made = { title: task.title, visibility: task.visibility, ...some("labelId", task.labelId) };
+  const made = { title: task.title, visibility: task.visibility };
   // Its settings as the box shows them: the latest a task's chats start with (shared/chatSettings.ts).
   const input = { ...target, text, files, ...made, ...(s.aiSettings && newSettings(s.aiSettings, "main")) };
   switch (task.kind) {

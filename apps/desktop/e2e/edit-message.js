@@ -212,7 +212,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const command = '/tool bash {"command":"sleep 3"}';
   await page.fill(".thread-composer textarea", command);
   await page.press(".thread-composer textarea", "Enter");
-  const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
+  const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   await reset("sleep 3");
   const stopped = await until(async () => !(await replying()) && texts().at(-2) === "Second, again (quiet)", 10000);
   check(going && stopped && !(await alert()) && (await box()) === command, "a message just sent, reset while its reply goes: the reply stopped, it and its reply taken out, its words back in the box", { going, texts: texts(), box: await box() });
@@ -224,14 +224,14 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const alone = '/tool bash {"command":"sleep 30"}';
   await page.fill(".thread-composer textarea", alone);
   await page.press(".thread-composer textarea", "Enter");
-  const runs = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
+  const runs = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   const count = saved().messages.length;
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   const resetByStop = await until(async () => !(await replying()) && saved().messages.length === count - 1 && (await box()) === alone, 10000);
   check(runs && resetByStop && (await shown().locator(".reset-undo").count()) === 0 && saved().reset === undefined, "Stop, the turn's one message just sent: reset to it, its words back in the box, no Undo reset", { texts: texts(), box: await box() });
   await page.press(".thread-composer textarea", "Enter");
   const sentAt = Date.now();
-  await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
+  await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
   await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   const stoppedKept = await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant" && texts().at(-2) === alone, 10000);

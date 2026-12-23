@@ -234,7 +234,10 @@ const TOOLS: [string, Describe][] = [
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 
-function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"): Step {
+/** How a call's words are asked for (describeCall). */
+type View = "short" | "whole" | "waiting" | "doing";
+
+function otherCall(name: string, part: Part, view: View): Step {
   if (name === "propose_plugin") {
     const requested = str(inputOf(part).name);
     if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
@@ -252,27 +255,34 @@ function fileOf(part: Part): string {
   return verb === "Read" || verb === "Write" || verb === "Modify" ? file(inputOf(part)) : "";
 }
 
+/**
+ * What an approval shows in its call's input's place, as main gives it: the command the runner will receive (any co-author
+ * trailer too), and the files uploaded, as they are on disk (each link followed).
+ */
+const ASKED: Partial<Record<string, (summary: string) => Input>> = {
+  bash: (command) => ({ command }), run_in_terminal: (command) => ({ command }), start_preview: (command) => ({ command }),
+  browser_upload: (files) => ({ files: [files] }),
+};
+
 /** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
-function stepOf(part: Part, view: "short" | "whole" | "waiting", approval?: Approval): Step {
+function stepOf(part: Part, view: View, approval?: Approval): Step {
   const name = getToolName(part);
-  // Approvals show the command the runner will receive, including any co-author trailer.
-  const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
-    ? { ...inputOf(part), command: approval.summary }
-    : inputOf(part);
-  return tools.get(name)?.(input) ?? otherCall(name, part, view);
+  const asked = approval?.tool === name ? ASKED[name]?.(approval.summary) : undefined;
+  return tools.get(name)?.({ ...inputOf(part), ...asked }) ?? otherCall(name, part, view);
 }
 
 /**
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
+ * `doing`: what it does as it's under way ("Running npm"), whether it still is or not (a reply's activity line, ActivityLine).
  */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
+export function describeCall(part: Part, view: View = "short", approval?: Approval): [LucideIcon, string] {
   const { icon, verb, what, full } = stepOf(part, view, approval);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
   const said = part.state === "output-available" ? done : verb;
-  return [icon, `${running(part) && view !== "waiting" ? doing : said} ${what}`.trim()];
+  return [icon, `${view === "doing" || (running(part) && view !== "waiting") ? doing : said} ${what}`.trim()];
 }
 
 /** Skips and denials keep their tool's icon and open to the user's answer. */

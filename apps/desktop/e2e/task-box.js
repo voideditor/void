@@ -1,7 +1,7 @@
 // The board's task box, filters, order and groups (docs/design.md, The board): every session in one Sessions list, newest
-// written to first; a row's group (its dot) changed from its dot or its menu's Group ›; the creator filter. The box: its
-// group's dot at its bottom left (no Name, Status or Priority: the user's call, Dec 21), the task picker (Session, and
-// Repeats, which runs a task now and again on its schedule).
+// written to first; a row's group (its dot) changed from its dot or its menu's Group › (or its keys: G, 1); the creator
+// filter. The box: its group's dot at its bottom left (no Name, Status or Priority: the user's call, Dec 21), the task
+// picker (Session, and Repeats, which runs a task now and again on its schedule).
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -187,11 +187,12 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     placeholders,
   );
 
-  // ---- no group picker under it: a session's group is picked on its row (the user's call, Dec 22: "remove the group picker
-  // thing under the chatbar"). No fold-out: no Name, Status or Priority (the user's call, Dec 21).
+  // ---- no group picker under it: a session's group is picked on its row (the user's calls, Dec 22: "remove the group picker
+  // thing under the chatbar", "remove the label picker from the board"). No fold-out: no Name, Status or Priority (the user's
+  // call, Dec 21).
   const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
   const bare = {
-    group: await page.locator(".kanban .new-chat .label-dot").count(),
+    group: await page.locator('.kanban .composer button[aria-label^="Group"]').count(),
     fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
   };
   check(same(bare, { group: 0, fold: 0 }), "the box: no group picker under it, no fold-out (Name, Status, Priority)", bare);
@@ -240,24 +241,19 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     emptied: (await page.inputValue(box)) === "",
     makes: (await makes.innerText()).trim(),
   };
-  check(
-    same(returned, { first: true, emptied: true, makes: "Session" }),
-    "back on the board: the new session first in Sessions; the box emptied, back to Session",
-    returned,
-  );
+  check(same(returned, { first: true, emptied: true, makes: "Session" }), "back on the board: the new session first in Sessions; the box emptied, back to Session", returned);
 
-  // ---- a row's group, on your own session: its dot a button; clicked, the picker (No group, each group, New group…); Bugs
-  // picked: saved, its red dot; clicked again, Bugs picked out; No group: saved, a ring for its dot (shown only while the row's
-  // pointed at). Its menu: Group › under Rename, no Priority or Status
-  await made.hover();
-  await made.locator(".task-label-button").click();
-  await page.locator(".label-menu").waitFor();
-  const offered = await page.locator(".label-menu .menu-item .label").allInnerTexts();
-  await page.locator(".label-menu .menu-item", { hasText: "Bugs" }).click();
-  await page.locator(".label-menu").waitFor({ state: "detached" });
-  const grouped = await until(() => saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
-  const red = await made.locator('.task-label-button .label-dot[data-color="red"]').count();
-  check(same(offered, ["No group", "Bugs", "New group…"]) && !!grouped && red === 1, "a row's dot, clicked: No group, Bugs, New group…; Bugs picked: saved, its red dot", { offered, grouped: !!grouped, red });
+  // ---- a row's group, on your own session. From the keys alone (the user's call, Dec 22: "right click and press G 1 and just
+  // have that label apply"): its sidebar row right-clicked, G opens Group ›, 1 puts it in the first group (Bugs), the menu shut.
+  await page.locator(`.project-tasks .row[data-title="${await made.getAttribute("data-title")}"]`).click({ button: "right" });
+  await page.locator(".menu").waitFor();
+  await page.keyboard.press("g");
+  await page.keyboard.press("1");
+  const keyed = await until(async () => (await page.locator(".menu").count()) === 0 && saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
+  check(!!keyed, "its sidebar row right-clicked, then G, 1: in the first group (Bugs), the menu shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, menus: await page.locator(".menu").count() });
+  // Its dot on the board a button, red now; clicked, the picker, its group picked out; No group: saved, a ring for its dot
+  // (shown only while the row's pointed at). Its menu: Group › under Rename, no Priority or Status.
+  await made.locator('.task-label-button .label-dot[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".task-label-button").click();
   await page.locator(".label-menu").waitFor();
   const inIt = await page.locator(".label-menu .menu-item[data-checked] .label").allInnerTexts();
@@ -274,6 +270,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "a row's dot, clicked: the picker, Bugs picked out; No group: saved, a ring for its dot; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
+
   // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
   // its words again on its schedule. Its row a task's (its icon, Repeats', newest first; its menu: Repeats first, its
   // schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.

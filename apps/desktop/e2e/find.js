@@ -55,6 +55,9 @@ async function run(app, page) {
   await page.locator('.kanban .task-row[data-title="Add the checkout flow"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Add the checkout flow" && !document.querySelector(".kanban"));
   await page.locator(`${MAIN} .messages .reply`).first().waitFor();
+  // Its Changes beside it: the column's button, then Changes in its new tab.
+  await page.click('.panel-toggles button[aria-label="Side panel"]');
+  await page.locator(`${SIDE} .side-new-option`, { hasText: "Changes" }).click();
   await page.locator(`${SIDE} .review .changes .changed-file`).first().waitFor();
 
   // ---- the main area: the chat's own find, at its top right, under its tabs

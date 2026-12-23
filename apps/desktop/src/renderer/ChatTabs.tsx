@@ -143,11 +143,11 @@ function useTabBar(into: { session: string; projectId: string | null } | undefin
 /**
  * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task): its status, as its row in the sidebar
  * has it (the user's call, Dec 22: "the state should be reflected in the tab too"): asking you, the orange dot
- * (`ActivityDot`); cut off by a quit, Interrupted; at work, Beacon; new to you, the blue dot; else none.
+ * (`ActivityDot`); cut off by a quit, Interrupted; at work, Beacon; new to you, the blue dot; else none, and no room kept for
+ * one (the user's call, Dec 22: "tabs shouldnt have an apparent giant left padding if they dont have a status icon").
  */
 function tabIcon(state: AgentTab["state"]): ReactNode {
-  // Its room kept with none in it, as a sidebar row's mark's is: a status coming or going never moves the tab, or those after it.
-  return <span className="tab-mark">{state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state ?? null} tab />}</span>;
+  return state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state ?? null} tab />;
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {

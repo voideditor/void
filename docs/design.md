@@ -1762,8 +1762,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents, its bots reviewing), Beacon; new to you (a reply for you ended since the
-  tab was last shown; never the tab shown), `--dot-new`; else nothing, its room (14, 6 before its words) kept empty, as a
-  sidebar row's mark's is, so a status coming or going never moves the tab or those after it. A turn an agent owed the agent that asked it
+  tab was last shown; never the tab shown), `--dot-new`; each 6 before its words; else nothing, and no room kept for one (the
+  user's call, Dec 22: "tabs shouldnt have an apparent giant left padding if they dont have a status icon"). A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);

@@ -843,6 +843,15 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     within("a letter typed in its find: every match in the chat found, lit and counted", b, SWITCH);
     within("↩ in its find: the next match, scrolled to", c, SWITCH);
     within("Escape: its find shut, its lights out", d, SWITCH);
+    // ↩ can take the chat up from its bottom, to a match out of sight, where it's left (shown again, a chat's where it was
+    // left: docs/design.md, Space): back at its bottom, as it was, for what's timed beside it after (shown at its bottom).
+    await page.waitForFunction((where) => {
+      const messages = document.querySelector(`${where} .messages:not([hidden])`);
+      if (messages.scrollHeight - messages.clientHeight - messages.scrollTop <= 1) return true;
+      messages.scrollTop = messages.scrollHeight;
+      return false;
+    }, MAIN);
+    await idle();
     const bigTab = page.locator(".file-tab", { has: page.locator('.label:text-is("big.ts")') }).locator(".file-tab-main");
     const front = (name) => document.querySelector(".file-tab.selected .label")?.textContent === name && !!document.querySelector(".file-editor .cm-content .cm-line");
     await click(bigTab);

@@ -164,7 +164,7 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   );
   await blocks().first().waitFor({ timeout: 5000 });
   check((await block(0).locator(".turn-edits-title").textContent()) === "3 files changed" && (await block(0).locator(".turn-edits-head .line-counts").textContent()) === "+2−2", "its block, under its reply: 3 files changed, +2 −2", await block(0).textContent());
-  check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: "Deleted", lines: "−1" }, { path: "src/new.ts", tag: "New", lines: "+1" }]), "a row each: New and Deleted where so, its lines", await rows(0));
+  check(same(await rows(0), [{ path: "src/a.ts", tag: null, lines: "+1−1" }, { path: "src/gone.ts", tag: null, lines: "−1" }, { path: "src/new.ts", tag: null, lines: "+1" }]), "a row each: its name and lines, never New or Deleted", await rows(0));
   check(
     await block(0).evaluate((el) => {
       const head = el.querySelector(".turn-edits-head");

@@ -28,9 +28,6 @@ export { modelChoices } from "./models";
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
-/** What names a task on a board, by what it asks: in sentence case (the user's call, Dec 19: "sessions should be sentence case too"). */
-export const NAMING =
-  "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, in sentence case (only its first word capitalized, unless a word is always written so, as React or UI are), no quotes, no period at its end.";
 /**
  * What names a review bot, by what it checks (the user's call, Dec 18): a word or two, in sentence case (the user's call,
  * Dec 19: "bot names should be 1 or 2 words like UI check; no All Cap Titles, it should be Sentence caps").

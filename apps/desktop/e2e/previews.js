@@ -173,6 +173,11 @@ const saved = (id) => threads().find((t) => t.id === id);
   const alone = ownPreview(r.out?.link, "Outside notes");
   check(r.asked === `Show ${notes}, outside this worktree` && r.out?.url === `http://localhost:${pages}/${alone}/notes.html` && (await served(r.out.url)).includes("Outside notes"), "an HTML file outside the worktree: asked first, then served", { asked: r.asked, out: r.out });
   check((await raw(`/${alone}/beside.txt`)) === 404, "alone: nothing beside it");
+  // Saved as before such a file was served alone (no alone): nothing at all, as its file's outside its chat's worktree.
+  const savedPreviews = path.join(DATA, "previews.json");
+  fs.writeFileSync(savedPreviews, JSON.stringify(JSON.parse(fs.readFileSync(savedPreviews, "utf8")).map(({ alone: _, ...p }) => p)));
+  check((await raw(`/${alone}/notes.html`)) === 404 && (await raw(`/${alone}/beside.txt`)) === 404 && (await raw(`/${work}/style.css`)) === 200,
+    "one saved without alone: nothing outside its chat's worktree; the work's page still loads what's in its folder");
 
   // ---- a dev server: asked first, run on a free port in the worktree, its page opened
   r = await call("start_preview", { title: "Demo app", command: "node serve.js", path: "settings" }, { answer: "Allow" });

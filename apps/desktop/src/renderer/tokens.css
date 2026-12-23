@@ -148,8 +148,8 @@
      seems better instead of making it the full size", its rows' places "look way better"; 1100 till then). */
   --bar-width: 760px;
   --inset-board-row: 12px;
-  /* A path cut short in its middle (an ask's file outside the worktree): the least of its start that stays, so where it is
-     never goes; its file's name gives way after. */
+  /* A path cut short at its start (an ask's file outside the worktree): the least of its folder that stays, its end beside
+     the file's name, so where it is never goes; the name gives way after. */
   --path-least: 64px;
 
   /* Elevation: dragged; floating (menus, tooltips); a dialog. */

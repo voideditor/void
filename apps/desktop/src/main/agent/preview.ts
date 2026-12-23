@@ -33,7 +33,8 @@ export function previewTools(ctx: ToolContext) {
         if (html !== undefined) source = { html };
         else if (cwd === null) throw new Error("This chat has no folder: give it html.");
         else if (file !== undefined) {
-          // A file outside the worktree is the user's to show, as it is to read: it alone, never what's beside it.
+          // A file outside the worktree is the user's to show, as it is to read: it alone, never what's beside it (and the
+          // previews' server checks a file of the work's is in its worktree too, askedFile).
           const { full, outside } = await located({ ...ctx, cwd }, file);
           if (outside) await approveOutside(ctx, toolCallId, "read_file", { verb: "Show", path: full });
           source = { file: full, ...(outside && { alone: true }) };

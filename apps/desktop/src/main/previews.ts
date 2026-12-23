@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { closeTab, hasTab, navigate, openLoading, pageComing, tabUrl } from "./b
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
+import { realIn } from "./agent/context";
 import { commandEnded } from "./agent/reports";
 import { commandTask, startTask, stopTaskById, type CommandEnded } from "./tasks";
 
@@ -123,24 +124,29 @@ function pagesPort(): Promise<number> {
   return pages;
 }
 
-/** Whether `file` is in `folder`, as they are on disk (a link in it to elsewhere isn't). */
-async function within(folder: string, file: string): Promise<boolean> {
-  const [real, of] = await Promise.all([realpath(file).catch(() => null), realpath(folder).catch(() => null)]);
-  const relative = real && of ? path.relative(of, real) : "..";
-  return !relative.startsWith("..") && !path.isAbsolute(relative);
+/** Each preview's chat's worktree, looked up once (askedFile); null, its chat's gone. */
+const worktrees = new Map<string, Promise<string | null>>();
+function worktreeOf(preview: Preview): Promise<string | null> {
+  let known = worktrees.get(preview.id);
+  if (!known) {
+    known = store.info(preview.threadId).then((chat) => chat?.worktreePath ?? null, () => null);
+    worktrees.set(preview.id, known);
+  }
+  return known;
 }
 
 /**
  * The file a request for a preview's page asks for, if it may have it: a page of its own, or a file outside the worktree,
- * itself; the work's, what's in its folder.
+ * itself; the work's, what's in its folder, so long as that's in its chat's worktree too (one saved before a file outside it
+ * was served alone, or led out of it by links, gives nothing).
  */
 async function askedFile(preview: Preview | undefined, asked: string): Promise<string | null> {
   if (!preview?.file) return null;
   const folder = path.dirname(preview.file);
   const file = path.resolve(folder, decodeURIComponent(asked) || path.basename(preview.file));
-  const alone = preview.alone === true || preview.file === ownPageFile(preview.id);
-  const allowed = alone ? file === preview.file : await within(folder, file);
-  return allowed ? file : null;
+  if (preview.alone === true || preview.file === ownPageFile(preview.id)) return file === preview.file ? file : null;
+  const worktree = await worktreeOf(preview);
+  return worktree !== null && (await realIn(folder, file)) !== null && (await realIn(worktree, file)) !== null ? file : null;
 }
 
 async function servePage(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {

@@ -175,9 +175,9 @@ export function editTools(ctx: WorktreeContext) {
 
 /**
  * Where grep searches, and what goes before its matches' paths. Outside the worktree, once the user allows it: from the
- * folder `where` is in, as a plain folder, its matches by their full paths; its name given as a path (./), so git never
- * reads it as magic (`:(top)`, `:/`: from the top of a repository that folder's in), and a glob still matches. A plain
- * folder, which git doesn't know, has its files searched as they are, but node_modules.
+ * folder `where` is in, as a plain folder, its matches by their full paths. A plain folder, which git doesn't know, has its
+ * files searched as they are, but node_modules. A name's given to git as a path (./), so it never reads it as magic
+ * (`:(top)`, `:/`, `:(glob)../**`: from the top of the repository the folder's in, past it), and a glob still matches.
  */
 async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCallId: string) {
   const away = where ? await located(ctx, where) : null;
@@ -187,7 +187,8 @@ async function searchIn(ctx: WorktreeContext, where: string | undefined, toolCal
     return { cwd, plain: true, scope: `./${path.basename(away.full)}`, base: path.join(cwd, path.sep) };
   }
   const plain = !(await isRepository(ctx.cwd));
-  return { cwd: ctx.cwd, plain, scope: where || (plain ? "." : ""), base: "" };
+  const scope = where && !path.isAbsolute(where) ? `./${where}` : where;
+  return { cwd: ctx.cwd, plain, scope: scope || (plain ? "." : ""), base: "" };
 }
 
 export function searchTools(ctx: WorktreeContext) {

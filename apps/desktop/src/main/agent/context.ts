@@ -143,7 +143,9 @@ export async function located(ctx: WorktreeContext, file: string): Promise<{ ful
 
 /**
  * `full` with each link in it followed, as far as there's anything there, then the rest as given: a link to what isn't there
- * yet too (where a write through it would make it). Links in a loop, or too many, are left as they are (their use fails).
+ * yet too (where a write through it would make it). Only a name that isn't there, or is there but isn't a link, is kept as
+ * given. Any other failure to read one (links in a loop, or more than the system follows, a path too long, no access) is an
+ * error, never a name kept unread, which its use would follow; so are more than 40 links.
  */
 async function onDisk(full: string): Promise<string> {
   const rest: string[] = [];
@@ -151,17 +153,27 @@ async function onDisk(full: string): Promise<string> {
   for (let links = 0; ; ) {
     const real = await realpath(at).catch(() => null);
     if (real !== null) return path.join(real, ...rest);
-    const to = links < 40 ? await readlink(at).catch(() => null) : null;
+    const to = await readlink(at).catch((err: unknown) => {
+      if (err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "EINVAL")) return null;
+      throw err;
+    });
     const up = path.dirname(at);
     if (to === null && up === at) return full;
     if (to === null) {
       rest.unshift(path.basename(at));
       at = up;
     } else {
-      links++;
-      at = path.resolve(await realpath(up).catch(() => up), to);
+      if (++links > 40) throw new Error(`Too many links in ${full}.`);
+      at = path.resolve(await realpath(up), to);
     }
   }
+}
+
+/** `file` as it is on disk, if that's in `folder` as it is (a link in it to elsewhere isn't); else null. */
+export async function realIn(folder: string, file: string): Promise<string | null> {
+  const [real, of] = await Promise.all([realpath(file).catch(() => null), realpath(folder).catch(() => null)]);
+  const relative = real && of ? path.relative(of, real) : "..";
+  return relative.startsWith("..") || path.isAbsolute(relative) ? null : real;
 }
 
 /**

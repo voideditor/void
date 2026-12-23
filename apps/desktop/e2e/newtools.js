@@ -382,13 +382,25 @@ const server = http.createServer((req, res) => {
     const tip = await page.locator(".tooltip").innerText({ timeout: 5000 }).catch(() => "");
     await page.mouse.move(0, 0);
     check(shown === `Read ${away}, outside this worktree`, "its card: what's done, the path, outside this worktree", shown);
-    const cut = await title.locator(".asks-outside-path").evaluate((el) => ({
-      least: parseFloat(getComputedStyle(el).getPropertyValue("--path-least")),
-      parts: [...el.children].map((part) => [part.clientWidth, part.scrollWidth]),
-    }));
+    const cut = await title.locator(".asks-outside-path").evaluate((el) => {
+      const text = el.querySelector(".asks-outside-folder bdi").firstChild;
+      const box = el.firstElementChild.getBoundingClientRect();
+      const letter = (i) => {
+        const range = document.createRange();
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        return range.getBoundingClientRect();
+      };
+      return {
+        least: parseFloat(getComputedStyle(el).getPropertyValue("--path-least")),
+        parts: [...el.children].map((part) => [part.clientWidth, part.scrollWidth]),
+        startShown: letter(0).left >= box.left - 0.5,
+        endShown: letter(text.length - 1).right <= box.right + 0.5,
+      };
+    });
     const [folder, name] = cut.parts;
-    check(folder[0] < folder[1] && Math.abs(folder[0] - cut.least) <= 1 && name[0] < name[1],
-      "the path cut short where there isn't room: its folder first, down to the least of it (--path-least), never gone, then its name", cut);
+    check(folder[0] < folder[1] && !cut.startShown && cut.endShown && Math.abs(folder[0] - cut.least) <= 1 && name[0] < name[1],
+      "the path cut short where there isn't room: its folder first, at its start (its end, by the name, shows), down to the least of it (--path-least), then its name", cut);
     check(tip === away, "and whole in a tooltip", tip);
     await answer("Deny")();
   };
@@ -413,6 +425,25 @@ const server = http.createServer((req, res) => {
   check(asked === `Write ${linkedTo}, outside this worktree` && fs.readFileSync(linkedTo, "utf8") === "new" && fs.lstatSync(link).isSymbolicLink(),
     "a link in the worktree to a file outside it: asked of by where it leads, and written there", { asked, text: fs.readFileSync(linkedTo, "utf8") });
   fs.rmSync(link);
+  // Nor through more links than the system follows: "s" is its own folder, in the worktree, fifty times over, then a link out.
+  // Asked or failed, never read unasked.
+  const loop = path.join(FEATURE, "loop");
+  fs.mkdirSync(loop);
+  fs.symlinkSync(".", path.join(loop, "s"));
+  fs.writeFileSync(path.join(WORK, "id_rsa"), "PRIVATE-KEY");
+  fs.symlinkSync(path.join(WORK, "id_rsa"), path.join(loop, "key"));
+  const deep = `loop/${"s/".repeat(50)}key`;
+  const before = saved(C).messages.length;
+  const deny = page.locator('.asks button:text-is("Deny")').last();
+  ({ message } = await ask(C, tool("read_file", { path: deep }), {
+    during: async () => {
+      await until(async () => (await deny.count()) > 0 || (saved(C).messages.length >= before + 2 && !(await replying(C))), 15000);
+      if (await deny.count()) await deny.click();
+    },
+  }));
+  part = partOf(message, "tool-read_file");
+  check(part?.state === "output-error" && !JSON.stringify(message).includes("PRIVATE-KEY"), "fifty links back into the worktree, then one out: asked or failed, never read unasked", part);
+  fs.rmSync(loop, { recursive: true });
 
   // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
   await open("feature", "Read the docs");

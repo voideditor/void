@@ -258,7 +258,7 @@ const mutedNow = (page) => page.evaluate(() => {
       const active = page.locator(".tool-group-head", { hasText: "Running tools" });
       await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
       await active.click();
-      await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });
+      await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).waitFor({ timeout: 15000 });
       await pickAccess("Ask");
       await page.locator('.asks button:text-is("Allow")').waitFor({ timeout: 15000 });
       askedAgain = !inRepo("mid-3.txt");

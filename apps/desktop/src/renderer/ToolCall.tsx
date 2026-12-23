@@ -4,11 +4,12 @@ import { Blocks, BookOpen, Camera, CircleCheck, CircleDashed, CircleX, FileDiff,
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
-import { createContext, use, useContext } from "react";
+import { createContext, use, useContext, type ReactNode } from "react";
 import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
+import { useOpenFile } from "./fileLinks";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
 import { arrived, runWords, type Said } from "./runWords";
@@ -234,6 +235,12 @@ function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
 }
 
+/** The file a call reads, writes or edits, as its input names it; "" for any other (a patch's several, a deletion, a search). */
+function fileOf(part: Part): string {
+  const verb = stepOf(part, "whole").verb;
+  return verb === "Read" || verb === "Write" || verb === "Edit" ? file(inputOf(part)) : "";
+}
+
 /** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
 function stepOf(part: Part, view: "short" | "whole" | "waiting", approval?: Approval): Step {
   const name = getToolName(part);
@@ -398,12 +405,24 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
   return (
     <MenuOn entries={() => menuOf(part)}>
       <Collapsible.Root className={clsx("tool-call", failed && "failed", pictures.count > 0 && "with-aside")}>
-        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <div className="tool-call-head">{head}</div>}
+        {body ? <Collapsible.Trigger className="tool-call-head">{head}</Collapsible.Trigger> : <OpensFile part={part}>{head}</OpensFile>}
         <ToolImages {...pictures} />
         {body && <Collapsible.Content className="tool-call-body">{body}</Collapsible.Content>}
       </Collapsible.Root>
     </MenuOn>
   );
+}
+
+/**
+ * A line with nothing under it: one that reads, writes or edits a file opens that file beside the chat, clicked anywhere on it,
+ * as a reply's link to it does (the user's call, Dec 22: "the edited X files dropdown thing the rows don't appear clickable ...
+ * when I click one IT should open that file"); in an opened run of calls, filled across as it's pointed at. Else it's words.
+ */
+function OpensFile({ part, children }: { part: Part; children: ReactNode }) {
+  const open = useOpenFile();
+  const path = fileOf(part);
+  if (!open || !path) return <div className="tool-call-head">{children}</div>;
+  return <button type="button" className="tool-call-head tool-call-opens" data-file={path} onClick={() => open(path)}>{children}</button>;
 }
 
 /** The same short command name in the conversation and the Background tab. */

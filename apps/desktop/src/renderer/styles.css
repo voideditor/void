@@ -1510,6 +1510,12 @@ svg.interrupted-icon {
   margin: 0 auto;
 }
 
+/* A chat's words --bar-past in from its input box's sides however wide it is, the box a little wider than all that's over it:
+   the box is as wide as this column's room, --bar-width at most. A run's page, with no box, places them the same. */
+.thread .messages-inner {
+  max-width: calc(min(var(--bar-width), 100%) - 2 * var(--bar-past));
+}
+
 /*
  * A chat's messages and replies styled, laid out and drawn only near where it's scrolled, as a
  * diff's chunks are: shown, switched to, or laid out again at a new width, a chat of 500 costs what's in view. Till one's

@@ -48,10 +48,12 @@ export type SteerHow = { appendTo?: string | undefined; queue?: boolean };
 type Send = (text: string, files: FileUIPart[], messageId?: string, how?: SteerHow) => Promise<void>;
 
 /**
- * The input box's words while a reply's going (the user's call, Dec 22: "Steer shouldnt be caled steer it should say Enter
- * instructions, cmd+enter to queue"): Enter steers it at once; ⌘↩ (Ctrl+Enter off a Mac) queues, the reply going on.
+ * The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
+ * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"): Send a message; while a reply goes,
+ * that ⌘↩ (Ctrl+Enter off a Mac) queues it too, the reply going on, where Enter interrupts it.
  */
-const STEERING = `Enter instructions, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} to queue`;
+const SEND = "Send a message";
+const QUEUEING = `${SEND}, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
 
 function useInlineReply(thread: Thread, send: Send) {
   return useStableCallbacks({
@@ -167,7 +169,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={replying ? STEERING : "Reply"}
+                placeholder={replying ? QUEUEING : SEND}
                 onStop={active ? () => stopReply(thread.id) : undefined}
                 stopping={stopping}
                 onResume={resume}
@@ -340,7 +342,7 @@ function useDrawnFrom(count: number): number {
 
 interface ListProps extends Omit<Partial<ItemProps>, "message" | "edits" | "live" | "newFrom" | "workingPlan"> {
   messages: UIMessage[];
-  /** Last in the chat, till a message follows the reply that wrote it (placePlan). */
+  /** Last in the chat, under all that's been said, the activity line under it (placePlan). */
   plan?: ShownPlan | null;
   incoming?: ReadonlyMap<string, UIMessage>;
   edits?: ReadonlyMap<string, TurnEdits>;
@@ -366,15 +368,14 @@ export function MessageList({ messages, incoming, edits, saved, working, interru
   const from = useDrawnFrom(shown.length);
   const line = useNewLine(shown, mark, going);
   const lastAt = shown.length - 1;
-  const { inReply, card, after } = placePlan(shown, plan);
+  const { inReply, card } = placePlan(shown, plan);
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? inReply : null}
       planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
   ));
-  const ending = <Fragment key="activity">{!after && card}{children}</Fragment>;
+  const ending = <Fragment key="activity">{card}{children}</Fragment>;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
-  if (card && after) listed.splice(listed.findIndex((row) => row.key === after) + 1, 0, card);
   if (working === undefined) return listed;
   const newFrom = line?.at === lastAt ? line.part : undefined;
   return <EndsWithActivity end={end} activity={lineOf({ working, interrupting, newFrom }, shown.at(-1), planId, going)}>{listed}</EndsWithActivity>;

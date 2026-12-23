@@ -102,7 +102,7 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), `Enter instructions, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} to queue`);
+  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), `Send a message, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`, "while a reply goes: Send a message, and that ⌘↩ queues");
   // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
@@ -135,7 +135,12 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   assert.equal(await log.locator(".steers").count(), 0);
   assert.equal(await sent("Also check refunds").count(), 1);
   assert.deepEqual(await log.locator(".user-message .message-text").allTextContents(), ["Review checkout", "Also check refunds"]);
-  assert.ok(await sent("Also check refunds").evaluate((node) => node.previousElementSibling?.matches(".chat-plan")), "the plan stays above the message sent after its reply");
+  // The plan follows the chat's end, under the message sent after the reply that wrote it, the activity line under it.
+  const planAfter = (text) => sent(text).evaluate((node) => {
+    const plan = node.closest(".messages")?.querySelector(".chat-plan");
+    return !!plan && !!(node.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  assert.ok(await planAfter("Also check refunds"), "the plan follows the chat's end, under the message sent after its reply");
   // Stop as the reply stops for a message: the message stays, unanswered, and nothing follows it.
   await send("Check shipping too");
   await page.locator('.composer button[aria-label="Stop"]').click();
@@ -282,14 +287,14 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.getByText("Checking checkout").waitFor();
   assert.ok(await cube.isVisible(), "the same cube stays, Thinking, as text streams");
   await emit({ type: "tool-start", id: "read", server: null, name: "read_file", input: { path: "cart.ts" } });
-  // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan stays above the
-  // messages sent after the reply that wrote it, not following the reply under them, till the agent writes a new one.
+  // The run's on the reply's one activity line, with the same cube: nothing else turns one. The plan follows the chat's end,
+  // under the messages sent after the reply that wrote it.
   const active = log.locator(".reply:has-text('Checking checkout') + .reply-pending .tool-group-head", { hasText: "Running tools" });
   await active.locator("canvas.void-braille").waitFor();
   assert.equal(await log.locator("canvas.void-braille").count(), 1, "one cube, on the activity line");
-  assert.ok(await sent("Second burst").evaluate((node) => node.previousElementSibling?.matches(".chat-plan")), "the plan stays above the message sent after its reply");
+  assert.ok(await planAfter("Second burst"), "the plan follows the chat's end, under the messages sent after its reply");
   await active.click();
-  await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).locator(".lucide-file-text").waitFor();
+  await log.locator(".tool-call .tool-call-head", { hasText: "Reading cart.ts" }).waitFor();
   await active.click();
   await emit({ type: "tool-end", id: "read", output: "Done.", error: false });
   // The old plan and Helper's report stay together before the interruptions. After them, another run

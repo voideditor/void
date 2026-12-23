@@ -316,8 +316,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await chatLink.click();
   const opened = await until(async () => (await shownTab()) === "Agent 1", 5000);
   check(
-    linked.text === "Agent 1" && !linked.icon && !linked.away && linked.link && linked.web && opened === true,
-    "a reply's link to the branch's chat shows as a link named as its tab is, Agent 1, whatever its words, no icon, no arrow (its own task's) (a web link beside it as ever); clicked, it opens that chat",
+    linked.text === "Agent 1" && !linked.icon && linked.away && linked.link && linked.web && opened === true,
+    "a reply's link to the branch's chat shows as a link named as its tab is, Agent 1, whatever its words, no icon before it, the arrow after it every link to a chat has (a web link beside it as ever); clicked, it opens that chat",
     { linked, shown: await shownTab() },
   );
   await showChat("Plan the work");

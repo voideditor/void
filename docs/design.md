@@ -149,7 +149,9 @@ menus and buttons with words, 12 for a × or a chevron. A setting's row is 36.
 ### Space
 
 Content in a pane is inset `--inset` (16); a row's words are `--inset-row` (8) in from its edge, so a list's words line
-up with a bar's title. A chat's messages and input box are 32 in from its pane's sides (its messages 720 wide at most; its input
+up with a bar's title. A chat's input box is 32 in from its pane's sides, and its messages `--bar-past` (20) further in at every
+width, so the box is a little wider than everything over it (the user's call, Dec 22: "chat bar should be slightly larger width
+than chat content"); a run's page, with no box, places them the same. Its messages are 720 wide at most; its input
 box, as a board's, `--bar-width`, 760, at most (the user's call, Dec 20, of the redesign's: "the width of the bar seems better
 instead of making it the full size"; 1100 till then), and what sits on it, its asks, what's running, a suggestion: the same bar on
 a board and in a chat, the user's call, Dec 19: "the chatbar seems slightly less long in session vs projectboard fix"); a side chat's, in the column beside
@@ -804,7 +806,10 @@ rightmost of everything"). Center the caret in the line and lift the words 1.5px
 with it, open or closed. Opened, a run of calls is in a box under its line, never along a rule (a hairline of `--edge`,
 `--radius-lg`, 4 in: "for dropdown subitems never use quote lines |"): a row each, one that opens filled across with
 `--hover` as it's pointed at, what it opens to under it, as far in as its words; what a call, a report or a message opens to
-is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
+is in a box too (a hairline of `--edge`, `--radius-md`), no line inside it. A call that reads, writes or edits a file, with
+nothing under it, opens that file beside the chat clicked anywhere on its line, as a reply's link to it does (the user's call,
+Dec 22: "the edited X files dropdown thing the rows don't appear clickable ... when I click one IT should open that file"); in
+an opened run, its row filled across with `--hover` as it's pointed at. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
 at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
 "dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the thumbnails, gets
 `--hover` behind it. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
@@ -817,11 +822,10 @@ An individual result, earlier checklist, report or compaction summary scrolls pa
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height.
 
-The latest successful checklist opens near the end of the scrolling chat, above active tools and questions.
-It stays there across replies and failed updates. Once a message follows the reply that wrote it (the user's, a steer
-taken in, another chat's), it stays above that message as the conversation goes on below, till the agent writes a new
-one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
-anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
+The latest successful checklist is at the end of the scrolling chat, under all that's been said, above questions and
+what waits to be taken in, the activity line (Thinking, Running tools) under it. It stays there across replies, failed
+updates and messages sent after the reply that wrote it (the user's call, Dec 22: "plan should stay at bottom ... Plan / Then
+thinking"; till then, from Dec 22, it stayed above a message sent after that reply). Folding it by hand keeps it folded. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `CircleDashed` to do (the user's
 call, Dec 22: "incomplete items are dashed circles instead of being closed circles"). The active step's
@@ -1053,7 +1057,7 @@ names the new branch, as it reads the worktree's own.
 
 ### Add files — `AttachMenu`, `.composer-add`
 
-A chat's input box (Reply; while a reply goes, Enter instructions, ⌘↩ to queue) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
+A chat's input box (“Send a message”; while a reply goes, “Send a message, ⌘↩ adds to queue”) starts its words' line with a + (`Plus`, an `.icon-button`, named Add file or folder), as
 Claude's does (the user's call, Dec 19: "make it so theres a + button to the left of the placeholder like how claude does it
 too"): at the box's bottom left as Send is at its bottom right, its middle 22 in from the box's edge as Send's is from the
 other, on one line's middle as Send's; the words 6 after it, its +'s room to them the same as to the box's edge (Dec 20).
@@ -2405,10 +2409,11 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   the reply stops at once, as Stop stops it, its running calls ending Stopped (so from the frame it's sent, however long its
   agent takes to stop), and the message goes as the next turn. Stop stays Stop while it stops: pressed, the message stays,
   unanswered (Resume answers it), and Stop's place shows Stopping till the reply's ended.
-  While a reply goes, the input box's placeholder is “Enter instructions, ⌘↩ to queue” (Ctrl+Enter off a Mac), not Reply
-  (the user's call, Dec 22: "Steer shouldnt be caled steer it should say Enter instructions, cmd+enter to queue"). ⌘↩ queues
-  what's typed: the reply isn't interrupted, and takes it at its next step, or once it's done (`SendOptions.queue`, which
-  skips `interruptFor`). Pressing Enter immediately clears the input and
+  A chat's input box says “Send a message”, and while a reply goes “Send a message, ⌘↩ adds to queue” (Ctrl+Enter off a Mac)
+  (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter adds to queue", "if
+  agent isn't running doesn't make sense to say add to queue thing"). A board's task box and a teammate's chat keep their
+  own words: there ⌘↩ queues nothing. ⌘↩ queues what's typed: the reply isn't interrupted, and takes it at its next step, or
+  once it's done (`SendOptions.queue`, which skips `interruptFor`); with no reply going, it sends. Pressing Enter immediately clears the input and
   shows an ordinary message below questions, requests and the plan, with nothing to take back or move (the user's call,
   Dec 22: "user shouldnt be able to reorder them etc they should just get sent"). Running counts and the activity line
   follow the latest message immediately, and the line stays through the stop into the next reply. Messages scroll with

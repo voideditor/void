@@ -359,6 +359,9 @@
   --prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem);
   /* What waits on the user, at its widest, every kind alike, and what they answered. */
   --ask-width: 520px;
+  /* How far a chat's input box reaches past its words, each side, at every width: a little wider than all that's over it (the
+     user's call, Dec 22: "chat bar should be slightly larger width than chat content"); 720 in its 760. */
+  --bar-past: 20px;
 }
 
 @media (prefers-color-scheme: dark) {

@@ -118,8 +118,8 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const pair = page.locator(".messages:not([hidden]) .tool-group").last();
   await pair.locator(".tool-group-head").click();
   const folds = await pair.locator(".tool-call-title").allTextContents();
-  check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "both reports in one group, named as their tabs are", folds);
-  await pair.getByRole("button", { name: "Agent 1 finished", exact: true }).click();
+  check(same(folds, ["Received the result from Agent 1", "Received the result from Agent 2"]), "both reports in one group, what happened first, named as their tabs are", folds);
+  await pair.getByRole("button", { name: "Received the result from Agent 1", exact: true }).click();
   const opened = await pair.locator(".agent-message-body:visible").innerText();
   check(opened.trim() !== "" && !opened.includes("Chat:") && (await pair.getByRole("button", { name: "Agent 1", exact: true }).count()) === 1,
     "the first report opens to its final answer alone, its name the link to its chat", opened);

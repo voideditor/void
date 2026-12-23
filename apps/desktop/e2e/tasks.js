@@ -208,7 +208,7 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   check(unfolded.includes("Write the page") && !/Chat:|Branch:|Its final message:/.test(unfolded) && (await fold.locator(".chat-link").allTextContents()).join() === "Add the page", "the name links to its chat once, and the disclosure shows only the answer", unfolded);
   await fold.locator(".chat-message-toggle").click();
   const s = await state();
-  check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.task === TASK, "the state marks the worktree the task's branch");
+  check(s.projects[0].worktrees.find((w) => w.path === BRANCH)?.from === TASK, "the state marks the worktree made off the task's");
 
   // ---- the branch: no row of its own on the Kanban, its agent being its task's; the task's row stands for its chat, and
   // there are no tabs

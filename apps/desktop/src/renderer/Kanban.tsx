@@ -46,7 +46,10 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     if ((t.worktreePath && reviewing.has(t.worktreePath)) || state.work[t.id]?.some((w) => w.background && w.endedAt === null)) background.add(t.id);
   }
   const byId = lookup(state.threads);
-  const groups = open.filter((t) => sessionIdOf(t, byId) === t.id).map((root) => ({ chats: [root, ...tabsIn(open, root.id)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: root.worktreePath }));
+  // Each session's open tabs, the chats gone through once for all of them.
+  const tabs = new Map<string, ThreadInfo[]>();
+  for (const t of open) if (t.taskId) (tabs.get(t.taskId) ?? tabs.set(t.taskId, []).get(t.taskId))?.push(t);
+  const groups = open.filter((t) => sessionIdOf(t, byId) === t.id).map((root) => ({ chats: [root, ...tabsIn(tabs.get(root.id) ?? [], root.id)] satisfies [ThreadInfo, ...ThreadInfo[]], worktreePath: root.worktreePath }));
   return groups.map(({ chats, worktreePath }) => {
     // Its main agent: its own chat.
     const [chat] = chats;

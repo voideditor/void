@@ -16,7 +16,7 @@ import type { Layout, Store } from "./store";
 
 type Old = (chat: ThreadInfo) => ThreadInfo | null;
 
-/** The session the rules before put a chat in, by its own chat: null for one whose parent's gone. */
+/** The session the rules before put a chat in, by its own chat: null for one whose parent's gone, in no repository's worktree. */
 function oldSessions(threads: ThreadInfo[], branches: Record<string, string>, inRepo: (chat: ThreadInfo) => boolean): Old {
   const byId = new Map(threads.map((t) => [t.id, t]));
   const plain = (worktree: string) => threads.filter((t) => t.worktreePath === worktree && !t.role && !t.archivedAt && !isHiddenChat(t)).sort((a, b) => a.createdAt - b.createdAt)[0];
@@ -40,8 +40,11 @@ function oldSessions(threads: ThreadInfo[], branches: Record<string, string>, in
   };
   return (chat) => {
     const root = rootOf(chat);
-    if (!root || root.worktreePath === null || !inRepo(root)) return root;
-    return plain(branches[root.worktreePath] ?? root.worktreePath) ?? root;
+    // In a repository, the board's rows were its worktrees: an agent whose parent's gone (or one from before agents had
+    // parents, on no branch) was its worktree's session's all the same.
+    const base = root ?? chat;
+    if (base.worktreePath === null || !inRepo(base)) return root;
+    return plain(branches[base.worktreePath] ?? base.worktreePath) ?? root;
   };
 }
 

@@ -265,8 +265,11 @@ function taskActions(s: Shell) {
     openChat: (threadId: string, alongside?: () => void) => {
       const chat = s.state.threads.find((t) => t.id === threadId);
       if (!chat) return;
+      // A chat closed reopens as it's opened; one whose worktree's archived (its session's, archived with it) opens only to
+      // read, its Archived notice's Restore bringing them back (boardStatus.tsx restoreOf).
+      const away = chat.worktreePath !== null && s.state.projects.some((p) => p.id === chat.projectId && p.archived.some((w) => w.path === chat.worktreePath));
       s.pickThread(threadId, () => {
-        if (chat.archivedAt) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
+        if (chat.archivedAt && !away) editThread(chat.id, () => api.archiveThread(chat.id, false), reopened);
         alongside?.();
       });
     },

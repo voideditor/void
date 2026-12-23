@@ -1539,8 +1539,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   a teammate's task first synced in (the user's call, Dec 17: "if something gets added to a category ... it should always
   do this"). The sidebar shows all your sessions, in board order. An archived task (its menu's Archive: its chats closed
   together, the folders the app made that they work in with them) isn't on the board, nor in the sidebar: Settings has
-  them, to restore or delete (Archived worktrees; Closed chats, a session there by its own chat, its tabs coming back with
-  it: each Restore with the one restore icon, `ArchiveRestore`, in both lists; the
+  them, to restore or delete (Archived worktrees, Closed chats, a tab's Restore bringing back its session archived with it:
+  each Restore with the one restore icon, `ArchiveRestore`, in both lists; the
   user's call, Dec 19, "just use the typical restore icon"); one shown (from a link) opens only to read, with the
   borderless Archived notice in place of its input box (see Notice). A task never moves on its own: it rises as you write
   to it. Its state as it's worked out and shared with the team (`TaskStatus`: working, needs you, ready, in PR, backlog,

@@ -168,6 +168,16 @@ const onDisk = (file) => fs.readFileSync(path.join(FEATURE, file), "utf8");
   check(same(await sideTabs(), ["Changes", "Terminal", "Files"]) && (await shownSideTab()) === "Files", "Files is a tab of its own", await sideTabs());
   await checkTabOverlay(page, page.locator('.side-tab[data-side-tab="files"]'), check);
   check(same(await nodes(), ["src", ".gitignore", "notes.txt", "README.md"]), "it lists the worktree's files, folders first, without what git ignores", await nodes());
+  // A folder git doesn't know is listed as it is on disk, its links not followed (one to / would be the whole disk, one into
+  // /net/<host> mounted).
+  const plain = path.join(WORK, "plain");
+  fs.mkdirSync(path.join(plain, "docs"), { recursive: true });
+  fs.writeFileSync(path.join(plain, "docs", "a.md"), "a\n");
+  fs.mkdirSync(path.join(WORK, "away"));
+  fs.writeFileSync(path.join(WORK, "away", "far.md"), "far\n");
+  fs.symlinkSync(path.join(WORK, "away"), path.join(plain, "linked"));
+  const plainFiles = await page.evaluate((folder) => window.api.listFiles(folder), plain);
+  check(same(plainFiles, ["docs/a.md"]), "a folder git doesn't know: its files, its links not followed", plainFiles);
   await node("src").click();
   await until(async () => (await nodes()).includes("src/app.ts"));
   check(same(await nodes(), ["src", "src/util", "src/app.ts", ".gitignore", "notes.txt", "README.md"]), "clicking a folder opens it", await nodes());

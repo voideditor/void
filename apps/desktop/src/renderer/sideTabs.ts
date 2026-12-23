@@ -50,6 +50,8 @@ export interface Half {
  */
 export interface Panes extends Half {
   low?: Half;
+  /** Split, the half last changed: where the user is, if it was them (userAt.ts). */
+  at?: Place;
 }
 
 export type Place = "top" | "low";
@@ -84,8 +86,8 @@ function joined(top: Half, low?: Half): Panes {
 function inHalf(panes: Panes, at: string | null, change: (half: Half) => Half): Panes {
   const top: Half = { side: panes.side, shown: panes.shown };
   const place = at === "top" || at === "low" ? at : placeOf(panes, at);
-  if (place === "low") return joined(top, change(panes.low ?? { side: [], shown: null }));
-  return joined(change(top), panes.low);
+  const next = place === "low" ? joined(top, change(panes.low ?? { side: [], shown: null })) : joined(change(top), panes.low);
+  return next.low ? { ...next, at: place } : next;
 }
 
 /**
@@ -255,7 +257,6 @@ export function moveTab(panes: Panes, key: string, to: Place, before: string | n
   };
   // Its own half's last tab dragged to the other half: the halves are one again, as they were.
   if (from !== to && (from === "top" ? panes.side : (panes.low?.side ?? [])).length === 1 && panes.low) return joined(into(from === "top" ? panes.low : { side: panes.side, shown: panes.shown }));
-  if (to === "low" && !out.low) return joined({ side: out.side, shown: out.shown }, into({ side: [], shown: null }));
   return inHalf(out, to, into);
 }
 

@@ -19,6 +19,7 @@ import { useReadFirst, type Nav } from "./readFirst";
 import { closedSide, closeSide, noPanes, openChat, sideChatsOf, tabsOf, withChats, withFirstTab, withoutBoard, withoutFolder, withPanes, type Panes } from "./sideTabs";
 import { boardTarget, chatsIn, isPlace, projectTarget, type Target } from "./target";
 import { report } from "./ui/ErrorPopups";
+import { userInChat, userWent } from "./userAt";
 
 /** The board's task destination. What's typed and attached in its box is its draft, by that place (composerDrafts.ts). */
 export interface Box {
@@ -376,15 +377,20 @@ function sideColumn(s: ShellState) {
       const next = withPanes(was, change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))), open);
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
-  const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(change, key, true);
-  const hideSide = () => updatePanes((p) => p, s.sideKey, false);
+  /** A column as the user changes it, not an agent: in the one shown, they're in the half they change from then on (userAt.ts). */
+  const byUser = (change: (panes: Panes) => Panes, key = s.sideKey) => (key === s.sideKey ? (panes: Panes) => userWent(panes, change(panes)) : change);
+  const openBeside = (change: (panes: Panes) => Panes, key = s.sideKey) => updatePanes(byUser(change, key), key, true);
+  const hideSide = () => {
+    userInChat();
+    updatePanes((p) => p, s.sideKey, false);
+  };
   const toggleSide = () => (s.sideShown ? hideSide() : openBeside((p) => withFirstTab(s.cwd === null ? withoutFolder(p) : p)));
   const closeSideTab = (key: string) => {
     const tab = tabsOf(s.panes).find((t) => t.key === key);
     if (tab?.kind === "browser") void api.browserClose(tab.id);
     // A side chat's closed as a chat is: Settings › Closed chats has it.
     if (tab?.kind === "chat") editThread(tab.id, () => api.archiveThread(tab.id, true), (t) => ({ ...t, archivedAt: Date.now() }));
-    updatePanes((p) => closeSide(p, key));
+    updatePanes(byUser((p) => closeSide(p, key)));
   };
   /** The shown column's width, dragged: its tab's own from then on (a percent of the chat's row). */
   const sizeSide = (size: number) =>
@@ -392,7 +398,7 @@ function sideColumn(s: ShellState) {
       const was = all[s.sideKey] ?? closedSide;
       return was.size === size ? all : { ...all, [s.sideKey]: { ...was, size } };
     });
-  return { updatePanes, openBeside, hideSide, toggleSide, closeSideTab, sizeSide };
+  return { updatePanes, byUser, openBeside, hideSide, toggleSide, closeSideTab, sizeSide };
 }
 
 function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sideColumn>) {
@@ -409,6 +415,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
   };
   /** A chat shown; a side chat, its chat, its column open on it (docs/design.md, A side chat); and what else it changes (`alongside`). */
   const openThread = (threadId: string, alongside?: () => void) => {
+    userInChat();
     alongside?.();
     const beside = s.state.threads.find((t) => t.id === threadId)?.sideOf;
     if (beside) openBeside((p) => openChat(p, threadId), beside);

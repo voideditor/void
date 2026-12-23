@@ -311,10 +311,10 @@ const tabKey = (id: string, threadId: string) => `${id} ${threadId}`;
  */
 async function shown(threadId: string, id: string, url: string, waitMs: number): Promise<{ tab: string; loaded: boolean }> {
   const was = tabs.get(tabKey(id, threadId));
-  const tab = was && hasTab(was) ? was : openLoading(threadId);
+  const tab = was && hasTab(was) ? was : openLoading(threadId, "agent");
   tabs.set(tabKey(id, threadId), tab);
   const loaded = await Promise.race([showPage(threadId, url, tab).then(() => true), delay(waitMs, false)]);
-  if (tab === was) emit("browser:opened", threadId, tab);
+  if (tab === was) emit("browser:opened", threadId, tab, "agent");
   return { tab, loaded };
 }
 
@@ -325,10 +325,10 @@ async function shown(threadId: string, id: string, url: string, waitMs: number):
 function front(preview: Preview, threadId: string): { tab: string; made: boolean } {
   const was = tabs.get(tabKey(preview.id, threadId));
   if (was && hasTab(was)) {
-    emit("browser:opened", threadId, was);
+    emit("browser:opened", threadId, was, "user");
     return { tab: was, made: false };
   }
-  const tab = openLoading(threadId);
+  const tab = openLoading(threadId, "user");
   tabs.set(tabKey(preview.id, threadId), tab);
   return { tab, made: true };
 }

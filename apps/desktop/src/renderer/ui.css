@@ -893,6 +893,11 @@
   color: var(--faint);
 }
 
+/* Lucide's StickyNote folds at the top; match the filled notes below. */
+.label-note > svg {
+  transform: scaleY(-1);
+}
+
 .label-note[data-color] {
   --crease: calc(100% * 2 / 3);
   position: relative;

@@ -160,7 +160,6 @@ export function Composer(composer: ComposerProps) {
   const form = useStackedForm(text);
   useRestoredInput(input, composer.focusEnd);
   const dropping = useFileTarget(box, composer.draftId, onAttach, onError);
-  const readOnly = busy || voice.active;
   const filled = text.trim().length > 0 || files.length > 0;
   const ready = filled && canSend(composer);
   const empty = !filled && !voice.active;
@@ -181,7 +180,8 @@ export function Composer(composer: ComposerProps) {
       >
         {head && <label className="composer-head" onKeyDown={onEnter}>{head}</label>}
         <FileCards className="composer-files" files={files} onRemove={onRemoveFile} />
-        <AttachMenu box={box} disabled={readOnly} onAttach={onAttach} onError={onError} />
+        {/* The picker would take the focus, which ends dictation. */}
+        <AttachMenu box={box} disabled={busy || voice.active} onAttach={onAttach} onError={onError} />
         {voice.meter}
         <textarea
           ref={input}
@@ -191,10 +191,13 @@ export function Composer(composer: ComposerProps) {
           placeholder={placeholder}
           // Not away from a name being typed in place (typingName): React focuses it only as it's made.
           autoFocus={autoFocus && !typingName()}
-          readOnly={readOnly}
+          readOnly={busy}
           onFocus={voice.focus}
           onBlur={voice.blur}
+          onCompositionStart={voice.compose}
+          onCompositionEnd={voice.compose}
           onChange={(e) => {
+            voice.edit(e);
             onTextChange(e.target.value);
             onClearError();
           }}

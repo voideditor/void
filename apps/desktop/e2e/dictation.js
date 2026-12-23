@@ -120,6 +120,16 @@ async function check(app) {
     await draft(expected);
     await checkSend();
   };
+  // Escape stops it as Enter does, its words kept; ⌘Z takes them back out in one step.
+  const escapeAndUndo = async (id, kept, before) => {
+    await input.press("Escape");
+    assert.equal(await stopped(id), false);
+    await update(id, { type: "finished" });
+    await start.waitFor();
+    assert.equal(await input.inputValue(), kept);
+    await input.press("ControlOrMeta+z");
+    await draft(before);
+  };
   // The meter eases to each reading. How long it took, in ms.
   const level = async (id, value) => {
     const from = Date.now();
@@ -155,13 +165,11 @@ async function check(app) {
       assert.equal(voice.y, kind.y);
     }
     await shot(`${box}-empty-listening`);
+    await say(session, "Unsaved", "Unsaved");
     await say(session, "Unsaved words", "Unsaved words");
-    await input.press("Escape");
-    assert.equal(await stopped(session), true);
-    await start.waitFor();
-    assert.equal(await input.inputValue(), "");
+    await escapeAndUndo(session, "Unsaved words", "");
     assert.ok(await send.isDisabled());
-    console.log(`ok  The ${box} footer stays unchanged during dictation. Escape restores the empty draft.`);
+    console.log(`ok  The ${box} footer stays unchanged during dictation. Escape keeps the words, and ⌘Z takes them all back.`);
   };
 
   await empty("task");
@@ -210,10 +218,7 @@ async function check(app) {
   await input.evaluate((el) => el.setSelectionRange(5, 9));
   const second = await listen("Alt+d");
   await say(second, "the", "Keep the draft");
-  await input.press("Escape");
-  assert.equal(await stopped(second), true);
-  await start.waitFor();
-  assert.equal(await input.inputValue(), "Keep this draft");
+  await escapeAndUndo(second, "Keep the draft", "Keep this draft");
   assert.deepEqual(await input.evaluate((el) => [el.selectionStart, el.selectionEnd]), [5, 9]);
   await input.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
   const third = await listen("Control+Shift+d");
@@ -225,7 +230,7 @@ async function check(app) {
   await update(third, { type: "finished" });
   await start.waitFor();
   assert.equal(await input.inputValue(), "Keep this draft here");
-  console.log("ok  Both shortcuts start dictation. Escape restores the draft, late updates are ignored and toggling finishes.");
+  console.log("ok  Both shortcuts start dictation. ⌘Z restores the draft and selection, late updates are ignored and toggling finishes.");
 
   await page.locator(`.kanban .task-row[data-title="${title}"]`).click();
   await page.locator(".thread-composer textarea").waitFor();
@@ -258,6 +263,36 @@ async function check(app) {
   assert.equal(await input.inputValue(), "Please review today");
   await error.getByRole("button", { name: "Close" }).click();
   console.log("ok  Dictation inserts at the chat cursor, stops on click and reports errors without losing the draft.");
+
+  // Typing keeps its words, even ones the recognizer finishes later ("bu", "bug"). Speech goes on at the caret.
+  await input.fill("Fix");
+  const editing = await listen();
+  await say(editing, "the bu", "Fix the bu");
+  await input.press("Shift+Enter");
+  await input.pressSequentially("in Composer");
+  await say(editing, "the bug and its test", "Fix the bu\nin Composer and its test");
+  assert.equal(await tentative(), "test");
+  await input.evaluate((el) => el.setSelectionRange(3, 3));
+  await say(editing, "the bug and its test now", "Fix now the bu\nin Composer and its test");
+  await escapeAndUndo(editing, "Fix now the bu\nin Composer and its test", "Fix the bu\nin Composer and its test");
+  // The words said after typing are a step apart from it.
+  await input.press("ControlOrMeta+z");
+  await draft("Fix the bu\nin Composer");
+  console.log("ok  The draft stays editable during dictation. Speech follows the caret, and ⌘Z takes back only what came after.");
+
+  // Speech waits while an input method composes, then goes after what it typed.
+  await input.fill("Fix");
+  const composed = await listen();
+  const ime = await page.context().newCDPSession(page);
+  await ime.send("Input.imeSetComposition", { text: "か", selectionStart: 1, selectionEnd: 1 });
+  await draft("Fixか");
+  await update(composed, { type: "text", text: "the bug", isFinal: false });
+  await settle(page);
+  assert.equal(await input.inputValue(), "Fixか");
+  await ime.send("Input.insertText", { text: "火" });
+  await draft("Fix火 the bug");
+  await escapeAndUndo(composed, "Fix火 the bug", "Fix火");
+  console.log("ok  An input method's composition holds speech back until it's done.");
 
   // Send uses the visible transcript immediately, even without a finished event.
   await input.fill("Review");

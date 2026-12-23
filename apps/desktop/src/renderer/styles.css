@@ -1710,11 +1710,7 @@ svg.interrupted-icon {
   color: var(--text);
 }
 
-.chat-message-toggle {
-  cursor: pointer;
-}
-
-/* Extend the hit area behind the words so a drag can still select them. */
+/* Its hit area the whole line, behind the words, so the arrow and caret open it too. */
 .chat-message-toggle::after {
   position: absolute;
   z-index: -1;

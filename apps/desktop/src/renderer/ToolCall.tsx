@@ -1,6 +1,6 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
-import { Blocks, BookOpen, Camera, Circle, CircleCheck, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
+import { Blocks, BookOpen, Camera, CircleCheck, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
 import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
@@ -442,13 +442,16 @@ export const TodoList = ({ part, open = false, state = "paused" }: { part: Part;
 
 const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };
 
-/** Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). */
+/**
+ * Its current step turns while its reply works; waiting on the user or stopped, it's a circled dot (StepDotIcon). One not
+ * started is a dashed ring (the user's call, Dec 22: "incomplete items are dashed circles instead of being closed circles").
+ */
 function PlanSteps({ part, state }: { part: Part; state: PlanState }) {
   return (
     <ul className="todo-list">
       {todosOf(inputOf(part)).map((todo, i) => {
         const turning = state === "working" && todo.status === "in_progress";
-        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? Circle;
+        const Icon = turning ? LoaderCircle : STEP_ICONS[todo.status] ?? CircleDashed;
         return (
           <li key={i} className={clsx("todo-step", todo.status)}>
             <Icon size={14} className={clsx(turning && "spin")} />

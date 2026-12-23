@@ -29,6 +29,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
   what's in them: rows in `--text`, their name in `--text`.
 - **Keyboard focus.** Tab and Shift+Tab show a 2px solid `--accent` outline (near-black on light, near-white on dark),
   separated from the control by 2px. A modal shows this ring on its focused control as soon as it opens, even after a click.
+  Once a modal closes (a chat's Delete asked, say), no ring shows wherever the focus lands, till the next Tab (the user's
+  call, Dec 22: "after a modal is closed we clear it").
   In clipped lists and tab strips, draw it just inside the edge. Reveal a focused × as on hover. A pointer press clears the
   keyboard ring; neither focus nor selection moves the layout.
 - **Nothing under a fade.** A scrolling area fades out at an edge with more past it (over its first 24 scrolled), at both
@@ -788,10 +790,13 @@ says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
 
 Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
 line up with both, open or closed. The disclosure ends at the caret. A line is part of the reply, not a button: pointed
-at, it keeps its look, with no background and no color change. Only the pointer shows it opens (the user's call, Dec 22:
+at, it keeps its look, with no background and no color change. Only its caret shows it opens (the user's call, Dec 22:
 "dont like them feeling like buttons ... just normal with no bg"). A picture's `+N`, a button among the thumbnails, gets
-`--hover` behind it. Tool labels, results, errors, counts, plan steps and request text can
-be selected and copied. A drag to select text never opens a disclosure, follows a link or picks an answer.
+`--hover` behind it. A tool's line, its counts and a plan's steps are the app's, not text: the arrow over them, never
+the hand nor the text cursor, and a drag picks out none of their words (the user's call, Dec 22: "dont want the normal
+plain toolcalls to appear as selectable text ... cursor default"); a link in a line keeps a link's hand. Right-click a
+line to copy its input and output. Results, errors and request text can be selected and copied. A drag to select text never
+opens a disclosure, follows a link or picks an answer.
 A group of calls scrolls past 360px or half the window height, whichever comes first.
 An individual result, earlier checklist, report or compaction summary scrolls past 240px or 35% of the window height.
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
@@ -803,7 +808,8 @@ taken in, another chat's), it stays above that message as the conversation goes 
 one, which opens at the end again (the user's call, Dec 22: “if the user sends a message, the plan should not appear glued
 anymore, until the ai does anything with the plan again”). Folding it by hand keeps it folded. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
-Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `Circle` to do. The active step's
+Its step icons are all gray (`--faint`): `CircleCheck` done, `CircleX` cancelled, `CircleDashed` to do (the user's
+call, Dec 22: "incomplete items are dashed circles instead of being closed circles"). The active step's
 `LoaderCircle` turns while the reply works; while the agent waits for the user, and once the reply stops with the plan
 unfinished, `StepDotIcon` takes its place (the user's call, Dec 22: "plan icons are gray instead of colored, and both
 paused and the orange dot are replaced with a circled dot"): lucide's `CircleDot`, its dot filled and 8 of its 24 across,
@@ -845,8 +851,8 @@ An agent’s `message_chat` gets its own full-width row from the first part of t
 before it and never folds into the next one. The receiving chat shows the same row, not a human bubble or an agent
 report.
 
-- The header fits its contents like a tool group, with the same height and alignment, and nothing on hover but the
-  pointer. Use `ArrowUpRight` for
+- The header fits its contents like a tool group, with the same height and alignment, and nothing on hover: the arrow
+  over it, as over a tool's line. Use `ArrowUpRight` for
   “Sent a message to” and `ArrowDownLeft` for “Received a message from”. An underlined chat name opens that
   exact chat, including the right agent tab on a shared task. Truncate long names before the Caret and show
   the full name on hover. Show a teammate’s initials and name, as in “Priya Shah’s agent Coordinate receipts”.
@@ -1041,7 +1047,8 @@ box sits where a chat's does: 32 in from its pane's sides, 12 under its choices.
 
 ### Dictation — `Dictation`, `.dictation`
 
-On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥V) sits left of Send.
+On Apple silicon with macOS 26 or later, the voice button (`Mic` 16, tooltip with ⌥D; ⌃⇧D works too) sits left of Send
+(the user's call, Dec 22: "make the dictation shortcut option d"; ⌥V till then).
 Clicked, it's at once the Stop dictation button. Until the microphone is open, the mic and the meter's five dots
 are still in `--faint`. During a model download “Downloading the speech model…” replaces the dots. As listening starts,
 the mic becomes a `Check` 16 in `--text` and the bars spring open once and settle into the voice level over 320ms

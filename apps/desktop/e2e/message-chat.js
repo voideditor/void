@@ -162,8 +162,8 @@ async function openMessage(page, row, name, chat, takeShots) {
   assert.equal(await row.locator(".chat-message-body:visible, .message-copy:visible").count(), 0);
   if (takeShots) await capture(page, name, false);
 
-  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the pointer, and no background
-  // (a line of the chat, not a button: the user's call, Dec 22).
+  // Blank space beyond the caret doesn't open the message. The leading arrow does: pointed at, the arrow cursor, and no
+  // background (a line of the chat, not a button: the user's calls, Dec 22).
   const { width, height } = await row.boundingBox();
   await row.click({ position: { x: width - 8, y: height / 2 } });
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
@@ -174,7 +174,7 @@ async function openMessage(page, row, name, chat, takeShots) {
   const rest = await look();
   const arrow = { position: { x: 6, y: height / 2 } };
   await head.hover(arrow);
-  assert.deepEqual(await look(), { ...rest, cursor: "pointer" });
+  assert.deepEqual(await look(), { ...rest, cursor: "default" });
   await head.click(arrow);
   await text.waitFor();
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");

@@ -144,12 +144,13 @@ async function check(page) {
   });
   assert.deepEqual(look, { added: true, removed: true, tabular: true });
   await aligned(group);
-  // Pointed at, it stays as it is: no background, nor a new color (a line of the reply, not a button: the user's call, Dec 22).
+  // Pointed at, it stays as it is: no background, nor a new color (a line of the reply, not a button: the user's call, Dec 22);
+  // the arrow over it, and its words not text to select (the app's, not text: Dec 22).
   const drawn = () => toggle.evaluate((el) => [el, el.querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e).color, getComputedStyle(e, "::before").content]));
   const rest = await drawn();
   await counts.hover();
   assert.deepEqual(await drawn(), rest);
-  assert.equal(await counts.evaluate((el) => getComputedStyle(el).cursor), "pointer");
+  assert.deepEqual(await counts.evaluate((el) => [el, el.closest(".tool-group-head").querySelector(".tool-group-title")].map((e) => [getComputedStyle(e).cursor, getComputedStyle(e).userSelect])), [["default", "none"], ["default", "none"]]);
   await capture("folded-pointed");
   await page.mouse.move(0, 0);
   await capture("folded");

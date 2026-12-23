@@ -23,12 +23,22 @@ button:is(.tool-call-head, .tool-group-head),
 .chat-message-head:has(.chat-message-toggle) {
   position: relative;
   isolation: isolate;
-  cursor: pointer;
+}
+
+/*
+ * A tool's line is the app's, not text (the user's call, Dec 22: "dont want the normal plain toolcalls to appear as
+ * selectable text ... cursor default"): the arrow over it, never the hand nor the text cursor, and a drag picks out none of
+ * its words. Its right-click menu copies its input and output. What it opens to (a command's output, a report) is text.
+ */
+.tool-call-head,
+.tool-group-head {
+  cursor: default;
+  user-select: none;
 }
 
 /*
  * Pointed at, a line that opens stays as it is, no background nor a new color: it's a line of the reply, not a button (the
- * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). The pointer says it opens. A
+ * user's call, Dec 22: "dont like them feeling like buttons ... just normal with no bg"). Its caret says it opens. A
  * picture's +N, a button among the thumbnails, has --hover behind it.
  */
 .tool-images-more:hover {
@@ -50,19 +60,8 @@ button:is(.tool-call-head, .tool-group-head),
   margin-block: -1.5px 1.5px;
 }
 
-/* Keep the pointer on a disclosure, but let its words and counts be dragged to copy just part of a line. */
-.tool-call-title,
-.tool-group-title,
-.tool-lines,
-.chat-message-route,
-.chat-message-route button {
-  user-select: text;
-}
-
-.tool-call-head:not(button, .chat-message-head),
 .tool-call-body,
-.tool-call-error,
-.todo-list {
+.tool-call-error {
   cursor: auto;
   user-select: text;
 }

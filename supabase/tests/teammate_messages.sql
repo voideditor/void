@@ -21,8 +21,8 @@ begin
   if (select teammate_messages from public.profiles where id = host) is distinct from 'ask' then
     raise exception 'New profiles should ask before a teammate''s message runs their agent';
   end if;
-  if (select outgoing_agent_messages from public.profiles where id = host) is distinct from 'ask' then
-    raise exception 'New profiles should ask before an agent messages a teammate';
+  if (select outgoing_agent_messages from public.profiles where id = host) is distinct from 'immediate' then
+    raise exception 'New profiles should let an agent message a teammate without asking';
   end if;
   insert into public.orgs(id, name, created_by, sharing) values (team, 'Inbox test', host, true);
   insert into public.org_members(org_id, user_id, role)

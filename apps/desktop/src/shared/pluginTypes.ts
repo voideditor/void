@@ -33,3 +33,4 @@ export interface ImportableServer {
   /** Its address, or the command that runs it. */
   where: string;
 }
+

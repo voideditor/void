@@ -889,11 +889,9 @@
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
-[data-color="orange"] { --label-color: var(--label-orange); }
 [data-color="yellow"] { --label-color: var(--label-yellow); }
 [data-color="green"] { --label-color: var(--label-green); }
 [data-color="teal"] { --label-color: var(--label-teal); }
-[data-color="blue"] { --label-color: var(--label-blue); }
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
@@ -1910,7 +1908,8 @@
   display: contents;
 }
 
-.menu-value + .menu-sub-chevron {
+/* Before a submenu's chevron, what's picked in it, or its key (Group's G): the chevron right after it. */
+:is(.menu-value, .menu-key) + .menu-sub-chevron {
   margin-left: 0;
   padding-left: 6px;
 }

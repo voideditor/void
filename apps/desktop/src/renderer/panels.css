@@ -545,6 +545,22 @@ body:not(:has(> .page)) .browser-viewport[data-page] {
   margin-right: 6px;
 }
 
+/*
+ * A session's tab's status (ChatTabs tabIcon): in a mark's room before its words, 14 wide, kept with nothing in it, as a
+ * sidebar row's is, so a status coming or going never moves the tab or those after it.
+ */
+.main-tab > .tab-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  margin-right: 6px;
+}
+
+.tab-mark > .tab-icon {
+  margin-right: 0;
+}
+
 .reviewer-icon[data-verdict="passed"] {
   color: var(--added);
 }

@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
+import { byTabOrder } from "../shared/newChat";
+import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { readAhead } from "./chatMessages";
 import { useOpenIn } from "./fileMenu";
 import { toggleSession, useFoldedSessions } from "./foldedSessions";
@@ -15,7 +16,7 @@ import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
 import { seenBeside } from "./seen";
 import { dragFrom, rowTarget, useDropTarget, type Dragged } from "./sessionDrag";
 import { chatState, goingOf, type Going } from "./sessionState";
-import { sessionTabsOf } from "./shell";
+import { taskAt } from "./shell";
 import { RenameRow, Row } from "./SidebarRow";
 import { ActivityDot, InterruptedIcon } from "./stateIcons";
 import { reachRow, RowState, useTeammatePrs, type Row as TaskRowData } from "./TaskRow";
@@ -37,9 +38,33 @@ export function useSessions(board: AppState, project: Project, thread: ThreadInf
   return { rows, statuses, seen };
 }
 
-/** Each of these sessions' tabs but its own, in their bar's order (sessionTabsOf): drawn under its row, a level in. */
+/**
+ * Each session's tabs but its own (shell.ts sessionTabsOf's chats), for many sessions at once: the chats read once, by where
+ * they work and what they're linked to, not again for each session.
+ */
+function tabsIndex(state: AppState): (root: ThreadInfo) => ThreadInfo[] {
+  const byPath = new Map<string, ThreadInfo[]>();
+  const byLink = new Map<string, ThreadInfo[]>();
+  const add = (map: Map<string, ThreadInfo[]>, key: string, chat: ThreadInfo) => void (map.get(key) ?? map.set(key, []).get(key))?.push(chat);
+  for (const t of state.threads) {
+    if (t.archivedAt) continue;
+    if (t.taskId) add(byLink, t.taskId, t);
+    if (t.worktreePath !== null && !isSideChat(t)) add(byPath, t.worktreePath, t);
+  }
+  return (root) => {
+    const project = state.projects.find((p) => p.id === root.projectId);
+    const task = project?.git ? taskAt(project, root) : null;
+    const inTask = task ? [...(byPath.get(task.worktreePath) ?? []).filter((t) => t.id !== root.id), ...task.branches.flatMap((b) => byPath.get(b.path) ?? [])] : [];
+    return [...inTask, ...(byLink.get(root.id) ?? [])].sort(byTabOrder);
+  };
+}
+
+/** Each of these sessions' tabs but its own, in their bar's order (tabsIndex: the chats read once for them all), drawn under its row, a level in. */
 function useTabsOf(seen: AppState, rows: readonly TaskRowData[]): ReadonlyMap<string, readonly ThreadInfo[]> {
-  return useMemo(() => new Map(rows.flatMap((row) => (row.kind === "local" ? [[row.key, sessionTabsOf(seen, row.chat).map((t) => t.chat)] as const] : []))), [seen, rows]);
+  return useMemo(() => {
+    const tabsOf = tabsIndex(seen);
+    return new Map(rows.flatMap((row) => (row.kind === "local" ? [[row.key, tabsOf(row.chat)] as const] : [])));
+  }, [seen, rows]);
 }
 
 /**

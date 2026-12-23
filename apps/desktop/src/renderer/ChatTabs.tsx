@@ -146,8 +146,8 @@ function useTabBar(into: { session: string; projectId: string | null } | undefin
  * (`ActivityDot`); cut off by a quit, Interrupted; at work, Beacon; new to you, the blue dot; else none.
  */
 function tabIcon(state: AgentTab["state"]): ReactNode {
-  if (!state) return null;
-  return state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state} tab />;
+  // Its room kept with none in it, as a sidebar row's mark's is: a status coming or going never moves the tab, or those after it.
+  return <span className="tab-mark">{state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state ?? null} tab />}</span>;
 }
 
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {

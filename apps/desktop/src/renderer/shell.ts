@@ -65,7 +65,7 @@ interface Task {
 }
 
 /** The task a place is in: for a task's branch, its task. */
-function taskAt(project: Project | undefined, place: Target | null): Task | null {
+export function taskAt(project: Project | undefined, place: Target | null): Task | null {
   const worktreePath = place && (project?.worktrees.find((w) => w.path === place.worktreePath)?.task ?? place.worktreePath);
   return project && worktreePath ? { projectId: project.id, worktreePath, branches: project.worktrees.filter((w) => w.task === worktreePath) } : null;
 }

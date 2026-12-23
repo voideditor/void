@@ -467,12 +467,17 @@ svg {
   min-width: 0;
 }
 
-/* A tab named as its session is: as wide as its name, at most as wide as a side tab (220), its name cut short past that. */
+/*
+ * A tab named as its session is: as wide as its name, between a side tab's least and most (64, 220), its name cut short past
+ * that and filling it, so a short name's middle is never under the × laid over its end (panels.css .main-tab-end).
+ */
 .main-tab-item {
+  min-width: 64px;
   max-width: 220px;
 }
 
 .main-tab-item > .main-tab {
+  flex: 1 1 auto;
   min-width: 0;
 }
 

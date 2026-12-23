@@ -1,14 +1,11 @@
+import { NEW_TAB } from "../shared/newChat";
 import type { Worktree } from "../shared/types";
 import { nameTask } from "./ai";
 import { store } from "./data";
 import { stateChanged } from "./state";
 import { nameBranch } from "./taskLife";
 
-/**
- * A new tab's name till its first message names it (threads.ts saveAgent; the user's call, Dec 22: tabs "all get the name of
- * their session", never Agent 1), as a session has its first line till the model names it.
- */
-export const NEW_TAB = "New session";
+export { NEW_TAB };
 
 /**
  * A task named by the model (ai.ts nameTask) in place of `was`, its first line: unless it's been renamed since. The new

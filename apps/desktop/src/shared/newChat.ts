@@ -42,6 +42,13 @@ export function chatFamily(threads: ThreadHead[], threadId: string): string[] {
 }
 
 /**
+ * A new tab's name till its first message names it (main/threads.ts saveAgent, as the page draws it at once: renderer/making.ts;
+ * the user's call, Dec 22: tabs "all get the name of their session", never Agent 1), as a session has its first line till
+ * the model names it.
+ */
+export const NEW_TAB = "New session";
+
+/**
  * A session's tabs' order after its own, the main process's and the page's alike (`tabOrder`): where the user dragged each
  * (its place, 0 on), one that joined from elsewhere when it joined, any other when it was made; those level, by age.
  */

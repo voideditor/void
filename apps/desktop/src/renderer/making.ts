@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
-import { chatFamily, chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { chatFamily, chatTitle, givenOf, namedAfter, NEW_TAB, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
@@ -146,18 +146,15 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
 }
 
 /**
- * A task's new agent, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
- * Agent N among the task's agents (its branches' too), with the latest settings a task's chats start with (`ai`'s).
- * Shown in the task's worktree till its own branch is made; a task with no worktree's, or one in a folder that isn't a
- * repository's, linked to its own chat (`taskId`).
+ * A task's new tab, as the main process will save it (main/threads.ts saveAgent): a plain chat beside its own, `manager`,
+ * New session till its first message names it, with the latest settings a task's chats start with (`ai`'s). Shown in the
+ * task's worktree till its own branch is made; a task with no worktree's, or one in a folder that isn't a repository's,
+ * linked to its own chat (`taskId`).
  */
 export function agentBeingMade(state: AppState, manager: ThreadHead, id: string, { origin, ai }: { origin: Origin | undefined; ai: AiSettings | undefined }): Thread {
   const { projectId, worktreePath, worktreeLabel } = manager;
   const project = state.projects.find((p) => p.id === projectId);
   const linked = worktreePath === null || !project?.git;
-  const branches = new Set(project?.worktrees.filter((w) => w.task === worktreePath).map((w) => w.path));
-  const ofTask = (t: ThreadHead) => (linked ? t.taskId === manager.id : t.worktreePath === worktreePath || (t.worktreePath !== null && branches.has(t.worktreePath)));
-  const inTask = state.threads.filter((t) => !t.archivedAt && ofTask(t));
   const teamId = manager.teamId ?? state.cloud.currentTeam;
   const now = Date.now();
   return {
@@ -166,7 +163,8 @@ export function agentBeingMade(state: AppState, manager: ThreadHead, id: string,
     worktreePath,
     worktreeLabel,
     ...(linked && { taskId: manager.id }),
-    title: `Agent ${inTask.filter((t) => t.role === "agent").length + 1}`,
+    // As the main process names it (saveAgent), so it's never renamed as it's saved.
+    title: NEW_TAB,
     createdAt: now,
     updatedAt: now,
     ...(ai && newSettings(ai, "main")),

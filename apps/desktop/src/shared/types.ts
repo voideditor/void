@@ -159,8 +159,11 @@ export interface Message {
   sender?: { id: string; name: string };
   /** Sender within this task. The first message also tells the model its assignment context. */
   fromAgent?: { id: string; name: string; background?: true; assignment?: string };
-  /** Sent by another chat's agent (message_chat). Only local delivery keeps the source title. */
-  viaChat?: TeammateSource | { id: string; title: string };
+  /**
+   * Sent by another chat's agent (message_chat). Only local delivery keeps the source title, and marks an answer: sent to the
+   * chat whose message it answers, which can't answer it in turn (shared/messages.ts answerable).
+   */
+  viaChat?: TeammateSource | { id: string; title: string; answer?: true };
   /** A message delivered by this inbox entry. Its text and sender stay together. */
   inboxId?: string;
   /** Its text, without a reply's tool calls or the files sent with it. */
@@ -222,11 +225,13 @@ export interface AppUpdate {
 /** A registry plugin the user can add from the chat. Only its outcome, never the values they give it, answers the call. */
 export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: string };
 
+/** A use of a file outside the chat's worktree, which the user allows each time: what's done ("Read"), and its full path. */
+export type OutsideUse = { verb: string; path: string };
+
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
-  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
-  | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest | PluginRequest
+  | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse }
+  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */

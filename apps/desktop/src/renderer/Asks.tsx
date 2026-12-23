@@ -4,7 +4,8 @@ import { Checkbox, RadioGroup } from "radix-ui";
 import { Suspense, useRef, useState, type Dispatch, type FormEvent, type MouseEvent, type ReactNode, type Ref, type SetStateAction } from "react";
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
-import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type OutsideUse, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { platform } from "./api";
 import { SendMessage } from "./ChatMessage";
 import { Tip } from "./Tip";
 import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
@@ -17,7 +18,7 @@ requestIdleCallback(() => void PluginStep.preload());
 /** What an agent asked the user and waits on them for (docs/design.md, Asks), and what answers it; `about`, what it's about, where nothing around it says. */
 export type Ask = { key: string; about?: string | undefined } & (
   | ((QuestionRequest | MessagePermission | PluginRequest) & { answer: (answer: RequestAnswer) => void })
-  | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
+  | { kind: "approval"; icon: LucideIcon; title: string; input?: string | undefined; always: boolean; outside?: OutsideUse | undefined; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
   | { kind: "text"; what: string; send?: (text: string) => void }
 );
@@ -325,9 +326,34 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
     </>
   );
   return (
-    <Shell about={ask.about} title={ask.title} count={count} onSubmit={() => answer(true)} buttons={buttons}>
+    <Shell about={ask.about} title={ask.outside ? <OutsideTitle {...ask.outside} /> : ask.title} count={count} onSubmit={() => answer(true)} buttons={buttons}>
       {ask.input !== undefined && <pre className="code asks-input">{ask.input}</pre>}
     </Shell>
+  );
+}
+
+/**
+ * A use of a file outside the chat's worktree (docs/design.md, Asks): what's done, the file's path on one line, cut short
+ * at its start where there isn't room (its folder's start gives way, so its end shows beside the file's name, down to the
+ * least of it, then the name) and whole in a tooltip while it is, then where it is. Its folder's words, left to right
+ * (bdi) in a box cut at its left.
+ */
+function OutsideTitle({ verb, path }: OutsideUse) {
+  // Its name after its last separator: on Windows, \ is one too.
+  const name = path.slice(Math.max(path.lastIndexOf("/"), platform === "win32" ? path.lastIndexOf("\\") : -1) + 1);
+  return (
+    <span className="asks-outside">
+      {`${verb} `}
+      <Tip cut label={path}>
+        <span className="asks-outside-path">
+          <span className="label asks-outside-folder">
+            <bdi dir="ltr">{path.slice(0, path.length - name.length)}</bdi>
+          </span>
+          <span className="label">{name}</span>
+        </span>
+      </Tip>
+      {", outside this worktree"}
+    </span>
   );
 }
 
@@ -407,10 +433,11 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
       const always = request.always === true;
-      if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.action ?? request.summary, input: request.input, always, answer };
+      const { outside } = request;
+      if (!part) return { kind: "approval", key, ...backgroundCall(request), title: request.action ?? request.summary, input: request.input, always, outside, answer };
       const [icon, title] = describeCall(part, "whole", request);
       const input = request.input ?? (always ? inputText(part) : undefined);
-      return { kind: "approval", key, icon, title: request.action ?? title, input, always, answer };
+      return { kind: "approval", key, icon, title: request.action ?? title, input, always, outside, answer };
     }
   }
 }

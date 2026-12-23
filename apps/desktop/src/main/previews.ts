@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { createReadStream, existsSync } from "node:fs";
-import { mkdir, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
@@ -12,6 +12,7 @@ import { closeTab, hasTab, openLoading, pageComing, showPage, tabUrl } from "./b
 import { dataFile, store } from "./data";
 import { redact } from "./envVars";
 import { emit, type Handlers } from "./ipc";
+import { realIn } from "./agent/context";
 import { commandEnded } from "./agent/reports";
 import { commandTask, startTask, stopTaskById, type CommandEnded } from "./tasks";
 
@@ -31,6 +32,8 @@ export interface Preview {
   title: string;
   /** An HTML file, served as it is: the work's (with what's in its folder), or a page of its own (previews/<id>.html in the app's folder). */
   file?: string;
+  /** Its file's outside its chat's worktree, shown as the user allowed (agent/preview.ts): served alone, never what's beside it. */
+  alone?: boolean;
   /** Or a server's command, run with PORT set, and the page on it to open ("/settings"). */
   command?: string;
   path?: string;
@@ -38,7 +41,7 @@ export interface Preview {
 }
 
 /** What a preview shows, as its agent gives it. */
-export type PreviewSource = { html: string } | { file: string } | { command: string; path?: string | undefined };
+export type PreviewSource = { html: string } | { file: string; alone?: boolean } | { command: string; path?: string | undefined };
 
 export const PREVIEW_WAIT_S = 60;
 const POLL_MS = 250;
@@ -99,7 +102,7 @@ const TYPES: Partial<Record<string, string>> = {
 /**
  * The app's server for previews' pages, at /<a preview's id>/, started as the first is opened: only on IPv4's loopback, only
  * for requests to localhost (not a site's name pointed at it), and only a page of its own, or an HTML file of the work's and
- * what's in its folder (where links to them go), never what's outside it.
+ * what's in its folder (where links to them go), never what's outside it; a file outside the worktree, only itself.
  */
 let pages: Promise<number> | null = null;
 function pagesPort(): Promise<number> {
@@ -121,20 +124,32 @@ function pagesPort(): Promise<number> {
   return pages;
 }
 
-/** Whether `file` is in `folder`, as they are on disk (a link in it to elsewhere isn't). */
-async function within(folder: string, file: string): Promise<boolean> {
-  const [real, of] = await Promise.all([realpath(file).catch(() => null), realpath(folder).catch(() => null)]);
-  const relative = real && of ? path.relative(of, real) : "..";
-  return !relative.startsWith("..") && !path.isAbsolute(relative);
+/** Each preview's chat's worktree, looked up once (askedFile); null, its chat's gone. */
+const worktrees = new Map<string, Promise<string | null>>();
+function worktreeOf(preview: Preview): Promise<string | null> {
+  let known = worktrees.get(preview.id);
+  if (!known) {
+    known = store.info(preview.threadId).then((chat) => chat?.worktreePath ?? null, () => null);
+    worktrees.set(preview.id, known);
+  }
+  return known;
 }
 
-/** The file a request for a preview's page asks for, if it may have it: a page of its own, itself; the work's, what's in its folder. */
+/**
+ * The file a request for a preview's page asks for, if it may have it: a page of its own, or a file outside the worktree,
+ * itself; the work's, what's in its folder, so long as that's in its chat's worktree too (one saved before a file outside it
+ * was served alone, or led out of it by links, gives nothing).
+ */
 async function askedFile(preview: Preview | undefined, asked: string): Promise<string | null> {
   if (!preview?.file) return null;
   const folder = path.dirname(preview.file);
   const file = path.resolve(folder, decodeURIComponent(asked) || path.basename(preview.file));
-  const allowed = preview.file === ownPageFile(preview.id) ? file === preview.file : await within(folder, file);
-  return allowed ? file : null;
+  if (preview.alone === true || preview.file === ownPageFile(preview.id)) return file === preview.file ? file : null;
+  // As text first, so no path outside its folder is looked up on disk (on Windows, \\host\share\x would reach out to host).
+  const relative = path.relative(folder, file);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
+  const worktree = await worktreeOf(preview);
+  return worktree !== null && (await realIn(folder, file)) !== null && (await realIn(worktree, file)) !== null ? file : null;
 }
 
 async function servePage(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -285,9 +300,9 @@ export async function makePreview(threadId: string, title: string, source: Previ
 }
 
 /** What a preview shows, as it's saved: a page of its own as its file (`own`). */
-function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "command" | "path"> {
+function shows(source: PreviewSource, own: string): Pick<Preview, "file" | "alone" | "command" | "path"> {
   if ("html" in source) return { file: own };
-  if ("file" in source) return { file: source.file };
+  if ("file" in source) return { file: source.file, ...(source.alone && { alone: true }) };
   return { command: source.command, ...(source.path && { path: pageOn(source.path) }) };
 }
 

@@ -707,7 +707,8 @@ teammate's Avatar (20, their name its tooltip). Your own sessions leave this col
 private ones. Then when you last wrote to it (24, right-aligned, `--text-sm` in `--faint`, refreshed every 20 s by `useNow`),
 then, last, its status, 12 in from the row's end. Its
 buttons (its group's tag, See history, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
-from a click on the row, which opens the task. A bot's row (Bots)
+from a click on the row, which opens the task; its heading's + too (New session, New review bot), as a sidebar project row's +
+has it (the user's call, Dec 23: "why ... is the new session thing not cursor pointer then the other thing is"). A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In Sessions and in Repeats, keep each person's sessions together: yours first (including your

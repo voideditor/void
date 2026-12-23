@@ -1198,8 +1198,11 @@ svg {
 }
 
 /* A task row's buttons (Send, its pull requests, its priority, its ⋯) show the pointing hand, the row itself the arrow: a
-   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike. */
-:is(.task-row, .bot-row) .row-button {
+   click on one of them reads apart from a click on the row, which opens the task. A bot's row's (its priority, its ⋯) alike,
+   and a heading's + over them (New session, New review bot), as the sidebar's project rows' + (the user's call, Dec 23: "why
+   ... is the new session thing not cursor pointer then the other thing is"). */
+:is(.task-row, .bot-row) .row-button,
+.kanban-group > .heading-add {
   cursor: pointer;
 }
 

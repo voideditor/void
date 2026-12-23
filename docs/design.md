@@ -1383,8 +1383,9 @@ the path cut short where there isn't room and whole in a tooltip while it is (th
 with an ellipsis, so its folder's end, what says where the file goes, stays beside its file's name ("…/Library/LaunchAgents/
 com.apple.plist"); never all of the folder: `--path-least` of it stays (all of a shorter one), and past that the file's name
 gives way too, at its end. The path is the file's as it is on disk, each link in it followed (a link in the worktree to a
-file outside it is outside; links in a loop, or more than the system follows, an error), and that file is the one used. No
-buttons for a field
+file outside it is outside; links in a loop, or more than the system follows, an error), and that file is the one used.
+Bidirectional controls in it (U+202E and its kind, which turn the words after them around) show as what they are,
+`\u{202E}`, on its card, in its tooltip and in its notification. No buttons for a field
 to reply on; "2 of 5" at its right while there's more than one step. Answered, a step goes at
 once, and the next one waiting shows. A request for the user's own words (`ask_user_text`) shows “Waiting for you”,
 then the question and a line to reply on (`ReplyField`). Its call returns the answer and the reply continues with it (the user's call, Dec 20: "change the tool that waits for a user's

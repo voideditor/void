@@ -145,7 +145,9 @@ export async function located(ctx: WorktreeContext, file: string): Promise<{ ful
  * `full` with each link in it followed, as far as there's anything there, then the rest as given: a link to what isn't there
  * yet too (where a write through it would make it). Only a name that isn't there, or is there but isn't a link, is kept as
  * given. Any other failure to read one (links in a loop, or more than the system follows, a path too long, no access) is an
- * error, never a name kept unread, which its use would follow; so are more than 40 links.
+ * error, never a name kept unread, which its use would follow; so are more than 40 links. What's kept under a link is looked
+ * at again under where it leads: its target's text ("x/..") needn't be what the system would follow, so a name it didn't
+ * find under the link says nothing of what's under the target.
  */
 async function onDisk(full: string): Promise<string> {
   const rest: string[] = [];
@@ -158,13 +160,14 @@ async function onDisk(full: string): Promise<string> {
       throw err;
     });
     const up = path.dirname(at);
-    if (to === null && up === at) return full;
+    // A root that won't resolve (a drive or share that isn't there): the path as it's come to be.
+    if (to === null && up === at) return path.join(at, ...rest);
     if (to === null) {
       rest.unshift(path.basename(at));
       at = up;
     } else {
       if (++links > 40) throw new Error(`Too many links in ${full}.`);
-      at = path.resolve(await realpath(up), to);
+      at = path.join(path.resolve(await realpath(up), to), ...rest.splice(0));
     }
   }
 }
@@ -176,11 +179,16 @@ export async function realIn(folder: string, file: string): Promise<string | nul
   return relative.startsWith("..") || path.isAbsolute(relative) ? null : real;
 }
 
+/** Bidirectional controls: on screen they turn the words after them around ("a\u{202E}txt.plist" reads "atsilp.txt"). */
+const BIDI = /[\u{61C}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}]/gu;
+
 /**
  * Throws (so the model sees why) unless the user allows this use of a file outside the worktree. Its card says so, the path
- * cut short, whole on hover (renderer/Asks.tsx); its notification, whole. `detail` follows there: "(3 lines)".
+ * cut short, whole on hover (renderer/Asks.tsx); its notification, whole. `detail` follows there: "(3 lines)". Its path's
+ * bidirectional controls are shown as what they are (\u{202E}), never acted on, so it reads as the file it is.
  */
 export async function approveOutside(ctx: ToolContext, toolCallId: string, tool: string, { detail, ...use }: OutsideUse & { detail?: string }): Promise<void> {
-  const summary = `${use.verb} ${use.path}, outside this worktree${detail ? ` ${detail}` : ""}`;
-  if (!(await ctx.approve(toolCallId, tool, summary, use))) throw new Error(SAID_NO.declined);
+  const shown = { ...use, path: use.path.replace(BIDI, (c) => `\\u{${c.charCodeAt(0).toString(16).toUpperCase()}}`) };
+  const summary = `${shown.verb} ${shown.path}, outside this worktree${detail ? ` ${detail}` : ""}`;
+  if (!(await ctx.approve(toolCallId, tool, summary, shown))) throw new Error(SAID_NO.declined);
 }

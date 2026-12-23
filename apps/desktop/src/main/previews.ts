@@ -145,6 +145,9 @@ async function askedFile(preview: Preview | undefined, asked: string): Promise<s
   const folder = path.dirname(preview.file);
   const file = path.resolve(folder, decodeURIComponent(asked) || path.basename(preview.file));
   if (preview.alone === true || preview.file === ownPageFile(preview.id)) return file === preview.file ? file : null;
+  // As text first, so no path outside its folder is looked up on disk (on Windows, \\host\share\x would reach out to host).
+  const relative = path.relative(folder, file);
+  if (relative.startsWith("..") || path.isAbsolute(relative)) return null;
   const worktree = await worktreeOf(preview);
   return worktree !== null && (await realIn(folder, file)) !== null && (await realIn(worktree, file)) !== null ? file : null;
 }

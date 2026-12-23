@@ -425,24 +425,41 @@ const server = http.createServer((req, res) => {
   check(asked === `Write ${linkedTo}, outside this worktree` && fs.readFileSync(linkedTo, "utf8") === "new" && fs.lstatSync(link).isSymbolicLink(),
     "a link in the worktree to a file outside it: asked of by where it leads, and written there", { asked, text: fs.readFileSync(linkedTo, "utf8") });
   fs.rmSync(link);
-  // Nor through more links than the system follows: "s" is its own folder, in the worktree, fifty times over, then a link out.
-  // Asked or failed, never read unasked.
+  // Nor can links lead a read out unasked. `file` read in this chat, denied if it asks: what its card said, if it did, its
+  // call, and whether it was read.
+  const readDenied = async (file) => {
+    const before = saved(C).messages.length;
+    const deny = page.locator('.asks button:text-is("Deny")').last();
+    let said = null;
+    const { message: answered } = await ask(C, tool("read_file", { path: file }), {
+      during: async () => {
+        await until(async () => (await deny.count()) > 0 || (saved(C).messages.length >= before + 2 && !(await replying(C))), 15000);
+        if (!(await deny.count())) return;
+        said = await page.locator(".asks .asks-title").last().textContent();
+        await deny.click();
+      },
+    });
+    const call = partOf(answered, "tool-read_file");
+    return { said, call, read: call?.state === "output-available" || JSON.stringify(answered).includes("PRIVATE-KEY") };
+  };
   const loop = path.join(FEATURE, "loop");
+  const key = path.join(WORK, "id_rsa");
   fs.mkdirSync(loop);
+  fs.writeFileSync(key, "PRIVATE-KEY");
+  // "s" its own folder, in the worktree, fifty times over (more links than the system follows), then a link out: an error.
   fs.symlinkSync(".", path.join(loop, "s"));
-  fs.writeFileSync(path.join(WORK, "id_rsa"), "PRIVATE-KEY");
-  fs.symlinkSync(path.join(WORK, "id_rsa"), path.join(loop, "key"));
-  const deep = `loop/${"s/".repeat(50)}key`;
-  const before = saved(C).messages.length;
-  const deny = page.locator('.asks button:text-is("Deny")').last();
-  ({ message } = await ask(C, tool("read_file", { path: deep }), {
-    during: async () => {
-      await until(async () => (await deny.count()) > 0 || (saved(C).messages.length >= before + 2 && !(await replying(C))), 15000);
-      if (await deny.count()) await deny.click();
-    },
-  }));
-  part = partOf(message, "tool-read_file");
-  check(part?.state === "output-error" && !JSON.stringify(message).includes("PRIVATE-KEY"), "fifty links back into the worktree, then one out: asked or failed, never read unasked", part);
+  fs.symlinkSync(key, path.join(loop, "key"));
+  let denied = await readDenied(`loop/${"s/".repeat(50)}key`);
+  check(!denied.read && denied.said === null && denied.call?.state === "output-error", "fifty links back into the worktree, then one out: an error, never read unasked", denied);
+  // A link up past a name that isn't there ("x/..", which the system won't follow though its words cancel), then one out:
+  // what's under the first looked at again where it leads, so it asks of the file it comes to.
+  fs.symlinkSync("x/..", path.join(loop, "up"));
+  fs.symlinkSync(WORK, path.join(loop, "out"));
+  denied = await readDenied("loop/up/out/id_rsa");
+  check(!denied.read && denied.said === `Read ${key}, outside this worktree`, "a link up past a missing name, then one out: asked of as where it leads, never read unasked", denied);
+  // A bidirectional control in a file's name (a\u{202E}txt.plist would read "atsilp.txt"): shown as what it is.
+  denied = await readDenied(path.join(WORK, "a\u{202E}txt.plist"));
+  check(denied.said === `Read ${WORK}/a\\u{202E}txt.plist, outside this worktree`, "a name's bidirectional control is shown as what it is, never acted on", denied);
   fs.rmSync(loop, { recursive: true });
 
   // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
@@ -528,8 +545,10 @@ const server = http.createServer((req, res) => {
   // ---- notifications: when a chat waits on the user and they're in another app
   const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
   const linkedWrite = { title: "GPT chat", body: `Allow a file change: Write ${linkedTo}, outside this worktree (1 lines)` };
-  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite]),
-    "so far four notifications: for the change that waited to be allowed, the file outside the worktree, twice, and the link to one", await notes());
+  const keyRead = { title: "GPT chat", body: `Allow reading a file: Read ${key}, outside this worktree` };
+  const controlRead = { title: "GPT chat", body: `Allow reading a file: Read ${WORK}/a\\u{202E}txt.plist, outside this worktree` };
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, keyRead, controlRead]),
+    "so far six notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, where links led, and the name with a control in it", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
   await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });

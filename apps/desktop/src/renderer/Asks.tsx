@@ -5,6 +5,7 @@ import { Suspense, useRef, useState, type Dispatch, type FormEvent, type MouseEv
 import { lazyWithPreload } from "react-lazy-with-preload";
 import { waitingFor } from "../shared/messages";
 import { isActionQuestion, type EnvRequest, type KeyScope, type MessagePermission, type OutsideUse, type PluginRequest, type Question, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
+import { platform } from "./api";
 import { SendMessage } from "./ChatMessage";
 import { Tip } from "./Tip";
 import { backgroundCall, describeCall, inputText, type OnAnswer, type Part } from "./ToolCall";
@@ -338,7 +339,8 @@ function ApprovalStep({ ask, count, onDone }: { ask: AskOf<"approval">; count: s
  * (bdi) in a box cut at its left.
  */
 function OutsideTitle({ verb, path }: OutsideUse) {
-  const name = path.slice(path.lastIndexOf("/") + 1);
+  // Its name after its last separator: on Windows, \ is one too.
+  const name = path.slice(Math.max(path.lastIndexOf("/"), platform === "win32" ? path.lastIndexOf("\\") : -1) + 1);
   return (
     <span className="asks-outside">
       {`${verb} `}

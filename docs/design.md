@@ -648,13 +648,18 @@ if needed). Below 180px of title space, the project name disappears to keep the 
 History is a row button (24) showing the newest event's icon alone, no words or tooltip ("See history" for screen
 readers; on the board, never a background, pointed at, pressed or its menu open, the users' calls, Dec 21: "the bg on
 hover for PR/merge history column is bad remove", and Dec 22: "no bg on hover or active or any time"; in the sidebar,
-`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows `ArrowUp`, even after a PR was opened. A PR shows `PullRequestIcon`:
-open `--pr-open`, merged `--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
+`--selected` on hover and while its menu is open, as its ⋯ has, Andrew's call, Dec 22). A push shows our own push icon, a
+circle with a line coming out below it (the stem every PR icon starts from, so the five read as one; `--muted`; no
+arrows, the user's call, Dec 22), even after a PR was opened. A PR shows `PullRequestIcon`: open `--pr-open`, merged
+`--pr-merged`, closed `--pr-closed`, draft `--muted`. Clicking always opens history, never pushes.
 The menu aligns to the button’s right edge. List pushes from this computer and PRs for the session’s current, earlier
-and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged
-or otherwise when it was opened. A PR takes precedence over a push with the same timestamp.
-“Pushed” opens Changes beside the chat. A PR (`#N` and its title) opens in a tab beside the chat named “PR 12”
-(no #). A teammate’s PR opens on GitHub. The line counts use each
+and agent branches together, newest first, with the age on the right. Show each PR once, dated by when it was merged or
+closed, otherwise when it was opened. A PR takes precedence over a push with the same timestamp. Pushes one after another
+are one line (“Pushed 3 times”, the newest's age). A push is only said, in `--muted`, nothing to point at or pick (a menu
+note): Changes shows what isn't committed, a branch or a commit, never what one push sent (the user's call, Dec 22). A PR
+(`#N` and its title) opens in a tab beside the chat named “PR 12” (no #). A teammate’s PR opens on GitHub; its state and
+date are GitHub's, from its repository's PR list (their app shares it while it's open or merged; their task's Done is set
+by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts use each
 worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
 and `--removed`, its digits tabular; no tooltip, they say what they are). Then its group's dot (Group dot, below). Then a
@@ -1985,7 +1990,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   ("should be able to select the sent by void part and the verdict text"). The tools the bot is told to use
   (commit_diff, finish_review) aren't shown; they're still sent to it.
   Under it, what it did: a background agent's chat (what it was asked, then its turns, the one
-  going as it's written), as a chat with no input box, kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls opened, a line each; read again
+  going as it's written), as a chat with no input box, kept at its bottom as it grows (its words and its tool calls' lines, its runs of calls closed at first, as a chat's are:
+  the user's call, Dec 22, "why on earth do all the tools start expanded"; read again
   each second while it goes; once it's ended, a call it was still making ended too, Stopped, nothing turning); a review's
   chat (nothing over it: the user's call, Dec 17, "the gray line there means absolutely nothing"), then at its end, where
   the review ends, its Verdict ("indicate it is the verdict"): a block (outlined, `--radius-md`, 10 by 12 in, its words

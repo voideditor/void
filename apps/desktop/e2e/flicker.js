@@ -808,13 +808,22 @@ function installRecorder() {
       const { frames } = await record(() => sleep(500), () => true);
       check(frames.length > 10 && frames.every((f) => f.gap <= 1), "while a reply streams, every frame shows the chat at its bottom", short(frames.filter((f) => f.gap > 1)));
       check(noBar([await scrollbar()]), "while a reply streams: no scrollbar shows");
-      // It moves as the reply streams: clicked where it is.
+      // It moves as the reply streams: clicked where it is, as the reply's just grown, before the chat follows it (the next frame).
       await page.evaluate(() => {
         document.querySelector("[data-clicked]")?.removeAttribute("data-clicked");
         [...document.querySelectorAll(".messages-inner > .reply")].at(-1).querySelector(".tool-group-head").setAttribute("data-clicked", "");
       });
       const opening = await record(
-        () => page.evaluate(() => document.querySelector("[data-clicked]").click()),
+        () => page.evaluate(() => new Promise((clicked) => {
+          const messages = document.querySelector(".messages:not([hidden])");
+          let height = messages.scrollHeight;
+          const grown = new MutationObserver(() => {
+            if (messages.scrollHeight <= height) return void (height = messages.scrollHeight);
+            grown.disconnect();
+            clicked(document.querySelector("[data-clicked]").click());
+          });
+          grown.observe(messages.querySelector(".messages-inner"), { childList: true, subtree: true, characterData: true });
+        })),
         () => document.querySelector("[data-clicked]").getAttribute("aria-expanded") === "true",
       );
       const at = opening.frames.findIndex((f) => f.open !== opening.frames[0].open);

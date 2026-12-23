@@ -1085,7 +1085,7 @@ function checkSettings(theme, page, s) {
     await page.locator(".settings-nav-item", { hasText: "Closed chats" }).click();
     await page.locator(".settings-page:not([data-state=inactive]) .archived li").first().waitFor();
     checkSettings(theme, "closed chats", (await page.evaluate(dialogs)).settings);
-    await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 8);
+    await checkCrumbSpacing(page.locator('.page.settings [data-section="archived"] .where > .crumb-sep'), `${theme} closed chat location`, check, 10);
     await page.keyboard.press("Escape");
     await page.locator(".page.settings").waitFor({ state: "detached" });
     // Open Project settings with S in the project's context menu.

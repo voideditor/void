@@ -187,10 +187,12 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await until(async () => (await links.count()) === 4);
   const linked = await links.allInnerTexts();
   check(
-    JSON.stringify(linked) === JSON.stringify(["src/app.ts:250", "readme", `${FEATURE}/docs/guide.md#L3`, "assets/logo.png"]),
-    "files a reply mentions are links: a path with its line, a link to one, an absolute path",
+    JSON.stringify(linked) === JSON.stringify(["app.ts:250", "readme", "guide.md#L3", "logo.png"]),
+    "files a reply mentions are links, by their names (the user's call, Dec 23: \"jst say the filename\"): a path with its line, a link to one, an absolute path",
     linked,
   );
+  // Laid out as words: an `a`, never a box a line could break beside (the user's call, Dec 23: "linewrap from ( to the g").
+  check((await links.evaluateAll((els) => els.every((el) => el.tagName === "A" && getComputedStyle(el).display === "inline"))), "each an inline link, laid out as the words around it");
   const plainCode = await reply.locator("code:not(.file-link code)").evaluateAll((els) => els.map((el) => el.textContent));
   check(["missing/file.ts", "npm test", "true"].every((c) => plainCode.includes(c)), "but not a path that isn't there, or other code", plainCode);
   check((await reply.locator('a[href="https://example.com"]').count()) === 1, "and a web link stays a web link");

@@ -135,7 +135,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   check((await placeholder()) === SEND, "no reply going: the input box says Send a message", await placeholder());
   await capture("saved");
 
-  // ---- a message sent as its reply works: it interrupts the reply before it asks, and the next turn answers the message
+  // ---- a message sent as its reply works: it goes into the reply before it asks (the user's call, Dec 23: "it should operate
+  // like a stanard cjhat"), and the reply answers the message
   let had = saved().messages.length;
   // After the read, during the next step: before any output a send would extend the initial prompt instead. The read's on
   // the reply's activity line (naming its call, folded) till what follows it, the question.
@@ -149,9 +150,9 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   const turn = saved().messages.slice(had);
   const asked = turn.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   check(
-    // Its call may have begun as it was stopped: then it ends stopped, never asked.
-    same(turn.map((m) => m.role), ["user", "assistant", "user", "assistant"]) && turn[2].text === "Make it bold" && (!asked || asked.state === "output-error") && turn[3].text.includes("Make it bold"),
-    "sent as the reply works, a message interrupts it before it asks: the question's never asked, and the next turn answers the message",
+    // Its call may begin as the message goes in: then it's never asked, its agent told the user wrote instead.
+    same(turn.map((m) => m.role), ["user", "assistant", "user", "assistant"]) && turn[2].text === "Make it bold" && !!turn[2].steered && (!asked || JSON.stringify(asked.output ?? "").includes("wrote to you in the chat instead")) && turn[3].text.includes("Make it bold"),
+    "sent as the reply works, a message goes into it before it asks: the question's never asked, and the reply answers the message",
     { turn: turn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 50)}`), asked: asked?.state },
   );
   await chat.locator(".reply", { hasText: "Make it bold" }).last().waitFor({ timeout: 10000 });
@@ -186,8 +187,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   check(under === `${FONT}\nSerif`, "the answer shows under the question, in its own box in the reply", under);
   await capture("answered");
 
-  // ---- a message sent while it waits interrupts the reply: its call ends stopped, no title over the message, and the next turn
-  // answers it
+  // ---- a message sent while it waits goes into the reply: its call says the user wrote instead, no title over the message, and
+  // the reply answers it
   had = saved().messages.length;
   await send(`/tool ask_user_text ${JSON.stringify({ question: WEIGHT })}`);
   await waitingOn(WEIGHT);
@@ -197,9 +198,9 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   const skippedTurn = saved().messages.slice(had);
   const weight = skippedTurn.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   check(
-    weight?.state === "output-error" && weight.errorText === "The user stopped this." && skippedTurn.some((m) => m.role === "user" && m.text === "Make it all caps") && skippedTurn.at(-1).text.includes("Make it all caps"),
-    "its call ends stopped, and the next turn answers the message",
-    { state: weight?.state, error: weight?.errorText, turn: skippedTurn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
+    weight?.state === "output-available" && JSON.stringify(weight.output ?? "").includes("wrote to you in the chat instead") && skippedTurn.some((m) => m.role === "user" && m.text === "Make it all caps") && skippedTurn.at(-1).text.includes("Make it all caps"),
+    "its call says the user wrote instead, and the reply answers the message",
+    { state: weight?.state, output: weight?.output, error: weight?.errorText, turn: skippedTurn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
   );
   const over = await until(async () => (await placeholder()) === SEND, SEND, 5000).then(() => true, () => false);
   check((await titleOf("Make it all caps")) === null && over, "the message has no title over it; the reply over: Send a message", { title: await titleOf("Make it all caps"), placeholder: await placeholder() });

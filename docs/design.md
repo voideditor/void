@@ -1536,9 +1536,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   rows touch. Each heading is a button that folds or opens its section, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
   user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
-  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, but 5 to the left, 13
-  before the title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be further
-  left"). A session shows its dot (what its agents are doing: at work, asking you, done since you last looked; seen,
+  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, 8 before the title (the
+  user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13). A session shows its dot (what its agents are doing: at work, asking you, done since you last looked; seen,
   nothing, its place blank: the user's call, Dec 17, after a day with a faint dot there); one in Repeats, its icon; a bot,
   its robot; their titles a level past its name (22). First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
   "bots and repeats should appear above all the session dropdowns"), what says there are no sessions under those.

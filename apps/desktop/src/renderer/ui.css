@@ -775,8 +775,8 @@
 }
 
 /*
- * Its status (a bot's robot), 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable
- * thing is too close to the text it should be further left").
+ * Its status (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
+ * name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
  */
 .task-state {
   grid-column: state;
@@ -787,7 +787,6 @@
   justify-self: end;
   width: 14px;
   height: var(--control-sm);
-  margin-right: calc((var(--control-sm) - 14px) / 2);
 }
 
 .task-state > * {

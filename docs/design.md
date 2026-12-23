@@ -1397,10 +1397,12 @@ sits at the chat's end, under the plan, and scrolls with it.
 What was answered (`Answered`, `.answered`) stays where it was asked, in its call's place, among its reply's words, never among
 its steps, from the frame its step goes (as its call will return it, before that's back): never the user's bubble, as it isn't
 a message of theirs (it goes back to the agent as its question's answer, never as their words: the user's call, Dec 22, "we
-want to make this into a special looking component not a user message"). Over its box, on nothing, Answered (`--muted`), as
-what waited said Needs an answer; in the box (a hairline of `--edge`, `--radius-lg`, no fill, no wider than `--ask-width`, 10
-by 14 in), each question in `--muted` and its answer under it in `--text`, 10 between one and the next, nothing bold ("user
-messages should never have bold in them"), all of it selectable. A text prompt appears once, on the waiting card, then over its
+want to make this into a special looking component not a user message"). A box alone under the question it answers, no word
+over it (the user's call, Dec 23: "dont say Answered above the thing jst have the block under it"): a hairline of `--edge`,
+`--radius-lg`, no fill, as wide as its words need, `--ask-width` at most and never past the reply's column ("it should also have
+a mxwidth"), 10 by 12 in, its words where the reply's are, its edge out past them ("looks like its tabbed out a little it
+shouldnt be"); in it, each question in `--muted` and its answer under it in `--text`, 10 between one and the next, nothing bold
+("user messages should never have bold in them"), all of it selectable. A text prompt appears once, on the waiting card, then over its
 answer (an earlier version's, above the user's next message; never above a steer, sent before its reply ended asking). One
 asked while the user's steers wait isn't asked at all (nothing shown, no notification): its agent's told they wrote without
 seeing it and that their words come next, to answer, then ask again if it still needs to.

@@ -103,8 +103,9 @@ const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isR
  */
 const plan: Describe = (i) => {
   const todos = todosOf(i);
-  if (!todos.length || todos.some((t) => t.status === "completed")) return step(ListTodo, "Update", "the plan");
-  return named(ListTodo, "Made a plan");
+  if (!todos.length) return step(ListTodo, "Update", "the plan");
+  // Whole lines, so the plan's line (TodoList, which shows `what`) starts with what was done, never "the plan" alone.
+  return named(ListTodo, todos.some((t) => t.status === "completed") ? "Updated the plan" : "Made a plan");
 };
 const questions: Describe = (i) => {
   const all = Array.isArray(i.questions) ? i.questions.filter(isRecord) : [];

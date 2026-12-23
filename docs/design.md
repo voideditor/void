@@ -1389,7 +1389,8 @@ gives way too, at its end. The path is the file's as it is on disk, each link in
 file outside it is outside; links in a loop, or more than the system follows, an error), and that file is the one used.
 Nothing on another computer is looked at before the user's asked (Windows' `\\server\share`, which would be sent their login;
 `/net/<host>`): a path that goes there, or a link to one, is asked of as it's given; but a worktree that's on one has its
-links followed there as any worktree's are. One whose way can't be found (no access, links in a loop) is asked of as it's
+links followed there as any worktree's are, looked at from the share's own path (`/net/<host>`, `\\server\share`), never the
+computer's way to it. One whose way can't be found (no access, links in a loop) is asked of as it's
 given too, then fails, whatever the answer: nothing on disk is told of before the user's asked.
 Bidirectional controls in it (U+202E and its kind, which turn the words after them around) show as what they are,
 `\u{202E}`, on its card, in its tooltip and in its notification. No buttons for a field
@@ -2042,10 +2043,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   allowed it, which asks first, as any use of a file outside the worktree does (Asks; Full access, unasked); or, for a file
   the user typed there, everything on its disk (the user's call, Dec 23: "everything is allowed to load"). Each file a page
   asks for is checked, as it is on disk; one its key doesn't give doesn't load ("…didn't load: it's outside this worktree",
-  and the agent's told to go there with browser_navigate). A key is its tab's alone: another tab's page (another chat's), or
-  a worker (whose requests the app can't tell apart), gets nothing by it, and the agent's tools never show one, nor anything
-  else (the address bar, tab names): an address shows as the file's (`file:///…`). Enter on an address a tab has shown (a
-  page sent it there, or set it with pushState) loads it again, giving it nothing. An agent uses its own chat's tabs only,
+  and the agent's told to go there with browser_navigate). One outside the key's folder by its words is refused unlooked at
+  (the Mac would ask the user to let Void see it). A key is its tab's alone, and its pages': another tab's page (another
+  chat's), a site in a frame of its page (which can learn its address), or a worker (whose requests the app can't tell
+  apart) gets nothing by it; the agent's tools take keys out of what they give, the address bar and tab names too: an address
+  shows as the file's (`file:///…`). A file given alone is served at its own path. Enter on an address a tab has shown (a page
+  sent it there, or set it with pushState) loads it where it was shown, under the key it had, giving it nothing; a tab keeps
+  500 such (a page can push more): past that, a file's address from its bar loads nothing. An agent uses its own chat's tabs only,
   and is refused another's before the user's asked anything. A tab's page may copy to the clipboard, go full screen and keep
   the pointer; nothing else it asks for (camera, microphone, the clipboard's text, notifications, an app outside opened for
   it, as `smb://` would be). An upload's card shows its files as they are on disk, and it uploads those.

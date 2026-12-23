@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserState, SearchEngine } from "../shared/types";
 import { located } from "./agent/context";
 import { Cdp } from "./browserCdp";
-import { displayed, fileOf, FILES_SCHEME, forget, keepToTab, keyTab, served, serveFiles, type Given } from "./browserFiles";
+import { displayed, fileOf, FILES_SCHEME, forget, keepToTab, keyTab, served, serveFiles, unkeyed, type Given } from "./browserFiles";
 import { store } from "./data";
 import { appWindow, emit, type Handlers } from "./ipc";
 import { handleShortcuts } from "./shortcuts";
@@ -28,9 +28,16 @@ export interface Tab {
   dropped: { url: string; title: string } | null;
   /** The page it was to show that didn't load: a file it wasn't given (browserFiles.ts), which browser_navigate asks the user for. */
   blocked: string | null;
-  /** Every address it's shown (a page's own pushState's too): sent again from its bar, it gives the tab nothing (browserNavigate). */
-  addresses: Set<string>;
+  /**
+   * Each address of a file's it's shown (its page's own pushState's too), as the app showed it, and where it was shown: sent
+   * again from its bar, it's loaded there again, under the key it had, and gives nothing (browserNavigate). SHOWN_KEPT at
+   * most: past that, null, and a file's address from its bar gives nothing at all.
+   */
+  shownAt: Map<string, string> | null;
 }
+
+const SHOWN_KEPT = Number(process.env.VOID_BROWSER_SHOWN_KEPT) || 500;
+const SHOWN_LONGEST = 4096;
 
 /**
  * How long a tab out of sight and unused keeps its page. Then it's let go, as a browser discards a tab long in the background
@@ -55,8 +62,8 @@ function theWindow(): BrowserWindow {
   return win;
 }
 
-/** A page's title: one without, its address (Chromium's), as the app shows that. */
-const titleOf = (wc: WebContents) => displayed(wc.getTitle());
+/** A page's title, with no key in it (unkeyed): one without, its address (Chromium's), as the app shows that. */
+const titleOf = (wc: WebContents) => unkeyed(wc.getTitle());
 
 const state = (wc: WebContents): BrowserState => ({
   url: displayed(wc.getURL()),
@@ -111,8 +118,17 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
   // why it didn't load, which its agent's told (page).
   keepToTab(wc, id, (url, code) => {
     const tab = tabs.get(id);
-    tab?.addresses.add(displayed(url));
-    if (tab && code !== null) tab.blocked = code === 403 && url.startsWith(`${FILES_SCHEME}:`) ? displayed(url) : null;
+    if (!tab) return;
+    const at = tab.shownAt;
+    const address = displayed(url);
+    const kept = at && (at.has(address) || at.size < SHOWN_KEPT) && url.length <= SHOWN_LONGEST;
+    if (at && url.startsWith(`${FILES_SCHEME}:`)) tab.shownAt = kept ? at.set(address, url) : null;
+    if (code !== null) tab.blocked = code === 403 && url.startsWith(`${FILES_SCHEME}:`) ? displayed(url) : null;
+  });
+  // Web Bluetooth's device, picked by the page: none (Electron takes the first it finds, with no chooser of its own).
+  wc.on("select-bluetooth-device", (event, _devices, pick) => {
+    event.preventDefault();
+    pick("");
   });
   // Pop-ups and links to new tabs open in the same tab; a file's never (it'd be a page of a file's: browserFiles.ts).
   wc.setWindowOpenHandler(({ url }) => {
@@ -126,7 +142,7 @@ function newPage(id: string): Pick<Tab, "view" | "cdp"> {
 /** A new, empty tab, hidden until its tab in the app shows it. */
 function openTab(owner: string | null): Tab {
   const id = `b${++opened}`;
-  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null, blocked: null, addresses: new Set() };
+  const tab: Tab = { id, ...newPage(id), console: [], owner, scale: 1, idleSince: Date.now(), dropped: null, blocked: null, shownAt: new Map() };
   tabs.set(id, tab);
   letGoLater();
   return tab;
@@ -421,13 +437,17 @@ export async function browserHandlers(dir: string) {
       const tab = tabOf(id);
       return tab.dropped ? { url: displayed(tab.dropped.url), title: tab.dropped.title, loading: false, canGoBack: false, canGoForward: false } : state(tab.view.webContents);
     },
-    // The user's own address: a page from a file loads (userGiven). One the tab's ever shown, or one that didn't load there,
-    // sent again (Enter in its bar) is loaded again, nothing more given: a page may have sent the tab there, or set it (pushState).
+    // The user's own address: a page from a file loads (userGiven). One the tab's shown, sent again (Enter in its bar), is
+    // loaded where it was shown, under the key it had, nothing more given: a page may have sent the tab there, or set it
+    // (pushState). A file's that didn't load there, or any once it's shown more than it keeps (shownAt), loads nothing.
     browserNavigate: async (id, url) => {
       const tab = tabOf(id);
       restore(tab);
       const address = normalizeUrl(addressUrl(url));
-      return load(tab, address, tab.addresses.has(address) || address === tab.blocked ? null : await userGiven(tab, address));
+      const was = tab.shownAt?.get(address);
+      if (was !== undefined) return load(tab, was);
+      if (/^file:/i.test(address) && (tab.shownAt === null || address === tab.blocked)) return void (tab.blocked = address);
+      return load(tab, address, await userGiven(tab, address));
     },
     browserBack: (id) => live(id)?.navigationHistory.goBack(),
     browserForward: (id) => live(id)?.navigationHistory.goForward(),

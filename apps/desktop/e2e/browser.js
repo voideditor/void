@@ -61,6 +61,8 @@ fs.writeFileSync(OUTSIDE, "OUTSIDE-SECRET\n");
 fs.symlinkSync(OUTSIDE, path.join(REPO, "notes.txt"));
 fs.writeFileSync(path.join(REPO, "inside.html"), "<!doctype html><title>Inside page</title><p>In the worktree</p>");
 fs.writeFileSync(path.join(REPO, "away.html"), `<!doctype html><title>Away</title><script>location.replace("../outside/secret.txt")</script>`);
+fs.writeFileSync(path.join(REPO, "conf.js"), `var CONF = "IN-WORKTREE-JS";`);
+fs.writeFileSync(path.join(WORK, "outside", "other.txt"), "OTHER\n");
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-demo", name: "demo", path: MAIN }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 const earlier = randomUUID();
@@ -117,12 +119,26 @@ const LAB = `<!doctype html><html><head><title>Lab</title>
 // Its words joined by no-break spaces: the mock model streams a tool's result a word at a time, and a page of them spaced was
 // 700 words, 10 s.
 const LONG = `<!doctype html><title>Long</title><body>${"<p>" + "Lorem ipsum dolor sit amet. ".replaceAll(" ", "\u00a0").repeat(3000) + "</p>"}${Array.from({ length: 1200 }, (_, i) => `<button>Button ${i + 1}</button>`).join("")}</body>`;
+// A site in a frame of a page of the worktree's (it can learn that page's address: its origin): it tries a file of that page's,
+// by a fetch and as a script, and tells the page around it how that went.
+const PEEK = `<!doctype html><script>
+const u = new URLSearchParams(location.search).get("u");
+const told = (tried) => parent.postMessage(JSON.stringify(tried), "*");
+fetch(u, { mode: "no-cors" }).then(() => "fetched", () => "refused").then((fetched) => {
+  const s = document.createElement("script");
+  s.onload = () => told({ fetched, script: "ran " + typeof CONF });
+  s.onerror = () => told({ fetched, script: "refused" });
+  s.src = u;
+  document.head.append(s);
+});
+</script>`;
 const server = http.createServer((req, res) => {
   if (req.url === "/api/data") {
     res.setHeader("content-type", "application/json");
     return res.end(JSON.stringify({ answer: 42 }));
   }
   res.setHeader("content-type", "text/html");
+  if (req.url.startsWith("/peek")) return res.end(PEEK);
   res.end(req.url === "/long" ? LONG : LAB);
 });
 
@@ -130,7 +146,8 @@ const server = http.createServer((req, res) => {
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const site = `http://127.0.0.1:${server.address().port}`;
   const errors = [];
-  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA }, timeout: 30000 });
+  // A tab keeps 20 of the addresses it's shown here (500 in use), for a page to go past them in a check.
+  const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...process.env, HOME, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA, VOID_BROWSER_SHOWN_KEPT: "20" }, timeout: 30000 });
   /** The call under way, for what the app prints meanwhile. */
   let doing = "starting";
   // Chromium's GPU process, now and then, as a tab's view goes: a frame it had begun of it, not the app's.
@@ -324,6 +341,11 @@ const server = http.createServer((req, res) => {
     code: `const plain = await fetch(${JSON.stringify(outside)}).then((r) => r.text(), (e) => "failed: " + e); const w = new Worker(URL.createObjectURL(new Blob([${JSON.stringify(worker)}]))); w.postMessage(0); ({ plain, worker: await new Promise((r) => { w.onmessage = (e) => r(e.data); w.onerror = (e) => r("no worker: " + e.message); }) })`,
   });
   check(r.out?.value?.plain?.startsWith("failed") && r.out.value.worker?.startsWith("failed"), "the page reads no file outside it: by a fetch of its own, nor by its worker's", r.out);
+  // Its own files are its page's: a site in a frame of it, which can learn its address, gets none (no fetch, no script).
+  r = await call("browser_eval", {
+    code: `const own = await fetch("conf.js").then((r) => r.text()); const f = document.createElement("iframe"); f.src = ${JSON.stringify(`${site}/peek?u=`)} + encodeURIComponent(new URL("conf.js", location.href).href); document.body.append(f); ({ own, framed: JSON.parse(await new Promise((r) => addEventListener("message", (e) => r(e.data), { once: true }))) })`,
+  });
+  check(r.out?.value?.own?.includes("IN-WORKTREE-JS") && JSON.stringify(r.out.value.framed) === JSON.stringify({ fetched: "refused", script: "refused" }), "the page fetches its own files; a site in a frame of it, none (no fetch, no script)", r.out);
   // A key is its own tab's: another chat's tab, given its address (as a page or a chat could let it out), gets nothing by it:
   // no fetch, no worker's, and it can't go there (its own next page, after, says it stayed).
   const keyed = await app.evaluate(({ webContents }) => webContents.getAllWebContents().map((wc) => wc.getURL()).find((u) => u.startsWith("void-file://")));
@@ -341,13 +363,14 @@ const server = http.createServer((req, res) => {
   await until(() => app.evaluate(({ webContents }, url) => webContents.getAllWebContents().some((wc) => wc.getURL() === url), `${site}/?stayed`), "the other tab's own next page");
   check(keyed?.startsWith("void-file://") && stolen.fetched === "refused" && stolen.worker.startsWith("failed"), "another chat's tab can't use a tab's key: no fetch, no worker's, and it never went there", { keyed: keyed?.slice(0, 12), stolen });
   await page.evaluate((id) => window.api.browserClose(id), other);
-  // An address its page set itself (pushState), sent from the bar (Enter), gives nothing either.
+  // An address its page set itself (pushState), sent from the bar (Enter), gives nothing either: it's loaded where it was
+  // shown, under the key it had, which hasn't the file.
   await call("browser_eval", { code: `history.pushState(null, "", "../outside/secret.txt")` });
   await until(async () => (await bar()) === outside, "the bar to show what the page set");
   await page.locator(".side .browser-address").click();
   await page.keyboard.press("Enter");
   const pushed = (await call("browser_tabs")).out?.tabs?.find((t) => t.url === outside);
-  check((await textAt(outside))?.includes("In the worktree") && pushed?.blocked, "an address its page set (pushState), sent from the bar, gives the tab nothing", { text: await textAt(outside), pushed });
+  check(!(await textAt(outside))?.includes("OUTSIDE-SECRET") && pushed?.blocked, "an address its page set (pushState), sent from the bar, gives the tab nothing", { text: await textAt(outside), pushed });
   await call("browser_navigate", { url: inside });
   r = await call("browser_navigate", { url: pathToFileURL(path.join(REPO, "notes.txt")).href }, { answer: "Deny" });
   check(r.asked === `Open ${fs.realpathSync(OUTSIDE)}, outside this worktree` && r.error?.includes("declined"), "one outside it asks first (a link in it to one too), naming the file itself", r);
@@ -362,6 +385,14 @@ const server = http.createServer((req, res) => {
   check(!(await textAt(outside)).includes("OUTSIDE-SECRET") && again?.blocked, "the user's Enter on the address it was sent to only loads it again: that gives nothing", { text: await textAt(outside), again });
   r = await call("browser_navigate", { url: outside }, { answer: "Allow" });
   check(r.asked === `Open ${fs.realpathSync(OUTSIDE)}, outside this worktree` && (await textAt(outside))?.includes("OUTSIDE-SECRET"), "allowed, it loads", r);
+  // Past the addresses a tab keeps (VOID_BROWSER_SHOWN_KEPT: a page pushing more), a file's from its bar loads nothing, even
+  // one it never showed: it can't be told from one a page set.
+  await call("browser_eval", { code: "for (let i = 0; i < 25; i++) history.pushState(null, '', 'pushed' + i + '.html')" });
+  const unseen = pathToFileURL(path.join(WORK, "outside", "other.txt")).href;
+  await page.fill(".side .browser-address", unseen);
+  await page.press(".side .browser-address", "Enter");
+  const capped = (await call("browser_tabs")).out?.tabs?.find((t) => t.blocked?.includes("other.txt"));
+  check((await textAt(unseen)) === null && capped, "past the addresses a tab keeps, a file's from its bar loads nothing", { capped, text: await textAt(unseen) });
   await call("browser_navigate", { url: `${site}/long` });
 
   // ---- close

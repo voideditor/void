@@ -766,7 +766,7 @@
 }
 
 /*
- * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its label's dot
+ * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its group's note
  * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
  * even when empty. The time ends 12px from the right.
  */
@@ -886,18 +886,34 @@
   place-items: center;
 }
 
-/* A label's dot (labels.tsx LabelDot): its color's, --dot across; hollow, a ring in --faint (No label, in its menus). */
-.label-dot {
+/* No group: an outline. Otherwise a sticky note with its bottom right corner turned up. */
+.label-note {
+  display: grid;
   flex: none;
-  width: var(--dot);
-  height: var(--dot);
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  color: var(--faint);
 }
 
-.label-dot[data-hollow] {
-  box-shadow: inset 0 0 0 1.5px var(--faint);
-  background: none;
+/* Lucide's StickyNote folds at the top; match the filled notes below. */
+.label-note > svg {
+  transform: scaleY(-1);
+}
+
+.label-note[data-color] {
+  --crease: calc(100% * 2 / 3);
+  position: relative;
+  width: var(--label-size);
+  height: var(--label-size);
+  border-radius: calc(100% / 6);
+  background: var(--label-color, var(--label-gray));
+  clip-path: polygon(0 0, 100% 0, 100% var(--crease), var(--crease) 100%, 0 100%);
+}
+
+.label-note[data-color]::after {
+  content: "";
+  position: absolute;
+  inset: var(--crease) 0 0 var(--crease);
+  border-top-left-radius: 25%;
+  background: var(--label-fold);
 }
 
 [data-color="red"] { --label-color: var(--label-red); }
@@ -907,7 +923,7 @@
 [data-color="purple"] { --label-color: var(--label-purple); }
 [data-color="pink"] { --label-color: var(--label-pink); }
 
-/* Yours, a button: its dot; with none, a ring only while its row's pointed at. */
+/* Yours, a button: its note; with none, an outline only while its row's pointed at. */
 .row-button.task-label-button {
   display: grid;
   place-items: center;
@@ -926,14 +942,14 @@
   visibility: visible;
 }
 
-.task-label-dot {
+.task-label-note {
   display: grid;
   place-items: center;
   width: var(--control-sm);
   height: var(--control-sm);
 }
 
-/* Its list: a search (or a name to make), then No label and each label by its dot, a pencil at its right while it's pointed at. */
+/* Its list: a search (or a name to make), then No group and each group by its note, a pencil at its right while it's pointed at. */
 .label-menu {
   width: 240px;
 }
@@ -945,9 +961,9 @@
   scrollbar-gutter: auto;
 }
 
-/* In a menu, a group's dot as wide as an icon (14), so its name lines up with New group's beside its +. */
-.menu-item > .label-dot {
-  margin: 0 3px;
+/* Give the filled note the same space as the 14px outline and New group's +. */
+.menu-item > .label-note[data-color] {
+  margin-inline: calc((14px - var(--label-size)) / 2);
 }
 
 .label-item > .label {
@@ -1012,16 +1028,24 @@
 }
 
 .label-swatch {
+  --label-size: 18px;
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
-  background: var(--label-color, var(--label-gray));
+  border-radius: var(--radius-xs);
+  background: transparent;
   color: var(--bg);
   cursor: pointer;
+}
+
+/* Keep the check on top of the note, the selection ring outside its clipped corner. */
+.label-swatch > * {
+  grid-area: 1 / 1;
+}
+
+.label-swatch > svg {
+  z-index: 1;
 }
 
 .label-swatch:hover,

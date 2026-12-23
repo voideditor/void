@@ -222,7 +222,7 @@ const shownOf = ({ at: _, ...entry }: ChatEntry) => entry;
 function listTool(ctx: ToolContext, store: Store) {
   return tool({
     description:
-      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat and, where available, message_chat take it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, group (the one the user put its task in, by name and color, as \"Bugs (red)\": their board shows only the color, as a dot; only this computer's chats have one), pull request, when it was last active, and (a task's own) what it was asked. The filters narrow it; search_chats searches what was said and done in them.",
+      "The user's chats in this app and their team's, most recently active first: on this computer (every one), and the tasks their teams share, teammates' and theirs from other computers. Each its id (read_chat and, where available, message_chat take it), title, its task's (if it isn't the task's own), kind, who made it, where it is, project, branch, status, group (the one the user put its task in, by name and color, as \"Bugs (red)\": their board shows only the color, as a sticky note; only this computer's chats have one), pull request, when it was last active, and (a task's own) what it was asked. The filters narrow it; search_chats searches what was said and done in them.",
     inputSchema: z.object({ ...filters, limit: z.number().int().min(1).max(MOST_LISTED).optional().describe(`How many, at most (${LISTED} if not given)`) }),
     execute: async ({ limit = LISTED, ...f }) => {
       const local = await localChats(ctx, store, f);

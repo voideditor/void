@@ -995,7 +995,8 @@ async function teamScreens() {
     await group.locator(".compacted-summary").waitFor();
     await shot("chat-compacted");
   }
-  // A tab's agent at work, among more than one: Beacon before its name, as its task's row has it for them all (tabAttention).
+  // A tab's agent at work, among more than one: Beacon before its name, as its task's row has it for them all (tabState); its
+  // reply over while another tab's shown, new to you, the blue dot, till it's shown.
   if (!ONLY.length || ONLY.includes("task-tab-running")) {
     const tab = (name) => page.locator(".main-header .main-tab", { hasText: name });
     await tab("Agent 1").click();
@@ -1008,6 +1009,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("task-tab-running");
     await beacon.waitFor({ state: "detached", timeout: 30000 });
+    await page.locator('.main-header .main-tab-item:has-text("Agent 1") .activity-dot[data-activity="new"]').waitFor();
+    await shot("task-tab-new");
     // Its reply seen, so nothing's new on the board after.
     await tab("Agent 1").click();
     await tab("Main agent").click();

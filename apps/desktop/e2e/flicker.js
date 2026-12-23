@@ -787,12 +787,13 @@ function installRecorder() {
     // More room while away: the new bottom is above the old one. That isn't the user scrolling up.
     await resize(1200);
     await page.waitForFunction(() => window.innerHeight === 800);
+    // The reply goes on meanwhile: its line, Running echo a second (ActivityLine's hold), may turn to Thinking as it's watched.
     const stream = await arrive("⌃Tab back while the result streams above the plan", async () => {
       await shortcut("Tab", "control");
       await page.waitForFunction(...shown("Beta chat"));
       const height = await page.locator(".messages:not([hidden])").evaluate((el) => el.scrollHeight);
       await page.waitForFunction((h) => document.querySelector(".messages:not([hidden])").scrollHeight > h, height);
-    }, shown("Beta chat"), ["content", "top", "gap"]);
+    }, shown("Beta chat"), ["content", "top", "gap", "tool", "thinking"]);
     check([...tools, ...stream].every((f) => f.plan && f.buttons.includes("Stop")), "the open plan and Stop show from the first frame");
     await page.click('.composer button[aria-label="Stop"]');
     await page.waitForFunction(() => !document.querySelector('button[aria-label="Stop"]'));

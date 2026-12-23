@@ -41,6 +41,12 @@ export function sessionIdOf<T extends Linked>(chat: T, byId: (id: string) => T |
   return at.id;
 }
 
+/** Whether a chat was archived with its session (its own chat archived, it no sooner): it comes back with that, not on its own. */
+export function archivedWithSession<T extends Linked & Pick<ThreadHead, "archivedAt">>(chat: T, byId: (id: string) => T | undefined): boolean {
+  const root = byId(sessionIdOf(chat, byId));
+  return !!root?.archivedAt && root.id !== chat.id && (chat.archivedAt ?? 0) >= root.archivedAt;
+}
+
 /** A session's tabs but its own chat, in their bar's order (byTabOrder): the chats linked to it, but side chats and background agents. */
 export function tabsIn<T extends Linked & Pick<ThreadHead, "createdAt" | "tabOrder">>(threads: readonly T[], session: string): T[] {
   return threads.filter((t) => t.taskId === session && !isAside(t) && !isHiddenChat(t)).sort(byTabOrder);

@@ -43,13 +43,12 @@ export function useOpenAdded<Fold extends string>(
 export const groupOf = (status: Status, chat?: ThreadInfo, repeats = false): BoardGroup => boardGroupOf(status === "backlog" ? "unassigned" : status, chat, repeats);
 
 /**
- * The archive notice says whether Restore brings back this chat (its session's chats archived with it, their folders too:
- * main/sessionLife.ts), or the worktree it works in (one archived by its path, and the sessions archived in it).
+ * The archive notice says whether Restore brings back the worktree it works in (archived with its session, or by its path:
+ * the sessions archived in it with it), or this chat (its session's chats archived with it too: main/sessionLife.ts).
  */
 export function restoreOf(state: AppState, chat: ThreadHead): { detail: string; run: () => void } | null {
-  if (chat.archivedAt) return { detail: "Restore this chat to continue.", run: () => unarchive(chat.id) };
   const project = state.projects.find((p) => p.id === chat.projectId);
   const archived = chat.worktreePath === null ? undefined : project?.archived.find((w) => w.path === chat.worktreePath);
-  if (!project || !archived) return null;
-  return { detail: "Restore this worktree to continue.", run: () => restoreWorktree(project.id, archived.path) };
+  if (project && archived) return { detail: "Restore this worktree to continue.", run: () => restoreWorktree(project.id, archived.path) };
+  return chat.archivedAt ? { detail: "Restore this chat to continue.", run: () => unarchive(chat.id) } : null;
 }

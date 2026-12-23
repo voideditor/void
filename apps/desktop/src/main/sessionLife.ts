@@ -112,14 +112,14 @@ export async function toldOf(ids: readonly string[], how: "archived" | "deleted"
 }
 
 /**
- * What archiving a chat takes, or bringing it back: it, with what goes with it. Back, a tab of a session that's archived brings
- * its session back; those archived with it come back (not one closed before it), and the one asked for.
+ * What archiving a chat takes, or bringing it back: it, with what goes with it. Back, a chat of a session that's archived (a
+ * tab, a side chat) brings its session back; those archived with it come back (not one closed before it), and the one asked for.
  */
 function archivingOf(threads: readonly ThreadInfo[], threadId: string, archived: boolean): ThreadInfo[] {
   const byId = lookup(threads);
   const asked = byId(threadId);
   if (!asked) throw new Error("Chat not found.");
-  const root = !archived && asked.taskId ? byId(asked.taskId) : undefined;
+  const root = archived ? undefined : byId(sessionIdOf(asked, byId));
   const from = root?.archivedAt ? root : asked;
   const since = from.archivedAt ?? 0;
   const family = chatFamily(threads, from.id).flatMap((id) => byId(id) ?? []);
@@ -204,15 +204,22 @@ async function forgetFolder(where: string, worktree: Worktree | undefined): Prom
   });
 }
 
-/** A folder's worktree deleted (git's record of it and its branch too), and its marks once it's gone: whether it is, and what went wrong. */
-async function removeFolder(project: StoredProject, where: string, worktree: Worktree | undefined): Promise<{ deleted: boolean; failure: Error | null }> {
+/**
+ * A folder's worktree deleted, found where git has it (git's record of it and its branch too), and its marks once it's gone:
+ * whether it is, and what went wrong. Shared by whoever asks at once (a tab's ×, a chat being deleted, its session's Delete…
+ * can all reach the same branch): only one asks git.
+ */
+const removeFolder = sharePending(async (projectId: string, where: string): Promise<{ deleted: boolean; failure: Error | null }> => {
+  const found = await deletable(projectId, where);
+  if (!found) return { deleted: true, failure: null };
+  const { project, worktree } = found;
   closeTerminal(where);
   const failure = worktree && project.path ? await deleteWorktree(project.path, worktree).then(() => null, (err: unknown) => (err instanceof Error ? err : new Error("Couldn’t delete the worktree."))) : null;
   const remaining = project.path ? await listWorktrees(project.path).catch(() => null) : [];
   const deleted = remaining !== null && !remaining.some((w) => w.path === (worktree?.path ?? where));
   if (deleted) await forgetFolder(where, worktree);
   return { deleted, failure };
-}
+});
 
 /** Chats deleted, each with what goes with it, their parents told first (`told`); one that repeats, no longer. */
 async function deleteAll(ids: readonly string[], told = true): Promise<void> {
@@ -233,29 +240,27 @@ const withFamilies = async (ids: readonly string[]) => {
   return [...new Set(ids.flatMap((id) => chatFamily(threads, id)))];
 };
 
-/** Folders deleted as best they can be, each found where git has it; the first thing that went wrong thrown, once all are tried. */
+/** Folders deleted as best they can be; the first thing that went wrong thrown, once all are tried. */
 async function removeAll(folders: readonly Folder[]): Promise<void> {
-  let failure: Error | null = null;
+  let failure: unknown = null;
   for (const { project, path } of folders) {
-    const found = await deletable(project.id, path).catch(() => null);
-    if (found) failure ??= (await removeFolder(project, path, found.worktree)).failure;
+    const removed = await removeFolder(project.id, path).catch((err: unknown) => ({ failure: err }));
+    failure ??= removed.failure;
   }
-  if (failure) throw failure;
+  if (failure) throw failure instanceof Error ? failure : new Error("Couldn’t delete the worktree.");
 }
 
 /**
  * A folder deleted by its path (Settings' Archived worktrees, a tab's branch by its ×): it first, then, once it's gone, its
- * chats (closed ones too), each with what goes with it, and the folders they worked in that no chat left works in. Shared by
- * whoever asks at once (a tab, a chat being deleted, its session can all reach it): only one asks git.
+ * chats (closed ones too), each with what goes with it, and the folders they worked in that no chat left works in.
  */
 export const deleteFolder = sharePending(async (projectId: string, where: string): Promise<boolean> => {
   const found = await deletable(projectId, where);
   if (!found) return true;
-  const { project, worktree, chats } = found;
-  const ids = await withFamilies(chats.map((t) => t.id));
+  const ids = await withFamilies(found.chats.map((t) => t.id));
   const going = new Set(ids);
   const others = (await foldersWith(await placesOf(ids), (t) => !going.has(t.id))).filter((f) => f.path !== where);
-  const { deleted, failure } = await removeFolder(project, where, worktree);
+  const { deleted, failure } = await removeFolder(projectId, where);
   if (deleted) await deleteAll(ids);
   if (failure) throw failure;
   if (deleted) await removeAll(others);
@@ -320,7 +325,8 @@ export async function deleteChat(threadId: string, told = true): Promise<void> {
   const unused = [];
   for (const folder of await foldersWith(places, () => true)) {
     const from = branches[folder.path];
-    const branch = from && (await worktreesOf(folder.path).catch(() => null))?.worktrees.find((w) => w.path === folder.path)?.branch;
+    const label = places.find((t) => t.worktreePath === folder.path)?.worktreeLabel;
+    const branch = from && (label || (await worktreesOf(folder.path).catch(() => null))?.worktrees.find((w) => w.path === folder.path)?.branch);
     if (!from || !branch) continue;
     const [ahead, its, base] = await Promise.all([git(from, "rev-list", "--count", `HEAD..${branch}`), filesTree(folder.path), filesTree(from)]).catch(() => ["1", "", ""]);
     if (Number(ahead.trim()) === 0 && its === base) unused.push(folder);

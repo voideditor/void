@@ -32,9 +32,9 @@ import { isThreadId, type StoredProject } from "./store";
 import { goOnPastMerge, nameBranch, newWorktree } from "./taskLife";
 
 /** Use the selected worktree or create one when the project has a folder. */
-async function worktreeFor(project: StoredProject | null, { worktreePath, baseBranch }: CreateThreadInput, name: string) {
+async function worktreeFor(project: StoredProject | null, { worktreePath, baseBranch }: CreateThreadInput, name: string, chatId: string) {
   if (baseBranch !== undefined && (worktreePath !== null || !project?.path)) throw new Error("Only a new worktree in a Git repository can start from a branch.");
-  if (worktreePath === null) return project?.path ? newWorktree(project.path, name, baseBranch) : null;
+  if (worktreePath === null) return project?.path ? newWorktree(project.path, name, baseBranch, chatId) : null;
   const worktrees = project?.path ? (await worktreesOf(project.path)).worktrees : [];
   const worktree = worktrees.find((w) => w.path === worktreePath);
   if (!worktree) throw new Error("Worktree not found.");
@@ -61,7 +61,7 @@ async function saveChat(id: string, input: CreateThreadInput, automatic: boolean
   const project = await liveProject(projectId);
   const fresh = input.worktreePath === null;
   const source = automatic ? { app: true as const } : who.creator && { sender: who.creator };
-  const worktree = await worktreeFor(project, input, names.branch);
+  const worktree = await worktreeFor(project, input, names.branch, id);
   const now = Date.now();
   const first = userMessage({ id: messageId, typed: text, files, createdAt: now, ...source });
   const thread: Thread = {

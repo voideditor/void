@@ -63,8 +63,13 @@ const threads = () => savedChats(DATA);
   await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
   await page.fill(".kanban .composer textarea", "Write the notes\nWith a heading for each day.");
   await page.press(".kanban .composer textarea", "Enter");
+  // Its branch named under its input box as its chat shows, not once its worktree's made: the one it's made on (the user's
+  // call, Dec 22: "when i start a chat it takes a while for the workspace name to appear").
+  await page.locator(".thread-composer").waitFor();
+  const namedAtOnce = await page.locator('.thread-composer button[aria-label="Branch"]').innerText({ timeout: 100 }).catch(() => null);
   const chat = await until(() => threads().find((t) => t.messages?.[0]?.text?.includes("Write the notes")), 60000);
   if (!chat) throw new Error(`No task saved: ${await page.locator("body").innerText()} ${JSON.stringify(logs)}`);
+  check(/^write-the-notes-with-a-[0-9a-f]{4}$/.test(namedAtOnce ?? "") && chat.worktreePath?.endsWith(`/${namedAtOnce}`), "a new task's branch is named under its input box as its chat shows, the one its worktree's made on", { namedAtOnce, worktree: chat.worktreePath });
   check(chat.messages[0]?.text === "Write the notes\nWith a heading for each day." && !("title" in chat.messages[0]) && !("mode" in chat), "what was asked is its first message, with no name; no mode is saved", chat?.messages?.[0]);
   const first = page.locator(".messages:not([hidden]) .message").first();
   await first.waitFor({ timeout: 10000 });

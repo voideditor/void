@@ -1026,7 +1026,9 @@ its own is picked, then all of them are its own.
 **A chat's branch** (`ChatBranch`, the user's call, Dec 22: "below each chat ... a branch indicator saying what branch the
 worktree ... is working off of"): under a chat's input box, at its left, where the board's box has its Worktree picker, a
 pill (`GitBranch`) names the branch its worktree's on (Detached HEAD on none); a chat with no folder, or in a plain one, has
-none. Its tooltip, at its right, says what picking does: "Asks your agent to switch", there while it's pointed at and all the
+none. A new task's is named from its first frame: its new worktree's branch is known as it's sent (`branchName`, shared, its
+four hex digits its chat's ID's), and the worktree's made on it (the user's call, Dec 22: "when i start a chat it takes a while
+for the workspace name to appear"). Its tooltip, at its right, says what picking does: "Asks your agent to switch", there while it's pointed at and all the
 while its menu's open (the user's call, Dec 22: "it's important information"). Its menu is the Worktree picker's search (Search
 branches focused), listing the branch it's on first, picked, then its repository's others, local then origin's, each read
 out as Switch to its name. Picking one switches nothing itself: it sends the chat "Switch to the X branch" as if typed (an

@@ -55,6 +55,18 @@ export const namedAfter = (text: string, files: FileUIPart[]): string => text ||
 export const chatTitle = (given: string, name: string): string => (given || (name.split("\n")[0] ?? "").trim()).slice(0, 80);
 
 /** What a new chat's called (the name given, else its message's first line; with a file alone, the file's), and its branch. */
+/**
+ * A new worktree's branch, of what it's named after: e.g. "Fix the login bug" -> "fix-the-login-bug-3f9a", its four hex digits
+ * random, or a new task's chat's ID's first four (`id`, random as well). Here, so the page names a new task's branch from its
+ * chat's first frame (renderer/making.ts), the one the main process then makes its worktree on (main/threads.ts).
+ */
+export function branchName(text: string, id?: string): string {
+  const words = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().split(" ").slice(0, 5);
+  const slug = words.join("-").slice(0, 40).replace(/-+$/, "");
+  const hex = id?.replaceAll("-", "").slice(0, 4).toLowerCase() ?? [...crypto.getRandomValues(new Uint8Array(2))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${slug || "worktree"}-${hex}`;
+}
+
 export function namesOf(input: CreateThreadInput, text: string, files: FileUIPart[]) {
   const given = input.title?.trim() ?? "";
   const name = namedAfter(text, files);

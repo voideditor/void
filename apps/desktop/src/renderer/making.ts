@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type * as Chat from "./chat";
-import { chatFamily, chatTitle, givenOf, namedAfter, savedFiles, userMessage } from "../shared/newChat";
+import { branchName, chatFamily, chatTitle, givenOf, namedAfter, namesOf, savedFiles, userMessage } from "../shared/newChat";
 import { newSettings } from "../shared/chatSettings";
 import { listed } from "../shared/threadInfo";
 import { NO_PROJECT, type AiSettings, type AppState, type ChatMessages, type CreateThreadInput, type Thread, type ThreadHead, type ThreadInfo } from "../shared/types";
@@ -133,7 +133,9 @@ export function taskBeingMade(state: AppState, input: CreateThreadInput & { id: 
     id: input.id,
     projectId,
     worktreePath: input.worktreePath,
-    worktreeLabel: worktree?.label ?? "",
+    // A new worktree in a repository: its branch as it'll be made (shared/newChat.ts branchName, of this chat's ID), so its
+    // chat names it from its first frame (target.ts chatRepo), not once git's made it.
+    worktreeLabel: worktree?.label ?? (input.worktreePath === null && project?.git && project.branch ? branchName(namesOf(input, text, files).branch, input.id) : ""),
     title: chatTitle(given, namedAfter(text, files)),
     createdAt: now,
     updatedAt: now,

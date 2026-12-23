@@ -137,7 +137,8 @@ const far = (turnEdits, share) => {
       const out = await act();
       await probe.quiet();
       const got = await probe.stop(name);
-      results.push({ what, shown: typeof out === "number" ? out : null, ...(typeof out === "string" && { note: out }), ...got });
+      const { shown = null, note = null } = typeof out === "number" ? { shown: out } : typeof out === "string" ? { note: out } : (out ?? {});
+      results.push({ what, shown, ...(note && { note }), ...got });
       report(results.at(-1));
     } catch (err) {
       failed++;
@@ -174,14 +175,27 @@ const far = (turnEdits, share) => {
   const boardShown = () => document.querySelector(".kanban .board-title")?.textContent === "shop" && !!document.querySelector(".kanban .new-chat .composer textarea");
   const row = page.locator(`.kanban .task-row[data-title="${TITLE}"]`);
   const chatShown = (title) => document.querySelector(".page-title .bar-title")?.textContent === title && !!document.querySelector(".messages:not([hidden]) .turn-edits");
-  /** The Changes beside the chat on `file`: it at the top, its lines drawn. */
+  /** The Changes beside the chat on `file`: its lines drawn, its start in view (at the top, gone to; or below, pushed down). */
   const fileShown = ([name, folder]) => {
     const scroller = document.querySelector(".side .review .changes");
     if (!scroller) return false;
+    const view = scroller.getBoundingClientRect();
     const box = [...scroller.querySelectorAll(".changed-file")].find((f) => f.querySelector(".changed-file-name")?.textContent === name && (f.querySelector(".changed-file-folder")?.textContent ?? "") === folder);
-    return !!box?.querySelector(".diff") && Math.abs(box.getBoundingClientRect().top - scroller.getBoundingClientRect().top) < 60;
+    const top = box?.querySelector(".diff") ? box.getBoundingClientRect().top : NaN;
+    return top >= view.top - 60 && top < view.bottom - 40;
   };
   const shownArgs = (file) => [path.basename(file.path), path.dirname(file.path)];
+  /** A file gone to (`act`, timed till it shows), and where it ended up: at the top, or how far below it, once all's quiet. */
+  const goTo = async (act, file) => {
+    const shown = await timed(act, fileShown, shownArgs(file));
+    await probe.quiet();
+    const below = await page.evaluate(([name, folder]) => {
+      const scroller = document.querySelector(".side .review .changes");
+      const box = [...scroller.querySelectorAll(".changed-file")].find((f) => f.querySelector(".changed-file-name")?.textContent === name && (f.querySelector(".changed-file-folder")?.textContent ?? "") === folder);
+      return Math.round(box.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+    }, shownArgs(file));
+    return { shown, note: Math.abs(below) > 40 ? `it ended ${below} px below the top, not at it` : "it ended at the top" };
+  };
   /** A press where `locator` is, with no pause over it first (nothing read ahead as it's pointed at). */
   const pressAt = async (locator) => {
     await locator.scrollIntoViewIfNeeded();
@@ -212,11 +226,11 @@ const far = (turnEdits, share) => {
   const menuItem = (file) => page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(file.path)}")`) });
   const menuOpen = () => document.querySelectorAll(".menu .menu-item").length > 20;
   const [first, second] = [edits.files[3], edits.files[1]];
-  await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => timed(await clickOn(cardFile(first)), fileShown, shownArgs(first)));
-  await measure("another file under it picked, Changes on the turn already", async () => timed(await clickOn(cardFile(second)), fileShown, shownArgs(second)));
+  await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => goTo(await clickOn(cardFile(first)), first));
+  await measure("another file under it picked, Changes on the turn already", async () => goTo(await clickOn(cardFile(second)), second));
   await measure(`Changes' Files menu opened (${edits.count} files)`, async () => timed(await clickOn(filesPill), menuOpen));
   const deep = far(edits, 0.75);
-  await measure("a file far down picked from it, gone to (the turn's colors worked out while it was idle)", async () => timed(await clickOn(menuItem(deep)), fileShown, shownArgs(deep)));
+  await measure("a file far down picked from it, gone to (the turn's colors worked out while it was idle)", async () => goTo(await clickOn(menuItem(deep)), deep));
   // The turn before: its card's file, then at once (nothing idle between) one far down it.
   const [earlier, earlierDeep] = [earlierEdits.files[2], far(earlierEdits, 0.8)];
   await measure(`a file under the turn before picked (${lines(earlierEdits)}), then at once one far down it from the Files menu (shown: that one's time)`, async () => {
@@ -225,7 +239,7 @@ const far = (turnEdits, share) => {
       await filesPill.click();
       await page.waitForFunction(menuOpen, null, { timeout: 10000 });
     });
-    return step(`${earlierDeep.path} from it`, async () => timed(await clickOn(menuItem(earlierDeep)), fileShown, shownArgs(earlierDeep)));
+    return step(`${earlierDeep.path} from it`, async () => goTo(await clickOn(menuItem(earlierDeep)), earlierDeep));
   });
   await measure("the changes scrolled back up through: 30 turns of the wheel, 600 px each, 50 ms apart", async () => {
     const box = await page.locator(".side .review .changes").boundingBox();

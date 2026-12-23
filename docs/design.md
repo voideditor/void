@@ -1467,11 +1467,12 @@ Nothing on another computer is looked at before the user's asked (Windows' `\\se
 links followed there as any worktree's are, looked at from the share's own path (`/net/<host>`, `\\server\share`), never the
 computer's way to it (`/net`), which a link's path to the share goes through unlooked at; one reached through a link onto a
 share (`~/code`) too, and one whose path as it is is another's words (a Mac's `/home/<name>`, which is
-`/System/Volumes/Data/home/<name>`): a file in the worktree by its words is followed from the worktree as it is. A path is
-on a share whatever the case of its letters, as the Mac's disk reads them (U+017F is "s", the Kelvin sign "k"); but a
-share's name is its by ASCII's letters: another letter (the Kelvin sign for "K") makes it another computer's. One whose
-way can't be found (no access, links in a loop) is asked of as it's given too, then fails, whatever the answer: nothing on
-disk is told of before the user's asked.
+`/System/Volumes/Data/home/<name>`): a file in the worktree by its words is followed from the worktree as it is, and the
+share its words name is its own too (a link there by the worktree's path is followed on). A path is on a share whatever the
+case of its letters, as the Mac's disk reads them (U+017F is "s", the Kelvin sign "k", its ligatures U+FB05 and U+FB06
+"st"); but a share's name is its by ASCII's letters: another letter (the Kelvin sign for "K") makes it another computer's.
+One whose way can't be found (no access, links in a loop) is asked of as it's given too, then fails, whatever the answer:
+nothing on disk is told of before the user's asked.
 Bidirectional controls in it (U+202E and its kind, which turn the words after them around) show as what they are,
 `\u{202E}`, on its card, in its tooltip and in its notification.
 Answered, one goes at once, and the one after it shows (answered from within the box, it has the focus, for its keys); those

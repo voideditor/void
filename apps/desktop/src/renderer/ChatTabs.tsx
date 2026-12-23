@@ -4,7 +4,7 @@ import { Tabs } from "radix-ui";
 import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
-import { ActivityDot, InterruptedIcon } from "./stateIcons";
+import { ActivityDot, IconIn, InterruptedIcon } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
 import { Tip } from "./Tip";
 import { Keys } from "./ui/Keys";
@@ -41,19 +41,14 @@ export const agentTabValue = (key: string) => `agent:${key}`;
  * A PR review's verdict (Running, a bot's Runs): a magnifier, checked once it passed the commit, crossed once it failed it,
  * slashed once it's canceled (a newer commit came); while it reviews, the at-work dot a session's row has, in an icon's room
  * (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items that we use in the left sidebar").
+ * Its place (IconIn) says which, and its words: where its row stays as it ends (a bot's Runs), the dot fades out over it.
  */
 const VERDICTS: Record<Exclude<Review["state"], "running">, [LucideIcon, string?]> = { none: [Search], passed: [SearchCheck, "Passed"], failed: [SearchX, "Failed"], canceled: [SearchSlash, "Canceled"] };
 export function reviewerIcon(review: Review | undefined) {
   const verdict = review?.state ?? "none";
-  if (verdict === "running") {
-    return (
-      <span className="reviewer-icon state-icon" data-verdict={verdict}>
-        <ActivityDot activity="running" />
-      </span>
-    );
-  }
+  if (verdict === "running") return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} shows={verdict} icon={<ActivityDot activity="running" />} />;
   const [Icon, label] = VERDICTS[verdict];
-  return <Icon size={14} className="reviewer-icon" data-verdict={verdict} aria-label={label} />;
+  return <IconIn className="reviewer-icon state-icon" data-verdict={verdict} role={label ? "img" : undefined} aria-label={label} shows={verdict} icon={<Icon size={14} aria-hidden />} />;
 }
 
 /**
@@ -85,7 +80,9 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, attention: pending, onPick, onClose, lines: counts, read: reach }) => {
-          const icon = pending === "asking" ? <ActivityDot activity="asking" tab /> : tabs.length > 1 && pending === "interrupted" && <InterruptedIcon tab />;
+          // Its state's room there with none in it too, so one coming or going glides in and out (.tab-mark).
+          const mark = pending === "asking" || (tabs.length > 1 && pending === "interrupted") ? pending : undefined;
+          const icon = <IconIn className="tab-mark" shows={mark ?? ""} icon={mark === "asking" ? <ActivityDot activity="asking" /> : mark && <InterruptedIcon />} />;
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
         })}
         {onAddAgent && (
@@ -102,7 +99,7 @@ export function MainTabs({ view, manager = false, attention, lines, read, onChan
 interface TabItemProps extends HTMLAttributes<HTMLDivElement> {
   value: string;
   label: string;
-  /** Before its words: an icon (`.tab-icon`). */
+  /** Before its words: an icon (MainTabs': its state's, `.tab-mark`). */
   icon?: ReactNode;
   selected: boolean;
   onPick: () => void;

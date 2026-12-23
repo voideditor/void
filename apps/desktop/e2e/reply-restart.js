@@ -118,7 +118,7 @@ for (const scenario of ["a normal quit", "an update", "a process kill"]) test(`r
     if (scenario === "an update") {
       const { options, closing } = await cancelUpdate(first.app);
       assert.deepEqual(options.buttons, ["Cancel", "Interrupt and Update"]);
-      assert.equal(options.detail, "You can easily resume your sessions after updating.");
+      assert.equal(options.detail, "Your interrupted sessions will resume automatically after the update.");
       assert.equal(closing, false);
       assert.ok(await first.page.evaluate(async (id) => (await window.api.getState()).replying.includes(id), id));
     }

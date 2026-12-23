@@ -285,8 +285,9 @@ export class AppUpdates {
     this.prompt = this.actions.ask({
       type: "warning",
       message: `Interrupt ${count} active ${count === 1 ? "session" : "sessions"} and update Void?`,
-      // The user's words (Dec 22, update-interrupt-message-text): not all resume by themselves (one waiting on the user, say).
-      detail: "You can easily resume your sessions after updating.",
+      // As they do once Void's back (resumeAfterQuit): the user's call, Dec 22, "your interrupted tabs will automatically be
+      // resumed or something like that", over "You can easily resume your sessions after updating".
+      detail: "Your interrupted sessions will resume automatically after the update.",
       buttons: ["Cancel", "Interrupt and Update"],
       defaultId: 0,
       cancelId: 0,

@@ -11,6 +11,7 @@ const ALLOW: Record<string, string> = {
   start_preview: "Allow a command",
   read_file: "Allow reading a file",
   grep: "Allow a search",
+  glob: "Allow a search",
   write_file: "Allow a file change",
   edit_file: "Allow a file change",
   str_replace_based_edit_tool: "Allow a file change",

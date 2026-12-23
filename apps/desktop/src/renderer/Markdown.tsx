@@ -112,17 +112,35 @@ function Code({ children, node: _node, ...props }: ComponentProps<"code"> & Extr
   return typeof children === "string" && !children.includes("\n") ? <FileOf path={children} plain={code}>{code}</FileOf> : code;
 }
 
+/** Inside a reply's link: an image there is its words alone, in that link (a link in a link, or in a button, is none). */
+const InLink = createContext(false);
+
+/** A reply's link (LinkTo), with what's in it. */
+function Anchor(props: ComponentProps<"a"> & ExtraProps) {
+  return <InLink.Provider value><LinkTo {...props} /></InLink.Provider>;
+}
+
 /**
  * To a chat of the app's (a task's agent's, say), opened as its row would be; to a preview an agent made, its page opened
  * beside the chat; to a file the worktree has; or to the web.
  */
-function Anchor({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
+function LinkTo({ children, href, node: _node, ...props }: ComponentProps<"a"> & ExtraProps) {
   const chat = href ? linkedChat(href) : null;
   const preview = href ? linkedPreview(href) : null;
   if (preview) return <PreviewLink chat={preview.chat} id={preview.id}>{children}</PreviewLink>;
   const link = <a href={href} {...props} className="link">{children}</a>;
   if (!chat) return href ? <FileOf path={decoded(href)} plain={link}>{children}</FileOf> : link;
   return <ChatLink chat={chat}>{children}</ChatLink>;
+}
+
+/**
+ * A reply's image (docs/design.md, Link): never loaded, but a link to it, by its words (else its address). The app's page is a
+ * file, so `//host/x.png` would be read from another computer, which Windows sends the user's login to; and its policy
+ * (index.html, img-src) shows no web image.
+ */
+function Img({ src, alt, node: _node }: ComponentProps<"img"> & ExtraProps) {
+  const inLink = useContext(InLink);
+  return src && !inLink ? <LinkTo href={src}>{alt || src}</LinkTo> : alt;
 }
 
 /** An agent's name as its tab on its task's page has it (Agent 1, 2…), if it's one of a task's agents here. */
@@ -195,7 +213,7 @@ function PreviewLink({ chat, id, children }: { chat: string; id: string; childre
 }
 
 /** The same for every reply, so its text is parsed once (see `parsed`): what they do comes from `Reply`. */
-const components: Components = { pre: Pre, code: Code, a: Anchor };
+const components: Components = { pre: Pre, code: Code, a: Anchor, img: Img };
 
 /** Texts as parsed, latest last, a few long chats' worth: a chat shown again, or a reply drawn again as its links come, isn't parsed again. */
 const parsed = new Map<string, ReactElement>();

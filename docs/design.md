@@ -967,7 +967,10 @@ tall `--bubble` pill till then).
 ### Link — `.link`
 
 Words in `--accent`, underlined in `--faint` 3px under them, the line in their color when pointed at: a reply's links,
-the files it names, a search's results. On a button, one that acts in place, without a button's box: the Welcome
+the files it names, a search's results. A path a reply names on another computer (Windows' `\\server\share`, which would be
+sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image is
+never loaded (the app's page is a file, so `//host/x.png` would be read from another computer; its policy shows no web
+image): it's a link to it, by its words. On a button, one that acts in place, without a button's box: the Welcome
 screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
 a Main agent links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
 Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
@@ -1377,7 +1380,8 @@ when the user jumps ahead. Submit replaces Next when the rest have been answered
 Skip affects only the current question. Its tab shows a minus until the user selects an answer. The last decision
 sends all answers and identifies the skipped questions. A secret offers Save or Share and Skip. Tool permissions offer Allow, Always allow
 (when available for a plugin) and Deny. A file outside the chat's worktree (read, written, edited, searched, shown, or opened
-in a browser tab) is never refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line,
+in a browser tab), or a folder listed there (glob: its pattern's start, `../notes` of `../notes/*.md`, which is all it lists; it
+follows no link), is never refused: it asks, its line what's done, the file's path and ", outside this worktree" (`.asks-outside`), on one line,
 the path cut short where there isn't room and whole in a tooltip while it is (the user's call, Dec 22): its start gives way
 with an ellipsis, so its folder's end, what says where the file goes, stays beside its file's name ("…/Library/LaunchAgents/
 com.apple.plist"); never all of the folder: `--path-least` of it stays (all of a shorter one), and past that the file's name

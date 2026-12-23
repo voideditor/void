@@ -509,7 +509,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       "the board's filter": "end",
       // At the row's right end, over its time.
       "a task's ⋯": "end",
-      "a task's group on its row": "end",
+      // At the row's start, where its status was (the user's call, Dec 22).
+      "a task's group on its row": "start",
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       // At the box's left, where its expander was.

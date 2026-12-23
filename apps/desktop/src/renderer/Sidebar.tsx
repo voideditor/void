@@ -21,7 +21,7 @@ import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClick
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
 import type { ShellActions } from "./shellActions";
-import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
+import { reachRow, RowState, useTeammatePrs, type Row as TaskRowData } from "./TaskRow";
 import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
@@ -268,9 +268,11 @@ const NO_ROWS: TaskRowData[] = [];
 /** My sessions In progress, in board order. Filter after grouping, so a task's agents stay with their session. */
 function useInProgress(board: AppState, project: Project, thread: ThreadInfo | null, open: boolean) {
   const statuses = useQuery({ ...statusQuery(project.id), enabled: open }).data ?? NO_STATUSES;
+  // Pull requests as GitHub has them, for the user's tasks on another computer (the only shared ones listed here).
+  const prs = useTeammatePrs(board, open ? [project] : [], false);
   // The task shown seen, its dot never blue for the frames till that's saved (as on its board).
   const seen = useMemo(() => (open ? seenBeside(board, thread) : null), [open, board, thread]);
-  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], statuses).filter((row) => row.group === "in_progress" && ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses]);
+  const rows = useMemo(() => (seen ? rowsOf(seen, "project", [project], { statuses, prs }).filter((row) => row.group === "in_progress" && ownsRow(row, seen)) : NO_ROWS), [seen, project, statuses, prs]);
   return { rows, statuses };
 }
 

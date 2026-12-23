@@ -51,8 +51,12 @@ for (const [dir, branch] of [[READY, "ready"], [IN_PR, "in-pr"], [MERGED, "merge
   git(dir, "add", ".");
   git(dir, "commit", "-qm", branch);
 }
-// Both branches were pushed after opening their PRs. Only Ship the login has a later merge.
+// Both branches were pushed after opening their PRs. Only Ship the login has a later merge. Fix the totals' was pushed
+// twice in a row (once at its base, a moment before): its history says so in one line.
 const pushedAt = Math.floor(Date.now() / 1000) + 1100;
+execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", "refs/remotes/origin/in-pr", "main"], {
+  cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt - 5} +0000` },
+});
 for (const branch of ["merged", "in-pr"]) {
   execFileSync("git", ["update-ref", "--create-reflog", "-m", "update by push", `refs/remotes/origin/${branch}`, branch], {
     cwd: REPO, env: { ...env, GIT_COMMITTER_DATE: `${pushedAt} +0000` },
@@ -71,8 +75,8 @@ fs.writeFileSync(
   path.join(WORK, "gh.json"),
   JSON.stringify([
     { number: 7, title: "In a PR", url: "https://github.com/acme/demo/pull/7", state: "OPEN", isDraft: false, author: { login: "octo" }, headRefName: "in-pr", createdAt: later, isCrossRepository: false },
-    // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): merged.
-    { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), isCrossRepository: false },
+    // Fix the totals' first go, from the branch it was on before (its layout's pastBranches): closed, after #7 was opened.
+    { number: 5, title: "Totals, first go", url: "https://github.com/acme/demo/pull/5", state: "CLOSED", isDraft: false, author: { login: "octo" }, headRefName: "in-pr-first", createdAt: new Date(Date.now() + 900_000).toISOString(), closedAt: new Date(Date.now() + 1050_000).toISOString(), isCrossRepository: false },
     { number: 3, title: "Ship the login", url: "https://github.com/acme/demo/pull/3", state: "MERGED", isDraft: false, author: { login: "octo" }, headRefName: "merged", createdAt: later, mergedAt: new Date((pushedAt + 60) * 1000).toISOString(), isCrossRepository: false },
   ]),
 );
@@ -216,9 +220,9 @@ const reviewers = () => {
   // ---- A push after opening a PR wins until a newer event, such as a merge, takes its place.
   const prs = { totals: await prsOf("Fix the totals"), login: await prsOf("Ship the login"), receipt: await prsOf("Add the receipt"), hand: await row("Fix the totals").locator(".row-pr").evaluate((b) => getComputedStyle(b).cursor) };
   check(
-    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-arrow-up") &&
+    prs.totals.label === "See history" && prs.totals.words === "" && prs.totals.icon?.includes("lucide-push") &&
       prs.login.label === "See history" && prs.login.words === "" && /\bmerged\b/.test(prs.login.icon ?? "") && prs.receipt.label === null && prs.hand === "pointer",
-    "history shows an up arrow for a push after a PR opens, and a merge icon for a subsequent merge",
+    "history shows a push's icon (no arrow) for a push after a PR opens, and a merge icon for a subsequent merge",
     prs,
   );
   const slots = await page.locator(".kanban .task-row").evaluateAll((rows) => rows.map((r) => {
@@ -248,9 +252,12 @@ const reviewers = () => {
   const listed = await page.locator(".menu .menu-item .label").allInnerTexts();
   const openBackground = await background();
   check(openBackground !== "rgba(0, 0, 0, 0)", "its history's menu open: the button has the open background", openBackground);
+  // A push is only said, its age at its right: nothing to pick (Changes can't show what one push sent; the user's call, Dec 22).
+  const pushLine = await page.locator(".menu .menu-item", { hasText: "Pushed" }).evaluate((el) => ({ note: el.matches(".menu-note[data-disabled]"), age: el.querySelector(".menu-value")?.textContent ?? null }));
+  check(pushLine.note && !!pushLine.age, "a push in history is a line with its age, nothing to pick", pushLine);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
-  check(same(listed, ["Pushed", "#7 In a PR", "#5 Totals, first go"]), "history keeps the latest push above both pull requests", listed);
+  check(same(listed, ["Pushed 2 times", "#5 Totals, first go", "#7 In a PR"]), "history: the latest pushes, one after another, in one line, over both pull requests; a closed one by when it closed", listed);
   const counts = row("Fix the totals").locator(".task-title > .line-counts");
   const inPrWork = await counts.evaluate((el) => ({ text: el.textContent, label: el.getAttribute("aria-label") }));
   check(

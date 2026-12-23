@@ -4,7 +4,7 @@ import { DropdownMenu } from "radix-ui";
 import { useMemo, useState, type ReactNode } from "react";
 import { boardGroupOf, taskStatus } from "../shared/kanban";
 import { ArrowUpRight, House, UsersRound } from "lucide-react";
-import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo, type Worktree, type WorktreeStatus } from "../shared/types";
+import { isSideChat, ownsSession, type AppState, type Project, type PullRequestSummary, type ThreadInfo, type Worktree, type WorktreeStatus } from "../shared/types";
 import { api } from "./api";
 import { BoardBots } from "./BoardBots";
 import { BoardSection, byCreator, sectionsOf, type Person, type SessionGroup } from "./BoardSections";
@@ -28,7 +28,7 @@ import { openSide } from "./sideTabs";
 import { taskChats } from "./seen";
 import { chatsIn } from "./target";
 import { BotTally, tallyOf } from "./BotTally";
-import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, type Row } from "./TaskRow";
+import { historyOf, linesOfRow, remoteHistory, RowHistory, TaskRow, useTeammatePrs, type Row } from "./TaskRow";
 import { Tip } from "./Tip";
 import { Avatar, EveryoneAvatar } from "./ui/Avatar";
 import { report } from "./ui/ErrorPopups";
@@ -92,7 +92,8 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, reviewin
   });
 }
 
-export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], statuses: Statuses): Row[] {
+/** `statuses`, each worktree's; `prs`, GitHub's pull requests by their URL, a teammate's task's own among them (useTeammatePrs). */
+export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[], { statuses, prs }: { statuses: Statuses; prs: ReadonlyMap<string, PullRequestSummary> }): Row[] {
   const placeOf = (projectId: string | null) => (scope === "all" ? (projects.find((p) => p.id === projectId)?.name ?? null) : null);
   // When each recurring task's asked again: its row has it, as long as it repeats.
   const schedules = new Map(state.recurring.map((r) => [r.id, r]));
@@ -108,7 +109,7 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))
-    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task) }));
+    .map((task): Row => ({ kind: "remote", task, key: task.id, title: task.title, group: boardGroupOf(task.status), status: task.status, repeats: null, at: task.updatedAt, since: task.createdAt, shared: true, priority: undefined, rank: task.rank, place: placeOf(task.projectId), unread: false, history: remoteHistory(task, prs) }));
   // An archived task isn't on the board (Settings has it, to restore).
   return [...local, ...remote].sort(byOrder);
 }
@@ -188,7 +189,7 @@ export function rowDetails(row: Row, { state, projects, statuses, actions }: Men
   return {
     lines: linesOfRow(row, projects, statuses),
     bots: tally && <BotTally tally={tally} />,
-    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} onChanges={() => openChanges(row, actions)} />,
+    history: row.history.length > 0 && <RowHistory row={row} onOpen={(url) => openPr(row, url, actions)} />,
   };
 }
 
@@ -197,13 +198,6 @@ function openPr(row: Row, url: string, actions: BoardActions) {
   if (row.kind === "remote") return void api.openExternal(url).catch(report);
   actions.openChat(row.chat.id);
   actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "pr", url));
-}
-
-/** A push in its history: its Changes beside its chat (a teammate's task has none here). */
-function openChanges(row: Row, actions: BoardActions) {
-  if (row.kind === "remote") return;
-  actions.openChat(row.chat.id);
-  actions.openBesideChat(row.chat.id, (panes) => openSide(panes, "changes"));
 }
 
 /**
@@ -314,9 +308,10 @@ export function Kanban({ state, scope, justMeFor, suggestions, composer, actions
   // A project's own board keeps its worktrees' pull requests and merges fresh.
   // Every worktree's read afresh, each row's: not only those a task's page shows (statusFocus).
   const statuses = useQueries({ queries: projects.map((p) => ({ ...statusQuery(p.id), queryFn: () => api.getStatus(p.id), refetchInterval: project ? STATUS_EVERY : false, refetchOnWindowFocus: true })), combine: statusesOf });
+  const prs = useTeammatePrs(state, projects, project ? STATUS_EVERY : false);
   const context = { state, projects, statuses, actions, openIn: useOpenIn(), rename: setRenaming };
   const { menu, incognito } = useBoardMenu(project, justMeFor, actions);
-  const rows = useMemo(() => rowsOf(state, scope.kind, projects, statuses), [state, scope.kind, projects, statuses]);
+  const rows = useMemo(() => rowsOf(state, scope.kind, projects, { statuses, prs }), [state, scope.kind, projects, statuses, prs]);
   const order = useBoardOrder();
   const unfold = (id: GroupId) => setFolded((was) => new Set([...was].filter((g) => g !== id)));
   // Where a dragged row's copy goes: the board's own element, so it's laid out as its rows are.

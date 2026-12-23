@@ -44,6 +44,8 @@ export interface PullRequestSummary {
   createdAt: number;
   /** When it was merged; 0, not merged (or not known). */
   mergedAt: number;
+  /** When it was closed, merged or not; 0, open (or not known). */
+  closedAt: number;
 }
 
 /** A pull request as its page on GitHub shows it. */

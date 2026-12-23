@@ -20,6 +20,19 @@ export function FileLinks({ worktree, onOpen, children }: { worktree: string | n
   return <FileLinkContext.Provider value={target}>{children}</FileLinkContext.Provider>;
 }
 
+/**
+ * What opens a file a call names beside the chat, as a reply's file link does: its path as the call gave it, in the chat's
+ * worktree (or whole); none with no worktree, nor for one under ~ (a home folder's, as the call's own machine has it).
+ */
+export function useOpenFile(): ((file: string) => void) | null {
+  const target = useContext(FileLinkContext);
+  return useMemo(() => {
+    if (!target) return null;
+    const root = target.worktree.replace(/\/+$/, "");
+    return (file: string) => !file.startsWith("~") && target.open(file.startsWith("/") ? file : `${root}/${file.replace(/^\.\//, "")}`, null);
+  }, [target]);
+}
+
 /** A file as replies mention one: a path, then maybe :line (and :column) or #Lline; only what looks like a file (with a folder or an extension), not a web address. */
 export function parseFileRef(text: string): { path: string; line: number | null } | null {
   const [, written = "", line, anchor] = /^(.+?)(?::(\d+)(?::\d+)?(?:-\d+)?|#L(\d+)(?:-L?\d+)?)?$/.exec(text.trim()) ?? [];

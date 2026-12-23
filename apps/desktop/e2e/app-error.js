@@ -89,7 +89,8 @@ async function check(page, out) {
 
   url.searchParams.set("fail", "sidebar");
   await page.goto(url.href);
-  const install = page.locator(".sidebar").getByRole("button", { name: "Update to 1.2.3" });
+  // The update a row of its own, its words "Download latest updates", the version its tooltip (the user's call, Dec 22).
+  const install = page.locator(".sidebar").getByRole("button", { name: "Download latest updates" });
   await install.click();
   await install.locator(".spin").waitFor();
   await page.evaluate(() => window.failInstall());

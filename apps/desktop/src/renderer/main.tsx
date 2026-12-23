@@ -180,8 +180,10 @@ createRoot(document.getElementById("root") ?? document.body).render(
     <LucideProvider strokeWidth={1.75}>
       <AppBoundary showWindow={showWindow}>
         <QueryClientProvider client={queryClient}>
-          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. */}
-          <Tooltip.Provider delayDuration={400} skipDelayDuration={200} disableHoverableContent>
+          {/* Tooltips have nothing to click: closed as soon as the pointer leaves, or one on a hover-only button lingers. Slow to
+              show; one shown, the next pointed at within 0.6 s shows at once (the user's call, Dec 22: "once shown when user moves
+              to other elements with tooltips, those readily appear"). */}
+          <Tooltip.Provider delayDuration={400} skipDelayDuration={600} disableHoverableContent>
             <ConfirmProvider>
               <ConnectGitHubProvider>
                 <Boot />

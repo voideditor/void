@@ -20,9 +20,9 @@ export function latestTurn(messages: Message[] = []): Turn | undefined {
 
 /**
  * A commit asked for (a turn's, from the card under its reply: sideTabs' openTurn), by its hash, and when (asked again,
- * shown again); and the turn's file to go to.
+ * shown again); and the turn's file to go to. No commit: what's not committed (a going turn's file, from its line).
  */
-export type Asked = { commit: string; at: number; turn?: true | undefined; file?: string | undefined };
+export type Asked = { commit?: string | undefined; at: number; turn?: true | undefined; file?: string | undefined };
 
 /** "This turn" picked: whichever turn that is by then (turnOf). */
 const TURN = "turn";
@@ -56,7 +56,7 @@ export function useScope(commits: CommitSummary[], asked: Asked | undefined, lat
  */
 export function useAskedFile(asked: Asked | undefined, scope: ChangesScope, files: FileData[] | undefined, goTo: (file: FileData) => void): void {
   const goneTo = useRef<number>(undefined);
-  const shown = asked?.commit === scope ? files : undefined;
+  const shown = asked && (asked.commit ?? "uncommitted") === scope ? files : undefined;
   useLayoutEffect(() => {
     if (!asked?.file || !shown || goneTo.current === asked.at) return;
     goneTo.current = asked.at;

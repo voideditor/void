@@ -178,7 +178,7 @@ function diffsOf(call: ToolCall): { diffs?: { path: string; oldText: string; new
 
 /** What a finished call gave back: its text, else what it did to files, else its raw output. */
 function outputOf(call: ToolCall): string {
-  const parts = (call.content ?? []).map((part) => (part.type === "diff" && part.path ? `Edited ${part.path}` : (part.content?.text ?? "")));
+  const parts = (call.content ?? []).map((part) => (part.type === "diff" && part.path ? `Modified ${part.path}` : (part.content?.text ?? "")));
   return parts.filter(Boolean).join("\n") || asText(call.rawOutput) || (call.status === "failed" ? "Failed." : "Done.");
 }
 

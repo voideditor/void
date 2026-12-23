@@ -184,8 +184,8 @@ const reviewers = () => {
 
   // ---- a started task's state: its dot alone (no group icon: the sidebar's rows' way), blue while its agents finished
   // since it was last shown (--dot-new's hue shift: the user's call, Dec 21), 8 across (Claude's), under its heading's name:
-  // its middle 7 in from where the name starts, less the 5 its column is out, further from its title (the user's call, Dec
-  // 19); no state icon by the title
+  // its middle 7 in from where the name starts, its 14 the usual 8 before its title (the user's call, Dec 22: "too much space
+  // between leftmost icon and name of session can u reduce?"; 13 before it from Dec 19); no state icon by the title
   const states = { receipt: await statusOf("Add the receipt"), totals: await statusOf("Fix the totals") };
   const under = await row("Add the receipt").evaluate((r) => {
     const mine = r.querySelector(".task-state .activity-dot");
@@ -198,7 +198,7 @@ const reviewers = () => {
     probe.remove();
     return {
       // True, or how far its middle is from there.
-      centered: Math.abs(name.left + 7 - 5 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7 - 5)).toFixed(2),
+      centered: Math.abs(name.left + 7 - (dot.left + dot.width / 2)) <= 0.5 || +(dot.left + dot.width / 2 - (name.left + 7)).toFixed(2),
       alone: r.querySelectorAll(".task-state > :not(.row-buttons)").length === 1 && !r.querySelector(".task-state > :not(.row-buttons) svg"),
       size: Math.round(dot.width),
       titleIn: Math.round(title.left - name.left),
@@ -207,7 +207,7 @@ const reviewers = () => {
   });
   check(
     states.receipt.dot === "new" && states.totals.dot === null && states.receipt.icons === 0 && states.totals.icons === 0 && same(under, { centered: true, alone: true, size: 8, titleIn: 22, blue: true }),
-    "an unseen task has a blue dot 8 across under the heading's name (its middle 2 in: 7, less the 5 its column is out). A seen task has no activity dot. Neither has a state icon by its title",
+    "an unseen task has a blue dot 8 across under the heading's name (its middle 7 in, its 14 the usual 8 before the title). A seen task has no activity dot. Neither has a state icon by its title",
     { states, under },
   );
 
@@ -523,6 +523,17 @@ const reviewers = () => {
   // started: a bot of the project's, local, with the example's name and words, no GitHub asked for: its page, once it's made;
   // back (⌘←), in Bots
   await page.evaluate(() => localStorage.setItem("bot-onboarding-seen", "1"));
+  // Its + shows only while its heading's row is pointed at, as Sessions' does (the user's call, Dec 22: "bots and sessions should
+  // only have + button visible on hover over that row on projectboard").
+  const plusShown = async (group) => {
+    const plus = page.locator(`.kanban .kanban-group[data-group="${group}"] > .heading-add`);
+    return (await plus.count()) ? plus.evaluate((el) => getComputedStyle(el).opacity) : null;
+  };
+  await page.mouse.move(0, 0);
+  const plusAtRest = { bots: await plusShown("bots"), sessions: await plusShown("sessions") };
+  await page.locator('.kanban .kanban-group[data-group="bots"] > .kanban-heading').hover();
+  const plusPointed = await plusShown("bots");
+  check(plusAtRest.bots === "0" && plusAtRest.sessions !== "1" && plusPointed === "1", "Bots' + (and Sessions') shows only while its heading's row is pointed at", { plusAtRest, plusPointed });
   await page.locator(".kanban .new-bot").click();
   await page.locator(".onboard-starter", { hasText: "Tests" }).click();
   await page.locator(".onboard-next").click();

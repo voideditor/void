@@ -1,43 +1,31 @@
-/* What an agent asked the user and waits on them for (docs/design.md, Asks): a step at a time, on a card. */
+/*
+ * What waits on the user (docs/design.md, Asks): all of it in one box, one thing at a time (the user's calls, Dec 22: "it should
+ * look contained", "shouldnt have bg"): a hairline round it, no fill; over it, on nothing, the orange dot and what it waits for.
+ * As wide as what's in it needs, --ask-width at most, as the answered box and the plan's are (the user's call, Dec 23: "question
+ * boxes should have a max width"); a field to type in at least --field-min. Each of its pages in the one place, the one shown
+ * drawn, so it's as wide as its widest, the same going from one to another, and as tall as the one shown.
+ */
 .asks {
+  --field-min: 280px;
+  display: grid;
+  width: fit-content;
+  max-width: min(var(--ask-width), 100%);
+}
+
+.asks:has(:is(textarea, input)) {
+  min-width: min(var(--field-min), 100%);
+}
+
+.asks > .asks-page {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.asks > .asks-page[hidden] {
+  display: block;
+  height: 0;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg);
-}
-
-/* Its steps, when there's more than one: a row along its top, the one shown on --bubble; too many, it scrolls. */
-.asks-steps {
-  display: flex;
-  gap: 2px;
-  padding: 6px;
-  overflow-x: auto;
-  border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
-}
-
-.asks-step {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  height: var(--control-sm);
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  color: var(--muted);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-
-.asks-step[aria-selected="true"] {
-  background: var(--bubble);
-  color: var(--text);
-}
-
-/* A pixel up, as words beside icons are: their lowercase letters' middle on the icon's, in the step's middle. */
-.asks-step-label {
-  position: relative;
-  top: -1px;
+  visibility: hidden;
 }
 
 .asks-shown {
@@ -45,48 +33,68 @@
   padding: 0;
 }
 
-/* The step shown: what it's about, its question or line, then what answers it; past a point, it scrolls. */
+/* The one shown has the keys once it's answered or a number's pressed (AskOptions' useAskKeys): no ring round all of it. */
+:root[data-tabbing] .asks-shown:focus-visible {
+  outline: none;
+}
+
+/* Over its box, on nothing, 6 above it, its start the box's (the user's call, Dec 22: "needs an answer should not be part of that
+   box but floating above it freely"). */
+.asks-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.asks-box {
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
+}
+
+/*
+ * The one shown: what it's about, its question or line, then what answers it, 14 in from the box's edge; past a point, it
+ * scrolls. No room past what's in it (the user's call, Dec 22: "the bottom the questions seems to have extra black space?").
+ */
 .asks-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
   max-height: 45vh;
-  padding: 10px calc(12px - var(--scrollbar-size)) 12px 12px;
+  padding: 12px calc(14px - var(--scrollbar-size)) 8px 14px;
   overflow-y: auto;
 }
 
-/* An earlier version's chat text question, answered in the input box (no line of its own): its last line close to this short card's bottom. */
+/* An earlier version's chat text question, answered in the input box (no line of its own): its last line as far from the box's
+   bottom as its first is from its top. */
 .asks-body:only-child:has(> .asks-about + .asks-title:last-child) {
-  padding-block: 8px 5px;
+  padding-block: 12px;
 }
 
 .asks-about,
-.asks-title {
+.asks-title,
+.asks .question-option-text {
   cursor: auto;
-  user-select: text;
-}
-
-.asks-step-label,
-.asks .question-option-text,
-.question-actions > .button {
   user-select: text;
 }
 
 .asks-about {
   margin: 0 0 -4px;
   overflow: hidden;
-  color: var(--faint);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+  color: var(--muted);
+  font-size: var(--text-md);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* Its question, in the chat's words, nothing bold. */
 .asks-title {
   margin: 0;
   color: var(--text);
   font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
   line-height: var(--leading-lg);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -115,11 +123,6 @@
   direction: rtl;
 }
 
-/* Only a send alongside other decisions sits inside a tabbed group. */
-.asks > .chat-request {
-  margin: 12px;
-}
-
 /* A plugin's tool: its input, as it's to be given. */
 .asks-input {
   max-height: 240px;
@@ -127,106 +130,125 @@
   overflow-y: auto;
 }
 
-/* Under it, on the card's own --bg (no strip of a gray of its own), 12 in as its words are: its buttons at its left, under its
-   words, its main one first; how far along at its right. */
+/*
+ * Its last row (the user's calls, Dec 22: "the <n of N> should go in last row, skip/select on right in that row"): with more than
+ * one thing asked, "‹ 1 of 3 ›" at its left, its first arrow's mark where the box's words and numbers start; what answers the one
+ * shown at its right, as far in as the words, the main one last. Words with no fill but the main one, a fill as they're pointed
+ * at.
+ */
 .asks-foot {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 12px 12px;
+  min-height: calc(var(--control-md) + 12px);
+  padding: 0 14px 12px;
 }
 
-.asks-count {
-  margin-left: auto;
+.asks-place {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;
   color: var(--muted);
-  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* Keep both answers visible below long questions. The reply fills a new row below the buttons and step count. */
-.asks-body:has(+ .asks-foot > .question-actions) {
-  padding-block: 12px 8px;
+/* A pixel up, as words beside icons are: their lowercase letters' middle on the arrows'. */
+.asks-count {
+  position: relative;
+  top: -1px;
 }
 
-.asks-foot:has(> .question-actions) {
-  flex-wrap: wrap;
-}
-
-.question-actions {
+.asks-buttons {
   display: flex;
-  flex: 1;
   flex-wrap: wrap;
-  align-items: center;
-  min-width: 0;
-  gap: 8px;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-left: auto;
 }
 
-.question-actions > .button {
-  max-width: 100%;
-  min-height: var(--control-md);
-  height: auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
+.asks .button:not(.primary) {
+  border-color: transparent;
 }
 
-.question-actions + .question-option-other {
-  flex-basis: 100%;
-  min-width: 0;
-  order: 1;
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-.question-actions + .question-option-other > svg {
-  flex: none;
-  margin-top: 3px;
-  color: var(--muted);
-}
-
-.question-actions + .question-option-other .question-other::placeholder {
-  color: var(--muted);
-}
-
-/* A question's options: its radio (or checkbox) on its label's lowercase letters' middle, both in the middle of its background; the last, Something else. */
-.question-options {
+/*
+ * A question's answers, a take-an-action question's too: a row each, as wide as the box (4 from its edge), its number on a gray
+ * circle in the middle of the row's height, 10 before its words, what it means on a line of its own under its label; nothing at
+ * rest, a fill as it's pointed at, and picked, the row darker and nothing else (the user's calls, Dec 22: "instead 1 2 3 4", "the
+ * 1 2 3 should have bg", "circular", "numbers should be valigned in their row", "just darken the row no checkmark too on
+ * selection"). The circle's left edge where the question's words start; its number in its very middle, the digit's own height
+ * (its cap height, not its line's) centered, so it sits neither high nor low ("spacing with number and number ring is a bit
+ * off"). The numbers counted here, never read as the answers' words; Something else's the last.
+ */
+.asks .question-options {
   display: flex;
   flex-direction: column;
+  gap: 2px;
+  margin-inline: -10px;
+  counter-reset: place;
+}
+
+.asks .question-option {
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: var(--radius-md);
+  text-align: left;
+}
+
+.asks .question-option[data-state="checked"] {
+  background: var(--picked);
+}
+
+/* In a box that scrolls: the keyboard's ring inside the row's edge. */
+:root[data-tabbing] .asks .question-option:focus-visible {
+  outline-offset: -2px;
+}
+
+.question-place {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--selected);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.question-place::before {
+  counter-increment: place;
+  content: counter(place);
+  text-box: trim-both cap alphabetic;
+}
+
+.asks .question-option-text {
   gap: 1px;
 }
 
-.question-option {
-  padding: 3px 9px 6px;
-}
-
-.question-option > :is(.radio, .checkbox) {
-  margin-top: 3px;
-}
-
-.question-option-label {
+.asks .question-option-label {
   color: var(--text);
-  font-size: var(--text-md);
-  line-height: 19px;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  overflow-wrap: anywhere;
 }
 
 .question-option-description {
   color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: 17px;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  overflow-wrap: anywhere;
 }
 
-/* The whole option is the field, including the radio or checkbox and the space around it. */
+/* The whole row is Something else's words', its number and the room around it too: what's typed where an option's words are. */
 .question-option-other {
-  min-height: var(--control-lg);
-  padding: 5px 9px 8px;
   cursor: text;
-}
-
-.question-option-other:has(> [data-state="checked"]) {
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-
-.question-option-other:focus-within {
-  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 .question-option-other > :focus {
@@ -244,37 +266,54 @@
   padding: 0;
   border: 0;
   background: none;
-  font-family: inherit;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
   cursor: text;
   user-select: text;
 }
 
 .question-other::placeholder {
-  color: var(--text);
+  color: var(--muted);
   opacity: 1;
 }
 
-.secret-input {
+/* A field in it (a secret's, a line to reply on): on the page's own color, its edge a hairline. */
+.asks :is(.secret-input, .reply-field) {
+  display: block;
   width: 100%;
-  height: var(--control-md);
-  padding: 0 8px;
+  min-height: var(--control-lg);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  user-select: text;
+}
+
+.asks :is(.secret-input, .reply-field):focus {
+  outline: 0;
+  box-shadow: inset 0 0 0 1px var(--muted);
+}
+
+.secret-input {
+  padding: 0 10px;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  user-select: text;
 }
 
 /* A line to reply on: one line at first, as tall as a field; then as tall as what's typed, up to a point. */
 .reply-field {
-  display: block;
-  width: 100%;
-  min-height: var(--control-md);
   max-height: 160px;
-  padding: 5px 0 5px 8px;
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+  padding: 6px 10px;
+  color: var(--text);
+  font: inherit;
   field-sizing: content;
   resize: none;
-  user-select: text;
+}
+
+.reply-field::placeholder {
+  color: var(--muted);
 }
 
 /* A proposed plugin: its logo and registry title, its full registry name, then why the agent asked. */
@@ -298,6 +337,9 @@
 
 .asks-plugin-source {
   color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
+}
+
+/* A message in it (one to send): its line, and its words opened under it, in their box. */
+.asks .chat-message-details {
+  margin-bottom: 0;
 }

@@ -108,14 +108,14 @@ function textEditorTool(ctx: WorktreeContext, define: NonNullable<NativeTools["t
             if (count === 0) throw new Error(`No match found for replacement in ${file}. Check the text, whitespace included, and try again.`);
             if (count > 1) throw new Error(`Found ${count} matches for replacement text in ${file}. Give more context to make a unique match.`);
             // A function replacement, so "$" in new_str is taken literally.
-            return write(text.replace(old, () => input.new_str ?? ""), `Edit ${file}`, "Successfully replaced text at exactly one location.");
+            return write(text.replace(old, () => input.new_str ?? ""), `Modify ${file}`, "Successfully replaced text at exactly one location.");
           },
           insert: async () => {
             const lines = (await readFile(full, "utf8")).split("\n");
             const at = input.insert_line ?? 0;
             if (at < 0 || at > lines.length) throw new Error(`Line ${at} is outside ${file} (0 to ${lines.length}).`);
             lines.splice(at, 0, ...(input.insert_text ?? input.new_str ?? "").split("\n"));
-            return write(lines.join("\n"), `Edit ${file}`, `Text inserted at line ${at}.`);
+            return write(lines.join("\n"), `Modify ${file}`, `Text inserted at line ${at}.`);
           },
         };
         return commands[input.command]();
@@ -171,7 +171,7 @@ export function editTools(ctx: WorktreeContext) {
         const count = text.split(old_string).length - 1;
         if (count === 0) throw new Error(`old_string isn't in ${file}.`);
         if (count > 1 && !replace_all) throw new Error(`old_string appears ${count} times in ${file}; include more context or set replace_all.`);
-        if (!outside) await approve(ctx, toolCallId, "edit_file", `Edit ${file}`);
+        if (!outside) await approve(ctx, toolCallId, "edit_file", `Modify ${file}`);
         // A function replacement, so "$" in new_string is taken literally.
         await writeFile(full, replace_all ? text.split(old_string).join(new_string) : text.replace(old_string, () => new_string));
         return { path: file, replacements: replace_all ? count : 1 };

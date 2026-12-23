@@ -4,6 +4,7 @@ import { useRevealing } from "./moved";
 import { ownsRow } from "./openProjects";
 import type { Row } from "./TaskRow";
 import { Caret } from "./ui/Caret";
+import { holdHover } from "./ui/holdHover";
 
 export type Person = NonNullable<ThreadInfo["creator"]>;
 export type SessionGroup = { person: Person | null; own: boolean; rows: Row[] };
@@ -124,7 +125,7 @@ export function usePages(board: string, sections: readonly { id: SectionId; list
 /** A part's See more, under its rows, as the sidebar's: its words in --muted where their titles start; clicked, MORE more. */
 function SeeMore({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" className="list-item kanban-more" onClick={onClick}>
+    <button type="button" className="list-item kanban-more" onClick={(e) => { holdHover(e); onClick(); }}>
       <span className="label">See more</span>
     </button>
   );

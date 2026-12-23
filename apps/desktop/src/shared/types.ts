@@ -7,8 +7,8 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { QuestionRequest, TextRequest } from "./questions";
-export { answersTaken, isActionQuestion, replyTaken, type Question, type QuestionRequest, type TextRequest } from "./questions";
+import type { QuestionRequest } from "./questions";
+export { answersTaken, isActionQuestion, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 
@@ -208,6 +208,17 @@ export interface Steer {
   files?: FileUIPart[];
   /** The app's words (Message.app), steered in as the user's are: its message is the app's too. */
   app?: true;
+  /**
+   * Which of the user's queues it waits in (the user's call, Dec 23): "now", sent 10 s after the newest of them came (never shown),
+   * the reply going interrupted for them; "later" (⌘↩), once the reply's turn has ended. None: another's (a teammate's, an
+   * agent's, the app's), taken in at the reply's next step.
+   */
+  queue?: "now" | "later";
+  /**
+   * Being sent (main/queues.ts flushNow): its queue's wait over, its send pressed, or written as the agent waited on the user's
+   * answer. Shown sent, the reply stopping for it, nothing to take back.
+   */
+  sending?: true;
   createdAt: number;
 }
 
@@ -231,8 +242,7 @@ export type OutsideUse = { verb: string; path: string };
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string; outside?: OutsideUse }
-  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest
-);
+  | MessagePermission | QuestionRequest | EnvRequest | PluginRequest);
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
 export type Approval = Extract<UserRequest, { kind: "approval" }>;
@@ -412,6 +422,11 @@ export interface ThreadHead {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
+  /**
+   * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
+   * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
+   */
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
   /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */
@@ -790,10 +805,8 @@ export interface PluginTool {
  * its server turned it away without; or failed, and why.
  */
 export type PluginStatus =
-  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] }
-  | { state: "sign-in" } | { state: "signing-in" }
-  | { state: "keys"; inputs: PluginInput[]; error?: string }
-  | { state: "failed"; error: string };
+  | { state: "connecting" } | { state: "connected"; tools: PluginTool[] } | { state: "sign-in" } | { state: "signing-in" }
+  | { state: "keys"; inputs: PluginInput[]; error?: string } | { state: "failed"; error: string };
 
 /** A plugin: an MCP server whose tools the agent uses. */
 export interface PluginInfo extends PluginIcons {

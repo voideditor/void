@@ -1,9 +1,10 @@
 // Alignment in the chat and the column beside it, to the pixel, light and dark: each icon (chevron,
-// dot, chip, radio) centered on the lowercase letters beside it; short messages
-// at the column's right with their controls below; a run of tool
-// calls' lines under its title; a background around what it holds, with as much room each side;
-// buttons in a bar the same size, on one line. Where words sit is read from layout (a zero-size box
-// on their baseline) and the font's x-height, on the device's pixels as they're drawn; within 0.5px.
+// dot, chip) centered on the lowercase letters beside it, none before a line's words; a question's
+// numbers in their rows' middle, where its words start; short messages at the column's right with
+// their controls below; a run of tool calls' lines in a box under its title; a background around
+// what it holds, with as much room each side; buttons in a bar the same size, on one line. Where
+// words sit is read from layout (a zero-size box on their baseline) and the font's x-height, on the
+// device's pixels as they're drawn; within 0.5px.
 // Usage: node e2e/align-chat.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -203,18 +204,29 @@ const HELPERS = () => {
       const group = q(".messages .tool-group");
       const row = q(".messages .chat-message.incoming");
       const message = q(".chat-message-head", row), link = q(".chat-link", message), caret = q(".caret", message);
+      // The chat's name cut short (its words, in the link), its arrow kept after it, both before the caret (the user's call, Dec
+      // 22: links to chats with "link indicator icon simple arrow thing").
+      const name = q(".label", link);
       row.style.width = "180px";
-      const narrow = link.clientWidth > 0 && link.scrollWidth > link.clientWidth && getComputedStyle(link).textOverflow === "ellipsis" && a.box(caret).right <= a.box(row).right;
+      const narrow = name.clientWidth > 0 && name.scrollWidth > name.clientWidth && getComputedStyle(name).textOverflow === "ellipsis" && a.box(q(".away", link)).right <= a.box(caret).left && a.box(caret).right <= a.box(row).right;
       row.style.removeProperty("width");
       const label = (h) => q(".tool-call-title, .tool-group-title, .chat-message-route", h);
+      const body = q(".tool-group-body", group);
+      const inside = a.box(body).left + parseFloat(getComputedStyle(body).borderLeftWidth);
       return {
-        icons: heads.map((h) => a.off(q(":scope > svg", h), label(h))),
+        // Every line starts with its words, no icon before them (the user's calls, Dec 22: "Remove the icon to the left of
+        // Edited... etc those colapsible lines", "dont start with a link or number or icon"); what's after them, a failed
+        // call's mark, on their lowercase letters' middle, as carets are.
+        first: heads.filter((h) => h.firstElementChild !== label(h)).map((h) => h.textContent),
+        icons: heads.flatMap((h) => [...h.querySelectorAll(":scope > svg:not(.tool-call-chevron, .caret)")].map((svg) => a.off(svg, label(h)))),
         chevrons: heads.flatMap((h) => [...h.querySelectorAll(".tool-call-chevron, .caret")].map((c) => a.off(c, label(h)))),
         narrow,
         disclosure: [a.box(message).right - a.box(caret).right, message.offsetHeight - q(".tool-group-head", group).offsetHeight],
-        // A run's lines' icons under its title's words; its rule under its icon's middle.
-        runLines: [...group.querySelectorAll(".tool-group-body .tool-call-head > svg:first-child")].map((svg) => a.round(a.box(svg).left - a.words(q(".tool-group-title", group)).left)),
-        rule: a.round(q(".tool-group-body", group).getBoundingClientRect().left + 0.5 - a.box(q(".tool-group-head > svg", group)).center),
+        // Opened, a run's lines in a box under its line, never along a rule (the user's call, Dec 22: "for dropdown subitems
+        // never use quote lines |"): the box's edge where the line's words start; its rows 4 in from its hairline, their words
+        // 8 into them, so all in one column.
+        runLines: [...body.querySelectorAll(":scope > * > .tool-call-head")].flatMap((h) => [a.round(a.box(h).left - inside - 4), a.round(a.words(label(h)).left - a.box(h).left - 8)]),
+        box: a.round(a.box(body).left - a.words(q(".tool-group-title", group)).left),
         steps: [...document.querySelectorAll(".messages-inner > .chat-plan:last-child .todo-step")].map((s) => a.off(q(":scope > svg", s), q(":scope > span", s))),
         // A file sent, as its card: its icon, and its words (its name over what it is), each on the card's middle.
         sentFile: a.centered(q(".messages .file-card-open"), q(".messages .file-card-open > svg")),
@@ -240,18 +252,20 @@ const HELPERS = () => {
       // ↵ on the line's lowercase letters' middle; its circle as far in from the box's right as from its top and bottom.
       return { off: a.round(a.box(document.querySelector(".thread-composer .send svg")).mid - xMid), inset: [send.top - box.top, box.bottom - send.bottom, box.right - send.right] };
     });
-    check(near(got.icons) && near(got.chevrons), `${theme}: tool and message icons and carets centered on lowercase letters`, { icons: got.icons, chevrons: got.chevrons });
+    check(got.first.length === 0 && near(got.icons) && near(got.chevrons), `${theme}: tool and message lines start with their words, no icon before them; a failed call's mark and carets centered on lowercase letters`, { first: got.first, icons: got.icons, chevrons: got.chevrons });
     check(near(got.disclosure), `${theme}: a received message's header stops at the caret and is as tall as a tool group's`, got.disclosure);
-    check(got.narrow, `${theme}: the chat name truncates before the caret in a narrow chat`);
-    check(near(got.runLines) && near([got.rule]), `${theme}: a run's lines' icons under its title's words, along a rule under its icon`, { runLines: got.runLines, rule: got.rule });
+    check(got.narrow, `${theme}: the chat name truncates before its arrow and the caret in a narrow chat`);
+    check(near(got.runLines) && near([got.box]), `${theme}: a run's lines in a box under its line, its edge where the line's words start, its rows 4 in, their words 8 into them`, { runLines: got.runLines, box: got.box });
     check(near(got.steps), `${theme}: a checklist's icons on their steps' lowercase letters' middle`, got.steps);
     check(near([got.sentFile, got.sentFileInChip]), `${theme}: a file sent, as its card: its icon and its words (name over what it is) on the card's middle`, { icon: got.sentFile, words: got.sentFileInChip });
     check(near([got.runButton]), `${theme}: a shell block's run button on its command's lowercase letters' middle`, got.runButton);
     check(near([send.off]) && new Set(send.inset).size === 1, `${theme}: the composer's ↵ on its line's lowercase letters' middle, as far in from the box's right as from its top and bottom`, send);
   });
 
-  // ---- questions waiting at the end of the chat: each step's icon and each radio on the words beside them, in
-  // the middle of their backgrounds; the radios over the words typed under them
+  // ---- questions waiting at the end of the chat, one at a time in a box (the user's calls, Dec 22: "dont show all the
+  // questions at once", "instead 1 2 3 4"): each option's number on its circle in the middle of its row, its left edge where
+  // the question's words start, 10 before the option's words; Something else's typed words where an option's are; "‹ 1 of 2 ›"
+  // in its last row, its arrows on its words' lowercase letters' middle
   await open("Asks");
   const asked = { questions: [{ question: "Which store?", header: "Store", options: [{ label: "Zustand", description: "Small" }, { label: "Redux" }] }, { question: "Which router?", header: "Router", options: [{ label: "TanStack" }, { label: "React Router" }] }] };
   await page.fill(".thread-composer textarea", `/tool ask_user_options ${JSON.stringify(asked)}`);
@@ -261,27 +275,38 @@ const HELPERS = () => {
     const got = await page.evaluate(() => {
       const a = window.__align;
       const q = (s, root = document) => root.querySelector(s);
-      const asks = q(".asks");
-      const options = [...asks.querySelectorAll(".question-option:not(.question-option-other)")];
-      const steps = [...asks.querySelectorAll(".asks-step")];
-      // Something else, the last option: its radio against what's typed in it as an option's is against its label, in the
-      // same columns (an input has no words to measure, so their boxes).
-      const own = q(".question-option-other", asks);
-      const [radio, label, ownRadio, typed] = [q(".radio", options[0]), q(".question-option-label", options[0]), q(".radio", own), q(".question-other", own)].map(a.box);
+      const shown = q(".asks .asks-page:not([hidden])");
+      const title = a.words(q(".asks-title", shown));
+      const rows = [...shown.querySelectorAll(".question-option")];
+      // Something else, the last option: what's typed in it against an option's words (a field has no words to measure, so
+      // its box: no padding, no border).
+      const own = q(".question-option-other", shown);
+      const place = (row) => a.box(q(".question-place", row));
       return {
-        icons: [...steps.map((s) => a.off(q("svg", s), s)), ...options.map((o) => a.off(q(".radio", o), q(".question-option-label", o)))],
-        backgrounds: [...steps.map((s) => a.centered(s, q("svg", s))), a.centered(options[1], q(".radio", options[1])), a.centered(own, q(".radio", own))],
-        own: [a.round(ownRadio.mid - typed.mid - (radio.mid - label.mid)), a.round(ownRadio.left - radio.left), a.round(typed.left - label.left)],
-        last: asks.querySelector(".question-options > :last-child") === own,
+        middles: rows.map((row) => a.centered(row, q(".question-place", row))),
+        columns: [
+          ...rows.map((row) => a.round(place(row).left - title.left)),
+          ...rows.filter((row) => row !== own).map((row) => a.round(a.words(q(".question-option-label", row)).left - place(row).right - 10)),
+          a.round(a.box(q(".question-other", own)).left - a.words(q(".question-option-label", rows[0])).left),
+        ],
+        last: q(".question-options > :last-child", shown) === own,
+        pager: [...shown.querySelectorAll(".asks-place svg")].map((svg) => a.off(svg, q(".asks-count", shown))),
       };
     });
-    check(got.icons.length === 4 && near(got.icons), `${theme}: the sequence's steps' icons and a question's radios on their words' lowercase letters' middle`, got.icons);
-    check(near(got.backgrounds), `${theme}: a step's and an option's background around what's in it`, got.backgrounds);
-    check(got.last && near(got.own), `${theme}: Something else the last option, its radio and its words as an option's are, in their columns`, got);
+    check(got.middles.length === 3 && near(got.middles), `${theme}: a question's numbers, Something else's too, in the middle of their rows`, got.middles);
+    check(got.last && near(got.columns), `${theme}: the numbers where the question's words start, 10 before their options' words; Something else the last, what's typed in it where an option's words are`, got);
+    check(got.pager.length === 2 && near(got.pager), `${theme}: "‹ 1 of 2 ›" in the box's last row, its arrows on its words' lowercase letters' middle`, got.pager);
   });
+  // Skip passes over the question shown; past the last, none's left, and the box goes.
   await page.locator('.asks button:text-is("Skip")').click();
+  await page.locator(".asks .asks-title", { hasText: "Which router?" }).waitFor();
+  await page.locator('.asks button:text-is("Skip")').click();
+  await page.locator(".asks").waitFor({ state: "hidden" });
 
-  // ---- short messages, with Copy and Edit below their right edge
+  // ---- short messages, Copy and Reset to here right under each, Reset where Edit was (the user's call, Dec 23: "get rid of the
+  // pencil, replace it with this reset button"); those sent one after another 2 apart, as a queue's ("spacing should be same as
+  // in queue if user sends messages one after the other"), each with the next right under it having its buttons at its left
+  // ("buttons should normally go immediately below messages, except if in stack the non-bottommost ones should get it to the left")
   await open("Short messages");
   await page.locator(".messages:not([hidden]) .messages-inner > .user-message").nth(10).waitFor({ timeout: 10000 });
   await themes("short-messages", async (theme) => {
@@ -289,9 +314,11 @@ const HELPERS = () => {
       const a = window.__align;
       const inner = document.querySelector(".messages:not([hidden]) .messages-inner");
       const column = a.box(inner);
-      const out = { right: [], widths: [], controls: [] };
+      const out = { right: [], widths: [], left: [], below: [], apart: [] };
       for (const item of inner.querySelectorAll(":scope > .user-message")) {
-        const [bubble, pencil, copy] = [".message", ".message-edit", ".message-copy"].map((s) => a.box(item.querySelector(s)));
+        const before = item.previousElementSibling;
+        if (before?.matches(".user-message")) out.apart.push(a.round(a.box(item.querySelector(".message")).top - a.box(before.querySelector(".message")).bottom));
+        const [bubble, reset, copy] = [".message", ".message-reset", ".message-copy"].map((s) => a.box(item.querySelector(s)));
         out.right.push(a.round(bubble.right - column.right));
         // Each short message as wide as its words, however few: its padding and words, nothing more.
         const message = item.querySelector(".message");
@@ -299,12 +326,15 @@ const HELPERS = () => {
         words.selectNodeContents(message.querySelector(".message-text"));
         const pad = getComputedStyle(message);
         out.widths.push(a.round(bubble.right - bubble.left - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - words.getBoundingClientRect().width));
-        out.controls.push(a.round(pencil.right - bubble.right), a.round(pencil.top - bubble.bottom - 4), a.round(pencil.left - copy.right - 4), a.round(pencil.mid - copy.mid));
+        if (item.nextElementSibling?.matches(".user-message")) out.left.push([a.round(bubble.left - reset.right - 4), a.round(reset.left - copy.right - 4), a.round(reset.mid - bubble.mid), a.round(copy.mid - bubble.mid)]);
+        else out.below.push([a.round(reset.top - bubble.bottom - 4), a.round(bubble.right - reset.right), a.round(reset.left - copy.right - 4), a.round(reset.mid - copy.mid)]);
       }
       return out;
     });
     check(got.right.length === 11 && near(got.right) && got.widths.every((spare) => Math.abs(spare) <= 1), `${theme}: short bubbles fit their words, at the right edge`, got);
-    check(near(got.controls), `${theme}: Copy and Edit sit 4px apart, 4px below the right edge of each bubble`, got.controls);
+    check(got.left.length === 9 && near(got.left.flat()), `${theme}: in a stack, Copy and Reset to here 4px apart, 4px before each bubble but the last, on its middle`, got.left);
+    check(got.below.length === 2 && near(got.below.flat()), `${theme}: the last of a stack, or one alone: Copy, then Reset to here 4px on, 4px under the bubble, at its right edge`, got.below);
+    check(got.apart.length === 9 && got.apart.every((gap) => Math.abs(gap - 2) <= 0.5), `${theme}: messages sent one after another 2 apart`, got.apart);
   });
 
   // ---- the column beside the chat: its tabs; Files' tree and open files; Changes' list and each file's row

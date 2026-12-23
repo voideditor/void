@@ -204,8 +204,17 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   };
   check(remote.looks.length === 0 && plainCode.includes("/net/void-e2e-host/share/a.txt"), "a path on another computer it mentions is never looked at, so it's no link", remote);
   check(remote.images === 0 && remote.diagram === "//void-e2e-host/share/c.png", "an image isn't loaded: it's a link to it, by its words", remote);
-  const looks = await links.first().evaluate((el) => ({ line: getComputedStyle(el).textDecorationLine, code: !!el.querySelector("code") }));
-  check(looks.line === "underline" && looks.code, "underlined, still looking like code", looks);
+  // As any link looks, in `code` or not (the user's call, Dec 23: "file links shoud look like blue links no?"): in --link,
+  // underlined, in the reply's font, without code's box.
+  const looks = await links.first().evaluate((el) => {
+    const probe = document.body.appendChild(Object.assign(document.createElement("span"), { style: "color: var(--link)" }));
+    const link = getComputedStyle(probe).color;
+    probe.remove();
+    const words = getComputedStyle(el.querySelector("code") ?? el);
+    const reply = getComputedStyle(el.closest(".markdown"));
+    return { line: getComputedStyle(el).textDecorationLine, color: words.color === link, box: words.backgroundColor, font: words.fontFamily === reply.fontFamily && words.fontSize === reply.fontSize };
+  });
+  check(looks.line === "underline" && looks.color && looks.box === "rgba(0, 0, 0, 0)" && looks.font, "underlined, in the link color and the reply's font, without code's box", looks);
   check((await tooltip(links.first())) === `${FEATURE}/src/app.ts`, "hovering shows its whole path", await tooltip(links.first()));
   await shot("links");
 

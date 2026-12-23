@@ -50,6 +50,7 @@ import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./te
 import { finished, turnEnded } from "./taskLife";
 import { labelHandlers } from "./labels";
 import { makeRecurring, threadHandlers } from "./threads";
+import { queueHandlers } from "./queues";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
 import { sendLeftOver } from "./steering";
@@ -182,6 +183,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...queueHandlers,
     ...labelHandlers,
     ...editHandlers,
     ...searchHandlers,

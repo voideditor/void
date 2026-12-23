@@ -1,4 +1,4 @@
-import { hashKey, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
+import { hashKey, notifyManager, QueryClient, queryOptions, replaceEqualDeep, skipToken, useMutation, useQuery, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useInsertionEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { changedSettings, withSettings, type SettingsChange } from "../shared/chatSettings";
@@ -7,11 +7,13 @@ import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
 import { loadHighlighters } from "./diffColors";
-import { useMaking, withMaking } from "./making";
+import { heldMessages, useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
 // Data only changes through the app's own calls, which update the cache; git status polls. Kept, not dropped once unseen
 // for a while: shown again, it's there at once, not read again from nothing.
+// Every change to what's shown drawn in the frame it's made (a Stop's, a reset's, a send's), not a timer's tick later.
+notifyManager.setScheduler(queueMicrotask);
 export const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, gcTime: Infinity, retry: false, refetchOnWindowFocus: false } } });
 
 export const stateKey = ["state"] as const;
@@ -53,7 +55,7 @@ const ofTeam = (state: AppState): AppState => ({ ...state, threads: state.thread
 export function useAppState(): AppState | undefined {
   useDrawnWithChanges(stateKey);
   const making = useMaking();
-  const { data: state, isLoadingError, error } = useQuery({ queryKey: stateKey, queryFn: () => api.getState(), structuralSharing: shareState, select: ofTeam });
+  const { data: state, isLoadingError, error } = useQuery({ queryKey: stateKey, queryFn: () => api.getState().then(withPending), structuralSharing: shareState, select: ofTeam });
   // Only a failed read with nothing usable to show belongs at the app boundary. Keep the last board on a failed refresh.
   if (isLoadingError) throw error;
   return useMemo(() => state && withMaking(state, making), [state, making]);
@@ -332,6 +334,14 @@ const pending = new Map<number, (state: AppState) => AppState>();
 let asked = 0;
 
 /**
+ * A state the main process sent, the changes shown before it has them still laid over it (updateState): a read as one's on
+ * its way (a reset waiting for its agent to end its turn, say) mustn't undo it for a while.
+ */
+export const withPending = (state: AppState): AppState => [...pending.values()].reduce((next, change) => change(next), state);
+/** A state the main process answered with, shown: the changes still on their way laid over it (withPending), never lost to it. */
+export const putState = (next: AppState): void => void queryClient.setQueryData(stateKey, withPending(next));
+
+/**
  * Makes a project of the folder at `path`, or of one the system's folder picker asks for: its ID, or null if none was made
  * (why, in an error popup; none picked, nothing). Made, it's no longer suggested.
  */
@@ -342,7 +352,7 @@ export const addProject = (path?: string, confirmed?: ProjectDestination): Promi
         showError("Couldn’t add that folder", error);
         return null;
       }
-      queryClient.setQueryData(stateKey, state);
+      putState(state);
       const projects = new Set(state.projects.map((p) => p.path));
       queryClient.setQueryData<Suggestion[]>(["suggestions"], (current) => current?.filter((s) => !projects.has(s.path)));
       return projectId;
@@ -369,7 +379,7 @@ export async function updateState(request: () => Promise<AppState>, optimistic?:
   try {
     const next = await request();
     pending.delete(id);
-    queryClient.setQueryData(stateKey, [...pending.values()].reduce((state, change) => change(state), next));
+    putState(next);
   } catch (err) {
     pending.delete(id);
     void queryClient.invalidateQueries({ queryKey: stateKey });
@@ -387,6 +397,24 @@ export const save = (request: () => Promise<AppState>, optimistic?: (state: AppS
  * it has it (calls are answered in turn), not one begun before.
  */
 export const showStopping = (id: string) => save(() => api.getState(), (s) => (s.stopping.includes(id) ? s : { ...s, stopping: [...s.stopping, id] }));
+
+/** A message sent as the chat `id`'s stopped reply ends: its turn's next, shown going on at once (main/threads.ts send). */
+export const goingOn = (id: string) => (s: AppState): AppState => (s.stopping.includes(id) ? { ...s, stopping: s.stopping.filter((x) => x !== id) } : s);
+
+/**
+ * The user's queued messages `ids` in the chat `id` sent now (their queue's send, or a Stop: chatEditing.ts stopOrReset), the
+ * reply stopping for them (main/queues.ts): shown sent from the frame it's asked, not once the main process has them.
+ */
+export const sendQueued = (id: string, ids: readonly string[]) => {
+  const sent = new Set(ids);
+  const shown = (s: AppState): AppState => {
+    const held = heldMessages(s, id);
+    if (!held?.steers?.some((x) => sent.has(x.id) && !x.sending)) return s;
+    const steers = held.steers.map((x) => (sent.has(x.id) ? { ...x, queue: "now" as const, sending: true as const } : x));
+    return { ...s, messages: { ...s.messages, [id]: { ...held, steers } } };
+  };
+  return updateState(() => api.sendQueued(id, [...ids]).then(() => api.getState()), shown);
+};
 
 export const editThread = (id: string, request: () => Promise<AppState>, change: (thread: ThreadInfo) => ThreadInfo) =>
   save(request, (s) => ({ ...s, threads: s.threads.map((t) => (t.id === id ? change(t) : t)) }));
@@ -491,7 +519,7 @@ function folderChanged(projectId: string) {
 export const setUpProject = (projectId: string, how: ProjectSetup, folder: string | undefined, confirmed: ProjectDestination): Promise<string | null> =>
   api.setUpProject(projectId, how, folder, confirmed).then(
     ({ state, projectId: here, error }) => {
-      queryClient.setQueryData(stateKey, state);
+      putState(state);
       if (here) folderChanged(here);
       if (error) showError("Couldn’t use that folder", error);
       return here;
@@ -505,7 +533,7 @@ export const setUpProject = (projectId: string, how: ProjectSetup, folder: strin
 /** Its settings' Add folder…, for a team's project not on this computer: set up by the folder chosen; why it can't be, if it can't. */
 export const setUpFolder = (projectId: string, path?: string): Promise<string | undefined> =>
   api.setUpProject(projectId, "folder", path).then(({ state, projectId: here, error }) => {
-    queryClient.setQueryData(stateKey, state);
+    putState(state);
     if (here) folderChanged(here);
     return error;
   }, errorMessage);
@@ -513,7 +541,7 @@ export const setUpFolder = (projectId: string, path?: string): Promise<string | 
 /** A project's folder set, or unset: resolves to why it can't be, if it can't. */
 export async function setProjectFolder(projectId: string, path?: string | null): Promise<string | undefined> {
   const { state: next, error } = await api.setProjectFolder(projectId, path);
-  queryClient.setQueryData(stateKey, next);
+  putState(next);
   if (!error) folderChanged(projectId);
   return error;
 }

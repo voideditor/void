@@ -12,7 +12,7 @@ import { returnToBoard } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
-import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, putState, queryClient, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst, type Nav } from "./readFirst";
@@ -492,7 +492,7 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   openThread(agent.id);
   api.createAgent(of, agent.id).then(
     ({ state: next }) => {
-      queryClient.setQueryData(stateKey, next);
+      putState(next);
       done(true);
       // Its branch's lines read now, not at the next poll (one going since before it was made, without them, cancelled): till
       // then its tab has none (taskTabs.ts).

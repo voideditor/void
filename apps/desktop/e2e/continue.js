@@ -200,12 +200,12 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     reply: document.querySelector(".messages-inner > .reply")?.textContent ?? "",
     // Atop its words, inside its bubble (MessageText).
     filesAtop: !!document.querySelector(".messages-inner > .user-message .message-row > .message > .message-attachments:first-child"),
-    pencils: document.querySelectorAll(".messages-inner .message-edit").length,
+    resets: document.querySelectorAll(".messages-inner .message-reset").length,
   }));
-  // With words, it's one to edit (docs/design.md, Editing a message): its pencil from the first, as it's shown by the ID it's saved by.
+  // With words, it's one to reset to (docs/design.md, Resetting to a message): its Reset from the first, as it's shown by the ID it's saved by.
   check(
-    JSON.stringify(sent.chips) === JSON.stringify(["Refactor the API.md"]) && JSON.stringify(sent.bubbles) === JSON.stringify(["finish the refactor"]) && sent.filesAtop && sent.pencils === 1,
-    "the sent message shows the file atop its text, inside its bubble, which can be edited from the first (its pencil)",
+    JSON.stringify(sent.chips) === JSON.stringify(["Refactor the API.md"]) && JSON.stringify(sent.bubbles) === JSON.stringify(["finish the refactor"]) && sent.filesAtop && sent.resets === 1,
+    "the sent message shows the file atop its text, inside its bubble, which can be reset to from the first (its Reset)",
     sent,
   );
   check(
@@ -249,7 +249,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     "Running the tests first.",
     "",
     "- Run npm test --watch=false (failed)",
-    "- Edit src/api.ts",
+    "- Modify src/api.ts",
     "",
     "Done: **all routes** moved.",
     "",
@@ -283,8 +283,8 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
     second && { title: second.title, text: second.messages[0].text, parts: second.messages[0].parts.map((p) => p.type) },
   );
   check(
-    (await page.locator(".message-files .file-card").count()) === 1 && (await page.locator(".message").count()) === 0 && (await page.locator(".message-edit").count()) === 0,
-    "and shown as the file alone, with no empty bubble, nor a pencil (no words to edit)",
+    (await page.locator(".message-files .file-card").count()) === 1 && (await page.locator(".message").count()) === 0 && (await page.locator(".message-reset").count()) === 0,
+    "and shown as the file alone, with no empty bubble, nor a Reset (no words to reset to)",
   );
 
   check(logs.length === 0, "no errors or warnings in the console", logs);

@@ -1522,7 +1522,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, but 5 to the left, 13
   before the title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be further
   left"). A session shows its dot (what its agents are doing: at work, asking you, done since you last looked; none of
-  those, Beacon's quiet twin, its silver lit but still, no glow, at 45%, never a blank, as its sidebar row and its tab
+  those, Beacon's quiet twin, its silver lit but still, no glow, at 30%, never a blank, as its sidebar row and its tab
   have: the user's calls, Dec 22, "on tabs, left sidebar, and board - no blank status", then "a gray version of the
   in-progress thing"; blank from Dec 17 till then); one in Repeats, its icon; a bot,
   its robot; their titles a level past its name (22). First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
@@ -1764,7 +1764,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents, its bots reviewing), Beacon; new to you (a reply for you ended since the
-  tab was last shown; never the tab shown), `--dot-new`; each 6 before its words; else Beacon still and faded (45%, no
+  tab was last shown; never the tab shown), `--dot-new`; each 6 before its words; else Beacon still and faded (30%, no
   glow), never a blank (the user's call, Dec 22: "on tabs, left sidebar, and board - no blank status"; a blank's room read as
   padding, and none at all moved the tabs after it as a reply began and ended). A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you

@@ -585,7 +585,8 @@ const litIn = (page, selector) =>
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: true }), chatId);
   const runTool = async (command) => {
     await send(page, `/tool bash ${JSON.stringify({ command })}`);
-    await page.locator(".messages .tool-group-head", { hasText: "Running tools" }).waitFor({ timeout: 10000 });
+    // The reply's activity line names its call as it runs ("Running sleep").
+    await page.locator(".messages .tool-group-head", { hasText: /^Running / }).waitFor({ timeout: 10000 });
   };
   const input = page.locator(".composer textarea");
   const attach = async (name) => {
@@ -743,8 +744,9 @@ const litIn = (page, selector) =>
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
-    `status: while the reply streams, its session's first column shows Beacon without fading, nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    // Its group's dot first, its status after its history (the user's call, Dec 22).
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-label", dot: "running", beacon: true, before: 0, spinners: 0 }),
+    `status: while the reply streams, its session's status column shows Beacon without fading, nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

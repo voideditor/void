@@ -7,7 +7,7 @@ import { api } from "./api";
 import { useChatScroll } from "./chatScroll";
 import { CommandTerminal } from "./CommandTerminal";
 import { useShown } from "./kept";
-import { InterruptedIcon } from "./stateIcons";
+import { ActivityDot, InterruptedIcon } from "./stateIcons";
 import { elapsed, Stopwatch } from "./Stopwatch";
 import { ChatPane, MessageList } from "./ThreadView";
 import { Tip } from "./Tip";
@@ -47,11 +47,15 @@ function standing(item: WorkItem): string {
   return item.kind === "agent" ? "Failed" : `Exited with ${item.exitCode ?? "?"}`;
 }
 
-/** A background run's state in its row and on its page. Keep the words (including a command's exit code) in the tooltip. */
+/**
+ * A background run's state in its row and on its page. Keep the words (including a command's exit code) in the tooltip. At
+ * it, the at-work dot a session's row has (the user's call, Dec 22: "can we use the same pulsing loader for in-progress items
+ * that we use in the left sidebar").
+ */
 export function StateIcon({ item }: { item: WorkItem }) {
   const label = standing(item);
   let icon: ReactNode;
-  if (item.endedAt === null) icon = <span className="state-icon-progress" />;
+  if (item.endedAt === null) icon = <ActivityDot activity="running" />;
   else if (item.interrupted) icon = <InterruptedIcon />;
   else if (item.exitCode === 0 && !item.stopped) icon = <CircleCheck size={14} className="run-state" data-ok="true" aria-hidden />;
   else icon = <CircleX size={14} className="run-state" data-ok="false" aria-hidden />;

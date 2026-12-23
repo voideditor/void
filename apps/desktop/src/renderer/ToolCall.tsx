@@ -223,7 +223,10 @@ const TOOLS: [string, Describe][] = [
 ];
 const tools = new Map(TOOLS.flatMap(([names, describe]) => names.split(" ").map((name) => [name, describe] as const)));
 
-function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"): Step {
+/** How a call's words are asked for (describeCall). */
+type View = "short" | "whole" | "waiting" | "doing";
+
+function otherCall(name: string, part: Part, view: View): Step {
   if (name === "propose_plugin") {
     const requested = str(inputOf(part).name);
     if (running(part) && view !== "waiting") return step(Blocks, "Check", `for ${clip(pluginProvider(requested))}`);
@@ -238,8 +241,9 @@ function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"
 /**
  * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
  * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
+ * `doing`: what it does as it's under way ("Running npm"), whether it still is or not (a reply's activity line, ActivityLine).
  */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
+export function describeCall(part: Part, view: View = "short", approval?: Approval): [LucideIcon, string] {
   const name = getToolName(part);
   // Approvals show the command the runner will receive, including any co-author trailer.
   const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
@@ -250,7 +254,7 @@ export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
   const said = part.state === "output-available" ? done : verb;
-  return [icon, `${running(part) && view !== "waiting" ? doing : said} ${what}`.trim()];
+  return [icon, `${view === "doing" || (running(part) && view !== "waiting") ? doing : said} ${what}`.trim()];
 }
 
 /** Skips and denials keep their tool's icon and open to the user's answer. */

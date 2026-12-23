@@ -166,7 +166,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({
         key: c.dataset.running, label: c.querySelector(".label")?.textContent, text: c.textContent,
         mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null,
-        state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector(".state-icon-progress"),
+        // At it, the at-work dot a session's row has (the user's call, Dec 22).
+        state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector('.state-icon > .activity-dot[data-activity="running"]'),
         time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'),
         height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom),
       })),

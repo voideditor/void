@@ -105,9 +105,9 @@ export function reachRow(row: Row): void {
 }
 
 /**
- * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
- * the same edge with or without history. Then its pull requests, its label's dot, who made it (or Just me) and when you
- * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
+ * A task's group's dot under its heading's caret, its title under its heading's name, then its uncommitted lines. Line
+ * counts end at the same edge with or without history. Then its pull requests, its dot (RowState), who made it (or Just me)
+ * and when you last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
   const read = () => reachRow(row);
@@ -134,10 +134,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         onOpen();
       }}
     >
-      {/* Where its status goes, as a sidebar row's (RowState); here a button that changes it (RowStatus). */}
-      <span className="task-state">
-        <RowState row={row} />
-      </span>
+      {/* Its group's dot at its start, its status after its history (the user's call, Dec 22), as a sidebar row's. */}
+      <RowLabel label={row.label} relabel={relabel} />
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={row.title} onDone={onRenamed} /> : <NameIn id={row.key} className="label" text={row.title} />}
         {lines}
@@ -145,7 +143,9 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
         {row.place && <span className="task-place">{row.place}</span>}
       </span>
       <span className="task-history">{history}</span>
-      <RowLabel label={row.label} relabel={relabel} />
+      <span className="task-state">
+        <RowState row={row} />
+      </span>
       <RowPerson person={person} shared={row.shared} />
       <RowTime at={row.at} />
       <span className="row-buttons task-more">
@@ -220,10 +220,10 @@ export function RowHistory({ row, onOpen, onChanges }: { row: Row; onOpen: (url:
 }
 
 /**
- * Its label's dot, where a priority was: yours, a button whose picker changes it (with none, a ring while the row's pointed
- * at, to give it one); a teammate's, the dot alone, its name its tooltip.
+ * Its label's dot, at its row's start, a board's and the sidebar's alike: yours, a button whose picker changes it (with none,
+ * a ring while the row's pointed at, to give it one); another's, the dot alone, its name its tooltip.
  */
-function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
+export function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
   const name = label ? `Group: ${label.name}` : "Group";
   if (relabel) {
     const button = (
@@ -233,7 +233,7 @@ function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskR
     );
     return (
       <span className="task-label">
-        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} side="bottom" align="end" trigger={button} />
+        <LabelPicker labels={relabel.labels} value={label?.id ?? null} onChange={relabel.onChange} side="bottom" align="start" trigger={button} />
       </span>
     );
   }

@@ -298,7 +298,8 @@ async function sweep(part, names, only = []) {
     await input.fill(`/tool bash {"command":"echo one"}\n/tool todo_write ${JSON.stringify({ todos })}\n/tool bash {"command":"sleep 120"}`);
     await input.press("Enter");
     const plan = page.locator(".chat-plan button.tool-call-head");
-    const tools = page.locator(".tool-group-head", { hasText: "Running tools" });
+    // The activity line once it names the long command (its words settled: it said Running echo a moment before).
+    const tools = page.locator(".tool-group-head", { hasText: "Running sleep" });
     const agent = page.locator('.main-header .main-tab[data-view^="agent:"]');
     const main = page.locator('.main-header .main-tab[data-view="chat"]');
     const panel = page.locator('.panel-toggles button[aria-label="Side panel"]');

@@ -804,6 +804,26 @@ async function teamScreens() {
   // A session's history pointed at: a background, as its ⋯ has.
   await page.locator('.project-tasks .row-pr[aria-label="See history"]').first().hover();
   await shot("sidebar-history");
+  // Its group's dot at its start, its board row's: with none, a ring while it's pointed at; clicked, its picker. A group picked
+  // there (Checkout) is its dot; clicked again, the picker, Checkout picked out.
+  const grouped = page.locator('.project-tasks > .row[data-title="Add the checkout flow"]');
+  await grouped.hover();
+  await grouped.locator(".task-label-button").hover();
+  await shot("sidebar-group-ring");
+  await grouped.locator(".task-label-button").click();
+  await page.locator(".label-menu .command-input").fill("Checkout");
+  await page.locator(".label-menu .label-item", { hasText: "Checkout" }).click();
+  await page.locator(".label-menu").waitFor({ state: "detached" });
+  await grouped.locator('.task-label-button:not([data-empty]) .label-dot').waitFor();
+  await page.mouse.move(0, 0);
+  await sleep(300);
+  await shot("sidebar-group");
+  await grouped.locator(".task-label-button").click();
+  await page.locator(".label-menu").waitFor();
+  await sleep(300);
+  await shot("sidebar-group-picker");
+  await page.keyboard.press("Escape");
+  await page.locator(".label-menu").waitFor({ state: "detached" });
   await page.mouse.move(0, 0);
   await projectArrow.click();
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
@@ -930,7 +950,11 @@ async function teamScreens() {
     await page.locator(".thread-composer textarea").waitFor();
     await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer textarea", "Enter");
-    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running tools" }).locator("canvas.void-braille").waitFor();
+    await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
+    // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
+    await page.mouse.move(0, 0);
+    await sleep(500);
+    await shot("chat-activity-line");
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
     // The stopped reply replaces its running group after the last saved message reaches the page.

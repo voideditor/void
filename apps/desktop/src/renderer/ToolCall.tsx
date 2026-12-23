@@ -239,11 +239,11 @@ function otherCall(name: string, part: Part, view: View): Step {
 
 /**
  * What an approval shows in its call's input's place, as main gives it: the command the runner will receive (any co-author
- * trailer too); the file a page is from, and the files uploaded, as they are on disk (each link followed).
+ * trailer too), and the files uploaded, as they are on disk (each link followed).
  */
 const ASKED: Partial<Record<string, (summary: string) => Input>> = {
   bash: (command) => ({ command }), run_in_terminal: (command) => ({ command }), start_preview: (command) => ({ command }),
-  browser_open: (url) => ({ url }), browser_navigate: (url) => ({ url }), browser_upload: (files) => ({ files: [files] }),
+  browser_upload: (files) => ({ files: [files] }),
 };
 
 /** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */

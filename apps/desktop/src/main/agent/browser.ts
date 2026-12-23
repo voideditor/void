@@ -1,15 +1,15 @@
-import { realpath, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { agentTab, closeTab, listTabs, navigate, normalizeUrl, openPage, page, settle, type Tab } from "../browser";
 import { answered, type Request } from "../browserCdp";
-import { onDisk, within } from "../browserFiles";
+import { fileOf, type Given } from "../browserFiles";
 import { modifierBits } from "../browserKeys";
 import { FILE_INPUT, FOCUS, HAS_TEXT, POINT, SELECT, SNAPSHOT } from "../browserScripts";
 import { emit } from "../ipc";
 import { MAX_PAGE_S, PAGE_S, timeLimited } from "../timeLimit";
-import { approve, tool, type ToolContext } from "./context";
+import { approve, approveOutside, located, onDisk, tool, type ToolContext } from "./context";
 
 /**
  * Browser tabs beside the chat, which the user sees and can use too: one per page the agent opens; each tool works in the tab it
@@ -84,14 +84,19 @@ const loaded = <T>(url: string, load: () => Promise<T>, seconds = PAGE_S): Promi
 };
 
 /**
- * The file a page is from, if it's this Mac's (a file: URL's, as it is on disk, each link followed), which then loads in its
- * tab (main/browserFiles.ts): one outside the chat's worktree once the user allows it (Full access allows it unasked). Null for
- * a web page.
+ * What a page from this Mac's files gives its tab (main/browserFiles.ts), its file as it is on disk (located): the chat's
+ * worktree, if it's in that; else the file alone, once the user allows it, as any use of a file outside it is (approveOutside;
+ * Full access allows it unasked). Null for a web page.
  */
-async function pageFile(ctx: ToolContext, toolCallId: string, tool: string, url: string): Promise<string | null> {
-  const file = await onDisk(normalizeUrl(url));
-  if (file !== null && (ctx.cwd === null || !(await within(ctx.cwd, file)))) await approve(ctx, toolCallId, tool, file);
-  return file;
+async function pageGiven(ctx: ToolContext, toolCallId: string, tool: string, url: string): Promise<Given | null> {
+  const address = normalizeUrl(url);
+  if (!/^file:/i.test(address)) return null;
+  const file = fileOf(address);
+  if (file === null) throw new Error(`${url} isn't a file on this computer.`);
+  const { full, outside } = ctx.cwd === null ? { full: await onDisk(path.resolve(file)), outside: true } : await located({ cwd: ctx.cwd }, file);
+  if (!outside && ctx.cwd !== null) return { folder: ctx.cwd };
+  await approveOutside(ctx, toolCallId, tool, { verb: "Open", path: full });
+  return { file: full };
 }
 
 /** Opening pages, reading them, and closing them. */
@@ -103,16 +108,16 @@ function pageTools(ctx: ToolContext) {
         "Open a URL in a new browser tab beside this chat, e.g. a local dev server or a docs page; the user sees it and can use it too. Each page you open gets its own tab. Read it with browser_snapshot.",
       inputSchema: z.object({ url: z.string(), timeout_seconds }),
       execute: async ({ url, timeout_seconds }, { toolCallId }) => {
-        const file = await pageFile(ctx, toolCallId, "browser_open", url);
-        return loaded(url, () => openPage(ctx, url, file), timeout_seconds);
+        const given = await pageGiven(ctx, toolCallId, "browser_open", url);
+        return loaded(url, () => openPage(threadId, url, given), timeout_seconds);
       },
     }),
     browser_navigate: tool({
       description: "Go to a URL in a browser tab that's open (the one you last used if not given), or in a new one if none is.",
       inputSchema: z.object({ url: z.string(), tab, timeout_seconds }),
       execute: async ({ url, tab, timeout_seconds }, { toolCallId }) => {
-        const file = await pageFile(ctx, toolCallId, "browser_navigate", url);
-        return loaded(url, () => navigate(ctx, url, tab, file), timeout_seconds);
+        const given = await pageGiven(ctx, toolCallId, "browser_navigate", url);
+        return loaded(url, () => navigate(threadId, url, tab, given), timeout_seconds);
       },
     }),
     browser_tabs: tool({
@@ -124,7 +129,7 @@ function pageTools(ctx: ToolContext) {
       description: "Close a browser tab beside this chat (the one you last used if not given).",
       inputSchema: z.object({ tab }),
       execute: async ({ tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         closeTab(tab.id);
         emit("browser:closed", tab.id);
         return { closed: tab.id, tabs: listTabs(threadId) };
@@ -135,7 +140,7 @@ function pageTools(ctx: ToolContext) {
         "A tab's text, and its links, buttons and fields, each with a ref like e3 for the tools that act on them; a ref lasts while its element is on the page. A long page comes in parts: when pages is over 1, ask for page 2 and on.",
       inputSchema: z.object({ page: z.number().int().min(1).optional().describe("Which part of a long page; 1 if not given"), tab }),
       execute: async ({ page: n = 1, tab: id }): Promise<unknown> => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         return { tab: tab.id, ...Snapshot.parse(await run(tab, SNAPSHOT, JSON.stringify({ page: n, query: null }))) };
       },
     }),
@@ -144,7 +149,7 @@ function pageTools(ctx: ToolContext) {
         "Find what's on a page by its words: the links, buttons and fields whose names have them, and text that does, each with a ref (20 at most). Quicker than a snapshot on a long page.",
       inputSchema: z.object({ query: z.string(), tab }),
       execute: async ({ query, tab: id }): Promise<unknown> => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         return { tab: tab.id, ...Found.parse(await run(tab, SNAPSHOT, JSON.stringify({ page: 1, query }))) };
       },
     }),
@@ -153,7 +158,7 @@ function pageTools(ctx: ToolContext) {
       inputSchema: z.object({ tab }),
       // A JPEG in the page's pixels, at most 1280 wide: the agent's x and y are its own.
       execute: async ({ tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         const image = await answered(() => tab.view.webContents.capturePage());
         if (image.isEmpty()) throw new Error("The page hasn't drawn anything yet.");
         const size = await sizeOf(tab);
@@ -171,7 +176,7 @@ function pageTools(ctx: ToolContext) {
 }
 
 /** The mouse, as a person uses it on the page. */
-function pointerTools(ctx: ToolContext) {
+function pointerTools({ threadId }: ToolContext) {
   return {
     browser_click: tool({
       description:
@@ -183,7 +188,7 @@ function pointerTools(ctx: ToolContext) {
         modifiers: z.string().optional().describe('Keys held while clicking: "shift", "cmd", "ctrl" or "alt", or several, as "cmd+shift"'),
       }),
       execute: async ({ button = "left", clicks = 1, modifiers, tab: id, ...at }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         const bits = modifierBits(modifiers);
         await tab.cdp.click(await pointOf(tab, at), { button, clicks, modifiers: bits });
         await settle(tab.view.webContents);
@@ -194,7 +199,7 @@ function pointerTools(ctx: ToolContext) {
       description: "Move the mouse over an element (by its ref) or a point (x and y), for what hovering shows: menus, tooltips.",
       inputSchema: z.object(target),
       execute: async ({ tab: id, ...at }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         await tab.cdp.hover(await pointOf(tab, at));
         return page(tab);
       },
@@ -204,7 +209,7 @@ function pointerTools(ctx: ToolContext) {
       inputSchema: z.object({ ...target, to_ref: ref.optional(), to_x: z.number().optional(), to_y: z.number().optional() }),
       // The start's scrolled into view, the end's where it is then.
       execute: async ({ to_ref, to_x, to_y, tab: id, ...at }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         const from = await pointOf(tab, at);
         await tab.cdp.drag(from, await pointOf(tab, { ref: to_ref, x: to_x, y: to_y }, true));
         await settle(tab.view.webContents);
@@ -220,7 +225,7 @@ function pointerTools(ctx: ToolContext) {
         amount: z.number().int().min(1).max(30).optional().describe("Notches of the wheel, 100 pixels each; 3 if not given"),
       }),
       execute: async ({ ref, x, y, direction = "down", amount = 3, tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         if (ref !== undefined) await pointOf(tab, { ref });
         else {
           const size = await sizeOf(tab);
@@ -237,15 +242,14 @@ function pointerTools(ctx: ToolContext) {
 }
 
 /** The keyboard, and the page's fields. */
-function keyTools(ctx: ToolContext) {
-  const { signal } = ctx;
+function keyTools({ threadId, signal }: ToolContext) {
   return {
     browser_press: tool({
       description:
         'Press keys where the page\'s focus is: a key ("Escape", "Tab", "ArrowDown", "Enter", "F5", "a"), a shortcut ("cmd+a", "shift+Tab"), or several in turn, space-separated ("cmd+a Backspace").',
       inputSchema: z.object({ keys: z.string(), repeat: z.number().int().min(1).max(50).optional().describe("Presses them this many times"), tab }),
       execute: async ({ keys, repeat = 1, tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         await tab.cdp.press(keys, repeat);
         await settle(tab.view.webContents);
         return page(tab);
@@ -255,7 +259,7 @@ function keyTools(ctx: ToolContext) {
       description: "Replace a field's text, by its ref from browser_snapshot; without a ref, type where the focus is (after a click, say). submit presses Enter after.",
       inputSchema: z.object({ ref: ref.optional(), text: z.string(), submit: z.boolean().optional(), tab }),
       execute: async ({ ref, text, submit, tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         if (ref !== undefined && (await run(tab, FOCUS, byRef(ref))) !== true) throw noRef(ref);
         await answered(() => tab.view.webContents.insertText(text));
         if (submit) {
@@ -270,7 +274,7 @@ function keyTools(ctx: ToolContext) {
         "Choose a select's option, by its words or value (several, as a list, in a multiple select); or check or uncheck a checkbox, radio or switch (true or false). By its ref.",
       inputSchema: z.object({ ref, value: z.union([z.string(), z.array(z.string()), z.boolean()]), tab }),
       execute: async ({ ref, value, tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         const result = Selected.parse(await run(tab, SELECT, byRef(ref), JSON.stringify(value)));
         if (result === null) throw noRef(ref);
         if ("options" in result) throw new Error(`${ref} has no option ${JSON.stringify(value)}; its options: ${result.options.join(", ")}.`);
@@ -283,7 +287,7 @@ function keyTools(ctx: ToolContext) {
       description: "Wait until the page shows text, or until text is gone from it (timeout seconds at most: 10 if not given, 60 at most); with neither, wait seconds.",
       inputSchema: z.object({ text: z.string().optional(), gone: z.string().optional(), timeout: z.number().min(0).optional(), seconds: z.number().min(0).optional(), tab }),
       execute: async ({ text, gone, seconds = 1, timeout = 10, tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         const wanted = text ?? gone;
         // Its reply stopped, the wait's given up: the page isn't read again.
         if (wanted === undefined) {
@@ -303,23 +307,22 @@ function keyTools(ctx: ToolContext) {
   };
 }
 
-/** A file to upload, as it is on disk (each link in its path followed): what the user's asked of is what's uploaded. */
+/** A file to upload, as it is on disk (located: each link followed, nothing on another computer looked at): what's asked of. */
 async function toUpload(cwd: string | null, file: string): Promise<string> {
-  const given = cwd === null ? file : path.resolve(cwd, file);
-  if (!path.isAbsolute(given)) throw new Error(`${file}: give its full path.`);
-  const full = await realpath(given).catch(() => null);
-  if (full === null || !(await stat(full)).isFile()) throw new Error(`${file} isn't a file.`);
-  return full;
+  if (cwd !== null) return (await located({ cwd }, file)).full;
+  if (!path.isAbsolute(file)) throw new Error(`${file}: give its full path.`);
+  return onDisk(path.resolve(file));
 }
 
 /** What a developer's tools show of the page, and files given to it. */
 function devTools(ctx: ToolContext) {
+  const { threadId } = ctx;
   return {
     browser_eval: tool({
       description: "Run JavaScript in a tab's page, as its console does (top-level await works), and get the value of its last expression, as JSON.",
       inputSchema: z.object({ code: z.string(), tab }),
       execute: async ({ code, tab: id }): Promise<unknown> => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         const value = await tab.cdp.evaluate(code);
         const json = JSON.stringify(value);
         return { tab: tab.id, value: json.length > OUTPUT_CHARS ? clip(json) : value };
@@ -328,14 +331,14 @@ function devTools(ctx: ToolContext) {
     browser_console: tool({
       description: "A tab's recent console messages: logs, warnings and errors.",
       inputSchema: z.object({ tab }),
-      execute: async ({ tab }) => ({ messages: agentTab(ctx, tab).console.slice(-50) }),
+      execute: async ({ tab }) => ({ messages: agentTab(threadId, tab).console.slice(-50) }),
     }),
     browser_network: tool({
       description:
         "A tab's network requests since its page loaded (with filter, those whose address has it): each one's id, method, status, type, address and size. Given a request's id, its response's body.",
       inputSchema: z.object({ filter: z.string().optional(), request: z.string().optional().describe("A request's id, for its response's body"), tab }),
       execute: async ({ filter, request, tab: id }) => {
-        const tab = agentTab(ctx, id);
+        const tab = agentTab(threadId, id);
         if (request !== undefined) {
           const known = tab.cdp.requests.get(request);
           if (!known) throw new Error(`This tab has no request ${request} since its page loaded; see browser_network.`);
@@ -355,7 +358,9 @@ function devTools(ctx: ToolContext) {
       execute: async ({ ref, files, tab: id }, { toolCallId }) => {
         const paths = await Promise.all(files.map((file) => toUpload(ctx.cwd, file)));
         await approve(ctx, toolCallId, "browser_upload", paths.join(", "));
-        const tab = agentTab(ctx, id);
+        // Whether each is a file, only once the user's allowed it: nothing's told of what's on disk before.
+        for (const file of paths) if (!(await stat(file).catch(() => null))?.isFile()) throw new Error(`${file} isn't a file.`);
+        const tab = agentTab(threadId, id);
         if ((await run(tab, "(el) => !!el", byRef(ref))) !== true) throw noRef(ref);
         if (!(await tab.cdp.setFiles(`(${FILE_INPUT})(${byRef(ref)})`, paths))) throw new Error(`${ref} isn't a file input, or a label or button with one.`);
         await settle(tab.view.webContents);

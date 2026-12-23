@@ -764,9 +764,27 @@ While a reply works, the run of calls it ends with is on its activity line (Wait
 user's call, Dec 22: Thinking “separates from the currently running tool group and then rejoins it frequently which is not
 what i want at all”). Opening the line shows each call's own icon and label. Once prose, a message, an answer or a visual
 follows the run, or the reply ends or waits on the user, the run is in its reply: a single call shows its own line, a group
-says “Ran tools”, still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
+says what its calls did (below), still open if it was opened on the line. A run of only what arrived (reports, compactions) stays in its
 reply. A run still going in a reply (two in parallel, a stopped reply's) says “Running tools” with `Wrench`, never a second
 cube.
+
+A finished group's line says what its calls did, not “Ran tools” (the user's call, Dec 22). It has one part for each
+kind of call, most telling first, joined with commas, the first capitalized:
+- edits (`FilePen`, “Edited 2 files”, counted by the files they're on)
+- commands (`SquareTerminal`, “Ran 3 commands”)
+- the browser (`Globe`, “Used the browser”)
+- pages read (`Globe`, “Read 2 pages”)
+- web searches (`Search`, “Searched the web twice”)
+- files read (`FileText`, “Read 3 files”)
+- searches (`Search`, “Searched 3 times”)
+- the chats tools (`MessagesSquare`, “Looked through chats”)
+- anything else (“used 2 other tools”; on its own, “Used 2 tools”)
+
+Where all of a kind's calls did the same thing, its part uses that call's own words, then how often: “Ran node twice”.
+A file is named once, however often it was edited: “Edited ToolCall.css”. A line without a verb (“Preview: Settings
+page”) is used as is only when it's the line's only part. The line's icon is its first part's; for anything else, that
+call's own icon. Plans, compactions, reports, and failed or refused calls aren't counted. If nothing's left, the line
+says “Ran tools” with `Wrench` (`renderer/runWords.ts`).
 
 Tool labels use `--muted`. Center the icon and caret in the line and lift the words 1.5px so their lowercase letters
 line up with both, open or closed. The disclosure ends at the caret. A line is part of the reply, not a button: pointed

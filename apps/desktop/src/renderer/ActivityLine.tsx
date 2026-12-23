@@ -6,6 +6,7 @@ import { compactionShown } from "../shared/compacting";
 import { ActivityAtEnd, OpenRuns, useRunOpen } from "./activity";
 import { chevron } from "./AppLines";
 import { useShown } from "./kept";
+import { arrived } from "./runWords";
 import { groupLine, useRows, type GroupItem } from "./ToolCall";
 import { ToolImages, ToolLines } from "./ToolImages";
 import { VoidBraille } from "./ui/VoidBraille";
@@ -104,14 +105,11 @@ export function activityWords(reply: UIMessage | null, run: GroupItem[]): string
   return run.length ? "Running tools" : "Thinking";
 }
 
-/** What came into a reply rather than its agent's own doing: a compaction, a report or message from another agent (groupReports). */
-const ARRIVED = new Set(["compacted", "tool-background_message", "tool-agent_report", "tool-background_agent_report"]);
-
 /**
  * A run's calls as its line shows them (without the chat's plan), or none, if that leaves none of the agent's own calls: a
  * run of just what arrived (a report, a compaction) is its reply's, shown there, and the agent's Thinking.
  */
 export function runOf(calls: GroupItem[], planId: string | null): GroupItem[] {
   const visible = planId === null ? calls : calls.filter((part) => part.toolCallId !== planId);
-  return visible.some((part) => !ARRIVED.has(part.type)) ? visible : [];
+  return visible.some((part) => !arrived(part)) ? visible : [];
 }

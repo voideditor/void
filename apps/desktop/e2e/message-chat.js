@@ -213,7 +213,7 @@ async function bothSides(page, takeShots) {
   const group = log.locator(".tool-group");
   assert.equal(await group.getAttribute("data-state"), "closed");
   const titles = await log.locator(".tool-group-title, .chat-message-route, .tool-call-title").allTextContents();
-  assert.deepEqual(titles, ["Ran tools", `Sent a message to ${target.title}`, "Read a chat"]);
+  assert.deepEqual(titles, ["Looked through chats", `Sent a message to ${target.title}`, "Read a chat"]);
   await openMessage(page, sent, "sent", target, takeShots);
   if (!takeShots) {
     assert.equal(await group.getAttribute("data-state"), "closed");

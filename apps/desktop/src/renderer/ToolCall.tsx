@@ -11,6 +11,7 @@ import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/t
 import { AgentLine, AgentReport, chevron, Compacted, Fold, SentToAgent } from "./AppLines";
 import { pluginCall, pluginProvider, proposalLabel } from "./plugins/toolName";
 import { MenuOn, type MenuEntry } from "./RightClickMenu";
+import { arrived, runWords, type Said } from "./runWords";
 import { BotIcon, StepDotIcon } from "./stateIcons";
 import { imagesOf, ToolImages, ToolLines, type Pictures } from "./ToolImages";
 import { addedUp, callLines, type Lines } from "./toolLines";
@@ -233,17 +234,22 @@ function otherCall(name: string, part: Part, view: "short" | "whole" | "waiting"
   return view === "whole" ? named(Blocks, plugin.action) : step(Blocks, "Use", clip(plugin.provider));
 }
 
-/**
- * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
- * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
- */
-export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
+/** A call's step: from the table, else in the agent's own words (`title`), else the tool's name. */
+function stepOf(part: Part, view: "short" | "whole" | "waiting", approval?: Approval): Step {
   const name = getToolName(part);
   // Approvals show the command the runner will receive, including any co-author trailer.
   const input = approval?.tool === name && ["bash", "run_in_terminal", "start_preview"].includes(name)
     ? { ...inputOf(part), command: approval.summary }
     : inputOf(part);
-  const { icon, verb, what, full } = tools.get(name)?.(input) ?? otherCall(name, part, view);
+  return tools.get(name)?.(input) ?? otherCall(name, part, view);
+}
+
+/**
+ * A call's icon and line, as far as it's got: "Running npm", "Ran npm" ("Run npm" if it failed); from the table, else in the
+ * agent's own words (`title`), else the tool's name. `whole`: all it asks to do ("Run npm test --watch"), for the user to allow.
+ */
+export function describeCall(part: Part, view: "short" | "whole" | "waiting" = "short", approval?: Approval): [LucideIcon, string] {
+  const { icon, verb, what, full } = stepOf(part, view, approval);
   if (!verb) return [icon, view === "whole" ? full : what];
   if (view === "whole") return [icon, `${verb} ${full}`.trim()];
   const [doing, done] = VERBS[verb];
@@ -290,16 +296,24 @@ export function useRows(calls: GroupItem[]) {
   return { rows, gallery, lines: addedUp(rows.map((row) => row.lines)), waiting, busy: !waiting && active };
 }
 
-/** A run of calls in a reply, as one line; opened, a line each. Done, a single call shows its own line. `id`: its first's. */
+/** What a finished run's calls did, for its line (runWords): each done, but plans, and what arrived (reports, compactions). */
+const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.type === "compacted" || arrived(part) || part.state !== "output-available" || isTodo(part)
+  ? []
+  : [{ ...stepOf(part, "short"), name: getToolName(part), words: describeCall(part)[1] }]));
+
+/**
+ * A run of calls in a reply, as one line, what they did ("Edited ToolCall.css, ran 2 commands"); opened, a line each. Done,
+ * a single call shows its own line. `id`: its first's.
+ */
 export function ToolGroup({ id, calls, opened = false }: { id: string; calls: GroupItem[]; opened?: boolean | undefined }) {
   const [open, setOpen] = useRunOpen(id, opened);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
-  const words = busy ? "Running tools" : "Ran tools";
+  const [icon, words] = busy ? [Wrench, "Running tools"] : runWords(doneOf(calls));
   return (
     <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
-        <CallIcon icon={waiting ? MessageCircleQuestion : Wrench} failed={false} busy={busy} waiting={waiting} />
+        <CallIcon icon={waiting ? MessageCircleQuestion : icon} failed={false} busy={busy} waiting={waiting} />
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
         <ToolLines lines={lines} />
         {chevron}

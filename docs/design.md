@@ -968,10 +968,10 @@ tall `--bubble` pill till then).
 
 Words in `--accent`, underlined in `--faint` 3px under them, the line in their color when pointed at: a reply's links,
 the files it names, a search's results. A path a reply names on another computer (Windows' `\\server\share`, which would be
-sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image is
-never loaded (the app's page is a file, so `//host/x.png` would be read from another computer; its policy shows no web
-image): it's a link to it, by its words. On a button, one that acts in place, without a button's box: the Welcome
-screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
+sent the user's login; `/net/<host>`), or through a link to one, is never looked at, so it's no link. A reply's image
+shows if it's in the reply itself (`data:`); any other is never loaded (the app's page is a file, so `//host/x.png` would be
+read from another computer; its policy shows no web image), but a link to it, by its words. On a button, one that acts in
+place, without a button's box: the Welcome screen's Forgot password?, Sign up and Log in. A chat a reply links (`.chat-link`: `[its title](void-desktop://chat/<id>)`, as
 a Main agent links its agents), no icon: one of a task's agents named as its tab is, whatever its words (Agent 1,
 Agent 2…: `tabNameOf`, the names the tabs have, so the two always match, an agent closed too), any other chat by its
 words; clicking opens the chat, as its row does. A link to a chat in another task than the one it's in (another session's,

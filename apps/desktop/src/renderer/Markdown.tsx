@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { AppWindow, ArrowUpRight, Check, Copy, Play } from "lucide-react";
 import { cloneElement, createContext, Fragment, isValidElement, memo, useContext, useEffect, useMemo, useReducer, useState, type ComponentProps, type ReactElement, type ReactNode } from "react";
-import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps } from "react-markdown";
+import ReactMarkdown, { defaultUrlTransform, type Components, type ExtraProps, type UrlTransform } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { linkedChat, linkedPreview } from "../shared/chatLinks";
 import { api, platform } from "./api";
@@ -16,8 +16,11 @@ import { showError } from "./ui/ErrorPopups";
 import "./Markdown.css";
 
 const remarkPlugins = [remarkGfm];
-// Links to the app's own chats and previews kept as they are (see Anchor), the rest as react-markdown keeps them.
-const urlTransform = (url: string) => (linkedChat(url) || linkedPreview(url) ? url : defaultUrlTransform(url));
+/** An image that's in the reply itself, which shows: nothing's read for it. */
+const DATA_IMAGE = /^data:image\//i;
+// Links to the app's own chats and previews kept as they are (see Anchor), and an image's own data (Img), the rest as
+// react-markdown keeps them.
+const urlTransform: UrlTransform = (url, key) => (linkedChat(url) || linkedPreview(url) || (key === "src" && DATA_IMAGE.test(url)) ? url : defaultUrlTransform(url));
 // The languages a command in the user's terminal is in: on Windows, it's PowerShell.
 const SHELLS = new Set(platform === "win32" ? ["powershell", "pwsh", "ps1", "ps", "console"] : ["bash", "sh", "shell", "zsh", "console"]);
 
@@ -134,12 +137,13 @@ function LinkTo({ children, href, node: _node, ...props }: ComponentProps<"a"> &
 }
 
 /**
- * A reply's image (docs/design.md, Link): never loaded, but a link to it, by its words (else its address). The app's page is a
- * file, so `//host/x.png` would be read from another computer, which Windows sends the user's login to; and its policy
- * (index.html, img-src) shows no web image.
+ * A reply's image (docs/design.md, Link): shown if it's in the reply itself (data:); any other is never loaded, but a link to
+ * it, by its words (else its address). The app's page is a file, so `//host/x.png` would be read from another computer,
+ * which Windows sends the user's login to; and its policy (index.html, img-src) shows no web image.
  */
 function Img({ src, alt, node: _node }: ComponentProps<"img"> & ExtraProps) {
   const inLink = useContext(InLink);
+  if (src && DATA_IMAGE.test(src)) return <img src={src} alt={alt} />;
   return src && !inLink ? <LinkTo href={src}>{alt || src}</LinkTo> : alt;
 }
 

@@ -542,18 +542,14 @@ async function teamScreens() {
     await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.mouse.move(0, 400);
   }
-  // Its group's dot (where its fold-out's arrows were) opens its group picker: its search, No group, each group, New group….
+  // The box with two lines typed: nothing under it but its worktree (no group picker: a session's group is picked on its row).
   if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
-    await page.click(".kanban .composer-label");
     await page.mouse.move(0, 400);
-    await page.locator(".label-menu").waitFor();
     await sleep(300);
     await shot("kanban-box");
-    await page.keyboard.press("Escape");
-    await page.locator(".label-menu").waitFor({ state: "detached" });
     // Task kinds sit to the left of the model picker.
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]").first().waitFor();

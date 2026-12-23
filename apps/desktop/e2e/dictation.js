@@ -170,12 +170,12 @@ async function check(app) {
   await page.getByPlaceholder("Downloading the speech model…").waitFor();
   await update(setup, { type: "listening" });
   await meter.waitFor();
-  // Its group's dot, under the box where its fold-out's arrows were: focus there ends dictation, as in any other control.
-  await page.locator(".kanban .composer-label").focus();
+  // Its worktree picker, under the box: focus there ends dictation, as in any other control.
+  await page.locator('.kanban .new-chat button[aria-label="Worktree"]').focus();
   assert.equal(await stopped(setup), false);
   await update(setup, { type: "finished" });
   await start.waitFor();
-  console.log("ok  Setup progress appears in the task box. Focusing its group's dot stops dictation.");
+  console.log("ok  Setup progress appears in the task box. Focusing its worktree picker stops dictation.");
 
   await input.fill("Review the draft today");
   await input.evaluate((el) => el.setSelectionRange(11, 16));

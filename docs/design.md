@@ -719,8 +719,8 @@ one each at most, every project's alike, kept on this computer (`labels.json`; c
 screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) in its row's group column; your own row's
 a row button (`.task-label-button`, "Group" or "Group: Bugs" for screen readers): with none, No group's ring, only while
 its row's pointed at (hidden, not faded, so nothing else of the row's hover lags behind it); a teammate's, the dot alone
-(`.task-label-dot`), its name its tooltip. In the sidebar, the dot where its row's ⋯ is, while that's hidden. Clicked (or
-the box's dot, Task box), its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
+(`.task-label-dot`), its name its tooltip. In the sidebar, the dot where its row's ⋯ is, while that's hidden. Clicked, its
+picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
 its dot, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
 Back, its name, its colors, nine, evenly spaced; its ⋯'s Delete group, red with a trash can, asked first while sessions are
 in it, "N sessions are in it. They’ll stay, in no group."), then New group… (Cancel and Create at its foot, or Enter), or
@@ -1603,9 +1603,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and worktree, across restarts (Drafts). Switching boards restores the draft immediately.
   Shift+Enter adds a line, and a line more (typed, or pasted) is only that. The box has no fold-out: no Name, Status or
   Priority (the user's call, Dec 21: "remove expansion of the input area completely on the board (no Name field, etc)").
-  In its arrows' place, at the left under the box, its group's dot (`.composer-label`, "Group" or "Group: Bugs" for screen
-  readers): No group's ring till one's picked, then that group's color; clicked, its picker (Group dot) above it; picked,
-  each session the box makes is in it, and it stays picked for the next till another is. A click in the box around its words
+  No group picker under the box: a session it makes is in no group, its group picked on its row (Group dot) (the user's call,
+  Dec 22: "remove the group picker thing under the chatbar it shoundt be there only in columns"). A click in the box around its words
   (its edge, the room by its buttons) puts the cursor in them, never losing it (every input box's: Composer's
   `focusNearest`); a click in the text places the caret there; a control keeps its action. A session's name is the
   model's: its first line stands in until the default model supplies an extremely brief title of one to four plain words,

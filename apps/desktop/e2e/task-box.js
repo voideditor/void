@@ -187,26 +187,14 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     placeholders,
   );
 
-  // ---- its group: a dot at its bottom left, No group's ring till one's picked; clicked, the picker (No group, each group,
-  // New group…); picked, the dot its color. No fold-out: no Name, Status or Priority (the user's call, Dec 21).
+  // ---- no group picker under it: a session's group is picked on its row (the user's call, Dec 22: "remove the group picker
+  // thing under the chatbar"). No fold-out: no Name, Status or Priority (the user's call, Dec 21).
   const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
-  const boxGroup = page.locator(".kanban .composer-label");
-  const unpicked = {
-    label: await boxGroup.getAttribute("aria-label"),
-    ring: await boxGroup.locator(".label-dot[data-hollow]").count(),
+  const bare = {
+    group: await page.locator(".kanban .new-chat .label-dot").count(),
     fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
   };
-  await boxGroup.click();
-  await page.locator(".label-menu").waitFor();
-  const offered = await page.locator(".label-menu .menu-item .label").allInnerTexts();
-  await page.locator(".label-menu .menu-item", { hasText: "Bugs" }).click();
-  await page.locator(".label-menu").waitFor({ state: "detached" });
-  const grouped = { label: await boxGroup.getAttribute("aria-label"), red: await boxGroup.locator('.label-dot[data-color="red"]').count() };
-  check(
-    same(unpicked, { label: "Group", ring: 1, fold: 0 }) && same(offered, ["No group", "Bugs", "New group…"]) && same(grouped, { label: "Group: Bugs", red: 1 }),
-    "the box's group: No group's ring at its bottom left, no fold-out (Name, Status, Priority); clicked, No group, Bugs, New group…; Bugs picked, its red dot",
-    { unpicked, offered, grouped },
-  );
+  check(same(bare, { group: 0, fold: 0 }), "the box: no group picker under it, no fold-out (Name, Status, Priority)", bare);
   // A line more is only a line (Shift+Enter): nothing opens.
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");
@@ -240,8 +228,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const sent = await until(() => saved().find((t) => t.messages?.[0]?.text?.endsWith("Write the release notes\nKeep them short.")), 15000);
   await page.locator(".page-title .bar-title").waitFor({ timeout: 15000 });
   check(
-    !!sent && !sent.unassigned && sent.labelId === "l-bugs",
-    "Enter starts and opens a Session in the group picked, with its multiline description",
+    !!sent && !sent.unassigned && sent.labelId === undefined,
+    "Enter starts and opens a Session, in no group, with its multiline description",
     sent && { unassigned: sent.unassigned ?? null, labelId: sent.labelId ?? null, text: sent.messages[0].text },
   );
   await page.locator(".page-title .crumb").click();
@@ -249,19 +237,27 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await made.waitFor({ timeout: 5000 });
   const returned = {
     first: (await page.locator('.kanban-group[data-group="sessions"] .task-row').first().getAttribute("data-key")) === sent?.id,
-    red: await made.locator('.task-label-button .label-dot[data-color="red"]').count(),
     emptied: (await page.inputValue(box)) === "",
     makes: (await makes.innerText()).trim(),
-    group: await boxGroup.getAttribute("aria-label"),
   };
   check(
-    same(returned, { first: true, red: 1, emptied: true, makes: "Session", group: "Group: Bugs" }),
-    "back on the board: the new session first in Sessions, its red dot; the box emptied, back to Session, its group kept for the next",
+    same(returned, { first: true, emptied: true, makes: "Session" }),
+    "back on the board: the new session first in Sessions; the box emptied, back to Session",
     returned,
   );
 
-  // ---- a row's group, on your own session: its dot a button; clicked, the picker, its group picked out; No group: saved, a
-  // ring for its dot (shown only while the row's pointed at). Its menu: Group › under Rename, no Priority or Status
+  // ---- a row's group, on your own session: its dot a button; clicked, the picker (No group, each group, New group…); Bugs
+  // picked: saved, its red dot; clicked again, Bugs picked out; No group: saved, a ring for its dot (shown only while the row's
+  // pointed at). Its menu: Group › under Rename, no Priority or Status
+  await made.hover();
+  await made.locator(".task-label-button").click();
+  await page.locator(".label-menu").waitFor();
+  const offered = await page.locator(".label-menu .menu-item .label").allInnerTexts();
+  await page.locator(".label-menu .menu-item", { hasText: "Bugs" }).click();
+  await page.locator(".label-menu").waitFor({ state: "detached" });
+  const grouped = await until(() => saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
+  const red = await made.locator('.task-label-button .label-dot[data-color="red"]').count();
+  check(same(offered, ["No group", "Bugs", "New group…"]) && !!grouped && red === 1, "a row's dot, clicked: No group, Bugs, New group…; Bugs picked: saved, its red dot", { offered, grouped: !!grouped, red });
   await made.locator(".task-label-button").click();
   await page.locator(".label-menu").waitFor();
   const inIt = await page.locator(".label-menu .menu-item[data-checked] .label").allInnerTexts();
@@ -278,11 +274,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     "a row's dot, clicked: the picker, Bugs picked out; No group: saved, a ring for its dot; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
-  // The box's group back to none, for what's made below.
-  await boxGroup.click();
-  await page.locator(".label-menu .menu-item", { hasText: "No group" }).click();
-  await page.locator(".label-menu").waitFor({ state: "detached" });
-
   // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
   // its words again on its schedule. Its row a task's (its icon, Repeats', newest first; its menu: Repeats first, its
   // schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.

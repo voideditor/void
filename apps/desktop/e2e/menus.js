@@ -497,7 +497,6 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
     "a task's ⋯": await edgeOf(task("Jot it down").getByRole("button", { name: "More" }), task("Jot it down")),
     "a task's group on its row": await edgeOf(task("Jot it down").getByRole("button", { name: "Group", exact: true }), task("Jot it down")),
     "a bot's ⋯": await edgeOf(bot.getByRole("button", { name: "More" }), bot),
-    "the box's group": await edgeOf(box.locator("button.composer-label")),
     "the box's worktree": await edgeOf(box.locator('button[aria-label="Worktree"]')),
     "what the box makes, by Send": await edgeOf(box.locator('.composer-actions > button[aria-label="Makes"]')),
   };
@@ -513,7 +512,6 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
       // At its right end too, as a task's.
       "a bot's ⋯": "end",
       // At the box's left, where its expander was.
-      "the box's group": "start",
       "the box's worktree": "start",
       "what the box makes, by Send": "end",
     }),

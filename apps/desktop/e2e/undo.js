@@ -82,14 +82,14 @@ async function run(app, page) {
   const menu = await box.inputValue();
   check(menu === "one ", "the Edit menu's Undo: a word taken back, as ⌘Z does", menu);
 
-  // ---- an input (the search of the box's group picker, its dot where the box's fold-out was): the same
-  await page.locator(".kanban .composer-label").click();
-  const search = page.locator(".label-menu .command-input");
+  // ---- an input (the search of the box's model picker): the same
+  await page.locator('.kanban .composer button[aria-label="Model"]').click();
+  const search = page.locator(".command-input").last();
   await search.waitFor({ timeout: 3000 });
   await search.click();
-  await typeWords(page, ["Release ", "notes"]);
+  await typeWords(page, ["Claude ", "Opus"]);
   const searched = await presses(page, search, "Meta+z", 2);
-  check(same(searched, ["Release ", ""]), "an input (the box's group search): a word at a time too", searched);
+  check(same(searched, ["Claude ", ""]), "an input (the box's model search): a word at a time too", searched);
   await page.keyboard.press("Escape");
   await search.waitFor({ state: "detached", timeout: 3000 });
 

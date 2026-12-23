@@ -437,8 +437,8 @@ function newChat() {
       // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
       plus: box(document.querySelector(".new-chat .composer-add")),
       plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
-      // Its group's dot (where its fold-out's arrows were), under the box, in that column.
-      group: box(document.querySelector(".new-chat .composer-label .label-dot")),
+      // No group's dot under it (the user's call, Dec 22: "remove the group picker thing under the chatbar").
+      group: document.querySelector(".new-chat .label-dot") !== null,
     }
   );
 }
@@ -777,24 +777,22 @@ function checkTips(theme, name, list) {
   check(list.length > 0 && off.length === 0, `${theme}: ${name}'s tooltip: whole pixels, its words in its middle`, off);
 }
 
-/** The composer starts with +; under it, its group's dot, its middle the logos' (as wide as its arrows' icon was). */
+/** The composer starts with +, its icon's middle the logos'; no group's dot under it. */
 function checkNewChat(theme, nc) {
   const off = !nc
     ? ["no chats to go on with"]
-    : !nc.plus || !nc.plusIcon || !nc.group
-      ? ["no + or group's dot in the box"]
+    : !nc.plus || !nc.plusIcon || nc.group
+      ? [nc.group ? "a group's dot under the box" : "no + in the box"]
       : [
           ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
           ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),
           ...offBy([
             ["heading's left − logos'", nc.head.left, nc.items[0].icon.x],
-            ["logos' middle − the group's dot's", nc.items[0].icon.cx, nc.group.cx],
             ["gap after the attachment button − 6px", nc.textLeft - nc.plus.r, 6],
           ]),
           ...offBy(
             [
               ...nc.items.map((i) => [`"${i.label.text}" logo's middle − the +'s icon's`, i.icon.cx, nc.plusIcon.cx]),
-              ["the group's dot's middle − the +'s icon's", nc.group.cx, nc.plusIcon.cx],
             ],
             1,
           ),

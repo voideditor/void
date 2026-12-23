@@ -153,8 +153,10 @@ function forgetBoard() {
 }
 
 /** Stop using the old account synchronously. A switch or login already queued may be
- * waiting for a slow response, and the old account may no longer be reachable. */
-function accountChanged() {
+ * waiting for a slow response, and the old account may no longer be reachable. The same account
+ * in again (as the app starts, offline too) is no change: its board stays, reached as it was. */
+function accountChanged(account?: string | null) {
+  if (account && account === (session?.me.id ?? kept?.account)) return;
   const version = ++accountVersion;
   session = null;
   forgetSent(true);

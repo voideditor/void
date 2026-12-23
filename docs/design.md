@@ -2630,7 +2630,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   name, and `ChevronsUpDown` (14, `--muted`: as the Projects heading's +, on the same line, 9 in from the row's end, as from its background's top and bottom) at its right; it opens a menu under it, its right edge at the row's, as wide as what's in it (200 at least, not the row's width) of the account's teams (Owner, `--faint`, beside
   those they own; the one picked by its background) and, after a separator, Invite people…, which opens its dialog
   (Invite people). The team picked is whose shared tasks the Kanban shows, where tasks shared from then on go, and the one its
-  invite link joins.
+  invite link joins. Without the server (offline, or it down), however long, the account stays signed in and its teams are
+  shown as they were last kept, till it's reached again: only signing out, or the server refusing the sign-in, takes them
+  away (the user's call, Dec 23: "why doesnt it say the team in topleft anymore", after an hour without it).
 - **Team billing** is visible to owners in Settings › Team and to paid owners in the invite dialog. Plan shows Free, Free trial or Team and
   a Manage billing button for the owner who can manage it. On Free or Free trial this opens that team’s billing
   page. On Team it opens Stripe. Each team gets its first seat free. Each additional member costs $20 per month.

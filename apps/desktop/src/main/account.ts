@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import type { MessageDirection } from "../shared/teams";
 import type { Database, Device } from "./cloudRows";
 import { NO_PROJECT, type CodeKind, type SetupState, type TeammateMessages } from "../shared/types";
@@ -67,7 +67,7 @@ const device = () => ({ install: installId(), platform: process.platform, arch: 
 let backend: Backend;
 /** The checks' stand-in on data used before (seeded): getting started counts as gone through, so they open on the app. */
 let seeded = false;
-let accountChanged = (): void => {};
+let accountChanged: (account: string | null) => void = () => {};
 let stopBrowser = (): void => {};
 /** The page a sign-in in the browser waits on, to open again (GitHub's Open GitHub). */
 let browserPage: string | null = null;
@@ -122,32 +122,47 @@ function linkedHere(err: unknown): true {
   throw err;
 }
 
+/** The user of a session as Supabase keeps it (its JSON): null for anything else. */
+function keptUser(kept: string | null): { id: string; email?: string } | null {
+  const session: unknown = kept ? JSON.parse(kept) : null;
+  const u = session && typeof session === "object" && "user" in session ? session.user : null;
+  if (!u || typeof u !== "object" || !("id" in u) || typeof u.id !== "string") return null;
+  return "email" in u && typeof u.email === "string" ? { id: u.id, email: u.email } : { id: u.id };
+}
+
 /** Its session kept in account.json, encrypted, so it survives restarts. */
 function supabase(dir: string, encryptor: Encryptor) {
   const kept = jsonFile<Partial<Record<string, string>>>(() => path.join(dir, "account.json"), () => ({}));
-  const client = createClient<Database>(process.env.VOID_SUPABASE_URL || SUPABASE_URL, process.env.VOID_SUPABASE_KEY || SUPABASE_KEY, {
-    auth: {
-      storage: {
-        getItem: async (key) => {
-          const value = (await kept.read())[key];
-          return value ? (await encryptor.decrypt(Buffer.from(value, "base64"))).result : null;
-        },
-        setItem: async (key, value) => {
-          const encrypted = (await encryptor.encrypt(value)).toString("base64");
-          await kept.change((all) => ({ ...all, [key]: encrypted }));
-        },
-        removeItem: async (key) => {
-          await kept.change(({ [key]: _gone, ...rest }) => rest);
-        },
-      },
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      flowType: "pkce",
+  const url = process.env.VOID_SUPABASE_URL || SUPABASE_URL;
+  // The name Supabase gives the session by default (sb-<project>-auth-token), given here to read it back (user).
+  const storageKey = `sb-${new URL(url).hostname.split(".")[0]}-auth-token`;
+  const storage = {
+    getItem: async (key: string) => {
+      const value = (await kept.read())[key];
+      return value ? (await encryptor.decrypt(Buffer.from(value, "base64"))).result : null;
     },
+    setItem: async (key: string, value: string) => {
+      const encrypted = (await encryptor.encrypt(value)).toString("base64");
+      await kept.change((all) => ({ ...all, [key]: encrypted }));
+    },
+    removeItem: async (key: string) => {
+      await kept.change(({ [key]: _gone, ...rest }) => rest);
+    },
+  };
+  const client = createClient<Database>(url, process.env.VOID_SUPABASE_KEY || SUPABASE_KEY, {
+    auth: { storageKey, storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, flowType: "pkce" },
   });
   const { auth } = client;
-  const user = async () => (await auth.getSession()).data.session?.user ?? null;
+  /**
+   * Who's signed in. One whose token can't be renewed for want of the server (offline, or it down) still is, as it's kept
+   * here, till it's renewed: the app and its team shown as they were, never the welcome (the user's call, Dec 23: "why doesnt
+   * it say the team in topleft anymore", after an hour without the server). Signed out only by the user, or by the server's no.
+   */
+  const user = async (): Promise<{ id: string; email?: string } | null> => {
+    const { data, error } = await auth.getSession();
+    if (data.session || !isAuthRetryableFetchError(error)) return data.session?.user ?? null;
+    return keptUser(await storage.getItem(storageKey));
+  };
   const exchange = async (code: string) => ok(await auth.exchangeCodeForSession(code));
   return {
     current: async (): Promise<Account | null> => {
@@ -298,7 +313,7 @@ export function teammateMessages(direction: MessageDirection = "incoming", value
   return backend.teammateMessages(direction === "outgoing" ? "outgoing_agent_messages" : "teammate_messages", value);
 }
 
-export const onAccountChange = (listener: () => void): void => void (accountChanged = listener);
+export const onAccountChange = (listener: (account: string | null) => void): void => void (accountChanged = listener);
 
 /**
  * The app's usage data goes to the account's person in PostHog. Kept on the account, not waited for (offline, next time):
@@ -308,7 +323,7 @@ async function signedIn(): Promise<void> {
   const account = await currentAccount();
   identify(account);
   if (!account) return;
-  accountChanged();
+  accountChanged(account.id);
   void Promise.all([backend.deviceSeen(), backend.analytics(!privacyMode()), backend.linkGitHub()]).catch((err: unknown) =>
     console.error("couldn't update the account:", err instanceof Error ? err.message : err),
   );
@@ -422,7 +437,7 @@ export async function registerSetup(dir: string) {
     signOut: async () => {
       await backend.signOut();
       identify(null);
-      accountChanged();
+      accountChanged(null);
       return state();
     },
     finishConnections: async () => {

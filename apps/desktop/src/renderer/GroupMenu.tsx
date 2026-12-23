@@ -1,175 +1,146 @@
 import clsx from "clsx";
-import { ChevronLeft, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState, type ReactElement, type ReactNode, type SyntheticEvent } from "react";
-import { flushSync } from "react-dom";
-import { LABEL_COLORS, SYMBOLS, type Label, type Look } from "../shared/labels";
+import { Popover } from "radix-ui";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from "react";
+import { LABEL_COLORS, LOOKS, sameLook, SYMBOLS, type Label, type Look } from "../shared/labels";
 import type { ThreadInfo } from "../shared/types";
-import { useConfirm } from "./ConfirmDialog";
-import { deleteLabel, editLabel, makeLabel, nextLook, renameLabel, setLabel, usesOf } from "./labels";
-import { Dropdown, numbered, useMenuKit, type MenuEntry } from "./RightClickMenu";
+import { freeTag, groupOf, labelFor, renameLabel, setLabel } from "./labels";
+import { usePopupBounds } from "./popups";
+import type { MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { BlankTagIcon, GroupIcon } from "./ui/GroupIcon";
 import { Keys } from "./ui/Keys";
 
 /**
- * The group menu (docs/design.md, Group tag): a row's tag's (LabelPicker) and its menu's Group › alike, one panel in a Radix
- * menu, its entries that menu's; and a row's tag (RowGroup).
+ * The group picker (docs/design.md, Group tag), a row's tag's and its menu's Group ›'s alike: every look a group can have, at
+ * once, a group each (the user's call, Dec 23: "not be a dropdown row-like menu but instead just shw all of the icon colors that
+ * you can ever pick (linear, colors) in 1-2 rows and you can give each one a particular title"), and the picked one's title.
  */
-
-/** What a group menu changes: which is picked (null: None), and what picking one does. */
-type Picking = { labels: Label[]; picked: (id: string | null) => boolean; onPick: (id: string | null) => void };
 
 /** A row's group changed from its tag: all the groups, and what picking one does (to a picked row's, every one picked). */
 export type Relabel = { labels: Label[]; onChange: (id: string | null) => void };
 
-const NEW = "__new__";
-
-/** Shuts the menu `el`'s in, as Escape does (Radix's, on the document): before a question of its own. */
-const shut = (el: Element) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-
-/** Kept from the entry it's in: a press on a button there never chooses the entry (Radix's, on the pointer's up or a click). */
-const own = (e: SyntheticEvent) => e.stopPropagation();
-
-/** A status symbol's name, as a group of it is named at first; a tag's, none. */
-const symbolName = (look: Look) => (look.icon === "tag" ? "" : (SYMBOLS.find((s) => s.icon === look.icon)?.name ?? ""));
-
-/** Its list (GroupList), or in its place a group's page: a new one's, or one's to edit (GroupPage). */
-function GroupsMenu(props: Picking) {
-  const [page, setPage] = useState<string | null>(null);
-  const edited = props.labels.find((l) => l.id === page);
-  if (page === NEW || edited) return <GroupPage key={page} label={edited ?? null} labels={props.labels} onBack={() => setPage(null)} onMade={(id) => props.onPick(id)} />;
-  return <GroupList {...props} onEdit={setPage} onNew={() => setPage(NEW)} />;
-}
-
 /**
- * None, its word where the groups' names start but no icon (the user's call, Dec 23: "the no group shouldnt have an icon"); each
- * group by its look and its name, the one picked by its background, its key at its right (1 to 9, in order), or while it's
- * pointed at, Edit and Delete there; then New, no line over it (the user's calls, Dec 23: "dont have a fucking searchbar for
- * group picker", "Create New should be just New and sohuldnt have a divider between them").
+ * What a picker changes: the groups; the one its sessions are all in (`picked`), or whether they're all in none (`none`); what
+ * picking one does; `close`, it shut (`from`, what's in it). `focus`: the picked look focused as it opens (a popover's; a
+ * submenu opened from the keys has it so too).
  */
-function GroupList({ labels, picked, onPick, onEdit, onNew }: Picking & { onEdit: (id: string) => void; onNew: () => void }) {
-  const kit = useMenuKit();
-  const confirm = useConfirm();
-  /** Deleted at once if it's on nothing, the menu still open; else once the user says so, the menu shut first. */
-  const remove = async (label: Label, from: Element) => {
-    const used = usesOf(label.id);
-    if (used > 0) {
-      shut(from);
-      const description = `${used === 1 ? "1 session is" : `${used} sessions are`} in it. They’ll stay, in no group. Can’t be undone.`;
-      if (!(await confirm({ title: `Delete “${label.name}”?`, description, action: "Delete", danger: true }))) return;
-    }
-    deleteLabel(label.id);
+type Picking = { labels: Label[]; picked: Label | null; none: boolean; onPick: (id: string | null) => void; close: (from: Element) => void; focus?: boolean };
+
+/** Shuts the menu `el`'s in, as Escape does (Radix's, on the document). */
+const shut = (el: Element) => el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+/** The tags, a row; under them, the status symbols, None at the row's end. */
+const TAGS = LABEL_COLORS.length;
+
+/** What a look is, said: "Red tag", or a status symbol's name ("Done"). */
+const lookWords = (look: Look) => (look.icon === "tag" ? `${look.color.charAt(0).toUpperCase()}${look.color.slice(1)} tag` : (SYMBOLS.find((s) => s.icon === look.icon)?.name ?? ""));
+
+/** A look's title: its group's, else what it is. */
+const titleOf = (labels: Label[], look: Look) => labelFor(labels, look)?.name || lookWords(look);
+
+/** Which of its choices a button is: a look, by its place in LOOKS, or None. */
+const choiceOf = (el: EventTarget | null) => (el instanceof HTMLElement ? el.dataset.look : undefined);
+
+/** Where an arrow key takes the focus from a look (`at`, its place): to the one beside it, or above or below it. */
+const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - TAGS, ArrowDown: at + TAGS });
+
+function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Picking) {
+  const root = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  // A title typed with none picked: the look picked next takes it.
+  const pending = useRef("");
+  // Clicked, a look's title is there to type at once; while it's typed in, no look's tooltip (Escape the picker's, not a tooltip's).
+  const [titling, setTitling] = useState(false);
+  const [typing, setTyping] = useState(false);
+  /** `choice` picked: a look's group (made, its first time, with what's typed for it), or none. */
+  const choose = (choice: string) => {
+    const look = LOOKS[Number(choice)];
+    if (!look) return onPick(null);
+    const titled = picked ? "" : pending.current;
+    pending.current = "";
+    const group = groupOf(look, titled);
+    if (titled.trim()) renameLabel(group.id, titled);
+    onPick(group.id);
+  };
+  /** Picked as a click picks: its title then to type, the picker open. */
+  const pickToTitle = (choice: string) => {
+    choose(choice);
+    setTitling(true);
+    field.current?.focus();
+    field.current?.select();
+  };
+  const buttons = () => [...(root.current?.querySelectorAll<HTMLButtonElement>("button[data-look]") ?? [])];
+  // Open from the keys (a popover, or a submenu G opened, its focus on it), the picked one focused, the arrows then going round.
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      const menu = root.current?.closest('[role="menu"]');
+      if (!focus && !(menu && document.activeElement === menu)) return;
+      const at = root.current;
+      (at?.querySelector<HTMLButtonElement>('button[aria-pressed="true"]') ?? at?.querySelector<HTMLButtonElement>("button[data-look]"))?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus]);
+  /** Its own keys, not its menu's (finding an entry by its words, Tab kept out): the arrows, a look's number, Enter. Escape shuts it. */
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") return;
+    e.stopPropagation();
+    const choice = choiceOf(e.target);
+    if (choice === undefined) return;
+    const all = buttons();
+    const at = all.findIndex((b) => b === e.target);
+    const to = moves(at)[e.key];
+    if (to !== undefined) all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
+    else if (/^[1-9]$/.test(e.key)) {
+      choose(String(Number(e.key) - 1));
+      close(e.currentTarget);
+    } else if (e.key === "Enter" || e.key === " ") pickToTitle(choice);
+    else return;
+    e.preventDefault();
+  };
+  const look = (l: Look, i: number) => {
+    const key = i < 9 ? String(i + 1) : undefined;
+    const title = titleOf(labels, l);
+    return (
+      // Its title over the tags, under the status symbols: never over the other row's looks.
+      <Tip key={i} passive off={typing} side={i < TAGS ? "top" : "bottom"} label={<>{title}{key && <Keys keys={key} className="tip-keys" />}</>}>
+        <button
+          type="button"
+          className={clsx("icon-button small group-look", picked && sameLook(picked, l) && "on")}
+          aria-label={title}
+          aria-pressed={!!picked && sameLook(picked, l)}
+          data-look={i}
+          data-key={key}
+          // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, its title's there to type.
+          onClick={(e) => (e.detail === 0 ? (choose(String(i)), close(e.currentTarget)) : pickToTitle(String(i)))}
+        >
+          <GroupIcon look={l} />
+        </button>
+      </Tip>
+    );
   };
   return (
-    <div className="group-menu">
-      <kit.Item className="menu-item" data-checked={picked(null) || undefined} onSelect={() => onPick(null)}>
-        <span className="group-none" />
-        <span className="label">None</span>
-      </kit.Item>
-      {labels.map((label, i) => (
-        <GroupItem key={label.id} label={label} index={i} picked={picked(label.id)} onPick={() => onPick(label.id)} onEdit={() => onEdit(label.id)} onDelete={(from) => void remove(label, from)} />
-      ))}
-      <kit.Item
-        className="menu-item"
-        onSelect={(e) => {
-          e.preventDefault();
-          onNew();
-        }}
-      >
-        <Plus size={14} />
-        <span className="label">New</span>
-      </kit.Item>
-    </div>
-  );
-}
-
-function GroupItem({ label, index, picked, onPick, onEdit, onDelete }: { label: Label; index: number; picked: boolean; onPick: () => void; onEdit: () => void; onDelete: (from: Element) => void }) {
-  const kit = useMenuKit();
-  const { key } = numbered(index);
-  return (
-    <kit.Item className="menu-item group-item" data-key={key} aria-keyshortcuts={key} data-checked={picked || undefined} onSelect={onPick}>
-      <GroupIcon look={label} />
-      <span className="label">{label.name}</span>
-      <span className="group-end">
-        {key && <Keys keys={key} className="menu-key" hidden />}
-        <span className="group-actions">
-          <EntryButton label={`Edit ${label.name}`} run={onEdit}>
-            <Pencil size={12} />
-          </EntryButton>
-          <EntryButton label={`Delete ${label.name}`} run={onDelete}>
-            <Trash2 size={12} />
-          </EntryButton>
-        </span>
-      </span>
-    </kit.Item>
-  );
-}
-
-/** A button at an entry's right (a group's Edit, its Delete), the pointing hand over it: it does what it says, the entry kept lit. */
-function EntryButton({ label, run, children }: { label: string; run: (from: Element) => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className="row-button group-action"
-      aria-label={label}
-      tabIndex={-1}
-      onPointerDown={own}
-      onPointerUp={own}
-      // The focus stays on the entry, so it stays lit.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={(e) => {
-        own(e);
-        run(e.currentTarget);
-      }}
-    >
-      {children}
-    </button>
-  );
-}
-
-const TAGS: Look[] = LABEL_COLORS.map((color) => ({ icon: "tag", color }));
-const STATUSES: Look[] = SYMBOLS.map(({ icon, color }) => ({ icon, color }));
-const lookName = (look: Look) => symbolName(look) || `${look.color.charAt(0).toUpperCase()}${look.color.slice(1)} tag`;
-
-/**
- * The looks a group can have (the user's call, Dec 23): a row of tags, one in each color, flat; under it, Linear's status
- * symbols, each in its own color. Each a small icon button, the one picked by its background.
- */
-function Looks({ look, onPick }: { look: Look; onPick: (look: Look) => void }) {
-  return (
-    <div className="group-looks" role="group" aria-label="Look">
-      {[TAGS, STATUSES].map((looks) => (
-        <div key={looks[0]?.icon} className="group-looks-row">
-          {looks.map((l) => {
-            const on = l.icon === look.icon && (l.icon !== "tag" || l.color === look.color);
-            return (
-              <button key={`${l.icon} ${l.color}`} type="button" className={clsx("icon-button small group-look", on && "on")} aria-label={lookName(l)} aria-pressed={on} onClick={() => onPick(l)}>
-                <GroupIcon look={l} />
-              </button>
-            );
-          })}
-        </div>
-      ))}
+    <div ref={root} className="group-picker" role="group" aria-label="Group" onKeyDown={onKeyDown}>
+      <div className="group-looks-row">{LOOKS.slice(0, TAGS).map(look)}</div>
+      <div className="group-looks-row">
+        {LOOKS.slice(TAGS).map((l, i) => look(l, TAGS + i))}
+        <button type="button" className={clsx("group-none", none && "on")} aria-pressed={none} data-look="none" onClick={() => pickToTitle("none")}>
+          None
+        </button>
+      </div>
+      <TitleField key={picked?.id ?? "none"} inputRef={field} label={picked} labels={labels} focus={titling} pendingRef={pending} onTyping={setTyping} onTitle={(look) => choose(String(LOOKS.indexOf(look)))} close={close} />
     </div>
   );
 }
 
 /**
- * A group's page, in its menu's place (no modes: its name's field is simply there): Back and its title, its looks (Looks), its
- * name. A look picked puts the cursor back in the name. A new one's (`label` null): a status symbol picked names it, while its
- * name's empty or the last symbol's; Cancel and Create at its foot, or Enter (with no name, the cursor put in it). A group's
- * own: what's picked or typed is saved as it is, its name as it's left (Enter, Back, elsewhere, or the menu shut).
+ * The picked group's title, simply there (no modes): what's typed is its title, kept as it's left (Enter, elsewhere, the picker
+ * shut). With none picked, what's typed goes to the look picked next, or, Enter, to the first tag with no title (freeTag).
  */
-function GroupPage({ label, labels, onBack, onMade }: { label: Label | null; labels: Label[]; onBack: () => void; onMade: (id: string) => void }) {
-  const kit = useMenuKit();
+function TitleField({ inputRef, label, labels, focus, pendingRef, onTyping, onTitle, close }: { inputRef: RefObject<HTMLInputElement | null>; label: Label | null; labels: Label[]; focus: boolean; pendingRef: RefObject<string>; onTyping: (typing: boolean) => void; onTitle: (look: Look) => void; close: (from: Element) => void }) {
   const [name, setName] = useState(label?.name ?? "");
-  const [look, setLook] = useState<Look>(() => label ?? nextLook(labels));
-  const field = useRef<HTMLInputElement>(null);
-  const create = useRef<HTMLDivElement>(null);
-  // The name as typed, for saving as the page goes (Escape shuts the menu with no blur first).
   const typed = useRef(name);
   const id = label?.id;
-  const rename = () => {
+  const keep = () => {
     if (id) renameLabel(id, typed.current);
   };
   useEffect(
@@ -178,88 +149,86 @@ function GroupPage({ label, labels, onBack, onMade }: { label: Label | null; lab
     },
     [id],
   );
-  const pick = (next: Look) => {
-    setLook(next);
-    const named = !label && (!name.trim() || name.trim() === symbolName(look));
-    if (label) editLabel(label.id, next);
-    // Named for it at once, its name picked out, so what's typed takes its place.
-    else if (named) flushSync(() => setName((typed.current = symbolName(next))));
-    field.current?.focus();
-    if (named) field.current?.select();
-  };
+  // A look clicked: its title picked out, to type over.
+  useEffect(() => {
+    if (!focus) return;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [focus, inputRef]);
   return (
-    // The menu's keys (its entries', finding one by its words, Tab kept out) aren't the page's: every key but Escape stays here.
-    <div className="group-page" onKeyDown={(e) => e.key !== "Escape" && e.stopPropagation()}>
-      <div className="group-page-head">
-        <button type="button" className="icon-button small" aria-label="Back" onClick={() => (rename(), onBack())}>
-          <ChevronLeft size={14} />
-        </button>
-        <span className="group-page-title">{label ? "Edit group" : "New group"}</span>
-      </div>
-      <Looks look={look} onPick={pick} />
-      <input
-        ref={field}
-        className="input"
-        aria-label="Group name"
-        placeholder="Group name"
-        value={name}
-        autoFocus
-        onChange={(e) => setName((typed.current = e.target.value))}
-        onBlur={rename}
-        onKeyDown={(e) => {
-          if (e.key !== "Enter") return;
-          e.preventDefault();
-          if (!label) return create.current?.click();
-          rename();
-          onBack();
-        }}
-      />
-      {!label && (
-        <div className="group-page-foot">
-          <button type="button" className="button small" onClick={onBack}>
-            Cancel
-          </button>
-          <kit.Item
-            ref={create}
-            className="button primary small menu-button"
-            onSelect={(e) => {
-              if (name.trim()) return onMade(makeLabel(name, look).id);
-              e.preventDefault();
-              field.current?.focus();
-            }}
-          >
-            Create
-          </kit.Item>
-        </div>
-      )}
-    </div>
+    <input
+      ref={inputRef}
+      className="input"
+      aria-label="Title"
+      placeholder="Title"
+      value={name}
+      onChange={(e) => {
+        setName((typed.current = e.target.value));
+        if (!id) pendingRef.current = e.target.value;
+      }}
+      onFocus={() => onTyping(true)}
+      onBlur={() => {
+        onTyping(false);
+        keep();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const free = id ? undefined : freeTag(labels);
+        if (free && typed.current.trim()) onTitle(free);
+        else keep();
+        close(e.currentTarget);
+      }}
+    />
   );
 }
 
 /**
- * A menu's Group › for sessions (`chats`, one or many picked): None picked while none of them is in a group, a group while all
- * of them are. G opens it, and a group's number (1 to 9, in order) picks it: right-click, G, 1, the first (the user's call, Dec
- * 22).
+ * A menu's Group › for sessions (`chats`, one or many picked): its look picked while all of them are in one group, None while
+ * none of them is in one. G opens it, and a look's number (1 to 9, the tags in order) picks it: right-click, G, 1, the first,
+ * the menu shut (the user's call, Dec 22).
  */
 export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
   const ids = chats.map((c) => c.id);
-  const known = (id: string | undefined) => id !== undefined && labels.some((l) => l.id === id);
-  const picked = (id: string | null) => chats.length > 0 && chats.every((c) => (id === null ? !known(c.labelId) : c.labelId === id));
-  return { label: "Group", key: "g", submenu: [{ id: "groups", panel: <GroupsMenu labels={labels} picked={picked} onPick={(id) => setLabel(ids, id)} /> }] };
+  const groups = chats.map((c) => labels.find((l) => l.id === c.labelId) ?? null);
+  const [first = null] = groups;
+  const picked = groups.every((g) => g === first) ? first : null;
+  const none = groups.length > 0 && groups.every((g) => g === null);
+  return { label: "Group", key: "g", submenu: [{ id: "groups", panel: <GroupPicker labels={labels} picked={picked} none={none} onPick={(id) => setLabel(ids, id)} close={shut} /> }] };
 }
 
-/** The group menu from `trigger` (a row's tag), lined up with its left edge, as a menu from a button at a row's start is. */
+/**
+ * The group picker from `trigger` (a row's tag), lined up with its left edge, as a menu from a button at a row's start is. Not
+ * modal: a click elsewhere shuts it and does what it does (the next row's tag, its own picker). Opened from the keys, its picked
+ * look's focused; clicked open, the focus stays.
+ */
 export function LabelPicker({ labels, value, onChange, trigger }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void; trigger: ReactElement }) {
-  return <Dropdown align="start" entries={[{ id: "groups", panel: <GroupsMenu labels={labels} picked={(id) => id === value} onPick={onChange} /> }]} trigger={trigger} />;
+  const bounds = usePopupBounds();
+  const [open, setOpen] = useState(false);
+  const [byKeys, setByKeys] = useState(false);
+  const picked = labels.find((l) => l.id === value) ?? null;
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen} modal={false}>
+      <Popover.Trigger asChild onPointerDown={() => setByKeys(false)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setByKeys(true)}>
+        {trigger}
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content className="menu group-picker-menu" align="start" side="bottom" sideOffset={4} {...bounds} onOpenAutoFocus={(e) => e.preventDefault()}>
+          <GroupPicker labels={labels} picked={picked} none={!picked} onPick={onChange} close={() => setOpen(false)} focus={byKeys} />
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
 }
 
 /**
  * A session's group where its row starts, before its title (`className`, its place there): yours, a button, its tag or status
- * symbol (with none, the blank tag, only while the row's pointed at or its menu's open), whose menu changes it (`relabel`); a
- * teammate's, its look alone, its name its tooltip.
+ * symbol (with none, the blank tag, only while the row's pointed at or its picker's open), whose picker changes it (`relabel`); a
+ * teammate's, its look alone, its title its tooltip.
  */
 export function RowGroup({ label, relabel, className }: { label: Label | undefined; relabel: Relabel | undefined; className: string }) {
-  const name = label ? `Group: ${label.name}` : "Group";
+  const title = label && (label.name || lookWords(label));
+  const name = title ? `Group: ${title}` : "Group";
   if (relabel) {
     const button = (
       <button type="button" className="row-button group-button" aria-label={name} data-empty={label ? undefined : ""}>
@@ -275,7 +244,7 @@ export function RowGroup({ label, relabel, className }: { label: Label | undefin
   return (
     <span className={className}>
       {label && (
-        <Tip label={label.name}>
+        <Tip label={title}>
           <span className="group-mark" role="img" aria-label={name}>
             <GroupIcon look={label} />
           </span>

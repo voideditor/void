@@ -1,5 +1,4 @@
-import { useId } from "react";
-import type { Look } from "../../shared/labels";
+import { tintOf, type Look } from "../../shared/labels";
 
 /**
  * A group's tag (the user's call, Dec 23: "a solid tag symbol like a bag tag super simple, rounded design"): a tag tilted as one's
@@ -10,23 +9,22 @@ const TAG = "M1.25 3.45Q1.25 1.25 3.45 1.25H5.5Q7 1.25 8.06 2.31L11.05 5.3Q12.75
 const HOLE = { cx: 3.75, cy: 3.75 };
 const HOLE_CUT = "M2.4 3.75a1.35 1.35 0 1 0 2.7 0a1.35 1.35 0 1 0-2.7 0Z";
 
-/** Linear's status symbols' circle, 11.5 across as the tag is: a ring's line 1.5 wide on it, or solid. */
+/**
+ * The status symbols, as GitHub draws its own (the user's call, Dec 23: "everything gets a cirlce, not filled, in progress has dot
+ * in center done/canceld is circle with check or x"): a ring, 11.5 across as the tag is, its line 1.5; Backlog's of eight
+ * dashes; In progress's a dot in it; Done's a check, its bend soft; Canceled's an ×.
+ */
 const RING = { cx: 7, cy: 7, r: 5, fill: "none", stroke: "currentColor", strokeWidth: 1.5 } as const;
-const SOLID = { cx: 7, cy: 7, r: 5.75, fill: "currentColor" } as const;
-/** What's cut out of a solid one, and its line: done's check, its bend soft, its long arm bowed as a pen's is; canceled's ×. */
-const CUTS = {
-  done: { d: "M3.83 7.26L5.35 8.78C5.81 9.24 6.24 9.21 6.6 8.72C7.53 7.43 8.72 6.11 10.17 4.89", width: 2.3 },
-  canceled: { d: "M4.95 4.95L9.05 9.05M9.05 4.95L4.95 9.05", width: 1.5 },
-};
+const MARK = { fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" } as const;
+const CHECK = "M4.6 7.3L5.75 8.45C6.1 8.8 6.43 8.78 6.7 8.4C7.4 7.43 8.3 6.43 9.4 5.5";
+const CROSS = "M5.25 5.25L8.75 8.75M8.75 5.25L5.25 8.75";
 
 /**
- * A group's look, 14 (in a row, before its title; in a menu, before its name): its tag, or its status symbol (Linear's: backlog's
- * circle of dashes, todo's ring, in progress's ring half filled, done's and canceled's solid circle with a check or an × cut
- * out), in its color (tokens.css, --label-*), flat.
+ * A group's look, 14 (in a row, before its title; in its picker): its tag, in its color, flat; or its status symbol (the user's
+ * call, Dec 23: "the linear icons should be uncolored ... done and canceled should be green / red").
  */
 export function GroupIcon({ look, size = 14 }: { look: Look; size?: number }) {
-  const cut = useId();
-  const props = { className: "group-icon", "data-color": look.color, viewBox: "0 0 14 14", width: size, height: size, "aria-hidden": true } as const;
+  const props = { className: "group-icon", "data-color": tintOf(look), viewBox: "0 0 14 14", width: size, height: size, "aria-hidden": true } as const;
   switch (look.icon) {
     case "tag":
       return (
@@ -51,18 +49,15 @@ export function GroupIcon({ look, size = 14 }: { look: Look; size?: number }) {
       return (
         <svg {...props}>
           <circle {...RING} />
-          <path d="M7 4.25a2.75 2.75 0 0 1 0 5.5Z" fill="currentColor" />
+          <circle cx="7" cy="7" r="1.5" fill="currentColor" />
         </svg>
       );
     case "done":
     case "canceled":
       return (
         <svg {...props}>
-          <mask id={cut}>
-            <rect width="14" height="14" fill="#fff" />
-            <path d={CUTS[look.icon].d} fill="none" stroke="#000" strokeWidth={CUTS[look.icon].width} strokeLinecap="round" strokeLinejoin="round" />
-          </mask>
-          <circle {...SOLID} mask={`url(#${cut})`} />
+          <circle {...RING} />
+          <path {...MARK} d={look.icon === "done" ? CHECK : CROSS} />
         </svg>
       );
   }

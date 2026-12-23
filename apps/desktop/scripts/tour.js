@@ -488,19 +488,19 @@ async function teamScreens() {
     await page.locator(".kanban .task-row:has(.group-button[data-empty])").first().hover();
     await sleep(300);
     await shot("kanban-hover");
-    // A group's tag clicked: its menu (None, each group, New), a group pointed at, its Edit and Delete at its right; New, its
-    // page: a tag in each color, Linear's status symbols, its name.
+    // A group's tag clicked: its picker, every look at once (a tag in each color; the status symbols and None), a look pointed
+    // at, its title its tooltip; then its own look clicked, its title under them picked out, to type over.
     await page.locator(".kanban .task-row .group-button:not([data-empty])").first().click();
-    await page.locator(".group-menu").waitFor();
-    await page.locator(".group-menu .group-item").nth(1).hover();
+    await page.locator(".group-picker").waitFor();
+    await page.locator('.group-picker .group-look[aria-label="Save for later"]').hover();
+    await page.locator(".tooltip").waitFor();
     await sleep(200);
     await shot("kanban-group-picker");
-    await page.locator(".group-menu .menu-item", { hasText: "New" }).click();
-    await page.locator(".group-page .group-looks").waitFor();
+    await page.locator('.group-picker .group-look[aria-pressed="true"]').click();
     await sleep(200);
-    await shot("kanban-group-new");
-    for (let i = 0; i < 3 && (await page.locator(".group-page").count()); i++) await page.keyboard.press("Escape");
-    await page.locator(".group-page").waitFor({ state: "detached" });
+    await shot("kanban-group-title");
+    await page.keyboard.press("Escape");
+    await page.locator(".group-picker").waitFor({ state: "detached" });
     const mod = process.platform === "darwin" ? "Meta" : "Control";
     for (const row of await page.locator(".kanban .task-row:not(.sub)").all().then((rows) => rows.slice(0, 2))) await row.click({ modifiers: [mod] });
     await page.mouse.move(0, 400);

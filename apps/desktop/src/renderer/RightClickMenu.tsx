@@ -35,15 +35,12 @@ type Kit = typeof ContextMenu | typeof DropdownMenu;
 /** The menu a panel's in (a right-click one or a ⋯ one): its buttons are that menu's entries (MenuButton). */
 const KitOf = createContext<Kit>(DropdownMenu);
 
-/** In a menu's panel, that menu's parts (Radix's), for entries of the panel's own (a group menu's: GroupMenu.tsx). */
-export const useMenuKit = () => useContext(KitOf);
-
 /**
  * In a menu's panel, a button that does what it says and closes the menu, as its entries do: one of them (pointed at,
  * --hover's film; Enter picks it too). Repeats' Save, say.
  */
 export function MenuButton({ label, onSelect }: { label: string; onSelect: () => void }) {
-  const kit = useMenuKit();
+  const kit = useContext(KitOf);
   return (
     <kit.Item className="button primary small menu-button" onSelect={onSelect}>
       {label}

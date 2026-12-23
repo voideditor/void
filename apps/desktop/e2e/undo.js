@@ -1,7 +1,7 @@
 // Undo in every box the user types in (docs/design.md, Undo in text; renderer/textUndo.ts): typing taken back a run at a time,
 // not a character at a time (a pause, the caret moved, or typing turned to deleting ends a run); redo puts it back, the next
 // edit drops what's left to redo; the Edit menu's Undo the same; a box the app sets (a sent message cleared) starts again
-// there. In the board's box, a bot's instructions and an input (a new group's name, from a board row's group menu), as a person types: words,
+// there. In the board's box, a bot's instructions and an input (a group's title, in a board row's group picker), as a person types: words,
 // a pause between.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/undo.js
@@ -82,18 +82,17 @@ async function run(app, page) {
   const menu = await box.inputValue();
   check(menu === "one ", "the Edit menu's Undo: a word taken back, as ⌘Z does", menu);
 
-  // ---- an input (a new group's name, from its row's group menu: its tag on the board, shown while its row's pointed at, then
-  // New; the box has none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
+  // ---- an input (a group's title, in its row's group picker: its tag on the board, shown while its row's pointed at; the box
+  // has none: the user's call, Dec 22, "remove the group picker thing under the chatbar"): the same
   const row = page.locator(".kanban .task-row").first();
   await row.hover();
   await row.locator("button.group-button").click();
-  await page.locator(".group-menu .menu-item", { hasText: "New" }).click();
-  const name = page.locator('.group-page input[aria-label="Group name"]');
+  const name = page.locator('.group-picker input[aria-label="Title"]');
   await name.waitFor({ timeout: 3000 });
   await name.click();
   await typeWords(page, ["Release ", "notes"]);
   const named = await presses(page, name, "Meta+z", 2);
-  check(same(named, ["Release ", ""]), "an input (a new group's name): a word at a time too", named);
+  check(same(named, ["Release ", ""]), "an input (a group's title): a word at a time too", named);
   await page.keyboard.press("Escape");
   await name.waitFor({ state: "detached", timeout: 3000 });
 

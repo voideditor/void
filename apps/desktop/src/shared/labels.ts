@@ -6,14 +6,18 @@ export const LABEL_COLORS = ["red", "orange", "yellow", "green", "teal", "blue",
 export type LabelColor = (typeof LABEL_COLORS)[number];
 
 /**
- * A group's look (ui/GroupIcon.tsx): a tag (the user's call, Dec 23: "a solid tag symbol like a bag tag super simple, rounded
- * design"), or one of Linear's status symbols: backlog's dashed circle, todo's empty one, in progress's half filled, done's
- * check and canceled's ×.
+ * A group's look (ui/GroupIcon.tsx): a tag in its color (the user's call, Dec 23: "a solid tag symbol like a bag tag super
+ * simple, rounded design"), or a status symbol, a ring as GitHub draws its own: Backlog's dashed, Todo's empty, In progress's
+ * with a dot in it, Done's with a check, Canceled's with an ×.
  */
 export const LABEL_ICONS = ["tag", "backlog", "todo", "progress", "done", "canceled"] as const;
 export type LabelIcon = (typeof LABEL_ICONS)[number];
 
-/** A label sessions are put under (a group, on screen): its name (in menus), and its look in its color (on their rows). */
+/**
+ * A label sessions are put under (a group, on screen): its look (on their rows) and its title (`name`, maybe none: in its
+ * picker's field and the look's tooltip). One to a look: a status symbol's color is its own (Done's green, Canceled's red, the
+ * others none), whatever's saved.
+ */
 export interface Label {
   id: string;
   name: string;
@@ -21,21 +25,38 @@ export interface Label {
   icon: LabelIcon;
 }
 
-/** A group's look alone: what's picked to make one. */
+/** A group's look alone, a group picked by it. */
 export type Look = Pick<Label, "icon" | "color">;
 
-/** The status symbols to pick from, each in its own color (Linear's), named as its group is at first. */
+/** A look's color as it's drawn: a tag's own; a status symbol's none (`--muted`, as every icon's), but Done's green and Canceled's red. */
+export const tintOf = (look: Look): LabelColor | undefined => {
+  if (look.icon === "tag") return look.color;
+  if (look.icon === "done") return "green";
+  return look.icon === "canceled" ? "red" : undefined;
+};
+
+/** Whether two looks are one: a tag's by its color too, a status symbol's by itself. */
+export const sameLook = (a: Look, b: Look): boolean => a.icon === b.icon && (a.icon !== "tag" || a.color === b.color);
+
+/** The status symbols, each named as its group is at first (its color its drawn one's: GroupIcon's tintOf). */
 export const SYMBOLS: (Look & { name: string })[] = [
   { icon: "backlog", color: "gray", name: "Backlog" },
   { icon: "todo", color: "gray", name: "Todo" },
-  { icon: "progress", color: "yellow", name: "In progress" },
-  { icon: "done", color: "purple", name: "Done" },
-  { icon: "canceled", color: "gray", name: "Canceled" },
+  { icon: "progress", color: "gray", name: "In progress" },
+  { icon: "done", color: "green", name: "Done" },
+  { icon: "canceled", color: "red", name: "Canceled" },
 ];
 
 /**
- * The groups everyone starts with, till they've saved their own (the user's call, Dec 23): Linear's statuses, then Important
- * (a red tag) and Save for later (a blue one). Their ids are their own, so a session put in one before any's saved stays in it.
+ * Every look a group can have, as its picker shows them (the user's call, Dec 23: "just shw all of the icon colors that you can
+ * ever pick (linear, colors) in 1-2 rows and you can give each one a particular title"): a tag in each color, then the status
+ * symbols.
+ */
+export const LOOKS: Look[] = [...LABEL_COLORS.map((color): Look => ({ icon: "tag", color })), ...SYMBOLS.map(({ icon, color }) => ({ icon, color }))];
+
+/**
+ * The groups everyone starts with, till they've saved their own (the user's call, Dec 23): the statuses, then Important (a red
+ * tag) and Save for later (a blue one). Their ids are their own, so a session put in one before any's saved stays in it.
  */
 export const DEFAULT_LABELS: readonly Label[] = [
   ...SYMBOLS.map(({ name, ...look }) => ({ id: name.toLowerCase().replaceAll(" ", "-"), name, ...look })),
@@ -48,7 +69,8 @@ const isIcon = (icon: unknown): icon is LabelIcon => LABEL_ICONS.some((i) => i =
 
 /**
  * Labels as saved (labels.json): none saved yet, the defaults; else every one with an id and a name, as it was. One from before
- * groups had looks is a tag; one in a color not offered, gray. (Orange and blue, offered again, are as they were saved.)
+ * groups had looks is a tag; one in a color not offered, gray. (Orange and blue, offered again, are as they were saved.) Two of
+ * one look (made before a look was a group) both kept: its picker picks the first.
  */
 export function labelsFrom(saved: unknown): Label[] {
   if (saved === null || saved === undefined) return DEFAULT_LABELS.map((label) => ({ ...label }));

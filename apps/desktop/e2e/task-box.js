@@ -251,14 +251,16 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.keyboard.press("1");
   const keyed = await until(async () => (await page.locator(".menu").count()) === 0 && saved().some((t) => t.id === sent?.id && t.labelId === "l-bugs"), 3000);
   check(!!keyed, "its sidebar row right-clicked, then G, 1: in the first group (Bugs), the menu shut", { labelId: saved().find((t) => t.id === sent?.id)?.labelId ?? null, menus: await page.locator(".menu").count() });
-  // Its tag on the board, before its title, a button, red now; clicked, the group menu, its group picked out; None: saved, the
-  // blank tag in its place (shown only while the row's pointed at). Its menu: Group › under Rename, no Priority or Status.
+  // Its tag on the board, before its title, a button, red now; clicked, the group picker (every look at once), its look picked
+  // out; None: saved, the picker open (a title to type) till Escape, the blank tag in its place (shown only while the row's
+  // pointed at). Its menu: Group › under Rename, no Priority or Status.
   await made.locator('.task-lead .group-button .group-icon[data-color="red"]').waitFor({ timeout: 3000 });
   await made.locator(".group-button").click();
-  await page.locator(".group-menu").waitFor();
-  const inIt = await page.locator(".group-menu .menu-item[data-checked] .label").allInnerTexts();
-  await page.locator(".group-menu .menu-item", { hasText: "None" }).click();
-  await page.locator(".group-menu").waitFor({ state: "detached" });
+  await page.locator(".group-picker").waitFor();
+  const inIt = await page.locator('.group-picker button[aria-pressed="true"]').evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+  await page.locator(".group-picker .group-none").click();
+  await page.keyboard.press("Escape");
+  await page.locator(".group-picker").waitFor({ state: "detached" });
   const ungrouped = await until(() => saved().some((t) => t.id === sent?.id && t.labelId === undefined), 3000);
   const ring = await made.locator(".group-button[data-empty] .group-icon.blank").count();
   await made.click({ button: "right" });
@@ -267,7 +269,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".menu").waitFor({ state: "detached" });
   check(
     same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems.indexOf("Group") === rowItems.indexOf("Rename") + 1 && !rowItems.includes("Priority") && !rowItems.includes("Status"),
-    "a row's tag, clicked: the group menu, Bugs picked out; None: saved, the blank tag in its place; its menu: Group under Rename, no Priority or Status",
+    "a row's tag, clicked: the group picker, Bugs's look picked out; None: saved, the blank tag in its place; its menu: Group under Rename, no Priority or Status",
     { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
 

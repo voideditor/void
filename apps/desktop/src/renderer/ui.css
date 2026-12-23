@@ -891,12 +891,12 @@
 }
 
 /*
- * A group's look (ui/GroupIcon.tsx): its tag or status symbol in its color (--label-*), flat, never --muted as an icon before an
- * entry's or a row's words is (an svg's, so it outweighs that); no group's blank tag in --faint.
+ * A group's look (ui/GroupIcon.tsx): a tag in its color (--label-*), flat; a status symbol in --muted, as every icon is, Done's
+ * green and Canceled's red (an svg's rule, so it outweighs an icon's before an entry's words); no group's blank tag in --faint.
  */
 svg.group-icon {
   flex: none;
-  color: var(--label-color);
+  color: var(--label-color, var(--muted));
 }
 
 .group-icon.blank {
@@ -947,106 +947,50 @@ svg.group-icon {
   translate: 0 -50%;
 }
 
-/* The group menu's (GroupMenu.tsx): its list and its pages one width, so nothing moves as one takes the other's place. */
-.group-menu,
-.group-page {
-  width: 230px;
-}
-
-/* None's: no icon, but its room, so its word starts where the groups' names do. */
-.group-none {
-  flex: none;
-  width: 14px;
-}
-
-.group-item > .label {
-  flex: 1;
-}
-
 /*
- * At a group's right, its key; while it's pointed at, Edit and Delete in its place, as far in from the entry's end as from its
- * top and bottom (2), the pointing hand over them.
+ * The group picker (GroupMenu.tsx): every look at once, a group each (the user's call, Dec 23), a row of tags, one in each color,
+ * then the status symbols and None at the row's end; each look an icon button (24, its look 14), the picked one's background
+ * --selected; under them, the picked one's title. The rows' looks start where the title's words do (the field's 8 in, past its
+ * 1 of border).
  */
-.group-end {
-  display: grid;
-  flex: none;
-  place-items: center end;
-  margin-left: auto;
-}
-
-.group-end > * {
-  grid-area: 1 / 1;
-}
-
-/* Its key a pixel up, on its name's baseline, as an entry's own key is (words beside icons). */
-.group-end > .menu-key {
-  position: relative;
-  top: -1px;
-}
-
-.group-actions {
-  display: flex;
-  gap: 2px;
-  margin-right: calc((var(--control-sm) - var(--control-xs)) / 2 - var(--inset-row));
-  visibility: hidden;
-}
-
-.group-item:hover .group-actions {
-  visibility: visible;
-}
-
-.group-item:hover .group-end > .menu-key {
-  visibility: hidden;
-}
-
-.row-button.group-action {
-  width: var(--control-xs);
-  height: var(--control-xs);
-  cursor: pointer;
-}
-
-/*
- * A group's page (New, a group's Edit): Back and its title, its looks (a row of tags, one in each color; under it, the status
- * symbols), its name, then a new one's Cancel and Create at its foot, as a dialog's.
- */
-.group-page {
+.group-picker {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding-bottom: 4px;
-}
-
-.group-page-head {
-  display: flex;
-  align-items: center;
   gap: 4px;
-}
-
-.group-page-title {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  font-weight: var(--weight-medium);
-}
-
-/* Each look an icon button (24), its look 14 in it, the first's where the name's words start (the field's 8 in, past its 1 of border). */
-.group-looks {
-  display: flex;
-  flex-direction: column;
-  padding-left: calc(9px - (var(--control-sm) - 14px) / 2);
+  width: calc(9 * var(--control-sm) + 8px);
 }
 
 .group-looks-row {
   display: flex;
+  padding: 0 4px;
 }
 
 .group-look {
   cursor: pointer;
 }
 
-.group-page-foot {
+/* None: a word, no icon (the user's call, Dec 23: "the no group shouldnt have an icon"), at its row's end, as tall as a look. */
+.group-none {
   display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+  align-items: center;
+  height: var(--control-sm);
+  margin-left: auto;
+  padding: 0 var(--inset-row);
+  border-radius: var(--radius-xs);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.group-none:hover {
+  background: var(--hover);
+}
+
+.group-none.on {
+  background: var(--selected);
+}
+
+.group-picker > .input {
+  margin-top: 4px;
 }
 
 .task-share-icon,
@@ -2280,6 +2224,12 @@ svg.group-icon {
  * on, one would fall on it and darken it.
  */
 /* Never a long line across the window: past 280, its words wrap (a path, anywhere it must). */
+/* A passive one (Tip's `passive`: a group picker's looks) takes no pointer: a click goes through it to what's under it. */
+.tooltip[data-passive],
+[data-radix-popper-content-wrapper]:has(> .tooltip[data-passive]) {
+  pointer-events: none;
+}
+
 .tooltip {
   z-index: 60;
   max-width: 280px;

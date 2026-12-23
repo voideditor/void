@@ -97,8 +97,9 @@ VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`
 `--bot-purple`, `--bot-pink`) have the color their makers pick, one bot to a color in a project: on their badges and the
 tag their comments start with (their robot's `--muted`, as every icon's: Bot icon).
 Groups' colors (`--label-red`, `--label-orange`, `--label-yellow`, `--label-green`, `--label-teal`, `--label-blue`,
-`--label-purple`, `--label-pink`, `--label-gray`: a rainbow and a warm gray, Open Color's 6s) are a session's group's (called a
-group on screen, never a label): its tag's or its status symbol's (Group tag), the same in light and dark. Flat, every one,
+`--label-purple`, `--label-pink`, `--label-gray`: a rainbow and a warm gray, Open Color's 6s) are a session's group's tag's
+(called a group on screen, never a label; Group tag), the same in light and dark; the status symbols are in `--muted`, but
+Done's in `--label-green` and Canceled's in `--label-red`. Flat, every one,
 never a gradient (the user's call, Dec 23: "colors shouldnt be gradient just simple color"; a hue shift till then), and so are
 a row's asking and new-to-you dots (`--dot-asking`, orange; `--dot-new`, blue): a group's tag is told from them by its shape and
 its place, before its row's title, not by its color. A group's name is only in menus and tooltips, never on a row.
@@ -746,40 +747,36 @@ request has only what's new (GitHub takes no more commits on a merged one); its 
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
 one each at most, every project's alike, kept on this computer (`labels.json`; called labels in the code, groups on
-screen). Each has a look (`ui/GroupIcon.tsx`, 14, drawn as our check and copy icons are): a tag (the user's call, Dec 23: "a
-solid tag symbol like a bag tag super simple, rounded design"), tilted as one's drawn, its point at the top left, solid, every
-corner soft, its hole cut out; or one of Linear's status symbols: Backlog's circle of eight dashes, Todo's ring, In progress's
-ring half filled, Done's solid circle with a check cut out, Canceled's with an ×. Tag and circle alike 11.5 across, in the
-group's color, flat (Colors). Everyone starts with Backlog (gray), Todo (gray), In progress (yellow), Done (purple), Canceled
-(gray), Important (a red tag) and Save for later (a blue one), till they've saved groups of their own; a group saved before
-groups had looks is a tag in its color, kept.
+screen). A group is a look, and its title (the user's call, Dec 23: "show all of the icon colors that you can ever pick (linear,
+colors) in 1-2 rows and you can give each one a particular title"). The looks (`ui/GroupIcon.tsx`, 14, 11.5 across, our own,
+drawn for 14): a tag in each color (the user's call, Dec 23: "a solid tag symbol like a bag tag super simple,
+rounded design"), tilted as one's drawn, its point at the top left, solid, every corner soft, its hole cut out, flat (Colors);
+and the status symbols, rings as GitHub draws its own, never filled (Dec 23: "everything gets a cirlce, not filled"): Backlog's
+of eight dashes, Todo's empty, In progress's with a dot in it, Done's with a check, Canceled's with an ×, in `--muted` as every
+icon is, but Done's green and Canceled's red (Dec 23: "the linear icons should be uncolored ... done and canceled should be
+green / red"). Everyone starts with Backlog, Todo, In progress, Done, Canceled, Important (the red tag) and Save for later (the
+blue one), till they've saved groups of their own; one saved before groups had looks is a tag in its color, kept (two of one
+look, both kept: its picker picks the first).
 
 On a row, its look is before its title, where the row's icon goes (the board's first column, where its heading's name starts;
 the sidebar's 14 before its words, as New's +); its status is at the row's other end (Task row). Your own row's is a row button
 (`.group-button`, "Group" or "Group: Bugs" for screen readers): with none, the blank tag, the tag's outline dashed and its
-hole, in `--faint` (`BlankTagIcon`), only while its row's pointed at or its menu's open (hidden, not faded, so nothing else of
-the row's hover lags behind it); a teammate's, its look alone (`.group-mark`), its name its tooltip. Clicked, the group menu
-(`LabelPicker`, 240 wide), lined up with the button's left edge, as a menu from a row's start is. A row's menu's Group › has
-the same menu. Its key is G, and its first nine groups' are their numbers, 1 to 9, in its order (None's none), so a group's
-put on from the keys alone: right-click, G (its submenu open, the focus in it), 1, the first, the menu shut (the user's call,
-Dec 22: "right click and press G 1 and just have that label apply"); the sidebar's and the board's alike, its ⋯ too, and
-several picked at once.
+hole, in `--faint` (`BlankTagIcon`), only while its row's pointed at or its picker's open (hidden, not faded, so nothing else
+of the row's hover lags behind it); a teammate's, its look alone (`.group-mark`), its title its tooltip. Clicked, the group
+picker (`LabelPicker`), lined up with the button's left edge, as a menu from a row's start is; not modal, so a click elsewhere
+(the next row's tag) shuts it and does what it does. A row's menu's Group › is the same picker.
 
-The group menu: no search (the user's call, Dec 23: "dont have a fucking searchbar for group picker"). None first, no icon,
-its word where the groups' names start (Dec 23: "the no group shouldnt have an icon", "dont hve it be 2 words just say None");
-then each group by its look and its name, the one picked by its background, its key at its right; pointed at, Edit (a pencil)
-and Delete (a trash can) there in its key's place, icon buttons 20 square, 2 in from its end, the pointing hand over them
-(Dec 23: "edit and delete buttons should be on the riht cursor pointer"); then New (`Plus`), no line over it (Dec 23: "Create
-New should be just New and sohuldnt have a divider between them"). Delete takes a group on nothing away at once, the menu
-open; one sessions are in, the menu shut, is asked first: "N sessions are in it. They’ll stay, in no group." Edit and New
-open a group's page in the menu's place: Back and its title (Edit group, New group); its looks, a row of tags, one in each
-color, a rainbow then gray, and under it the status symbols, each in its own color, each a small icon button (24, its look
-14), the one picked by its background, the first's look where the name's words start; then its name's field, simply there (no
-mode to start typing in), the cursor in it. A look picked puts the cursor back in the name; on a new one, a status symbol
-picked names it (In progress), its words picked out to type over, while its name's empty or the last symbol's. A new one's
-Cancel and Create are at its foot, as a dialog's (Create with no name puts the cursor in it; Enter is Create), it made in the
-look picked (a tag in the first color no tag has yet, at first) and the sessions put in it; a group's own page saves what's
-picked or typed as it is, Enter or Back taking it back to the list.
+The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no search, no New, nothing to delete): every look at
+once, in two rows, the tags, then the status symbols and None at the row's end (a word, no icon: "the no group shouldnt have an
+icon", "just say None"), each an icon button (24, its look 14), the one picked by its background, its title its tooltip (over
+the tags, under the symbols, so never over the other row; shut as the pointer leaves it, a click going through it: `Tip`'s
+`passive`); under them, the picked one's title, a field simply there (no mode to start typing in). A look clicked is picked at
+once (its group made, untitled, its first time) and its title's there to type, picked out; what's typed is its title (blank:
+none), kept as the picker's left (Enter, which shuts it, elsewhere, Escape). With none picked, a title typed goes to the look
+picked next, or, Enter, to the first tag with no title. Opened from the keys (Enter on its tag; G in a row's menu), its picked
+look's focused, the arrows going round them, Enter picking one; the tags' numbers, 1 to 9, pick one and shut it: right-click,
+G, 1, the first (the user's call, Dec 22: "right click and press G 1 and just have that label apply"), the sidebar's and the
+board's alike, its ⋯ too, and several picked at once.
 
 ### State icon — `StateIcon`, `.state-icon`
 
@@ -1085,14 +1082,11 @@ no entry (Empty). An item whose name doesn't say what it does has a tooltip
 while it's pointed at, all of the item pointed at for it (Picker's `tip`, `.menu-item-tip`), as Makes' do: beside the
 menu, 6 from its edge, at its right where there's room, else at its left, level with the item; Escape shuts the menu
 with one showing as without. An item can lead to more in the menu's own place (its entries
-change, it stays open), as Existing GitHub Repo does, or a group menu's Edit and New (a page of their own, Back to its list),
-or beside it (a submenu, a `ChevronRight` at its right), as New project does in a menu of other things. An entry's own
-buttons (a group's Edit and Delete) are at its right, in its key's place, shown while it's pointed at: icon buttons 20 square,
-2 in from its end, `--muted`, `--selected` behind one pointed at, the pointing hand over them; pressed, they never choose the
-entry. A submenu opens at its menu's right, where there's room in the window, else at
+change, it stays open), as Existing GitHub Repo does, or beside it (a submenu, a `ChevronRight` at its right), as New
+project does in a menu of other things. A submenu can be a picker of its own instead of entries (Group ›: the group picker). A submenu opens at its menu's right, where there's room in the window, else at
 its left. On a chat's page with the browser beside it (a view drawn over the page, which would hide them), a menu and a
 tooltip stay in the chat's pane instead. One that removes or deletes (Remove…, Delete…) is in `--danger`, its icon too,
-not `--muted` (an entry's own Delete, an icon button, as every hover button: `--muted`). A list
+not `--muted`. A list
 searched (the models) fades only at its end, so nothing under its search looks like a shadow.
 
 The model menu (`ModelPicker`), in `--text-sm`, its rows and search 24 tall (`.compact`'s), one size, 180 wide (as narrow as Effort, its longest level beside it, leaves room for) and 280
@@ -1210,7 +1204,9 @@ and gives it focus back. Every tooltip is one of
 these (`Tip`), never a native one: no `title` attribute (an iframe's, for screen readers, is none), no SVG with its own
 `<title>` (a logo's taken off). `Tip`'s `cut`: only while what it's on is cut short (an ellipsis), saying it whole (a
 model menu's long name). Over its thing's middle; on a row as wide as the sidebar (Projects, whose words don't say it
-shows every project's tasks), `align` end: its right edge at the row's.
+shows every project's tasks), `align` end: its right edge at the row's. Over things side by side (a group picker's looks),
+`passive`: shut as the pointer leaves its thing, a click going through it to what's under it; `off` while what's beside them
+is typed in (the picker's title), so Escape is the picker's.
 
 ### Find — `FindBar`, `.find-bar` (`renderer/find/`)
 
@@ -1632,7 +1628,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   board order: newest written to first (the user's call, Dec 21). Teammates’ sessions stay on the board. Archived sessions
   are in Settings. With none, nothing shows under it and nothing says so (the user's call, Dec 20: "just dont say these
   things"). Its group's tag or status symbol (Group tag) sits to the left of the title, a button (with none, the blank tag
-  while it's pointed at), its menu the group menu, lined up with its left edge.
+  while it's pointed at), its menu the group picker, lined up with its left edge.
   Keep its space when there’s no group and when renaming. A clipped title stays faded on hover, without a tooltip.
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
@@ -2710,7 +2706,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and until when (`list_chats`), visible messages (`search_chats`), and paged history (`read_chat`).
   Tool details are available only for local chats. The default scope is the current team. An explicit request
   can include every team the user belongs to. The current chat is always excluded. Each of this computer's sessions has a
-  `group` field, the group the user put it in, as its name then its look (`Bugs (red tag)`, `Done (purple check circle)`), for
+  `group` field, the group the user put it in, as its title then its look (`Bugs (red tag)`, `Done (green check circle)`; with no title, its look alone), for
   an agent chat, a background agent or a side chat its session's (`agent/groups.ts`); the `group` filter takes a name, a color
   or a look. Groups stay on the
   computer, so the team's chats are in none. A session's own system prompt names its group too (none, nothing said), its

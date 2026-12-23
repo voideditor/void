@@ -1,6 +1,6 @@
 // A tool's call that hangs ends by itself, saying how long it had: a web page that never ends, a plugin that never answers,
 // a browser page held up, or that never loads, git stuck, a stopped command's leftover with its output still open. And neither the
-// board nor a chat's save waits for a project whose git is stuck.
+// board, a lookup of chats nor a chat's save waits for a project whose git is stuck.
 // Usage: node e2e/time-limits.js
 const { after, test } = require("node:test");
 const assert = require("node:assert/strict");
@@ -38,7 +38,7 @@ mock("electron", { app: { isPackaged: false } });
 mock("ipc", { emit: (event) => page.emit(event), stateAnswer: (state) => state });
 mock("ai", { replyingThreads: () => [], stoppingThreads: () => [], replyStarts: () => ({}) });
 mock("agent/reports", {});
-mock("cloud", { cloudState: () => ({ currentTeam: "team" }), projectByRepo: new Map(), remoteTasks: () => [] });
+mock("cloud", { cloudSession: () => null, cloudState: () => ({ currentTeam: "team" }), projectByRepo: new Map(), remoteTasks: () => [] });
 mock("data", {
   dataFile: (name, empty) => jsonFile(() => path.join(dir, name), empty),
   store: {
@@ -52,6 +52,7 @@ mock("browser", {
   agentTab: () => ({ cdp: {}, view: { webContents: { executeJavaScript: never, capturePage: never } } }),
 });
 const { browserTools } = require("../dist/main/agent/browser");
+const { historyTools } = require("../dist/main/agent/history");
 const { messageChatTool } = require("../dist/main/agent/messageChat");
 const { webTools } = require("../dist/main/agent/web");
 const { checkpoint } = require("../dist/main/checkpoints");
@@ -190,7 +191,11 @@ test("the board, with git stuck in one project", QUICK, async (t) => {
   fakeGit(t)(`while [ "$(pwd -P)" = "${projects[0].path}" ] && [ -e "${away}" ]; do sleep 0.05; done\nPATH="\${PATH#*:}"; exec git "$@"`);
   const board = async () => (await loadState()).projects.map((p) => [p.name, p.needsSetup, p.checkoutBranch, p.defaultBranch, p.repo]);
   const [gone, here] = projects.map(({ name }) => [name, false, "main", "main", `github.com/acme/${name}`]);
-  assert.deepEqual(await board(), [["gone", false, null, null, null], here]);
+  // An agent looks up chats meanwhile: that project's are among them, and another's are found by its repository.
+  const chats = projects.map(({ id, path: worktreePath }) => ({ id, projectId: id, title: id, worktreePath, worktreeLabel: "main", createdAt: 1, updatedAt: 1 }));
+  const { list_chats } = historyTools({ threadId: "from" }, { projects: async () => projects, threads: async () => chats, layout: async () => ({ branches: {} }), labels: async () => [] });
+  const lookup = async (project) => (await list_chats.execute({ project }, call)).chats.map(({ id }) => id);
+  assert.deepEqual(await Promise.all([board(), lookup(), lookup("acme/here")]), [[["gone", false, null, null, null], here], ["gone", "here"], ["here"]]);
   // Waited for that once: not by the next read, nor a chat's save behind it.
   const began = performance.now();
   await Promise.all([board(), serialized(async () => {})]);

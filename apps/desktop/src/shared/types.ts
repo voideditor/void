@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
+import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
@@ -366,6 +367,8 @@ export interface ThreadHead {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
+  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
@@ -541,7 +544,7 @@ export type ProjectSetup = "clone" | "folder" | "clone-to";
 /** A task shared with the team, or kept on this Mac. */
 export type Visibility = "shared" | "private";
 
-export interface AppState {
+export interface AppState extends LabelsState {
   /** Identity for local sessions, including when no team is connected. */
   accountId?: string;
   teammateRequests: TeammateRequest[];
@@ -607,7 +610,7 @@ export type SortableKind = "project" | "worktree";
 export interface Suggestion { path: string; label: string }
 
 /** Its own settings as the task box shows them; not given, the latest new tasks start with. */
-export interface CreateThreadInput extends OwnSettings {
+export interface CreateThreadInput extends OwnSettings, Pick<ThreadHead, "labelId"> {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */

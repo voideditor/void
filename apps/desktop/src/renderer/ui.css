@@ -60,6 +60,8 @@
 .list-item.running-row.selected::before,
 .list-item:is(.selected, [aria-selected="true"], [data-state="active"]),
 .menu-item:is([data-checked], [data-state="checked"]),
+/* Pointed at, the one picked stays as dark: in cmdk's lists too, whose entry come to (--hover) outweighed it, lighter. */
+.command [cmdk-item][data-checked],
 .sidebar-head:has(.sidebar-head-label[aria-pressed="true"])::before,
 .row.selected::before,
 .row-button:is(:hover, [aria-expanded="true"]),
@@ -305,7 +307,6 @@
 .command-input::placeholder,
 .row-input::placeholder,
 .composer textarea::placeholder,
-.composer-title::placeholder,
 .setting input::placeholder,
 .secret-input::placeholder,
 .pr-comment-editor textarea::placeholder,
@@ -750,16 +751,16 @@
 }
 
 /*
- * The board's task and bot rows share a grid: its status, its title, then its history, priority (where it was before it
- * went first: the user's call, Dec 19, "move priority back to where it was before"), who (a face, or Just me: "the justme
- * move to the who or justme") and time, each a button's width even when empty. The time ends 12px from the right.
+ * The board's task and bot rows share a grid: its box (to pick it) and status, its title, then its history, its label's dot
+ * (where a priority was), who (a face, or Just me: "the justme move to the who or justme") and time, each a button's width
+ * even when empty. The time ends 12px from the right.
  */
 .list-item:is(.task-row, .bot-row) {
   --row-bg: 34px;
   display: grid;
   grid-template-columns:
     [state] calc(var(--title-in, 52px) - var(--inset-row) - 8px) [title] minmax(0, 1fr)
-    [history] var(--control-sm) [priority] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
+    [history] var(--control-sm) [label] var(--control-sm) [person] var(--control-sm) [time] var(--control-sm);
   gap: 8px;
   height: auto;
   min-height: 36px;
@@ -787,82 +788,26 @@
   margin-right: calc((var(--control-sm) - 14px) / 2);
 }
 
-/*
- * A board row's status, a button over its 14 (RowStatus; the user's call, Dec 19): RowState as it was, and over it the button,
- * laid over each other so nothing moves. The button a square of 28 round the icon, and only it pointed at (or its picker
- * open) fades its status's icon in over RowState (150ms), with no background of its own: where it shows is where a click
- * lands (the user's calls, Dec 19: "hovering over a row shouldnt hover the status button, nor should the gray square bg
- * hover effect happen ... only appear when you hover directly over the exact spot ... smooth transition", "the hitbox seems
- * off"). A teammate's row or a bot's has no button, so pointing there changes nothing ("if u cant change it it shouldnt have
- * the hover effect"). Mid-drag, RowState.
- *
- * Only the button's icon fades, and only over an empty spot (below), RowState never changed (the user's call, Dec 19: "the
- * fadein and out on the status hover thing isnt smooth at all for the color": fading the two at once let the row show
- * through them midway).
- */
 .task-state > * {
   grid-area: 1 / 1;
-  transition: opacity 150ms ease;
 }
 
-/*
- * Over RowState always, even a dot of it at work: its breathing (opacity) makes it a layer of its own, drawn over what isn't.
- * A square of 28 round the icon to point at, not its 14 (the user's call, Dec 19: "make it easier to hover over the status
- * thing ... the gap is ok just make hoverbox square more lenient"): 6 short of the title, the gap seen unchanged.
- */
-.row-button.task-status {
-  position: relative;
-  width: var(--control-md);
-  height: var(--control-md);
-}
-
-/*
- * Under its button, the row's own icon or dot never takes the pointer: faded (under 1), it's drawn over the button, unseen,
- * and took its clicks (the session opened, not its picker) and its hover (the icon flickering) (the user's call, Dec 19:
- * "the hitbox for clicking the status icon seems totally broken eg todo etc"). With no button (a teammate's row, a bot's), the
- * row under it is what's pointed at all the same. Not as a :has() with any element after it (`:has(> .task-status) > *`):
- * Chromium keeps one list of what a :has() change restyles, and with any element on it, each child the body gained or lost
- * (Settings, a menu, a tooltip) restyled the whole page, 14,000 elements beside a long chat, 30 ms or more each time.
- */
-.task-state > :not(.task-status) {
+/* The row's icon or dot never takes the pointer: the row under it is what's pointed at. */
+.task-state > * {
   pointer-events: none;
 }
 
-.row-button.task-status,
-.row-button.task-status:is(:hover, [aria-expanded="true"]) {
-  background: none;
+/* Picked, a row stays --selected pointed at or with its menu open (over --hover's rule, which is weightier). */
+.list-item.task-row[data-selected]:is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before {
+  background: var(--selected);
 }
-
-/* Each rule its own (no two side by side alike): the build joins alike neighbours into one :is(), which gives each the
-   :has() one's weight, and the button's icon then never shows. */
-/* A layer of its own always, not only as it fades: drawn into the row's once still, it lost its weight over RowState's ring
-   at a stroke as its fade ended. */
-.task-status > .state-icon {
-  opacity: 0;
-  transition: opacity 150ms ease;
-  will-change: opacity;
-}
-
-/*
- * Shown only where the spot's empty (an In progress row with nothing to show: its gray dot); where its icon or a dot is,
- * pointed at or clicked, it looks as it did (the user's call, Dec 19: "when i click on the status it shouldnt change
- * appearance unless there is nothing there"). Mid-drag, never.
- */
-.task-state:not(:has(> :not(.task-status))) > .task-status:is(:hover, :focus-visible, [aria-expanded="true"]) > .state-icon {
-  opacity: 1;
-}
-
-[data-dragging] .task-state > .task-status:hover > .state-icon {
-  opacity: 0;
-}
-
 
 .task-history {
   grid-column: history;
 }
 
-.task-priority {
-  grid-column: priority;
+.task-label {
+  grid-column: label;
 }
 
 .task-person {
@@ -872,10 +817,6 @@
 .task-time,
 .task-more {
   grid-column: time;
-}
-
-.task-state > * {
-  grid-area: 1 / 1;
 }
 
 /* Its dots end where the time's words end. */
@@ -925,10 +866,190 @@
 }
 
 .task-history,
-.task-priority,
+.task-label,
 .task-person {
   display: grid;
   place-items: center;
+}
+
+/* A label's dot (labels.tsx LabelDot): its color's, --dot across; hollow, a ring in --faint (No label, in its menus). */
+.label-dot {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+  background: var(--label-color, var(--label-gray));
+}
+
+.label-dot[data-hollow] {
+  box-shadow: inset 0 0 0 1.5px var(--faint);
+  background: none;
+}
+
+[data-color="red"] { --label-color: var(--label-red); }
+[data-color="orange"] { --label-color: var(--label-orange); }
+[data-color="yellow"] { --label-color: var(--label-yellow); }
+[data-color="green"] { --label-color: var(--label-green); }
+[data-color="teal"] { --label-color: var(--label-teal); }
+[data-color="blue"] { --label-color: var(--label-blue); }
+[data-color="purple"] { --label-color: var(--label-purple); }
+[data-color="pink"] { --label-color: var(--label-pink); }
+
+/* Yours, a button: its dot; with none, a ring only while its row's pointed at. */
+.row-button.task-label-button {
+  display: grid;
+  place-items: center;
+}
+
+/*
+ * Hidden, not see-through: an opacity changing with the row's :hover held the row's other hover looks (its ⋯'s background,
+ * once its menu shut) a frame behind (the boards' jitter sweep).
+ */
+.task-label-button[data-empty] {
+  visibility: hidden;
+}
+
+/* Only while pointed at: focus or its picker (it kept the focus once shut) left it there after No label was picked. */
+.task-row:hover .task-label-button[data-empty] {
+  visibility: visible;
+}
+
+.task-label-dot {
+  display: grid;
+  place-items: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+}
+
+/* The board's box's label (LabelPicker), where its expander was: its dot, gray till one's picked. */
+.icon-button.composer-label {
+  margin-left: 1px;
+}
+
+.icon-button.composer-label[data-state="open"] {
+  background: var(--hover);
+}
+
+/* Its list: a search (or a name to make), then No label and each label by its dot, a pencil at its right while it's pointed at. */
+.label-menu {
+  width: 240px;
+}
+
+/* Its entries the menu's whole width: no room kept for a scrollbar (styles.css keeps it for every .command-list). */
+.command-list.label-list {
+  max-height: 240px;
+  padding-bottom: 0;
+  scrollbar-gutter: auto;
+}
+
+/* In a menu, a group's dot as wide as an icon (14), so its name lines up with New group's beside its +. */
+.menu-item > .label-dot {
+  margin: 0 3px;
+}
+
+.label-item > .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label-item > .label-edit {
+  width: var(--control-xs);
+  height: var(--control-xs);
+  margin-right: -4px;
+  visibility: hidden;
+}
+
+.label-item:is(:hover, [data-selected="true"]) > .label-edit {
+  visibility: visible;
+}
+
+/* A group's own page in it: Back, its title and its ⋯ (Delete group), its name, its colors; room under them for the picked
+   one's ring. */
+.label-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.label-editor-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.label-editor-title {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* A new one's foot: Cancel, then Create, at its right, as a dialog's buttons. */
+.label-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* Its ⋯ (Delete group) at the head's right. */
+.label-editor-more {
+  margin-left: auto;
+}
+
+/* Its colors in one row as wide as its name's field, the room between them even. */
+.label-swatches {
+  display: flex;
+  justify-content: space-between;
+}
+
+.label-swatch {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--label-color, var(--label-gray));
+  color: var(--bg);
+  cursor: pointer;
+}
+
+.label-swatch:hover,
+.label-swatch[aria-checked="true"] {
+  box-shadow: 0 0 0 2px var(--input), 0 0 0 3px var(--faint);
+}
+
+/* A menu's Label ›'s last entry: a field to make one, as tall as an entry, a + where an entry's icon is. */
+.label-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--control-sm);
+  padding: 0 var(--inset-row);
+}
+
+.label-new-icon {
+  flex: none;
+  color: var(--muted);
+}
+
+.label-new-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  user-select: text;
+}
+
+.label-new-input::placeholder {
+  color: var(--faint);
 }
 
 .task-share-icon,
@@ -945,15 +1066,6 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-
-/* A priority (Priority.tsx), as Linear draws it: its bars (none, its dashes) in --muted; urgent's in --busy. */
-.priority-icon {
-  color: var(--muted);
-}
-
-.priority-icon[data-priority="urgent"] {
-  color: var(--busy);
 }
 
 /* People, as a few faces overlapping (then how many more), a button: one picked, the others faded. */
@@ -1972,6 +2084,11 @@
 
 .menu-item.danger {
   color: var(--danger);
+}
+
+/* Its icon in its words' red, not --muted (Delete group's trash can). */
+.menu-item.danger > svg {
+  color: inherit;
 }
 
 /* Radix marks a disabled entry with the attribute; cmdk marks every entry, "false" when it's not. */

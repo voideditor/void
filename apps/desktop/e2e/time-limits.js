@@ -42,7 +42,7 @@ mock("cloud", { cloudState: () => ({ currentTeam: "team" }), projectByRepo: new 
 mock("data", {
   dataFile: (name, empty) => jsonFile(() => path.join(dir, name), empty),
   store: {
-    dir, whole: async () => ({}), projects: async () => projects, threads: async () => [], ownWorktreeFolders: async () => [],
+    dir, whole: async () => ({}), projects: async () => projects, threads: async () => [], labels: async () => [], ownWorktreeFolders: async () => [],
     layout: async () => ({ projects: [], worktrees: {}, branches: {}, pastBranches: {}, archivedWorktrees: [] }), saveLayout: async () => {},
   },
 });

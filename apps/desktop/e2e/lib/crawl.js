@@ -221,7 +221,8 @@ function sideways() {
   for (const el of [root, ...root.querySelectorAll("*")]) {
     if (!(el instanceof HTMLElement) || el.clientWidth === 0) continue;
     const s = getComputedStyle(el);
-    if (!["auto", "scroll", "hidden"].includes(s.overflowX) || s.textOverflow === "ellipsis" || s.clipPath !== "none") continue;
+    // Words hidden but read out: clipped away (a clip-path, or the older clip a search list's label has: cmdk's).
+    if (!["auto", "scroll", "hidden"].includes(s.overflowX) || s.textOverflow === "ellipsis" || s.clipPath !== "none" || s.clip !== "auto") continue;
     const over = el.scrollWidth - el.clientWidth;
     if (over > 1) wrong.push(`${words(el)} (${el.className}): scrolls ${over}px sideways`);
   }

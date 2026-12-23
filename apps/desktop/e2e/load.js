@@ -318,7 +318,7 @@ const heaviest = (profile, n) => {
     await idle();
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  /** A row on its board, drawn first (a status shows ten of a part at a time): its See more pressed till it is, not timed. */
+  /** A row on its board, drawn first (each part ten at first, then fifty more each See more): its See more pressed till it is, not timed. */
   const boardRow = async (title) => {
     const found = row(title);
     const more = page.locator(".kanban .kanban-more");

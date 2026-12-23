@@ -47,6 +47,7 @@ import { clearStatusCache } from "./status";
 import { onTasksChange, run, stopAllTasks, stopWork, workLog } from "./tasks";
 import { closeTerminals, onCommandRan, smokeShell, terminalHandlers } from "./terminal";
 import { finished, turnEnded } from "./taskLife";
+import { labelHandlers } from "./labels";
 import { makeRecurring, threadHandlers } from "./threads";
 import { editHandlers } from "./edits";
 import { searchHandlers } from "./chatSearch";
@@ -179,6 +180,7 @@ async function handlers(analytics: Awaited<ReturnType<typeof registerAnalytics>>
     ...(await registerSetup(store.dir)),
     ...projectHandlers,
     ...threadHandlers,
+    ...labelHandlers,
     ...editHandlers,
     ...searchHandlers,
     ...gitHubHandlers,

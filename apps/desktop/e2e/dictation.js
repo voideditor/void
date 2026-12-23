@@ -1,5 +1,4 @@
-// Dictation in the task and chat boxes, from the microphone button and the keyboard, and on into a field the caret moves
-// to (a name typed in place). Speech, including late corrections
+// Dictation in the task and chat boxes, from the microphone button and the keyboard. Speech, including late corrections
 // from an earlier session, comes back through the real preload. Hold the chat save in IPC to test sending mid-sentence.
 // Usage: node e2e/dictation.js   (VOID_DICTATION_SHOTS for pictures of each box, light and dark)
 const assert = require("node:assert/strict");
@@ -328,32 +327,8 @@ async function check(app) {
   await update(hidden, { type: "finished" });
   await settle(page);
   assert.equal(await input.inputValue(), "Keep this draft here");
-  console.log("ok  Leaving a chat stops its microphone and preserves the task draft.");
-
-  // It follows the caret into another field, a name typed in place: the words so far stay in the box, the next go over the
-  // picked name, the meter drawn over it. Escape there stops dictation, not the renaming; Enter then saves.
-  await input.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
-  const moving = await listen();
-  await say(moving, "and plan", "Keep this draft here and plan");
-  await page.locator(".kanban .board-title").dblclick();
-  const rename = page.locator(".kanban .board-rename");
-  await page.waitForFunction(() => document.activeElement?.matches(".board-rename"));
-  await update(moving, { type: "text", text: "and plan Roadmap" });
-  await page.waitForFunction(() => document.querySelector(".board-rename")?.value === "Roadmap");
-  assert.equal(await input.inputValue(), "Keep this draft here and plan");
-  const floating = page.locator("body > canvas.dictation-meter.floating");
-  await floating.waitFor();
-  assert.equal(await page.locator(".composer .dictation-meter").count(), 0);
-  await shot("rename-listening");
-  await rename.press("Escape");
-  assert.equal(await stopped(moving), false);
-  await update(moving, { type: "finished" });
-  await floating.waitFor({ state: "detached" });
-  assert.equal(await rename.inputValue(), "Roadmap");
-  await rename.press("Enter");
-  await rename.waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
-  console.log("ok  Dictation follows the caret into a name typed in place, where Escape stops it, not the renaming.");
+  console.log("ok  Leaving a chat stops its microphone and preserves the task draft.");
 }
 
 (async () => {

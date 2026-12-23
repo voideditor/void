@@ -6,15 +6,13 @@ import { agentKey, NEW_TAB } from "./ChatTabs";
 import { useChoose, useConfirm } from "./ConfirmDialog";
 import { useConnectGitHub } from "./ConnectGitHub";
 import type { Scope } from "./Kanban";
-import { madeWith, whenChangesRead } from "./changesFirst";
-import { readAhead } from "./chatMessages";
 import { draftKey } from "./composerDrafts";
 import { agentBeingMade, startMaking } from "./making";
 import { returnToBoard } from "./moved";
 import { askBox } from "./NewChat";
 import { sidebarProjects } from "./openProjects";
 import { useRemoteNavigation } from "./remoteReads";
-import { aiSettingsKey, chatOriginQuery, copiedStatus, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
+import { aiSettingsKey, chatOriginQuery, editThread, queryClient, stateKey, statusQuery, useAgentThreads, useAiSettings } from "./queries";
 import { readSettings, whenSettingsRead, type SettingsSection } from "./SettingsModal";
 import { followLinksWith, type SettingsLink } from "./settingsLinks";
 import { useReadFirst, type Nav } from "./readFirst";
@@ -346,7 +344,7 @@ function useShellState(state: AppState) {
   // The page Back goes back to, if a link on one opened this one.
   const behind = useMemo(() => behindOf(state, view, trail), [state, view, trail]);
   const { agentThread, shownKey, shownTab, sideKey } = shownOf(view, located, useAgentThreads(located.at?.projectId ?? null));
-  // Each chat's column starts hidden, with no tabs (its changes open it: changesFirst).
+  // Each chat's column starts hidden, with no tabs, till it's opened (docs/design.md, The side column).
   const side = sides[sideKey] ?? closedSide;
   // Its side chats are always among its tabs (docs/design.md, The side column).
   const sideChats = useMemo(() => sideChatsOf(state.threads, sideKey), [state.threads, sideKey]);
@@ -374,11 +372,7 @@ function sideColumn(s: ShellState) {
    */
   const updatePanes = (change: (panes: Panes) => Panes, key = s.sideKey, open?: boolean) =>
     s.setSides((all) => {
-      const shown = key === s.sideKey;
-      const first = all[key] ?? { ...closedSide, offScreen: !shown };
-      // Changed where it's shown, it's no longer changed off screen alone.
-      const { offScreen: _, ...onScreen } = first;
-      const was = shown ? onScreen : first;
+      const was = all[key] ?? closedSide;
       const next = withPanes(was, change(withChats(was.panes, sideChatsOf(s.threadsNow.current, key))), open);
       return next.open === was.open && next.panes === was.panes ? all : { ...all, [key]: next };
     });
@@ -420,17 +414,6 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     if (beside) openBeside((p) => openChat(p, threadId), beside);
     s.setView({ kind: "thread", threadId: beside ?? threadId });
   };
-  /**
-   * A chat picked (its tab, ⌃Tab, a task's row): shown once what its column opens with the first time is read (whenChangesRead),
-   * in one frame with what else picking it changes (`alongside`: its project opened out in the sidebar, say).
-   */
-  const pickThread = (threadId: string, alongside?: () => void) => {
-    const chat = s.state.threads.find((t) => t.id === threadId);
-    if (!chat) return openThread(threadId, alongside);
-    // Its messages read as its changes are, not one after the other (else they're read at once as it's shown: useReadFirst).
-    readAhead(threadId);
-    whenChangesRead(chat, () => openThread(threadId, alongside), !((chat.sideOf ?? threadId) in s.sides));
-  };
   const showBoard = (target: Target) => (s.boxPlaces.has(draftKey(target)) ? s.setView(boxAt(target)) : startNew(target));
   /** A project's board (none: All projects), its box making a Session, focused, folded or out as it was (the user's call, Dec 17). */
   const newTaskIn = (projectId: string | undefined) => {
@@ -469,7 +452,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
     return [...chats.map((chat) => ({ key: chat.id, chat, at: chat.createdAt })), ...agent].sort((a, b) => a.at - b.at);
   };
   return {
-    markBox, startNew, openThread, pickThread, goBack, goForward, newTask, newTaskIn,
+    markBox, startNew, openThread, goBack, goForward, newTask, newTaskIn,
     /** The chat shown, deleted: the place's tab shown before it, else its neighbor, else its project's board. */
     leaveChat: (threadId: string) => {
       if (threadId !== s.shownKey || !s.at || !s.atPlace) return;
@@ -489,7 +472,7 @@ function pages(s: ShellState, { updatePanes, openBeside }: ReturnType<typeof sid
       if (!s.taskRoot || !s.agentChats) return;
       const chats = [s.taskRoot, ...s.agentChats.map((a) => a.chat)];
       const next = chats.at((Math.max(0, chats.findIndex((c) => c.id === s.shownKey)) + step) % chats.length);
-      if (next && next.id !== s.shownKey) pickThread(next.id);
+      if (next && next.id !== s.shownKey) openThread(next.id);
     },
     addAgent: () => addAgent(s, openThread),
   };
@@ -506,10 +489,6 @@ function addAgent(s: ShellState, openThread: (threadId: string) => void) {
   const ai = queryClient.getQueryData<AiSettings>(aiSettingsKey);
   const agent = agentBeingMade(s.state, manager, crypto.randomUUID(), { origin: queryClient.getQueryData(chatOriginQuery.queryKey), ai });
   const done = startMaking(agent);
-  // What it's made with (its task's changes, copied) doesn't open its column once its branch is made, the chat moved over
-  // then; what it changes after does (useChangesFirst).
-  const born = copiedStatus(agent.projectId ? queryClient.getQueryData(statusQuery(agent.projectId).queryKey)?.[of] : undefined);
-  if (born) madeWith(agent.id, { added: born.added, removed: born.removed });
   openThread(agent.id);
   api.createAgent(of, agent.id).then(
     ({ state: next }) => {

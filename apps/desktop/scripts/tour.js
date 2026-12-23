@@ -802,6 +802,10 @@ async function teamScreens() {
   await page.locator(".project-tasks").waitFor();
   await sleep(600);
   await shot("sidebar-tasks");
+  // A session's history pointed at: a background, as its ⋯ has.
+  await page.locator('.project-tasks .row-pr[aria-label="See history"]').first().hover();
+  await shot("sidebar-history");
+  await page.mouse.move(0, 0);
   await projectArrow.click();
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
@@ -1109,6 +1113,13 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
+  // Internal prompts, each read-only: Chat title (what titles a new chat) opened, the System prompt under it.
+  await page.locator(".settings-nav").getByRole("button", { name: "Internal prompts", exact: true }).click();
+  const titlePrompt = page.locator('.page.settings [data-section="internal-prompts"] [data-prompt="chat-title"]');
+  await titlePrompt.locator(".internal-prompt-trigger").click();
+  await titlePrompt.locator(".internal-prompt-text").waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-internal-prompts");
 
   // A newer version, downloaded: its small round button over Settings, at the left.
   await page.keyboard.press("Escape");

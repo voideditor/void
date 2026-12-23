@@ -277,6 +277,15 @@ export const failedCall = (part: Part) => part.state === "output-error" && !said
 export const isTodo = (part: Part) => tools.get(getToolName(part)) === plan && part.state !== "output-error";
 export const planDone = (part: Part) => todosOf(inputOf(part)).every((t) => t.status === "completed");
 
+/** Its steps with the last done too, if every one before it is and it's still going (ChatPlan checkedOff); else as it is. */
+export function lastStepDone(part: Part): Part {
+  const input = inputOf(part);
+  const todos = todosOf(input);
+  const last = todos.at(-1);
+  if (last?.status !== "in_progress" || !todos.slice(0, -1).every((t) => t.status === "completed")) return part;
+  return { ...part, input: { ...input, todos: [...todos.slice(0, -1), { ...last, status: "completed" }] } };
+}
+
 export function showsToolCall(part: Part): boolean {
   // Don't show a partial checklist, even inline: the agent may still fail to write it.
   if (isTodo(part)) return part.state === "output-available" && todosOf(inputOf(part)).length > 0;

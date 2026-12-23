@@ -337,10 +337,21 @@ function promptOf(parts: UIMessage["parts"]): AgentPrompt {
   return blocks.length === 1 && blocks[0]?.type === "text" ? blocks[0].text : blocks;
 }
 
-/** A part of a reply, as its agent's told of it: its words, or its tool call's name. */
-function replyWords(part: UIMessage["parts"][number]): string[] {
+type ReplyPart = UIMessage["parts"][number];
+
+/** A plan's steps, a line each with how far it's got. */
+function planSteps(input: unknown): string {
+  const todos = typeof input === "object" && input !== null && "todos" in input && Array.isArray(input.todos) ? (input.todos as unknown[]) : [];
+  return todos.flatMap((t) => (typeof t === "object" && t !== null && "content" in t && typeof t.content === "string" ? [`\n- ${t.content} (${"status" in t && typeof t.status === "string" ? t.status : "pending"})`] : [])).join("");
+}
+
+/**
+ * A part of a reply, as its agent's told of it: its words, or its tool call's name; the chat's latest plan (`plan`) with its
+ * steps, so a conversation started afresh still has it (the user's call, Dec 23: "ai in new turn can see prior plan checklist").
+ */
+function replyWords(part: ReplyPart, plan: ReplyPart | undefined): string[] {
   if (part.type === "text") return [part.text];
-  return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]`] : [];
+  return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`] : [];
 }
 
 /** The transcript quoted when starting afresh stays text-only. Don't send every old screenshot again. */
@@ -362,6 +373,7 @@ function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
     : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage) : []));
   const before = thread.messages.slice(0, lastReply + 1);
   if (goingOn || before.length === 0) return promptOf(now);
-  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m)}` : `You: ${(m.parts ?? []).flatMap(replyWords).join("\n") || m.text}`));
+  const plan = before.flatMap((m) => (m.role === "assistant" ? (m.parts ?? []) : [])).filter((p) => p.type === "tool-todo_write").at(-1);
+  const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m)}` : `You: ${(m.parts ?? []).flatMap((p) => replyWords(p, plan)).join("\n") || m.text}`));
   return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);
 }

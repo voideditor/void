@@ -254,6 +254,13 @@ export interface Api {
   undoEdit: (threadId: string, messageId: string) => Promise<AppState>;
   /** Stop and return the latest prompt to the composer only if its reply is still untouched. */
   recallMessage: (threadId: string, messageId: string) => Promise<AppState | null>;
+  /**
+   * The chat reset to before the user's message (docs/design.md, Resetting to a message): it and all after it taken out, a reply
+   * going stopped first; its words and files, and the user's own still queued, for the input box. The worktree's files stay as they are.
+   */
+  resetChat: (threadId: string, messageId: string) => Promise<{ state: AppState; text: string; files: FileUIPart[] }>;
+  /** The chat's last reset undone: what it took out back, if nothing's been added since. */
+  undoReset: (threadId: string) => Promise<AppState>;
   /** Turning it on allows the tool calls waiting. */
   setAutoApprove: (on: boolean) => Promise<AiSettings>;
   setEffort: (model: string, effort: Effort) => Promise<AiSettings>;

@@ -1864,6 +1864,12 @@ svg.interrupted-icon {
   min-width: 0;
 }
 
+/* Undo reset, at the chat's end where a reset took its messages out (UndoReset): at the right, as the user's messages are. */
+.reset-undo {
+  align-self: flex-end;
+  font-size: var(--text-sm);
+}
+
 /* Undo stays visible in the same row as the hover buttons, without widening the bubble. */
 .undo-edit {
   grid-area: undo;

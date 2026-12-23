@@ -5,7 +5,7 @@ import { Fragment, memo, startTransition, useCallback, useEffect, useLayoutEffec
 import { compactionShown, discardedText } from "../shared/compacting";
 import { answeredAs, chatAsk, logOf, questionResult, savedLog, textPrompt, unasked, weave, withAnswers, withStopped, type Fields } from "../shared/messages";
 import type { SettingsChange } from "../shared/chatSettings";
-import { localInput, PUT_AWAY_BY_A_MESSAGE, unansweredPrompt } from "../shared/newChat";
+import { localInput, PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Steer, Thread, UserRequest, WorkItem } from "../shared/types";
 import { api, platform } from "./api";
@@ -16,7 +16,7 @@ import { groupReports } from "./backgroundReports";
 import { chatFor, drawChat, isReplying, retryReply, stopReply } from "./chat";
 import { useDraft } from "./chatDraft";
 import { useChatScroll } from "./chatScroll";
-import { openChatProject, useChatEditing } from "./chatEditing";
+import { openChatProject, useChatReset } from "./chatEditing";
 import { OutgoingMessage } from "./ChatMessage";
 import { ChatBranch, ChatPickers } from "./ChatPickers";
 import { Composer, type ComposerProps } from "./Composer";
@@ -29,13 +29,13 @@ import { RightClickMenus } from "./RightClickMenu";
 import { Running, useWorkLinks } from "./Running";
 import { useSteers, waiting, withActivity, withSent } from "./Steers";
 import { activityWords, EndsWithActivity, runOf, type Activity } from "./ActivityLine";
-import { ChatPlan, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
+import { ChatPlan, checkedOff, latestPlan, placePlan, planOf, planState, type ShownPlan } from "./ChatPlan";
 import type { ChatRepo } from "./target";
 import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks, type GroupItem, type OnAnswer, type Part } from "./ToolCall";
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
-import { EditingContext } from "./UserBubble";
+import { ResettingContext, UndoReset } from "./UserBubble";
 import { UserMessage } from "./UserMessage";
 import { Widget } from "./Widget";
 import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
@@ -110,9 +110,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const scroll = () => void chatScroll.scrollToBottom("instant");
   const active = isReplying(status, going);
   const replying = active || draft.sendingMessage;
-  const prompt = replying && !requests.length ? unansweredPrompt(thread, messages.at(-1)) : undefined;
   const { reply } = useInlineReply(thread, onSteer);
-  const plan = useMemo(() => latestPlan(messages), [messages]);
+  const plan = useMemo(() => checkedOff(latestPlan(messages), !replying && !thread.stopped), [messages, replying, thread.stopped]);
   const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
@@ -149,16 +148,17 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   // Run from this chat's replies: what it printed comes back to it.
   const run = useMemo(() => onRun && ((command: string) => onRun(command, thread.id)), [onRun, thread.id]);
   const links = useWorkLinks(work, onOpenWork);
-  const editing = useChatEditing(thread, !!restore, draft, prompt);
+  const { resetting, undoReset } = useChatReset(thread, !!restore, draft);
   return (
     <WorkLinks.Provider value={links}>
-      <EditingContext.Provider value={editing}>
+      <ResettingContext.Provider value={resetting}>
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
             <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
               {/* All that waits on the user in one box, one at a time (Asks). */}
               {asks.questions.length + asks.actions.length > 0 && <Asks asks={[...asks.questions, ...asks.actions]} />}
               {pendingMessages}
+              {undoReset && <UndoReset onUndo={undoReset} />}
             </ChatLog>
             <Running agents={runningAgents} bots={runningBots} work={work} onOpen={onOpenRunning} />
             <Interruption thread={thread} replying={replying} />
@@ -182,7 +182,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
             </InputOrArchived>
           </div>
         </div>
-      </EditingContext.Provider>
+      </ResettingContext.Provider>
     </WorkLinks.Provider>
   );
 }

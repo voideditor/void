@@ -236,8 +236,7 @@ export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: st
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
-  | MessagePermission | QuestionRequest | TextRequest
-  | EnvRequest | PluginRequest
+  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */
@@ -418,6 +417,11 @@ export interface ThreadHead {
   waited?: true;
   /** Its conversation in the coding agent its replies last came from (Claude Code, Codex, an ACP agent), which the next goes on with. */
   agentSession?: { agent: string; id: string };
+  /**
+   * Its last reset (main/edits.ts resetChat): the messages it took out, from the one reset to on (`previous`), how many were left
+   * (`at`), and what went with them; Undo reset brings them back while nothing's been added since.
+   */
+  reset?: { previous: Message[]; at: number; agentSession?: Thread["agentSession"]; stopped?: Thread["stopped"] };
   /** What it is in its task (unset: the task's own chat, its main agent, or a chat of its own). */
   role?: Role;
   /** A side chat's (role "side"): the chat it was made beside, whose column it's a tab of and whose worktree it works in. */

@@ -1,10 +1,11 @@
 import type { FileUIPart } from "ai";
 import clsx from "clsx";
-import { Pencil } from "lucide-react";
+import { Pencil, RotateCcw } from "lucide-react";
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { FileCards, useFileTarget } from "./FileCards";
 import { CopyButton } from "./Markdown";
 import { MessageText } from "./MessageText";
+import { Tip } from "./Tip";
 import { showError } from "./ui/ErrorPopups";
 
 declare module "react" {
@@ -35,6 +36,21 @@ export interface Editing {
 
 export const EditingContext = createContext<Editing | null>(null);
 
+/**
+ * A chat's messages the user typed, reset to (docs/design.md, Resetting to a message), not edited (the user's call, Dec 23: "get
+ * rid of the pencil, replace it with this reset button"): its button where Edit was.
+ */
+export interface Resetting {
+  can: (id: string) => boolean;
+  /** The chat reset to before the message `id`, its words back in the input box. */
+  reset: (id: string) => Promise<void>;
+  /** The message with Undo edit under it, from an edit made before editing went: the last the user typed; else null. */
+  undoableEdit: string | null;
+  undoEdit: (id: string) => Promise<void>;
+}
+
+export const ResettingContext = createContext<Resetting | null>(null);
+
 interface UserBubbleProps {
   /** Its saved message ID. Answers stored on a tool call have no message to edit. */
   id?: string;
@@ -53,6 +69,8 @@ interface UserBubbleProps {
 /** The user's message (MessageText), its files atop it in its bubble, Copy under it; where it can be edited (Editing), as EditableBubble. */
 export function UserBubble({ id, title, text, files = [], row = "message-row", before, sender, hideCopy }: UserBubbleProps) {
   const editing = useContext(EditingContext);
+  const resetting = useContext(ResettingContext);
+  if (id && resetting?.can(id)) return <ResettableBubble resetting={resetting} id={id} title={title} text={text} files={files} row={row} before={before} />;
   if (id && editing?.can(id)) return <EditableBubble editing={editing} id={id} title={title} text={text} files={files} row={row} before={before} />;
   return (
     <div className={row} data-message={id}>
@@ -68,6 +86,53 @@ function MessageEditButton({ onClick, disabled }: { onClick: () => void; disable
     <button type="button" className="icon-button small message-edit" aria-label="Edit" disabled={disabled} onClick={onClick}>
       <Pencil size={14} />
     </button>
+  );
+}
+
+/**
+ * Hover shows Copy and Reset below the bubble, Reset where Edit was: the chat back to before the message, it and all after it
+ * taken out, its words back in the input box, the worktree's files as they are (main/edits.ts resetChat).
+ */
+function ResettableBubble({ resetting, id, title, text, files, row, before }: UserBubbleProps & { resetting: Resetting; id: string; files: FileUIPart[]; row: string }) {
+  const [busy, setBusy] = useState(false);
+  const run = (what: string, act: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    act().catch((err: unknown) => showError(`Couldn’t ${what}`, err)).finally(() => setBusy(false));
+  };
+  return (
+    <div className="user-message" data-message={id}>
+      <div className={row}>
+        <Tip label="Reset to here">
+          <button type="button" className="icon-button small message-edit message-reset" aria-label="Reset to here" onClick={() => run("reset the chat", () => resetting.reset(id))}>
+            <RotateCcw size={14} />
+          </button>
+        </Tip>
+        {before}
+        <MessageText title={title} text={text} files={files} />
+        <MessageCopy title={title} text={text} />
+        {resetting.undoableEdit === id && (
+          <button type="button" className="link undo-edit" onClick={() => run("undo the edit", () => resetting.undoEdit(id))}>
+            Undo edit
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** At the chat's end, where a reset took its messages out: Undo reset brings them back (main/edits.ts undoReset). */
+export function UndoReset({ onUndo }: { onUndo: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const undo = () => {
+    if (busy) return;
+    setBusy(true);
+    onUndo().catch((err: unknown) => showError("Couldn’t undo the reset", err)).finally(() => setBusy(false));
+  };
+  return (
+    <div className="reset-undo">
+      <button type="button" className="link" onClick={undo}>Undo reset</button>
+    </div>
   );
 }
 

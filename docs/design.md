@@ -823,10 +823,14 @@ An individual result, earlier checklist, report or compaction summary scrolls pa
 Inside a group the result stops at 160px or 25% so neighboring calls stay in view. Images in reports fit within
 the result and at most 168px of height.
 
-The latest successful checklist is at the end of the scrolling chat, under all that's been said, above questions and
-what waits to be taken in, the activity line (Thinking, Running tools) under it. It stays there across replies, failed
-updates and messages sent after the reply that wrote it (the user's call, Dec 22: "plan should stay at bottom ... Plan / Then
-thinking"; till then, from Dec 22, it stayed above a message sent after that reply). Its line says Plan alone, never how far
+The turn's checklist is at the end of the scrolling chat, under all that's been said, above questions and what waits to be
+taken in, the activity line (Thinking, Running tools) under it (the user's call, Dec 22: "plan should stay at bottom ... Plan /
+Then thinking"). It's the turn's (the user's call, Dec 23): the latest a reply wrote since the last
+message a person sent (the user, or a teammate; not the app's words, an agent's report or another chat's), done or not; a
+message sent starts a turn, and a turn whose replies don't touch the plan shows none, the earlier one left behind. Its agent
+still has the earlier plan, its own calls (a conversation started afresh is quoted the latest plan's steps). As its turn ends
+(not stopped) with every step done but the last, still going, that one's shown done too. Till Dec 23 it stayed across turns
+till every step was done. Its line says Plan alone, never how far
 it's got (the user's call, Dec 22: "dont say plan5 of 8 done leave that off just say plan"), and never folds: its steps are
 always shown under it ("Plan 4 of 7 done shouldnt be collapsible"); an earlier version of it, in the reply that wrote it, is a
 line saying what was done, "Made a plan" while none of its steps is done (a first plan, or one begun again), else "Updated the
@@ -2304,8 +2308,18 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   doesn't mark commands (fish, PowerShell, bash before 4.4). The chat shows a line like an agent's report (`Fold`,
   `.terminal-ran`: `SquareTerminal`, "Ran npm in the terminal", its exit code too unless 0) that opens to the full command
   and what it printed.
-- **Editing a message** (`UserBubble`, `main/edits.ts`): a message the user typed, including an answer, has a pencil
-  under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent
+- **Resetting to a message** (`UserBubble` `ResettableBubble`, `main/edits.ts` resetChat; the user's calls, Dec 23: "get rid of
+  edit message ability for already sent messages ... get rid of the pencil, replace it with this reset button"). A chat's
+  message the user typed has Reset where Edit was (`RotateCcw` 14, the same small icon button and place, "Reset to here").
+  Pressed, nothing asked, the chat goes back to before it: it and everything after it taken out, a reply going stopped first;
+  its words and files go back in the input box, above what's typed there, never over it, with the user's own messages still
+  queued after them (a blank line between). Only messages: the worktree's files stay as they are ("should not affect files
+  just messages"). Its agent's conversation had what's taken out, so the next turn starts a new one, the chat so far quoted
+  (every provider alike). At the chat's end, at the right, "Undo reset" (a link, `.reset-undo`) brings it all back, and the
+  agent's conversation, taking its words out of the box if it still starts with them; it's there till anything's added to
+  the chat. A message edited before this keeps its Undo edit. A bot's instructions are still edited, as below.
+- **Editing a message** (a bot's instructions, and a chat's before Dec 23; `UserBubble`, `main/edits.ts`): a message the user
+  typed, including an answer, has a pencil under it (`Pencil` 14, a small icon button, `.message-edit`). Agents' reports, commands' output and files sent
   without words have none. Copy and Edit sit on the right.
   The buttons sit 4px apart and 4px below the message. Copy
   (`Copy` 14, `.message-copy`) copies the words as typed, with the title on the first line when present. A check in

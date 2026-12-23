@@ -7,7 +7,7 @@ import type { useDraft } from "./chatDraft";
 import { openProject } from "./openProjects";
 import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
 import { taskRootOf } from "./shell";
-import type { Editing } from "./UserBubble";
+import type { Resetting } from "./UserBubble";
 
 /** Sending to a session (including one of its agents) only expands its project if the session is mine. */
 export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
@@ -16,39 +16,50 @@ export function openChatProject(chat: Pick<Thread, "id" | "projectId">) {
   if (state && info && ownsSession(taskRootOf(state, info), state.accountId)) openProject(chat.projectId);
 }
 
-/** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to edit. */
+/** A message the user typed, with words (not an agent's report, a command's output, or files sent alone): one to reset to. */
 function typed(m: Message): boolean {
   return m.role === "user" && localInput(m) && m.text.trim() !== "";
 }
 
+/** What a reset put back in a chat's input box, by chat: taken out again by its Undo reset, where the box still starts with it. */
+const putBack = new Map<string, { text: string; files: FileUIPart[] }>();
+
 /**
- * A chat's messages edited (docs/design.md, Editing a message): sent as edited, with the files its edit box left it
- * (Attachments), the worktree's files as they are; Undo edit under the last one typed, if an edit made it. None for one only
- * to read (archived).
+ * A chat's messages reset to (docs/design.md, Resetting to a message; the user's calls, Dec 23): the chat back to before one, it
+ * and all after it taken out, its words and files back in the input box above what's typed, the worktree's files as they are.
+ * An older edit's Undo edit as it was. None for one only to read (archived).
  */
-export function useChatEditing(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>, prompt?: Message): Editing | null {
-  const recall = (id: string) => {
-    if (!prompt || prompt.id !== id || prompt.edit) return null;
-    return draft.sending(async () => {
-      const state = await api.recallMessage(thread.id, id);
-      if (!state) return false; // Output arrived before the click reached main. Use the ordinary inline editor.
-      draft.restoreInput(prompt.text, prompt.parts?.filter((p) => p.type === "file"));
-      await updateState(() => Promise.resolve(state));
-      return true;
-    });
-  };
-  const send = async (id: string, text: string, attached?: FileUIPart[]) => {
+export function useChatReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>) {
+  return { resetting: useResetting(thread, readOnly, draft), undoReset: useUndoReset(thread, readOnly, draft) };
+}
+
+function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>): Resetting | null {
+  const reset = async (id: string) => {
     openChatProject(thread);
-    await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }));
-    return true;
+    const { state, text, files } = await api.resetChat(thread.id, id);
+    putBack.set(thread.id, { text, files });
+    draft.restoreInput(text, files);
+    await updateState(() => Promise.resolve(state));
   };
-  const undo = (id: string) => updateState(() => api.undoEdit(thread.id, id));
-  const stable = useStableCallbacks({ send, undo, recall });
+  const undoEdit = (id: string) => updateState(() => api.undoEdit(thread.id, id));
+  const stable = useStableCallbacks({ reset, undoEdit });
   return useMemo(() => {
     if (readOnly) return null;
     const mine = thread.messages.filter(typed);
     const ids = new Set(mine.map((m) => m.id));
     const last = mine.at(-1);
-    return { can: (id) => ids.has(id), ...stable, undoable: last?.edit ? last.id : null, action: "Send", files: true };
+    return { can: (id) => ids.has(id), ...stable, undoableEdit: last?.edit ? last.id : null };
   }, [thread.messages, readOnly, stable]);
+}
+
+/** The chat's Undo reset, while its last reset can be undone (nothing added since): what it put in the box taken out again. */
+function useUndoReset(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>): (() => Promise<void>) | null {
+  const undo = async () => {
+    await updateState(() => api.undoReset(thread.id));
+    const put = putBack.get(thread.id);
+    putBack.delete(thread.id);
+    if (put) draft.takeOut(put.text, put.files);
+  };
+  const stable = useStableCallbacks({ undo });
+  return !readOnly && thread.reset && thread.messages.length === thread.reset.at ? stable.undo : null;
 }

@@ -155,6 +155,8 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
   } else {
     await store.update(threadId, (thread) => {
       appendSteers(thread);
+      // The chat's gone on from its last reset: Undo reset's gone (main/edits.ts).
+      delete thread.reset;
       thread.updatedAt = Date.now();
       const message = userMessage({ ...source, typed: text, files, createdAt: thread.updatedAt });
       thread.messages.push(message);

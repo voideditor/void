@@ -380,7 +380,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const shipping = sent("Check shipping too");
   await shipping.waitFor();
   await page.waitForFunction((id) => window.api.readChat(id).then((chat) => chat.messages.some((m) => m.text === "Check shipping too")), id);
-  await shipping.getByRole("button", { name: "Edit" }).waitFor();
+  await shipping.getByRole("button", { name: "Reset to here" }).waitFor();
   const before = await shipping.boundingBox();
   await control.evaluate((c) => c.accept.resolve());
   await control.evaluate((c, id) => c.deliver(id, "[agent report] Helper finished"), id);

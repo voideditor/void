@@ -50,6 +50,15 @@ function preview(saved: Thread, received: UIMessage[], pending: Outgoing[]) {
  * What's in a chat's input box, kept as it changes (composerDrafts.ts): as it was left when it's shown again, a restart before
  * too. Set as useState's are, given what it is or how it changes.
  */
+/** What restoreInput put back taken out again (Undo reset), where the box still starts with it: what's typed after it left. */
+function takeOutOf(box: { setText: (next: SetStateAction<string>) => void; setFiles: (next: SetStateAction<FileUIPart[]>) => void }, words: string, attached: FileUIPart[]) {
+  box.setText((current) => {
+    if (current === words) return "";
+    return current.startsWith(words + "\n") ? current.slice(words.length + 1) : current;
+  });
+  box.setFiles((current) => current.filter((file) => !attached.includes(file)));
+}
+
 function useStoredDraft(key: string) {
   const { text, files } = useDraftOf(key);
   const setters = useMemo(() => ({
@@ -73,6 +82,7 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
     setFiles((current) => [...attached, ...current]);
     setFocusEnd((n) => n + 1);
   };
+  const takeOut = (words: string, attached: FileUIPart[] = []) => takeOutOf({ setText, setFiles }, words, attached);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -147,5 +157,5 @@ export function useDraft(thread: Thread, received: UIMessage[]) {
   const attach = (added: FileUIPart[]) => setFiles((current) => [...current, ...added]);
   const composer = { text, onTextChange: setText, focusEnd, busy, saving, allowWhileSaving: true, error, onClearError: () => setError(null), files, onRemoveFile: remove, onAttach: attach, onError: setError };
   const sendingMessage = pending.some((o) => o.kind === "chat");
-  return { composer, busy: busy || saving, files, setText, restoreInput, sending, submit, say, shown, sendingMessage };
+  return { composer, busy: busy || saving, files, setText, restoreInput, takeOut, sending, submit, say, shown, sendingMessage };
 }

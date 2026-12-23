@@ -52,7 +52,6 @@ const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at 
 
 function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Picking) {
   const root = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLInputElement>(null);
   // A title typed with none picked: the look picked next takes it.
   const pending = useRef("");
   /** `choice` picked: a look's group (made, its first time, with what's typed for it), or none. */
@@ -64,11 +63,6 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     const group = groupOf(look, titled);
     if (titled.trim()) renameLabel(group.id, titled);
     onPick(group.id);
-  };
-  /** Picked as a click picks: its title then there to type, the caret at its end, nothing picked out; the picker open. */
-  const pickToTitle = (choice: string) => {
-    choose(choice);
-    field.current?.focus();
   };
   const buttons = () => [...(root.current?.querySelectorAll<HTMLButtonElement>("button[data-look]") ?? [])];
   // Open from the keys (a popover, or a submenu G opened, its focus on it), the picked one focused, the arrows then going round.
@@ -95,7 +89,7 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     else if (keyed !== undefined) {
       choose(keyed);
       close(e.currentTarget);
-    } else if (e.key === "Enter" || e.key === " ") pickToTitle(choice);
+    } else if (e.key === "Enter" || e.key === " ") choose(choice);
     else return;
     e.preventDefault();
   };
@@ -118,8 +112,10 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
         data-key={at < ROW ? String(at) : undefined}
         // Pressed, the focus stays where it is (in the title, typed in): nothing blurs and refocuses as one look then another's clicked.
         onMouseDown={(e) => e.preventDefault()}
-        // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, its title's there to type.
-        onClick={(e) => (e.detail === 0 ? (choose(choice), close(e.currentTarget)) : pickToTitle(choice))}
+        // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, picked, the picker
+        // open, its title under it there to change, the focus left where it is (the user's call, Dec 23: "it shouldnt autofocus the
+        // title of the tag oly when the user does sohuld that happen").
+        onClick={(e) => (e.detail === 0 ? (choose(choice), close(e.currentTarget)) : choose(choice))}
       >
         {l ? <GroupIcon look={l} /> : <BlankTagIcon />}
       </button>
@@ -129,7 +125,7 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     <div ref={root} className="group-picker" role="group" aria-label="Group" onKeyDown={onKeyDown}>
       <div className="group-looks-row">{CHOICES.slice(0, ROW).map(option)}</div>
       <div className="group-looks-row">{CHOICES.slice(ROW).map((l, i) => option(l, ROW + i))}</div>
-      <TitleField inputRef={field} label={picked} labels={labels} pendingRef={pending} onTitle={(l) => choose(String(LOOKS.indexOf(l)))} close={close} />
+      <TitleField label={picked} labels={labels} pendingRef={pending} onTitle={(l) => choose(String(LOOKS.indexOf(l)))} close={close} />
     </div>
   );
 }
@@ -139,13 +135,14 @@ type Draft = { id: string | undefined; text: string };
 
 /**
  * The picked group's title, simply there (no modes), one field all the while the picker's open (the user's call, Dec 23: "the
- * focus of the title box thing focuses and unfcosuses each time i click a tag its shit dont do that"): its title (titleOf: its
- * name, else its look's own, "Red", "Backlog"), there to change, nothing picked out (the user's call, Dec 23: "the default names
- * of the tags should appear in title ... allow user to change it obvoisouly and dont start it preselected"). What's typed is its
+ * focus of the title box thing focuses and unfcosuses each time i click a tag its shit dont do that"), focused only as you click
+ * or tab into it, never for you: its title (titleOf: its name, else its look's own, "Red", "Backlog"), there to change, nothing
+ * picked out (the user's call, Dec 23: "the default names of the tags should appear in title ... allow user to change it
+ * obvoisouly and dont start it preselected"). What's typed is its
  * title, kept as it's left (Enter, elsewhere, another look picked, the picker shut; blank, its look's own again). With none
  * picked, what's typed goes to the look picked next, or, Enter, to the first tag with no title (freeTag).
  */
-function TitleField({ inputRef, label, labels, pendingRef, onTitle, close }: { inputRef: RefObject<HTMLInputElement | null>; label: Label | null; labels: Label[]; pendingRef: RefObject<string>; onTitle: (look: Look) => void; close: (from: Element) => void }) {
+function TitleField({ label, labels, pendingRef, onTitle, close }: { label: Label | null; labels: Label[]; pendingRef: RefObject<string>; onTitle: (look: Look) => void; close: (from: Element) => void }) {
   const id = label?.id;
   const [draft, setDraft] = useState<Draft | null>(null);
   const typed = useRef<Draft | null>(null);
@@ -168,7 +165,6 @@ function TitleField({ inputRef, label, labels, pendingRef, onTitle, close }: { i
   );
   return (
     <input
-      ref={inputRef}
       className="input"
       aria-label="Title"
       placeholder={label ? lookName(label) : "Title"}

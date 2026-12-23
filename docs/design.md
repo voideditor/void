@@ -780,13 +780,15 @@ once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohu
 the tags, then the status symbols, each an icon button (24, its look 14), the one picked by its background, no tooltip (the
 user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title,
 one field simply there all the while (no mode to start typing in). A look clicked is picked at once (its group made, its first
-time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), and its title's there to change, the
-caret at its end, nothing picked out (the user's call, Dec 23: "the default names of the tags should appear in title ... dont
-start it preselected"); a look pressed never takes the focus, so the title stays focused as one look then another's clicked
-(Dec 23: "focuses and unfcosuses each time i click a tag its shit dont do that"). What's typed is its title (blank: its look's
+time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), the picker open, its title in the field
+there to change (the user's call, Dec 23: "the default names of the tags should appear in title ... dont start it
+preselected"); the field's focused only as you click or tab into it, never for you (Dec 23: "it shouldnt autofocus the title
+of the tag oly when the user does sohuld that happen"), and a look pressed never takes the focus, so a title being typed stays
+focused as one look then another's clicked (Dec 23: "focuses and unfcosuses each time i click a tag its shit dont do that").
+What's typed is its title (blank: its look's
 own again), kept as it's left (Enter, which shuts it, elsewhere, Escape, another look picked). With none picked, a title typed
 goes to the look picked next, or, Enter, to the first tag with no group or none titled. Opened from the keys (Enter on its tag; G
-in a row's menu), its picked look's focused, the arrows going round them, Enter picking one; the numbers, 0 (none) and the
+in a row's menu), its picked look's focused, the arrows going round them, Enter picking one (the focus staying on it); the numbers, 0 (none) and the
 tags' 1 to 9, pick one and shut it: right-click,
 G, 1, the first (the user's call, Dec 22: "right click and press G 1 and just have that label apply"), the sidebar's and the
 board's alike, its ⋯ too, and several picked at once.

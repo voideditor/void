@@ -610,7 +610,7 @@ export type SortableKind = "project" | "worktree";
 export interface Suggestion { path: string; label: string }
 
 /** Its own settings as the task box shows them; not given, the latest new tasks start with. */
-export interface CreateThreadInput extends OwnSettings, Pick<ThreadHead, "labelId"> {
+export interface CreateThreadInput extends OwnSettings {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */

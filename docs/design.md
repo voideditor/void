@@ -2486,8 +2486,9 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.
   An orange dot marks the task on the board and in the sidebar, the chat tab and the request itself. Arrivals
-  leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, count at
-  the right) cycles through chats with pending requests across teams. A notification opens its specific request.
+  leave keyboard focus and drafts alone. The Chat requests shortcut near Settings (`MessagesSquare`, its count at the
+  right, centered where the rows' ⋯ are, room after it as it's pointed at: the user's call, Dec 22, "the number looks like a
+  bug since it has no space to its right") cycles through chats with pending requests across teams. A notification opens its specific request.
   Accept starts a turn or steers the running agent. Decline leaves the text and initials visible to the team
   with a Declined label above any remaining requests. It clears that request’s dot and keeps the message out
   of the agent’s history. Leaving the chat keeps the request pending. Choosing Allow for **Teammates can message my AI** skips review for new messages.
@@ -2518,8 +2519,12 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   is there at once, as a project's, and its Kanban, quiet until it's made; a folder picked, the same, its folder's name its
   name till it's added (never waiting on it to show its page). Asked for from a task box's project picker, what the box had
   (its words, its files) goes to the new project's box.
-- **An update, ready**: a small round button over the sidebar's bottom rows (New project, Settings), at their right (centered on the project rows' +, in a
-  row's height), in `--text` with the page's color for its icon, named by its tooltip.
+- **An update, ready**: the first of the sidebar's bottom rows, above Chat requests and Settings, a row of its own in a
+  hairline box with a row's corners: "Download latest updates" in `--text`, where the rows' icons start, and a small round
+  button at its right (centered on the project rows' +), in `--text` with the page's color for its icon; all of it puts the
+  update in, `--hover` behind it pointed at, its version in its tooltip (the user's call, Dec 22: "the download button outght
+  to be above everything else that appears on bottom left like chat requests etc also it sohuld be a box/row not a button
+  Download latest updates and download button on right").
 - **Loading**: as the window opens, if what it first shows takes more than 300ms to read, the window, empty, and in its
   middle the Braille cube (in `--muted`), fading in over 0.3s. Shown 600ms at least, it fades out (0.2s) to what's drawn under it.
 - **If Void can’t load or draw the app**, use the Welcome screen’s layout in the current theme. Show “Something went wrong”

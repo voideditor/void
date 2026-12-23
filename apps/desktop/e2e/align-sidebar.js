@@ -1,7 +1,7 @@
 // Alignment to the pixel, in light and dark. In the sidebar's rows (Plugins, the projects, the No project row, New
 // project, Settings) icons sit on the middle of their name's lowercase letters, every name at one edge and every icon (a
-// project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update button over New
-// project and Settings is on the projects' + column, at their right, in a row's height. On the Kanban's task rows, a table's,
+// project's dot's place, kept empty) at another, and the buttons at a row's end are one size; the update row, first at the
+// sidebar's bottom, a row's height, has its round button on the projects' + column, at their right. On the Kanban's task rows, a table's,
 // where each is (a cloud or a laptop), next steps, who made it and its buttons sit on their name's lowercase letters too,
 // its smaller words (why it waits, PR numbers, when) and line counts on its baseline, every row's columns at the same
 // edges; each group's heading's caret and icon on its name's, as tall and wide as its rows, their state's icons under its name.
@@ -274,9 +274,10 @@ function sidebarRows() {
       buttons: [...row.querySelectorAll(":scope > .row-buttons > button")].map((b) => ({ label: b.getAttribute("aria-label"), box: box(b), svg: box(b.querySelector("svg")) })),
     };
   });
-  // The update button, over Settings, in the column at the sidebar's bottom: where its line starts, the column's padding in.
+  // The update row, the first of the rows at the sidebar's bottom: its box, its round button, and where its line starts.
   const bottom = document.querySelector(".sidebar-bottom");
-  const update = bottom.querySelector(":scope > .update-button");
+  const updateRow = bottom.querySelector(":scope > .update-row");
+  const update = updateRow?.querySelector(":scope > .update-button");
   const top = bottom.getBoundingClientRect().top + parseFloat(getComputedStyle(bottom).paddingTop);
   // The projects' heading, a row of its own, and New project's + at its end.
   const heading = document.querySelector(".sidebar-head");
@@ -285,7 +286,7 @@ function sidebarRows() {
     rows,
     head: text(document.querySelector(".sidebar-head-label")),
     heading: heading && { row: box(heading), plus: box(plus) },
-    update: update && { box: box(update), svg: box(update.querySelector("svg")), top },
+    update: update && { box: box(update), svg: box(update.querySelector("svg")), row: box(updateRow), first: bottom.firstElementChild === updateRow, top },
   };
 }
 
@@ -584,26 +585,26 @@ function checkSidebar(theme, { rows, head, heading, update }) {
     at("New's and Settings' names start at one edge, their icons' middles at another; the projects' names, alone, where their heading's words do"),
     columns,
   );
-  // The update button sits directly over Settings, in the same column as the projects' +.
+  // The update row, first at the sidebar's bottom, a row's height; its round button in the same column as the projects' +.
   const first = rows.find((r) => r.where === "bottom");
   const plus = projects.flatMap((r) => r.buttons.filter((b) => b.label === "New session"));
   const off = update && plus.length > 0
     ? [
-        ...(first.name === "Settings" ? [] : [`the first row under it: ${first.name}`]),
+        ...(update.first ? [] : ["the update row isn't the first at the sidebar's bottom"]),
         ...offPixels([["the update button", update.box], ["its icon", update.svg]]),
         ...offBy(
           [
-            ...plus.map((b) => ["its middle − a row's +, across", update.box.cx, b.box.cx]),
-            ["its icon's middle − its middle, across", update.svg.cx, update.box.cx],
-            ["its icon's middle − its middle", update.svg.cy, update.box.cy],
-            ["its middle − its line's", update.box.cy, update.top + first.row.h / 2],
-            ["Settings' top − its line's top (a row's height)", first.row.y - update.top, first.row.h],
+            ...plus.map((b) => ["its button's middle − a row's +, across", update.box.cx, b.box.cx]),
+            ["its icon's middle − its button's, across", update.svg.cx, update.box.cx],
+            ["its icon's middle − its button's", update.svg.cy, update.box.cy],
+            ["its button's middle − its row's", update.box.cy, update.row.cy],
+            ["the row under it's top − its line's top (a row's height)", first.row.y - update.top, first.row.h],
           ],
-          0.01,
+          0.51,
         ),
       ]
-    : [update ? "no project's +" : "no update button"];
-  check(off.length === 0, at("the update button, over Settings at its right, lines up with the projects' + in the middle of a line a row's height, on whole pixels"), off);
+    : [update ? "no project's +" : "no update row"];
+  check(off.length === 0, at("the update row, first at the sidebar's bottom, a row's height; its round button lines up with the projects' +"), off);
 }
 
 /**

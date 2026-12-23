@@ -336,7 +336,7 @@ async function checkMessageChat(cloud, host, viewer, observer, delivered) {
   const before = db.chat_inbox.length;
   const canceled = await call("Do not send this.", "Reject", async (link, ask) => {
     await link.click();
-    await viewer.locator('.remote-task[data-title="Review checkout"] .main-tab[data-state="active"]', { hasText: "Agent 1" }).waitFor();
+    await viewer.locator('.remote-task[data-title="Review checkout"] .main-tab-item[data-place="Agent 1"] > .main-tab[data-state="active"]').waitFor();
     await row(viewer, "Coordinate receipts").click();
     await ask.locator(".chat-message-body:visible").waitFor();
     assert.equal(db.chat_inbox.length, before, "inspecting the destination leaves the decision open");
@@ -791,7 +791,7 @@ async function exercise(cloud) {
   assert.ok(!db.messages.some((m) => m.inbox_id === another.id || m.inbox_id === withdrawn.id));
   console.log("ok   the team sees the attributed decline without the pending or revoked prompts");
   console.log("ok   retry preserves the draft and a notification opens the right request");
-  await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
+  await viewer.locator('.remote-task .main-tab-item[data-place="Agent 1"] .main-tab').first().click();
   await checkRemoteMainClose(viewer, "Agent 1");
   const agentRequest = await send("Check refund totals.");
   const tab = host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first();
@@ -864,13 +864,13 @@ async function exercise(cloud) {
   await row(host, "Chat requests").waitFor({ state: "hidden" });
   assert.equal(await draft.inputValue(), "Keep this local draft");
   await until(() => held.status === "declined", "decline");
-  await viewer.locator(".remote-task").getByText("Main agent", { exact: true }).first().click();
+  await viewer.locator('.remote-task .main-tab-item[data-place="Main agent"] .main-tab').first().click();
   await until(async () => (await viewer.getByText("Declined", { exact: true }).count()) === 2, "both declined statuses");
   assert.equal(await box.inputValue(), restored);
   await declined(observer, held);
   await declined(host, held);
   await capture(viewer, "declined");
-  await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
+  await viewer.locator('.remote-task .main-tab-item[data-place="Agent 1"] .main-tab').first().click();
   assert.ok(!read(task).some((m) => m.inboxId === held.id || m.inboxId === next.id));
   console.log("ok   incoming Allow targets the selected agent and leaves previous requests in Ask");
 

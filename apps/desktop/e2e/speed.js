@@ -1097,7 +1097,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     // A task's tabs, its own (Main agent) and its agent's, both chats of 500 messages; the pointer over its other agents' tabs.
     const TABS = ".main-header .main-tab-item";
     await show(heavyA);
-    const tabs = [await middle(page.locator(TABS, { hasText: "Agent 2" })), await middle(page.locator(TABS, { hasText: "Agent 3" }))];
+    const tabs = [await middle(page.locator(`${TABS}[data-place="Agent 2"]`)), await middle(page.locator(`${TABS}[data-place="Agent 3"]`))];
     const tabbed = [];
     for (const thread of [heavyB, heavyA, heavyB, heavyA]) {
       const tab = page.locator(`.main-header .main-tab-item[data-place="${where(thread)[1]}"] .main-tab`);

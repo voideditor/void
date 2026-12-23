@@ -10,6 +10,7 @@ import { attachmentTools } from "./attachments";
 import { realIn, type PromptContext, type ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
 import { groupLines } from "./groups";
+import { harness2Tools } from "../harnesses/tools";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
 import { skillLines, skillTools } from "./skills";
@@ -84,7 +85,9 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
   const worktree = ctx.cwd === null ? null : { ...ctx, cwd: ctx.cwd };
   const family = familyTools(ctx, store);
   const history = { ...historyTools(ctx, store), ...attachmentTools(ctx, store), ...memoryTools(ctx), ...skillTools(ctx) };
-  if (ctx.background?.readOnly) return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...family };
+  if (ctx.background?.readOnly || ctx.harness?.toolPolicy === "spec-only") {
+    return { ...(worktree && { read_file: editTools(worktree).read_file, ...searchTools(worktree) }), ...webTools(ctx), ...history, ...userTools(ctx), ...family };
+  }
   const tools = {
     ...(worktree && { ...fileTools(worktree), ...shellTools(worktree), ...terminalTools(worktree) }),
     ...taskTools(ctx),
@@ -93,6 +96,7 @@ function allTools(ctx: ToolContext, store: Store): ToolSet {
     ...previewTools(ctx),
     ...history,
     ...(canMessage(ctx) && { message_chat: messageChatTool(ctx, store) }),
+    ...(worktree && ctx.harness?.id === "harness2" && harness2Tools(worktree.cwd)),
     ...ctx.plugins,
     ...(ctx.review && reviewerTools(ctx.review)),
   };
@@ -133,6 +137,7 @@ export function systemPrompt(ctx: PromptContext): string {
     ...skillLines(ctx),
     "Be concise.",
     ...(ctx.instructions ? ["", ctx.instructions] : []),
+    ...(ctx.harness?.systemSuffix ? ["", ctx.harness.systemSuffix] : []),
   ].join("\n");
 }
 

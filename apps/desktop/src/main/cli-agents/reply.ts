@@ -8,6 +8,7 @@ import type { Message, ModelOption, Thread } from "../../shared/types";
 import { createTools, systemPrompt, type ToolContext } from "../agent";
 import { modelParts, type Produced, type Steered } from "../agent/loop";
 import { NO_IMAGE } from "../agent/stream";
+import { sessionForHarness } from "../harnesses";
 import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
@@ -268,7 +269,9 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
   const { thread, ctx, store, via, steers, learned, keep } = turn;
   const chat: ChatAgent = { ...via, learned, env: await shellEnv() };
   const tools = createTools(ctx, store);
-  const session = thread.agentSession?.agent === via.agent.id ? thread.agentSession.id : null;
+  const harnessPlan = ctx.harness ?? { id: "default" as const, systemSuffix: "", toolPolicy: "full" as const, historyPolicy: "full" as const, reuseSession: true };
+  const session = sessionForHarness(thread, via.agent.id, harnessPlan);
+  const freshOnly = harnessPlan.historyPolicy === "latest-only";
   const chunks = new ReadableStream<UIMessageChunk>({
     start: async (controller) => {
       let partial = false;
@@ -278,7 +281,7 @@ export async function agentChunks(turn: { thread: Thread; ctx: ToolContext; stor
         const done = await agentReply({
           ...chat,
           session,
-          prompt: agentPrompt(thread, session !== null),
+          prompt: agentPrompt(thread, session !== null, freshOnly),
           system: systemPrompt(ctx),
           cwd: ctx.cwd ?? noFolder(),
           tools,
@@ -380,13 +383,14 @@ function cutOff(reply: Message | undefined): UIMessage["parts"] {
   return [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }];
 }
 
-function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
+function agentPrompt(thread: Thread, goingOn: boolean, freshOnly = false): AgentPrompt {
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session.
   const now = thread.messages.at(-1)?.role === "assistant"
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
     : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage) : []));
   const before = thread.messages.slice(0, lastReply + 1);
+  if (freshOnly) return promptOf(now);
   if (goingOn) return promptOf([...cutOff(thread.messages[lastReply]), ...now]);
   if (before.length === 0) return promptOf(now);
   const plan = before.flatMap((m) => (m.role === "assistant" ? (m.parts ?? []) : [])).filter((p) => p.type === "tool-todo_write").at(-1);

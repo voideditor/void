@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
 import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
+import type { HarnessTurnPlan } from "../harnesses";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -28,6 +29,8 @@ export interface PromptContext {
   bots?: { name: string; branch: string | null }[] | null;
   /** The group the user put its task in (agent/groups.ts), its agents' theirs: the system prompt says which. None, null. */
   group?: Label | null;
+  /** Active coding harness plan (main/harnesses). Undefined behaves as "default". */
+  harness?: HarnessTurnPlan | undefined;
 }
 
 /** A project's skills for a reply: the project (read_skill reads them from its team's server, or this Mac) and their list. */

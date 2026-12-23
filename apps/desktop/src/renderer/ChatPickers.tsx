@@ -2,6 +2,7 @@ import { GitBranch } from "lucide-react";
 import { settingsOf, type SettingsChange } from "../shared/chatSettings";
 import type { Effort, Thread } from "../shared/types";
 import { useBranchPicker } from "./branchPicker";
+import { HarnessPicker } from "./HarnessPicker";
 import { ModelPicker } from "./ModelPicker";
 import { PermissionPicker } from "./PermissionPicker";
 import { SearchPicker } from "./Picker";
@@ -19,6 +20,7 @@ export function ChatPickers({ thread, onChange, onOpenSettings }: { thread: Thre
   return (
     <>
       <ModelPicker value={own?.option?.id} chat={chat} onChange={(model) => onChange({ model })} onOpenSettings={onOpenSettings} />
+      <HarnessPicker value={own?.harness} onChange={(harness) => onChange({ harness })} />
       <PermissionPicker value={own?.autoApprove} onChange={(autoApprove) => onChange({ autoApprove })} />
     </>
   );

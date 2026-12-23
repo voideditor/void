@@ -9,6 +9,7 @@ import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
+import { HarnessPicker } from "./HarnessPicker";
 import { ModelPicker } from "./ModelPicker";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
 import { RepeatsIcon, SessionIcon } from "./stateIcons";
@@ -191,6 +192,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
             <div className="composer-settings">
               {making === "recurring" && <SchedulePill schedule={schedule} onChange={setSchedule} />}
               <ModelPicker onChange={setDefaultModel} onOpenSettings={actions.openApiKeys} />
+              <HarnessPicker />
               <PermissionPicker />
             </div>
           }

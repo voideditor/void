@@ -517,6 +517,33 @@ test("a legacy project keeps its local merge target and repository instructions 
   assert.equal(Object.hasOwn((await store.projects())[0], "gitPermissions"), false);
 });
 
+test("a worktree on a share follows its links there, by a whole path or up past its mount point, reached through a link too", async (t) => {
+  const { elsewhere, isRemote, located, realIn } = require("../dist/main/agent/context");
+  // A share that isn't there (/net/fs), seen through the test's own looks: a worktree on it, and ~/code a link to the share. Its
+  // links a (by its whole path) and up (by its words, past /net) lead to b, and b to this computer's own file. And a worktree
+  // in /home, which is /System/Volumes/Data/home as it is (a Mac's), its notes.md a link out of it.
+  const links = { "/net/fs/proj/a": "/net/fs/proj/b", "/net/fs/proj/up": "../../../net/fs/proj/b", "/net/fs/proj/b": "/proc/self/environ", "/Users/me/code": "/net/fs", "/System/Volumes/Data/home/me/proj/notes.md": "../.ssh/id_rsa" };
+  const there = new Set(["/net/fs", "/net/fs/proj", "/proc", "/proc/self", "/proc/self/environ", "/Users", "/Users/me", "/System/Volumes/Data/home/me/proj", "/System/Volumes/Data/home/me/proj/AGENTS.md"]);
+  const fsp = require("node:fs/promises");
+  t.mock.method(fsp, "lstat", async (name) => {
+    if (!(name in links) && !there.has(name)) throw Object.assign(new Error(`ENOENT: ${name}`), { code: "ENOENT" });
+    return { isSymbolicLink: () => name in links };
+  });
+  t.mock.method(fsp, "readlink", async (name) => links[name]);
+  t.mock.method(fsp, "realpath", async (name) => name.replace(/^\/home(?=\/|$)/, "/System/Volumes/Data/home"));
+  const environ = { full: "/proc/self/environ", outside: true, failed: null };
+  assert.deepEqual(await located({ cwd: "/net/fs/proj" }, "a"), environ, "a link by its whole path, through /net");
+  assert.deepEqual(await located({ cwd: "/net/fs/proj" }, "up"), environ, "a link up past the share's mount point");
+  assert.deepEqual(await located({ cwd: "/Users/me/code/proj" }, "a"), environ, "the worktree reached through a link onto the share");
+  const key = { full: "/System/Volumes/Data/home/me/.ssh/id_rsa", outside: true, failed: null };
+  assert.deepEqual(await located({ cwd: "/home/me/proj" }, "notes.md"), key, "a worktree whose path, as it is, is another share's words");
+  assert.equal(await realIn("/home/me/proj", "/home/me/proj/AGENTS.md"), "/System/Volumes/Data/home/me/proj/AGENTS.md");
+  // A share named with the Kelvin sign (U+212A), not "K", isn't the worktree's: the system can find another computer by it. And
+  // it, or U+017F for "s", is a share's name all the same: the Mac's disk takes it for the letter.
+  assert.equal(elsewhere("/net/Kost/x", "/net/kost/proj"), true);
+  assert.equal(isRemote("/ſystem/Volumes/Data/NetworK/x"), true);
+});
+
 test("API and CLI models get plain chat prompts and tool schemas", async () => {
   const { asSchema } = await import("ai");
   const chatTools = createTools(ctx, {});

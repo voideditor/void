@@ -1465,8 +1465,13 @@ file outside it is outside; links in a loop, or more than the system follows, an
 Nothing on another computer is looked at before the user's asked (Windows' `\\server\share`, which would be sent their login;
 `/net/<host>`): a path that goes there, or a link to one, is asked of as it's given; but a worktree that's on one has its
 links followed there as any worktree's are, looked at from the share's own path (`/net/<host>`, `\\server\share`), never the
-computer's way to it. One whose way can't be found (no access, links in a loop) is asked of as it's
-given too, then fails, whatever the answer: nothing on disk is told of before the user's asked.
+computer's way to it (`/net`), which a link's path to the share goes through unlooked at; one reached through a link onto a
+share (`~/code`) too, and one whose path as it is is another's words (a Mac's `/home/<name>`, which is
+`/System/Volumes/Data/home/<name>`): a file in the worktree by its words is followed from the worktree as it is. A path is
+on a share whatever the case of its letters, as the Mac's disk reads them (U+017F is "s", the Kelvin sign "k"); but a
+share's name is its by ASCII's letters: another letter (the Kelvin sign for "K") makes it another computer's. One whose
+way can't be found (no access, links in a loop) is asked of as it's given too, then fails, whatever the answer: nothing on
+disk is told of before the user's asked.
 Bidirectional controls in it (U+202E and its kind, which turn the words after them around) show as what they are,
 `\u{202E}`, on its card, in its tooltip and in its notification.
 Answered, one goes at once, and the one after it shows (answered from within the box, it has the focus, for its keys); those
@@ -2136,7 +2141,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (the Mac would ask the user to let Void see it). A key is its tab's alone, and its pages': another tab's page (another
   chat's), a site in a frame of its page (which can learn its address), or a worker (whose requests the app can't tell
   apart) gets nothing by it; the agent's tools take keys out of what they give, the address bar and tab names too: an address
-  shows as the file's (`file:///…`). A file given alone is served at its own path. Enter on an address a tab has shown (a page
+  shows as the file's (`file:///…`). A file given alone is served at its own path. A frame, or the tab, goes to a page under a
+  key only from that key's own pages (their links and scripts: one whose frame is gone by then, no one's) or as the app loads
+  it: never a site's doing (one framed in such a page knows its key; one it went to sends it back by a redirect, which the
+  app's pages never send), and never as a pop-up, whose opener can't be told. Enter on an address a tab has shown (a page
   sent it there, or set it with pushState) loads it where it was shown, under the key it had, giving it nothing; a tab keeps
   500 such (a page can push more): past that, a file's address from its bar loads nothing. An agent uses its own chat's tabs only,
   and is refused another's before the user's asked anything. A tab's page may copy to the clipboard, go full screen and keep

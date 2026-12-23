@@ -118,9 +118,15 @@ async function run(app, page) {
     return { under: Math.round(bar.top - own.bottom), right: Math.round(body.right - bar.right) };
   }, SIDE);
   check(sideGeometry.under === 6 && sideGeometry.right === 16, "at the column's top right, under Changes' bar", sideGeometry);
-  // Paste at once: no partial query to bring receipt.ts past long.ts into view and draw its lines first.
-  await page.keyboard.insertText("receipt");
-  check(await countIs(SIDE, "1/2"), "the split filename found as one word, then its line counted as it comes into view", await count(SIDE));
+  // In all of the diff, not what's drawn of it: long.ts's last line, far under the view (near.tsx), drawn as it's gone to.
+  check((await page.locator(`${SIDE} .changes tr.diff-line`, { hasText: "value119" }).count()) === 0, "long.ts's last line isn't drawn yet");
+  await page.keyboard.insertText("value119");
+  check(await countIs(SIDE, "1/1"), "a line far down, not drawn, is found all the same", await count(SIDE));
+  await page.waitForFunction((w) => [...(CSS.highlights.get("find-current") ?? [])].some((r) => r.startContainer.parentElement?.closest(w) && r.toString() === "value119"), SIDE, { timeout: 5000 }).catch(() => {});
+  const farLine = await lit(SIDE);
+  check(farLine.current === "value119" && farLine.inSight, "and scrolled to, drawn and lit", farLine);
+  await page.locator(`${SIDE} .find-input`).fill("receipt");
+  check(await countIs(SIDE, "1/2"), "the split filename found as one word, and its line", await count(SIDE));
   await page.keyboard.press("Enter");
   const sideWas = "2/2";
   check(await countIs(SIDE, sideWas), "↩: from the filename to its matching line", await count(SIDE));

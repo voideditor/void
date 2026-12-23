@@ -748,7 +748,7 @@ async function localTimings({ app, page, cdp, clickOn, click, key, shortcut, tim
     // All 30 working files, plus the committed extra.ts only in All changes. Wait for the diff as well as the label.
     const diffShown = (scope) => document.querySelector('.side-tab.selected[data-side-tab="changes"]') &&
       document.querySelector('.side .review-bar button[aria-label="Changes shown"] .pill-label')?.textContent === scope &&
-      document.querySelectorAll(".side-body .changed-file").length === (scope === "Uncommitted" ? 30 : 31) && !!document.querySelector(".side-body .changed-file .diff");
+      document.querySelector('.side .review-bar button[aria-label="Files"] .pill-label')?.textContent === (scope === "Uncommitted" ? "30 files" : "31 files") && !!document.querySelector(".side-body .changed-file .diff");
     await click(sideTab("changes"));
     await page.waitForFunction(diffShown, "Uncommitted");
     await idle();

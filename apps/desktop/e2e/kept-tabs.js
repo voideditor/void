@@ -74,7 +74,10 @@ async function run(page, app) {
   await newTab("PR");
   await page.locator(".pr-list-item", { hasText: "#12" }).click();
   await page.locator(".pr-files .changed-file").first().waitFor();
+  // Far down, it's drawn as it's scrolled to (near.tsx).
+  await page.locator('.pr-files [data-path="src/tax.ts"]').evaluate((el) => el.scrollIntoView());
   await page.locator(".pr-files .changed-file-toggle", { hasText: "tax.ts" }).click();
+  await page.locator(".pr-tab-content[data-state=active]").evaluate((el) => (el.scrollTop = 0));
   await page.locator(".pr-files tr.diff-line", { hasText: "now2 = 2" }).locator("td.diff-gutter").nth(1).click();
   await page.fill(".pr-comment-editor textarea", "Half a thought");
   await page.locator(".pr-tab-content[data-state=active]").evaluate((el) => (el.scrollTop = 900));

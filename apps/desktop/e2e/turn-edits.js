@@ -244,6 +244,18 @@ const refs = () => git("for-each-ref", "--format=%(refname)", `refs/void/checkpo
   await block(0).locator(".turn-edits-head").click();
   check(await shows("This turn", ["a.ts", "gone.ts", "new.ts"]), "and an earlier one's, opened from its card");
 
+  // ---- a file with a space in its name (git ends such a path with a tab): picked, it's gone to as any is
+  await ask(bash("printf 'export const notes = 1;\\n' > 'src/my notes.ts'"));
+  await blocks().last().locator('.turn-edits-file[data-path="src/my notes.ts"]').click();
+  const spaced = await until(() =>
+    page.evaluate(() => {
+      const changes = document.querySelector(".side-body .changes");
+      const file = changes?.querySelector('[data-path="src/my notes.ts"]');
+      return !!file?.querySelector(".diff") && file.querySelector(".changed-file-name")?.textContent === "my notes.ts" && Math.abs(file.getBoundingClientRect().top - changes.getBoundingClientRect().top) <= 1;
+    }),
+  );
+  check(spaced, "a file with a space in its name: gone to, named right");
+
   // ---- a branch 30 files ahead merged as a turn goes, between two edits of its own (the first committed), and a folder it
   // ignores, built before: only the turn's own edits are listed
   fs.mkdirSync(path.join(REPO, "out"));

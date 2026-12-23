@@ -1840,6 +1840,28 @@ svg.interrupted-icon {
   margin-left: auto;
 }
 
+/*
+ * A message the user sent, in the chat: its Copy and Reset at its left, shown as it's pointed at, as a queued message's buttons
+ * are (Steers), nothing under it; so messages sent one after another sit 2 apart, as a queue's do (the user's call, Dec 23:
+ * "spacing should be same as in queue if user sends messages one after the other").
+ */
+:is(.messages-inner, .steers) > .user-message:not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) {
+  grid-template: "undo copy edit message" auto / auto auto auto auto;
+  column-gap: 4px;
+}
+
+:is(.messages-inner, .steers) > .user-message:not(.editing) > .message-row:not(.chat-request, .pending-request, .declined-request) > :is(.message-copy, .undo-edit) {
+  margin-inline: 0;
+}
+
+/* One after another wherever they are, sent or being sent (a queue's, sent, keeps its look: Dec 23, "when a stack of messages
+   in a queue sends it should appear ... with the same layout/spacing"), 2 apart. */
+.messages-inner > .user-message + .user-message,
+.steers > .user-message + .user-message,
+.messages-inner > .user-message + .steers:has(> .user-message:first-child) {
+  margin-top: calc(2px - var(--messages-gap));
+}
+
 /* As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"); being
    edited, at least as wide as it was (growing with the draft), with its actions inside at the lower right. */
 .message-row > .message {
@@ -1961,7 +1983,7 @@ svg.interrupted-icon {
 .steers {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--messages-gap);
 }
 
 /*

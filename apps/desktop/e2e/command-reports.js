@@ -113,28 +113,32 @@ const firstLine = (m) => m.text.split("\n")[0];
   check(same(kinds(saved().messages), ["message", "reply", "report", "reply"]) && saved().messages[3].text.includes("> [agent report] Background command"), "which starts the chat's turn, the chat idle", kinds(saved().messages));
   const fold = page.locator(".messages:not([hidden]) .agent-report").last();
   await fold.waitFor({ timeout: 5000 }).catch(() => {});
+  // What happened first, how it ended at the line's end (the user's call, Dec 22: "start with an action word").
   const title = await fold.locator(".tool-call-title").textContent().catch(() => "");
+  const end = await fold.locator(".tool-call-end").textContent().catch(() => "");
   await fold.locator(".tool-call-head").click();
   const opened = await fold.locator(".agent-report-body").innerText().catch(() => "");
-  check(title === "sleep failed (exit code 3)" && opened.includes("sleep 1; echo first; echo bg-done; exit 3") && opened.includes("first\nbg-done"), "in the chat, the program opens to the command and what it printed", { title, opened });
+  check(title === "Ran sleep in the background" && end === "failed, exit code 3" && opened.includes("sleep 1; echo first; echo bg-done; exit 3") && opened.includes("first\nbg-done"), "in the chat, the program opens to the command and what it printed", { title, end, opened });
   await fold.locator(".tool-call-head").click();
 
   // ---- a report that comes while the reply waits on a question waits too: answered on its card's line, the reply goes on with
   // the answer, then the report (a question waits for its answer now: agent/user.ts)
-  const question = tool("ask_user_text", { awaiting: "Choose a color" });
+  const question = tool("ask_user_text", { question: "Which color should it be?" });
   await send(`${background("sleep 1; echo fine")}\n${question}`);
   const chat = page.locator(".messages:not([hidden])");
-  await chat.locator(".asks-title", { hasText: "Choose a color" }).waitFor({ timeout: 10000 });
+  await chat.locator(".asks-title", { hasText: "Which color should it be?" }).waitFor({ timeout: 10000 });
   await until(async () => (await workItem(`bg-${started}`))?.endedAt, "its end");
   await sleep(1000);
-  check(reports().length === 1 && (await chat.locator(".asks-title", { hasText: "Choose a color" }).count()) === 1, "its report doesn't skip the question: it waits for the reply, which waits on the user", reports().length);
-  await chat.locator(".asks .reply-field").fill("Blue");
-  await chat.locator(".asks .reply-field").press("Enter");
+  check(reports().length === 1 && (await chat.locator(".asks-title", { hasText: "Which color should it be?" }).count()) === 1, "its report doesn't skip the question: it waits for the reply, which waits on the user", reports().length);
+  await chat.locator(".asks .question-other").fill("Blue");
+  await chat.locator(".asks .question-other").press("Enter");
   await reported(2, "the finished command's report, answered");
   check(firstLine(reports()[1]) === '[agent report] Background command "sleep 1; echo fine" finished (exit code 0)' && reports()[1].text.includes("fine"), "one that finishes: exit code 0", reports()[1].text);
   const prompt = saved().messages.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
-  const shown = await chat.locator(".message-text", { hasText: "Blue" }).last().innerText();
-  check(prompt?.output?.answer === "Blue" && shown === "Choose a color\nBlue" && !(await chat.locator(".asks-title").count()), "answered, its call returns the answer, shown under the prompt; nothing waits", { output: prompt?.output, shown });
+  // Shown in a box of its own under the question, the question then its answer (Answered; the user's call, Dec 22).
+  const answered = chat.locator(".answered", { hasText: "Blue" }).last();
+  const shown = [await answered.locator(".answered-question").innerText(), await answered.locator(".answered-answer").innerText()];
+  check(prompt?.output?.answers?.["Which color should it be?"] === "Blue" && same(shown, ["Which color should it be?", "Blue"]) && !(await chat.locator(".asks-title").count()), "answered, its call returns the answer, shown under the prompt; nothing waits", { output: prompt?.output, shown });
   const bubbleFor = async (text) => {
     const had = saved().messages.length;
     await send(text);

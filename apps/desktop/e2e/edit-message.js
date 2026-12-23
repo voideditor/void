@@ -218,19 +218,26 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   check(going && stopped && !(await alert()) && (await box()) === command, "a message just sent, reset while its reply goes: the reply stopped, it and its reply taken out, its words back in the box", { going, texts: texts(), box: await box() });
   await page.fill(".thread-composer textarea", "");
 
-  // ---- Stop, the turn's one message: as its Reset (the user's call, Dec 23); Undo reset brings the turn back as Stop left it
-  const alone = '/tool bash {"command":"sleep 4"}';
+  // ---- Stop, the turn's one message just sent: as its Reset, but no Undo reset (the user's calls, Dec 23: "if stop button resets
+  // it it shouldn't say undo reset"); sent more than 5 s before, Stop stops it ("shouldn't reset it if it's been running for more
+  // than 5 seconds"), its turn kept, stopped by the user, Resume there.
+  const alone = '/tool bash {"command":"sleep 30"}';
   await page.fill(".thread-composer textarea", alone);
   await page.press(".thread-composer textarea", "Enter");
   const runs = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
   const count = saved().messages.length;
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   const resetByStop = await until(async () => !(await replying()) && saved().messages.length === count - 1 && (await box()) === alone, 10000);
-  check(runs && resetByStop && (await shown().locator(".reset-undo").count()) === 1, "Stop, the turn's one message: reset to it, its words back in the box, Undo reset there", { texts: texts(), box: await box() });
-  await shown().locator(".reset-undo button").click();
-  const back = await until(async () => texts().at(-2) === alone && saved().messages.at(-1).role === "assistant" && (await box()) === "", 5000);
+  check(runs && resetByStop && (await shown().locator(".reset-undo").count()) === 0 && saved().reset === undefined, "Stop, the turn's one message just sent: reset to it, its words back in the box, no Undo reset", { texts: texts(), box: await box() });
+  await page.press(".thread-composer textarea", "Enter");
+  const sentAt = Date.now();
+  await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running tools" }).count()) === 1, 10000);
+  await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));
+  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  const stoppedKept = await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant" && texts().at(-2) === alone, 10000);
   const info = await page.evaluate((id) => window.api.getState().then((s) => s.threads.find((t) => t.id === id)), CHAT);
-  check(back && info?.stopped?.by === "you" && (await page.locator('.thread-composer button[aria-label="Resume"]').count()) === 1, "Undo reset: the turn back as Stop left it, Resume there", { texts: texts(), stopped: info?.stopped });
+  check(stoppedKept && info?.stopped?.by === "you" && (await page.locator('.thread-composer button[aria-label="Resume"]').count()) === 1 && (await box()) === "",
+    "Stop, the turn's one message sent more than 5 s before: stopped, kept, Resume there", { texts: texts(), stopped: info?.stopped });
 
   // ---- an older chat, from before checkpoints were kept: reset as any is.
   await page.locator(".page-title .crumb", { hasText: "demo" }).click();

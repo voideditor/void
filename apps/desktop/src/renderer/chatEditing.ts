@@ -5,8 +5,9 @@ import { localInput, putBackOf } from "../shared/newChat";
 import type { ThreadInfo } from "../shared/threadInfo";
 import { ownsSession, type AppState, type Message, type Thread } from "../shared/types";
 import { api } from "./api";
-import { showAs, stopReply } from "./chat";
+import { replyGoing, showAs, stopReply } from "./chat";
 import type { useDraft } from "./chatDraft";
+import { heldMessages } from "./making";
 import { openProject } from "./openProjects";
 import { queryClient, sendQueued, stateKey, updateState, useStableCallbacks } from "./queries";
 import { taskRootOf } from "./shell";
@@ -31,27 +32,29 @@ function typed(m: Message): boolean {
 const putBack = new Map<string, { text: string; files: FileUIPart[]; previous: Message[]; stopped?: Thread["stopped"] }>();
 
 const withoutStop = ({ stopped: _, ...info }: ThreadInfo): ThreadInfo => info;
+const withoutReset = ({ reset: _, ...info }: ThreadInfo): ThreadInfo => info;
 
 /**
  * The page's state as a reset to the message `at` leaves the chat `id` (main/edits.ts resetChat): it and all after it taken out,
- * the user's own queued messages (`taken`) too, no longer stopped; its reply going, ended so (AppState.stopping).
+ * the user's own queued messages (`taken`) too, no longer stopped; its reply going (`going`: as the page shows it, as Stop's
+ * is), ended so (AppState.stopping).
  */
-const resetShown = (id: string, at: number, taken: ReadonlySet<string>) => (s: AppState): AppState => {
-  const held = s.messages?.[id];
+const resetShown = (id: string, at: number, taken: ReadonlySet<string>, { undoable, going }: { undoable: boolean; going: boolean }) => (s: AppState): AppState => {
+  const held = heldMessages(s, id);
   if (!held) return s;
   const { steers: all = [], ...rest } = held;
   const steers = all.filter((x) => !taken.has(x.id));
   return {
     ...s,
-    stopping: s.replying.includes(id) && !s.stopping.includes(id) ? [...s.stopping, id] : s.stopping,
-    threads: s.threads.map((t) => (t.id === id ? { ...withoutStop(t), reset: { previous: t.reset?.at === at ? t.reset.previous : [], at }, steering: steers.length > 0 } : t)),
+    stopping: going && !s.stopping.includes(id) ? [...s.stopping, id] : s.stopping,
+    threads: s.threads.map((t) => (t.id === id ? { ...withoutReset(withoutStop(t)), ...(undoable && { reset: { previous: t.reset?.at === at ? t.reset.previous : [], at } }), steering: steers.length > 0 } : t)),
     messages: { ...s.messages, [id]: { ...rest, messages: rest.messages.slice(0, at), ...(steers.length > 0 && { steers }) } },
   };
 };
 
 /** The page's state as an Undo reset leaves the chat `id`: what its reset took out (`previous`) back, stopped as it was. */
 const undoShown = (id: string, previous: Message[], stopped: Thread["stopped"]) => (s: AppState): AppState => {
-  const held = s.messages?.[id];
+  const held = heldMessages(s, id);
   const info = s.threads.find((t) => t.id === id);
   if (!held || !info?.reset || held.messages.length !== info.reset.at) return s;
   const { reset, ...rest } = info;
@@ -83,19 +86,21 @@ function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
   // Shown at once (the user's call, Dec 23: "stops and their subsequent behavior should appear to happen instantly"), as the main
   // process will leave it, while it stops the reply going, its agent ending its turn, and saves it: what's sent meanwhile goes
   // after it (inTurn).
-  const reset = async (id: string) => {
+  const reset = async (id: string, undoable = true) => {
     openChatProject(thread);
     const at = thread.messages.findIndex((m) => m.id === id);
     const message = thread.messages[at];
     if (!message) throw new Error("That message is gone.");
     const queued = (thread.steers ?? []).filter(localInput);
     const { text, files } = putBackOf(message, queued);
-    const going = queryClient.getQueryData<AppState>(stateKey)?.replying.includes(thread.id);
+    // Going as the page shows it (its stream here, or the app's say), as Stop has it (chat.ts stopReply).
+    const going = replyGoing(thread.id) || !!queryClient.getQueryData<AppState>(stateKey)?.replying.includes(thread.id);
     const stopped = thread.stopped ?? (going ? { at: Date.now(), by: "you" as const } : undefined);
-    putBack.set(thread.id, { text, files, previous: asStopped(thread.messages.slice(at)), ...(stopped && { stopped }) });
+    if (undoable) putBack.set(thread.id, { text, files, previous: asStopped(thread.messages.slice(at)), ...(stopped && { stopped }) });
+    else putBack.delete(thread.id);
     draft.restoreInput(text, files);
     try {
-      await updateState(() => draft.inTurn(() => api.resetChat(thread.id, id)).then((made) => made.state), resetShown(thread.id, at, new Set(queued.map((s) => s.id))));
+      await updateState(() => draft.inTurn(() => api.resetChat(thread.id, id, undoable)).then((made) => made.state), resetShown(thread.id, at, new Set(queued.map((s) => s.id)), { undoable, going }));
     } catch (err) {
       putBack.delete(thread.id);
       draft.takeOut(text, files);
@@ -113,26 +118,37 @@ function useResetting(thread: Thread, readOnly: boolean, draft: ReturnType<typeo
   }, [thread.messages, readOnly, stable]);
 }
 
+/** How soon after the turn's one message is sent Stop resets to it; later, it stops it (the user's call, Dec 23). */
+const RESET_WITHIN_MS = 5000;
+
 /**
  * Stop (the user's call, Dec 23: "if it's the only message in the turn nothing in queue or sent then pressing stop buttpn should
  * count as if I pressed reset button on that message I sent"): the turn's one message the user's, nothing sent into it or queued
- * since, the chat's reset to it, its words back in the box, Undo reset there. Else, or with nothing to reset with, Stop as ever.
+ * since, sent 5 s ago at most ("shouldn't reset it if it's been running for more than 5 seconds"), the chat's reset to it, its
+ * words back in the box, Undo reset there. Else, or with nothing to reset with, Stop as ever.
  */
 export function stopOrReset(thread: Thread, messages: UIMessage[], resetting: Resetting | null): void {
-  // A chat's first message is one too: Stop then leaves it empty, till its Undo reset. Resume's words aren't the user's to have
-  // back in the box: Stop after Resume stops, Resume there again.
-  const last = thread.messages.at(-1);
-  const before = thread.messages.at(-2);
-  const live = messages.at(-1);
   const steers = thread.steers ?? [];
-  const lone = steers.length === 0 && last?.role === "user" && localInput(last) && last.text !== RESUME_WORDS && before?.role !== "user"
-    && !(live?.role === "assistant" && live.parts.some((p) => p.type === "steering-message"));
+  const lone = loneMessage(thread, messages);
   const queued = steers.filter((s) => localInput(s) && s.queue && !s.sending).map((s) => s.id);
-  if (lone && resetting) void resetting.reset(last.id).catch(() => stopReply(thread.id));
+  if (lone && resetting) void resetting.reset(lone.id, false).catch(() => stopReply(thread.id));
   // With the user's messages queued, and none being sent (the reply already stopping for them, which Stop halts): they all go
   // now, as their queues' sends would, the reply stopping for them, answered next; never its Stop then their send.
   else if (queued.length > 0 && !steers.some((s) => s.sending)) void sendQueued(thread.id, queued).catch(() => stopReply(thread.id));
   else stopReply(thread.id);
+}
+
+/**
+ * The turn's one message, the user's, nothing sent into it or queued since, sent 5 s ago at most: what Stop resets to. A chat's
+ * first message is one too (Stop then leaves it empty, till its Undo reset). Resume's words aren't the user's to have back in
+ * the box: Stop after Resume stops, Resume there again.
+ */
+function loneMessage(thread: Thread, messages: UIMessage[]): Message | null {
+  const last = thread.messages.at(-1);
+  if (thread.steers?.length || last?.role !== "user" || !localInput(last) || last.text === RESUME_WORDS) return null;
+  if (thread.messages.at(-2)?.role === "user" || Date.now() - last.createdAt > RESET_WITHIN_MS) return null;
+  const live = messages.at(-1);
+  return live?.role === "assistant" && live.parts.some((p) => p.type === "steering-message") ? null : last;
 }
 
 /** The chat's Undo reset, while its last reset can be undone (nothing added since): what it put in the box taken out again. */

@@ -238,14 +238,16 @@ const server = http.createServer((req, res) => {
   // A call whose input didn't fit the tool's schema is saved as a dynamic tool's.
   const partOf = (message, type) => message.parts?.find((p) => p.type === type || (p.type === "dynamic-tool" && `tool-${p.toolName}` === type));
   const short = (output) => output && { ...output, data: output.data?.slice(0, 16) };
-  const showsLogo = async (reply) => !(await reply.locator("button.tool-call-head").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
+  // A call that returns an image has no fold of its own for it (no caret, nothing under its line): its thumbnail alone. A file's
+  // read is a line that opens the file, never a fold (the user's call, Dec 22: "when I click one IT should open that file").
+  const showsLogo = async (reply) => !(await reply.locator(".tool-call-chevron, .tool-call-body, .tool-call-head[aria-expanded]").count()) && await until(() => reply.locator(".tool-thumbnail img").evaluate((el) => el.complete && el.naturalWidth === 1));
   const answer = (button) => async () => {
     await page.locator('.asks button:text-is("Allow")').last().waitFor({ timeout: 15000 });
     await page.locator(`.asks button:text-is("${button}")`).last().click();
   };
-  /** A text question (ask_user_text) answered on its card's line: its reply waits on it till then. */
+  /** A text question (ask_user_text) answered on its line in the box, as any question with no options is: its reply waits on it till then. */
   const replyOnLine = (text) => async () => {
-    const line = page.locator(".asks .reply-field").last();
+    const line = page.locator(".asks .question-option-other textarea.question-other").last();
     await line.waitFor({ timeout: 15000 });
     await line.fill(text);
     await line.press("Enter");
@@ -421,10 +423,15 @@ const server = http.createServer((req, res) => {
   });
   await shot("todo");
   await ask(A, "How is the widget coming along?");
+  // The plan's the turn's (the user's call, Dec 23): a turn that doesn't touch it shows none at the chat's end, the earlier one
+  // left behind, folded into the reply that wrote it.
+  check(
+    !(await page.locator(".messages:visible .chat-plan").count()) && (await inline.count()) === 1 &&
+      (await inline.locator(".tool-call-title").innerText()) === "Updated the plan" && (await inline.getAttribute("data-state")) === "closed",
+    "a follow-up without a plan shows none at the chat's end: the earlier one folded into the reply that wrote it",
+  );
   // Last, but for the reply's activity line fading out under it (.reply-left), gone a moment on.
   const last = (el) => [...el.parentElement.children].slice([...el.parentElement.children].indexOf(el) + 1).every((next) => next.matches(".reply-left"));
-  check((await planAtEnd(1)) && !(await inline.count()) && (await currentPlan.locator("..").evaluate(last)),
-    "a follow-up without a plan leaves the same plan open once, at the chat's end, under the follow-up");
   await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
   check((await planAtEnd(2)) && (await currentPlan.locator("..").evaluate(last)), "a new unfinished plan takes its place, at the end again, below the follow-up, open");
   check(
@@ -434,27 +441,34 @@ const server = http.createServer((req, res) => {
   );
   await inline.locator(".tool-call-head").click();
   check((await inline.locator(".todo-step").count()) === 3, "which opens to it");
-  ({ message, reply } = await ask(A, tool("todo_write", { todos: [] })));
-  check(partOf(message, "tool-todo_write")?.state === "output-error", "an empty plan is refused", partOf(message, "tool-todo_write"));
+  // A plan call that fails never displaces the turn's plan: one written again, then an empty one, refused, in the same turn (a turn
+  // of its own would show none, as above).
+  ({ message, reply } = await ask(A, [tool("todo_write", plan(["completed", "completed", "pending"])), tool("todo_write", { todos: [] })].join("\n")));
+  const refused = message.parts?.filter((p) => p.type === "tool-todo_write" || (p.type === "dynamic-tool" && p.toolName === "todo_write")).at(-1);
+  check(refused?.state === "output-error", "an empty plan is refused", refused);
   check(
-    (await planAtEnd(2)) && (await inline.count()) === 1 && (await reply.locator(".tool-call.failed").count()) === 1,
-    "a failed call shows as an error without displacing the unfinished plan",
+    (await planAtEnd(2)) && (await inline.count()) === 2 && (await reply.locator(".tool-call.failed").count()) === 1,
+    "a failed call shows as an error without displacing the turn's plan",
     { current: await currentPlan.count(), inline: await inline.count() },
   );
-  ({ reply } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
-  const finished = reply.locator('.todo[data-state="closed"]', { hasText: "Updated the plan" });
+  await ask(A, tool("todo_write", plan(["completed", "completed", "completed"])));
+  // Done, it's still the turn's (the user's call, Dec 23: the latest a reply wrote since the last message sent, done or not): at
+  // the chat's end, every step checked; the earlier ones stay folded into their replies, none brought back.
   check(
-    !(await page.locator(".messages:visible .chat-plan").count()) && (await inline.count()) === 3 && (await finished.isVisible()),
-    "a completed plan folds into its own reply without bringing back an older plan at the bottom",
+    (await planAtEnd(3)) && (await inline.count()) === 3 && (await inline.locator(".tool-call-title").allTextContents()).every((title) => title === "Updated the plan"),
+    "a completed plan stays at the chat's end, its turn's, every step done, without bringing back an older plan",
     await inline.locator(".tool-call-title").allTextContents(),
   );
 
   // ---- notifications: when a chat waits on the user and they're in another app
   check((await notes()).length === 1, "so far one notification: for the change that waited to be allowed", await notes());
-  check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
+  // A file changed is Modified, never Edited (the user's call, Dec 23: "where Edited is used as an action word you should say Modified").
+  check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Modify notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
-  await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });
-  check(JSON.stringify(await notes()) === JSON.stringify([{ title: "Read the docs", body: "Review the plan" }]), "ask_user_text notifies with what it waits for", await notes());
+  // A text question is asked as any question is (the user's call, Dec 23: "all things should be questions when it uses that
+  // tool"): its notification says what it asks, as a question's does.
+  await ask(A, tool("ask_user_text", { question: "Can you review the plan?" }), { during: replyOnLine("Looks good") });
+  check(JSON.stringify(await notes()) === JSON.stringify([{ title: "Read the docs", body: "Can you review the plan?" }]), "ask_user_text notifies with what it asks", await notes());
   await ask(A, tool("bash", { command: "echo notified" }), { during: answer("Deny") });
   check(JSON.stringify((await notes())[1]) === JSON.stringify({ title: "Read the docs", body: "Allow a command: echo notified" }), "so does a command waiting to be allowed", await notes());
   await ask(A, tool("ask_user_options", { questions: [{ question: "Which one?", header: "Pick", options: [{ label: "This" }, { label: "That" }] }] }), {
@@ -463,7 +477,7 @@ const server = http.createServer((req, res) => {
       await page.click('.asks button:text-is("Skip")');
     },
   });
-  check(JSON.stringify((await notes())[2]) === JSON.stringify({ title: "Read the docs", body: "Answer a question" }), "and a question", await notes());
+  check(JSON.stringify((await notes())[2]) === JSON.stringify({ title: "Read the docs", body: "Which one?" }), "and a question, with what it asks", await notes());
   // Clicked, it brings the app up on that chat.
   await open("other", "Other work");
   await app.evaluate(() => globalThis.notes[0].emit("click"));
@@ -478,7 +492,7 @@ const server = http.createServer((req, res) => {
     globalThis.notes = [];
     globalThis.focused = true;
   });
-  await ask(A, tool("ask_user_text", { awaiting: "Check it" }), { during: replyOnLine("Checked") });
+  await ask(A, tool("ask_user_text", { question: "Can you check it?" }), { during: replyOnLine("Checked") });
   check((await notes()).length === 0, "none while the app has focus", await notes());
 
   // A plan and a question in the same turn. Also check the folded header when another call precedes the question.
@@ -499,29 +513,35 @@ const server = http.createServer((req, res) => {
       during: async () => {
         await card.getByText(question, { exact: true }).waitFor({ timeout: 15000 });
         await circledStep.waitFor({ timeout: 5000 });
-        await (grouped ? group : head).locator(".tool-waiting").waitFor({ timeout: 5000 });
+        // Waiting on the user, its line says so in words alone, no mark of its own (what waits says so: the box): a run's
+        // "Waiting for you", a lone call's its question.
+        await (grouped ? group.filter({ hasText: "Waiting for you" }) : head).waitFor({ timeout: 5000 });
         await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
         check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1 && (await transcript.locator(".chat-plan").count()) === 1,
           "the question comes immediately below the open plan at the end of the scrolling chat");
         check((await circledStep.count()) === 1 && !(await currentPlan.locator(".spin").count()) && !(await transcript.locator(".reply-pending").count()),
           "the active step waits as a circled dot and the chat shows no thinking indicator");
         if (grouped) {
-          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin").count()), "the closed group shows it's waiting for the user");
+          check((await group.innerText()) === "Waiting for you" && !(await group.locator(".spin, canvas").count()), "the closed group shows it's waiting for the user");
           await group.click();
         }
         await head.waitFor({ timeout: 5000 });
-        check((await head.locator(".lucide-message-circle-question").count()) === 1 && !(await head.locator(".spin").count()),
-          "an unanswered question shows its question icon without a spinner");
+        // Its words first, no icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those
+        // colapsible lines").
+        check(!(await head.locator("svg, canvas").count()),
+          "an unanswered question's line is its words alone: no icon, no spinner");
         await card.getByText("Second", { exact: true }).click();
-        await card.getByRole("button", { name: "Submit" }).click();
+        // Picked, its one button says Select (the user's call, Dec 22: "Done -> select").
+        await card.getByRole("button", { name: "Select", exact: true }).click();
       },
     });
     check(partOf(result.message, "tool-ask_user_options")?.output?.answers?.[question] === "Second" && !(await card.count()),
-      "submitting the choice resumes the reply and clears the question");
-    const answer = currentReply.locator(":scope > .message-row .message-text");
+      "Select gives the choice: the reply goes on and the question's gone");
+    // In a box of its own where it was asked (Answered), outside the calls around it: never the user's bubble, nor the call's line.
+    const answer = currentReply.locator(":scope > .answered .answered-row");
     await answer.waitFor();
     check((await answer.innerText()) === question + "\nSecond" && !(await head.count()),
-      "the question and answer stay visible outside the surrounding tool calls");
+      "the question and answer stay visible outside the surrounding tool calls, in their own box");
   }
 
   // A command can be pending before it starts. A request only pauses its own call.
@@ -532,9 +552,10 @@ const server = http.createServer((req, res) => {
       await circledStep.waitFor({ timeout: 5000 });
       await transcript.locator(":scope > .reply-left").waitFor({ state: "detached" });
       check((await transcript.locator(":scope > .chat-plan + .asks:last-child").count()) === 1, "the approval scrolls with the chat just after the plan");
+      // Waiting to be allowed, its line says what it will run, in words alone: no mark of its own, no spinner.
       const line = transcript.locator(":scope > .reply").last().locator(".tool-call-head");
-      await line.locator(".tool-waiting").waitFor({ timeout: 5000 });
-      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin").count()), "a command awaiting approval isn't shown as running");
+      await line.getByText("Run echo", { exact: true }).waitFor({ timeout: 5000 });
+      check((await line.innerText()) === "Run echo" && !(await line.locator(".spin, canvas, svg").count()), "a command awaiting approval isn't shown as running");
       await deny.click();
     },
   });

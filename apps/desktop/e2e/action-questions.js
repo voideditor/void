@@ -87,11 +87,15 @@ test("an action is picked, then Select gives it; the keys pick one and Enter giv
   const second = row("Only this page");
   assert.ok((await first.boundingBox()).y < (await second.boundingBox()).y, "a row each");
   assert.ok(await card.evaluate((el) => el.scrollWidth === el.clientWidth));
-  // From the keyboard: Tab into its rows (the first has the ring), the arrow to the second picks it, Enter gives it.
+  // From the keyboard: Tab into its rows (the first has the ring), the arrow to the second picks it, Enter gives it. Radix defers
+  // the focus change and picks the row it lands on only while the arrow is held, as a person's is (Playwright's press lets it up
+  // first, as key-prompt.js says).
   await card.locator(".asks-shown").evaluate((el) => el.focus());
   await page.keyboard.press("Tab");
   assert.ok(await first.evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle === "solid"));
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.down("ArrowDown");
+  await card.getByRole("radio", { name: "Only this page", exact: true, checked: true }).waitFor();
+  await page.keyboard.up("ArrowDown");
   assert.ok(await second.evaluate((el) => el === document.activeElement && el.dataset.state === "checked"));
   await page.keyboard.press("Enter");
   await show(timing);

@@ -26,7 +26,7 @@ import { pluginHandlers, pluginTools } from "./plugins";
 import { PluginStore } from "./plugins/store";
 import { clearProjectKeys, keyHandlers, projectKeys } from "./projectKeys";
 import { Providers, type ProviderModel } from "./providers";
-import { askedOn, askPage, asking, checkPrompt, endedAsStopped, failed, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
+import { askedOn, askPage, asking, checkPrompt, endedAsStopped, endedByStop, failed, going, isClosing, modelAsked, NotItsModel, onItsModel, outcomeOf, readReply, replies, saveStop, stopGoing, type Going, type ReplyOutcome } from "./replies";
 import { ReplyDraft } from "./replyDrafts";
 import { mockModel } from "./providers/mock";
 import { answerRequest, ask, requestApproval, requestLabel } from "./requests";
@@ -323,10 +323,10 @@ async function startFailed(id: string, entry: Going, retry: string | null, err: 
   throw err;
 }
 
-/** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft. */
+/** Keep real failures retryable. A prompt returned to the composer leaves no failed reply or recovery draft; a Stop, no failure. */
 async function abandon(id: string, entry: Going, retry: string | null) {
   if (!entry.message || entry.withdrawn) await entry.draft?.discard();
-  if (!entry.withdrawn) failed.set(id, retry);
+  if (!entry.withdrawn && !endedByStop(entry)) failed.set(id, retry);
 }
 
 /** A project's environment variables, which its agents' commands get: a preview's server's too, started again from its link. */
@@ -459,7 +459,8 @@ async function forward(chunks: Produced["chunks"], send: (chunk: UIMessageChunk)
  */
 async function run({ thread, option, ctx, entry, produce, start }: Turn & { start: TurnStart | null }, draft: ReplyDraft, retry: string | null): Promise<void> {
   const send = (chunk: UIMessageChunk | null) => {
-    if (!entry.withdrawn || !chunk) emit("ai:chunk", thread.id, chunk);
+    // A Stop's abort is no failure, however early it lands (its agent still starting): never shown as one.
+    if ((!entry.withdrawn || !chunk) && !(chunk?.type === "error" && endedByStop(entry))) emit("ai:chunk", thread.id, chunk);
   };
   const began = Date.now();
   let steps = 0;
@@ -486,7 +487,7 @@ async function run({ thread, option, ctx, entry, produce, start }: Turn & { star
     await reading;
     if (isClosing()) return;
     checkPrompt(entry);
-    const erred = seen.has("error");
+    const erred = seen.has("error") && !endedByStop(entry);
     const { finished, ranOut } = howItEnded(seen, finishReason, steps);
     const kept = await draft.finish({ finished, ranOut, usage: usage?.(), ...(await endTurn(start, seen)) });
     if (!kept || erred) failed.set(thread.id, kept ?? retry);

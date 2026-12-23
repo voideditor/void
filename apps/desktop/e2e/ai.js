@@ -442,20 +442,28 @@ const litIn = (page, selector) =>
     efforts,
   );
 
-  // 4. Stop mid-reply, its turn's one message: Stop resets the chat to it (the user's call, Dec 23), its words back in the box;
-  // Undo reset brings back the partial reply as Stop left it, saved.
+  // 4. Stop mid-reply, its turn's one message just sent: Stop resets the chat to it (the user's calls, Dec 23), its words back in
+  // the box, no Undo reset ("if stop button resets it it shouldn't say undo reset").
   await send(page, "Stop me");
   await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
   await page.press(".composer textarea", "Escape"); // as the Stop button does
   await settled(page);
-  check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")), "stop (Esc), the turn's one message: reset to it, its words back in the box");
-  await page.locator(".messages:not([hidden]) .reset-undo button").click();
+  check(!!(await until(async () => (await page.locator(".composer textarea:visible").inputValue()) === "Stop me")) && (await page.locator(".messages:not([hidden]) .reset-undo").count()) === 0,
+    "stop (Esc), the turn's one message: reset to it, its words back in the box, no Undo reset");
+  await page.fill(".composer textarea", "");
+  // A turn of two messages (sent together): Stop stops it, the partial reply kept, saved as far as it got.
+  await page.evaluate(async () => {
+    const [chat] = (await window.api.getState()).threads;
+    await Promise.all([window.api.sendSteer(chat.id, "Now this", []), window.api.sendSteer(chat.id, "Stop me", [])]);
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll(".messages-inner > .reply")].at(-1)?.textContent.includes("Stop me"));
+  await page.press(".composer textarea", "Escape");
+  await settled(page);
   // Its last save made before the page hears it's ended (ai.ts's run): there now, as far as it got.
   await until(() => threads()[0].messages.at(-1)?.role === "assistant");
   msgs = threads()[0].messages;
   const partial = msgs[msgs.length - 1];
   check(partial.role === "assistant" && partial.text.length > 0 && !partial.text.includes("| Provider"), `stop (Esc): partial reply saved (${partial.text.length} chars)`);
-  // Shown back with the Undo reset, from its frame.
   const shown = () => page.$$eval(".messages:not([hidden]) .messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "");
   await until(async () => (await shown()).includes("Stop me"));
   check((await shown()).includes("Stop me") && !(await shown()).includes("Provider"), "stop: partial reply shown");
@@ -626,23 +634,24 @@ const litIn = (page, selector) =>
   );
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: false }), chatId);
 
-  // While a message is edited, what sending it would take away is dimmed: everything after it; Cancel, none.
-  const footerRow = page.locator(".messages-inner > .user-message", { hasText: "Also add a footer" });
+  // Reset to a sent message, in place of editing it (the user's call, Dec 23): it and all after it out of the chat, its words and
+  // its file back in the box; Undo reset brings them back, the box emptied.
+  const footerRow = page.locator(".messages:not([hidden]) .messages-inner > .user-message", { hasText: "Also add a footer" });
   await footerRow.hover();
   // The last reply's activity line gone (.reply-left: fading out a moment after it ends).
   await page.locator(".messages:not([hidden]) .reply-left").waitFor({ state: "detached" });
-  await footerRow.locator('button[aria-label="Edit"]').click();
-  await shot(app, "5-editing.png");
-  const dimmed = await page.evaluate(() => {
-    const kids = [...document.querySelector(".messages:not([hidden]) .messages-inner").children];
-    const at = kids.findIndex((el) => el.querySelector(".message.editing"));
-    return { at, self: getComputedStyle(kids[at]).opacity, before: kids.slice(0, at).map((el) => getComputedStyle(el).opacity), after: kids.slice(at + 1).map((el) => getComputedStyle(el).opacity) };
-  });
-  await page.keyboard.press("Escape");
-  const undimmed = await page.evaluate(() => [...document.querySelector(".messages:not([hidden]) .messages-inner").children].map((el) => getComputedStyle(el).opacity));
+  const rows = () => page.$$eval(".messages:not([hidden]) .messages-inner > :is(.user-message, .reply)", (els) => els.length);
+  const before = await rows();
+  await footerRow.locator('button[aria-label="Reset to here"]').click();
+  const box = page.locator(".composer textarea:visible");
+  const reset = await until(async () => (await box.inputValue()) === "Also add a footer" && (await footerRow.count()) === 0);
+  const fileBack = await page.locator(".composer-files .file-card", { hasText: "outline.txt" }).count();
+  await shot(app, "5-reset.png");
+  await page.locator(".messages:not([hidden]) .reset-undo button").click();
+  const undone = await until(async () => (await footerRow.count()) === 1 && (await box.inputValue()) === "" && (await rows()) === before);
   check(
-    dimmed.at > 0 && dimmed.self === "1" && dimmed.before.every((o) => o === "1") && dimmed.after.length > 0 && dimmed.after.every((o) => o === "0.5") && undimmed.every((o) => o === "1"),
-    `editing a message dims everything after it (what sending takes away), nothing before; Cancel undims (${JSON.stringify({ at: dimmed.at, after: dimmed.after.length })})`,
+    !!reset && fileBack === 1 && !!undone && (await page.locator(".composer-files .file-card").count()) === 0,
+    `reset to a sent message: it and all after it out, its words and file back in the box; Undo reset brings them back, the box emptied (${JSON.stringify({ reset, fileBack, undone })})`,
   );
 
   // The thread now overflows; a growing reply keeps the view at the end (the list's 24px

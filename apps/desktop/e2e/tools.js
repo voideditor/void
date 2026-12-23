@@ -189,8 +189,18 @@ const mutedNow = (page) => page.evaluate(() => {
 
   // ---- tool calls in a row: one quiet line saying what they did, closed until opened
   ({ reply } = await ask([view("README.md"), view("src/app.txt"), tool("glob", { pattern: "**/*.txt" })].join("\n")));
-  const groupHead = { title: await reply.locator(".tool-group-title").textContent(), icon: await reply.locator(".tool-group-head svg").first().getAttribute("class") };
-  check(groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.icon.includes("lucide-file-text"), "calls in a row show as one line saying what they did, its icon its first part's", groupHead);
+  // Its words first, no icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited... etc those colapsible
+  // lines"): its caret, after them, the one mark it has.
+  const groupHead = await reply.locator(".tool-group-head").evaluate((el) => ({
+    title: el.querySelector(".tool-group-title")?.textContent,
+    first: el.firstElementChild?.className,
+    marks: [...el.querySelectorAll("svg, canvas")].map((mark) => mark.getAttribute("class")),
+  }));
+  check(
+    groupHead.title === "Read 2 files, looked for **/*.txt" && groupHead.first === "tool-group-title" && groupHead.marks.length === 1 && groupHead.marks[0].includes("tool-call-chevron"),
+    "calls in a row show as one line saying what they did, its words first: no icon before them, its caret after",
+    groupHead,
+  );
   check((await reply.locator(".tool-call").count()) === 0, "closed at first: the calls themselves don't show");
   await reply.locator(".tool-group-head").click();
   const rowTitles = await reply.locator(".tool-call-title").allTextContents();

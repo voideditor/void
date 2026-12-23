@@ -23,7 +23,7 @@ export type Ask = { key: string; about?: string | undefined } & (
   | ((QuestionRequest | MessagePermission | PluginRequest) & { answer: (answer: RequestAnswer) => void })
   | { kind: "approval"; title: string; input?: string | undefined; always: boolean; answer: (answer: RequestAnswer) => void }
   | (Omit<EnvRequest, "kind"> & { kind: "secret"; answer: (answer: RequestAnswer) => void })
-  | { kind: "text"; what: string; send?: (text: string) => void }
+  | { kind: "text"; what: string }
 );
 
 export type AskOf<K extends Ask["kind"]> = Extract<Ask, { kind: K }>;
@@ -97,7 +97,7 @@ function Shown({ ask, question, onShow, onDone }: ShownProps) {
     case "secret":
       return <SecretStep ask={ask} onDone={onDone} />;
     case "text":
-      return <TextStep ask={ask} onDone={onDone} />;
+      return <TextStep ask={ask} />;
   }
 }
 
@@ -183,7 +183,9 @@ function Questions({ ask, at, onShow, onDone }: QuestionsProps) {
   const change = (to: (was: Given) => Given) => setGiven((all) => all.map((one, i) => (i === at ? to(one) : one)));
   if (!question) return null;
   const mine = given[at] ?? NOTHING;
-  const button = <button type="button" className={clsx("button asks-done", answered && "primary")} onClick={() => settle(!answered)}>{answered ? "Select" : "Skip"}</button>;
+  // Answered in their own words alone (no options), it's sent.
+  const done = question.options.length ? "Select" : "Send";
+  const button = <button type="button" className={clsx("button asks-done", answered && "primary")} onClick={() => settle(!answered)}>{answered ? done : "Skip"}</button>;
   // Enter in Something else: Select. With nothing given, nothing: only Skip skips.
   return (
     <Shell what="Needs an answer" about={ask.about} title={question.question} onSubmit={() => answered && settle(false)} buttons={button}>
@@ -246,29 +248,9 @@ function SecretStep({ ask, onDone }: { ask: AskOf<"secret">; onDone: () => void 
   );
 }
 
-/** Answer here with Enter. An earlier version's question has no line of its own: the chat's input box answers it. */
-function TextStep({ ask, onDone }: { ask: AskOf<"text">; onDone: () => void }) {
-  const { send } = ask;
-  return (
-    <Shell what="Needs an answer" about={ask.about} title={ask.what}>
-      {send && (
-        <textarea
-          className="reply-field"
-          aria-label="Reply"
-          placeholder="Reply"
-          rows={1}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
-            e.preventDefault();
-            const typed = e.currentTarget.value.trim();
-            if (!typed) return;
-            send(typed);
-            onDone();
-          }}
-        />
-      )}
-    </Shell>
-  );
+/** An earlier version's question, with no line of its own: shown as it was asked, the chat's input box answers it. */
+function TextStep({ ask }: { ask: AskOf<"text"> }) {
+  return <Shell what="Needs an answer" about={ask.about} title={ask.what} />;
 }
 
 /** A request of main's as an ask. For a plugin tool show the actual action and input from its server, even when called through use_plugin. */
@@ -280,8 +262,6 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
     case "plugin":
     case "questions":
       return { ...request, key, about: request.reviewer, answer };
-    case "text":
-      return { kind: "text", key, about: request.reviewer ?? "Waiting for you", what: request.what, send: answer };
     case "env":
       return { ...request, kind: "secret", key, about: request.reviewer, answer };
     case "approval": {
@@ -294,8 +274,8 @@ export function requestAsk(request: UserRequest, part: Part | undefined, onAnswe
   }
 }
 
-/** Waiting for you: an earlier version's last reply ended with ask_user_text and nothing has been said since. */
+/** An earlier version's last reply ended with ask_user_text and nothing has been said since: its question. */
 export function waitingAsk(log: UIMessage[], replying: boolean): Ask[] {
   const waiting = replying ? null : waitingFor(log);
-  return waiting ? [{ kind: "text", about: "Waiting for you", ...waiting }] : [];
+  return waiting ? [{ kind: "text", ...waiting }] : [];
 }

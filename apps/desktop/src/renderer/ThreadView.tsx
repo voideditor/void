@@ -116,7 +116,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const active = isReplying(status, going) && !stopping;
   const replying = active || draft.sendingMessage;
   const { reply } = useInlineReply(thread, onSteer);
-  const plan = useMemo(() => checkedOff(latestPlan(messages), !replying && !stopping && !thread.stopped), [messages, replying, stopping, thread.stopped]);
+  // Stopped, from the frame Stop's pressed, its turn's plan goes (the user's call, Dec 23: "stop should make the plan disappear").
+  const plan = useMemo(() => (stopping || thread.stopped ? null : checkedOff(latestPlan(messages), !replying)), [messages, replying, stopping, thread.stopped]);
   const steers = useSteers(thread, messages, draft.restoreInput);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
   /**
@@ -271,10 +272,12 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
     const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
     return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && s.createdAt >= since);
   }, [thread.messages, thread.steers, messages]);
+  // Stopping, or stopped with no reply going (its saved copy, its calls ended Stopped, on its way): no call shown going.
+  const stopped = stopping || (!!thread.stopped && !going);
   const live = useMemo(() => {
     const last = messages.at(-1);
-    return (interrupting || stopping) && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last)] : messages;
-  }, [messages, interrupting, stopping]);
+    return (interrupting || stopped) && last?.role === "assistant" ? [...messages.slice(0, -1), withStopped(last)] : messages;
+  }, [messages, interrupting, stopped]);
   const shown = useMemo(() => withAnswers(withSent(live, thread.messages, going), given), [live, thread.messages, going, given]);
   // A steering chunk carries the model’s copy, and can arrive while the local state still shows the queued steer.
   // Keep the original words and attribution on screen throughout.
@@ -398,7 +401,7 @@ export function MessageList({ messages, incoming, edits, saved, working, interru
  */
 function lineOf(reply: { working: boolean; interrupting: boolean; newFrom: number | undefined }, last: UIMessage | undefined, planId: string | null, going: boolean): Activity | null {
   if (!reply.working) return null;
-  if (reply.interrupting) return { id: undefined, calls: [], words: "Thinking" };
+  if (reply.interrupting) return { id: undefined, calls: [], words: "Thinking", atOnce: true };
   return activityOf(last, planId, going, reply.newFrom);
 }
 

@@ -79,6 +79,15 @@ function madeOf(chat: Thread) {
 }
 
 /**
+ * A chat's messages as the page shows them (withMaking): the state's, or, while it's being made, those it's made with. What
+ * changes them at once (a reset, a send) changes those of a chat being made too.
+ */
+export function heldMessages(state: Pick<AppState, "messages">, id: string): ChatMessages | undefined {
+  const made = current.making.find((chat) => chat.id === id);
+  return state.messages?.[id] ?? (made && madeOf(made).messages);
+}
+
+/**
  * The state, with the chats being made that it doesn't have yet (their messages too, till the page holds those it's sent:
  * chatMessages.ts), and without the worktrees being deleted (or their chats). Its account, the one they're made by, as it'll
  * be (accountOf).

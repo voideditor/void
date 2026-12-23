@@ -223,6 +223,10 @@ const launch = async () => {
     "again: the rest of mine (Done, Canceled and Todo too), none archived, and no See more",
     all.slice(18),
   );
+  // Clicked, See more keeps its hover and the rows around it take no pointer till the pointer moves (holdHover; the user's
+  // call, Dec 23: "when u clcik see more in places, it shoud carry the hover over to the see less so its clear"): moved
+  // away, as a person's is, before a row's pointed at.
+  await page.mouse.move(700, 400);
 
   // The sidebar menu starts with View on board, then its board row's: Mark as unread, Rename, Group, Archive and Delete.
   // On the board, no Priority or Status (the user's call, Dec 21), nor a Status button on its row.
@@ -357,7 +361,8 @@ const launch = async () => {
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   // The board shows ten of mine at first too, then fifty more each See more: pressed till the row's drawn, waiting each time
-  // for the rows it adds.
+  // for the rows it adds, then the pointer moved off it, as the sidebar's (holdHover: the rows around it take no pointer till
+  // then).
   const rowOnBoard = async (title) => {
     const row = page.locator(`.kanban .task-row[data-title="${title}"]`);
     const rows = '.kanban-group[data-group="sessions"] .task-row';
@@ -366,6 +371,7 @@ const launch = async () => {
       const drawn = await page.locator(rows).count();
       await more.click();
       await page.waitForFunction(([selector, n]) => document.querySelectorAll(selector).length > n, [rows, drawn]);
+      await page.mouse.move(2, 400);
     }
     return row;
   };

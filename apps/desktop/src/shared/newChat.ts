@@ -18,7 +18,7 @@ export function putBackOf(message: Message, steers: Steer[] = []): { text: strin
 }
 
 /** A chat's requests a message the user sends puts away, skipped (main/requests.ts questionsAtSend): the agent was waiting on them. */
-export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "text", "message", "plugin"]);
+export const PUT_AWAY_BY_A_MESSAGE: ReadonlySet<UserRequest["kind"]> = new Set(["questions", "message", "plugin"]);
 
 export const joinedText = (first: string, next: string) => [first, next].filter(Boolean).join("\n");
 

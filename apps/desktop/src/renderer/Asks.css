@@ -1,10 +1,31 @@
 /*
  * What waits on the user (docs/design.md, Asks): all of it in one box, one thing at a time (the user's calls, Dec 22: "it should
  * look contained", "shouldnt have bg"): a hairline round it, no fill; over it, on nothing, the orange dot and what it waits for.
- * No wider than its answers need, every kind alike, so it's as wide as one's gone to from another.
+ * As wide as what's in it needs, --ask-width at most, as the answered box and the plan's are (the user's call, Dec 23: "question
+ * boxes should have a max width"); a field to type in at least --field-min. Each of its pages in the one place, the one shown
+ * drawn, so it's as wide as its widest, the same going from one to another, and as tall as the one shown.
  */
 .asks {
-  max-width: var(--ask-width);
+  --field-min: 280px;
+  display: grid;
+  width: fit-content;
+  max-width: min(var(--ask-width), 100%);
+}
+
+.asks:has(:is(textarea, input)) {
+  min-width: min(var(--field-min), 100%);
+}
+
+.asks > .asks-page {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.asks > .asks-page[hidden] {
+  display: block;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
 }
 
 .asks-shown {

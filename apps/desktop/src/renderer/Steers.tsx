@@ -1,5 +1,5 @@
 import type { FileUIPart, UIMessage } from "ai";
-import { ArrowUp, Pencil } from "lucide-react";
+import { ArrowUp, X } from "lucide-react";
 import { useMemo, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { savedLog } from "../shared/messages";
 import type { Message, Steer, Thread } from "../shared/types";
@@ -66,10 +66,11 @@ const mine = (s: Steer) => !s.inboxId && !s.viaChat && !s.fromAgent;
 /**
  * The chat's messages waiting to be sent, at its end, each a message of its own (docs/design.md, Steering a reply; the user's
  * calls, Dec 23): the send-now queue's (Enter: they go 10 s after the newest, never counted down here), then the later one's
- * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came. Each message, pointed at, has its edit (back
- * in the box) and its send (at once) at its left; under each queue, kept room for its × (all of it back in the box) and its send
- * (all of it at once), shown as it's pointed at. Back in the box, above what's typed there, never over it (`restore`). A
- * teammate's or an agent's, waiting too, as it was: nothing to take back.
+ * (⌘↩: once the turn's ended), grayed a little, each queue in the order they came. Each message, pointed at, has its × at its
+ * left (Cancel: back in the box) and its send (at once). Under each queue, for all that's above it, both queues' as far as
+ * there: Cancel above and Send above (Cancel and Send with one message).
+ * Back in the box, above what's typed there, never over it (`restore`). A teammate's or an agent's, waiting too, as it was:
+ * nothing to take back.
  */
 export function useSteers(thread: Thread, messages: UIMessage[], restore: (words: string, files?: FileUIPart[]) => void): ReactNode {
   /** Taken back (edit, ×): out of its queue in the frame its words go into the box, not when the chat's next state comes. */
@@ -90,8 +91,8 @@ export function useSteers(thread: Thread, messages: UIMessage[], restore: (words
   return (
     <div className="steers">
       {steers.filter((s) => !now.includes(s) && !later.includes(s)).map((steer) => <SteerRow key={steer.id} steer={steer} />)}
-      {now.length > 0 && <Queue queue="now" steers={now} back={back} go={go} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
-      {later.length > 0 && <Queue queue="later" steers={later} back={back} go={go} />}
+      {now.length > 0 && <Queue queue="now" steers={now} above={now} back={back} go={go} onFirstPoint={() => void api.waitAgain(thread.id).catch(() => {})} />}
+      {later.length > 0 && <Queue queue="later" steers={later} above={[...now, ...later]} back={back} go={go} />}
     </div>
   );
 }
@@ -108,19 +109,27 @@ function QueueButton({ label, onClick, children }: { label: string; onClick: () 
 interface QueueProps {
   queue: "now" | "later";
   steers: Steer[];
+  /** All that's queued above its buttons, both queues' as far as it: what they cancel and send. */
+  above: Steer[];
   back: (ids: string[]) => void;
   go: (ids: string[]) => void;
   /** The queue first pointed at, once while it waits (its first message the same): the send-now one's wait begun again. */
   onFirstPoint?: () => void;
 }
 
-/** One of the user's queues: its messages, a bubble each with its edit and send at its left, then its × and send. */
-function Queue({ queue, steers, back, go, onFirstPoint }: QueueProps) {
-  const ids = steers.map((s) => s.id);
+/**
+ * One of the user's queues, both alike (the user's calls, Dec 23: "visually sendnow stack buttons same as sendlater"): its
+ * messages, a bubble each with its × and its send at its left, then what cancels or sends all that's above ("instead of edit
+ * button should be x button", "instead of saying send all/cancel all it should say send/cancel above ... By above I mean the
+ * whole stack").
+ */
+function Queue({ queue, steers, above, back, go, onFirstPoint }: QueueProps) {
+  const first = steers[0]?.id ?? null;
+  const ids = above.map((s) => s.id);
   const pointed = useRef<string | null>(null);
   const point = () => {
-    if (!onFirstPoint || pointed.current === ids[0]) return;
-    pointed.current = ids[0] ?? null;
+    if (!onFirstPoint || pointed.current === first) return;
+    pointed.current = first;
     onFirstPoint();
   };
   return (
@@ -129,18 +138,18 @@ function Queue({ queue, steers, back, go, onFirstPoint }: QueueProps) {
         <div key={steer.id} className="user-message steer queued" data-message={steer.id}>
           <div className="queued-row">
             <span className="queued-actions">
-              <QueueButton label="Edit" onClick={() => back([steer.id])}><Pencil size={14} /></QueueButton>
+              <QueueButton label="Cancel" onClick={() => back([steer.id])}><X size={14} /></QueueButton>
               <QueueButton label="Send now" onClick={() => go([steer.id])}><ArrowUp size={14} /></QueueButton>
             </span>
             {steer.text ? <MessageText title={null} text={steer.text} files={steer.files} /> : <FileCards className="message-files" files={steer.files ?? []} />}
           </div>
         </div>
       ))}
-      {/* Words, not icons, always shown (the user's calls, Dec 23: "make it text Send all Edit all", "should always be visible
-          not just on hover and be buttons with bg hover effect"; one message, "it should just say send"). */}
+      {/* Words, not icons, always shown (the user's calls, Dec 23: "should always be visible not just on hover and be buttons
+          with bg hover effect"; one message, "just say send/cancel"). */}
       <div className="steer-queue-actions">
-        <button type="button" className="button small ghost" onClick={() => back(ids)}>{ids.length === 1 ? "Edit" : "Edit all"}</button>
-        <button type="button" className="button small ghost" onClick={() => go(ids)}>{ids.length === 1 ? "Send" : "Send all"}</button>
+        <button type="button" className="button small ghost" onClick={() => back(ids)}>{ids.length === 1 ? "Cancel" : "Cancel above"}</button>
+        <button type="button" className="button small ghost" onClick={() => go(ids)}>{ids.length === 1 ? "Send" : "Send above"}</button>
       </div>
     </div>
   );

@@ -141,8 +141,8 @@ async function check(page, app) {
   // What the app's error page catches, React says in the console (as e2e/lib/world.js counts them).
   page.on("console", (msg) => { if (msg.type() === "error") { errors.push(msg.text()); console.error(msg.text()); } });
   page.setDefaultTimeout(6000);
-  // Measured at the size it was written at (the one it goes back to below), whatever the screen: a group with a result open
-  // fits in half of it, unscrolled, as it doesn't in a window cut down to a CI Mac's smaller screen.
+  // Measured at the size it was written at (the one it goes back to below), whatever the screen: a window cut down to a CI
+  // Mac's smaller screen would cap a group with a result open lower.
   await page.setViewportSize({ width: 1050, height: 728 });
   await page.addInitScript(bridge);
   await page.goto(pathToFileURL(path.resolve(__dirname, "../dist/renderer/index.html")).href);
@@ -198,13 +198,15 @@ async function check(page, app) {
         const box = el.getBoundingClientRect();
         return box.top + box.height / 2;
       };
-      return heads.flatMap((head) => [...head.children].map((part) => {
+      // A line's +N −M sits a pixel up, on its words' baseline, not their middle (docs/design.md; tool-lines.js checks it).
+      return heads.flatMap((head) => [...head.children].filter((part) => !part.matches(".line-counts")).map((part) => {
         // align-chat measures the lowercase letters themselves, not the center of their line box.
         const lift = part.matches(".tool-call-title, .tool-group-title") ? 1.5 : 0;
-        return middle(part) + lift - middle(head);
+        return { part: `${head.className} > ${part.tagName.toLowerCase()}.${[...part.classList].join(".")}`, offset: middle(part) + lift - middle(head) };
       }));
     });
-    assert.ok(offsets.length && offsets.every((offset) => Math.abs(offset) <= 0.5), JSON.stringify(offsets));
+    // Each part off its line named, with how far: a bare list of numbers says nothing of which.
+    assert.ok(offsets.length && offsets.every(({ offset }) => Math.abs(offset) <= 0.5), JSON.stringify(offsets.filter(({ offset }) => Math.abs(offset) > 0.5)));
     // A single image, several in an opened group, or the folded group's all on a row under their line, at its left (the user's
     // call, Dec 23: "where images appear on right of collapsible thing instead put them on row below to left").
     const starts = await page.locator(".tool-images").evaluateAll((strips) => strips.map((strip) => {
@@ -244,8 +246,8 @@ async function check(page, app) {
   const title = await group.locator(".tool-group-title").first().boundingBox();
   const first = await thumbs.first().boundingBox();
   assert.ok(first.y >= title.y + title.height && Math.abs(first.x - title.x) <= 2, JSON.stringify({ title, first }));
-  // Pointed at: --hover behind the line, its words and chevron in their own color (the user's rule: hover adds a background,
-  // never recolors).
+  // Pointed at: nothing behind the line, as at rest (the user's call, Dec 22: "dont like them feeling like buttons ... just
+  // normal with no bg"), its words and chevron in their own color (hover never recolors).
   const look = () => toggle.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.backgroundColor = "var(--hover)";
@@ -257,25 +259,25 @@ async function check(page, app) {
   const rest = await look();
   await toggle.hover();
   const pointed = await look();
-  assert.ok(rest.before !== rest.hover && pointed.before === pointed.hover && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
+  assert.ok(rest.before !== rest.hover && pointed.before === rest.before && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
-  // Its counts right after its line, 8 on (the user's call, Dec 22: "put after the ran tools thing instead of right aligning
-  // it"); its pictures on a row of their own under it, at its left, however wide (Dec 23).
+  // Its counts in its line, before its caret (the user's calls, Dec 22; tool-lines.js checks where); its pictures on a row of
+  // their own under it, at its left, with room beside the line for them or none (Dec 23).
   const mixed = await page.locator(".tool-group").nth(1).evaluate((row) => {
     const box = (selector) => row.querySelector(selector).getBoundingClientRect();
     const measure = () => {
-      const head = box(".tool-group-head"), counts = box(".tool-lines"), image = box(".tool-thumbnail");
-      return { wrapped: image.top >= head.bottom, left: image.left - box(".tool-group-title").left, after: counts.left - head.right };
+      const head = box(".tool-group-head"), image = box(".tool-thumbnail");
+      return { wrapped: image.top >= head.bottom, left: image.left - box(".tool-group-title").left, counts: !!row.querySelector(".tool-group-head > .tool-lines") };
     };
     const wide = measure();
-    row.style.width = `${Math.ceil(box(".tool-group-head").width + 8 + box(".tool-lines").width)}px`;
+    row.style.width = `${Math.ceil(box(".tool-group-head").width)}px`;
     const narrow = measure();
     row.style.removeProperty("width");
     return [wide, narrow];
   });
-  assert.deepEqual(mixed.map((m) => m.wrapped), [true, true]);
-  assert.ok(mixed.every(({ left, after }) => Math.abs(left) <= 2 && Math.abs(after - 8) <= 0.5), JSON.stringify(mixed));
+  assert.deepEqual(mixed.map((m) => m.wrapped), [true, true], JSON.stringify(mixed));
+  assert.ok(mixed.every(({ left, counts }) => Math.abs(left) <= 2 && counts), JSON.stringify(mixed));
   await openMenu(thumbs.first().locator("img"));
   await copy(0);
   assert.ok(await viewer.isHidden());
@@ -370,7 +372,10 @@ async function check(page, app) {
     await head.click();
     await aligned();
     const list = group.locator(".tool-group-body");
-    assert.ok(await list.evaluate((el) => el.scrollHeight === el.clientHeight));
+    // The run scrolls past 360px or half the window, whichever comes first (docs/design.md, Tool activity): its calls a row
+    // each in a box, their pictures on rows of their own (the user's calls, Dec 22 and 23), seven with a result open pass it.
+    const tall = await list.evaluate((el) => ({ height: el.offsetHeight, most: Math.min(360, innerHeight / 2) }));
+    assert.ok(tall.height <= tall.most, JSON.stringify(tall));
     if (await row.locator(".tool-call-output").count()) {
       await capture("output");
       await page.setViewportSize({ width: 750, height: 500 });

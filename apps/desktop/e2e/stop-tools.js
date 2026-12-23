@@ -1,5 +1,5 @@
-// The user's Stop ends every tool its reply has going, at once, and nothing it set going in the background (each turn here
-// its one message's, so Stop resets to it, and Undo reset brings the turn back as Stop left it): a command
+// The user's Stop ends every tool its reply has going, at once, and nothing it set going in the background (pressed more than
+// 5 s after the turn's one message, so it stops the turn, never resets to it): a command
 // (killed, all of it), a wait on a background command (check_background), a wait on a page (browser_wait, its polling over),
 // a background agent the turn waited on (its command killed too); each such call kept in the reply, ended Stopped (no
 // spinner, no warning). A command in the background and a background agent it didn't wait on go on. Then the same for a
@@ -100,10 +100,13 @@ async function launch(extra = {}) {
   const url = `http://127.0.0.1:${site.address().port}/`;
   let { app, page } = await launch();
   const replying = () => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), CHAT);
+  /** When the last message was sent: Stop within 5 s of it resets to it, past that it stops (chatEditing.ts stopOrReset). */
+  let sentAt = 0;
   /** Sends `text`, its reply left going. */
   const send = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");
+    sentAt = Date.now();
   };
   /** Sends `text` and waits for its reply to end. */
   const ask = async (text) => {
@@ -114,17 +117,16 @@ async function launch(extra = {}) {
   /** The going reply's line in the chat says `words` (its call at work). */
   const showing = (words) => until(() => page.locator(".thread:not([hidden]) .tool-call-title", { hasText: words }).count(), 10000);
   /**
-   * The input box's Stop, then the reply's end: how long that took. Its turn's one message, Stop resets the chat to it (the
-   * user's call, Dec 23), Undo reset there from the frame it's pressed: that brings the turn back as Stop leaves it, its calls
-   * ended Stopped, stopped by the user. A turn with more in it (an agent's report it woke for, say) is stopped as ever.
+   * The input box's Stop, then the reply's end: how long that took. Pressed past the 5 s in which Stop resets to a turn's one
+   * message (the user's call, Dec 23: "the stop button shouldn't reset it if it's been running for more than 5 seconds"), so
+   * it stops: its calls ended Stopped, kept, stopped by the user.
    */
   const stop = async () => {
+    await new Promise((resolve) => setTimeout(resolve, Math.max(0, 5300 - (Date.now() - sentAt))));
     const from = Date.now();
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying()), 10000);
     const took = Date.now() - from;
-    const undo = page.locator(".thread:not([hidden]) .reset-undo button");
-    if (await undo.count()) await undo.click();
     await until(() => saved().messages.at(-1)?.role === "assistant", 5000);
     return took;
   };

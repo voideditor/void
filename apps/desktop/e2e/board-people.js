@@ -59,13 +59,18 @@ async function exercise(page, release) {
   // Its parts as drawn under its heading: each person's rows (how many), See more, the line.
   const parts = (group) => group.evaluate((section) => [...section.querySelectorAll(":scope > :is(.kanban-rows, hr.kanban-divider, .kanban-more)")].map((el) => (el.matches("hr") ? "line" : el.matches(".kanban-more") ? "more" : el.querySelectorAll(".task-row").length)));
   assert.deepEqual(await parts(sessions), [10, "more", "line", 8, 2, "more"]);
-  // See more: fifty more at once (the user's call, Dec 22), so all fifteen more of yours from one press.
+  // See more: fifty more at once (the user's call, Dec 22), so all fifteen more of yours from one press. Clicked, it keeps its
+  // hover and the rows around it take no pointer till the pointer moves (holdHover; the user's call, Dec 23: "when u clcik see
+  // more in places, it shoud carry the hover over to the see less so its clear"): moved off it, as a person's is, before
+  // what's next is clicked.
   await sessions.locator(".kanban-more").first().click();
   await row("Mine later 21").waitFor();
   assert.deepEqual(await parts(sessions), [25, "line", 8, 2, "more"]);
+  await page.mouse.move(2, 400);
   await sessions.locator(".kanban-more").click();
   await row("Later 10").waitFor();
   assert.deepEqual(await parts(sessions), [25, "line", 8, 7]);
+  await page.mouse.move(2, 400);
   console.log("ok   a line between yours and your teammates', each part ten at first, then fifty more with its own See more");
 
   // ⌘ picks a row, ⇧ the rows drawn from it (the user's call, Dec 21).

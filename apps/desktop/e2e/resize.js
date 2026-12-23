@@ -201,13 +201,13 @@ const fits = (m) => Math.abs(m.has - m.wants) <= 1 && (m.capped || m.hidden <= 1
   await through("the Kanban's input box, the window made narrower and wider", fresh, windows);
   await page.fill(fresh, "");
 
-  // ---- the reply field under a question
+  // ---- the answer field in a question's box
   await openTask("Talk");
-  await page.fill(box, '/tool ask_user_text {"awaiting":"Review the page"}');
+  await page.fill(box, '/tool ask_user_text {"question":"Can you review the page?"}');
   await page.press(box, "Enter");
-  const add = ".messages:not([hidden]) .asks .reply-field";
+  const add = ".messages:not([hidden]) .asks .question-other";
   await page.fill(add, LONG);
-  await through("a question's reply field, the window made narrower and wider", add, windows);
+  await through("a question's answer field, the window made narrower and wider", add, windows);
   await page.press(add, "Enter");
   await page.locator(add).waitFor({ state: "detached" });
 

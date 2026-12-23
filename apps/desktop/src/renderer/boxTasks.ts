@@ -10,7 +10,7 @@ import { setIncognito } from "./incognito";
 import { accountOf, startMaking, startReply, taskBeingMade } from "./making";
 import type { NewTask } from "./NewChat";
 import { openProject } from "./openProjects";
-import { chatOriginQuery, queryClient, stateKey, updateState } from "./queries";
+import { chatOriginQuery, putState, queryClient, stateKey, updateState } from "./queries";
 import { taskRootOf, type Box, type Shell } from "./shell";
 import { closedSide, tabsOf } from "./sideTabs";
 import type { Target } from "./target";
@@ -67,7 +67,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
   startReply(chat);
   making.then(
     ({ state: next }) => {
-      queryClient.setQueryData(stateKey, next);
+      putState(next);
       done(true);
       void queryClient.invalidateQueries({ queryKey: ["status", chat.projectId] });
     },
@@ -85,7 +85,7 @@ function startChat(s: Shell, target: Target, input: CreateThreadInput, stay = fa
       const back = (next?: AppState) => {
         const shown = s.viewNow.current;
         flushSync(() => {
-          if (next) queryClient.setQueryData(stateKey, next);
+          if (next) putState(next);
           if (shown.kind === "thread" && shown.threadId === chat.id) s.setView(from);
         });
         done(false);
@@ -111,7 +111,7 @@ export async function makeTask(s: Shell, { target }: Box, sent: { text: string; 
     case "recurring": {
       if (!target.projectId) throw new Error("Repeating sessions are a project's: make one on its board.");
       const { state: next, threadId } = await api.addRecurring({ projectId: target.projectId, text, ...task.schedule, ...made });
-      queryClient.setQueryData(stateKey, next);
+      putState(next);
       if (threadId) {
         openProject(target.projectId);
         if (!stay) s.openThread(threadId);

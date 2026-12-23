@@ -1,8 +1,9 @@
 // Tasks: a worktree's chat starts agents (start_agent), each on a branch off it, a worktree of its own where it works, one
 // of the task's agents (a tab on its page, no row on its Kanban), with chats of its own. The task's agent follows them
 // (list_agents) and messages them (message_agent); each turn of an agent's that it began ends with its report in the task's
-// chat ("[agent report] …", a line of the app's: how it ended, its final message), which starts its turn: none for
-// one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu or either chat.
+// chat ("[agent report] …", a line of the app's: "Received the result from" its agent, its final message), which starts
+// its turn: none for one the user began in the agent's tab. A commit on the agent's branch adds no action to the task's menu
+// or either chat.
 // The column beside a task with changes starts on them alone. Closing its last tab hides the column.
 // The mock model calls a tool for "/tool <name> <json>" and answers "/system" with its system prompt.
 // Usage: node e2e/tasks.js [shots-prefix]
@@ -197,7 +198,10 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const fold = page.locator(".messages:not([hidden]) .agent-report");
   await fold.first().waitFor({ timeout: 5000 }).catch(() => {});
   const foldLines = await fold.locator(".tool-call-title").allTextContents();
-  check(JSON.stringify(foldLines) === JSON.stringify(["Agent 1 finished"]) && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (its agent named as its tab is, how its turn ended), not a message of the user's", foldLines);
+  // What happened first, then its agent (the user's call, Dec 22: "dont start with a link or number or icon; instead start
+  // with an action word"); finished, nothing after it: only a turn that ended otherwise says how at its end ("failed").
+  const foldEnd = await fold.locator(".tool-call-end").count();
+  check(JSON.stringify(foldLines) === JSON.stringify(["Received the result from Agent 1"]) && foldEnd === 0 && (await page.locator(".messages:not([hidden]) .message", { hasText: "agent report" }).count()) === 0, "in the task's chat, a line of the app's (what happened, then its agent named as its tab is; finished, nothing after it), not a message of the user's", { foldLines, foldEnd });
   await fold.locator(".chat-message-toggle").click();
   const unfolded = await fold.locator(".agent-message-body").innerText();
   check(unfolded.includes("Write the page") && !/Chat:|Branch:|Its final message:/.test(unfolded) && (await fold.locator(".chat-link").allTextContents()).join() === "Agent 1", "the name links to its chat once, and the disclosure shows only the answer", unfolded);

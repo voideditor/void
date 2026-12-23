@@ -7,8 +7,8 @@ import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, Teamma
 import type { WorkItem } from "./work";
 import type { EnvRequest, KeyScope } from "./keys";
 export { canShareKey, type EnvRequest, type KeyScope, type TeamKeyInfo } from "./keys";
-import type { QuestionRequest, TextRequest } from "./questions";
-export { answersTaken, isActionQuestion, replyTaken, type Question, type QuestionRequest, type TextRequest } from "./questions";
+import type { QuestionRequest } from "./questions";
+export { answersTaken, isActionQuestion, type Question, type QuestionRequest } from "./questions";
 import type { TurnEdits } from "./turnEdits";
 import type { ChatMessages, ThreadInfo } from "./threadInfo";
 
@@ -236,7 +236,7 @@ export type PluginRequest = { kind: "plugin"; server: RegistryServer; reason: st
 /** A tool call waiting for the user to approve it, answer questions, add a plugin or provide a secret for project commands. */
 export type UserRequest = { id: string; threadId: string; reviewer?: string } & (
   | { kind: "approval"; tool: string; summary: string; always?: boolean; action?: string; input?: string }
-  | MessagePermission | QuestionRequest | TextRequest | EnvRequest | PluginRequest
+  | MessagePermission | QuestionRequest | EnvRequest | PluginRequest
 );
 
 /** A tool call waiting for the user to allow it. `id` is the tool call's. */

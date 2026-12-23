@@ -42,8 +42,8 @@ export const EditingContext = createContext<Editing | null>(null);
  */
 export interface Resetting {
   can: (id: string) => boolean;
-  /** The chat reset to before the message `id`, its words back in the input box. */
-  reset: (id: string) => Promise<void>;
+  /** The chat reset to before the message `id`, its words back in the input box; `undoable`, with its Undo reset (Stop's has none). */
+  reset: (id: string, undoable?: boolean) => Promise<void>;
   /** The message with Undo edit under it, from an edit made before editing went: the last the user typed; else null. */
   undoableEdit: string | null;
   undoEdit: (id: string) => Promise<void>;

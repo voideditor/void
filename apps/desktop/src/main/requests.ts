@@ -1,5 +1,5 @@
 import { PUT_AWAY_BY_A_MESSAGE } from "../shared/newChat";
-import { answersTaken, replyTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type TextRequest, type UserRequest } from "../shared/types";
+import { answersTaken, type Approval, type EnvRequest, type KeyScope, type MessagePermission, type PluginRequest, type QuestionRequest, type RequestAnswer, type UserRequest } from "../shared/types";
 
 const pending = new Map<string, { request: UserRequest; resolve: (answer: RequestAnswer) => void }>();
 
@@ -16,11 +16,9 @@ const ALLOW: Record<string, string> = {
   browser_upload: "Allow an upload",
 };
 
-/** A request in a few words, as its notification says it: a text question, what it waits for. */
-export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | TextRequest | { kind: "env"; name: string }): string {
+/** A request in a few words, as its notification says it: one question, what it asks, whichever tool asked it. */
+export function requestLabel(request: { kind: "approval"; tool: string } | MessagePermission | PluginRequest | QuestionRequest | { kind: "env"; name: string }): string {
   switch (request.kind) {
-    case "text":
-      return request.what;
     case "approval":
       return ALLOW[request.tool] ?? "Allow a tool";
     case "env":
@@ -30,7 +28,7 @@ export function requestLabel(request: { kind: "approval"; tool: string } | Messa
     case "plugin":
       return `Connect ${request.server.title}?`;
     case "questions":
-      return request.questions.length === 1 ? "Answer a question" : "Answer questions";
+      return request.questions.length === 1 ? (request.questions[0]?.question ?? "Answer a question") : "Answer questions";
   }
 }
 
@@ -75,8 +73,6 @@ function taken(request: UserRequest, answer: RequestAnswer): RequestAnswer {
     case "plugin":
     case "message":
       return answer === true;
-    case "text":
-      return replyTaken(answer);
     case "questions":
       return answersTaken(request.questions, answer);
   }

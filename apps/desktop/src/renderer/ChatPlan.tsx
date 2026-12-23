@@ -48,8 +48,8 @@ export function latestPlan(messages: UIMessage[]): Part | null {
 }
 
 /**
- * Checked off as its turn ends (`ended`: over, not stopped): every step done but the last, still going,
- * that one's done too. Stopped, it's left as it was.
+ * Checked off as its turn ends (`ended`: over; a stopped turn shows no plan): every step done but the last, still going,
+ * that one's done too.
  */
 export const checkedOff = (plan: Part | null, ended: boolean): Part | null => (plan && ended ? lastStepDone(plan) : plan);
 

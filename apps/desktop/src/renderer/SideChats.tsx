@@ -9,7 +9,7 @@ import { latestTurn } from "./changesScope";
 import { chatIn } from "./chatMessages";
 import { KeptChats, type useKeptChats } from "./KeptChats";
 import { sideChatBeingMade, startMaking } from "./making";
-import { answer, changeSettings, chatOriginQuery, goingOn, queryClient, stateKey, updateState } from "./queries";
+import { answer, changeSettings, chatOriginQuery, goingOn, putState, queryClient, updateState } from "./queries";
 import type { Shell } from "./shell";
 import type { ShellActions, SideActions } from "./shellActions";
 import { chooseChat, isKept, openRunning, openTurn, shownTabs, tabsOf, unchooseChat } from "./sideTabs";
@@ -100,7 +100,7 @@ export function newSideChat(s: Shell, key: string) {
   focusSideChat();
   api.createSideChat(beside.id, chat.id).then(
     ({ state: next }) => {
-      queryClient.setQueryData(stateKey, next);
+      putState(next);
       done(true);
     },
     (err: unknown) => {

@@ -78,15 +78,19 @@
   background: var(--bg);
 }
 
-/* Its words in --text, as a row's are, shown or not (nothing darkens as it's clicked); an icon in it --muted. An open
-   file's tab's too (FilesView.css). */
+/*
+ * Its words in --text, as a row's are, shown or not (nothing darkens as it's clicked); an icon in it --muted. An open file's
+ * tab's too (FilesView.css). Every kind spaced alike, 8 apart by what's drawn: its edge, its words, its counts, the ×'s mark,
+ * its other edge (the user's calls, Dec 23: "for the x button in tabs it seems like more space it the left than the right",
+ * "less space in general to left and right"). The ×'s mark is 7 of its 18 (5.5 either side), its words' ink half a pixel in.
+ */
 .main-tab,
 .side-tab-main,
 .file-tab-main {
   display: flex;
   align-items: center;
   height: 100%;
-  padding: 0 10px;
+  padding: 0 8px;
   cursor: pointer;
 }
 
@@ -102,7 +106,7 @@
   align-items: center;
   width: calc-size(max-content, round(up, size, 1px));
   height: 100%;
-  margin-right: 4px;
+  margin-right: 3px;
   cursor: pointer;
 }
 
@@ -113,8 +117,8 @@
 
 .main-tab-end > .main-tab-lines {
   --tab-clear: 18px;
-  /* With the end's 4px margin, match the 10px before the tab name. */
-  padding-right: 6px;
+  /* With the end's 3px margin, the 8 before the tab's name. */
+  padding-right: 5px;
   gap: 4px;
   pointer-events: none;
   font-size: var(--text-xs);
@@ -124,18 +128,18 @@
 /*
  * A tab with a × and no line counts keeps the ×'s room at its end, there pointed at or not, so its name never goes under it
  * and nothing moves as it's pointed at (the user's call, Dec 23: "save space for X button in tabs; but if line numbers are
- * present inthe tab, dont save that space"): its words 4 from it, it 4 from the tab's end. With counts, the × takes their place
- * as it shows (below).
+ * present inthe tab, dont save that space"): its words' ink 8 from the ×'s mark, the mark 8 from the tab's end. With counts,
+ * the × takes their place as it shows (below).
  */
 .side-tab-close,
 .file-tab-close {
-  margin-right: 4px;
+  margin-right: 3px;
 }
 
 .main-tab:has(+ .main-tab-end > .main-tab-close:only-child),
 .side-tab-main:has(+ .side-tab-close),
 .file-tab-main:has(+ .file-tab-close) {
-  padding-right: 4px;
+  padding-right: 2px;
 }
 
 /* The × over a tab's counts, as it shows: they clear under it, with a 12px fade before it. */

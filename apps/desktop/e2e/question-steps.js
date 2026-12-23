@@ -27,7 +27,7 @@ test("questions skip individually, preserve replies, go round with their arrows 
       };
       for (const questions of batches) results.push(await call("ask_user_options", { questions }));
       say("Please review the launch plan.");
-      results.push(await call("ask_user_text", { awaiting: "Review the plan" }));
+      results.push(await call("ask_user_text", { question: "Can you review the plan?" }));
     };
     return results;
   }, batches);
@@ -115,13 +115,17 @@ test("questions skip individually, preserve replies, go round with their arrows 
   await pick("App");
   await button("Select").click();
 
-  // The text question: its few words and a line to reply on, no buttons; what's replied there is what its call returns.
-  await card.getByText("Waiting for you", { exact: true }).waitFor();
-  assert.equal(await card.locator(".asks-title").innerText(), "Review the plan");
-  assert.equal(await card.locator(".asks-foot").count(), 0);
-  const line = card.locator("textarea.reply-field");
-  assert.equal(await line.getAttribute("placeholder"), "Reply");
+  // The text question, as any question is (the user's calls, Dec 23: "it should look like the other question asking", no "Waiting
+  // for you", "Enter your response"): its question, one field to answer in, Skip till something's typed, then Send; what's
+  // answered there is what its call returns.
+  await show({ question: "Can you review the plan?" });
+  assert.equal(await card.getByText("Waiting for you", { exact: true }).count(), 0);
+  assert.equal(await shown.locator(".question-option:not(.question-option-other)").count(), 0);
+  const line = shown.locator("textarea.question-other");
+  assert.equal(await line.getAttribute("placeholder"), "Enter your response");
+  assert.equal(await shown.locator(".asks-done").innerText(), "Skip");
   await line.fill("Ship it");
+  assert.equal(await shown.locator(".asks-done").innerText(), "Send");
   await line.press("Enter");
   await card.waitFor({ state: "detached" });
   await page.locator('.thread-composer .send[aria-label="Send"]').waitFor();
@@ -133,7 +137,7 @@ test("questions skip individually, preserve replies, go round with their arrows 
   assert.equal(third.skipped, true);
   assert.deepEqual(fourth.answers, { [name.question]: "North", [parts.question]: "App" });
   assert.deepEqual(fourth.skippedQuestions, [when.question]);
-  assert.deepEqual(fifth, { answer: "Ship it" });
+  assert.deepEqual(fifth, { answers: { "Can you review the plan?": "Ship it" } });
   // The answers in their own box where they were asked (Answered), a question and its answer a row each: never the user's bubble.
   assert.equal(await transcript.locator(".reply > .message-row").count(), 0);
   const bubbles = transcript.locator(".reply .answered-row");
@@ -142,7 +146,7 @@ test("questions skip individually, preserve replies, go round with their arrows 
     `${parts.question}\nWebsite, Docs`,
     `${name.question}\nNorth`,
     `${parts.question}\nApp`,
-    "Review the plan\nShip it",
+    "Can you review the plan?\nShip it",
   ]);
   assert.deepEqual(errors, []);
 });

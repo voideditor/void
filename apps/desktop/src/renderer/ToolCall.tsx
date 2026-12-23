@@ -5,6 +5,7 @@ import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, Scr
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext, type ReactNode } from "react";
+import { askedOf } from "../shared/messages";
 import { reportedAs } from "../shared/reports";
 import { saidNo } from "../shared/saidNo";
 import type { Approval, RequestAnswer, UserRequest, WorkItem } from "../shared/types";
@@ -111,9 +112,10 @@ const plan: Describe = (i) => {
   // Whole lines, so the plan's line (TodoList, which shows `what`) starts with what was done, never "the plan" alone.
   return named(ListTodo, todos.some((t) => t.status === "completed") ? "Updated the plan" : "Made a plan");
 };
+/** A question's line, whichever tool asked it: what it asked (the first of several). */
 const questions: Describe = (i) => {
   const all = Array.isArray(i.questions) ? i.questions.filter(isRecord) : [];
-  const first = str(all.at(0)?.question) || "Asked you something";
+  const first = str(all.at(0)?.question) || askedOf(i) || "Asked you something";
   return named(MessageCircleQuestion, all.length > 1 ? `${first} (+${all.length - 1} more)` : first);
 };
 /** Whose chats a call lists or searches, in words: everyone's (none said), the user's, the team's, or a teammate's. */
@@ -167,8 +169,7 @@ const TOOLS: [string, Describe][] = [
   // An earlier version's follow-up to a background agent (message_agent's now).
   ["message_background_agent", (i) => step(Sparkles, "Message", "a background agent", `a background agent: ${str(i.message)}`)],
   ["todo_write TodoWrite todowrite", plan],
-  ["ask_user_options ask_user", questions],
-  ["ask_user_text wait_for_user", (i) => named(Hourglass, `Waiting for you: ${str(i.awaiting)}`)],
+  ["ask_user_options ask_user ask_user_text wait_for_user", questions],
   ["ask_user_env_var request_env_var", (i) => named(KeyRound, `Asked for ${str(i.name)}`)],
   ["use_plugin", (i) => {
     const provider = pluginProvider(str(i.name));

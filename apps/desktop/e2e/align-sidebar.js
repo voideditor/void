@@ -34,12 +34,6 @@ const DIRTY = path.join(WORK, "demo-dirty");
 const FRESH = path.join(WORK, "demo-fresh");
 /** How far an icon's middle may be from its words' lowercase letters' middle, and other things that should line up. */
 const NEAR = 0.5;
-/**
- * How far a board row's status (its icon or its dot) is out from where its heading's name
- * starts, further from its title (the user's call, Dec 19: "the status hoverable thing is too close to the text it should be
- * further left"): its 14 then ends 13 before its title (22 + 5 − 14).
- */
-const STATUS_OUT = 5;
 
 let failures = 0;
 function check(ok, what, got) {
@@ -704,16 +698,18 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status 5 further out than where
-      // its name starts (STATUS_OUT): their icons 5 before its name, a dot (8 across) by its middle 2 in (7 − 5).
-      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s icon`, h.label.left - STATUS_OUT, r.icon.x])),
-      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name − 5 over ${named(r)}'s dot`, h.label.left + 7 - STATUS_OUT, r.dot.cx])),
+      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their status where its name starts, its
+      // 14 the usual 8 before their titles (22 − 14; the user's call, Dec 22: "too much space between leftmost icon and name of
+      // session can u reduce?"; 5 further out, 13 before them, from Dec 19): their icons at its name, a dot (8 across) by its
+      // middle 7 in.
+      ...offBy(under.filter((r) => r.icon).map((r) => [`${h.group}'s name over ${named(r)}'s icon`, h.label.left, r.icon.x])),
+      ...offBy(under.filter((r) => r.dot).map((r) => [`${h.group}'s name + 7 over ${named(r)}'s dot`, h.label.left + 7, r.dot.cx])),
       ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];
   });
-  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their icons and dots 5 out from where it starts"), heads);
+  check(shown.length > 0 && heads.length === 0, at("each group's heading: no icon, its caret (in the icon's place) on its name's capitals' middle, its count on its name's baseline, in its middle; as tall and wide as its rows; its rows a level in: their titles past its name, their icons and dots where it starts"), heads);
 }
 
 /**

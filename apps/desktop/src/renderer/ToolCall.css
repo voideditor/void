@@ -159,27 +159,31 @@ button:is(.tool-call-head, .tool-group-head),
   border-radius: var(--radius-lg);
 }
 
+/*
+ * Its rows alike, whatever draws one (a call's line, an earlier plan's, a report's, a message's) and however deep its line is
+ * in it (the user's call, Dec 23: "check all rows behave similarly ... do it in general"): what a row opens to in as far as its
+ * words, 4 under that before the next; its line across the whole row, all of it a click, filled as it's pointed at.
+ */
 .tool-group-body > * {
   flex: none;
+  padding-inline: 8px;
 }
 
-.tool-group-body > * > :is(.tool-call-head, .chat-message-head) {
-  width: 100%;
+.tool-group-body > :has(:is(.tool-call-head, .chat-message-head) ~ *) {
+  padding-bottom: 4px;
+}
+
+.tool-group-body :is(.tool-call-head, .chat-message-head) {
+  width: calc(100% + 16px);
+  max-width: none;
   min-height: var(--control-md);
+  margin-inline: -8px;
   padding: 4px 8px;
   border-radius: var(--radius-sm);
 }
 
-.tool-group-body > * > :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
+.tool-group-body :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
   background: var(--hover);
-}
-
-.tool-group-body > * > :not(:is(.tool-call-head, .chat-message-head)) {
-  margin-inline: 8px;
-}
-
-.tool-group-body > * > :last-child:not(:is(.tool-call-head, .chat-message-head)) {
-  margin-bottom: 4px;
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */
@@ -324,8 +328,11 @@ button:is(.tool-call-head, .tool-group-head),
 }
 
 /* The current plan scrolls with the chat, all of a long checklist shown up to most of the window's height (the user's call,
-   Dec 20: "a very tall max height"); past that, it scrolls within its own box. */
+   Dec 20: "a very tall max height"); past that, it scrolls within its own box. As wide as its steps need, --ask-width at most,
+   as the question box and the answered one are. */
 .chat-plan .todo-list {
+  width: fit-content;
+  max-width: min(var(--ask-width), 100%);
   max-height: 70vh;
   overflow-y: auto;
   padding-right: calc(12px - var(--scrollbar-size));

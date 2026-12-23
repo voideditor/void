@@ -247,6 +247,7 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   const initial = page.locator(".new-chat textarea");
   await initial.fill(question);
   await initial.press("Enter");
+  const sentAt = Date.now();
   await live.evaluate((c) => c.started.promise);
   const input = page.locator(".thread-composer textarea");
   const stop = page.locator('.thread-composer .send[aria-label="Stop"]');
@@ -256,22 +257,19 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await live.evaluate((c) => {
     c.ending = Promise.withResolvers();
   });
-  if (how === "Stop") {
-    await page.getByText(partial, { exact: true }).waitFor();
-    await stop.click();
-  } else await input.press("Escape");
-  // The chat's one message: Stop resets to it (the user's call, Dec 23), from the frame it's pressed, though its agent hasn't
-  // ended its turn: its words back in the box, the chat empty, Undo reset there, never a spinner.
-  await page.waitForFunction((words) => document.querySelector(".thread-composer textarea")?.value === words, question);
-  assert.equal(await page.locator(".messages:not([hidden]) .user-message").count(), 0);
-  assert.equal(await page.locator(".thread-composer .send .spin").count(), 0);
-  const undo = page.locator(".messages:not([hidden]) .reset-undo button");
-  await undo.waitFor();
-  await live.evaluate((c) => c.ending.resolve());
-  // Undone, the turn's back as Stop would have left it: stopped by the user, Resume there.
-  await undo.click();
+  if (how === "Stop") await page.getByText(partial, { exact: true }).waitFor();
+  // Sent more than 5 s before, the chat's one message is stopped, never reset to (the user's call, Dec 23: "the stop button
+  // shouldn't reset it if it's been running for more than 5 seconds").
+  await page.waitForTimeout(Math.max(0, 5300 - (Date.now() - sentAt)));
+  if (how === "Stop") await stop.click();
+  else await input.press("Escape");
+  // Shown stopped from the frame it's pressed, though its agent hasn't ended its turn: Resume there, its message kept, never a
+  // spinner.
   await resume.waitFor();
+  assert.equal(await page.locator(".messages:not([hidden]) .user-message").count(), 1);
+  assert.equal(await page.locator(".thread-composer .send .spin").count(), 0);
   assert.equal(await input.inputValue(), "");
+  await live.evaluate((c) => c.ending.resolve());
   // Saved so too.
   await page.waitForFunction(async () => (await window.api.getState()).threads[0]?.stopped?.by === "you");
   assert.equal(await page.locator(".interrupted-icon").count(), 0);
@@ -373,6 +371,35 @@ test("Stop shows the chat as it leaves it from the frame it's pressed, however s
   assert.deepEqual(errors, []);
 });
 
+test("Stop as a chat's first reply starts, its agent throwing as it's stopped: reset to its message, never a failure", async (t) => {
+  const { app, page, errors } = await folderless(t);
+  // Slow to start, and stopped meanwhile it throws, as a real agent's runtime does ("This operation was aborted").
+  const live = await app.evaluateHandle(({ app }) => {
+    const load = process.getBuiltinModule("node:module").createRequire(app.getAppPath() + "/dist/main/main.js");
+    const control = { asked: Promise.withResolvers() };
+    load("./cli-agents/codex").codex.run = async (_, turn) => {
+      if (turn.ephemeral) return turn.emit({ type: "text", delta: "Review checkout totals" });
+      control.asked.resolve();
+      await new Promise((resolve) => turn.signal.addEventListener("abort", resolve, { once: true }));
+      turn.signal.throwIfAborted();
+    };
+    return control;
+  });
+  const initial = page.locator(".new-chat textarea");
+  await initial.fill(question);
+  await initial.press("Enter");
+  await live.evaluate((c) => c.asked.promise);
+  // Within 5 s of its send, Stop resets to it (the user's call, Dec 23): its words back in the box, no Undo reset.
+  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  await page.waitForFunction((words) => document.querySelector(".thread-composer textarea")?.value === words, question);
+  await untilIdle(page);
+  await delay(500);
+  assert.equal(await page.locator(".messages:not([hidden]) .user-message").count(), 0);
+  assert.equal(await page.locator(".messages:not([hidden]) .reset-undo").count(), 0, "no Undo reset");
+  assert.equal(await page.locator(".error-popup").count(), 0, "a Stop's never shown as a failure");
+  assert.deepEqual(errors, []);
+});
+
 test("Stop withdraws a reply the page hasn't started yet: its one message reset to, never sent to the agent", async (t) => {
   const { app, page, errors } = await folderless(t);
   const live = await agent(app, false);
@@ -395,13 +422,14 @@ test("Stop withdraws a reply the page hasn't started yet: its one message reset 
   });
   await page.evaluate((id) => window.api.sendSteer(id, "Check tax too", []), id);
   assert.deepEqual(await pending.evaluate((c) => c.received.promise), [id, true]);
-  // The turn's one message (sent with no reply going): Stop resets to it (the user's call, Dec 23), the reply the page hadn't
-  // started withdrawn; its words back in the box.
+  // The turn's one message (sent with no reply going), just sent: Stop resets to it (the user's calls, Dec 23), the reply the
+  // page hadn't started withdrawn; its words back in the box, no Undo reset.
   await page.locator(".messages:not([hidden]) .user-message", { hasText: "Check tax too" }).waitFor();
   await page.locator('.thread-composer .send[aria-label="Stop"]').click();
   const input = page.locator(".thread-composer textarea");
   await page.waitForFunction(() => document.querySelector(".thread-composer textarea")?.value === "Check tax too");
-  await page.locator(".messages:not([hidden]) .reset-undo").waitFor();
+  assert.equal(await page.locator(".messages:not([hidden]) .user-message", { hasText: "Check tax too" }).count(), 0);
+  assert.equal(await page.locator(".messages:not([hidden]) .reset-undo").count(), 0);
   await pending.evaluate((c) => c.release.resolve());
   await untilIdle(page, id);
   assert.equal(await live.evaluate((c) => c.prompts.length), 1);
@@ -616,9 +644,9 @@ test("a chat waiting on the user's answer as Void quits is theirs to go on with,
   const first = await folderless(t);
   await mockModel(first.app);
   const input = first.page.locator(".new-chat textarea");
-  await input.fill('/tool ask_user_text {"awaiting":"Tax rate","message":"What tax rate should I use?"}');
+  await input.fill('/tool ask_user_text {"question":"What tax rate should I use?"}');
   await input.press("Enter");
-  await first.page.locator(".messages .asks .reply-field").waitFor();
+  await first.page.locator(".messages .asks .question-other").waitFor();
   assert.equal((await first.page.evaluate(() => window.api.getState())).replying.length, 1);
   await first.app.close();
   assert.equal(fs.existsSync(path.join(first.data, "resume-after-quit.json")), false);
@@ -650,10 +678,10 @@ test("Resume after the step limit continues the same reply with a pause icon, an
   assert.equal(messages[1].finished, true);
   assert.equal(messages[1].parts.filter((p) => p.type === "tool-todo_write").length, 3);
   const composer = page.locator(".thread-composer textarea");
-  await composer.fill('/tool ask_user_text {"awaiting":"Tax rate","message":"What tax rate should I use?"}');
+  await composer.fill('/tool ask_user_text {"question":"What tax rate should I use?"}');
   await composer.press("Enter");
-  // The reply waits on its answer, given on its card's line: no Resume meanwhile, nor once it's gone on with it.
-  const line = page.locator(".messages .asks .reply-field");
+  // The reply waits on its answer, given in the question box: no Resume meanwhile, nor once it's gone on with it.
+  const line = page.locator(".messages .asks .question-other");
   await line.waitFor();
   assert.equal(await resume.count(), 0);
   await line.fill("8%");

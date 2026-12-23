@@ -945,12 +945,12 @@ async function teamScreens() {
     await page.locator(".thread-composer textarea").waitFor();
     await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer textarea", "Enter");
+    const sentAt = Date.now();
     await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running tools" }).locator("canvas.void-braille").waitFor();
+    // Past the 5 s in which Stop resets to a turn's one message: it stops it.
+    await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
-    // Its turn's one message, Stop resets to it; Undo reset brings the turn back as Stop left it.
-    await page.locator(".messages:not([hidden]) .reset-undo button").click();
-    await page.locator(".messages:not([hidden]) .reset-undo").waitFor({ state: "detached" });
     // The stopped reply replaces its running group after the last saved message reaches the page.
     const stopped = page.locator(".messages:not([hidden]) .tool-call").filter({ has: page.getByText("Run sleep", { exact: true }) }).last();
     await stopped.locator("button.tool-call-head").click();
@@ -960,18 +960,18 @@ async function teamScreens() {
     await shot("chat-stopped");
   }
 
-  // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
-  // input box under it steers, which skips it.
+  // A question to answer in your own words (ask_user_text), in the question box as any question is: its one field, Enter your
+  // response; the input box under it steers, which skips it.
   if (!ONLY.length || ONLY.includes("chat-text-ask")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
-    await page.fill(".thread-composer textarea", '/tool ask_user_text {"awaiting":"Review the plan"}');
+    await page.fill(".thread-composer textarea", '/tool ask_user_text {"question":"Can you review the plan?"}');
     await page.press(".thread-composer textarea", "Enter");
     const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
-    await textAsk.locator(".reply-field").waitFor();
+    await textAsk.locator(".question-other").waitFor();
     await shot("chat-text-ask");
-    await textAsk.locator(".reply-field").fill("Looks right");
-    await textAsk.locator(".reply-field").press("Enter");
+    await textAsk.locator(".question-other").fill("Looks right");
+    await textAsk.locator(".question-other").press("Enter");
     await until(async () => !(await replying(CHAT)), 30000);
   }
 

@@ -23,23 +23,26 @@ interface OwnProps {
  */
 function OwnAnswer({ question, picked, onPick, value, onType }: OwnProps) {
   const field = useRef<HTMLTextAreaElement>(null);
+  // A question with no options to pick (ask_user_text's) is answered here alone: the answer, not something else, its number
+  // none, never unpicked by a press (there's nothing else to pick).
+  const alone = question.options.length === 0;
   const press = (e: Press) => {
     const inWords = e.target === field.current;
     if (e.button !== 0 || (picked ? inWords && value : inWords)) return;
     e.preventDefault();
-    if (!picked) return field.current?.focus();
+    if (!picked || alone) return field.current?.focus();
     field.current?.blur();
     onPick(false);
   };
   return (
     <div className="question-option question-option-other" data-state={picked ? "checked" : "unchecked"} onMouseDown={press}>
-      <Place />
+      {!alone && <Place />}
       <textarea
         ref={field}
         rows={1}
         className="question-other"
         aria-label={`Your own answer to: ${question.question}`}
-        placeholder="Something else…"
+        placeholder={alone ? "Enter your response" : "Something else…"}
         value={value}
         onFocus={() => onPick(true)}
         onBlur={() => !value.trim() && onPick(false)}

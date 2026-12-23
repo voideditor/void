@@ -19,8 +19,12 @@ const LINE_FADE = 400;
 /** Gone, how long its row takes to close once it's faded out (tokens.css: --line-fade, then --name-fade). */
 const CLOSE = 250;
 
-/** What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. */
-export type Activity = { id: string | undefined; calls: GroupItem[]; words: string };
+/**
+ * What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. `atOnce`, what the
+ * user's own doing made it (a message of theirs sent into the turn, by Enter or Stop): said at once, never held as the agent's
+ * changes are.
+ */
+export type Activity = { id: string | undefined; calls: GroupItem[]; words: string; atOnce?: boolean };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -68,10 +72,10 @@ export function EndsWithActivity({ children, end, activity, stopped = false }: {
  * calls it's on (`calls`) opens under it; once something follows them, they're in their reply, and the line goes on.
  * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
-export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
+export function ActivityLine({ id, calls, words, atOnce = false, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
   const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines } = useRows(calls);
-  const held = useHeld({ words }, LINE_HOLD);
+  const held = useHeld({ words }, LINE_HOLD, !atOnce);
   const was = held.before && held.before.words !== held.now.words ? held.before.words : null;
   const opens = calls.length > 0;
   // Faded out, then its row closed (.reply-left): gone.

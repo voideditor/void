@@ -349,7 +349,7 @@ function planSteps(input: unknown): string {
  * A part of a reply, as its agent's told of it: its words, or its tool call's name; the chat's latest plan (`plan`) with its
  * steps, so a conversation started afresh still has it (the user's call, Dec 23: "ai in new turn can see prior plan checklist").
  */
-function replyWords(part: ReplyPart, plan: ReplyPart | undefined): string[] {
+function replyWords(part: ReplyPart, plan?: ReplyPart): string[] {
   if (part.type === "text") return [part.text];
   return "toolCallId" in part ? [`[${part.type.replace(/^tool-/, "")}]${part === plan && "input" in part ? planSteps(part.input) : ""}`] : [];
 }
@@ -365,6 +365,21 @@ const wordsOf = (message: Message) =>
     .join("\n\n");
 
 /** An agent's turn's prompt: the user's messages since its last reply; with a new conversation, the chat so far quoted before them. */
+/** How much of a reply cut off partway its next turn's told, its end. */
+const CUT_OFF_SHOWN = 4000;
+
+/**
+ * Its last reply, cut off partway (stopped, or interrupted for the user's message), as the user saw it: an agent's own record
+ * can lose what it had written as it was stopped (some agents' do), and it'd then answer as if it hadn't (the user's call, Dec 23:
+ * "fix it at its core"). Told every agent alike, whatever its own record has.
+ */
+function cutOff(reply: Message | undefined): UIMessage["parts"] {
+  if (reply?.role !== "assistant" || reply.finished || reply.ranOut) return [];
+  const words = (reply.parts ?? []).flatMap((p) => replyWords(p)).join("\n").trim() || reply.text.trim();
+  if (!words) return [];
+  return [{ type: "text", text: `<your-reply-cut-off>\nYour last reply was cut off partway. What the user saw of it:\n${words.slice(-CUT_OFF_SHOWN)}\n</your-reply-cut-off>` }];
+}
+
 function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
   const lastReply = thread.messages.map((m) => m.role).lastIndexOf("assistant");
   // A resumed turn can also start a new CLI session.
@@ -372,7 +387,8 @@ function agentPrompt(thread: Thread, goingOn: boolean): AgentPrompt {
     ? [{ type: "text" as const, text: "Go on from where you stopped." }]
     : thread.messages.slice(lastReply + 1).flatMap((m) => (m.role === "user" ? modelParts(m, inlineImage) : []));
   const before = thread.messages.slice(0, lastReply + 1);
-  if (goingOn || before.length === 0) return promptOf(now);
+  if (goingOn) return promptOf([...cutOff(thread.messages[lastReply]), ...now]);
+  if (before.length === 0) return promptOf(now);
   const plan = before.flatMap((m) => (m.role === "assistant" ? (m.parts ?? []) : [])).filter((p) => p.type === "tool-todo_write").at(-1);
   const said = before.map((m) => (m.role === "user" ? `User: ${wordsOf(m)}` : `You: ${(m.parts ?? []).flatMap((p) => replyWords(p, plan)).join("\n") || m.text}`));
   return promptOf([{ type: "text", text: `<conversation-so-far>\n${said.join("\n\n")}\n</conversation-so-far>` }, ...now]);

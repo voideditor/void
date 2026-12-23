@@ -73,8 +73,9 @@ async function run(page, app) {
   await page.locator(".chat-place .divider.new").waitFor();
   const partwayLines = await lines(page);
   const [line] = partwayLines;
+  // The run under the line says what it did (runWords: the user's call, Dec 22), the one call over it its own line.
   check(
-    partwayLines.length === 1 && line.reply === partway.id && line.over.startsWith("Ran") && line.under.startsWith("Ran") && line.before.includes("Looking into part 3.") && !line.before.includes("Here's part 3") && line.after.includes("Here's part 3"),
+    partwayLines.length === 1 && line.reply === partway.id && line.over.startsWith("Ran") && line.under === "Read cart.ts, searched for total" && line.before.includes("Looking into part 3.") && !line.before.includes("Here's part 3") && line.after.includes("Here's part 3"),
     "read partway through a reply: the New line splits its run of calls, its words and first command over it, the rest under it",
     partwayLines,
   );

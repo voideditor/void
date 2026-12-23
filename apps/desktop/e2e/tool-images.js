@@ -239,8 +239,8 @@ async function check(page, app) {
   const title = await toggle.boundingBox();
   const first = await thumbs.first().boundingBox();
   assert.ok(first.x >= title.x + title.width && Math.abs(first.y + first.height / 2 - title.y - title.height / 2) <= 1);
-  // Pointed at: --hover behind the line, its words and chevron in their own color (the user's rule: hover adds a background,
-  // never recolors).
+  // Pointed at: nothing behind the line, as at rest (the user's call, Dec 22: no tool line gets a hover background), its
+  // words and chevron in their own color (hover never recolors).
   const look = () => toggle.evaluate((el) => {
     const probe = document.createElement("span");
     probe.style.backgroundColor = "var(--hover)";
@@ -252,7 +252,7 @@ async function check(page, app) {
   const rest = await look();
   await toggle.hover();
   const pointed = await look();
-  assert.ok(rest.before !== rest.hover && pointed.before === pointed.hover && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
+  assert.ok(rest.before !== rest.hover && pointed.before === rest.before && pointed.colors === rest.colors, JSON.stringify({ rest, pointed }));
   await aligned();
   await capture("collapsed");
   // Its counts right after its line, 8 on (the user's call, Dec 22: "put after the ran tools thing instead of right aligning

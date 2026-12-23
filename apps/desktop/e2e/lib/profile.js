@@ -164,7 +164,7 @@ function watchFrames() {
  */
 async function profiler(app, page, cdp, loop, dir) {
   const kind = await page.evaluate(watchFrames);
-  await app.evaluate(async (interval) => {
+  await app.evaluate(async (_electron, interval) => {
     const { Session } = process.getBuiltinModule("node:inspector");
     const session = new Session();
     session.connect();

@@ -267,7 +267,10 @@ const saved = (t) => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${t.
   await links.nth(3).click();
   await until(async () => (await fileTabs()).includes("logo.png *"));
   check((await page.locator(".file-editor-pane .empty-state p").innerText()) === "Binary file", "a binary file says so");
-  // The tab follows the file as it changes.
+  // The tab follows the file as it changes. (The pointer off the link it clicked first, its tooltip shut: over the line above
+  // it, as a link's tooltip is, it can cover another link there.)
+  await page.mouse.move(700, 800);
+  await until(async () => (await page.locator(".tooltip").count()) === 0, 2000);
   await links.nth(1).click();
   fs.appendFileSync(path.join(FEATURE, "README.md"), "Added since.\n");
   check(!!(await until(async () => (await page.locator(".code-editor .cm-line", { hasText: "Added since." }).count()) === 1, 9000)), "a file's tab shows it as it changes");

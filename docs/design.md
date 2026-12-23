@@ -1806,7 +1806,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   tab's half is (`--accent` at 10%, outlined in it at 40%): another session's row (it joins that session), the tab bar shown
   (a session joins it), or, for a tab, its project (its row and its sessions), anywhere on the sidebar but another session's
   row in its project (its own session's row too). Let go anywhere else, or after Escape, and nothing changes; let go there,
-  the chat dragged is shown where it went. Each move is told by a line, which wakes no one (the user's call, Dec 22, of:
+  the chat dragged is shown where it went, once it's there (unless you've clicked or typed meanwhile: it never takes you
+  from what you went to). Each move is told by a line, which wakes no one (the user's call, Dec 22, of:
   nothing; a line; a turn of their own, the Main agent leading them; asking on each drop): in the chat that moved, a line of
   its own ("This chat joined “Plan the work”", "…left “Plan the work”", "…moved to “Plan the work”", opening to its tab's
   name, those beside it and how to reach them); in the Main agents' chats of the sessions it left and joined, an agent's line

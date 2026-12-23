@@ -158,12 +158,24 @@ export function DragLook() {
   );
 }
 
-/** What a drop asked of the main process, then the chat dragged shown where it went; failed, why. */
+/**
+ * What a drop asked of the main process, then the chat dragged shown where it went: unless you've clicked or typed since,
+ * which that would take you from. Failed, why.
+ */
 function regroup(request: () => Promise<AppState>, failed: string, shown: string): void {
-  void updateState(request).then(
-    () => window.dispatchEvent(new CustomEvent("void:open-chat", { detail: shown })),
-    (err: unknown) => showError(failed, err),
-  );
+  let away = false;
+  const went = () => void (away = true);
+  window.addEventListener("pointerdown", went, true);
+  window.addEventListener("keydown", went, true);
+  void updateState(request)
+    .then(
+      () => !away && window.dispatchEvent(new CustomEvent("void:open-chat", { detail: shown })),
+      (err: unknown) => showError(failed, err),
+    )
+    .finally(() => {
+      window.removeEventListener("pointerdown", went, true);
+      window.removeEventListener("keydown", went, true);
+    });
 }
 
 /** A session dropped on another's row, or on its tab bar: its chats that one's tabs. */

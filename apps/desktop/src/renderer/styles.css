@@ -344,6 +344,52 @@ svg {
   box-shadow: var(--shadow-sm);
 }
 
+/*
+ * Sessions dragged together (sessionDrag.tsx; docs/design.md): what's dragged follows the pointer just below and right of
+ * it, as VS Code's drag image does, on a lifted card (as a dragged board task's was: --input, --shadow-md, no outline), its
+ * icon and name as its row or tab has them, as tall as what was pressed and no wider. Over a cover the window's size, which
+ * has the pointer the whole drag (grabbing), so nothing under it looks pointed at.
+ */
+.drag-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  cursor: grabbing;
+}
+
+.drag-look {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  width: max-content;
+  border-radius: var(--radius-md);
+  background: var(--input);
+  box-shadow: var(--shadow-md);
+}
+
+.drag-look > :is(.row-main, .main-tab) {
+  min-width: 0;
+  cursor: grabbing;
+}
+
+/*
+ * Where it'd go, lit while it's over it, as a side tab's half is (panels.css .side-drop): a session's row (what's dragged joins
+ * that session), a project (a tab leaves for a session of its own there), the tab bar shown (a session joins it). --accent at
+ * 10% over it, outlined in it at 40%.
+ */
+.sidebar .row[data-lit]::before,
+.sidebar .group[data-lit],
+.main-tabs[data-lit] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.sidebar .group[data-lit],
+.main-tabs[data-lit] {
+  border-radius: var(--radius-md);
+}
+
 /* A sidebar row: 34 tall, its background 32. */
 .row {
   --row-bg: 32px;

@@ -15,6 +15,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
+const { dragTo } = require("./lib/drag");
 const MODES = ["cow", "git"];
 const mode = process.argv[2] ?? process.env.WORKTREE_MODE ?? "cow";
 if (mode === "--parts") {
@@ -368,6 +369,17 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const rowLit = await until(() => row(WRITE.title).locator('.activity-dot[data-activity="running"]').count(), 3000);
   check(!!tabLit && !!rowLit && (await row("Agent 1").count()) === 0, "at work: its tab's dot, and the session's row, the only one (no row of the agent's)", { tabLit, rowLit });
   await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
+  // Its tab dragged onto the sidebar: a session of its own, linked to none; its row dragged onto the session's, its tab again,
+  // linked to it (sessionDrag.tsx).
+  await row(WRITE.title).click();
+  const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+  const noterNow = () => saved().find((t) => t.id === noter?.id);
+  await dragTo(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), sideRow(WRITE.title));
+  const ownSession = await until(() => !noterNow()?.role && !noterNow()?.taskId && !noterNow()?.parentId, 5000);
+  await sideRow("Agent 1").waitFor({ timeout: 5000 });
+  await dragTo(page, sideRow("Agent 1"), sideRow(WRITE.title));
+  const tabAgain = await until(() => noterNow()?.role === "agent" && noterNow()?.taskId === WRITE.id && noterNow()?.parentId === WRITE.id, 5000);
+  check(!!ownSession && !!tabAgain, "in a plain folder, dragged out: a session of its own, linked to none; dragged back: its tab again, linked to the session", noterNow());
 
   // ---- the sidebar's Projects: every project's tasks, each with its project's name
   await page.locator(".sidebar-head-label").click();

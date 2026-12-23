@@ -16,6 +16,7 @@ const path = require("node:path");
 const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP, shotPrefix } = require("./lib/scratch");
+const { dragTo } = require("./lib/drag");
 const PREFIX = shotPrefix();
 const WORK = path.join(TMP, "tasks");
 const DATA = path.join(WORK, "data");
@@ -556,6 +557,30 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const rowLit = await until(async () => (await taskRow("Other work").locator('.activity-dot[data-activity="running"]').count()) === 1, 3000);
   check(rowLit && JSON.stringify(await kanbanTitles()) === JSON.stringify(["Other work"]), "on the board, one row (the merged session's gone), which says its agent's at work", await kanbanTitles());
   await until(async () => !(await replying(M.id)), 20000);
+
+  // ---- sessions dragged together (docs/design.md): a branch's tab dragged onto the sidebar (here its own session's row), a
+  // session of its own, its branch its worktree; its row dragged onto the session's, its tab again, after the others. Each
+  // time, the chat that moved and its session's Main agent told by a line
+  await showChat("Other work");
+  const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+  const told = (t, head) => until(() => saved(t).messages.some((m) => m.app && m.text.startsWith(`[agent report] ${head}\n`)), 5000);
+  let litOn = await dragTo(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), sideRow("Other work"));
+  const apart = await until(() => !saved(P).role && !saved(P).parentId && !(saved(P).worktreePath in layout().branches), 5000);
+  check(
+    apart && JSON.stringify(litOn) === JSON.stringify(["project:p-demo"]) && (await told(O, `${proposed.title} left`)) && (await told(P, "This chat left “Other work”")),
+    "a branch's tab dragged onto the sidebar: its project lit; a session of its own, its branch its worktree; each told",
+    { litOn, role: saved(P).role, parent: saved(P).parentId, branch: layout().branches[saved(P).worktreePath] },
+  );
+  await sideRow(proposed.title).waitFor({ timeout: 5000 });
+  litOn = await dragTo(page, sideRow(proposed.title), sideRow("Other work"));
+  const back = await until(() => saved(P).role === "agent" && saved(P).parentId === O.id && layout().branches[saved(P).worktreePath] === OTHER, 5000);
+  check(
+    back && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
+    "its row dragged onto the session's: that row lit; its tab again, its worktree a branch of it; each told",
+    { litOn, role: saved(P).role, parent: saved(P).parentId, branch: layout().branches[saved(P).worktreePath] },
+  );
+  const tabsAgain = await until(async () => JSON.stringify(await page.locator(".main-header .main-tab .label").allInnerTexts()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3"]) && (await shownTab()) === "Agent 3", 5000);
+  check(tabsAgain && (await sideRow(proposed.title).count()) === 0, "after the others, and shown; its row gone", await page.locator(".main-header .main-tab .label").allInnerTexts());
 
   check(logs.length === 0, "no errors or warnings in the console", logs);
   await app.close();

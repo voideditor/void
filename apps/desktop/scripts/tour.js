@@ -11,6 +11,7 @@ const { randomUUID } = require("node:crypto");
 const APP = path.join(__dirname, "..");
 const { _electron: electron } = require("playwright-core");
 const ELECTRON = require("electron");
+const { dragTo } = require("../e2e/lib/drag");
 const OUT = path.resolve(process.argv[2] ?? "tour-out");
 const ONLY = process.argv.slice(3);
 // Its scratch repos and data where the checks' go (e2e/lib/scratch.js): this checkout's own, so two checkouts' tours don't share one.
@@ -1243,7 +1244,27 @@ async function teamScreens() {
   onGitHub({ approve: true });
   await gitHubRow.locator(".setting-value", { hasText: "@octo" }).waitFor();
   await shot("settings-github-connected");
-  await page.keyboard.press("Escape");
+  // Settings closed: an Escape as Connect's dialog still goes closes that instead, so again till it's gone.
+  await until(async () => (await page.locator(".page.settings").count()) === 0 || void (await page.keyboard.press("Escape")), 5000);
+  // Sessions dragged together (sessionDrag.tsx), each held where it'd go for the picture, then let go after Escape, so nothing
+  // moves: a session's row over another's in the sidebar, that row lit; over the tab bar shown, the bar lit; an agent's tab (a
+  // new one, on a branch of its own) over the sidebar, its project lit.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("session-drag"))) {
+    await openTask("Add the checkout flow");
+    const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+    await sideRow("Fix totals").waitFor();
+    const held = (name) => async () => {
+      await shot(name);
+      await page.keyboard.press("Escape");
+    };
+    await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"), held("session-drag-row"));
+    await dragTo(page, sideRow("Fix totals"), page.locator(".main-header .main-tabs"), held("session-drag-bar"));
+    await page.locator('.main-header button[aria-label="New agent"]').click();
+    const onBranch = () => page.evaluate((wt) => window.api.getState().then((s) => s.threads.some((t) => t.role === "agent" && !!t.worktreePath && t.worktreePath !== wt && t.createdAt > Date.now() - 60_000)), WT);
+    await until(onBranch, 30000);
+    await sleep(300);
+    await dragTo(page, page.locator(".main-header .main-tab-item").last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }), held("session-drag-tab"));
+  }
   // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
   // under it (a long error, a host in it), and Retry.
   if (!ONLY.length || ONLY.includes("error")) {

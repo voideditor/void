@@ -23,6 +23,7 @@ import { DRAG } from "./sortableTabs";
 import { Dropdown, MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { readSettings } from "./SettingsModal";
 import { seenBeside } from "./seen";
+import { dragFrom, projectTarget, rowTarget, SIDEBAR, useDropTarget, type Dragged } from "./sessionDrag";
 import type { ShellActions } from "./shellActions";
 import { syncIconAnimation } from "./stateIcons";
 import { reachRow, RowState, type Row as TaskRowData } from "./TaskRow";
@@ -64,8 +65,10 @@ export const Sidebar = memo(function Sidebar(props: { state: AppState; projects:
     if (next.length < state.projects.length) next.splice(state.projects.findIndex((p) => p.id === NO_PROJECT), 0, NO_PROJECT);
     reorderProjects(next);
   };
+  // A tab dropped on its room, round the projects, leaves for a session of its own (sessionDrag.tsx).
+  const drop = useDropTarget("sidebar", SIDEBAR);
   return (
-    <nav className="sidebar" onAnimationStart={syncSpinners}>
+    <nav className="sidebar" onAnimationStart={syncSpinners} {...drop}>
       <div className="titlebar" />
       <div className="sidebar-top">
         <TeamSwitcher cloud={state.cloud} onShare={actions.openShare} />
@@ -165,11 +168,15 @@ const ProjectRow = memo(function ProjectRow(props: { project: Project; selected:
     setRenaming(null);
     if (name) renameProject(project.id, name);
   };
+  // A tab of one of its sessions dropped on it, its row or its sessions, leaves for a session of its own (sessionDrag.tsx).
+  const target = useMemo(() => projectTarget(project.id), [project.id]);
+  const drop = useDropTarget(`project:${project.id}`, target);
   return (
     <div
       ref={sortable.setNodeRef}
       style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }}
       className={clsx("group", sortable.isDragging && "dragging")}
+      {...drop}
     >
       <RightClickMenu entries={menu}>
         {renaming ? (
@@ -338,6 +345,12 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, context, renaming, onRenamed, onRename } = props;
+  // One of yours here, under way: dragged onto another session's row (or the tab bar shown), it joins that session; another
+  // session, or a tab, dropped on it joins it (sessionDrag.tsx).
+  const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
+  const [id, projectId] = [own?.id, own?.projectId];
+  const target = useMemo(() => (id ? rowTarget(id, projectId ?? null) : null), [id, projectId]);
+  const drop = useDropTarget(`row:${row.key}`, target);
   // Where its status goes, as its board row's (RowState).
   const mark = (
     <span className="row-mark">
@@ -354,6 +367,8 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   }
   const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
+  // One that repeats stays a session of its own.
+  const dragged: Dragged | null = own && !row.repeats ? { kind: "session", id: own.id, session: own.id, projectId: own.projectId, label: row.title, icon: mark } : null;
   // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
@@ -378,6 +393,8 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
         onPointerEnter={() => reachRow(row)}
         onFocus={() => reachRow(row)}
         {...(onRename && { onDoubleClick: onRename })}
+        {...dragFrom(dragged)}
+        {...drop}
         end={
           <>
             {lines}

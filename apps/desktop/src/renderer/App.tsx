@@ -12,7 +12,7 @@ import { NewBotOnboard } from "./BotOnboard";
 import { KeptBots } from "./BotPage";
 import { PanelToggles, useRowWidths } from "./rowLayout";
 import { agentKey, agentTabValue, MainTabs } from "./ChatTabs";
-import { agentTabs, linesOf, reachTab, tabState } from "./taskTabs";
+import { agentTabs, linesOf, reachTab, tabBarOf, tabState } from "./taskTabs";
 import { useIncognito, useIncognitoLeft } from "./incognito";
 import { boardState, Kanban, TaskFacts, type Scope } from "./Kanban";
 import { chatIn, useHeldKept } from "./chatMessages";
@@ -45,6 +45,7 @@ import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
 import "./panels.css";
 import { pastMerge, useSeen } from "./seen";
+import { DragLook } from "./sessionDrag";
 import { restoreOf } from "./boardStatus";
 import { useChangesFirst } from "./changesFirst";
 
@@ -132,6 +133,7 @@ function Shell({ state }: { state: AppState }) {
       </Group>
       <Dialogs {...page} />
       <ImageViewer />
+      <DragLook />
     </OpeningRemote.Provider>
   );
 }
@@ -366,7 +368,7 @@ function TaskTabs({ shell, actions }: PageProps) {
         onClose: ownsSession(chat, shell.state.accountId) ? actions.closeManager : null,
       })}
       onChange={pickMain}
-      {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent })}
+      {...(shell.agentChats && { agents: agentTabs(shell, actions, statuses), onAddAgent: shell.addAgent, into: tabBarOf(shell) })}
     />
   );
 }

@@ -157,6 +157,13 @@ export interface Api {
   renameThread: (threadId: string, title: string) => Promise<AppState>;
   archiveThread: (threadId: string, archived: boolean) => Promise<AppState>;
   /**
+   * A session's row dragged onto another's in the sidebar, or onto the tab bar of the one shown (docs/design.md, Sessions
+   * dragged together): `from`'s chats `into`'s tabs, as Merge on propose_session_merge's card makes them, each told by a line.
+   */
+  joinSession: (from: string, into: string) => Promise<AppState>;
+  /** A tab dragged out of its session: onto its project in the sidebar, a session of its own (`into` null); onto another session's row, that one's tab. */
+  moveTab: (chat: string, into: string | null) => Promise<AppState>;
+  /**
    * ⌘K's search, of `chats` (the window's: those on the team shown's boards): those with every word in what the user typed or
    * the AI said, each by its message that has them.
    */

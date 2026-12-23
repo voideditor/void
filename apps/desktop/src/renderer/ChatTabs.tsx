@@ -1,9 +1,10 @@
 import clsx from "clsx";
 import { LoaderCircle, Plus, Search, SearchCheck, SearchSlash, SearchX, type LucideIcon } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
+import { useMemo, useRef, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import type { AgentThread, Review } from "../shared/types";
 import { LineCounts } from "./LineCounts";
+import { dragFrom, tabBarTarget, useDropTarget, type Dragged } from "./sessionDrag";
 import type { ChatState } from "./sessionState";
 import { ActivityDot, InterruptedIcon } from "./stateIcons";
 import { useShownTabInView, useTabScrollbar } from "./tabScrollbar";
@@ -33,6 +34,8 @@ export interface AgentTab {
   lines?: Lines | undefined;
   /** As it's reached (pointed at, or by the keyboard): what picking it shows read (its column's changes: whenChangesRead). */
   read?: (() => void) | undefined;
+  /** Dragged out to the sidebar, a session of its own; onto another session's row, that one's tab (sessionDrag.tsx): one that can leave. */
+  drag?: Dragged | null | undefined;
 }
 
 type Lines = { added: number; removed: number };
@@ -53,7 +56,9 @@ export function reviewerIcon(review: Review | undefined) {
 /**
  * Across the chat's header: the chat's tab (Main agent for a task), its agents' tabs, then + for another (⌘T).
  */
-export function MainTabs({ view, manager = false, state, lines, read, onChange, onClose, agents = [], onAddAgent }: {
+export function MainTabs({ view, manager = false, state, lines, read, onChange, onClose, agents = [], onAddAgent, into }: {
+  /** The session shown, its own chat's: another session of its project dropped on the bar joins it (sessionDrag.tsx). */
+  into?: { session: string; projectId: string | null } | undefined;
   /** The chat's own lines (its branch's, AgentTab's), on its tab. */
   lines?: Lines | undefined;
   /** As its tab's reached (AgentTab's). */
@@ -75,12 +80,15 @@ export function MainTabs({ view, manager = false, state, lines, read, onChange, 
     { key: "chat", value: "chat", label: manager ? "Main agent" : "Chat", state, onPick: onChange, lines, read, onClose },
     ...agents.map((agent) => ({ ...agent, value: agentTabValue(agent.key) })),
   ];
+  const { session, projectId } = into ?? {};
+  const target = useMemo(() => (session ? tabBarTarget(session, projectId ?? null) : null), [session, projectId]);
+  const drop = useDropTarget("tabs", target);
   return (
-    <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()}>
+    <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()} {...drop}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
-        {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach }) => {
+        {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag }) => {
           const icon = tabIcon(doing, tabs.length > 1);
-          return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} />;
+          return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} {...dragFrom(drag ? { ...drag, icon } : null)} />;
         })}
         {onAddAgent && (
           <Tip label={<>New agent<Keys keys="⌘T" className="tip-keys" /></>} side="bottom">

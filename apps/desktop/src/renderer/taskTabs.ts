@@ -1,7 +1,8 @@
-import type { ThreadInfo, WorktreeStatus } from "../shared/types";
+import { ownsSession, type ThreadInfo, type WorktreeStatus } from "../shared/types";
 import { readChangesOf } from "./changesFirst";
 import { readAhead } from "./chatMessages";
 import type { AgentTab } from "./ChatTabs";
+import type { Dragged } from "./sessionDrag";
 import { chatState, goingOf, type ChatState } from "./sessionState";
 import { tabNames, type AgentChat, type Shell } from "./shell";
 import type { ShellActions } from "./shellActions";
@@ -43,10 +44,29 @@ export function tabState(shell: Pick<Shell, "state" | "thread" | "taskRoot">, ch
   return state === "new" && chat.id === shell.thread?.id ? null : state;
 }
 
+/**
+ * A tab dragged out (sessionDrag.tsx), one of yours that can leave: in a repository, a branch's own (it goes with its branch,
+ * which becomes its session's worktree); with no worktree, any. One in its session's own worktree has no branch to take.
+ */
+function draggedOf(shell: Shell, { branch, chat }: AgentChat, label: string): Dragged | null {
+  const root = shell.taskRoot;
+  if (!root || !ownsSession(root, shell.state.accountId) || (shell.task && !branch)) return null;
+  return { kind: "tab", id: chat.id, session: root.id, projectId: chat.projectId, label };
+}
+
+/** The tab bar of a session of yours: another of your sessions dragged onto it joins it (sessionDrag.tsx). */
+export function tabBarOf({ taskRoot: root, state }: Pick<Shell, "taskRoot" | "state">): { session: string; projectId: string | null } | undefined {
+  return root && ownsSession(root, state.accountId) ? { session: root.id, projectId: root.projectId } : undefined;
+}
+
 export function agentTabs(shell: Shell, actions: ShellActions, statuses: Record<string, WorktreeStatus> | undefined): AgentTab[] {
   const { agentChats, task, pickThread } = shell;
   const going = goingOf(shell.state);
-  const toTab = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
+  const toTab = (agent: AgentChat, label: string): AgentTab => ({
+    ...tabOf(agent, label),
+    drag: draggedOf(shell, agent, label),
+  });
+  const tabOf = ({ key, branch, chat }: AgentChat, label: string): AgentTab => ({
     key,
     label,
     state: tabState(shell, chat, going),

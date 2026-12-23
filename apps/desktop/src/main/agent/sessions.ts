@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { chatLink } from "../../shared/chatLinks";
 import type { RequestAnswer } from "../../shared/types";
-import { mergePlan, mergeSessions, sessionOf, startSession } from "../sessions";
+import { mergePlan, mergeSessions, sessionOf, startSession, tellJoined } from "../sessions";
 import { stateChanged } from "../state";
 import type { Store } from "../store";
 import { familyOf } from "./agents";
@@ -55,6 +55,8 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         const answer = await ctx.ask(toolCallId, { kind: "merge", title: from.title, chats: 1 + plan.agents.length, reason });
         if (answer !== true) return { session: from.title, ...skipped(answer) };
         const moved = await mergeSessions(store, into, from, plan);
+        // Told as a drag tells them (the user's call, Dec 22): but this chat, which this answer tells.
+        await tellJoined(store, into, { from, moved }, ctx.threadId);
         stateChanged();
         const family = await familyOf(store, await store.need(into.id));
         const tabs = family.filter((m) => moved.includes(m.chat.id)).map((m) => ({ id: m.chat.id, tab: m.tab ?? m.chat.title, title: m.chat.title }));

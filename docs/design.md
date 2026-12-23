@@ -326,7 +326,7 @@ over it, a soft blue (`--unread`'s, faint: not `--hover`'s gray, which is everyw
 over 3.2 s, ease-out, slowly enough to follow to where it went, as Apple's lists show a moved item; once, however far down it
 went (the user's call, Dec 19, "when moving something from done to inprogress why doesnt it show blue fade"). Nothing else
 flashes (the user's call, Dec 19: "simplify/fix this logic dramatically"): not a row that rises to the top as a message is
-sent to it (rows are ordered by the last message sent, never dragged), nor a group picked for it (a group never moves a
+sent to it (rows are ordered by the last message sent, never dragged into order), nor a group picked for it (a group never moves a
 row), nor a board come back to, its rows only drawn now (the user's call, Dec 17: "the row acts like it was moved"), but for the
 one row come back from (below), nor one not on a board in sight as it changed. Jump to session, atop a review's transcript,
 scrolls to its run in the Background tab and uses the same blue fade (`revealRow`). So do View on board and Back to a
@@ -679,7 +679,8 @@ or Back goes to, or one come into its section from another (out of Repeats); a n
 heading's count is all of them. Within each person's rows, newest written to first: by when you last sent it a message (its
 own chats', not its agents'), else when it was started or made (the user's call, Dec 21: "ordered by the time the user last
 sent a message, and not be draggable or reorderable"). A row keeps its place as its agents work, ask or finish (only its
-dot, its pull requests, its +N −M and its time tell) and rises to the top as you write to it; nothing's dragged.
+dot, its pull requests, its +N −M and its time tell) and rises to the top as you write to it; nothing's dragged into an
+order. In the sidebar, a session's row dragged onto another's joins that session as its tabs (Sessions dragged together).
 
 ⌘-click picks a session (or takes it back); ⇧-click, the rows drawn from the last picked to it, in place of what was
 picked (as Finder's and Linear's lists); `--selected` behind them, no boxes to tick (the user's call, Dec 21: "remove the
@@ -1780,12 +1781,39 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   this one's own chat (`taskId`). Its side chats and background agents stay with the chats they're beside or helping.
   Only the user's own sessions on this computer, in the same project (and team), both under way, can be merged, the same
   kind (both in worktrees of the repository, or both without), never one that repeats or works in the repository's own
-  checkout. The call returns the tabs it gained, to reach with `message_agent`.
+  checkout. The call returns the tabs it gained, to reach with `message_agent`; the chats merged in and this session's Main
+  agent are told by a line each, as a drag tells them (Sessions dragged together), but the chat that proposed it, which the
+  call's answer tells.
   A child with background agents at work isn't done till their reports are in and that turn's
   over. One stopped by you, archived, deleted, or cut off as the app quit (`owed` kept, so a restart can tell) leaves its
   parent a line instead ("[agent report] Add the page was stopped by the user"), which wakes nothing; one its parent stopped or
   killed, nothing. When stopped by you (`Thread.stopped`), reports and messages wait in its chat till you resume it. A background agent's commands left running stop as its turn
   ends. Deleting or archiving a chat takes its children and theirs with it, a background agent's own worktree and branch too.
+- **Sessions dragged together** (`renderer/sessionDrag.tsx`, `main/sessions.ts`; the user's call, Dec 22: "items in the left
+  sidebar can be dragged into other items to become subsessions (tabs), and vice versa (tabs dragged into left sidebar to
+  separate)"): a session's row in the sidebar dragged onto another's, or onto the tab bar of the session shown, merges it into
+  that one, as Merge on `propose_session_merge`'s card does, by the same rules (Agents); an agent's tab dragged onto the
+  sidebar is a session of its own (its row in its project's list, its chat that session's own, no Main agent over it), or,
+  onto another session's row in its project, that one's tab, after its tabs. In a repository a tab goes with its branch, which
+  becomes its new session's worktree (or the other session's branch), every chat there and its own agents with it: so only
+  a branch's own tab (its first chat) can be dragged out, one in its session's own worktree having no branch to take. With
+  no worktree, any tab, its own agents with it. Never the Main agent's tab: its row takes the whole session. Only your own
+  sessions on this computer; rows are never dragged into an order (Task row). The pointer drags, a few pixels first so a
+  click's a click (not the browser's own drag, which a tab's press keeps from starting). What's dragged follows it 12 below
+  and right of it, as VS Code's drag image does, so what it's over stays in sight: a lifted card (`.drag-look`: `--input`,
+  `--shadow-md`, no outline), its icon and name as its row or tab has them, as tall as what was pressed and no wider; under
+  it, over everything, a cover with the pointer (grabbing), so nothing under that looks pointed at. Where it'd go is lit, as a side
+  tab's half is (`--accent` at 10%, outlined in it at 40%): another session's row (it joins that session), the tab bar shown
+  (a session joins it), or, for a tab, its project (its row and its sessions), anywhere on the sidebar but another session's
+  row in its project (its own session's row too). Let go anywhere else, or after Escape, and nothing changes; let go there,
+  the chat dragged is shown where it went. Each move is told by a line, which wakes no one (the user's call, Dec 22, of:
+  nothing; a line; a turn of their own, the Main agent leading them; asking on each drop): in the chat that moved, a line of
+  its own ("This chat joined “Plan the work”", "…left “Plan the work”", "…moved to “Plan the work”", opening to its tab's
+  name, those beside it and how to reach them); in the Main agents' chats of the sessions it left and joined, an agent's line
+  ("Agent 3 joined", "Fix the login page left": its name opens its chat, the rest what it is now and how to reach it,
+  message_agent, or message_chat once it's apart). Each reads its line on its next turn, its answers still going to whoever
+  asks it. A tab's name is its place (Agent 1, 2…), so when one leaves, those after it are renamed; a line's name is drawn as
+  its tab's is now.
 - **A bot** (`BotPage`): one of a project's review bots (its board's Bots), a page as a task's is: what its row opens,
   and a new one's once it's made (its onboarding, below), unless a session builds it; in the board's place, the sidebar as it was (its project picked
   out). Its title bar a task's (`.page-title`): its crumbs › its name, nothing at its right. Under it,

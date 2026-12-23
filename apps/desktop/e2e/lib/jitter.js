@@ -207,7 +207,7 @@ async function sweep(part, names, only = []) {
       await side(false);
       await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
       await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
-      // Its own column (its branch's changes open beside it): closed.
+      // Its own column: closed.
       await side(false);
     }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
     // The column beside the chat, each kind of tab.
@@ -379,6 +379,7 @@ async function sweep(part, names, only = []) {
     // The sidebar's edge, then the column's.
     await drag("the sidebar's edge", page.locator(".split-handle").first(), 60);
     await drag("the column beside the chat's edge", page.locator(".main-split > .split-handle"), -60);
+    await sideTab("changes", "Changes");
     await sideTab("files", "Files");
     await page.locator('.file-node[data-path="src"]').click();
     await page.locator('.file-node[data-path="src/cart.ts"]').click();

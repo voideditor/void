@@ -390,16 +390,9 @@ const RECORDER = `(() => {
   }
   await replied();
 
-  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Shown as
-  // the chat opens if it has changes. Otherwise open it on a new tab.
-  if (!(await page.locator(".side").count())) await page.click('button[aria-label="Side panel"]');
-  await page.locator(".side .side-tab").first().waitFor();
-  const changesTab = page.locator('.side .side-tab[data-side-tab="changes"]');
-  if ((await changesTab.count()) > 0) {
-    await changesTab.hover();
-    await changesTab.locator(".side-tab-close").click();
-    await page.click('button[aria-label="Side panel"]');
-  }
+  // ---- the column beside the chat: the changes colored, the files' tree drawn, files opened, from their first frame. Its
+  // button opens it on a new tab.
+  await page.click('button[aria-label="Side panel"]');
   await page.waitForFunction(() => document.querySelectorAll(".side .side-tab").length === 1 && !!document.querySelector(".side-body .side-new"));
   const sideView = () => {
     const code = [...document.querySelectorAll(".changes .diff-code")].find((c) => c.textContent.includes("export"));
@@ -414,9 +407,19 @@ const RECORDER = `(() => {
     const tab = page.locator(".side-tab").first();
     await tab.locator(".side-tab-main").click();
     await openByHand(page);
-    await page.locator('.side-new-option:has-text("Changes")').waitFor();
+    // Chosen once first, then closed (the column opened again on a new tab), so what it shows is read, as a pointer resting
+    // on it would have it read: a choice waits for its read only 150 ms (Panes.tsx), this click comes at once, and a first
+    // read on a loaded runner can take longer.
+    const changes = page.locator('.side-new-option:has-text("Changes")');
+    await changes.click();
+    await page.locator(".changes .diff-code").first().waitFor({ timeout: 15000 });
+    await page.locator('.side-tab[data-side-tab="changes"]').hover();
+    await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
+    await page.locator(".side").waitFor({ state: "detached" });
+    await page.click('button[aria-label="Side panel"]');
+    await openByHand(page);
     const log = await watch(sideView, async () => {
-      await page.click('.side-new-option:has-text("Changes")');
+      await changes.click();
       await page.locator(".changes .diff-code").first().waitFor({ timeout: 15000 });
     });
     // The new tab's choices, then the changes, colored: nothing between.

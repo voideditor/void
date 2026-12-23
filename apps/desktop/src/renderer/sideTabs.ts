@@ -107,13 +107,6 @@ function show(panes: Panes, tab: SideTab): Panes {
 /** The tab `key` shown, in its half. */
 export const showKey = (panes: Panes, key: string): Panes => inHalf(panes, key, (half) => (half.shown === key ? half : { ...half, shown: key }));
 
-/** The tab of `kind` added at the end of the top half if there's none, behind the tab in front there (with none, in front). */
-export function addSide(panes: Panes, kind: SingleKind): Panes {
-  if (tabsOf(panes).some((t) => t.kind === kind)) return panes;
-  const tab = tabOf(kind);
-  return inHalf(panes, "top", (half) => ({ side: [...half.side, tab], shown: half.shown ?? tab.key }));
-}
-
 /** Shows the tab of `kind`, added at the end if there's none: for "pr", the one for `url` (with none, a new one to choose in). A new tab is always another. */
 export function openSide(panes: Panes, kind: SingleKind | "new" | "pr", url: string | null = null): Panes {
   const open = kind !== "new" && tabsOf(panes).find((t) => t.kind === kind && (t.kind !== "pr" || (url !== null && t.url === url)));
@@ -293,8 +286,6 @@ export interface Side {
   open: boolean;
   panes: Panes;
   size?: number;
-  /** Changed only while its chat wasn't shown (an agent's terminal or page opened in it): as it's first shown, it's fresh still (changesFirst). */
-  offScreen?: boolean;
 }
 /** A column till it's first changed: hidden, with no tabs (docs/design.md, The side column). */
 export const closedSide: Side = { open: false, panes: noPanes };

@@ -456,6 +456,8 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   await taskRow("Plan the work").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Archive" }).click();
   await until(async () => (await kanbanTitles()).length === 1);
+  // Its row goes at once (the page's own update); the main process archives it after.
+  await until(async () => (await state()).projects[0].archived.some((w) => w.path === TASK));
   const archived = (await state()).projects[0];
   check(
     !archived.worktrees.some((w) => w.path === TASK || w.path === BRANCH) && [TASK, BRANCH].every((p) => archived.archived.some((w) => w.path === p)),

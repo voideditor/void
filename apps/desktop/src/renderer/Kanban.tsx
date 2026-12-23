@@ -21,7 +21,7 @@ import { askBox, newEntries } from "./NewChat";
 import { usePopupBounds } from "./popups";
 import { useBoardScroll } from "./moved";
 import { renameProject, renameThread, STATUS_EVERY, statusQuery } from "./queries";
-import { goingOf, isNew, sessionState, type Going } from "./sessionState";
+import { chatState, goingOf, isNew, type Going } from "./sessionState";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { reachLink } from "./settingsLinks";
 import type { ShellActions } from "./shellActions";
@@ -35,12 +35,6 @@ export type Scope = { kind: "project"; project: Project } | { kind: "all" };
 export type Statuses = Record<string, WorktreeStatus>;
 
 const isChats = (chats: ThreadInfo[]): chats is [ThreadInfo, ...ThreadInfo[]] => chats.length > 0;
-
-/** A quit may have cut off a different agent from the one the task normally opens. */
-function interruptedChat(chat: ThreadInfo, chats: ThreadInfo[], replying: ReadonlySet<string>) {
-  if (chat.doneAt !== undefined || chat.canceledAt) return;
-  return chats.find((t) => t.stopped?.by === "quit" && !replying.has(t.id));
-}
 
 /**
  * A project's tasks. In a repository, a task is a worktree the app made (not a task's branch): its chats and its branches'
@@ -69,24 +63,19 @@ function tasksOf(state: AppState, project: Project, statuses: Statuses, going: G
     // Its main agent: its first chat with no role.
     const chat = chats.find((t) => !t.role) ?? chats[0];
     const activity = { replying, background, requests: state.requests, subagents: state.subagents, merge: worktreePath === null ? undefined : statuses[worktreePath]?.merge };
-    const status = taskStatus(chats, activity);
-    // Open a question first, then a teammate's request, then a chat interrupted by a quit.
-    const request = state.teammateRequests.find((r) => chats.some((t) => t.id === r.chatId));
-    const interrupted = interruptedChat(chat, chats, replying);
-    const waiting = (request || interrupted) && status === "needs_you" ? chats.find((t) => taskStatus([t], activity) === "needs_you") : undefined;
+    const request = state.teammateRequests.some((r) => chats.some((t) => t.id === r.chatId));
     return {
       chat,
       worktreePath,
-      attentionId: waiting?.id ?? request?.chatId,
-      interruptedId: interrupted?.id,
-      status: request ? "needs_you" as const : status,
-      // Its dot: the most pressing of its tabs' (sessionState.ts), as each tab has its own.
-      state: sessionState(chats, going, chat.doneAt !== undefined || !!chat.canceledAt),
+      status: request ? "needs_you" as const : taskStatus(chats, activity),
+      // Its dot: its own chat's state alone (sessionState.ts), as each of its tabs has its own, on its tab and on its row
+      // under this one in the sidebar (the user's call, Dec 22: "just give each one its own state").
+      state: chatState(chat, going, chat.doneAt !== undefined || !!chat.canceledAt),
       // When you last wrote to it (its own chats, not its agents'), what its row says and the board's ordered by.
       at: Math.max(...chats.filter((t) => !t.role || t === chat).map((t) => t.sentAt || t.startedAt || t.createdAt)),
       since: chat.startedAt ?? chat.createdAt,
-      // One of its chats new to you (its tab's blue dot), so its row's is too; or not.
-      unread: chats.some(isNew),
+      // Its own chat new to you (its blue dot); each of its tabs is, or isn't, on its own.
+      unread: isNew(chat),
     };
   });
 }
@@ -99,12 +88,12 @@ export function rowsOf(state: AppState, scope: Scope["kind"], projects: Project[
   // A project's board, its tasks; every project's, all of them.
   const going = goingOf(state);
   const tasks = projects.flatMap((p) => tasksOf(state, p, statuses, going));
-  const local = tasks.map(({ chat, worktreePath, attentionId, interruptedId, status, state: doing, at, since, unread }): Row => {
+  const local = tasks.map(({ chat, worktreePath, status, state: doing, at, since, unread }): Row => {
     const repeats = (chat.recurringId && schedules.get(chat.recurringId)) || null;
     // Only a project on GitHub has its tasks sent to its team (cloud.ts); any other's, just its maker's.
     const shared = projects.some((p) => p.id === chat.projectId && p.repo !== null) ? chat.visibility === "shared" : null;
     const history = worktreePath ? historyOf(projects, statuses, worktreePath) : [];
-    return { kind: "local", chat, worktreePath, attentionId, interruptedId, state: doing, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history };
+    return { kind: "local", chat, worktreePath, state: doing, repeats, at, since, status, group: boardGroupOf(status, chat, repeats !== null), key: chat.id, title: chat.title, shared, label: labelOf(state, chat), place: placeOf(chat.projectId), unread, history };
   });
   const remote = state.remoteTasks
     .filter((t) => projects.some((p) => p.id === t.projectId))

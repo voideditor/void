@@ -95,7 +95,7 @@ export function MainTabs({ view, manager = false, state, lines, read, onChange, 
     <Tabs.Root className="main-tabs" value={view} activationMode="manual" onValueChange={(value) => tabs.find((t) => t.value === value)?.onPick()} {...drop}>
       <Tabs.List ref={list} className="main-tab-list" aria-label="Task chats" {...scrollbar.events}>
         {tabs.map(({ key, value, label, state: doing, onPick, onClose, lines: counts, read: reach, drag }) => {
-          const icon = tabIcon(doing, tabs.length > 1);
+          const icon = tabIcon(doing);
           return <TabItem key={key} value={value} label={label} icon={icon} selected={value === view} onPick={onPick} onClose={onClose} lines={counts} onPointerEnter={reach} onFocus={reach} {...dragFrom(drag ? { ...drag, icon } : null)} />;
         })}
         {onAddAgent && (
@@ -110,13 +110,12 @@ export function MainTabs({ view, manager = false, state, lines, read, onChange, 
 }
 
 /**
- * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task), as a session's row has it for all its
- * tabs together: asking you, the orange dot, on any tab; with more than one, so it's told which, cut off by a quit,
- * Interrupted, at work, Beacon, or new to you, the blue dot.
+ * A tab's icon, before its words, for what its agent's doing (docs/design.md, A task): its status, as its row in the sidebar
+ * has it (the user's call, Dec 22: "the state should be reflected in the tab too"): asking you, the orange dot
+ * (`ActivityDot`); cut off by a quit, Interrupted; at work, Beacon; new to you, the blue dot; else none.
  */
-function tabIcon(state: AgentTab["state"], several: boolean): ReactNode {
-  if (state === "asking") return <ActivityDot activity="asking" tab />;
-  if (!several || !state) return null;
+function tabIcon(state: AgentTab["state"]): ReactNode {
+  if (!state) return null;
   return state === "interrupted" ? <InterruptedIcon tab /> : <ActivityDot activity={state} tab />;
 }
 

@@ -34,12 +34,12 @@ const prAt = (pr: Pick<PullRequestSummary, "state" | "createdAt" | "mergedAt" | 
 /**
  * A local task opens its main chat unless a chat needs attention or was interrupted. A remote task opens the shared view.
  * `status`, its own; `group`, where it shows (boardGroupOf). `shared` null: a task never shared.
- * `unread`: one of its chats is new to you. `history`: its pushes and pull requests, newest first. `at`: when you last sent
- * it a message (a teammate's, when it last changed), what the board's ordered by, newest first. A local one's `state`: the
- * most pressing of its tabs' (sessionState.ts), its dot's.
+ * `unread`: its own chat is new to you. `history`: its pushes and pull requests, newest first. `at`: when you last sent
+ * it a message (a teammate's, when it last changed), what the board's ordered by, newest first. A local one's `state`: its
+ * own chat's (sessionState.ts), its dot's; each of its tabs has its own.
  */
 export type Row = { key: string; title: string; group: BoardGroup; status: TaskStatus; repeats: Recurring | null; at: number; since: number; shared: boolean | null; label: Label | undefined; place: string | null; unread: boolean; history: RowEvent[] } & (
-  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; attentionId: string | undefined; interruptedId: string | undefined; state: ChatState | null }
+  | { kind: "local"; chat: ThreadInfo; worktreePath: string | null; state: ChatState | null }
   | { kind: "remote"; task: RemoteTask }
 );
 
@@ -125,7 +125,7 @@ interface TaskRowProps {
 /** What a task's row opens, read as it's reached (pointed at, or come to by the keyboard): its chat and its changes; a teammate's, theirs. */
 export function reachRow(row: Row): void {
   if (row.kind === "remote") return readRemote(row.task);
-  readAhead(row.attentionId ?? row.interruptedId ?? row.chat.id);
+  readAhead(row.chat.id);
   readChangesOf(row.chat.projectId, row.worktreePath);
 }
 
@@ -182,9 +182,8 @@ export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOp
 }
 
 /**
- * What a session's doing, on its board row and its sidebar row alike: its dot alone, the most pressing of its tabs' (one
- * asking you, cut off by a quit, at work, or new to you: sessionState.ts); Repeats, its icon with the dot over it only while
- * it's for you (overOf).
+ * What a session's doing, on its board row and its sidebar row alike: its dot alone, its own chat's (asking you, cut off by a
+ * quit, at work, or new to you: sessionState.ts); Repeats, its icon with the dot over it only while it's for you (overOf).
  */
 export function RowState({ row }: { row: Row }) {
   if (useContext(OpeningRemote) === row.key && row.kind === "remote") return <LoaderCircle className="spin" size={14} aria-label="Opening session" />;

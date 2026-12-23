@@ -1,16 +1,13 @@
 import type { AppState, ThreadInfo } from "../shared/types";
 
 /**
- * What a chat's agent is doing, by its tab's icon (ChatTabs), and a session's, by its row's (TaskRow RowState): the most
- * pressing of its chats' (the user's call, Dec 22: a tab "is basically a session", its row's state theirs "merged into one").
- * Asking you (a question or an approval its reply waits on, a teammate's request); cut off by a quit; at work (a reply, its
- * background agents, commands or subagents, its bots reviewing its worktree); or new to you (a reply for you ended since it
- * was last shown).
+ * What a chat's agent is doing, by its tab's icon (ChatTabs) and its row's in the sidebar (TaskRow RowState), a session's
+ * row its own chat's: each its own, never merged (the user's call, Dec 22: "just give each one its own state. Because the
+ * user is able to see each state in the sidebar individually"). Asking you (a question or an approval its reply waits on, a
+ * teammate's request); cut off by a quit; at work (a reply, its background agents, commands or subagents, its bots
+ * reviewing its worktree); or new to you (a reply for you ended since it was last shown).
  */
 export type ChatState = "asking" | "interrupted" | "running" | "new";
-
-/** Most pressing first: a session's state is the first of these any of its chats is. */
-const PRESSING: readonly ChatState[] = ["asking", "interrupted", "running", "new"];
 
 /** What's going on in the app, as each chat's state is read from it: read once for all of them (goingOf). */
 export type Going = Pick<AppState, "requests" | "teammateRequests" | "subagents" | "work"> & { replying: ReadonlySet<string>; reviewing: ReadonlySet<string> };
@@ -39,12 +36,3 @@ export function chatState(chat: ThreadInfo, going: Going, settled = false): Chat
   return isNew(chat) ? "new" : null;
 }
 
-/** A session's state, its row's: the most pressing of its chats' (`settled`, chatState's). */
-export function sessionState(chats: readonly ThreadInfo[], going: Going, settled: boolean): ChatState | null {
-  const states = new Set(chats.map((chat) => chatState(chat, going, settled)));
-  return PRESSING.find((s) => states.has(s)) ?? null;
-}
-
-/** The one of a session's chats that finished last: Mark as unread makes it new again (its tab blue, so its row is). */
-export const lastFinished = (chats: readonly ThreadInfo[]): ThreadInfo | null =>
-  chats.reduce<ThreadInfo | null>((last, t) => ((t.finishedAt ?? 0) > (last?.finishedAt ?? 0) ? t : last), null);

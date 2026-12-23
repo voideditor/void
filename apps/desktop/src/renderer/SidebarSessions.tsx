@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { Fragment, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { byTabOrder } from "../shared/newChat";
 import { isSideChat, ownsSession, type AppState, type Project, type ThreadInfo } from "../shared/types";
 import { readAhead } from "./chatMessages";
@@ -84,7 +84,7 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
         const open = !folded.has(row.key);
         const tabShown = open && tabs.some((t) => t.id === shown);
         return (
-          <Fragment key={row.key}>
+          <SessionRows key={row.key} row={row}>
             <TaskItem
               row={row}
               selected={row.key === current && !tabShown}
@@ -98,7 +98,7 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
               onRename={row.kind === "local" ? () => setRenaming(row.key) : undefined}
             />
             {open && row.kind === "local" && tabs.map((tab) => <SubItem key={tab.id} chat={tab} session={row.chat} selected={tab.id === shown} going={going} context={context} />)}
-          </Fragment>
+          </SessionRows>
         );
       })}
       {rows.length > pages * PAGE && <Row label="See more" className="see-more" onClick={() => setPages(pages + 1)} />}
@@ -107,16 +107,30 @@ export function ProjectTasks({ board, project, rows, statuses, current, shown, a
 }
 
 /**
+ * A session's row and its tabs' rows under it (while they're shown): where a drag can end (sessionDrag.tsx), one place, lit
+ * whole as it's over any of them, as a project is (the user's call, Dec 23: "visually show it as being draggable into
+ * another nest group"). Another session of yours dropped there moves under this one, another's tab joins it.
+ */
+function SessionRows({ row, children }: { row: TaskRowData; children: ReactNode }) {
+  const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
+  const [id, projectId] = [own?.id, own?.projectId ?? null];
+  const target = useMemo(() => (id ? rowTarget(id, projectId) : null), [id, projectId]);
+  const drop = useDropTarget(`row:${row.key}`, target);
+  return (
+    <div className="session-rows" {...drop}>
+      {children}
+    </div>
+  );
+}
+
+/**
  * One of a session's tabs, under its row a level in (the user's call, Dec 22: "the tab sessions appear in the left side bar
  * under the thing that controls them"): its own state's dot, as its tab has it, and its name; clicked, it's shown (its
  * session's page, on its tab); dragged, it moves (sessionDrag.tsx: out to the sidebar, a session of its own; onto another
- * session, that one's tab); another session, or another's tab, dropped on it joins its session.
+ * session, that one's tab).
  */
 function SubItem({ chat, session, selected, going, context }: { chat: ThreadInfo; session: ThreadInfo; selected: boolean; going: Going; context: MenuContext }) {
   const own = ownsSession(session, context.state.accountId) && !session.unassigned;
-  const [id, projectId] = [session.id, session.projectId];
-  const target = useMemo(() => (own ? rowTarget(id, projectId) : null), [own, id, projectId]);
-  const drop = useDropTarget(`sub:${chat.id}`, target);
   const state = chatState(chat, going, session.doneAt !== undefined || !!session.canceledAt);
   const mark = <span className="row-mark">{state === "interrupted" ? <InterruptedIcon /> : <ActivityDot activity={state} />}</span>;
   const dragged: Dragged | null = own ? { kind: "tab", id: chat.id, session: session.id, projectId: chat.projectId, label: chat.title, icon: mark } : null;
@@ -129,7 +143,6 @@ function SubItem({ chat, session, selected, going, context }: { chat: ThreadInfo
       onClick={() => context.actions.openChat(chat.id)}
       onPointerEnter={() => readAhead(chat.id)}
       {...dragFrom(dragged)}
-      {...drop}
       data-title={chat.title}
     />
   );
@@ -147,12 +160,9 @@ function menuIn(row: TaskRowData, context: MenuContext): MenuEntry[] {
  */
 function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: boolean; toggle: () => void } | null; context: MenuContext; renaming: boolean; onRenamed: (title: string | null) => void; onRename: (() => void) | undefined }) {
   const { row, selected, tabs, context, renaming, onRenamed, onRename } = props;
-  // One of yours here, under way: dragged onto another session's row (or the tab bar shown), it merges into that session;
-  // another session, or another's tab, dropped on it joins it (sessionDrag.tsx).
+  // One of yours here, under way: dragged onto another session's rows (or the tab bar shown), it moves under that session
+  // (sessionDrag.tsx); what's dropped on its own is SessionRows'.
   const own = row.kind === "local" && !row.chat.unassigned ? row.chat : null;
-  const [id, projectId] = [own?.id, own?.projectId];
-  const target = useMemo(() => (id ? rowTarget(id, projectId ?? null) : null), [id, projectId]);
-  const drop = useDropTarget(`row:${row.key}`, target);
   // Where its status goes, as its board row's (RowState).
   const mark = (
     <span className="row-mark">
@@ -196,7 +206,6 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; tabs: { open: bo
         onFocus={() => reachRow(row)}
         {...(onRename && { onDoubleClick: onRename })}
         {...dragFrom(dragged)}
-        {...drop}
         {...(tabs && {
           after: (
             <button type="button" className="row-expand" aria-label="Tabs" aria-description={row.title} aria-expanded={tabs.open} onClick={tabs.toggle}>

@@ -737,7 +737,7 @@ async function exercise(cloud) {
   // Opened out, nothing under it and nothing saying so (Mathew's call, Dec 20: "just dont say these things"), as project-tasks.js has it.
   await until(async () => (await demoArrow(observer).getAttribute("aria-expanded")) === "true", "Demo opened");
   const demo = observer.locator(".tree .group", { has: observer.locator('.row-expand[aria-description="Demo"]') });
-  assert.equal(await demo.locator(".project-tasks > .row").count(), 0);
+  assert.equal(await demo.locator(".project-tasks .row").count(), 0);
   assert.equal(await demo.locator(".project-tasks").textContent(), "");
   await until(() => realtime.joined(teammate, "chat_inbox", "task_id=eq." + task), "third teammate subscribed");
   for (const request of [held, another, withdrawn]) {

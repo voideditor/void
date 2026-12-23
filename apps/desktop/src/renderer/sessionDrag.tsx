@@ -12,12 +12,12 @@ import { showError } from "./ui/ErrorPopups";
 /**
  * Moving sessions (docs/design.md, Moving sessions; the user's calls, Dec 22): every session and tab dragged by the pointer (a
  * few pixels first: a click's a click), what's dragged following beside it (DragLook), where it'd go lit (`data-lit`). A
- * session (its row in the sidebar, or its own tab, the first) onto another's row, or onto the tab bar shown, merged into that
- * one; a tab (in its bar, or its row under its session's in the sidebar) onto the sidebar, a session of its own, or onto
- * another session's row (or a tab's row under it) or the tab bar shown, that one's tab; along its own bar, its place among its
- * tabs. Each but that last asks first, by what it'd do (MovePreview). Let go anywhere else, or after Escape, and nothing
- * changes. Not the browser's own drag: a tab's press is kept from picking it (it's picked as it's clicked), which would keep
- * that from starting.
+ * session (its row in the sidebar, or its own tab, the first) onto another's rows (its own and its tabs' under it, lit as
+ * one), or onto the tab bar shown, merged into that one; a tab (in its bar, or its row under its session's in the sidebar)
+ * onto the sidebar, a session of its own, or onto another session's rows or the tab bar shown, that one's tab; along its own
+ * bar, its place among its tabs. Each but that last asks first, by what it'd do (MovePreview). Let go anywhere else, or after
+ * Escape, and nothing changes. Not the browser's own drag: a tab's press is kept from picking it (it's picked as it's
+ * clicked), which would keep that from starting.
  */
 export type Dragged = {
   kind: "session" | "tab";
@@ -210,10 +210,10 @@ async function asked(plan: () => Promise<MovePlan>, done: () => Promise<AppState
   if (what && (await ask(moveQuestion(what)))) regroup(done, failed, shown);
 }
 
-/** A session dropped on another (its row, a tab's row under it, or its tab bar): merged into it, its chats that one's tabs. */
+/** A session dropped on another (its rows in the sidebar, or its tab bar): merged into it, its chats that one's tabs. */
 const joinSession = (d: Dragged, into: string) => void asked(() => api.planJoin(d.session, into), () => api.joinSession(d.session, into), "Couldn’t merge these sessions", d.session);
 
-/** A tab dropped on the sidebar, a session of its own (`into` null); on another session (its row, a tab's row, its tab bar), that one's tab. */
+/** A tab dropped on the sidebar, a session of its own (`into` null); on another session (its rows, its tab bar), that one's tab. */
 const moveTab = (d: Dragged, into: string | null) => void asked(() => api.planMove(d.id, into), () => api.moveTab(d.id, into), "Couldn’t move that tab", d.id);
 
 /** A session's tabs (their chats) in a new order: shown so at once (each its place, `tabOrder`), then saved. */
@@ -222,7 +222,7 @@ function orderTabs(session: string, ids: string[]): void {
   void updateState(() => api.orderTabs(session, ids), placed).catch((err: unknown) => showError("Couldn’t move that tab", err));
 }
 
-/** Dropped on a session's row, or a tab's row under it (`session`, its own chat): another session of its project merges into it; another's tab joins it. */
+/** Dropped on a session's rows, its own and its tabs' under it (`session`, its own chat): another session of its project merges into it; another's tab joins it. */
 export const rowTarget = (session: string, projectId: string | null): DropTarget => ({
   accepts: (d) => d.projectId === projectId && d.session !== session,
   drop: (d) => (d.kind === "session" ? joinSession(d, session) : moveTab(d, session)),

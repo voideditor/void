@@ -14,7 +14,8 @@ the components in `apps/desktop/src/renderer/ui.css` (and, where they share mark
 - **A sidebar session starts with its status.** Use the same 14px icon slot and title alignment as New. Reserve
   the last 24px for ⋯, 4px from the end.
 - **A session's title in the sidebar never ends in an ellipsis.** It fills the space between the status and the
-  controls and fades over the last 16px. Don’t show an overflow tooltip for a clipped sidebar title.
+  controls and fades over the last 16px. With its tabs' arrow right after it, it's as wide as its words and fades only when
+  it's cut short. Don’t show an overflow tooltip for a clipped sidebar title.
 - **Every row is a session.** What the board and the sidebar list, and the box makes, is a session in every word the app
   shows: New session, Session (Makes, New ›), "Session: " (a bot's runs) (the user's call, Dec 17: "everywhere
   we call rows a swarm or a task or anything else we should now refer to rows as a session"). The code and this doc still
@@ -1851,13 +1852,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   "items in the left sidebar can be dragged into other items to become subsessions (tabs), and vice versa", then "any of
   them should be draggable out into the sidebar globally, or to another item in the sidebar to cluster with that group
   instead, it should show a modal showing what they are about to do"): every session and tab of yours on this computer
-  moves by dragging it. A session (its row in the sidebar, or its own tab, the first) dropped onto another session's row (or
-  a tab's row under it), or onto the tab bar shown, is moved under that one, as Move on `propose_session_merge`'s card
+  moves by dragging it. A session (its row in the sidebar, or its own tab, the first) dropped onto another session's rows
+  (its own and its tabs' under it: one place), or onto the tab bar shown, is moved under that one, as Move on `propose_session_merge`'s card
   merges, by the same rules (Agents): its chats that one's tabs, after its own, its own chat under that one's Main agent,
   its tabs still its own chat's children; never one that repeats. A tab (any but a session's own: in its bar, or its row
   under its session's in the sidebar) dropped onto the sidebar, anywhere but a session's rows (its project lit), is a
-  session of its own, a row in its project, no Main agent over it (linked to none); dropped onto another session's row (or
-  a tab's row under it), or onto the tab bar shown, that one's tab (linked to it), after its tabs. Its children (the tabs
+  session of its own, a row in its project, no Main agent over it (linked to none); dropped onto another session's rows,
+  or onto the tab bar shown, that one's tab (linked to it), after its tabs. Its children (the tabs
   it started, and theirs) go with it, still its, after it (the user's call, Dec 23: "move this session and its N children
   to all be nested under …"). Every move changes links alone (the user's call, Dec 22: where chats work "should be
   completely independent and unrelated" to whose they are): each chat works where it did, no folder, branch, copy or git
@@ -1874,8 +1875,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   What's dragged follows it 12 below and right of it, as VS Code's drag image does, so what it's over stays in sight: a
   lifted card (`.drag-look`: `--input`, `--shadow-md`, no outline), its icon and name as its row or tab has them, as tall as
   what was pressed and no wider; under it, over everything, a cover with the pointer (grabbing), so nothing under that
-  looks pointed at. Where it'd go is lit, as a side tab's half is (`--accent` at 10%, outlined in it at 40%): the row or tab
-  bar it'd join, or, for a tab leaving, its project. Let go anywhere else, or after Escape, and nothing changes; done, the
+  looks pointed at. Where it'd go is lit, as a side tab's half is (`--accent` at 10%, outlined in it at 40%): the session
+  it'd join, one box round its rows, its own and its tabs' under it, over whichever of them it is (`.session-rows`; the
+  user's call, Dec 23: "visually show it as being draggable into another nest group"), as a project is; the tab bar it'd
+  join; or, for a tab leaving, its project. Let go anywhere else, or after Escape, and nothing changes; done, the
   chat dragged is shown where it went (unless you've clicked or typed meanwhile: it never takes you from what you went to).
   Each move is told by a line, which wakes no one (the user's call, Dec 22, of: nothing; a line; a turn of their own, the
   Main agent leading them; asking on each drop): in the chat that moved, a line of its own ("This chat joined “Plan the

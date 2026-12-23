@@ -1278,8 +1278,9 @@ async function teamScreens() {
   // Settings closed: an Escape as Connect's dialog still goes closes that instead, so again till it's gone.
   await until(async () => (await page.locator(".page.settings").count()) === 0 || void (await page.keyboard.press("Escape")), 5000);
   // Moving sessions (sessionDrag.tsx), each drag held where it'd go for the picture, then let go after Escape, so nothing
-  // moves: a session's row over another's in the sidebar, that row lit; over the tab bar shown, the bar lit; a tab over the
-  // sidebar, its project lit; a tab along its bar, where it'd go marked. Then two let go, each's dialog (MovePreview), canceled.
+  // moves: a session's row over another's in the sidebar, that one's rows lit as one, its tabs' with its own; over one of its
+  // tabs' rows, the same; over the tab bar shown, the bar lit; a tab over the sidebar, its project lit; a tab along its bar,
+  // where it'd go marked. Then two let go, each's dialog (MovePreview), canceled.
   // First two new tabs (+), each a row under its session's in the sidebar, a level in.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("session-"))) {
     await openTask("Add the checkout flow");
@@ -1298,6 +1299,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("session-subsessions");
     await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"), held("session-drag-row"));
+    const checkoutRows = page.locator(".project-tasks .session-rows", { has: page.locator('.row:not(.sub)[data-title="Add the checkout flow"]') });
+    await dragTo(page, sideRow("Fix totals"), checkoutRows.locator(".row.sub").last(), held("session-drag-nested"));
     await dragTo(page, sideRow("Fix totals"), page.locator(".main-header .main-tabs"), held("session-drag-bar"));
     await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }), held("session-drag-tab"));
     await dragTo(page, tabs.last(), tabs.nth(1), held("session-reorder"));

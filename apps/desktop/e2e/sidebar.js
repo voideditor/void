@@ -544,10 +544,14 @@ const savedThreads = () => savedChats(DATA);
   // Watch past the 400ms tooltip delay; a native title on the label or an ancestor would also show on hover.
   const nameTip = await page.getByRole("tooltip").filter({ hasText: longName }).waitFor({ timeout: 800 }).then(() => true, () => false);
   check(!nameTip && (await clipped.evaluate((el) => el.scrollWidth > el.clientWidth && !el.closest("[title]"))), "an overflowing sidebar session name has no tooltip");
+  const fade = (el) => getComputedStyle(el).getPropertyValue("--fade-end");
+  const cutFade = await clipped.evaluate(fade);
   await header.dblclick();
   await titleField.fill("Plan the shop");
   await page.locator(".thread-composer textarea:visible").click();
   check((await titleIs("Plan the shop")) && same(await selected(), ["Pick a theme"]) && (await planSaved("Plan the shop")), "clicking back into the composer also saves the session name");
+  const wholeFade = await page.locator('.project-tasks .row:not(.sub)[data-title="Plan the shop"] .row-main.fit > .label').evaluate(fade);
+  check(parseFloat(cutFade) > 0 && wholeFade === "0px", "its arrow right after it, a session's name fades at its end only when it's cut short", { cutFade, wholeFade });
   const boxReady = () => page
     .waitForFunction(() => document.activeElement?.matches(".kanban .new-chat textarea"), null, { timeout: 5000 })
     .then(() => true, () => false);

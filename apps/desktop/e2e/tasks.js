@@ -605,12 +605,14 @@ const layout = () => JSON.parse(fs.readFileSync(path.join(DATA, "sidebar.json"),
   const K = { id: await until(() => savedThreads().find((t) => t.title === "Time the login test")?.id, 20000) };
   check(!!K.id && saved(K).parentId === P.id && saved(K).taskId === P.id, "a session of its own, its Main agent starts an agent: its child, its tab", K.id && { parent: saved(K).parentId, taskId: saved(K).taskId });
   await sideRow(proposed.title).waitFor({ timeout: 5000 });
-  litOn = await dragTo(page, sideRow(proposed.title), sideRow("Other work"));
+  // Held over one of its tabs' rows, the session's rows lit as one, its own and its tabs' (the user's call, Dec 23).
+  const otherRows = page.locator(".project-tasks .session-rows", { has: page.locator('.row:not(.sub)[data-title="Other work"]') });
+  litOn = await dragTo(page, sideRow(proposed.title), otherRows.locator(".row.sub").last());
   asked = await answer();
   const back = await until(() => saved(P).role === "agent" && saved(P).parentId === O.id && saved(P).taskId === O.id && saved(K).taskId === O.id, 5000);
   check(
     back && saved(K).parentId === P.id && saved(P).worktreePath === tabAt && JSON.stringify(litOn) === JSON.stringify([`row:${O.id}`]) && asked === asks(`Move “${proposed.title}” under “Other work”?`, "We'll move the session and its children to all be nested under “Other work”.") && (await told(O, `${proposed.title} joined`)) && (await told(P, "This chat joined “Other work”")),
-    "its row dragged onto the session's: that row lit, asked first; its tab again, linked to it, its folder as it was, its child with it, still its; each told",
+    "its row dragged onto a tab's row under the session's: the session's rows lit as one, asked first; its tab again, linked to it, its folder as it was, its child with it, still its; each told",
     { litOn, asked, role: saved(P).role, parent: saved(P).parentId, taskId: saved(P).taskId, child: [saved(K).taskId, saved(K).parentId] },
   );
   const tabsAgain = await until(async () => JSON.stringify(await places()) === JSON.stringify(["Main agent", "Agent 1", "Agent 2", "Agent 3", "Agent 4"]) && (await shownTab()) === "Agent 3", 5000);

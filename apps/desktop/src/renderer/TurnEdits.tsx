@@ -1,16 +1,17 @@
-import { Collapsible } from "radix-ui";
 import { createContext, memo, useContext, useMemo, useState } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
 import { diffQuery } from "./DiffView";
 import { FileIcon } from "./FileIcon";
-import { compact, LineCounts } from "./LineCounts";
+import { compact } from "./LineCounts";
 import { queryClient, useStableCallbacks } from "./queries";
-import { Caret } from "./ui/Caret";
 import "./TurnEdits.css";
 
 /**
- * A turn's edits (docs/design.md, A turn's edits), under its reply once it's ended: the files it changed in its chat's
- * worktree, View changes or one of them picked opening Changes beside the chat on the turn's diff (gone to that file).
+ * A turn's edits (docs/design.md, A turn's edits), under its reply once it's ended: the files it changed in its chat's worktree,
+ * in a box, open from the start and never shut, but for See more and See less (the user's calls, Dec 22: "should start
+ * autoexpanded and shoulkd not be collapsible except for show more/showless and should have next to Chaged X files a button that
+ * says See changes", "no dividder line"). Every row does something: its head, See changes, opens Changes beside the chat on the
+ * turn's diff; a file, that diff gone to it; See more, the rest of its files under them, and See less, its first four again.
  */
 
 /** Where a chat's turns' edits are, and what they do: its worktree, and Changes opened on a turn's file. */
@@ -33,41 +34,46 @@ const nameOf = (file: string) => file.slice(file.lastIndexOf("/") + 1);
 const folderOf = (file: string) => file.slice(0, Math.max(file.lastIndexOf("/"), 0));
 const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
+/** The files shown till See more: the first four. */
+const FIRST = 4;
+
 /** A turn's edits, under its reply; nothing outside a chat with a worktree. */
 export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: TurnEdits }) {
   const actions = useContext(TurnEditsOf);
-  const [open, setOpen] = useState(true);
+  const [all, setAll] = useState(false);
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
   const read = () => void queryClient.prefetchQuery(diffQuery(actions.cwd, edits.to)).catch(() => {});
+  const open = (file?: string) => actions.open(edits.to, file);
+  const files = all ? edits.files : edits.files.slice(0, FIRST);
   return (
-    <Collapsible.Root className="turn-edits" open={open} onOpenChange={setOpen}>
-      <div className="turn-edits-head">
-        <Collapsible.Trigger className="turn-edits-toggle">
-          <span className="turn-edits-title">{`${filesWord(edits.count)} changed`}</span>
-          <LineCounts lines={edits} />
-          <Caret open={open} />
-        </Collapsible.Trigger>
-        <button type="button" className="button small ghost turn-edits-view" onPointerEnter={read} onFocus={read} onClick={() => actions.open(edits.to)}>View changes</button>
-      </div>
-      {open && <EditedFiles edits={edits} read={read} open={(file) => actions.open(edits.to, file)} />}
-    </Collapsible.Root>
+    <div className="turn-edits" role="group" aria-label={`Changed ${filesWord(edits.count)}`}>
+      {/* What was done first (the user's call, Dec 22: "Changed 2 files"), See changes beside it; all its lines at its end. */}
+      <button type="button" className="turn-edits-head" onPointerEnter={read} onFocus={read} onClick={() => open()}>
+        <span className="turn-edits-words">
+          <span className="turn-edits-title">{`Changed ${filesWord(edits.count)}`}</span>
+          <span className="turn-edits-view">See changes</span>
+        </span>
+        <Counts added={edits.added} removed={edits.removed} />
+      </button>
+      {files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
+      {edits.files.length > FIRST && (
+        <button type="button" className="turn-edits-more" aria-expanded={all} onClick={() => setAll(!all)}>
+          <span>{all ? "See less" : "See more"}</span>
+        </button>
+      )}
+    </div>
   );
 });
 
-/** The turn's first four files; the rest, picked, in Changes on the whole turn's diff, as View changes opens it. */
-function EditedFiles({ edits, read, open }: { edits: TurnEdits; read: () => void; open: (file?: string) => void }) {
-  const files = edits.files.slice(0, 4);
-  const more = edits.count - files.length;
+/** A row's lines added and removed, a column each; none of a kind, not shown (as Changes' rows have them). */
+function Counts({ added, removed }: { added: number; removed: number }) {
+  if (added + removed === 0) return null;
   return (
-    <Collapsible.Content className="turn-edits-files">
-      {files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
-      {more > 0 && (
-        <button type="button" className="button small ghost turn-edits-more" onPointerEnter={read} onFocus={read} onClick={() => open()}>
-          {`${more} more ${more === 1 ? "file" : "files"}`}
-        </button>
-      )}
-    </Collapsible.Content>
+    <span className="line-counts turn-edits-lines">
+      {added > 0 && <span className="added">+{compact.format(added)}</span>}
+      {removed > 0 && <span className="removed">−{compact.format(removed)}</span>}
+    </span>
   );
 }
 
@@ -79,18 +85,16 @@ function EditedFile({ file, onRead, onOpen }: { file: TurnFile; onRead: () => vo
   const folder = folderOf(file.path);
   return (
     <button type="button" className="turn-edits-file" data-path={file.path} onPointerEnter={onRead} onFocus={onRead} onClick={onOpen}>
-      <FileIcon name={nameOf(file.path)} size={14} />
-      <span className="turn-edits-name">{nameOf(file.path)}</span>
-      {folder && (
-        <span className="turn-edits-folder">
-          <bdi>{folder}</bdi>
-        </span>
-      )}
-      {/* As Changes' rows have them: none of a kind, not shown. */}
-      <span className="line-counts turn-edits-lines">
-        {file.added > 0 && <span className="added">+{compact.format(file.added)}</span>}
-        {file.removed > 0 && <span className="removed">−{compact.format(file.removed)}</span>}
+      <span className="turn-edits-file-main">
+        <FileIcon name={nameOf(file.path)} size={14} />
+        <span className="turn-edits-name">{nameOf(file.path)}</span>
+        {folder && (
+          <span className="turn-edits-folder">
+            <bdi>{folder}</bdi>
+          </span>
+        )}
       </span>
+      <Counts added={file.added} removed={file.removed} />
     </button>
   );
 }

@@ -90,8 +90,17 @@ function focusNearest(e: ReactMouseEvent) {
   const below = field instanceof HTMLTextAreaElement && e.clientY >= field.getBoundingClientRect().bottom - parseFloat(getComputedStyle(field).paddingBottom);
   if (control && !below) return;
   e.preventDefault();
-  if (below) focusEnd(field);
+  if (below) focusBelow(field);
   else field?.focus();
+}
+
+/**
+ * A click under the draft: the cursor at its end, where it's shown; a draft scrolled up from its end stays where it is, its cursor
+ * as it was (the user's call, Dec 22: "when i click the bottom the send box it scrolls me all the way down it shouldnt do this").
+ */
+function focusBelow(field: HTMLTextAreaElement) {
+  if (field.scrollHeight - field.clientHeight - field.scrollTop > 1) return field.focus({ preventScroll: true });
+  focusEnd(field);
 }
 
 function focusEnd(field: HTMLTextAreaElement) {

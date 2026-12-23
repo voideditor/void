@@ -150,7 +150,7 @@ function SideChat({ chat, state, actions }: { chat: Thread; state: AppState; act
       onOpenFile={actions.openFile}
       onOpenEdits={(to, file) => actions.openBesideChat(chat.id, (p) => openTurn(p, to, file))}
       onSend={(text, files, id) => updateState(() => api.sendMessage(chat.id, text, files, { id }))}
-      onSteer={(text, files, id, appendTo) => updateState(() => api.sendSteer(chat.id, text, files, { id, appendTo }))}
+      onSteer={(text, files, id, how) => updateState(() => api.sendSteer(chat.id, text, files, { id, ...how }))}
       onSettingsChange={(change) => changeSettings(chat.id, change)}
       onOpenSettings={actions.openApiKeys}
       restore={restoreOf(state, chat)}

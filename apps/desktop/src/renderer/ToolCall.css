@@ -5,7 +5,7 @@
   gap: 8px;
 }
 
-/* The leading icon and caret stay in the middle of the line, open or closed. */
+/* Its words first, no icon before them; what's after them and the caret stay in the middle of the line, open or closed. */
 .tool-call-head,
 .tool-group-head,
 .chat-message-head {
@@ -64,6 +64,19 @@ button:is(.tool-call-head, .tool-group-head),
 .tool-call-error {
   cursor: auto;
   user-select: text;
+}
+
+/* Its caret close after what's before it (the user's call, Dec 22: "> often has way too much space to its left"): 6 between
+   shut, 5 open, counting the room the chevron has in its own box (4 of its 12 at its left; turned down, 3). */
+:is(.tool-call-head, .tool-group-head, .chat-message-head) > :is(.tool-call-chevron, .caret) {
+  margin-left: -5px;
+}
+
+/* How a line's turn ended, after its words ("failed", "stopped"), as they are. */
+.tool-call-end {
+  flex: none;
+  margin-block: -1.5px 1.5px;
+  white-space: nowrap;
 }
 
 .tool-call-warning {
@@ -137,20 +150,44 @@ button:is(.tool-call-head, .tool-group-head),
   font-size: var(--text-sm);
 }
 
-/* An opened run of calls, a line each along a thin rule. */
+/*
+ * An opened run of calls in a box, never along a rule (the user's calls, Dec 22: "for dropdown subitems never use quote lines |;
+ * ... put it in sublte rounded box 0.5px", "suble thin outlines around collapsible boxes"): a row each, 4 in from its edge, one
+ * that opens filled across as it's pointed at ("rows to collapsible boxes ... should have bg hover effect"); what it opens to,
+ * under it, in as far as its words.
+ */
 .tool-group-body {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   max-height: min(360px, 50vh);
   overflow-y: auto;
-  margin: 6px 0 2px 6px;
-  padding-left: 13px;
-  border-left: 1px solid var(--border);
+  margin: 4px 0 2px;
+  padding: 4px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
 }
 
-.tool-group-body > .tool-call {
+.tool-group-body > * {
   flex: none;
+}
+
+.tool-group-body > * > :is(.tool-call-head, .chat-message-head) {
+  width: 100%;
+  min-height: var(--control-md);
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.tool-group-body > * > :is(button.tool-call-head, .chat-message-head:has(.chat-message-toggle)):hover {
+  background: var(--hover);
+}
+
+.tool-group-body > * > :not(:is(.tool-call-head, .chat-message-head)) {
+  margin-inline: 8px;
+}
+
+.tool-group-body > * > :last-child:not(:is(.tool-call-head, .chat-message-head)) {
+  margin-bottom: 4px;
 }
 
 /* Keep the exit note with its output and scroll the whole result together. */
@@ -179,7 +216,7 @@ button:is(.tool-call-head, .tool-group-head),
 
 .tool-call-body {
   margin-top: 6px;
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
@@ -202,10 +239,6 @@ button:is(.tool-call-head, .tool-group-head),
   overflow-wrap: anywhere;
   cursor: auto;
   user-select: text;
-}
-
-.tool-call-output + .tool-call-note {
-  border-top: 1px solid var(--border);
 }
 
 /* A background agent's report (check_background's): its words as a message's. */
@@ -242,7 +275,7 @@ button:is(.tool-call-head, .tool-group-head),
   gap: 4px;
   margin: 6px 0 2px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-md);
   list-style: none;
   font-size: var(--text-md);
@@ -307,7 +340,7 @@ button:is(.tool-call-head, .tool-group-head),
 .terminal-ran-body {
   margin: 6px 0 2px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: var(--hairline) solid var(--edge);
   border-radius: var(--radius-md);
   font-size: var(--text-md);
 }

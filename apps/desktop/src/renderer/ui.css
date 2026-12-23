@@ -1386,7 +1386,8 @@
   color: var(--muted);
 }
 
-/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines fading out to both edges. */
+/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines solid --new to both edges (the user's
+   call, Dec 22: "it should not taper out on sides"). */
 .divider.new {
   height: var(--leading-sm);
   color: var(--new);
@@ -1394,12 +1395,9 @@
   line-height: var(--leading-sm);
 }
 
-.divider.new::before {
-  background: linear-gradient(to right, transparent, var(--new));
-}
-
+.divider.new::before,
 .divider.new::after {
-  background: linear-gradient(to left, transparent, var(--new));
+  background: var(--new);
 }
 
 /* A number (or a word) after a tab's or a row's words. */
@@ -1414,18 +1412,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Links: words in --accent, underlined in --faint 3px under them; the line in their color when pointed at. A link that acts
-   in place is a button, without a button's box. */
+/* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
+   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
 .link {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
-  text-decoration-color: var(--faint);
   text-underline-offset: 3px;
   cursor: pointer;
-}
-
-.link:hover {
-  text-decoration-color: currentColor;
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a

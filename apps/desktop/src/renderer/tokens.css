@@ -345,3 +345,25 @@
     --selected: rgb(200 180 255 / 0.11);
   }
 }
+
+/*
+ * The chat's (the user's chat style rules, Dec 22): links in --link ("blue links", calm, never too bright); a box's outline
+ * --hairline of --edge, nothing filled ("suble thin outlines around collapsible boxes"); a picked row --picked; a reply's
+ * prose stopping --prose-end short of its column's end, fluid ("--prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem)").
+ */
+:root {
+  --link: #1d5bb5;
+  --hairline: 0.5px;
+  --edge: rgb(0 0 0 / 0.1);
+  --picked: color-mix(in srgb, var(--text) 13%, transparent);
+  --prose-end: clamp(0rem, (100% - 20rem) * 0.16, 3.5rem);
+  /* What waits on the user, at its widest, every kind alike, and what they answered. */
+  --ask-width: 520px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --link: #6a9fd8;
+    --edge: rgb(255 255 255 / 0.11);
+  }
+}

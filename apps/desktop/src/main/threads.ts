@@ -162,7 +162,8 @@ async function send(args: Parameters<Handlers["sendMessage"]>, steer: boolean) {
     const appendTo = args[3]?.appendTo;
     const combined = appendTo && await revisePrompt(threadId, appendTo, { ...source, text, files, createdAt: Date.now() });
     if (!combined) {
-      interruptFor(threadId);
+      // Queued (⌘↩), the reply goes on, and takes it at its next step; else it's interrupted for it.
+      if (!args[3]?.queue) interruptFor(threadId);
       await steered(threadId, text, files, source);
     }
   } else {

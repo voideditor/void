@@ -1,9 +1,9 @@
 import type { UIMessage } from "ai";
 import clsx from "clsx";
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
 import { use, useId, useState } from "react";
 import { senderLabel } from "../shared/messages";
 import type { Message, MessagePermission } from "../shared/types";
+import { AskFoot, AskHead } from "./AskPager";
 import { ChatButton, CopyButton, useAway } from "./Markdown";
 import { useMessageReceipt } from "./messageReceipts";
 import { MessageSender, useMessageFold } from "./MessageText";
@@ -11,9 +11,8 @@ import { useAppState } from "./queries";
 import { MenuOn } from "./RightClickMenu";
 import { useSharedChat } from "./sharedChatLink";
 import { tabNameOf } from "./shell";
-import { ActivityDot } from "./stateIcons";
 import { Tip } from "./Tip";
-import { CallIcon, failedCall, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
+import { CallState, failedCall, inputOf, isRecord, menuOf, PendingRequests, running, type Part } from "./ToolCall";
 import { Caret } from "./ui/Caret";
 
 type Source = NonNullable<Message["viaChat"]>;
@@ -46,17 +45,24 @@ export function IncomingMessage({ viaChat, sender, ...props }: IncomingProps) {
   return <ChatMessage {...props} sharedId={sharedId} title="" sender={sender ?? "Teammate"} />;
 }
 
-/** Only the checked request provides these controls. The tool input is never an authorization. */
+/**
+ * Your agent asking to message a teammate's (docs/design.md, Asks), as every ask is: over its box, Message permission; in it, the
+ * line and its words opened; Reject and Approve in its last row, Approve last, filled. Only the checked request provides these
+ * controls. The tool input is never an authorization.
+ */
 export function SendMessage({ request, answer }: { request: MessagePermission; answer: (send: boolean) => void }) {
   const { chatId, by, title, text } = request;
   return (
-    <div className="message-row chat-request pending-request" role="group" aria-label={`Send message to ${by}’s agent ${title}`}>
-      <ChatMessage sharedId={chatId} sender={by} title={title} text={text} status="confirm" defaultOpen hideCopy />
-      {/* What it is, then its buttons on the line under it, at the row's left as every ask's are, the main one first. */}
-      <div className="chat-request-actions">
-        <span className="field-about"><ActivityDot activity="asking" />Message permission</span>
-        <button type="button" className="button small primary" onClick={() => answer(true)}>Approve</button>
-        <button type="button" className="button small" onClick={() => answer(false)}>Reject</button>
+    <div className="asks-shown chat-request pending-request" tabIndex={-1} role="group" aria-label={`Send message to ${by}’s agent ${title}`}>
+      <AskHead what="Message permission" />
+      <div className="asks-box">
+        <div className="asks-body">
+          <ChatMessage sharedId={chatId} sender={by} title={title} text={text} status="confirm" defaultOpen hideCopy />
+        </div>
+        <AskFoot>
+          <button type="button" className="button" onClick={() => answer(false)}>Reject</button>
+          <button type="button" className="button primary" onClick={() => answer(true)}>Approve</button>
+        </AskFoot>
       </div>
     </div>
   );
@@ -167,9 +173,9 @@ function ChatMessage(props: ChatMessageProps) {
   const row = (
     <div className={clsx("chat-message", status ? "outgoing" : "incoming")} data-status={status}>
       <div className="chat-message-head">
-        {status ? <CallIcon icon={ArrowUpRight} failed={status === "failed"} busy={status === "sending"} waiting={status === "waiting"} /> : <ArrowDownLeft size={13} aria-hidden />}
         {sender && <MessageSender name={sender} />}
         <MessageRoute {...props} open={open} toggle={() => setOpen(!open)} />
+        {status && <CallState failed={status === "failed"} busy={status === "sending"} waiting={status === "waiting"} />}
         {text && <Caret open={open} />}
       </div>
       {open && text && <MessageDetails text={text} hideCopy={hideCopy} />}

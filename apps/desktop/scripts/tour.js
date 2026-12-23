@@ -684,8 +684,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat
-  // (View changes, at the head's right). The Changes tab closed after, the column hidden, as the screens after it start.
+  // A turn's edits: four of six files, See more for the rest, then See less; This turn opened beside the chat from its head (See
+  // changes). The Changes tab closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
     await send(CHAT, `/tool bash ${JSON.stringify({ command: `${command} && touch src/fees.ts src/total.ts test/tax.test.js` })}`);
@@ -693,10 +693,11 @@ async function teamScreens() {
     await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator(".turn-edits-toggle").click();
-    await shot("turn-edits-closed");
-    await edits.locator(".turn-edits-toggle").click();
-    await edits.getByRole("button", { name: "View changes" }).click();
+    await edits.locator(".turn-edits-more").click();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits-all");
+    await edits.locator(".turn-edits-more").click();
+    await edits.locator(".turn-edits-head").click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");
@@ -917,11 +918,23 @@ async function teamScreens() {
     const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
-    // Skip goes on to the next question: both skipped, the reply ends.
-    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    // Picked, its row darker and Select in Skip's place; Select goes on to the next question ("‹ 2 of 2 ›"), two of its answers
+    // picked; Select again sends both, the answers then in their own box where they were asked (Answered).
+    await chatAsks.locator(".question-option").first().click();
+    await page.mouse.move(0, 0);
+    await shot("chat-asks-picked");
+    await chatAsks.getByRole("button", { name: "Select" }).click();
     await chatAsks.getByText(questions[1].question).waitFor();
-    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await chatAsks.locator(".question-option").nth(0).click();
+    await chatAsks.locator(".question-option").nth(1).click();
+    await page.mouse.move(0, 0);
+    await shot("chat-asks-second");
+    await chatAsks.getByRole("button", { name: "Select" }).click();
     await until(async () => !(await replying(CHAT)), 30000);
+    await page.locator(".messages:not([hidden]) .answered").last().waitFor();
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-answered");
   }
 
   // A reply stopped as its command ran (the input box's Stop): the command killed, its call kept, its tool's icon, opened to

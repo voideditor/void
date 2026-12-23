@@ -8,7 +8,8 @@ import type { SettingsChange } from "../shared/chatSettings";
 import { localInput, unansweredPrompt } from "../shared/newChat";
 import type { TurnEdits } from "../shared/turnEdits";
 import type { Thread, UserRequest, WorkItem } from "../shared/types";
-import { api } from "./api";
+import { api, platform } from "./api";
+import { Answered } from "./Answered";
 import { Compacted, SentToAgent } from "./AppLines";
 import { Asks, requestAsk, waitingAsk, type Ask } from "./Asks";
 import { groupReports } from "./backgroundReports";
@@ -34,12 +35,23 @@ import { inputOf, PendingRequests, running, showsToolCall, ToolGroup, WorkLinks,
 import { TurnEditsBlock, TurnEditsOf, useTurnEditsActions } from "./TurnEdits";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { Notice } from "./ui/Notice";
-import { EditingContext, UserBubble } from "./UserBubble";
+import { EditingContext } from "./UserBubble";
 import { UserMessage } from "./UserMessage";
 import { Widget } from "./Widget";
 import { newAbove, newLineAt, useNewLine, useNewMark, type NewMark } from "./newMark";
 
-type Send = (text: string, files: FileUIPart[], messageId?: string, appendTo?: string) => Promise<void>;
+/**
+ * How a steer's sent: `appendTo`, the unanswered prompt it's added to; `queue`, the reply's left going, given it at its next step,
+ * or once it's done, never interrupted for it.
+ */
+export type SteerHow = { appendTo?: string | undefined; queue?: boolean };
+type Send = (text: string, files: FileUIPart[], messageId?: string, how?: SteerHow) => Promise<void>;
+
+/**
+ * The input box's words while a reply's going (the user's call, Dec 22: "Steer shouldnt be caled steer it should say Enter
+ * instructions, cmd+enter to queue"): Enter steers it at once; ⌘↩ (Ctrl+Enter off a Mac) queues, the reply going on.
+ */
+const STEERING = `Enter instructions, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} to queue`;
 
 function useInlineReply(thread: Thread, send: Send) {
   return useStableCallbacks({
@@ -104,14 +116,17 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
   const plan = useMemo(() => latestPlan(messages), [messages]);
   const steers = useSteers(thread, messages);
   useErrorPopup(replyError, "Couldn’t finish the reply", () => retryReply(saved));
-  /** What's typed, with the box's files; or `given`, the app's words for the user (ChatBranch's), what's typed left in the box. */
-  const send = async (typed: string, given = false) => {
+  /**
+   * What's typed, with the box's files; or `given`, the app's words for the user (ChatBranch's), what's typed left in the box.
+   * `queue`, while a reply's going: given it at its next step without interrupting it (⌘↩).
+   */
+  const send = async (typed: string, given = false, queue = false) => {
     const files = given ? [] : draft.files;
     const kind = replying || draft.composer.saving ? "steer" : "chat";
     openChatProject(thread);
     scroll();
     await (given ? draft.say : draft.submit)(typed, kind, async (id, sent) => {
-      if (kind === "steer") return onSteer(sent, files, id, prompt?.id);
+      if (kind === "steer") return onSteer(sent, files, id, { appendTo: prompt?.id, queue });
       await onSend(sent, files, id);
       void sendMessage({ id, role: "user", parts: [...files, { type: "text", text: sent }] });
     }, prompt?.id);
@@ -140,8 +155,8 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
             <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
-              {asks.questions.length > 0 && <Asks asks={asks.questions} />}
-              {asks.actions.length > 0 && <Asks asks={asks.actions} />}
+              {/* All that waits on the user in one box, one at a time (Asks). */}
+              {asks.questions.length + asks.actions.length > 0 && <Asks asks={[...asks.questions, ...asks.actions]} />}
               {pendingMessages}
             </ChatLog>
             <Running agents={runningAgents} bots={runningBots} work={work} onOpen={onOpenRunning} />
@@ -152,12 +167,13 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={replying ? "Steer" : "Reply"}
+                placeholder={replying ? STEERING : "Reply"}
                 onStop={active ? () => stopReply(thread.id) : undefined}
                 stopping={stopping}
                 onResume={resume}
                 autoFocus={autoFocus}
                 onSubmit={submit}
+                onSubmitAlt={replying ? (typed) => send(typed, false, true) : undefined}
                 trailing={<ChatPickers thread={thread} onChange={onSettingsChange} onOpenSettings={onOpenSettings} />}
               >
                 <ChatBranch repo={repo} onSwitch={(branch) => void send(`Switch to the ${branch} branch`, true).catch(() => {})} />
@@ -416,16 +432,16 @@ function sentMessage(name: string, part: Part) {
 }
 
 /**
- * A question's answers, each in a bubble under its question (a chat's text question's, under its few words); one skipped, or a
- * chat's text question still waiting (on its card), nothing; else a line among the calls around it.
+ * A question's answers, in their own box (Answered), each under its question, never the user's bubble: they went back to the
+ * agent as its question's answer, not as a message of theirs. One skipped, or a chat's text question still waiting (on its
+ * card), nothing; else a line among the calls around it.
  */
 function answersShown(part: Part): ReactNode | typeof IN_GROUP {
   const answers = questionResult(part);
   if (answers === "skipped" || (!answers && chatAsk(part) && part.state !== "output-error")) return null;
   if (!answers) return IN_GROUP;
-  return Object.entries(answers).map(([question, answer], n) =>
-    typeof answer === "string" && <UserBubble key={`${part.toolCallId}-${n}`} title={question} text={answer} />,
-  );
+  const given = Object.entries(answers).filter((entry): entry is [string, string] => typeof entry[1] === "string");
+  return given.length > 0 && <Answered key={part.toolCallId} answers={given} />;
 }
 
 /** Messages, answers and visuals stand on their own. Plans and reports join the calls around them. */

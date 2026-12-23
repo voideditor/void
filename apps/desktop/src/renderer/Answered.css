@@ -1,0 +1,42 @@
+/*
+ * Answers to an agent's questions (Answered.tsx), at the reply's left as what waited on the user was, no wider: over the box, on
+ * nothing, Answered in --muted; in it, a hairline round it and no fill, a question and its answer a row each.
+ */
+.answered {
+  max-width: var(--ask-width);
+}
+
+.answered-head {
+  margin-bottom: 4px;
+  color: var(--muted);
+  user-select: none;
+}
+
+.answered-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 14px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-lg);
+}
+
+.answered-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  cursor: auto;
+  user-select: text;
+}
+
+.answered-question {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.answered-answer {
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

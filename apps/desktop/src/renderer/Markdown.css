@@ -145,6 +145,14 @@
   text-align: inherit;
 }
 
+/* What opens beside the chat (a file, a site): the arrow cursor; a chat, the hand and an arrow after its words (the user's
+   calls, Dec 22: "links to things that open in the sidebar (files, sites) should have regular cursor", "links to other
+   sessions/agents should be cursor and have link indicator icon simple arrow thing"). */
+.file-link,
+.preview-link {
+  cursor: default;
+}
+
 .file-link:has(> code) {
   color: inherit;
 }
@@ -154,9 +162,23 @@
   vertical-align: -1px;
 }
 
-/* After the words of a link to a chat in another task (docs/design.md, Link): an arrow, in their color, 2 after them. */
+/* After the words of a link to a chat (docs/design.md, Link): an arrow, in their color, 2 after them. */
 .chat-link > svg.away {
   margin: 0 0 0 2px;
+}
+
+/* One whose words can be cut short (in a line of the chat's): its words cut, its arrow kept after them. */
+.chat-link.cut {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  vertical-align: bottom;
+}
+
+.chat-link.cut > svg.away {
+  flex: none;
+  vertical-align: 0;
 }
 
 /* In one inline link, match the window icon's size and leave 4px on both sides. */
@@ -167,15 +189,17 @@
 }
 
 /*
- * It reads as one link: .link's line (--faint; pointed at, its words' color) drawn under all of it, its icons and chevron too,
- * not the words' own underline, which stops at each icon. Where .link's sits, 3 under the words' baseline: the box is a line tall,
- * its baseline about half a line, less 0.36em, over its foot.
+ * It reads as one link: .link's line (its words' color) drawn under all of it, its icons and chevron too, not the words' own
+ * underline, which stops at each icon. Where .link's sits, 3 under the words' baseline: the box is a line tall, its baseline
+ * about half a line, less 0.36em, over its foot.
  */
 .chat-link.preview-link {
-  background: linear-gradient(var(--faint), var(--faint)) left 0 bottom calc(0.5lh - 0.36em - 4px) / 100% 1px no-repeat;
+  background: linear-gradient(currentColor, currentColor) left 0 bottom calc(0.5lh - 0.36em - 4px) / 100% 1px no-repeat;
   text-decoration: none;
 }
 
-.chat-link.preview-link:hover {
-  background-image: linear-gradient(currentColor, currentColor);
+/* A reply's prose, its own lines (not a list's or a quote's within it), stops short of the column's end by --prose-end, more as
+   the column widens (the user's call, Dec 22: "fluid spacing"); code, tables and boxes keep the whole width. */
+.messages .markdown > :is(p, ul, ol, h1, h2, h3, h4, h5, h6) {
+  padding-inline-end: var(--prose-end);
 }

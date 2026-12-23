@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { folderless } = require("./lib/folderless");
 
-test("questions skip individually, preserve replies and focus Something else across its entire row", async (t) => {
+test("questions skip individually, preserve replies, go round with their arrows and focus Something else across its entire row", async (t) => {
   const { app, page, errors } = await folderless(t);
   const name = { header: "Name", question: "What should we call it?", options: [{ label: "Atlas" }, { label: "North" }] };
   const parts = { header: "Scope", question: "What should change?", multiSelect: true, options: [{ label: "Website" }, { label: "App" }] };
@@ -39,27 +39,35 @@ test("questions skip individually, preserve replies and focus Something else acr
   const card = transcript.locator(".messages-inner > .asks");
   const button = (name) => card.getByRole("button", { name, exact: true });
   const show = (step) => card.getByText(step.question, { exact: true }).waitFor();
-  const pick = (label) => card.locator("label.question-option").getByText(label, { exact: true }).click();
-  const other = card.locator(".question-option-other");
+  /** The question shown (the others kept, hidden). */
+  const shown = card.locator(".asks-page:not([hidden])");
+  const pick = (label) => shown.locator(".question-option").getByText(label, { exact: true }).click();
+  const other = shown.locator(".question-option-other");
   const field = other.locator("textarea");
   const skip = () => button("Skip").click();
-  const clickPadding = async (role) => {
-    // Hit the empty inset to the left of the control, outside both it and the text area.
+  const picked = (el) => el.dataset.state === "checked";
+  const clickPadding = async () => {
+    // Hit the empty inset to the left of its number, outside both it and the text area.
     await other.click({ position: { x: 3, y: 13 } });
-    assert.equal(await other.getByRole(role).getAttribute("aria-checked"), "true");
+    assert.ok(await other.evaluate(picked), "Something else picked");
     const focused = await field.evaluate((el) => {
       const style = getComputedStyle(el);
       return [document.activeElement === el, style.outlineWidth, style.borderTopWidth, style.boxShadow];
     });
     assert.deepEqual(focused, [true, "0px", "0px", "none"]);
-    assert.match(await other.evaluate((el) => getComputedStyle(el).boxShadow), /inset/, "the full row has the focus border");
+    // Picked: its row darker, nothing else (the user's call, Dec 22: "just darken the row no checkmark too on selection").
+    assert.notEqual(await other.evaluate((el) => getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)", "the full row is picked: darker");
   };
 
-  // Skip the last question, even with a tentative answer. Only the first answer should reach the agent.
+  // Skip the last question, once what was picked there is unpicked (one button: Skip till something's picked, then Select).
+  // Only the first answer should reach the agent.
   await show(name);
   await pick("Atlas");
-  await clickPadding("radio");
-  assert.ok(await button("Next").isDisabled());
+  await clickPadding();
+  assert.equal(await shown.locator(".question-option", { hasText: "Atlas" }).evaluate(picked), false, "Something else in place of the option");
+  // Picked with nothing typed: nothing given yet, so Skip, not Select.
+  assert.equal(await button("Select").count(), 0);
+  await button("Skip").waitFor();
   await page.keyboard.insertText("Compass");
   const oneLine = await field.evaluate((el) => el.clientHeight);
   await page.keyboard.press("Shift+Enter");
@@ -70,6 +78,8 @@ test("questions skip individually, preserve replies and focus Something else acr
   await page.keyboard.press("Enter");
   await show(parts);
   await pick("App");
+  assert.equal(await button("Skip").count(), 0);
+  await pick("App");
   await skip();
 
   // Skip the first, then answer the second with a selection and free text.
@@ -77,9 +87,14 @@ test("questions skip individually, preserve replies and focus Something else acr
   await skip();
   await show(parts);
   await pick("Website");
-  await clickPadding("checkbox");
+  await clickPadding();
   await page.keyboard.insertText("Docs");
-  await button("Submit").click();
+  // Something else pressed again on its number: unpicked, its words kept; again, picked with them.
+  await other.locator(".question-place").click();
+  assert.deepEqual([await other.evaluate(picked), await field.inputValue()], [false, "Docs"]);
+  await other.locator(".question-place").click();
+  assert.equal(await other.evaluate(picked), true);
+  await button("Select").click();
 
   // Only a fully skipped batch reports skipped.
   await show(name);
@@ -87,15 +102,18 @@ test("questions skip individually, preserve replies and focus Something else acr
   await show(parts);
   await skip();
 
-  // Jump past a blank middle question. Skipping the last must return to the blank, keeping the first answer.
+  // Jump past a blank middle question with the arrows (‹ from the first is the last). Skipping the last must return to the blank,
+  // keeping the first answer.
   await show(name);
   await pick("North");
-  await card.getByRole("tab", { name: when.header }).click();
+  assert.equal(await shown.locator(".asks-count").textContent(), "1 of 3");
+  await button("Previous").click();
   await show(when);
+  assert.equal(await shown.locator(".asks-count").textContent(), "3 of 3");
   await skip();
   await show(parts);
   await pick("App");
-  await button("Submit").click();
+  await button("Select").click();
 
   // The text question: its few words and a line to reply on, no buttons; what's replied there is what its call returns.
   await card.getByText("Waiting for you", { exact: true }).waitFor();
@@ -116,7 +134,9 @@ test("questions skip individually, preserve replies and focus Something else acr
   assert.deepEqual(fourth.answers, { [name.question]: "North", [parts.question]: "App" });
   assert.deepEqual(fourth.skippedQuestions, [when.question]);
   assert.deepEqual(fifth, { answer: "Ship it" });
-  const bubbles = transcript.locator(".reply > .message-row .message-text");
+  // The answers in their own box where they were asked (Answered), a question and its answer a row each: never the user's bubble.
+  assert.equal(await transcript.locator(".reply > .message-row").count(), 0);
+  const bubbles = transcript.locator(".reply .answered-row");
   assert.deepEqual(await bubbles.allInnerTexts(), [
     `${name.question}\n${custom}`,
     `${parts.question}\nWebsite, Docs`,

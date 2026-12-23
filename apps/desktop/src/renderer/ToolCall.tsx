@@ -1,7 +1,7 @@
 import { getToolName, type DynamicToolUIPart, type FileUIPart, type ToolUIPart } from "ai";
 import clsx from "clsx";
 import { Blocks, BookOpen, Camera, CircleCheck, CircleDashed, CircleX, FileDiff, FilePen, FileText, GitBranch, Globe, Hourglass, KeyRound, ListTodo, LoaderCircle } from "lucide-react";
-import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, Wrench, type LucideIcon } from "lucide-react";
+import { Sparkles, MessageCircleQuestion, MessagesSquare, MousePointerClick, ScrollText, Search, SearchCheck, SearchX, Shapes, SquareTerminal, Timer, TriangleAlert, Type, type LucideIcon } from "lucide-react";
 import { AppWindow, ArrowDownUp, ArrowUpRight, Braces, Keyboard, ListChecks, MousePointer2, Move, Network, Upload, Users, X } from "lucide-react";
 import { Collapsible } from "radix-ui";
 import { createContext, use, useContext } from "react";
@@ -309,12 +309,12 @@ export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
   const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
-  const [icon, words] = busy ? [Wrench, "Running tools"] : runWords(doneOf(calls));
+  const words = busy ? "Running tools" : runWords(doneOf(calls))[1];
   return (
     <Collapsible.Root className={clsx("tool-group", gallery.length > 0 && "with-aside")} open={open} onOpenChange={setOpen}>
       <Collapsible.Trigger className="tool-group-head">
-        <CallIcon icon={waiting ? MessageCircleQuestion : icon} failed={false} busy={busy} waiting={waiting} />
         <span className="tool-group-title">{waiting ? "Waiting for you" : words}</span>
+        <CallState failed={false} busy={busy} waiting={waiting} />
         <ToolLines lines={lines} />
         {chevron}
       </Collapsible.Trigger>
@@ -371,25 +371,26 @@ function reportOf(part: Part) {
 }
 
 /**
- * A failed call keeps its usual text and replaces its icon with a warning. Busy, it's the cube, unless its chat ends with
- * its reply's activity line (ActivityAtEnd), which alone has it.
+ * How a call is, after its words, never an icon before them (the user's call, Dec 22: "Remove the icon to the left of Edited...
+ * etc those colapsible lines"): failed, a warning; going, the braille spinner, unless the reply's activity line says so
+ * (ActivityAtEnd), which alone has it; else nothing. Waiting on the user, nothing here: what waits says so (Asks).
  */
-export function CallIcon({ icon: Icon, failed, busy, waiting = false }: { icon: LucideIcon; failed: boolean; busy: boolean; waiting?: boolean }) {
+export function CallState({ failed, busy, waiting = false }: { failed: boolean; busy: boolean; waiting?: boolean }) {
   if (failed) return <TriangleAlert size={13} className="tool-call-warning" role="img" aria-label="Tool failed" />;
   if (busy && !waiting && !use(ActivityAtEnd)) return <VoidBraille small />;
-  return <Icon size={13} className={clsx(waiting && "tool-waiting")} />;
+  return null;
 }
 
 /** A call's line, as ToolCall says. */
 function CallLine({ part, pictures, lines, waiting }: CallRow) {
   const failed = failedCall(part);
-  const [icon, words] = describeCall(part, waiting ? "waiting" : "short");
+  const words = describeCall(part, waiting ? "waiting" : "short")[1];
   const no = part.state === "output-error" && saidNo(part.errorText);
   const body = part.state === "output-error" ? <p className={no ? "tool-call-note" : "tool-call-error"}>{no || part.errorText}</p> : part.state === "output-available" && shownOutput(part.output);
   const head = (
     <>
-      <CallIcon icon={icon} failed={failed} busy={false} waiting={waiting} />
       <span className="tool-call-title">{words}</span>
+      <CallState failed={failed} busy={false} waiting={waiting} />
       <ToolLines lines={lines} />
       {body && chevron}
     </>
@@ -408,7 +409,7 @@ function CallLine({ part, pictures, lines, waiting }: CallRow) {
 /** The same short command name in the conversation and the Background tab. */
 export const commandPreview = programOf;
 
-/** Detached work opens in Background. Its icon stays still even while the command or agent runs. */
+/** Detached work opens in Background, its arrow after its words. */
 function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: () => void }) {
   const failed = failedCall(part);
   const command = work.kind === "command";
@@ -418,8 +419,8 @@ function WorkLine({ part, work, onOpen }: { part: Part; work: WorkItem; onOpen: 
     <MenuOn entries={() => menuOf(part)}>
       <div className={clsx("tool-call", failed && "failed")} data-work={work.id}>
         <button type="button" className="tool-call-head tool-call-opens" onClick={onOpen}>
-          <CallIcon icon={command ? SquareTerminal : Sparkles} failed={failed} busy={false} />
           <span className="tool-call-title">{title}</span>
+          <CallState failed={failed} busy={false} />
           <ArrowUpRight size={12} className="tool-call-chevron" />
         </button>
       </div>
@@ -437,7 +438,7 @@ export function backgroundCall(request: Approval): { icon: LucideIcon; about: st
 /** A checklist an agent keeps: a line saying how far it's got, which opens to its steps. */
 export type PlanState = "working" | "waiting" | "paused";
 export const TodoList = ({ part, open = false, state = "paused" }: { part: Part; open?: boolean; state?: PlanState }) => (
-  <Fold className="todo" icon={ListTodo} title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
+  <Fold className="todo" title={plan(inputOf(part)).what} open={open}><PlanSteps part={part} state={state} /></Fold>
 );
 
 const STEP_ICONS: Partial<Record<string, LucideIcon>> = { completed: CircleCheck, in_progress: StepDotIcon, cancelled: CircleX };

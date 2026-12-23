@@ -1549,10 +1549,10 @@ svg.interrupted-icon {
   border-radius: inherit;
 }
 
-/* A task's first message's name, typed with it: its first line, bold (no bigger), as the task box had it atop the words. */
+/* A task's first message's name, typed with it: its first line, on a line of its own, never bold (the user's call, Dec 22: "user
+   messages should never have bold in them"). */
 .message-title {
   display: block;
-  font-weight: var(--weight-bold);
 }
 
 .message {
@@ -1724,11 +1724,12 @@ svg.interrupted-icon {
   align-self: center;
 }
 
-/* As in a run of calls, a rule under the icon and the words lined up with their heading. */
+/* Opened, its words in a box under its line, as a run of calls' are, never along a rule (the user's call, Dec 22). */
 .chat-message-details {
-  margin: 4px 0 4px 6px;
-  padding-left: 13px;
-  border-left: 1px solid var(--border);
+  margin: 6px 0 2px;
+  padding: 8px 12px;
+  border: var(--hairline) solid var(--edge);
+  border-radius: var(--radius-md);
 }
 
 .chat-message-body {

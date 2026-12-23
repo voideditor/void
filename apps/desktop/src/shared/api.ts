@@ -11,8 +11,11 @@ import type { BillingTeam, MessageDirection, MessageReceipt, TeamLimit } from ".
 import type { WorktreeMode } from "./worktreeMode";
 import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, ProjectSetup, TeamKeyInfo, TeamProjectLink, TeamProjectScope, TeammateMessages } from "./types";
 
-/** The ID of the message the page is already showing, and whether the chat's branch was merged. */
-type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined };
+/**
+ * The ID of the message the page is already showing, and whether the chat's branch was merged. `queue`, a steer: the reply's
+ * left going, given it at its next step (or once it's done), never interrupted for it (the input box's ⌘↩).
+ */
+type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined; queue?: boolean | undefined };
 
 /**
  * What the page can ask of the main process, as `window.api` (renderer/api.ts). Main implements each in a handler of the same

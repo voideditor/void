@@ -1751,7 +1751,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   chat's title, never by its place (the user's call, Dec 22: "tabs no longer get called 'Main agent' or 'Agent 1' or
   whatever, they all get the name of their session"): the first its session's title, as its row has it; a new one (+), New
   session till its first message names it, as a session's is, its first line, then the model's (its branch renamed with
-  it); each as wide as its name, at most as a side tab is (220), its name cut short past that. In their order (where they
+  it); each as wide as its name, at most as a side tab is (220), its name cut short past that, at least 64 (a short name's
+  middle never under the × laid over its end). In their order (where they
   were dragged along the bar, else oldest first; one merged in from elsewhere after those there then: `Thread.tabOrder`),
   the same chats as its row's (each on a branch a tab: one merged in with its branch's agent too), each with its × (an
   agent on a branch, its branch too), which deletes it after asking. Every tab but the first is dragged along the bar into
@@ -1761,7 +1762,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   in the sidebar has it, on every tab, however many (the user's call, Dec 22: "I'm just asking you to add the status
   indicator into the tab"): asking you, the orange dot (`ActivityDot`); cut off by a quit, Interrupted; at work (a reply,
   its background agents, commands or subagents, its bots reviewing), Beacon; new to you (a reply for you ended since the
-  tab was last shown; never the tab shown), `--dot-new`; else nothing. A turn an agent owed the agent that asked it
+  tab was last shown; never the tab shown), `--dot-new`; else nothing, its room (14, 6 before its words) kept empty, as a
+  sidebar row's mark's is, so a status coming or going never moves the tab or those after it. A turn an agent owed the agent that asked it
   (start_agent's, or one a message_agent began) is that agent's to read, its report going to it, so it's never new to you
   (`Thread.finishedAt`). The Main agent's chat never counts its tabs' agents at work, nor shows them as background work
   (the user's call, Dec 22: "don't say N agents running. Because it's not a background tab"): their tabs say so (Running);

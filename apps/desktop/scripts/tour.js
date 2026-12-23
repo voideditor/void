@@ -1277,10 +1277,11 @@ async function teamScreens() {
   await shot("settings-github-connected");
   // Settings closed: an Escape as Connect's dialog still goes closes that instead, so again till it's gone.
   await until(async () => (await page.locator(".page.settings").count()) === 0 || void (await page.keyboard.press("Escape")), 5000);
-  // Sessions dragged together (sessionDrag.tsx), each held where it'd go for the picture, then let go after Escape, so nothing
-  // moves: a session's row over another's in the sidebar, that row lit; over the tab bar shown, the bar lit; an agent's tab (a
-  // new one, on a branch of its own) over the sidebar, its project lit.
-  if (!ONLY.length || ONLY.some((name) => name.startsWith("session-drag"))) {
+  // Moving sessions (sessionDrag.tsx), each drag held where it'd go for the picture, then let go after Escape, so nothing
+  // moves: a session's row over another's in the sidebar, that row lit; over the tab bar shown, the bar lit; a tab over the
+  // sidebar, its project lit; a tab along its bar, where it'd go marked. Then two let go, each's dialog (MovePreview), canceled.
+  // First two new tabs (+), each a row under its session's in the sidebar, a level in.
+  if (!ONLY.length || ONLY.some((name) => name.startsWith("session-"))) {
     await openTask("Add the checkout flow");
     const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
     await sideRow("Fix totals").waitFor();
@@ -1288,13 +1289,29 @@ async function teamScreens() {
       await shot(name);
       await page.keyboard.press("Escape");
     };
+    const tabs = page.locator(".main-header .main-tab-item");
+    for (const count of [2, 3]) {
+      await page.locator('.main-header button[aria-label="New agent"]').click();
+      await until(async () => (await tabs.count()) === count && (await page.locator(".project-tasks .row.sub").count()) === count - 1, 30000);
+    }
+    await sleep(500);
+    await page.mouse.move(0, 0);
+    await shot("session-subsessions");
     await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"), held("session-drag-row"));
     await dragTo(page, sideRow("Fix totals"), page.locator(".main-header .main-tabs"), held("session-drag-bar"));
-    await page.locator('.main-header button[aria-label="New agent"]').click();
-    const onBranch = () => page.evaluate((wt) => window.api.getState().then((s) => s.threads.some((t) => t.role === "agent" && !!t.worktreePath && t.worktreePath !== wt && t.createdAt > Date.now() - 60_000)), WT);
-    await until(onBranch, 30000);
-    await sleep(300);
-    await dragTo(page, page.locator(".main-header .main-tab-item").last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }), held("session-drag-tab"));
+    await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }), held("session-drag-tab"));
+    await dragTo(page, tabs.last(), tabs.nth(1), held("session-reorder"));
+    const dialog = page.getByRole("alertdialog");
+    const asked = async (name) => {
+      await dialog.waitFor();
+      await shot(name);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await dialog.waitFor({ state: "detached" });
+    };
+    await dragTo(page, sideRow("Fix totals"), sideRow("Add the checkout flow"));
+    await asked("session-merge-asked");
+    await dragTo(page, tabs.last(), page.locator(".tree .row", { has: page.locator('.label:text-is("shop")') }));
+    await asked("session-separate-asked");
   }
   // What went wrong, an error popup at the window's top right (last, as it stays till it's closed): a reply that failed, why
   // under it (a long error, a host in it), and Retry.

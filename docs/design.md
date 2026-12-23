@@ -1873,7 +1873,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   its dimming fading with it, and Onboard me flashes blue then, as a moved row does (Moved rows), so where it opens again
   is seen (the user's call, Dec 19: "if u close out of it it should show the Onboard me thing move back to its location
   so the user knows they can click it again"; Dec 22, the ring it had till then gone: "same for review bot onboarding
-  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab;
+  close"; at once with less motion asked for), and has the keyboard's focus back, come to with Tab (no ring, as no
+  modal closed leaves one: Keyboard focus);
   finished (a bot to start from picked), the same, then that's done ("if u pick an option the same fadeout should appear
   with the onboarding modal"). It's a dialog of three pages, the one the user picked of four tried (C: "obviously make it light mode
   in light mode dark mode in dark mode"), centered on whole pixels as every dialog is, 640 wide, one height on all three pages (its last's, the tallest, 462),

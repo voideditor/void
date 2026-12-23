@@ -128,9 +128,12 @@ function useCloseInto(back: () => HTMLElement | null, onClose: () => void) {
   const content = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
+  // Closed from the keyboard (Tab since the last click), read as it starts: main.tsx clears that once the dialog's gone.
+  const keyed = useRef(false);
   const dismiss = (after?: () => void) => {
     if (closing.current) return;
     closing.current = true;
+    keyed.current = document.documentElement.hasAttribute("data-tabbing");
     const button = back();
     void drawInto(content.current, overlay.current, button).then(() => {
       onClose();
@@ -139,7 +142,7 @@ function useCloseInto(back: () => HTMLElement | null, onClose: () => void) {
       after?.();
     });
   };
-  return { content, overlay, dismiss };
+  return { content, overlay, dismiss, keyed };
 }
 
 /** The dialog (`content`) drawn into `button`'s box, fading as it lands; settled once it has (at once with neither, or less motion asked for). */
@@ -177,7 +180,7 @@ async function drawInto(content: HTMLElement | null, overlay: HTMLElement | null
  * drawn into as it's closed. `onStart`: told what was picked, once it has closed.
  */
 function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean; back: () => HTMLElement | null; onStart: (start: Start) => void; onClose: () => void }) {
-  const { content, overlay, dismiss } = useCloseInto(back, onClose);
+  const { content, overlay, dismiss, keyed } = useCloseInto(back, onClose);
   // Seen before (ever, on this computer: the user's call, Dec 18): open on Pick a starter bot, every page ready.
   const [seen] = useState(seenBefore);
   const [page, setPage] = useState(seen ? PAGES - 1 : 0);
@@ -223,9 +226,10 @@ function Onboarding({ fresh = false, back, onStart, onClose }: { fresh?: boolean
           }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
-            // Closed, its button has the keys again, come to with Tab (main.tsx; clicked, they'd only show its tooltip);
-            // started, what it opens has them (its instructions, the caret at their end).
-            if (started.current === null && document.documentElement.hasAttribute("data-tabbing")) back()?.focus({ preventScroll: true });
+            // Closed from the keyboard (useCloseInto's keyed), its button has the keys again, come to with Tab, with no ring
+            // (a modal closed leaves none: main.tsx; clicked, they'd only show its tooltip); started, what it opens has them
+            // (its instructions, the caret at their end).
+            if (started.current === null && keyed.current) back()?.focus({ preventScroll: true });
           }}
         >
           <div className="onboard-copy" key={page}>

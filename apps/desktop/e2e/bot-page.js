@@ -974,6 +974,17 @@ const reviewers = () => JSON.parse(fs.readFileSync(path.join(DATA, "repo-reviewe
   await onboard.waitFor({ state: "detached" });
   const closed = { flashed: await flashOf(page, ".kanban .new-bot").catch(() => null), made: reviewers().length - had };
   check(intoPlus === true && same(closed, { flashed: { duration: 3200, on: "itself", ringed: false }, made: 0 }), "Bots' +: the onboarding over the board; closed, drawn into the +, which flashes blue then, no ring, and no bot made", { intoPlus, closed });
+  // Come to with Tab, opened with Enter and closed with Escape, the + has the keys back, with no ring (a modal closed leaves
+  // none: main.tsx).
+  await plus.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await onboard.waitFor({ timeout: 3000 });
+  await page.keyboard.press("Escape");
+  await onboard.waitFor({ state: "detached" });
+  const keyedBack = await until(() => page.evaluate(() => document.activeElement?.matches(".kanban .new-bot") && { outline: getComputedStyle(document.activeElement).outlineStyle, tabbing: document.documentElement.hasAttribute("data-tabbing") }), 3000);
+  check(same(keyedBack, { outline: "none", tabbing: false }), "closed from the keyboard, the + has the keys back, with no ring", keyedBack);
   await plus.click();
   await page.locator(".onboard-own").click();
   const madeShown = await until(async () => (await page.locator(".bot-page .page-title .bar-title").textContent().catch(() => null)) === "Bot: New bot", 10000);

@@ -527,14 +527,14 @@ function launch() {
     placed,
   );
   // Clicked, a menu of what it adds (the user's call, Dec 20: "+ should open a menu with optionns, not just have file system
-  // picker immediatel open"): files or photos; on a Mac, a screenshot too.
+  // picker immediatel open"): files and folders, and nothing else (no Take a screenshot: the user's call, Dec 23).
   await plus.click();
   await page.getByRole("menu").waitFor();
   // Each item's words, not its keys (⌘U, drawn beside them).
   const offered = await page.getByRole("menuitem").locator(".label").allTextContents();
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  check(same(offered.map((t) => t.trim()), process.platform === "darwin" ? ["Add file or folder", "Take a screenshot"] : ["Add file", "Add folder"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker), and on a Mac a screenshot, and on a Mac a screenshot", offered);
+  check(same(offered.map((t) => t.trim()), process.platform === "darwin" ? ["Add file or folder"] : ["Add file", "Add folder"]), "chat: the + clicked, a menu of what it adds: files or folders (the system's picker)", offered);
   await page.mouse.move(0, 0);
   // More than a line (Shift+↩), as the board's box (the user's call, Dec 19: "the chatbars in projectboard and chats should
   // act the same ... why does shift+enter not work in chat the same as it does in projectboard"): its words the box's whole

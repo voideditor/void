@@ -1,6 +1,6 @@
 // Drives the built desktop app (hidden) against scratch repos and a scratch data dir: the sidebar, a row per project
 // (No project's, a project as any other, the chats saved in none its) that opens its Kanban, no state dot, its right-click menu;
-// the Kanban's groups (where each task's state shows, its Status its row's own button) and task rows, their line counts,
+// the Kanban's groups (where each task's state shows, by its dot) and task rows, their line counts,
 // next steps and menus; and each task's chats as tabs.
 // Usage: node e2e/sidebar.js [shots-prefix]
 const { _electron: electron } = require("playwright-core");
@@ -15,7 +15,6 @@ const { RETINA } = require("./lib/retina");
 const { TMP, shotPrefix } = require("./lib/scratch");
 const { settingsAction } = require("./lib/settingsMenu");
 const { askDeleteProject } = require("./lib/projectSettings");
-const { openStatus } = require("./lib/rowButtons");
 const PREFIX = shotPrefix();
 const { savedChats } = require("./lib/saved");
 const { quiet } = require("./lib/quiet");
@@ -228,8 +227,6 @@ const savedThreads = () => savedChats(DATA);
     await taskRow(title).click();
     await titleIs(title);
   };
-  /** A task's row's own Status button on the Kanban shown (out of its menu: the user's call, Dec 19), by its name ("Status: In progress"). */
-  const statusButton = (row) => row.evaluate((el) => el.querySelector(".task-state > .task-status")?.getAttribute("aria-label") ?? null);
   /** Waits up to 3s for something the main process saves. */
   const savedSoon = async (test) => {
     for (let i = 0; i < 30; i++) {
@@ -336,12 +333,12 @@ const savedThreads = () => savedChats(DATA);
   const dbRow = taskRow("Refactor the DB");
   const loginRow = taskRow("Add login");
 
-  // ---- The first project's tasks are In progress. A merged task stays Ready until marked Done.
+  // ---- The first project's tasks are in Sessions. A merged task stays Ready, never Done by the merge.
   // Each heading has a caret, name and count. Only sessions can have change counts or history in the sidebar.
   await loginRow.waitFor({ timeout: 15000 });
   await longRow.waitFor({ timeout: 15000 });
   const docsTask = await longRow.evaluate((el) => ({ group: el.closest(".kanban-group").dataset.group, status: el.dataset.status ?? null }));
-  check(same(docsTask, { group: "in_progress", status: "ready" }), "merged into main, the docs' task stays In progress, Ready (Done is marked, by its Main agent or you: never by a merge)", docsTask);
+  check(same(docsTask, { group: "sessions", status: "ready" }), "merged into main, the docs' task stays in Sessions, Ready (never Done by a merge)", docsTask);
   const headings = await page.evaluate(() =>
     [...document.querySelectorAll(".kanban .kanban-group > .kanban-heading")].map((h) => ({
       name: h.querySelector(".label")?.textContent,
@@ -352,7 +349,7 @@ const savedThreads = () => savedChats(DATA);
     })),
   );
   check(
-    same(headings.map((h) => h.name), ["Bots", "In progress"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
+    same(headings.map((h) => h.name), ["Bots", "Sessions"]) && headings.every((h) => h.caret && !h.icon && h.count === h.rows) && (await page.locator(".kanban-bots").count()) === 0,
     "the board's groups' headings (Bots first, none in it yet): each its caret at its left (where an icon would be), then its name and count; no PR Reviewers",
     headings,
   );
@@ -466,10 +463,10 @@ const savedThreads = () => savedChats(DATA);
   const blogState = await stateOf("Blog chat");
   await openKanban("notes");
   const notesStates = { draft: await stateOf("Draft a post"), jot: await stateOf("Jot down ideas") };
-  const ready = { group: "in_progress", status: "ready", why: null, first: "task-state", dot: null };
+  const ready = { group: "sessions", status: "ready", why: null, first: "task-state", dot: null };
   check(
-    same(blogState, { group: "in_progress", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
-    "their tasks say it on their Kanbans by the dot at their left, all In progress: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
+    same(blogState, { group: "sessions", status: "needs_you", why: null, first: "task-state", dot: "asking" }) && same(notesStates, { draft: ready, jot: ready }),
+    "their tasks say it on their Kanbans by the dot at their left, all in Sessions: blog's chat waits on you (orange; no words after its title); notes' are Ready (none: nothing new)",
     { blogState, notesStates },
   );
   await openTask("Refactor the DB");
@@ -581,18 +578,16 @@ const savedThreads = () => savedChats(DATA);
     "No project's row opens its Kanban: each chat saved in none a task, newest first, nothing marked (nothing's shared from it); its header as every board's, its filters and ⋯; its row the selected one",
     noProject,
   );
-  // The same priority and task kinds are available on No project as on a project board.
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor({ timeout: 3000 });
-  const noProjectBox = { props: (await page.locator(".kanban .composer-props .pill .pill-label").allInnerTexts()).map((t) => t.trim()) };
+  // The same group dot and task kinds on No project's box as on a project board's (no status or priority: the user's call,
+  // Dec 21).
+  const noProjectBox = { group: await page.locator(".kanban .new-chat .composer-label").count() };
   await page.locator('.kanban .pill[aria-label="Makes"]').click();
   noProjectBox.makes = await page.locator(".select-menu .menu-item .label").allInnerTexts();
   await page.keyboard.press("Escape");
   await page.locator(".select-menu").waitFor({ state: "detached" });
-  await page.locator(".kanban .composer-more").click();
   check(
-    same(noProjectBox, { props: ["In progress", "No priority", "You"], makes: ["Session", "Repeats"] }),
-    "No project has the same status, priority and task kinds as a project board",
+    same(noProjectBox, { group: 1, makes: ["Session", "Repeats"] }),
+    "No project's box has the same group and task kinds as a project board's",
     noProjectBox,
   );
   await shot("no-project.png", { x: 0, y: 0, width: 1200, height: 780 });
@@ -619,24 +614,13 @@ const savedThreads = () => savedChats(DATA);
   check(!(await menuEntries()).some((item) => /Delete project|Remove…/.test(item)), "No project has no deletion action");
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
-  // A chat's Status there: its row's own button (out of its menu: the user's call, Dec 19), its picker a project board's
-  // rows'.
-  const looseStatus = { button: await statusButton(taskRow("Sketch an idea")) };
-  await openStatus(page, taskRow("Sketch an idea"));
-  looseStatus.picker = await menuEntries();
-  await page.keyboard.press("Escape");
-  await page.getByRole("menu").waitFor({ state: "detached" });
   // Deleted, from their rows' menus.
   for (const title of ["Sketch an idea", "Call the bank"]) {
     await taskRow(title).click({ button: "right" });
     await page.getByRole("menu").waitFor();
     if (title === "Sketch an idea") {
       const looseMenu = await menuEntries();
-      check(
-        same(looseMenu, ["Priority", "Rename R", "Archive A", "Delete… D"]) && same(looseStatus, { button: "Status: In progress", picker: ["Backlog 0", "Todo 1", "In progress 2", "Done 3", "Canceled 4"] }),
-        "a chat in No project offers Priority, Rename, Archive and Delete in its menu, and Status by its row's own button (its picker a project board's)",
-        { looseMenu, looseStatus },
-      );
+      check(same(looseMenu, ["Rename R", "Group", "Archive A", "Delete… D"]), "a chat in No project offers Rename, Group, Archive and Delete in its menu, as a project board's rows do", looseMenu);
     }
     await page.getByRole("menuitem", { name: "Delete…" }).click();
     await alert.getByRole("button", { name: "Delete" }).click();
@@ -883,14 +867,9 @@ const savedThreads = () => savedChats(DATA);
   await openKanban("notes");
   await outline.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // Its Status: its row's own button, not in its menu (the user's call, Dec 19).
+  // No Priority or Status (the user's call, Dec 21): Group under Rename.
   const outlineMenu = await menuEntries();
-  const outlineStatus = await statusButton(outline);
-  check(
-    same(outlineMenu, ["Priority", "Rename R", "Archive A", "Delete… D"]) && outlineStatus === "Status: In progress",
-    "a chat without a worktree or schedule offers Priority, Rename, Archive and Delete; its Status its row's own button, not in its menu",
-    { menu: outlineMenu, status: outlineStatus },
-  );
+  check(same(outlineMenu, ["Rename R", "Group", "Archive A", "Delete… D"]), "a chat without a worktree or schedule offers Rename, Group, Archive and Delete", outlineMenu);
   await away();
   // Its background is its ::before's, 1 in from its top and bottom.
   const rowLook = await outline.evaluate((el) => getComputedStyle(el, "::before").backgroundColor);
@@ -1076,15 +1055,12 @@ const savedThreads = () => savedChats(DATA);
   });
   await dbRow.click({ button: "right" });
   await page.getByRole("menu").waitFor();
-  // After a reply, the read action follows Priority: no Status between them (it's its row's own button: the user's call, Dec 19).
+  // After a reply, the read action first (no Priority or Status: the user's call, Dec 21), before the worktree's.
   const dbMenu = await menuItems();
-  const dbStatus = await statusButton(dbRow);
   check(
-    /^Mark as (un)?read U$/.test(dbMenu[1] ?? "") &&
-      same(dbMenu.filter((_, i) => i !== 1), ["Priority", "Open in", "Copy worktree name W", "Rename R", "Archive A", "Delete… D"]) &&
-      dbStatus === "Status: In progress",
-    "a task's menu shows the read action right after Priority and before worktree actions; its Status its row's own button",
-    { menu: dbMenu, status: dbStatus },
+    /^Mark as (un)?read U$/.test(dbMenu[0] ?? "") && same(dbMenu.slice(1), ["Open in", "Copy worktree name W", "Rename R", "Group", "Archive A", "Delete… D"]),
+    "a task's menu shows the read action first, before worktree actions",
+    dbMenu,
   );
   const worktreeLook = await dbRow.evaluate((el) => ({ background: getComputedStyle(el, "::before").backgroundColor, buttons: getComputedStyle(el.querySelector(".row-buttons")).visibility }));
   check(worktreeLook.background !== "rgba(0, 0, 0, 0)" && worktreeLook.buttons === "visible", "the task keeps its hover look while its menu is open", worktreeLook);

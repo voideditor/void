@@ -165,25 +165,17 @@ async function check(app) {
   };
 
   await empty("task");
-  await page.locator('.composer-more[aria-label="Expand"]').click();
-  const name = page.locator(".composer-title");
-  const before = await mic.evaluate((m) => m.sessions.size);
-  await name.press("Control+Shift+d");
-  await settle(page);
-  assert.ok(await name.evaluate((el) => document.activeElement === el));
-  assert.equal(await mic.evaluate((m) => m.sessions.size), before);
-  const expanded = await listen();
-  await update(expanded, { type: "installing" });
+  const setup = await listen();
+  await update(setup, { type: "installing" });
   await page.getByPlaceholder("Downloading the speech model…").waitFor();
-  await update(expanded, { type: "listening" });
+  await update(setup, { type: "listening" });
   await meter.waitFor();
-  await name.focus();
-  assert.equal(await stopped(expanded), false);
-  await update(expanded, { type: "finished" });
+  // Its group's dot, under the box where its fold-out's arrows were: focus there ends dictation, as in any other control.
+  await page.locator(".kanban .composer-label").focus();
+  assert.equal(await stopped(setup), false);
+  await update(setup, { type: "finished" });
   await start.waitFor();
-  await page.locator('.composer-more[aria-label="Collapse"]').click();
-  await name.waitFor({ state: "detached" });
-  console.log("ok  Setup progress appears in the expanded task. Focusing the title stops dictation and keeps its shortcuts free.");
+  console.log("ok  Setup progress appears in the task box. Focusing its group's dot stops dictation.");
 
   await input.fill("Review the draft today");
   await input.evaluate((el) => el.setSelectionRange(11, 16));

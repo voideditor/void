@@ -9,6 +9,7 @@ import { backgroundTools, familyTools, leadTools, parentTools } from "./agentToo
 import { attachmentTools } from "./attachments";
 import type { PromptContext, ToolContext } from "./context";
 import { editTools, fileTools, searchTools } from "./files";
+import { groupLines } from "./groups";
 import { historyTools } from "./history";
 import { memoryLines, memoryTools } from "./memories";
 import { skillLines, skillTools } from "./skills";
@@ -27,9 +28,6 @@ export { modelChoices } from "./models";
 
 const OS_NAMES: Partial<Record<NodeJS.Platform, string>> = { darwin: "macOS", win32: "Windows", linux: "Linux" };
 const WINDOWS = process.platform === "win32";
-/** What names a task on a board, by what it asks: in sentence case (the user's call, Dec 19: "sessions should be sentence case too"). */
-export const NAMING =
-  "You name a task on a software project's board by what it asks. Reply with only its name: two to six plain words, in sentence case (only its first word capitalized, unless a word is always written so, as React or UI are), no quotes, no period at its end.";
 /**
  * What names a review bot, by what it checks (the user's call, Dec 18): a word or two, in sentence case (the user's call,
  * Dec 19: "bot names should be 1 or 2 words like UI check; no All Cap Titles, it should be Sentence caps").
@@ -120,6 +118,8 @@ export function systemPrompt(ctx: PromptContext): string {
     "Use read_attachment with an attachment ID to read any file attached to this chat, even a linked file outside the worktree. This needs no command or approval and gives no access to neighboring files.",
     ...workLines(ctx),
     ...(ctx.team ? teamLines(ctx.team) : []),
+    // Its group, late with what else changes between replies: a change is a new system prompt (its conversation's cache too).
+    ...groupLines(ctx.group),
     ...botLines(ctx.bots),
     CHAT_MESSAGES,
     ...memoryLines(ctx),

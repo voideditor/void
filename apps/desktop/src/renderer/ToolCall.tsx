@@ -305,8 +305,8 @@ const doneOf = (calls: GroupItem[]): Said[] => calls.flatMap((part) => (part.typ
  * A run of calls in a reply, as one line, what they did ("Edited ToolCall.css, ran 2 commands"); opened, a line each. Done,
  * a single call shows its own line. `id`: its first's.
  */
-export function ToolGroup({ id, calls, opened = false }: { id: string; calls: GroupItem[]; opened?: boolean | undefined }) {
-  const [open, setOpen] = useRunOpen(id, opened);
+export function ToolGroup({ id, calls }: { id: string; calls: GroupItem[] }) {
+  const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines, waiting, busy } = useRows(calls);
   if (calls.length <= 1 && !busy) return rows[0] && groupLine(rows[0]);
   const [icon, words] = busy ? [Wrench, "Running tools"] : runWords(doneOf(calls));

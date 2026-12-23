@@ -131,8 +131,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   // the reply's activity line (Running tools, folded) till what follows it, the question.
   await send('/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
   await chat.locator(".tool-call-title", { hasText: "Read README.md" }).waitFor({ timeout: 10000 });
-  const interrupting = await until(async () => (await placeholder()) === "Interrupt", "Interrupt", 5000).then(() => true, () => false);
-  check(interrupting, "a reply going: the input box says Interrupt", await placeholder());
+  const interrupting = await until(async () => (await placeholder()) === "Steer", "Steer", 5000).then(() => true, () => false);
+  check(interrupting, "a reply going: the input box says Steer", await placeholder());
   await send("Make it bold");
   await capture("interrupt");
   await turnOver(had, 4, "the next turn, answering the message");
@@ -161,7 +161,7 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   await send('/tool ask_user_text {"awaiting":"Pick a font"}');
   await waitingOn("Pick a font");
   const asking = { replying: await replying(), line: await line.getAttribute("placeholder"), box: await placeholder() };
-  check(!saved().steers?.length && same(asking, { replying: true, line: "Reply", box: "Interrupt" }), "the previous message doesn't skip a new question: the reply waits on its card; the input box interrupts", asking);
+  check(!saved().steers?.length && same(asking, { replying: true, line: "Reply", box: "Steer" }), "the previous message doesn't skip a new question: the reply waits on its card; the input box interrupts", asking);
   await capture("asking");
   await line.fill("Serif");
   await line.press("Enter");

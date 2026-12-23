@@ -102,7 +102,7 @@ test("a message sent as the reply goes interrupts it: shown at once, on the same
   const id = await page.locator(".thread[data-chat]").getAttribute("data-chat");
   await control.evaluate((c, id) => c.running(id), id);
   await log.getByRole("button", { name: "1 background agent running" }).waitFor();
-  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), "Interrupt");
+  assert.equal(await page.locator(".composer textarea:visible").getAttribute("placeholder"), "Steer");
   // A background agent's report waits for the turn, out of sight; the user's message, sent, interrupts it.
   const cube = await log.locator(".reply-pending canvas.void-braille").elementHandle();
   const report = "[agent report] Background agent Helper says\n\n> Checked the totals";
@@ -817,7 +817,7 @@ test("a reply stopping for the user's message shows as it's saved from the frame
   await enter(page, "And taxes");
   await until("the message saved", async () => (await savedChat(page, id)).steers?.some((s) => s.text === "And taxes"));
   const shipping = (await savedChat(page, id)).messages.find((m) => m.text === "Review shipping");
-  await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }, false), [id, shipping.id]);
+  await page.evaluate(([id, at]) => window.api.editMessage(id, at, { text: "Review the cart" }), [id, shipping.id]);
   await log.getByText("Checking the cart").waitFor();
   await line.filter({ hasText: "Running tools" }).waitFor();
   assert.equal(await log.locator(".reply", { hasText: "Run ls" }).count(), 0, "the edit's reply's command runs on the activity line");

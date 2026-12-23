@@ -4,7 +4,6 @@ import { localInput } from "../shared/newChat";
 import { ownsSession, type AppState, type Message, type Thread } from "../shared/types";
 import { api } from "./api";
 import type { useDraft } from "./chatDraft";
-import { useChoose } from "./ConfirmDialog";
 import { openProject } from "./openProjects";
 import { queryClient, stateKey, updateState, useStableCallbacks } from "./queries";
 import { taskRootOf } from "./shell";
@@ -23,12 +22,11 @@ function typed(m: Message): boolean {
 }
 
 /**
- * A chat's messages edited (docs/design.md, Editing a message): sent as edited, with the files
- * its edit box left it (Attachments), asking first whether to put the worktree's files back where they've changed since; Undo
- * edit under the last one typed, if an edit made it. None for one only to read (archived).
+ * A chat's messages edited (docs/design.md, Editing a message): sent as edited, with the files its edit box left it
+ * (Attachments), the worktree's files as they are; Undo edit under the last one typed, if an edit made it. None for one only
+ * to read (archived).
  */
 export function useChatEditing(thread: Thread, readOnly: boolean, draft: ReturnType<typeof useDraft>, prompt?: Message): Editing | null {
-  const choose = useChoose();
   const recall = (id: string) => {
     if (!prompt || prompt.id !== id || prompt.edit) return null;
     return draft.sending(async () => {
@@ -40,19 +38,8 @@ export function useChatEditing(thread: Thread, readOnly: boolean, draft: ReturnT
     });
   };
   const send = async (id: string, text: string, attached?: FileUIPart[]) => {
-    const changed = await api.editChanged(thread.id, id);
-    const rewind = changed
-      ? await choose({
-          title: "Rewind the files too?",
-          description: "Should we rewind just the chat, or also the files? You can always undo this.",
-          action: "Chat and files",
-          also: "Chat only",
-          cancelOnBackdrop: true,
-        })
-      : "also";
-    if (rewind === null) return false;
     openChatProject(thread);
-    await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }, rewind === "action"));
+    await updateState(() => api.editMessage(thread.id, id, { text, ...(attached && { files: attached }) }));
     return true;
   };
   const undo = (id: string) => updateState(() => api.undoEdit(thread.id, id));

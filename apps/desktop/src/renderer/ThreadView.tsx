@@ -152,7 +152,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
               <Composer
                 draftId={thread.id}
                 {...draft.composer}
-                placeholder={replying ? "Interrupt" : "Reply"}
+                placeholder={replying ? "Steer" : "Reply"}
                 onStop={active ? () => stopReply(thread.id) : undefined}
                 stopping={stopping}
                 onResume={resume}
@@ -257,7 +257,7 @@ function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, 
     return new Map(savedLog([...queued, ...saved]).map((m) => [m.id, m]));
   }, [thread.messages, thread.steers]);
   const edits = useMemo(() => new Map(thread.messages.flatMap((m) => (m.edits ? [[m.id, m.edits] as const] : []))), [thread.messages]);
-  const edited = useTurnEditsActions(thread.id, thread.worktreePath, going, onOpenEdits);
+  const edited = useTurnEditsActions(thread.worktreePath, onOpenEdits);
   return (
     <PendingRequests.Provider value={requests}>
       <TurnEditsOf.Provider value={edited}>
@@ -294,8 +294,6 @@ interface ItemProps {
   onRun?: ((command: string) => void) | undefined;
   /** The checklist at the end of the chat (its call's ID), omitted from the reply that wrote it. */
   planId: string | null;
-  /** Its runs of tool calls opened at first, a line each (a run's tab: docs/design.md, A run). */
-  openCalls?: boolean | undefined;
   /** Its reply still going: only then does a compaction being written show (Compacting); stopped, it's nothing. */
   going?: boolean | undefined;
   /**
@@ -307,8 +305,6 @@ interface ItemProps {
   later?: boolean | undefined;
   /** What its turn changed, if it's the reply they're kept on (Message.edits): after all it shows (A turn's edits). */
   edits?: TurnEdits | undefined;
-  /** The reply they're kept on, which Undo goes by: its own ID, or (a reply joined with reports) its piece's (groupReports). */
-  editsOf?: string | undefined;
   /** The New line goes over this part of it (0: over it all): what's come since the chat was left (useNewMark). */
   newFrom?: number | undefined;
 }
@@ -358,7 +354,7 @@ export function MessageList({ messages, incoming, edits, saved, working, interru
   // Only messages with a checklist need the current plan ID. Only the last needs to know if the reply is still going.
   const rows = shown.map((m, i) => (
     <MessageItem key={m.id} message={m} previous={previous.get(m)} workingPlan={i === lastAt ? inReply : null}
-      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} editsOf={editsOf.get(m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
+      planId={planOf(m) ? planId : null} going={going && i === lastAt} live={!!working && !interrupting && i === lastAt} later={i < from} edits={edits?.get(editsOf.get(m.id) ?? m.id)} newFrom={line?.at === i ? line.part : undefined} {...props} />
   ));
   const ending = <Fragment key="activity">{!after && card}{children}</Fragment>;
   const listed = saved ? withActivity(rows, { shown, messages, saved }, ending) : [...rows, ending];
@@ -469,7 +465,7 @@ function collect(calls: GroupItem[], part: UIMessage["parts"][number], i: number
 const runningCall = (part: UIMessage["parts"][number]) => isToolUIPart(part) && running(part);
 
 const MessageItem = memo(function MessageItem(props: ItemProps) {
-  const { message: m, previous, workingPlan, planId, openCalls, going, live, later, edits, editsOf, newFrom } = props;
+  const { message: m, previous, workingPlan, planId, going, live, later, edits, newFrom } = props;
   if (m.role === "user") return newAbove(newFrom, <UserMessage message={m} previous={previous} />);
   const shown: ReactNode[] = [];
   const afterPlan: ReactNode[] = [];
@@ -482,7 +478,7 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
     // The run a working reply ends with is on its activity line (MessageList's activityLine), till something follows it.
     const onLine = last && live && runOf(calls, planId).length > 0;
     const target = going && (last || visible.some(running)) ? afterPlan : shown;
-    if (first && visible.length && !onLine) put(target, <ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} opened={openCalls} />);
+    if (first && visible.length && !onLine) put(target, <ToolGroup key={first.toolCallId} id={first.toolCallId} calls={visible} />);
     calls = [];
   };
   for (const [i, part] of m.parts.entries()) {
@@ -496,7 +492,7 @@ const MessageItem = memo(function MessageItem(props: ItemProps) {
   end(shown);
   if (workingPlan) shown.push(<ChatPlan key="plan" part={workingPlan} state="working" />);
   shown.push(...afterPlan);
-  if (edits) shown.push(<TurnEditsBlock key="edits" id={editsOf ?? m.id} edits={edits} />);
+  if (edits) shown.push(<TurnEditsBlock key="edits" edits={edits} />);
   // Nothing to show yet (a reply just begun): no box, whose gap would move what's under it. One drawn later, its box alone,
   // as tall as it'll be out of sight (styles.css), so nothing moves as it's drawn.
   const reply = shown.length > 0 ? <div className="reply" data-message={m.id}>{later ? null : shown}</div> : null;

@@ -123,7 +123,7 @@ svg {
 }
 
 /* A row or tab can sit flush with its scrolling container, which clips an outside ring. */
-:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .composer-title, .tool-group-body .tool-call-head):focus-visible {
+:root[data-tabbing] :is(.row-main, .list-item, .menu-item, .command, .main-tab, .side-tab-main, .file-tab-main, .composer-props button, .tool-group-body .tool-call-head):focus-visible {
   outline-offset: -2px;
 }
 
@@ -1041,28 +1041,45 @@ svg {
 }
 
 .activity-dot[data-activity="asking"] {
-  background: var(--busy);
+  background: var(--dot-asking);
 }
 
 .activity-dot[data-activity="new"] {
-  background: var(--unread);
+  background: var(--dot-new);
 }
 
-/* Beacon (scripts/make-running-grain.mjs): one tile across at either dot size. Only the light and grain move. */
+/*
+ * At work: silver in a hue shift that flows through it, lit at its top left, a faint glow of its own breathing out (the
+ * user's call, Dec 21: "lit+glow for the in-progress"). Still, with reduced motion.
+ */
 .activity-dot[data-activity="running"] {
-  background: var(--running) url("./assets/running-grain.png") 0 0 / 100% auto no-repeat;
-  background-blend-mode: hard-light;
+  box-shadow: 0 0 2px 0.5px var(--running-glow);
+  background:
+    radial-gradient(circle at 30% 25%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%) 0 0 / 100% 100%,
+    linear-gradient(134deg, var(--running-from), var(--running-to), var(--running-from), var(--running-to)) 0 0 / 300% 300%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .activity-dot[data-activity="running"] {
-    animation: beacon 1.14s steps(68, jump-none) infinite;
+    animation: running-flow 2.4s linear infinite, running-glow 2.4s ease-in-out infinite;
   }
 }
 
-@keyframes beacon {
+@keyframes running-flow {
   to {
-    background-position: 0 100%;
+    background-position: 0 0, 100% 100%;
+  }
+}
+
+/* Never gone: faint from its first frame (it took a second to show, from none), fullest halfway. */
+@keyframes running-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 2px 0.5px var(--running-glow);
+  }
+
+  50% {
+    box-shadow: 0 0 4px 1px var(--running-glow);
   }
 }
 
@@ -1325,25 +1342,6 @@ svg.interrupted-icon {
   margin-top: 8px;
 }
 
-/* Opened out, a few lines at least (NewChat eases it there as it opens). */
-.new-chat .composer-box.opened textarea {
-  min-height: 63px;
-}
-
-.composer-title {
-  display: block;
-  width: 100%;
-  height: var(--control-lg);
-  margin-bottom: 4px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-  user-select: text;
-}
-
 /* Under the bar; the pills' text lines up with the bar's. */
 .composer-footer {
   display: flex;
@@ -1378,24 +1376,6 @@ svg.interrupted-icon {
  */
 :is(.composer-footer, .composer-actions) .pill-label {
   width: calc-size(max-content, round(up, size, 1px));
-}
-
-/* Both labels fit without moving the worktree picker when the options change. */
-/* Its arrows (Expander), lined up with the description over them; in --muted as the rest of the row under the box is (the
-   user's call, Dec 20: "expand/collapse button ought to be same color as all the other text on the bottom row"). */
-.icon-button.composer-more {
-  margin-left: 1px;
-  color: var(--muted);
-}
-
-/* Opened out or not, pointed at as any icon button is: open isn't a pressed look here. */
-.icon-button.composer-more[aria-expanded="true"] {
-  background: none;
-  color: var(--muted);
-}
-
-.icon-button.composer-more:hover {
-  background: var(--hover);
 }
 
 .composer-settings {

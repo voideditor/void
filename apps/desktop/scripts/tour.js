@@ -68,6 +68,8 @@ write(WT, ".void/tests.json", JSON.stringify({
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
+// Two groups, each by its dot in the box's group picker (kanban-box); no session's in one.
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "blue" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -257,10 +259,10 @@ const shooter = (app, page) => async (name) => {
 };
 
 /**
- * A board with teammates on it, signed in (the checks' stand-in for Void's cloud), on a data folder of its own: In progress
- * with eleven of yours and thirteen of three teammates', so each part has its See more, the line between them; Backlog with
- * two of each, the line alone. Its top (board-people); its end (board-people-end); then your See more clicked, your
- * eleventh shown over the line (board-people-more).
+ * A board with teammates on it, signed in (the checks' stand-in for Void's cloud), on a data folder of its own: Sessions with
+ * more than ten of yours and of three teammates' (done and backlog ones among them, in the one list), so each part has its See
+ * more, the line between them. Its top (board-people); its end (board-people-end); then your See more clicked, your eleventh
+ * shown over the line (board-people-more).
  */
 async function peopleScreens() {
   const { fakeCloud } = require("../e2e/fakes/cloud");
@@ -308,8 +310,8 @@ async function peopleScreens() {
   const page = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1280, 800));
   const shot = shooter(app, page);
-  // Its board as the app opens on it, the teammates' tenth (Sam's first) the last of theirs shown.
-  await page.locator('.kanban .task-row[data-title="Load test checkout"]').waitFor({ timeout: 20000 });
+  // Its board as the app opens on it, the teammates' tenth (Priya's last) the last of theirs shown.
+  await page.locator('.kanban .task-row[data-title="Return labels"]').waitFor({ timeout: 20000 });
   await page.mouse.move(0, 0);
   await sleep(500);
   await shot("board-people");
@@ -318,7 +320,7 @@ async function peopleScreens() {
   await sleep(300);
   await shot("board-people-end");
   await scroll.evaluate((el) => el.scrollTo(0, 0));
-  await page.locator('.kanban-group[data-group="in_progress"] .kanban-more').first().click();
+  await page.locator('.kanban-group[data-group="sessions"] .kanban-more').first().click();
   await page.locator('.kanban .task-row[data-title="Retry failed payments"]').waitFor();
   await page.locator('.kanban .task-row[data-title="Retry failed payments"]').scrollIntoViewIfNeeded();
   await page.mouse.move(0, 0);
@@ -476,7 +478,7 @@ async function teamScreens() {
   await sleep(800);
   // The project's home, its Kanban: its tasks, and the input box to start another.
   await shot("kanban");
-  // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to drag together.
+  // A task's row pointed at: its ⋯ at its right end (no Run on a row); then two picked (⌘-clicked), to act on together.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("kanban-"))) {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
@@ -540,24 +542,24 @@ async function teamScreens() {
     await page.locator("[role=option]", { hasText: "Session" }).click();
     await page.mouse.move(0, 400);
   }
-  // Its arrows open the box out (a line more is only a line): its Name, Priority and who's making it.
+  // Its group's dot (where its fold-out's arrows were) opens its group picker: its search, No group, each group, New group….
   if (!ONLY.length || ["kanban-box", "kanban-makes"].some((name) => ONLY.includes(name))) {
     await page.fill(".kanban .composer textarea", "Add a receipt page");
     await page.press(".kanban .composer textarea", "Shift+Enter");
     await page.keyboard.type("Show what was bought and the total.");
-    if (!(await page.locator(".kanban .composer-props").count())) await page.locator(".kanban .composer-more").click();
+    await page.click(".kanban .composer-label");
     await page.mouse.move(0, 400);
-    await page.locator(".kanban .composer-props").waitFor();
+    await page.locator(".label-menu").waitFor();
     await sleep(300);
     await shot("kanban-box");
+    await page.keyboard.press("Escape");
+    await page.locator(".label-menu").waitFor({ state: "detached" });
     // Task kinds sit to the left of the model picker.
     await page.click('.kanban .composer button[aria-label="Makes"]');
     await page.locator("[role=option]").first().waitFor();
     await sleep(300);
     await shot("kanban-makes");
     await page.locator("[role=option]", { hasText: "Session" }).click();
-    await page.locator(".kanban .composer-more").click();
-    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
     await page.fill(".kanban .composer textarea", "");
   }
   // A worktree picked in the Kanban's box: the Kanban still, its box for a chat in that worktree.
@@ -649,6 +651,16 @@ async function teamScreens() {
   await send(CHAT, '/tool read_file {"path":"src/cart.ts"}\n/tool bash {"command":"git status --short"}');
   await send(CHAT, "Add a checkout page that shows the cart's total, and a receipt after paying.");
   await shot("chat");
+  // Its branch's menu open, what picking one does said at its right all the while (A chat's branch).
+  if (!ONLY.length || ONLY.includes("chat-branch")) {
+    await page.locator('.thread-composer [aria-label="Branch"]:visible').click();
+    await page.locator(".command-list").waitFor();
+    await page.locator(".tooltip").waitFor();
+    await page.mouse.move(0, 0);
+    await shot("chat-branch");
+    await page.keyboard.press("Escape");
+    await page.locator(".command-list").waitFor({ state: "detached" });
+  }
   // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
   if (!ONLY.length || ONLY.includes("chat-edit")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
@@ -672,9 +684,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat.
-  // Undo, asked first, then the block undone. The Changes tab
-  // closed after, the column hidden, as the screens after it start.
+  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat
+  // (View changes, at the head's right). The Changes tab closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
     await send(CHAT, `/tool bash ${JSON.stringify({ command: `${command} && touch src/fees.ts src/total.ts test/tax.test.js` })}`);
@@ -689,15 +700,15 @@ async function teamScreens() {
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");
-    await edits.locator('button[aria-label="Undo edits"]').click();
-    await page.locator(".alert").waitFor();
-    await shot("turn-edits-undo");
-    await page.locator(".alert").getByRole("button", { name: "Undo", exact: true }).click();
-    await edits.locator(".turn-edits-undone").waitFor();
-    await page.mouse.move(0, 0);
-    await shot("turn-edits-undone");
-    // The next message carries the Undo reminder, so make it a question before sending another mock /tool command.
-    await send(CHAT, "What changed? (quiet)");
+    // Switched off it, This turn's still in the menu, to come back to.
+    const scope = page.locator('.side .review-bar button[aria-label="Changes shown"]');
+    await scope.click();
+    await page.locator(".menu .menu-item", { hasText: "Uncommitted" }).click();
+    await page.locator(".menu").waitFor({ state: "detached" });
+    await scope.click();
+    await page.locator(".menu .menu-item", { hasText: "This turn" }).hover();
+    await shot("turn-edits-scopes");
+    await page.keyboard.press("Escape");
     await page.locator('.side-tab[data-side-tab="changes"]').hover();
     await page.locator('.side-tab[data-side-tab="changes"] .side-tab-close').click();
     await closeColumn();
@@ -746,7 +757,8 @@ async function teamScreens() {
     await page.locator(".side-body .sub-bar > .crumb").click();
     await page.locator('.side-body .running-filter [role="radio"][aria-label="All"]').click();
     await page.locator('.side-body .running-row[data-running^="work:"]').first().click();
-    await page.locator(".side-body .running-item .run-view .tool-call").first().waitFor();
+    // Its calls: a line, or a run of them, closed (as a chat's: the user's call, Dec 22).
+    await page.locator(".side-body .running-item .run-view :is(.tool-call, .tool-group)").first().waitFor();
     await sleep(800);
     await shot("running-agent");
     await page.locator(".side-body .sub-bar > .crumb:not(.bot-crumb)").click();
@@ -790,6 +802,10 @@ async function teamScreens() {
   await page.locator(".project-tasks").waitFor();
   await sleep(600);
   await shot("sidebar-tasks");
+  // A session's history pointed at: a background, as its ⋯ has.
+  await page.locator('.project-tasks .row-pr[aria-label="See history"]').first().hover();
+  await shot("sidebar-history");
+  await page.mouse.move(0, 0);
   await projectArrow.click();
   // Its project's board: its filter and ⋯ at its title bar's right, no bar under it.
   if (!ONLY.length || ONLY.includes("board-page")) {
@@ -1097,6 +1113,13 @@ async function teamScreens() {
   await page.locator(".settings-nav").getByRole("button", { name: "Toggles", exact: true }).click();
   await page.locator('.page.settings [data-section="configurations"][data-state="active"] button[aria-label="New worktree mode"]').waitFor();
   await shot("settings-config");
+  // Internal prompts, each read-only: Chat title (what titles a new chat) opened, the System prompt under it.
+  await page.locator(".settings-nav").getByRole("button", { name: "Internal prompts", exact: true }).click();
+  const titlePrompt = page.locator('.page.settings [data-section="internal-prompts"] [data-prompt="chat-title"]');
+  await titlePrompt.locator(".internal-prompt-trigger").click();
+  await titlePrompt.locator(".internal-prompt-text").waitFor();
+  await page.mouse.move(0, 0);
+  await shot("settings-internal-prompts");
 
   // A newer version, downloaded: its small round button over Settings, at the left.
   await page.keyboard.press("Escape");

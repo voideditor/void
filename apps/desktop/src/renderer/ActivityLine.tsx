@@ -68,7 +68,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
  * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
 export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
-  const [open, setOpen] = useRunOpen(id, false);
+  const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines } = useRows(calls);
   const held = useHeld({ words }, LINE_HOLD);
   const was = held.before && held.before.words !== held.now.words ? held.before.words : null;

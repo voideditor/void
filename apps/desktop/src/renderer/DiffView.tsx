@@ -9,7 +9,7 @@ import "react-diff-view/style/index.css";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { hoverAfterFold, useFileToggle } from "./changedFileToggle";
-import { isCommit, useAskedFile, useScope, type Asked } from "./changesScope";
+import { isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
 import { useErrorPopup } from "./ui/ErrorPopups";
 import { FileIcon } from "./FileIcon";
 import { useFileMenu } from "./fileMenu";
@@ -197,16 +197,17 @@ export function useDrawn(files: FileData[] | undefined, rootOf?: (box: HTMLEleme
 
 /**
  * A worktree's changes, file by file, looked at again every few seconds, taking all of the column's width: over them, one
- * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, or a commit's;
- * its branch's pull requests), its files (picking one goes to it), and their lines all told.
+ * bar (ChangesBar) with which changes show (all its branch's since it left its base, those not committed yet, a turn's, or a
+ * commit's; its branch's pull requests), its files (picking one goes to it), and their lines all told. `latest`: its chat's
+ * latest turn that changed files.
  */
-export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: string; projectId: string | null; asked?: Asked | undefined; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
+export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { cwd: string; projectId: string | null; asked?: Asked | undefined; latest?: Turn | undefined; onEdit: (file: string, line: number | null) => void; onOpenPr: (url: string) => void }) {
   const fileMenu = useFileMenu();
   // Read again while it's shown: kept out of sight, once it's shown again.
   const shown = useShown();
   const { data: commits = [] } = useQuery({ ...commitsQuery(cwd), refetchInterval: 5000, refetchOnWindowFocus: true, enabled: shown });
   const prs = useProjectStatus(projectId)?.[cwd]?.prs ?? [];
-  const [scope, setScope] = useScope(commits, asked);
+  const [scope, setScope, turn] = useScope(commits, asked, latest);
   const commit = isCommit(scope);
   const { data, error, refetch, isPlaceholderData } = useQuery({
     ...diffQuery(cwd, scope),
@@ -237,13 +238,13 @@ export function DiffView({ cwd, projectId, asked, onEdit, onOpenPr }: { cwd: str
     setOpen(key, true);
     reveal(key);
   };
-  const label = useAskedFile(asked, scope, isPlaceholderData ? undefined : files, (file) => {
+  useAskedFile(asked, scope, isPlaceholderData ? undefined : files, (file) => {
     setOpen(keyOf(file), true);
     revealDrawing(keyOf(file));
   });
   return (
     <div className="review">
-      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} scopeLabel={label} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
+      <ChangesBar files={listed} commits={commits} prs={prs} scope={scope} turn={turn} onShow={show} onRead={read} onGoTo={goTo} onOpenPr={onOpenPr} onReadPr={(url) => readPr(url, projectId)} />
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
         <div className="changes" ref={scroller}>

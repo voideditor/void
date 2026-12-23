@@ -272,6 +272,8 @@ for (const [how, hold] of [["Stop", true], ["Escape", "silent"]]) test(`resume a
   await undo.click();
   await resume.waitFor();
   assert.equal(await input.inputValue(), "");
+  // Saved so too.
+  await page.waitForFunction(async () => (await window.api.getState()).threads[0]?.stopped?.by === "you");
   assert.equal(await page.locator(".interrupted-icon").count(), 0);
   // Its info and its messages (read per chat: the state lists chats without them).
   const chat = () => page.evaluate(async () => {
@@ -337,8 +339,9 @@ test("Stop shows the chat as it leaves it from the frame it's pressed, however s
   await page.fill(".new-chat textarea", question);
   await page.press(".new-chat textarea", "Enter");
   await log.getByText("Answered turn 1", { exact: true }).waitFor();
-  await input.fill("Check shipping too");
-  await input.press("Enter");
+  // A turn of two messages (sent together, before its reply starts), so Stop stops it, never resets to one.
+  const id = await page.locator(".thread").getAttribute("data-chat");
+  await page.evaluate((id) => Promise.all([window.api.sendSteer(id, "Check shipping too", []), window.api.sendSteer(id, "And the fees", [])]), id);
   await log.locator(".reply-pending").filter({ hasText: "Running tools" }).waitFor();
   // Each frame from the Stop: whether anything says it's going (its activity line, even fading out; Stop; a spinner) and
   // whether Resume's there.

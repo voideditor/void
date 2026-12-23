@@ -15,12 +15,6 @@ export interface QuestionRequest {
   layout?: "actions" | undefined;
 }
 
-/** What a chat's reply waits on the user to say in their own words (ask_user_text): its few words, answered on a line of its card. */
-export interface TextRequest {
-  kind: "text";
-  what: string;
-}
-
 /** Their answers to `questions`, as they're taken: each one given, trimmed and cut to 4,000 characters, by its question; none, null. */
 export function answersTaken(questions: Pick<Question, "question">[], answer: unknown): Record<string, string> | null {
   if (typeof answer !== "object" || answer === null) return null;
@@ -34,9 +28,6 @@ export function answersTaken(questions: Pick<Question, "question">[], answer: un
   );
   return Object.keys(answers).length > 0 ? answers : null;
 }
-
-/** A reply in their own words, as it's taken: trimmed and cut to 100,000 characters; none, null. */
-export const replyTaken = (answer: unknown): string | null => (typeof answer === "string" && answer.trim() ? answer.trim().slice(0, 100_000) : null);
 
 /** The first option is primary. Use the same test on new calls and questions restored from a saved chat. */
 export function isActionQuestion({ layout, questions }: Pick<QuestionRequest, "layout" | "questions">): boolean {

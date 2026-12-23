@@ -118,7 +118,11 @@ function useEditor(target: Target, onMoved: () => void) {
   };
 }
 
-/** The task type stays inside the box beside dictation and Send; its label's dot at its bottom left. */
+/**
+ * The task type stays inside the box beside dictation and Send. No group picker under it: a session's group is picked on its
+ * row, in the board's group column (the user's call, Dec 22: "remove the group picker thing under the chatbar it shoundt be
+ * there only in columns").
+ */
 export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const { target } = here;
   const [busy, setBusy] = useState(false);

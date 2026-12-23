@@ -187,14 +187,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     placeholders,
   );
 
-  // ---- no group picker in it (the user's call, Dec 22: "remove the label picker from the board"), and no fold-out: no Name,
-  // Status or Priority (the user's call, Dec 21).
+  // ---- no group picker under it: a session's group is picked on its row (the user's calls, Dec 22: "remove the group picker
+  // thing under the chatbar", "remove the label picker from the board"). No fold-out: no Name, Status or Priority (the user's
+  // call, Dec 21).
   const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
   const bare = {
     group: await page.locator('.kanban .composer button[aria-label^="Group"]').count(),
     fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
   };
-  check(same(bare, { group: 0, fold: 0 }), "the box: no group picker, no fold-out (Name, Status, Priority)", bare);
+  check(same(bare, { group: 0, fold: 0 }), "the box: no group picker under it, no fold-out (Name, Status, Priority)", bare);
   // A line more is only a line (Shift+Enter): nothing opens.
   await page.fill(box, "Write the release notes");
   await page.press(box, "Shift+Enter");

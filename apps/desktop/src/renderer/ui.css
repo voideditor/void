@@ -10,7 +10,7 @@
  * The menu's entry come to by the keys looks pointed at too. First here, so what's chosen, and a component's own states
  * (off, dragged), win over it.
  */
-.button:not(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
+.button:not(.primary, .danger):is(:hover, [data-hover-held]):not(:disabled, [aria-disabled="true"]),
 .icon-button:hover,
 .option:hover,
 .pill:is(:hover, [data-state="open"]):not(:disabled),
@@ -18,19 +18,19 @@
 .facepile:is(:hover, [data-state="open"]),
 .tab:hover,
 .list-item:not(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :has([aria-haspopup][aria-expanded="true"])):not(:disabled),
-.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
+.list-item:is(.task-row, .bot-row, .running-row, .kanban-more):is(:hover, :focus-visible, [data-hover-held], [data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .menu-item[data-state="open"]:not([data-highlighted]),
 .menu-item[data-highlighted],
 .command [cmdk-item][data-selected="true"],
 .page-back:hover:not([aria-disabled="true"]),
 .sidebar-head:is(:hover, :has([aria-haspopup][aria-expanded="true"]))::before,
-.row:hover::before,
+.row:is(:hover, [data-hover-held])::before,
 .team-switcher[data-state="open"] .row::before,
 /* :where() keeps this weaker than .selected. */
 .row:where([data-state="open"], :has(.row-button[aria-expanded="true"]))::before,
 .archived li:hover,
 .kanban-heading:hover::before,
-.kanban-group:has(> .new-bot:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
+.kanban-group:has(> .heading-add:is(:hover, [aria-expanded="true"])) > .kanban-heading::before,
 .send:hover:not(:disabled),
 .main-tab-item:hover,
 .side-tab:hover,
@@ -214,8 +214,21 @@
    over it, as Create PR's halves do: lighter on a dark fill, darker on a light one, so it shows on any. */
 .button:is(.primary, .danger):hover:not(:disabled, [aria-disabled="true"]),
 .split-button > .button[data-state="open"],
-.update-button:hover:not(:disabled) {
+.update-row:hover > .update-button {
   background-image: linear-gradient(color-mix(in srgb, currentColor 12%, transparent) 0 0);
+}
+
+/*
+ * A See more's hover, carried past its click (holdHover): it looks pointed at ([data-hover-held], with each pointed-at look
+ * above), and the rows around it take no pointer, so none looks pointed at in its place, till the pointer moves.
+ */
+[data-hover-holding] {
+  pointer-events: none;
+}
+
+/* It still takes a click where it is: See less pressed at once, the pointer still (a trackpad's second tap). */
+[data-hover-holding] > [data-hover-held] {
+  pointer-events: auto;
 }
 
 /* Icon buttons: 28 square (small: 24), the icon in --muted; pointed at, --hover; pressed or its menu open, --selected. */
@@ -775,8 +788,8 @@
 }
 
 /*
- * Its status (a bot's robot), 14, 5 further from the title than the usual 8 (the user's call, Dec 19: "the status hoverable
- * thing is too close to the text it should be further left").
+ * Its status (a bot's robot), 14, the usual 8 from the title (the user's call, Dec 22: "too much space between leftmost icon and
+ * name of session can u reduce?"; it was 13 from Dec 19, "the status hoverable thing is too close to the text").
  */
 .task-state {
   grid-column: state;
@@ -787,7 +800,6 @@
   justify-self: end;
   width: 14px;
   height: var(--control-sm);
-  margin-right: calc((var(--control-sm) - 14px) / 2);
 }
 
 .task-state > * {
@@ -1379,7 +1391,8 @@
   color: var(--muted);
 }
 
-/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines fading out to both edges. */
+/* A chat's New line (newMark.ts), a .divider.middle: New centered in --new, its lines solid --new to both edges (the user's
+   call, Dec 22: "it should not taper out on sides"). */
 .divider.new {
   height: var(--leading-sm);
   color: var(--new);
@@ -1387,12 +1400,9 @@
   line-height: var(--leading-sm);
 }
 
-.divider.new::before {
-  background: linear-gradient(to right, transparent, var(--new));
-}
-
+.divider.new::before,
 .divider.new::after {
-  background: linear-gradient(to left, transparent, var(--new));
+  background: var(--new);
 }
 
 /* A number (or a word) after a tab's or a row's words. */
@@ -1407,18 +1417,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Links: words in --accent, underlined in --faint 3px under them; the line in their color when pointed at. A link that acts
-   in place is a button, without a button's box. */
+/* Links: words in --link, underlined in their color 3px under them, the same pointed at or not (the user's call, Dec 22: "links
+   show up link colored and with underline"). A link that acts in place is a button, without a button's box. What opens beside
+   the chat (a file, a site) keeps the arrow cursor; a chat, the hand (Markdown.css). */
 .link {
-  color: var(--accent);
+  color: var(--link);
   text-decoration: underline;
-  text-decoration-color: var(--faint);
   text-underline-offset: 3px;
   cursor: pointer;
-}
-
-.link:hover {
-  text-decoration-color: currentColor;
 }
 
 /* Lit (docs/design.md): what a link sends the user to (a link into Settings, SettingsModal), in the middle of the page, a

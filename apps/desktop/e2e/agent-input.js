@@ -57,7 +57,7 @@ test("a chat message skips only questions already waiting in that chat when it w
   answerRequest("answered", { "Color?": "Blue" });
   wait("answered");
   wait("later");
-  saved();
+  saved.skip();
   assert.deepEqual(pendingRequests().map((r) => r.id), ["elsewhere", "approval", "env", "answered", "later"]);
   assert.equal(await original, false);
   assert.deepEqual(await answered, { "Color?": "Blue" });
@@ -77,7 +77,7 @@ for (const request of [
       assert.equal(await result, answer === true);
     }
     const skipped = wait();
-    questionsAtSend("chat")();
+    questionsAtSend("chat").skip();
     assert.equal(await skipped, false);
   });
 }
@@ -87,7 +87,7 @@ test("switching to Full access releases only the current chat's tool approvals",
   t.after(() => controller.abort());
   const wait = (id, request) => ask({ id, threadId: "chat", ...request }, controller.signal, () => {});
   const command = wait("command", { kind: "approval", tool: "bash", summary: "git push" });
-  const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Edit README" });
+  const tool = wait("tool", { kind: "approval", tool: "edit_file", summary: "Modify README" });
   const question = { question: "Use this plan?", header: "Plan", options: [{ label: "Use plan" }, { label: "Revise" }] };
   wait("question", { kind: "questions", layout: "actions", questions: [question] });
   wait("secret", { kind: "env", name: "API_KEY" });
@@ -180,7 +180,7 @@ test("a partial batch reports only omitted questions as skipped and preserves ty
 
 for (const [name, input] of Object.entries({
   ask_user_options: { questions: [{ question: "Which host?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }] },
-  ask_user_text: { awaiting: "Pick a host" },
+  ask_user_text: { question: "Which host should I use?" },
 })) {
   test(`${name} isn't shown once the user has written; one they write past says their message comes next`, async () => {
     const run = (unread, respond) => createTools({ ...ctx, unread: async () => unread, ask: respond }, {})[name].execute(input, { toolCallId: name });
@@ -190,7 +190,7 @@ for (const [name, input] of Object.entries({
     assert.ok(unasked({ type: `tool-${name}`, state: "output-available", output }));
     const skipped = await run(false, (id, request) => {
       const answer = ask({ id, threadId: "chat", ...request }, ctx.signal, () => {});
-      questionsAtSend("chat")();
+      questionsAtSend("chat").skip();
       return answer;
     });
     assert.equal(skipped.skipped, true);
@@ -620,18 +620,31 @@ test("a pending proposal pins the listing shown; answering alone cannot report a
 
 test("questions wait for answers; an older text prompt clears when the user responds", async () => {
   const questions = [{ question: "Where?", header: "Host", options: [{ label: "Local" }, { label: "Remote" }] }];
-  const chat = createTools({ ...ctx, ask: async (_, request) => (request.kind === "text" ? "Looks good" : { "Where?": "Local" }), notify() {} }, {});
+  // Either tool asks the one way, as questions (ask_user_text's one with no options to pick).
+  const asked = [];
+  const answer = async (_, request) => {
+    asked.push(request);
+    return Object.fromEntries(request.questions.map((q) => [q.question, q.options.length ? "Local" : "Looks good"]));
+  };
+  const chat = createTools({ ...ctx, ask: answer, notify() {} }, {});
   const call = { toolCallId: "ask" };
-  const input = chat.ask_user_text.inputSchema.parse({ awaiting: "Review the plan" });
-  assert.deepEqual(input, { awaiting: "Review the plan" });
+  const input = chat.ask_user_text.inputSchema.parse({ question: "Can you review the plan?" });
+  assert.deepEqual(input, { question: "Can you review the plan?" });
   assert.deepEqual(chat.ask_user_options.inputSchema.parse({ questions }), { questions });
   const output = await chat.ask_user_text.execute(input, call);
-  assert.deepEqual(output, { answer: "Looks good" });
+  assert.deepEqual(output, { answers: { "Can you review the plan?": "Looks good" } });
+  assert.deepEqual(asked.at(-1), { kind: "questions", questions: [{ question: "Can you review the plan?", header: "", options: [] }] });
   assert.deepEqual(await chat.ask_user_options.execute({ questions }, call), { answers: { "Where?": "Local" } });
+  // Only questions, from either tool (the user's call, Dec 23: "all things should be questions when it uses that tool").
+  await assert.rejects(async () => chat.ask_user_text.execute({ question: "Send the mockup" }, call), /question mark/);
+  await assert.rejects(async () => chat.ask_user_options.execute({ questions: [{ ...questions[0], question: "Pick a host" }] }, call), /question mark/);
   const reply = (result) => ({ id: "reply", role: "assistant", text: "", parts: [{ ...call, type: "tool-ask_user_text", state: "output-available", input, output: result }] });
   assert.equal(waitingFor(savedLog([reply(output)])), null);
   const older = reply({ shown: true });
-  assert.deepEqual(waitingFor(savedLog([user("Plan it"), older])), { key: "ask", what: "Review the plan" });
+  assert.deepEqual(waitingFor(savedLog([user("Plan it"), older])), { key: "ask", what: "Can you review the plan?" });
+  // An earlier version's call, its few words as it waited for them, reads as it did.
+  const oldest = { ...older, parts: [{ ...older.parts[0], input: { awaiting: "Review the plan" } }] };
+  assert.deepEqual(waitingFor(savedLog([user("Plan it"), oldest])), { key: "ask", what: "Review the plan" });
   assert.equal(waitingFor(savedLog([older, user("Looks good")])), null);
   assert.equal(waitingFor(savedLog([{ ...older, parts: [] }])), null);
 });

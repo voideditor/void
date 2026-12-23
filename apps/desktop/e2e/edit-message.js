@@ -1,11 +1,10 @@
-// Editing a message (docs/design.md, Editing a message): a message the user typed has a
-// pencil under it, shown as it's pointed at; clicked, the message is its edit box in place (Cancel and Send
-// inside at the bottom right, Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply
-// asked for, nothing asked first: the worktree's files stay as they are (an edit never rewinds them). As each reply starts, the
-// worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched). Undo edit,
-// under the message sent as edited, brings back the chat as it was, the files left as they are. A message just sent is edited
-// as any is, its reply going stopped first. A chat deleted takes its checkpoints' refs with it. Driven through the built app,
-// hidden, --mock-ai, in a real git worktree.
+// Resetting to a message (docs/design.md, Resetting to a message; the user's calls, Dec 23, in place of editing one): a message
+// the user typed has Reset where Edit was, under it, shown as it's pointed at. Pressed, nothing asked, the chat goes back to before
+// it, it and all after it taken out, its words back in the input box above what's typed; the worktree's files stay as they are
+// (a reset never rewinds them). Undo reset, at the chat's end, brings the chat back and takes its words out of the box. As each
+// reply starts, the worktree's files are kept on its message (a commit on a private ref, the branch and what's staged
+// untouched). A message just sent is reset as any is, its reply going stopped first. A chat deleted takes its checkpoints' refs
+// with it. Driven through the built app, hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/edit-message.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -121,13 +120,14 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const shown = () => page.locator(".messages:not([hidden])");
   const bubble = (words) => shown().locator(".user-message", { has: page.locator(".message-text", { hasText: words }) });
   const away = () => page.mouse.move(5, 450);
-  /** The pencil of the message with `words`, pointed at, then clicked: its edit box, its words all picked. */
-  const edit = async (words) => {
+  /** The Reset of the message with `words`. */
+  const resetOf = (words) => bubble(words).locator(".message-reset");
+  /** The message with `words` pointed at, then its Reset pressed. */
+  const reset = async (words) => {
     await bubble(words).locator(".message").hover();
-    await bubble(words).locator(".message-edit").click();
-    await shown().locator(".message.editing textarea").waitFor({ timeout: 3000 });
-    await page.keyboard.press("Meta+A");
+    await resetOf(words).click();
   };
+  const box = () => page.locator(".thread-composer textarea").inputValue();
   const alert = () => page.evaluate(() => {
     const el = document.querySelector(".alert");
     return el && { title: el.querySelector(".alert-title")?.textContent, words: el.querySelector(".alert-description")?.textContent, buttons: [...el.querySelectorAll(".alert-buttons button")].map((b) => b.textContent) };
@@ -153,18 +153,19 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   );
   check(git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "M README.md\n?? a.txt\n?? b.txt", "the branch and what's staged as they were", git("status", "--porcelain"));
 
-  // ---- its pencil: under it, 4 down, at its very right, 24 square, Copy 4 before it, their middles on one line; shown only
-  // as it's pointed at
+  // ---- its Reset, where Edit was: under it, 4 down, at its very right, 24 square, Copy 4 before it, their middles on one line;
+  // shown only as it's pointed at; no pencil
   await away();
-  const unpointed = await bubble("Second").locator(".message-edit").evaluate((el) => getComputedStyle(el).opacity);
+  const unpointed = await resetOf("Second").evaluate((el) => getComputedStyle(el).opacity);
   await bubble("Second").locator(".message").hover();
-  const pointed = await until(() => bubble("Second").locator(".message-edit").evaluate((el) => getComputedStyle(el).opacity === "1"), 2000);
+  const pointed = await until(() => resetOf("Second").evaluate((el) => getComputedStyle(el).opacity === "1"), 2000);
   const placed = await bubble("Second").evaluate((el) => {
-    const [pencil, copy, message] = [".message-edit", ".message-copy", ".message"].map((s) => el.querySelector(s).getBoundingClientRect());
-    return { under: Math.round(pencil.top - message.bottom), right: Math.round(pencil.right - message.right), copy: Math.round(pencil.left - copy.right), middles: Math.round(copy.top + copy.height / 2 - (pencil.top + pencil.height / 2)), size: [pencil.width, pencil.height] };
+    const [button, copy, message] = [".message-reset", ".message-copy", ".message"].map((s) => el.querySelector(s).getBoundingClientRect());
+    return { under: Math.round(button.top - message.bottom), right: Math.round(button.right - message.right), copy: Math.round(button.left - copy.right), middles: Math.round(copy.top + copy.height / 2 - (button.top + button.height / 2)), size: [button.width, button.height] };
   });
-  const pencils = await shown().locator(".message-edit").count();
-  check(unpointed === "0" && pointed && same(placed, { under: 4, right: 0, copy: 4, middles: 0, size: [24, 24] }) && pencils === 3, "a pencil under each message, 4 down, at its very right, Copy 4 before it, their middles on one line, shown only as it's pointed at", { unpointed, pointed, placed, pencils });
+  const resets = await shown().locator(".message-reset").count();
+  const pencils = await shown().locator('.message-edit[aria-label="Edit"]').count();
+  check(unpointed === "0" && pointed && same(placed, { under: 4, right: 0, copy: 4, middles: 0, size: [24, 24] }) && resets === 3 && pencils === 0, "Reset under each message where Edit was, 4 down, at its very right, Copy 4 before it, their middles on one line, shown only as it's pointed at; no pencil", { unpointed, pointed, placed, resets, pencils });
   // As wide as its words, however few (the user's call, Dec 19: "it should always fit to the message if its small"): its
   // words' own width and its padding, nothing more.
   const fits = await shown().locator(".messages-inner > .user-message .message-row > .message").evaluateAll((els) =>
@@ -176,148 +177,81 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     }),
   );
   check(fits.length === 3 && fits.every((spare) => spare >= 0 && spare <= 1), "each message as wide as its words, however few", fits);
-  // Editing uses the space previously reserved for the hover buttons.
-  const rowHeight = (where) => where.locator(".message-row").evaluate((el) => el.getBoundingClientRect().height);
-  const height = await rowHeight(bubble("Second"));
-  const wide = await bubble("Second").locator(".message-row > .message").evaluate((el) => Math.round(el.getBoundingClientRect().width));
 
-  // ---- clicked: allow a short bubble to widen just enough for Cancel and Send inside it.
-  await bubble("Second").locator(".message-edit").click();
-  const editingHeight = await rowHeight(shown().locator(".user-message", { has: page.locator(".message.editing") }));
-  check(editingHeight === height, "editing keeps the message row the same height", { height, editingHeight });
-  const box = await page.evaluate((wide) => {
-    const field = document.querySelector(".messages:not([hidden]) .message.editing textarea");
-    const el = field.closest(".message");
-    const [cancel, send] = [...el.querySelectorAll(".message-edit-buttons button")].map((button) => button.getBoundingClientRect());
-    const controls = send.right - cancel.left + 28;
-    return {
-      text: field?.value,
-      focused: document.activeElement === field,
-      end: field?.selectionStart === field?.value.length,
-      width: Math.abs(el.getBoundingClientRect().width - Math.max(wide, controls)) <= 1,
-      buttons: [...document.querySelectorAll(".messages:not([hidden]) .message-edit-buttons button")].map((b) => b.textContent),
-      messages: document.querySelectorAll(".messages:not([hidden]) .messages-inner > .user-message").length,
-    };
-  }, wide);
-  check(same(box, { text: "Second (quiet)", focused: true, end: true, width: true, buttons: ["Cancel", "Send"], messages: 3 }), "clicked, the message is its edit box in place: wide enough for its words and controls, focused at its end, Cancel and Send with it, the rest as it was", { ...box, wide });
-  const actions = await shown().locator(".message.editing").evaluate((el) => {
-    const edited = el.getBoundingClientRect();
-    const field = el.querySelector("textarea").getBoundingClientRect();
-    const [cancel, send] = [...el.querySelectorAll(".message-edit-buttons button")].map((b) => b.getBoundingClientRect());
-    return send && cancel && {
-      right: Math.round(edited.right - send.right),
-      bottom: Math.round(edited.bottom - send.bottom),
-      under: Math.round(send.top - field.bottom),
-      gap: Math.round(send.left - cancel.right),
-      sizes: [cancel.height, send.height],
-    };
-  });
-  check(same(actions, { right: 14, bottom: 10, under: 4, gap: 4, sizes: [24, 24] }), "Cancel and Send sit at the bottom right inside the bubble, 4px below the field", actions);
-  await page.keyboard.type(" More");
-  await page.keyboard.press("Escape");
-  const cancelled = { editing: await shown().locator(".message.editing").count(), text: await bubble("Second").locator(".message-text").innerText(), saved: texts().length };
-  check(same(cancelled, { editing: 0, text: "Second (quiet)", saved: 6 }), "Escape cancels: the message as it was", cancelled);
-
-  // ---- sent, its files changed since it was: nothing asked; the chat back to before it, it sent again as edited and replied
-  // to; the files as they are, its reply's checkpoint theirs
+  // ---- reset, the files changed since it was sent: nothing asked; it and all after it out, its words back in the box above
+  // what's typed; the files as they are, never rewound; Undo reset at the chat's end, at its right
   const before = texts();
-  await edit("First");
-  await page.keyboard.type("First, edited (quiet)");
-  await page.keyboard.press("Enter");
-  await settled(4);
-  const edited = saved().messages.at(-2);
-  check(
-    !(await alert()) && same(texts(), ["Hello (quiet)", "> Noted.", "First, edited (quiet)", "> Noted."]) && same(Object.keys(edited.edit ?? {}), ["previous"]) && edited.edit.previous.length === 4,
-    "sent, the files changed since it was: nothing asked; the chat back to before it, it sent again as plain text, and replied to",
-    { texts: texts(), edit: edited.edit && Object.keys(edited.edit) },
-  );
-  check(
-    same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" }) && git("rev-parse", "HEAD") === head && edited.checkpoint !== first.checkpoint && git("show", `${edited.checkpoint}:b.txt`) === "after second",
-    "and the files as they are, never rewound: its reply's checkpoint has them so, the branch untouched",
-    { files: files(), checkpoint: edited.checkpoint },
-  );
-  await away();
-  const sent = bubble("First, edited");
-  const undoPlacement = () => sent.locator(".undo-edit").evaluate((el) => {
-    const link = el.getBoundingClientRect();
-    const [message, pencil] = [".message", ".message-edit"].map((s) => el.closest(".user-message").querySelector(s).getBoundingClientRect());
-    return {
-      text: el.textContent, link: el.matches(".link"), visible: getComputedStyle(el).opacity === "1",
-      right: Math.round(link.right - message.right), under: Math.round(link.top - message.bottom),
-      beside: link.top === pencil.top && link.bottom === pencil.bottom && Math.round(link.left - pencil.right) === 8,
-    };
-  });
-  const undo = await undoPlacement();
-  await sent.locator(".message").hover();
-  const pointedUndo = await undoPlacement();
-  const shownNow = await shown().locator(".messages-inner > .user-message .message-text").allInnerTexts();
-  check(same(undo, { text: "Undo edit", link: true, visible: true, right: 0, under: 4, beside: true }) && same(pointedUndo, undo) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]),
-    "Undo edit stays 4px below the bubble at its right edge, sharing the hover controls' row", { undo, pointedUndo, shownNow });
+  const kept = { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" };
+  await page.fill(".thread-composer textarea", "Typed already");
+  await reset("First");
+  await until(() => same(texts(), ["Hello (quiet)", "> Noted."]), 5000);
+  check(!(await alert()) && same(texts(), ["Hello (quiet)", "> Noted."]) && (await until(async () => (await box()) === "First (quiet)\nTyped already", 3000)), "reset: nothing asked; it and all after it taken out, its words back in the box above what's typed", { texts: texts(), box: await box() });
+  check(same(files(), kept) && git("rev-parse", "HEAD") === head, "and the files as they are, never rewound, the branch untouched", files());
+  const undo = shown().locator(".reset-undo button");
+  const undoAt = await undo.evaluate((el) => ({ text: el.textContent, link: el.matches(".link"), right: Math.round(el.closest(".messages-inner").getBoundingClientRect().right - el.getBoundingClientRect().right) }));
+  check(same(undoAt, { text: "Undo reset", link: true, right: 0 }), "Undo reset at the chat's end, at its right", undoAt);
 
-  // ---- Undo edit: the chat as it was, the files as they are
-  await bubble("First, edited").locator(".undo-edit").click();
+  // ---- Undo reset: the chat as it was, its words out of the box, what was typed left, the files as they are
+  await undo.click();
   await until(() => same(texts(), before), 5000);
-  check(same(texts(), before), "Undo edit: the chat as it was before the edit", texts());
-  check(same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" }), "and the files as they are", files());
-  const afterUndo = await until(async () => (await shown().locator(".messages-inner > .user-message .message-text").allInnerTexts()).length === 3 && (await shown().locator(".undo-edit").count()) === 0, 5000);
-  check(afterUndo, "shown so, no Undo edit (its last message wasn't an edit)");
+  check(same(texts(), before) && (await until(async () => (await box()) === "Typed already", 3000)), "Undo reset: the chat as it was, its words out of the box, what was typed left", { texts: texts(), box: await box() });
+  check(same(files(), kept), "and the files as they are", files());
+  check(await until(async () => (await shown().locator(".reset-undo").count()) === 0, 3000), "no Undo reset once it's undone");
 
-  // ---- edited again: sent at once, nothing asked
-  await edit("Second");
-  await page.keyboard.type("Second, edited (quiet)");
-  await page.keyboard.press("Enter");
-  const popups = () => page.locator(".error-popup").allInnerTexts();
-  const atOnce = await until(async () => (await alert()) ?? ((await popups()).length > 0 ? await popups() : null) ?? (texts().at(-2) === "Second, edited (quiet)" && texts().at(-1) === "> Noted." && !(await replying()) ? "sent" : null), 15000);
-  check(atOnce === "sent", "edited again: sent at once, nothing asked", { atOnce, texts: texts() });
-
-  // ---- an edit of an edit, the files changed between: the files as they are; Undo edit brings back the chat alone
-  fs.writeFileSync(path.join(REPO, "b.txt"), "after the edit\n");
-  await edit("Second, edited");
-  await page.keyboard.type("Second, again (quiet)");
-  await page.keyboard.press("Enter");
+  // ---- reset again, then sent from the box: a new turn, its Undo reset gone
+  await page.fill(".thread-composer textarea", "");
+  await reset("Second");
+  await until(async () => (await box()) === "Second (quiet)", 5000);
+  await page.fill(".thread-composer textarea", "Second, again (quiet)");
+  await page.press(".thread-composer textarea", "Enter");
   await repliedTo("Second, again (quiet)");
-  check(!(await alert()) && same(texts().slice(-2), ["Second, again (quiet)", "> Noted."]) && same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after the edit\n" }), "the chat back to before it, the files as they are", { texts: texts(), files: files() });
-  await bubble("Second, again").locator(".undo-edit").click();
-  await until(() => texts().at(-2) === "Second, edited (quiet)", 5000);
-  const undone = await until(async () => (await shown().locator(".undo-edit").count()) === 1 && (await bubble("Second, edited").locator(".undo-edit").count()) === 1, 5000);
-  check(texts().at(-2) === "Second, edited (quiet)" && file("b.txt") === "after the edit\n" && undone, "its Undo edit: the chat alone back, and the edit before it has its own Undo edit", { texts: texts(), b: file("b.txt") });
+  check(same(texts(), ["Hello (quiet)", "> Noted.", "First (quiet)", "> Noted.", "Second, again (quiet)", "> Noted."]) && (await shown().locator(".reset-undo").count()) === 0, "reset, then sent again: a new turn, no Undo reset", texts());
 
-  // ---- a message just sent, its reply going: edited as any is, the reply stopped first
+  // ---- a message just sent, its reply going: reset as any is, the reply stopped first
   // Its reply kept going a while by a command (a stream of its own as long would keep a page under load busy, not the reply).
-  await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 3"}');
+  const command = '/tool bash {"command":"sleep 3"}';
+  await page.fill(".thread-composer textarea", command);
   await page.press(".thread-composer textarea", "Enter");
   const going = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
-  await edit("sleep 3");
-  await page.keyboard.type("Shorter (quiet)");
-  await page.keyboard.press("Enter");
-  await repliedTo("Shorter (quiet)");
-  const last = saved().messages.at(-2);
-  check(
-    going && !(await alert()) && same(texts().slice(-2), ["Shorter (quiet)", "> Noted."]) && last.edit?.previous[0].text.startsWith("/tool bash") && last.edit.previous.length <= 2,
-    "a message just sent, edited while its reply goes: the reply stopped (kept with what Undo edit brings back), it sent again as edited",
-    { going, texts: texts(), previous: last.edit?.previous.map((m) => m.text.slice(0, 30)) },
-  );
+  await reset("sleep 3");
+  const stopped = await until(async () => !(await replying()) && texts().at(-2) === "Second, again (quiet)", 10000);
+  check(going && stopped && !(await alert()) && (await box()) === command, "a message just sent, reset while its reply goes: the reply stopped, it and its reply taken out, its words back in the box", { going, texts: texts(), box: await box() });
+  await page.fill(".thread-composer textarea", "");
 
-  // ---- an older chat, from before checkpoints were kept: edited as any is.
+  // ---- Stop, the turn's one message just sent: as its Reset, but no Undo reset (the user's calls, Dec 23: "if stop button resets
+  // it it shouldn't say undo reset"); sent more than 5 s before, Stop stops it ("shouldn't reset it if it's been running for more
+  // than 5 seconds"), its turn kept, stopped by the user, Resume there.
+  const alone = '/tool bash {"command":"sleep 30"}';
+  await page.fill(".thread-composer textarea", alone);
+  await page.press(".thread-composer textarea", "Enter");
+  const runs = await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
+  const count = saved().messages.length;
+  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  const resetByStop = await until(async () => !(await replying()) && saved().messages.length === count - 1 && (await box()) === alone, 10000);
+  check(runs && resetByStop && (await shown().locator(".reset-undo").count()) === 0 && saved().reset === undefined, "Stop, the turn's one message just sent: reset to it, its words back in the box, no Undo reset", { texts: texts(), box: await box() });
+  await page.press(".thread-composer textarea", "Enter");
+  const sentAt = Date.now();
+  await until(async () => (await replying()) && (await shown().locator(".tool-group-head", { hasText: "Running sleep" }).count()) === 1, 10000);
+  await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));
+  await page.locator('.thread-composer .send[aria-label="Stop"]').click();
+  const stoppedKept = await until(async () => !(await replying()) && saved().messages.at(-1)?.role === "assistant" && texts().at(-2) === alone, 10000);
+  const info = await page.evaluate((id) => window.api.getState().then((s) => s.threads.find((t) => t.id === id)), CHAT);
+  check(stoppedKept && info?.stopped?.by === "you" && (await page.locator('.thread-composer button[aria-label="Resume"]').count()) === 1 && (await box()) === "",
+    "Stop, the turn's one message sent more than 5 s before: stopped, kept, Resume there", { texts: texts(), stopped: info?.stopped });
+
+  // ---- an older chat, from before checkpoints were kept: reset as any is.
   await page.locator(".page-title .crumb", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Old edits"]').click();
-  await edit("Hello");
-  await page.keyboard.type("Hello again (quiet)");
-  await page.keyboard.press("Enter");
-  await settled(2, OLD);
-  const remaining = await shown().locator(".user-message .message-text").allInnerTexts();
-  check(
-    !(await alert()) && same(texts(OLD), ["Hello again (quiet)", "> Noted."]) && same(remaining, ["Hello again (quiet)"]),
-    "the older conversation rewinds to the edited message and replies to it again",
-    { texts: texts(OLD), remaining },
-  );
+  await reset("Later");
+  await until(() => same(texts(OLD), ["Hello (quiet)", "> Noted."]), 5000);
+  check(!(await alert()) && same(texts(OLD), ["Hello (quiet)", "> Noted."]) && (await until(async () => (await box()) === "Later (quiet)", 3000)), "the older chat reset as any is", { texts: texts(OLD), box: await box() });
 
   // ---- its task deleted (its worktree first, then its chats): its checkpoints' refs gone too, found from the project's folder
-  const kept = git("for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${CHAT}`).split("\n").filter(Boolean);
+  const refsKept = git("for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${CHAT}`).split("\n").filter(Boolean);
   const gone = await page.evaluate(({ project, worktree }) => window.api.deleteWorktree(project, worktree).then((r) => r.deleted), { project: "p-demo", worktree: REPO });
   const refsLeft = () => execFileSync("git", ["for-each-ref", "--format=%(refname)", `refs/void/checkpoints/${CHAT}`], { cwd: MAIN, env, encoding: "utf8" }).trim();
   const cleaned = await until(() => !fs.existsSync(path.join(DATA, "threads", `${CHAT}.json`)) && refsLeft() === "", 10000);
-  check(kept.length > 0 && gone && cleaned, "its task deleted: its chat's checkpoints' refs deleted from the repository with it", { kept: kept.length, gone, left: refsLeft() });
+  check(refsKept.length > 0 && gone && cleaned, "its task deleted: its chat's checkpoints' refs deleted from the repository with it", { kept: refsKept.length, gone, left: refsLeft() });
 
   check(logs.length === 0, "no page errors", logs);
   await app.close();

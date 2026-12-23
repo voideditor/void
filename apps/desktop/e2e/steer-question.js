@@ -2,9 +2,10 @@
 // reply), through the mock model (--mock-ai), in the built desktop app, hidden. A steer is never the answer to a question its
 // reply asked: saved right behind one (as Claude Code takes a steer in with that call's result), it isn't titled with it. Sent
 // as the reply works, a message interrupts it before it asks: nothing of the question shows, and the next turn answers the
-// message. Asked with nothing waiting, the reply waits on it: answered on its card's line, its answer shows under it and the
-// reply goes on with it; a message sent instead interrupts the reply, its call ending stopped, titled with nothing, and the
-// next turn answers it. The input box says Interrupt while a reply goes (waiting on a question too), Reply otherwise.
+// message. Asked with nothing waiting, the reply waits on it, asked as any question with no options to pick is: answered in its
+// box, its answer shows in a box of its own where it was asked and the reply goes on with it; a message sent instead interrupts
+// the reply, its call ending stopped, titled with nothing, and the next turn answers it. The input box says "Send a message",
+// and while a reply goes (waiting on a question too) "Send a message, ⌘↩ adds to queue" (the user's calls, Dec 22).
 // Usage: node e2e/steer-question.js [shot-prefix]   (with a prefix, its screens light and dark in <scratch>/shots)
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -55,6 +56,7 @@ fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: {
 const CHAT = randomUUID();
 const at = Date.now() - 60_000;
 const words = (text) => ({ type: "text", text });
+// An earlier version's text question, as it saved one: its few words in `awaiting`, not a question.
 const ask = (toolCallId, awaiting) => ({ type: "tool-ask_user_text", toolCallId, state: "output-available", input: { awaiting }, output: { shown: true } });
 const reply = (id, parts, finished = false) => ({ id, role: "assistant", text: parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n\n"), parts: [{ type: "step-start" }, ...parts], createdAt: at, ...(finished && { finished: true }) });
 const user = (text, steered = false) => ({ id: randomUUID(), role: "user", text, createdAt: at, ...(steered && { steered: true }) });
@@ -102,6 +104,14 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
       return el && { title: el.querySelector(".message-title")?.textContent ?? null };
     }, text), `the bubble "${text}"`).then((found) => found.title);
   const placeholder = () => box.getAttribute("placeholder");
+  // The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
+  // adds to queue", "if agent isn't running doesn't make sense to say add to queue thing").
+  const SEND = "Send a message";
+  const QUEUEING = `${SEND}, ${process.platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
+  // What the reply asks, each a whole question (the user's call, Dec 23: "all things should be questions when it uses that tool").
+  const SIZE = "What size should it be?";
+  const FONT = "Which font should it use?";
+  const WEIGHT = "Which weight should it be?";
   /** With a prefix given, the window as it is, light and dark. */
   const capture = async (name) => {
     if (!PREFIX) return;
@@ -122,17 +132,17 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
   const behind = { first: await titleOf("oh wait it lists everyone in the task always?"), second: await titleOf("currently") };
   check(same(behind, { first: null, second: null }), "a steer taken in right behind a question isn't titled with it: it's no answer to it", behind);
   check((await titleOf("Crimson")) === "Pick a shade", "the message after a question that ended its reply is still titled with it", await titleOf("Crimson"));
-  check((await placeholder()) === "Reply", "no reply going: the input box says Reply", await placeholder());
+  check((await placeholder()) === SEND, "no reply going: the input box says Send a message", await placeholder());
   await capture("saved");
 
   // ---- a message sent as its reply works: it interrupts the reply before it asks, and the next turn answers the message
   let had = saved().messages.length;
   // After the read, during the next step: before any output a send would extend the initial prompt instead. The read's on
   // the reply's activity line (naming its call, folded) till what follows it, the question.
-  await send('/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text {"awaiting":"Pick a size"}');
+  await send(`/tool read_file {"path":"README.md"}\n/tool@4000 ask_user_text ${JSON.stringify({ question: SIZE })}`);
   await chat.locator(".tool-call-title", { hasText: "Read README.md" }).waitFor({ timeout: 10000 });
-  const interrupting = await until(async () => (await placeholder()) === "Steer", "Steer", 5000).then(() => true, () => false);
-  check(interrupting, "a reply going: the input box says Steer", await placeholder());
+  const interrupting = await until(async () => (await placeholder()) === QUEUEING, "the queue's words", 5000).then(() => true, () => false);
+  check(interrupting, "a reply going: the input box says Send a message, and that ⌘↩ queues", await placeholder());
   await send("Make it bold");
   await capture("interrupt");
   await turnOver(had, 4, "the next turn, answering the message");
@@ -145,41 +155,44 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
     { turn: turn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 50)}`), asked: asked?.state },
   );
   await chat.locator(".reply", { hasText: "Make it bold" }).last().waitFor({ timeout: 10000 });
+  // A text question's line reads as its question, as any question's does: none of it in the reply.
   const shown = {
     title: await titleOf("Make it bold"),
     waiting: await chat.locator(".asks").count(),
-    line: await chat.locator(".reply", { hasText: "Waiting for you" }).count(),
+    line: await chat.locator(".reply", { hasText: SIZE }).count(),
   };
-  check(same(shown, { title: null, waiting: 0, line: 0 }), "nothing of the question shows: no Waiting for you, no line of it in the reply, no title over the steer", shown);
+  check(same(shown, { title: null, waiting: 0, line: 0 }), "nothing of the question shows: no box for it, no line of it in the reply, no title over the steer", shown);
   await capture("after");
-  check((await placeholder()) === "Reply", "the reply over: Reply again", await placeholder());
+  check((await placeholder()) === SEND, "the reply over: Send a message again", await placeholder());
 
-  // ---- asked with nothing waiting: the reply waits on it, and the answer given on its card's line is what its call returns
+  // ---- asked with nothing waiting: the reply waits on it, asked as any question with no options to pick is (in the box at the
+  // chat's end, a line to answer on), and what's answered there is what its call returns, by its question
   const waitingOn = (what) => chat.locator(".asks .asks-title", { hasText: what }).waitFor({ timeout: 10000 });
-  const line = chat.locator(".asks .reply-field");
+  const line = chat.locator(".asks .question-option-other textarea.question-other");
   had = saved().messages.length;
-  await send('/tool ask_user_text {"awaiting":"Pick a font"}');
-  await waitingOn("Pick a font");
+  await send(`/tool ask_user_text ${JSON.stringify({ question: FONT })}`);
+  await waitingOn(FONT);
   const asking = { replying: await replying(), line: await line.getAttribute("placeholder"), box: await placeholder() };
-  check(!saved().steers?.length && same(asking, { replying: true, line: "Reply", box: "Steer" }), "the previous message doesn't skip a new question: the reply waits on its card; the input box interrupts", asking);
+  check(!saved().steers?.length && same(asking, { replying: true, line: "Enter your response", box: QUEUEING }), "the previous message doesn't skip a new question: the reply waits on its box, a line to answer on; the input box queues with ⌘↩", asking);
   await capture("asking");
   await line.fill("Serif");
   await line.press("Enter");
   await turnOver(had, 2, "the answered question's turn");
   const answered = saved().messages.at(-1);
   const font = answered.parts?.find((p) => p.type === "tool-ask_user_text");
-  check(font?.output?.answer === "Serif" && answered.text.includes("Serif") && !(await chat.locator(".asks").count()), "answered on its line: its call returns the answer, and the reply goes on with it", { output: font?.output, text: answered.text.slice(0, 80) });
-  const under = await chat.locator(".reply .message-text", { hasText: "Serif" }).first().innerText();
-  check(under === "Pick a font\nSerif", "the answer shows under the question, in the reply", under);
+  check(font?.output?.answers?.[FONT] === "Serif" && answered.text.includes("Serif") && !(await chat.locator(".asks").count()), "answered on its line: its call returns the answer by its question, and the reply goes on with it", { output: font?.output, text: answered.text.slice(0, 80) });
+  // In a box of its own where it was asked (Answered), the question over the answer: never the user's bubble.
+  const under = await chat.locator(".reply .answered-row", { hasText: "Serif" }).first().innerText();
+  check(under === `${FONT}\nSerif`, "the answer shows under the question, in its own box in the reply", under);
   await capture("answered");
 
   // ---- a message sent while it waits interrupts the reply: its call ends stopped, no title over the message, and the next turn
   // answers it
   had = saved().messages.length;
-  await send('/tool ask_user_text {"awaiting":"Pick a weight"}');
-  await waitingOn("Pick a weight");
+  await send(`/tool ask_user_text ${JSON.stringify({ question: WEIGHT })}`);
+  await waitingOn(WEIGHT);
   await send("Make it all caps");
-  check(await until(async () => !(await chat.locator(".asks").count()), "the card gone", 5000).then(() => true, () => false), "a message ends it: its card's gone");
+  check(await until(async () => !(await chat.locator(".asks").count()), "the box gone", 5000).then(() => true, () => false), "a message ends it: its box is gone");
   await turnOver(had, 4, "the next turn, answering the message");
   const skippedTurn = saved().messages.slice(had);
   const weight = skippedTurn.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
@@ -188,8 +201,8 @@ const saved = () => JSON.parse(fs.readFileSync(path.join(DATA, "threads", `${CHA
     "its call ends stopped, and the next turn answers the message",
     { state: weight?.state, error: weight?.errorText, turn: skippedTurn.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
   );
-  const over = await until(async () => (await placeholder()) === "Reply", "Reply", 5000).then(() => true, () => false);
-  check((await titleOf("Make it all caps")) === null && over, "the message has no title over it; the reply over: Reply", { title: await titleOf("Make it all caps"), placeholder: await placeholder() });
+  const over = await until(async () => (await placeholder()) === SEND, SEND, 5000).then(() => true, () => false);
+  check((await titleOf("Make it all caps")) === null && over, "the message has no title over it; the reply over: Send a message", { title: await titleOf("Make it all caps"), placeholder: await placeholder() });
 
   check(errors.length === 0, "no errors or warnings", errors);
   await app.close();

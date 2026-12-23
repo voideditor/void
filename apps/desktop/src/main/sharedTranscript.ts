@@ -1,4 +1,4 @@
-import { appOutput, fieldsOf } from "../shared/messages";
+import { appOutput, askedOf, fieldsOf } from "../shared/messages";
 import type { Message } from "../shared/types";
 import { textOf } from "./transcript";
 
@@ -32,12 +32,12 @@ function visibleQuestion(part: Fields): string {
   if (part.state !== "output-available") return "";
   const { shown, skipped } = fieldsOf(part.output);
   if (shown === false || skipped === true) return "";
-  const { message, awaiting, questions } = fieldsOf(part.input);
+  const { message, questions } = fieldsOf(part.input);
   switch (callName(part)) {
     case "ask_user_text":
     case "wait_for_user":
       if (typeof message === "string" && message.trim()) return message;
-      return typeof awaiting === "string" ? awaiting : "";
+      return askedOf(part.input) ?? "";
     case "ask_user_options":
     case "ask_user": return Array.isArray(questions) ? questions.map(question).filter(Boolean).join("\n\n") : "";
     default: return "";

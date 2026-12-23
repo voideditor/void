@@ -668,16 +668,19 @@ async function teamScreens() {
     await page.keyboard.press("Escape");
     await page.locator(".command-list").waitFor({ state: "detached" });
   }
-  // The last message keeps its width with Cancel and Send inside the bubble at the bottom right.
-  if (!ONLY.length || ONLY.includes("chat-edit")) {
+  // A message pointed at: its Copy and Reset (Resetting to a message); pressed, the chat back to before it, its words in the
+  // input box and Undo reset at the chat's end; then undone, the chat as it was for the screens after.
+  if (!ONLY.length || ONLY.includes("chat-reset")) {
     const asked = page.locator(".messages:not([hidden]) .messages-inner > .user-message").last();
     await asked.locator(".message").hover();
-    await asked.locator(".message-edit").click();
-    await page.locator(".messages:not([hidden]) .message.editing textarea").waitFor();
+    await shot("chat-reset");
+    await asked.locator(".message-reset").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor();
     await page.mouse.move(0, 0);
-    await shot("chat-edit");
-    await page.keyboard.press("Escape");
-    await page.locator(".messages:not([hidden]) .message.editing").waitFor({ state: "detached" });
+    await shot("chat-reset-undo");
+    await page.locator(".messages:not([hidden]) .reset-undo button").click();
+    await page.locator(".messages:not([hidden]) .reset-undo").waitFor({ state: "detached" });
+    await page.fill(".thread-composer textarea", "");
   }
   // The lines a call changed, beside it (Tool activity): an edit and a new file's write, their run's added up, opened to each's.
   if (!ONLY.length || ONLY.includes("chat-tool-lines")) {
@@ -691,8 +694,8 @@ async function teamScreens() {
     await page.mouse.move(0, 0);
     await shot("chat-tool-lines");
   }
-  // A turn's edits: four of six files, the rest in Changes, collapse the whole block and open This turn beside the chat
-  // (View changes, at the head's right). The Changes tab closed after, the column hidden, as the screens after it start.
+  // A turn's edits: four of six files, See more for the rest, then See less; This turn opened beside the chat from its head.
+  // The Changes tab closed after, the column hidden, as the screens after it start.
   if (!ONLY.length || ONLY.some((name) => name.startsWith("turn-edits"))) {
     const command = "printf 'export const tax = (cents: number) => Math.round(cents * 0.08);\\n' > src/tax.ts && perl -pi -e 's/qty/quantity/g' src/cart.ts && printf '// totals, with quantities\\n' > test/cart.test.js";
     await send(CHAT, `/tool bash ${JSON.stringify({ command: `${command} && touch src/fees.ts src/total.ts test/tax.test.js` })}`);
@@ -700,10 +703,13 @@ async function teamScreens() {
     await edits.locator(".turn-edits-more").waitFor();
     await page.mouse.move(0, 0);
     await shot("turn-edits");
-    await edits.locator(".turn-edits-toggle").click();
-    await shot("turn-edits-closed");
-    await edits.locator(".turn-edits-toggle").click();
-    await edits.getByRole("button", { name: "View changes" }).click();
+    await edits.locator(".turn-edits-more").click();
+    await page.mouse.move(0, 0);
+    await shot("turn-edits-all");
+    await edits.locator(".turn-edits-more").click();
+    // The pointer moved off See less (its hover held till it does: holdHover), to the head.
+    await page.mouse.move(0, 0);
+    await edits.locator(".turn-edits-head").click();
     await page.waitForFunction(() => document.querySelector('.side .review-bar button[aria-label="Changes shown"]')?.textContent.includes("This turn"));
     await sleep(400);
     await shot("turn-edits-changes");
@@ -914,11 +920,23 @@ async function teamScreens() {
     const chatAsks = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
     await chatAsks.locator(".question-option").first().waitFor();
     await shot("chat-asks");
-    // Skip goes on to the next question: both skipped, the reply ends.
-    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    // Picked, its row darker and Select in Skip's place; Select goes on to the next question ("‹ 2 of 2 ›"), two of its answers
+    // picked; Select again sends both, the answers then in their own box where they were asked (Answered).
+    await chatAsks.locator(".question-option").first().click();
+    await page.mouse.move(0, 0);
+    await shot("chat-asks-picked");
+    await chatAsks.getByRole("button", { name: "Select" }).click();
     await chatAsks.getByText(questions[1].question).waitFor();
-    await chatAsks.getByRole("button", { name: "Skip" }).click();
+    await chatAsks.locator(".question-option").nth(0).click();
+    await chatAsks.locator(".question-option").nth(1).click();
+    await page.mouse.move(0, 0);
+    await shot("chat-asks-second");
+    await chatAsks.getByRole("button", { name: "Select" }).click();
     await until(async () => !(await replying(CHAT)), 30000);
+    await page.locator(".messages:not([hidden]) .answered").last().waitFor();
+    await page.locator(".messages:not([hidden])").evaluate((m) => (m.scrollTop = m.scrollHeight));
+    await sleep(300);
+    await shot("chat-answered");
   }
 
   // A reply stopped as its command ran (the input box's Stop): the command killed, its call kept, its tool's icon, opened to
@@ -928,11 +946,14 @@ async function teamScreens() {
     await page.locator(".thread-composer textarea").waitFor();
     await page.fill(".thread-composer textarea", '/tool bash {"command":"sleep 30"}');
     await page.press(".thread-composer textarea", "Enter");
+    const sentAt = Date.now();
     await page.locator(".messages:not([hidden]) .tool-group-head", { hasText: "Running sleep" }).locator("canvas.void-braille").waitFor();
     // The reply's activity line names the call it's on (the user's call, Dec 22), not Running tools.
     await page.mouse.move(0, 0);
     await sleep(500);
     await shot("chat-activity-line");
+    // Past the 5 s in which Stop resets to a turn's one message: it stops it.
+    await sleep(Math.max(0, 5300 - (Date.now() - sentAt)));
     await page.locator('.thread-composer .send[aria-label="Stop"]').click();
     await until(async () => !(await replying(CHAT)), 30000);
     // The stopped reply replaces its running group after the last saved message reaches the page.
@@ -944,18 +965,18 @@ async function teamScreens() {
     await shot("chat-stopped");
   }
 
-  // What it waits for you to say in your own words (ask_user_text): Waiting for you, its few words, a line to reply on; the
-  // input box under it steers, which skips it.
+  // A question to answer in your own words (ask_user_text), in the question box as any question is: its one field, Enter your
+  // response; the input box under it steers, which skips it.
   if (!ONLY.length || ONLY.includes("chat-text-ask")) {
     await openTask("Add the checkout flow");
     await page.locator(".thread-composer textarea").waitFor();
-    await page.fill(".thread-composer textarea", '/tool ask_user_text {"awaiting":"Review the plan"}');
+    await page.fill(".thread-composer textarea", '/tool ask_user_text {"question":"Can you review the plan?"}');
     await page.press(".thread-composer textarea", "Enter");
     const textAsk = page.locator(".messages:not([hidden]) .messages-inner > .asks:last-child:visible");
-    await textAsk.locator(".reply-field").waitFor();
+    await textAsk.locator(".question-other").waitFor();
     await shot("chat-text-ask");
-    await textAsk.locator(".reply-field").fill("Looks right");
-    await textAsk.locator(".reply-field").press("Enter");
+    await textAsk.locator(".question-other").fill("Looks right");
+    await textAsk.locator(".question-other").press("Enter");
     await until(async () => !(await replying(CHAT)), 30000);
   }
 
@@ -1143,7 +1164,7 @@ async function teamScreens() {
   await page.mouse.move(0, 0);
   await shot("settings-internal-prompts");
 
-  // A newer version, downloaded: its small round button over Settings, at the left.
+  // A newer version, downloaded: its row, first at the sidebar's bottom, Download latest updates and its round button.
   await page.keyboard.press("Escape");
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].webContents.send("update:changed", { version: "9.9.9", downloaded: true }));
   await page.locator(".update-button").waitFor();

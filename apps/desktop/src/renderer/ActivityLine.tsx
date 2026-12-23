@@ -19,8 +19,12 @@ const LINE_FADE = 400;
 /** Gone, how long its row takes to close once it's faded out (tokens.css: --line-fade, then --name-fade). */
 const CLOSE = 250;
 
-/** What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. */
-export type Activity = { id: string | undefined; calls: GroupItem[]; words: string };
+/**
+ * What the working reply's line shows: what it's doing, and the run of calls it's on, by its first call's ID. `atOnce`, what the
+ * user's own doing made it (a message of theirs sent into the turn, by Enter or Stop): said at once, never held as the agent's
+ * changes are.
+ */
+export type Activity = { id: string | undefined; calls: GroupItem[]; words: string; atOnce?: boolean };
 
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -28,9 +32,10 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
  * A chat's messages (`children`), then those waiting to be taken in (`end`), then, while its reply works, its activity line
  * (`activity`): the one place the cube turns, so nothing else in the chat does (ActivityAtEnd). Once the reply's over or
  * waits on the user, the line it had fades out where it was (out of sight, or with reduced motion, it's just gone); should
- * the reply go on meanwhile, it's back at once.
+ * the reply go on meanwhile, it's back at once. `stopped`, its reply's stopped: gone at once, never a cube turning on as it
+ * fades (the user's call, Dec 23: "when I stop there's a loading symbol fuck that").
  */
-export function EndsWithActivity({ children, end, activity }: { children: ReactNode; end: ReactNode; activity: Activity | null }) {
+export function EndsWithActivity({ children, end, activity, stopped = false }: { children: ReactNode; end: ReactNode; activity: Activity | null; stopped?: boolean }) {
   const [runs] = useState(() => new Set<string>());
   const shown = useShown();
   // What it last said, and whether it's on: from the render before, as derived state (the words a string, so they settle).
@@ -41,7 +46,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
   if (working !== (activity !== null)) {
     setWorking(activity !== null);
     // Its run, if it had one, is in its reply now: it leaves with its words alone.
-    setLeft(!activity && words && shown && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
+    setLeft(!activity && words && shown && !stopped && !reducedMotion.matches ? { id: undefined, calls: [], words } : null);
   }
   // Should its transition's end never come (the chat hidden as it fades), it goes anyway: once it's faded and closed.
   useEffect(() => {
@@ -49,7 +54,7 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
     const timer = setTimeout(() => setLeft(null), LINE_FADE + CLOSE + 200);
     return () => clearTimeout(timer);
   }, [left]);
-  const line = activity ?? left;
+  const line = activity ?? (stopped ? null : left);
   return (
     <ActivityAtEnd.Provider value>
       <OpenRuns.Provider value={runs}>
@@ -67,10 +72,10 @@ export function EndsWithActivity({ children, end, activity }: { children: ReactN
  * calls it's on (`calls`) opens under it; once something follows them, they're in their reply, and the line goes on.
  * `leaving`: its reply's over, it fades out (.reply-left), then it's gone (`onLeft`).
  */
-export function ActivityLine({ id, calls, words, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
+export function ActivityLine({ id, calls, words, atOnce = false, leaving = false, onLeft }: Activity & { leaving?: boolean; onLeft?: () => void }) {
   const [open, setOpen] = useRunOpen(id);
   const { rows, gallery, lines } = useRows(calls);
-  const held = useHeld({ words }, LINE_HOLD);
+  const held = useHeld({ words }, LINE_HOLD, !atOnce);
   const was = held.before && held.before.words !== held.now.words ? held.before.words : null;
   const opens = calls.length > 0;
   // Faded out, then its row closed (.reply-left): gone.

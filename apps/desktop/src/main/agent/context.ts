@@ -5,7 +5,7 @@ import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -69,7 +69,7 @@ export interface ToolContext extends PromptContext, Capabilities {
   /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
   approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
   /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
-  ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
+  ask: (toolCallId: string, request: QuestionRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
   native: NativeTools;
   plugins: ToolSet;

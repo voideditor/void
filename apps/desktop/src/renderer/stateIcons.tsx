@@ -12,7 +12,7 @@ import { useShown } from "./kept";
  */
 export type BoardState = BoardGroup | "bots";
 
-/** What a task's agents are doing, by its row's dot: at work (Beacon), asking you, or done since you last looked. */
+/** What a task's agents are doing, by its row's dot: at work (breathing), asking you, or done since you last looked. */
 export type Activity = "running" | "asking" | "new";
 
 /**
@@ -63,6 +63,15 @@ export const DiscardIcon = createLucideIcon("Discard", [
 export const StepDotIcon = createLucideIcon("StepDot", [
   ["circle", { cx: "12", cy: "12", r: "10", key: "ring" }],
   ["circle", { cx: "12", cy: "12", r: "4", fill: "currentColor", stroke: "none", key: "dot" }],
+]);
+
+/**
+ * A plan's step that's done: a solid disc, its check cut out of it in the page's color (`.step-done-check`), never a ring (the
+ * user's call, Dec 22: "it shoud have solid checkmarks not hollow").
+ */
+export const StepDoneIcon = createLucideIcon("StepDone", [
+  ["circle", { cx: "12", cy: "12", r: "11", fill: "currentColor", stroke: "none", key: "disc" }],
+  ["path", { d: "m7.5 12.5 3 3 6-6.5", className: "step-done-check", key: "check" }],
 ]);
 
 export const SessionIcon = createLucideIcon("Session", [
@@ -160,8 +169,8 @@ export function syncIconAnimation(icon: Element, name: string) {
   }
 }
 
-/** The at-work dot's animations (styles.css): its hue flowing and its glow breathing, each a 2.4s cycle. */
-const RUNNING = ["running-flow", "running-glow"];
+/** The at-work dot's animation (styles.css): its breathing, a 3s cycle. */
+const RUNNING = ["running-pulse"];
 
 // The ref aligns the first paint. animationstart covers CSS restarting on the same dot (e.g. reduced motion turned off).
 function syncBeacon(dot: HTMLSpanElement | null) {
@@ -169,8 +178,8 @@ function syncBeacon(dot: HTMLSpanElement | null) {
 }
 
 /**
- * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (Beacon, silver flowing
- * in a hue shift, lit, its glow breathing), asking you (orange; it wins over at work), or done since you last looked
+ * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (a calm gray, breathing
+ * slowly, every dot in step), asking you (orange; it wins over at work), or done since you last looked
  * (blue). Nothing once you've seen it: its place blank (the user's call, Dec 17, after a faint dot there: "no longer put a
  * dot if it should be blank").
  */

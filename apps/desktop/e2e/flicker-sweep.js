@@ -369,16 +369,20 @@ const RECORDER = `(() => {
     return { visible, away, fixed };
   });
   check(scrolled.visible && scrolled.away && scrolled.fixed, "the question scrolls out of view with the chat while the input stays put", scrolled);
-  check(await question.getByRole("button", { name: "Submit" }).isEnabled(), "the answer is still selected on return");
+  // Still picked: its row darker, the box's one button Select, as it says once something's picked (Skip till then: the user's
+  // call, Dec 22, "Done -> select").
+  const select = question.getByRole("button", { name: "Select", exact: true });
+  check((await sqlite.getAttribute("data-state")) === "checked" && (await select.count()) === 1, "the answer is still selected on return");
   {
     const log = await watch(
       () => ({
         asked: !!document.querySelector(".messages:not([hidden]) .messages-inner > .asks"),
         line: [...document.querySelectorAll(".thread .tool-call .tool-call-title")].some((t) => t.textContent.includes("Which database")),
-        // Its answer, in a bubble of the user's under the question (docs/design.md, Asks).
-        answer: [...document.querySelectorAll(".thread .message-text")].some((t) => t.querySelector(".message-title")?.textContent === "Which database should we use?" && t.textContent.endsWith("SQLite")),
+        // Its answer, in a box of its own where it was asked, never the user's bubble (docs/design.md, Asks; the user's call,
+        // Dec 22: "we want to make this into a special looking component not a user message").
+        answer: [...document.querySelectorAll(".thread .answered-row")].some((row) => row.querySelector(".answered-question")?.textContent === "Which database should we use?" && row.querySelector(".answered-answer")?.textContent === "SQLite"),
       }),
-      () => question.getByRole("button", { name: "Submit" }).click(),
+      () => select.click(),
       2500,
     );
     const seen = values(log);

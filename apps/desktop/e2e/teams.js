@@ -71,18 +71,22 @@ function boxes(selectors) {
   return Object.fromEntries(Object.entries(selectors).map(([name, selector]) => [name, of(document.querySelector(selector))]));
 }
 
-/** In the page: what `selector`'s box is each frame (from its first) for `ms`, as "x y w h". */
+/**
+ * In the page: what `selector`'s box is each frame (from its first) for `ms`, as "x y w h"; on past it while a busy computer has
+ * drawn fewer than 6 frames (5 s at most), so a check of what it does frame to frame has frames to go by.
+ */
 function framesOf([selector, ms]) {
   return new Promise((resolve) => {
     const seen = [];
-    const end = performance.now() + ms;
+    const start = performance.now();
     const tick = () => {
       const el = document.querySelector(selector);
       if (el) {
         const r = el.getBoundingClientRect();
         seen.push([r.x, r.y, r.width, r.height].map(Math.round).join(" "));
       }
-      if (performance.now() < end) requestAnimationFrame(tick);
+      const since = performance.now() - start;
+      if (since < ms || (seen.length < 6 && since < 5000)) requestAnimationFrame(tick);
       else resolve(seen);
     };
     requestAnimationFrame(tick);

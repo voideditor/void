@@ -148,14 +148,17 @@ export const openBrowser = (panes: Panes, id: string): Panes => show(panes, { ki
  * The Changes tab (one to a column), shown, added at the end if there's none, on a commit's changes (its hash): a turn's
  * (openTurn). `at` tells it's asked for again, the same commit too (DiffView).
  */
-export function openCommit(panes: Panes, hash: string, of: { turn?: true; file?: string } = {}): Panes {
-  const tab: SideTab = { kind: "changes", key: "changes", commit: hash, at: Date.now(), ...of };
+export function openCommit(panes: Panes, hash: string | null, of: { turn?: true; file?: string } = {}): Panes {
+  const tab: SideTab = { kind: "changes", key: "changes", ...(hash && { commit: hash }), at: Date.now(), ...of };
   if (!tabsOf(panes).some((t) => t.key === tab.key)) return added(panes, tab);
   return inHalf(panes, tab.key, (half) => ({ side: half.side.map((t) => (t.key === tab.key ? tab : t)), shown: tab.key }));
 }
 
-/** Changes on a turn's (`to`, its edits' second checkpoint), from the card under its reply; gone to `file`, one of its files picked there. */
-export const openTurn = (panes: Panes, to: string, file?: string): Panes => openCommit(panes, to, { turn: true, ...(file && { file }) });
+/**
+ * Changes on a turn's (`to`, its edits' second checkpoint), from the card under its reply; gone to `file`, one of its files picked
+ * there, or a line's of a call that changed it. A turn still going (no `to`): on what's not committed, gone to `file`.
+ */
+export const openTurn = (panes: Panes, to: string | null, file?: string): Panes => openCommit(panes, to, { ...(to && { turn: true as const }), ...(file && { file }) });
 
 const RUNNING_KEY = "running";
 

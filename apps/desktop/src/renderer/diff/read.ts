@@ -1,6 +1,6 @@
 import { startTransition, useEffect, useReducer, useState } from "react";
 import type { Colors } from "./color";
-import { nameOf, type ChangedFile } from "./text";
+import { firstOf, nameOf, type ChangedFile } from "./text";
 import type { Answer, Answered, Asked } from "./work";
 
 // The page's side of the diff worker (worker.ts): the page asks, goes on, and draws what comes back, a screenful at a time.
@@ -80,9 +80,10 @@ export async function readDiff(diff: string, was: ChangedFile[] = []): Promise<C
 /** The last few diffs read (a pull request's), by their text. */
 const known = new Map<string, ChangedFile[]>();
 
-/** A diff's files, read once and kept for what shows it: a pull request's, read with it. */
+/** A diff's files, read once, the first of them colored, and kept for what shows it: a pull request's, read with it. */
 export async function readKnown(diff: string): Promise<ChangedFile[]> {
   const files = known.get(diff) ?? (await readDiff(diff, [...known.values()].at(-1)));
+  await colorNow(firstOf(files, window.innerHeight));
   known.delete(diff);
   known.set(diff, files);
   for (const old of known.keys()) if (known.size > 4) known.delete(old);
@@ -108,6 +109,8 @@ const BLOCK = 20;
 const AT_ONCE = 2;
 /** Colored ahead, at most: a longer diff's others are as they come near. */
 const AHEAD = 1000;
+/** How long what's read waits for its first lines' colors, in ms: read as what opens it is pointed at, they're in by the click. */
+const WAIT = 150;
 
 interface Block {
   file: ChangedFile;
@@ -160,14 +163,20 @@ export function colorAhead(files: readonly ChangedFile[], shown: (file: ChangedF
   next();
 }
 
-/** The colors of files' first lines (a block each), wanted now: once they're in, or `ms` have gone. */
-export function colorNow(files: readonly ChangedFile[], ms: number): Promise<unknown> {
+/** The colors of files' first lines (a block each), wanted now: once they're in, or it's waited long enough (they come in after). */
+export function colorNow(files: readonly ChangedFile[]): Promise<unknown> {
   const wanted = files.flatMap((file) => blocksOf(file).slice(0, 1)).filter((block) => block.colors === undefined);
   const each = wanted.map((block) => new Promise<void>((hear) => block.heard.add(hear)));
   soon.push(...wanted.reverse());
   next();
-  return Promise.race([Promise.all(each), new Promise((gone) => setTimeout(gone, ms))]);
+  return Promise.race([Promise.all(each), new Promise((gone) => setTimeout(gone, WAIT))]);
 }
+
+/** The commonest languages, loaded in the worker once the window's drawn and the page idle: a first diff's colors don't wait on them. */
+const COMMON = ["a.ts", "a.tsx", "a.js", "a.json", "a.css", "a.html", "a.md", "a.py", "a.yml"];
+requestIdleCallback(() => {
+  for (const name of COMMON) void ask({ kind: "colors", name, part: "+a" }).catch(() => {});
+}, { timeout: 10_000 });
 
 /** The colors of a file's piece, and which of their lines is its first: none till they're worked out, its lines plain till then. */
 export function useColors(file: ChangedFile, index: number): { colors: Colors | null; from: number } {

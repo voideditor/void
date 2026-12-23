@@ -1,34 +1,27 @@
 import { keepPreviousData, queryOptions, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight } from "lucide-react";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import type { ChangesScope } from "../shared/types";
 import { api } from "./api";
 import { ChangesBar, type ListedFile } from "./ChangesBar";
 import { isAsked, isCommit, useAskedFile, useScope, type Asked, type Turn } from "./changesScope";
-import { FileDiff, roomFor, startsOpen } from "./diff/FileDiff";
+import { FileDiff } from "./diff/FileDiff";
 import { colorAhead, colorNow, readDiff } from "./diff/read";
-import { folderOf, nameOf, wordsOf, type ChangedFile } from "./diff/text";
+import { firstOf, folderOf, nameOf, roomFor, startsOpen, wordsOf, type ChangedFile } from "./diff/text";
 import "./DiffView.css";
 import { useFileMenu } from "./fileMenu";
 import { useShown } from "./kept";
 import { Near, NearList, NearView } from "./near";
 import { queryClient, readFile, readPr, useProjectStatus, useStableCallbacks } from "./queries";
-import { MenuOn, MoreMenu, RightClickMenus, type MenuEntry } from "./RightClickMenu";
+import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import "./tokens.css";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
 
-/** How long what's read waits for its first lines' colors, in ms: read as what opens it is pointed at, they're in by the click. */
-const COLORS_MS = 150;
-
-/** The files in the first window height of the changes, as far as that's told before they're drawn: those it opens on. */
-function firstOf(files: readonly ChangedFile[]): ChangedFile[] {
-  let top = 0;
-  const past = files.findIndex((file) => (top += roomFor(file, startsOpen(file))) > window.innerHeight);
-  return past < 0 ? [...files] : files.slice(0, past + 1);
-}
+/** How long a diff no view shows is kept, in ms: a big turn's is megabytes, and each one pointed at in a chat is read. */
+const KEPT_MS = 10 * 60_000;
 
 /**
  * A worktree's changes, file by file, read and colored in a worker as what shows them is reached, not once it's chosen. Read
@@ -40,10 +33,11 @@ export const diffQuery = (cwd: string, scope: ChangesScope) => {
     queryKey,
     queryFn: async () => {
       const files = await readDiff(await api.getDiff(cwd, scope), queryClient.getQueryData<ChangedFile[]>(queryKey));
-      await colorNow(firstOf(files), COLORS_MS);
+      await colorNow(firstOf(files, window.innerHeight));
       return files;
     },
     structuralSharing: false,
+    gcTime: KEPT_MS,
   });
 };
 
@@ -51,7 +45,7 @@ export const diffQuery = (cwd: string, scope: ChangesScope) => {
 export async function readChange(cwd: string, scope: ChangesScope, path?: string): Promise<void> {
   const files = await queryClient.ensureQueryData(diffQuery(cwd, scope));
   const file = files.find((f) => f.path === path);
-  if (file) await colorNow([file], COLORS_MS);
+  if (file) await colorNow([file]);
 }
 
 export const commitsQuery = (cwd: string) => queryOptions({ queryKey: ["commits", cwd], queryFn: () => api.branchCommits(cwd) });
@@ -108,13 +102,11 @@ export function DiffView({ cwd, projectId, asked, latest, onEdit, onOpenPr }: { 
       />
       {files?.length === 0 && <EmptyState>{scope === "uncommitted" ? "No uncommitted changes" : "No changes"}</EmptyState>}
       {!!files?.length && (
-        <RightClickMenus>
-          <div className="changes">
-            <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))} wordsOf={(file) => wordsOf(file, isOpen(file))}>
-              {(file) => <FilePart key={file.key} file={file} cwd={cwd} onEdit={stable.onEdit} open={isOpen(file)} setOpen={setOpen} onToggled={near.look} />}
-            </NearList>
-          </div>
-        </RightClickMenus>
+        <div className="changes">
+          <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))} wordsOf={(file) => wordsOf(file, isOpen(file))}>
+            {(file) => <FilePart key={file.key} file={file} cwd={cwd} onEdit={stable.onEdit} open={isOpen(file)} setOpen={setOpen} onToggled={near.look} />}
+          </NearList>
+        </div>
       )}
     </div>
   );
@@ -147,10 +139,10 @@ function FileChanges({ file, cwd, onEdit, open, setOpen, onToggled }: FilePartPr
   const fileMenu = useFileMenu();
   const path = `${cwd}/${file.path}`;
   /** The line right-clicked, by its number now: a removed line has none. */
-  const line = useRef<number | null>(null);
+  const [clicked, setClicked] = useState<number | null>(null);
   const read = () => void readFile(queryClient, path, cwd);
-  const menu = (at: number | null): MenuEntry[] =>
-    file.type === "delete" ? fileMenu(path, file.path, true) : [{ label: "Edit file", key: "e", read, run: () => onEdit(path, at) }, ...fileMenu(path, file.path)];
+  const menu = (line: number | null): MenuEntry[] =>
+    file.type === "delete" ? fileMenu(path, file.path, true) : [{ label: "Edit file", key: "e", read, run: () => onEdit(path, line) }, ...fileMenu(path, file.path)];
   const actions = (
     <>
       <Tip label="Edit file">
@@ -160,16 +152,16 @@ function FileChanges({ file, cwd, onEdit, open, setOpen, onToggled }: FilePartPr
     </>
   );
   return (
-    <MenuOn entries={() => menu(line.current)}>
+    <RightClickMenu entries={menu(clicked)}>
       <div
         onContextMenu={(e) => {
           // The new side's number, in the row's second gutter.
           const row = e.target instanceof Element ? e.target.closest("tr") : null;
-          line.current = Number(row?.querySelectorAll(".diff-gutter")[1]?.textContent.trim()) || null;
+          setClicked(Number(row?.querySelectorAll(".diff-gutter")[1]?.textContent.trim()) || null);
         }}
       >
         <FileDiff file={file} actions={actions} open={open} onOpenChange={(to) => setOpen(file.key, to)} onToggled={onToggled} />
       </div>
-    </MenuOn>
+    </RightClickMenu>
   );
 }

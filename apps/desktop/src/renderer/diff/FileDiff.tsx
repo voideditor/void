@@ -7,17 +7,7 @@ import { Near, NearParts } from "../near";
 import { Lines, type Notes } from "./Lines";
 import { folderOf, nameOf, wordsIn, type ChangedFile, type Line, type Piece } from "./text";
 
-/** Files with more changed lines than this start closed: they'd put the others far down. */
-const LARGE = 1000;
-/** A file's row's height. */
-const HEADER = 28;
-
-/** A file's lines show at first unless it has none, or a great many. */
-export const startsOpen = (file: ChangedFile): boolean => (file.pieces.length > 0 || file.binary) && file.added + file.removed <= LARGE;
-
 const roomOf = ({ room }: Piece) => room;
-/** How tall a file's likely to be, its row and, open, its lines: the room it takes till it's near the view (Near). */
-export const roomFor = (file: ChangedFile, open: boolean): number => HEADER + (open ? file.pieces.reduce((sum, piece) => sum + piece.room, 0) : 0);
 
 /** A changed file's icon, name (green when it's new, red when it's deleted), folder and line counts. */
 function FileLabel({ file: { path, from, added, removed } }: { file: ChangedFile }) {

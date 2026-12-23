@@ -221,6 +221,24 @@ export function wordsOf(file: ChangedFile, open: boolean): string {
   return `${row}\n${lines}`;
 }
 
+/** Files with more changed lines than this start closed: they'd put the others far down. */
+const LARGE = 1000;
+/** A file's row's height. */
+const ROW = 28;
+
+/** A file's lines show at first unless it has none, or a great many. */
+export const startsOpen = (file: ChangedFile): boolean => (file.pieces.length > 0 || file.binary) && file.added + file.removed <= LARGE;
+
+/** How tall a file's likely to be, its row and, open, its lines: the room it takes till it's near the view (near.tsx). */
+export const roomFor = (file: ChangedFile, open: boolean): number => ROW + (open ? file.pieces.reduce((sum, piece) => sum + piece.room, 0) : 0);
+
+/** The files in the first `height` of a diff, as far as that's told before they're drawn: those it opens on. */
+export function firstOf(files: readonly ChangedFile[], height: number): ChangedFile[] {
+  let top = 0;
+  const past = files.findIndex((file) => (top += roomFor(file, startsOpen(file))) > height);
+  return past < 0 ? [...files] : files.slice(0, past + 1);
+}
+
 /** A path's last part, the file's name; and the folder it's in ("", the worktree's own). */
 export const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 export const folderOf = (path: string): string => path.slice(0, Math.max(path.lastIndexOf("/"), 0));

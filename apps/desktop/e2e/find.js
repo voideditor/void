@@ -118,13 +118,13 @@ async function run(app, page) {
     return { under: Math.round(bar.top - own.bottom), right: Math.round(body.right - bar.right) };
   }, SIDE);
   check(sideGeometry.under === 6 && sideGeometry.right === 16, "at the column's top right, under Changes' bar", sideGeometry);
-  // In all of the diff, not what's drawn of it: long.ts's last line, far under the view (near.tsx), drawn as it's gone to.
-  check((await page.locator(`${SIDE} .changes tr.diff-line`, { hasText: "value119" }).count()) === 0, "long.ts's last line isn't drawn yet");
-  await page.keyboard.insertText("value119");
+  // In all of the diff, not what's drawn of it: one of long.ts's last lines, far under the view (near.tsx), drawn as it's gone to.
+  check((await page.locator(`${SIDE} .changes tr.diff-line`, { hasText: "value118" }).count()) === 0, "long.ts's last lines aren't drawn yet");
+  await page.keyboard.insertText("value118");
   check(await countIs(SIDE, "1/1"), "a line far down, not drawn, is found all the same", await count(SIDE));
-  await page.waitForFunction((w) => [...(CSS.highlights.get("find-current") ?? [])].some((r) => r.startContainer.parentElement?.closest(w) && r.toString() === "value119"), SIDE, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction((w) => [...(CSS.highlights.get("find-current") ?? [])].some((r) => r.startContainer.parentElement?.closest(w) && r.toString() === "value118"), SIDE, { timeout: 5000 }).catch(() => {});
   const farLine = await lit(SIDE);
-  check(farLine.current === "value119" && farLine.inSight, "and scrolled to, drawn and lit", farLine);
+  check(farLine.current === "value118" && farLine.inSight, "and scrolled to, drawn and lit", farLine);
   await page.locator(`${SIDE} .find-input`).fill("receipt");
   check(await countIs(SIDE, "1/2"), "the split filename found as one word, and its line", await count(SIDE));
   await page.keyboard.press("Enter");

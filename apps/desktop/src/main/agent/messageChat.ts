@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { answerable } from "../../shared/messages";
 import { isHiddenChat, ownsSession, type Message, type Thread, type ThreadHead } from "../../shared/types";
 import { installId } from "../analytics";
 import { sendRemoteChat } from "../chatInbox";
@@ -49,8 +50,11 @@ async function rootOf(store: Store, chat: ThreadHead): Promise<ThreadHead> {
   return root;
 }
 
-/** An automatic reply, including one that resumes with a report, must not start a chat-to-chat loop. */
-async function senderFor(ctx: ToolContext, store: Store) {
+/**
+ * An automatic reply, including one that resumes with a report, must not start a chat-to-chat loop: after a message from
+ * another of the user's chats, this chat can write to that one alone (`to`), its answer marked, which can't be answered.
+ */
+async function senderFor(ctx: ToolContext, store: Store, to?: ThreadHead) {
   const source = await store.need(ctx.threadId);
   const root = await rootOf(store, source);
   const sender = await currentSender();
@@ -60,8 +64,11 @@ async function senderFor(ctx: ToolContext, store: Store) {
   const last = (messages: Message[]) => [...messages].reverse().find((m) => m.role === "user" && !m.app);
   // Its root's messages read from its file only if this chat has none of the user's.
   const said = last(source.messages) ?? last(root.id === source.id ? source.messages : ((await store.whole(root.id, { keep: false }))?.messages ?? []));
-  if (said?.viaChat) throw new Error("Don’t relay or reply to another chat automatically. Wait for the user to ask.");
-  return { source, root, sender };
+  const via = said?.viaChat;
+  const answer = answerable(via);
+  if (answer && to?.id !== via.id) throw new Error("A message from another chat lets you answer only that chat. Wait for the user to ask before messaging others.");
+  if (via && !answer) throw new Error("Don’t relay or reply to another chat automatically. Wait for the user to ask.");
+  return { source, root, sender, answer };
 }
 
 async function checkProject(store: Store, chat: Thread): Promise<void> {
@@ -87,12 +94,12 @@ async function sendHere(ctx: ToolContext, store: Store, target: Thread, text: st
     if (chat.role === "background") throw new Error("Background agents receive messages within their task with message_agent.");
     const family = await rootOf(store, chat);
     await checkProject(store, chat);
-    const { source, root, sender } = await senderFor(ctx, store);
+    const { source, root, sender, answer } = await senderFor(ctx, store, chat);
     if (family.id === root.id) throw new Error("Use message_agent within your task.");
     checkHere(chat, sender);
     checkHere(family, sender);
     if (!availableWorktree(chat, layout)) throw new Error("This chat’s worktree is archived or missing.");
-    const viaChat = { id: source.id, title: source.title };
+    const viaChat = { id: source.id, title: source.title, ...(answer && { answer: true as const }) };
     const result = acceptIncoming(chat, { id: randomUUID(), text, viaChat, ...(sender && { sender }) }, going(id));
     await store.saveThread(chat);
     return { title: chat.title, result };

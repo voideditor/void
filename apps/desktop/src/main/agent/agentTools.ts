@@ -89,7 +89,7 @@ export function leadTools(ctx: ToolContext, store: Store, lead: TaskLead) {
   return {
     start_agent: tool({
       description:
-        "Start an agent in a visible tab on its own branch: a separate worktree with a copy of your current changes. Link its preview or chat when mentioning it. Final responses arrive together after all your agents finish; direct messages arrive immediately.",
+        "Start an agent in a visible tab of this session, working on a branch of its own: a separate worktree with a copy of your current changes. Link its preview or chat when mentioning it. Final responses arrive together after all your agents finish; direct messages arrive immediately.",
       inputSchema: z.object({
         title: TITLE.describe('What it\'s for, in a few words, e.g. "Add the settings page": its name, and its branch\'s'),
         prompt: z.string().describe("Everything it needs to do it, a preview to start if there's something to see (start_preview); it can't see this chat unless you fork it"),

@@ -82,13 +82,16 @@ export interface ToolContext extends PromptContext, Capabilities {
 /** A model a chat can be put on: its id and its name. */
 export type ModelChoice = { id: string; label: string };
 
-/** The task a main agent leads: its worktree, in its project's repository, and the model its branches' chats get. */
+/**
+ * The session a main agent leads (its own chat: lead.ts): where it works (`task`), in its project's repository, and the model
+ * its tabs' chats get; each tab it starts works on a branch of its own off `task`, linked to it by its `taskId`.
+ */
 export interface TaskLead {
   repo: string;
   task: string;
   projectId: string;
   model: string;
-  /** The team the task was made in, which its branches' chats are in too. */
+  /** The team the session was made in, which its tabs are in too. */
   teamId?: string;
 }
 

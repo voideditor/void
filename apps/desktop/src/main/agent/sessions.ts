@@ -60,7 +60,7 @@ export function sessionTools(ctx: ToolContext, store: Store) {
         stateChanged();
         const family = await familyOf(store, await store.need(into.id));
         const tabs = family.filter((m) => moved.includes(m.chat.id)).map((m) => ({ id: m.chat.id, title: m.chat.title }));
-        return { merged: true, session: from.title, tabs, note: "Its chats are tabs of this session now: reach them with message_agent by name." };
+        return { merged: true, session: from.title, tabs, note: "Its chats are tabs of this session now, each still working where it did: reach them with message_agent by name." };
       },
     }),
   };

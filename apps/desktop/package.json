@@ -51,7 +51,6 @@
     "linkedom": "0.18.15",
     "node-pty": "^1.1.0",
     "posthog-node": "^6.8.2",
-    "react-diff-view": "3.3.3",
     "react-dropzone": "20.1.4",
     "react-lazy-with-preload": "2.2.1",
     "smol-toml": "^1.9.1",

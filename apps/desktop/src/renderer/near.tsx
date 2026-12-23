@@ -1,0 +1,287 @@
+import { Component, createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
+import { scrollQuietly } from "./scroll";
+
+// A long list draws what's near its view, never all of it (docs/design.md, Nothing freezes): what a frame takes goes by how
+// much the view shows, not by how long the list is. Each part of it is a Near: its room alone, as tall as what's in it was, or
+// is likely to be, till it's near. What's in view is drawn in the frame it comes in; what's within a view's height of it, a
+// little a frame after; what's far from it is put away, its room kept. What's in view never moves as what's over it is drawn.
+
+/** How far from the view parts are drawn ahead, and how far they're kept once drawn, in its heights. */
+const AHEAD = 1;
+const KEPT = 4;
+/** How long a frame may go on drawing ahead, in ms: the rest waits for the next. */
+const SLICE = 5;
+/** Past this many, a list's parts are in sections of as many: one of thousands is a few dozen rooms, but for those near. */
+const SECTION = 100;
+
+interface Part {
+  el: HTMLElement;
+  /** What it shows: its room's kept by it. */
+  id: object;
+  drawn: boolean;
+  draw: (drawn: boolean) => void;
+}
+
+/** Where a box is on the screen. */
+interface Span {
+  top: number;
+  bottom: number;
+}
+
+const spanOf = (el: Element): Span => el.getBoundingClientRect();
+
+/** The parts of what's scrolled in one box. */
+export class NearView {
+  private readonly parts = new Map<Element, Part>();
+  /** What the parts are in, each a run of them down the page: how many. */
+  private readonly runs = new Map<Element, number>();
+  private readonly rooms = new WeakMap<object, number>();
+  private readonly sizes = new ResizeObserver(() => this.soon());
+  private view: HTMLElement | null = null;
+  private frame = 0;
+  /** A part's to be gone to first (`hold`): drawing what's in view before is for nothing. */
+  private held = false;
+  /** What each of a long list's parts shows, and the section it's in (NearList); and each section's own, by its place. */
+  sections: ReadonlyMap<object, object> = new Map();
+  private readonly places: object[] = [];
+
+  /** `viewOf`: the box a part's scrolled in. `keep`: a part never put away (what's typed in it would go with it). */
+  constructor(
+    private readonly viewOf: (el: Element) => HTMLElement | null,
+    private readonly keep: (el: Element) => boolean = () => false,
+  ) {}
+
+  /** A part there from now on, till what this gives is called: drawn at once if it's in view. */
+  add(part: Part): () => void {
+    const run = part.el.parentElement;
+    if (!run) return () => {};
+    if (!this.view) this.watch(this.viewOf(run));
+    this.parts.set(part.el, part);
+    if (!this.runs.has(run)) this.sizes.observe(run);
+    this.runs.set(run, (this.runs.get(run) ?? 0) + 1);
+    const { top, bottom } = spanOf(part.el);
+    const view = this.view && spanOf(this.view);
+    if (!this.held && !part.drawn && view && bottom > view.top && top < view.bottom) this.set(part, true);
+    this.soon();
+    return () => {
+      this.parts.delete(part.el);
+      const left = (this.runs.get(run) ?? 1) - 1;
+      if (left > 0) return void this.runs.set(run, left);
+      this.runs.delete(run);
+      this.sizes.unobserve(run);
+      if (this.parts.size === 0) this.watch(null);
+    };
+  }
+
+  /** A section by its place: the same from one drawing to the next, as its room's kept by it. */
+  section(place: number): object {
+    return (this.places[place] ??= {});
+  }
+
+  /** How tall what a part shows was as it was last drawn, if it's been. */
+  roomOf(id: object): number | undefined {
+    return this.rooms.get(id);
+  }
+
+  /** Nothing's drawn till a part's gone to (`goTo`): what's about to be in view isn't known yet. */
+  hold(): void {
+    this.held = true;
+  }
+
+  /** What's in view drawn, in this frame: as it's scrolled, or what's in view changes (a file folded). */
+  readonly look = (): void => {
+    if (this.held || !this.view?.clientHeight) return;
+    for (let part = this.waiting(0); part; part = this.waiting(0)) this.change([part], true);
+    this.soon();
+  };
+
+  /** The part that shows `id` at the view's top, or as near it as the list goes, drawn with all that's in view then, in this frame. */
+  goTo(id: object | undefined): void {
+    this.held = false;
+    let part: Part | undefined;
+    for (const one of [id && this.sections.get(id), id]) {
+      if (!one) continue;
+      part = [...this.parts.values()].find((p) => p.id === one);
+      if (part && !part.drawn) this.change([part], true);
+    }
+    const { view } = this;
+    if (!part || !view) return this.look();
+    // Drawn, what's in view can be shorter or taller than its room was, and the list's end, where a part can't get to its top, moves.
+    for (let tries = 0; tries < 4; tries++) {
+      const off = spanOf(part.el).top - spanOf(view).top;
+      const was = view.scrollTop;
+      if (Math.abs(off) >= 0.5) view.scrollTop += off;
+      this.look();
+      if (view.scrollTop === was) break;
+    }
+  }
+
+  private watch(view: HTMLElement | null): void {
+    this.view?.removeEventListener("scroll", this.look);
+    if (this.view) this.sizes.unobserve(this.view);
+    this.view = view;
+    if (view) {
+      view.addEventListener("scroll", this.look, { passive: true });
+      this.sizes.observe(view);
+      return;
+    }
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
+
+  /** The parts between two heights on the screen, run by run, from the top: found by halves, so a long list's others aren't looked at. */
+  private between({ top, bottom }: Span): Part[] {
+    const found: Part[] = [];
+    for (const { children } of this.runs.keys()) {
+      let [low, high] = [0, children.length];
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        const el = children[middle];
+        if (el && spanOf(el).bottom <= top) low = middle + 1;
+        else high = middle;
+      }
+      for (let i = low; i < children.length; i++) {
+        const el = children[i];
+        if (!el || spanOf(el).top >= bottom) break;
+        const part = this.parts.get(el);
+        if (part) found.push(part);
+      }
+    }
+    return found;
+  }
+
+  /** What's drawn next: of the parts in view or within `ahead` of its heights of it, not drawn yet, the nearest to it. */
+  private waiting(ahead: number): Part | undefined {
+    if (!this.view) return undefined;
+    const { top, bottom } = spanOf(this.view);
+    const away = (bottom - top) * ahead;
+    const off = (part: Part) => {
+      const at = spanOf(part.el);
+      return Math.max(at.top - bottom, top - at.bottom, 0);
+    };
+    let [nearest, least]: [Part | undefined, number] = [undefined, Infinity];
+    for (const part of this.between({ top: top - away, bottom: bottom + away })) {
+      if (part.drawn || off(part) >= least) continue;
+      [nearest, least] = [part, off(part)];
+    }
+    return nearest;
+  }
+
+  private set(part: Part, drawn: boolean): void {
+    // Its room's as tall as it was, put away (read before anything changes).
+    if (part.drawn && !drawn) this.rooms.set(part.id, part.el.offsetHeight);
+    Object.assign(part, { drawn });
+    part.draw(drawn);
+  }
+
+  /** Parts drawn, or put away, in this frame, what's at the view's top kept where it is. */
+  private change(parts: Part[], drawn: boolean): void {
+    const back = this.steady();
+    if (!drawn) for (const part of this.parts.values()) if (part.drawn && parts.some(({ el }) => el !== part.el && el.contains(part.el))) this.rooms.set(part.id, part.el.offsetHeight);
+    flushSync(() => parts.forEach((part) => this.set(part, drawn)));
+    back();
+  }
+
+  /** Puts what's at the view's top (the innermost part there) back where it is now, once what's over it has changed. */
+  steady(): () => void {
+    const { view } = this;
+    if (!view) return () => {};
+    const { top, bottom } = spanOf(view);
+    let at: { el: Element; top: number } | undefined;
+    for (const { el } of this.between({ top, bottom })) {
+      const own = spanOf(el).top;
+      if (!at || (own <= top ? own >= at.top : at.top > top && own < at.top)) at = { el, top: own };
+    }
+    return () => {
+      const moved = at?.el.isConnected ? spanOf(at.el).top - at.top : 0;
+      if (Math.abs(moved) >= 0.5) scrollQuietly(view, view.scrollTop + moved);
+    };
+  }
+
+  /** What's near drawn, and what's far put away, from the next frame on. */
+  private soon(): void {
+    this.frame ||= requestAnimationFrame(() => {
+      this.frame = 0;
+      if (this.held || !this.view?.clientHeight) return;
+      const until = performance.now() + SLICE;
+      let part = this.waiting(AHEAD);
+      for (; part && performance.now() < until; part = this.waiting(AHEAD)) this.change([part], true);
+      if (part) this.soon();
+      else this.tidy(this.view);
+    });
+  }
+
+  /** What's far from the view put away, a few parts at a time; not where the user's typing, or has words selected. */
+  private tidy(view: HTMLElement): void {
+    const { top, bottom } = spanOf(view);
+    const away = (bottom - top) * KEPT;
+    const selected = getSelection();
+    const far = [...this.parts.values()].filter(({ el, drawn }) => {
+      if (!drawn) return false;
+      const at = spanOf(el);
+      if (at.bottom >= top - away && at.top <= bottom + away) return false;
+      return !el.contains(document.activeElement) && !(selected && !selected.isCollapsed && selected.containsNode(el, true)) && !this.keep(el);
+    });
+    if (far.length === 0) return;
+    this.change(far.slice(0, 8), false);
+    if (far.length > 8) this.soon();
+  }
+}
+
+/** The view a list's parts are near to or not. */
+const NearTo = createContext<NearView | null>(null);
+
+/** What's in view stays where it is as the list round it's drawn anew (read again: an agent at work, a file over it longer now). */
+class Steady extends Component<{ view: NearView; children: ReactNode }> {
+  override getSnapshotBeforeUpdate(): () => void {
+    return this.props.view.steady();
+  }
+  override componentDidUpdate(_props: unknown, _state: unknown, back: () => void): void {
+    back();
+  }
+  override render(): ReactNode {
+    return this.props.children;
+  }
+}
+
+/** A list's `items`, each drawn as `children` draws it (a Near of its own), `roomOf` one what it's likely to take: only those near `view`. */
+export function NearList<T extends object>({ view, items, roomOf, children }: { view: NearView; items: readonly T[]; roomOf: (item: T) => number; children: (item: T) => ReactNode }) {
+  const sections = useMemo(() => {
+    if (items.length <= SECTION) return [];
+    return Array.from({ length: Math.ceil(items.length / SECTION) }, (_, i) => ({ id: view.section(i), items: items.slice(i * SECTION, (i + 1) * SECTION) }));
+  }, [view, items]);
+  useLayoutEffect(() => {
+    Object.assign(view, { sections: new Map(sections.flatMap(({ id, items }) => items.map((item): [object, object] => [item, id]))) });
+  }, [view, sections]);
+  return (
+    <NearTo.Provider value={view}>
+      <Steady view={view}>
+        <div>
+          {sections.length > 0
+            ? sections.map(({ id, items }, i) => <Near key={i} id={id} room={items.reduce((sum, item) => sum + roomOf(item), 0)}>{() => items.map(children)}</Near>)
+            : items.map(children)}
+        </div>
+      </Steady>
+    </NearTo.Provider>
+  );
+}
+
+/**
+ * A part of a long list: `children`, once it's near the view (NearTo); till then its room, as tall as it was, or `room`. `id`,
+ * what it shows. A part can have parts of its own (a file's row and its lines), drawn as each is near.
+ */
+export function Near({ id, room, className, path, children }: { id: object; room: number; className?: string; path?: string; children: () => ReactNode }) {
+  const view = useContext(NearTo);
+  const box = useRef<HTMLDivElement>(null);
+  const [drawn, setDrawn] = useState(false);
+  const [part] = useState<Omit<Part, "el">>(() => ({ id, drawn: false, draw: setDrawn }));
+  useLayoutEffect(() => void Object.assign(part, { id }), [part, id]);
+  useLayoutEffect(() => (view && box.current ? view.add(Object.assign(part, { el: box.current })) : undefined), [view, part]);
+  const shown = drawn || !view;
+  return (
+    <div ref={box} className={className} data-path={path} style={shown ? undefined : { height: view.roomOf(id) ?? room }}>
+      {shown && children()}
+    </div>
+  );
+}

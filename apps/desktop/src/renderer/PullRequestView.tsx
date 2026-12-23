@@ -2,20 +2,24 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import clsx from "clsx";
 import { ExternalLink, LoaderCircle, X } from "lucide-react";
 import { Tabs } from "radix-ui";
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
-import { getChangeKey, type ChangeData, type FileData } from "react-diff-view";
+import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { DiffSide, PendingComment, PullRequestComment, PullRequestDetails, PullRequestSummary, ReviewComment } from "../shared/types";
 import { api } from "./api";
 import { useConnectGitHub, useGitHub } from "./ConnectGitHub";
 import { EmptyState } from "./ui/EmptyState";
 import { useErrorPopup } from "./ui/ErrorPopups";
-import { boxStyle, ChangedFile, diffFiles, keyOf, startsOpen, useDrawn as useDrawnLines } from "./DiffView";
+import { FileDiff, roomFor, startsOpen } from "./diff/FileDiff";
+import { spotsOf, type Notes } from "./diff/Lines";
+import { colorAhead, useKnown } from "./diff/read";
+import { rowsOf, type ChangedFile, type Line } from "./diff/text";
+import "./DiffView.css";
 import { Kept, useDrawn, useShown } from "./kept";
+import { Near, NearList, NearView } from "./near";
 import type { PrPart } from "./sideTabs";
 import { ago } from "./time";
 import { Markdown } from "./Markdown";
 import { PullRequestIcon, pullRequestState } from "./PullRequestIcon";
-import { prQuery, prsQuery, readPr, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
+import { prQuery, prsQuery, readPr, readWithFiles, usePendingComments, useReadChoice, useSubmitReview } from "./queries";
 import { Tip } from "./Tip";
 import "./PullRequestView.css";
 
@@ -51,7 +55,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
   const [ref, setRef] = useState("");
   const choice = useReadChoice();
   const prefetch = (url: string) => void readPr(url, projectId).catch(() => {});
-  const open = useMutation({ mutationFn: () => api.getPullRequest(ref, projectId) });
+  const open = useMutation({ mutationFn: () => readWithFiles(ref, projectId) });
   // A new choice supersedes both a typed lookup and a list pick, even if the first one finishes last.
   const cancel = () => {
     open.reset();
@@ -106,8 +110,7 @@ function ChoosePullRequest({ projectId, onChoose }: { projectId: string | null; 
 function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewProps, "url" | "onChoose"> & { url: string }) {
   // Read again as the window's focused, while it's shown: kept out of sight, once it's shown again.
   const { data: pr, error, refetch } = useQuery({ ...prQuery(url, projectId), refetchOnWindowFocus: true, enabled: useShown() });
-  const diff = pr?.diff ?? "";
-  const files = useMemo(() => diffFiles(diff), [diff]);
+  const files = useKnown(pr?.diff ?? "");
   const parts = useDrawn(part);
   useErrorPopup(error, "Couldn’t load the pull request", () => void refetch());
   if (!pr) return error ? null : <div className="page-loading" role="status" aria-label="Reading pull request"><LoaderCircle size={14} className="spin" /></div>;
@@ -134,7 +137,7 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
       <Tabs.Root className="pr-tabs" value={part} onValueChange={(value) => onPart(value === "conversation" ? "conversation" : "files")}>
         <Tabs.List className="tab-bar pr-tab-list">
           <Tabs.Trigger value="conversation" className="tab pr-tab">Conversation <span className="count">{pr.conversation.length}</span></Tabs.Trigger>
-          <Tabs.Trigger value="files" className="tab pr-tab">Files changed <span className="count">{files.length}</span></Tabs.Trigger>
+          <Tabs.Trigger value="files" className="tab pr-tab">Files changed <span className="count">{files?.length}</span></Tabs.Trigger>
         </Tabs.List>
         {/* Each part kept as it was left while the other's in front: where it's scrolled, its files folded, a comment being written. */}
         <Kept
@@ -142,7 +145,7 @@ function PullRequestPage({ url, part, projectId, onPart }: Omit<PullRequestViewP
           shown={part}
           view={(shown) => (
             <Tabs.Content value={shown} forceMount className="pr-tab-content">
-              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files} />}
+              {shown === "conversation" ? <Conversation pr={pr} /> : <FilesChanged pr={pr} files={files ?? NO_FILES} />}
             </Tabs.Content>
           )}
         />
@@ -181,29 +184,21 @@ function Comment({ author, createdAt, body, review, empty }: { author: string; c
   );
 }
 
-/** Where a comment on a line goes: its file, the line on its side (GitHub's: a removed line's old number, any other's new one), and its key in the diff. */
+/** Where a comment on a line goes: its file, and the line on its side (GitHub's: a removed line's old number, any other's new one). */
 interface Spot {
   path: string;
   line: number;
   side: DiffSide;
-  key: string;
 }
 
-const spotOf = (path: string, change: ChangeData): Spot =>
-  change.type === "normal"
-    ? { path, line: change.newLineNumber, side: "RIGHT", key: getChangeKey(change) }
-    : { path, line: change.lineNumber, side: change.type === "delete" ? "LEFT" : "RIGHT", key: getChangeKey(change) };
+const spotOf = (path: string, { old, now }: Line): Spot | null => {
+  if (now !== null) return { path, line: now, side: "RIGHT" };
+  return old === null ? null : { path, line: old, side: "LEFT" };
+};
+const keyOf = ({ side, line }: Pick<Spot, "side" | "line">) => `${side}:${line}`;
 
-/** Each line's key in a file's diff, by its side and number: a line not changed is on both sides. */
-function lineKeys(file: FileData): Map<string, string> {
-  const keys = new Map<string, string>();
-  for (const change of file.hunks.flatMap((hunk) => hunk.changes)) {
-    if (change.type === "normal") keys.set(`LEFT:${change.oldLineNumber}`, getChangeKey(change));
-    const { side, line } = spotOf("", change);
-    keys.set(`${side}:${line}`, getChangeKey(change));
-  }
-  return keys;
-}
+/** Each place a comment can be in a file's diff, by its side and line (keyOf). */
+const placesIn = (file: ChangedFile): Set<string> => new Set(file.pieces.flatMap((piece) => rowsOf(file, piece)).flatMap((row) => ("head" in row ? [] : spotsOf(row))));
 
 function byPath<T extends { path: string }>(items: T[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
@@ -211,11 +206,12 @@ function byPath<T extends { path: string }>(items: T[]): Map<string, T[]> {
   return map;
 }
 
+const NO_FILES: ChangedFile[] = [];
 const NO_REVIEW_COMMENTS: ReviewComment[] = [];
 const NO_PENDING: PendingComment[] = [];
 
 /** Its files' changes, with the comments on their lines; clicking a line's number writes one, pending until the review's submitted. */
-function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: FileData[] }) {
+function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: ChangedFile[] }) {
   const pending = usePendingComments(pr.url);
   const submit = useSubmitReview(pr.url);
   useErrorPopup(submit.error, "Couldn’t submit the review");
@@ -223,8 +219,13 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: FileData[]
   const [draft, setDraft] = useState<Spot | null>(null);
   const comments = useMemo(() => byPath(pr.reviewComments), [pr.reviewComments]);
   const pendingByPath = useMemo(() => byPath(pending), [pending]);
-  // Only the files near the view have their lines drawn, as in the Changes tab: a pull request of 100000 lines drew them all.
-  const { scroller, drawn, node, drawNow } = useDrawnLines(files, scrolledBy);
+  // Files opened or folded by hand, by key; the others open unless they're long.
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
+  const setOpen = useCallback((key: string, open: boolean) => setOpened((current) => ({ ...current, [key]: open })), []);
+  // Scrolled by its tab's content. Only what's near the view is drawn, as in Changes; never a comment being written put away.
+  const [near] = useState(() => new NearView((el) => el.closest<HTMLElement>(".pr-tab-content"), (el) => el.querySelector(".pr-comment-editor") !== null));
+  useEffect(() => colorAhead(files.filter(startsOpen)), [files]);
+  const isOpen = (file: ChangedFile) => opened[file.key] ?? startsOpen(file);
   return (
     <div className="pr-files">
       {pending.length > 0 && (
@@ -233,52 +234,56 @@ function FilesChanged({ pr, files }: { pr: PullRequestDetails; files: FileData[]
           <button type="button" className="button primary" disabled={submit.isPending} onClick={() => submit.mutate()}>Submit review</button>
         </div>
       )}
-      <div className="changes" ref={scroller}>
-        {files.map((file) => {
-          const path = file.type === "delete" ? file.oldPath : file.newPath;
-          const key = keyOf(file);
-          const props = { file, path, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, node: node(key), lines: drawn(key), onToggled: drawNow };
-          return <PullRequestFile key={key} {...props} comments={comments.get(path) ?? NO_REVIEW_COMMENTS} pending={pendingByPath.get(path) ?? NO_PENDING} />;
-        })}
+      <div className="changes">
+        <NearList view={near} items={files} roomOf={(file) => roomFor(file, isOpen(file))}>
+          {(file) => {
+            const { key, path } = file;
+            const props = { file, url: pr.url, onDraft: setDraft, draft: draft?.path === path ? draft : null, open: isOpen(file), setOpen, onToggled: near.look };
+            return <PullRequestFile key={key} {...props} comments={comments.get(path) ?? NO_REVIEW_COMMENTS} pending={pendingByPath.get(path) ?? NO_PENDING} />;
+          }}
+        </NearList>
       </div>
     </div>
   );
 }
 
 interface PullRequestFileProps {
-  file: FileData;
-  path: string;
+  file: ChangedFile;
   url: string;
   comments: ReviewComment[];
   pending: PendingComment[];
   /** A comment being written on one of its lines. */
   draft: Spot | null;
   onDraft: (spot: Spot | null) => void;
-  /** Its box, watched for coming near the view; whether its lines are drawn; and what's near drawn at once as it's opened or folded (useDrawn). */
-  node: (el: HTMLElement | null) => void;
-  lines: boolean;
+  /** Whether its lines show; and opening or folding a file, by its key. */
+  open: boolean;
+  setOpen: (key: string, open: boolean) => void;
   onToggled: () => void;
 }
 
-/** What scrolls a pull request's files: its tab's content. */
-const scrolledBy = (box: HTMLElement) => box.closest<HTMLElement>(".pr-tab-content") ?? box;
+/** A pull request's file, drawn once it's near the view. */
+const PullRequestFile = memo(function PullRequestFile(props: PullRequestFileProps) {
+  const { file, open } = props;
+  return <Near id={file} room={roomFor(file, open)} path={file.path}>{() => <PullRequestChanges {...props} />}</Near>;
+});
 
-const PullRequestFile = memo(function PullRequestFile({ file, path, url, comments, pending, draft, onDraft, node, lines, onToggled }: PullRequestFileProps) {
-  const lineClick = useCallback((change: ChangeData) => onDraft(spotOf(path, change)), [onDraft, path]);
-  const { widgets, outdated } = useMemo(() => {
-    const keys = lineKeys(file);
-    const rows = new Map<string, ReactNode[]>();
+function PullRequestChanges({ file, url, comments, pending, draft, onDraft, open, setOpen, onToggled }: PullRequestFileProps) {
+  const lineClick = useCallback((line: Line) => onDraft(spotOf(file.path, line)), [onDraft, file]);
+  const { notes, outdated } = useMemo(() => {
+    const places = comments.length + pending.length > 0 ? placesIn(file) : new Set<string>();
+    const at = new Map<string, ReactNode[]>();
     const outdated: ReactNode[] = [];
     // A comment goes under its line, or with the outdated ones once its line is gone.
-    const place = (key: string | undefined, node: ReactNode) => (key ? rows.set(key, [...(rows.get(key) ?? []), node]) : outdated.push(node));
+    const place = (key: string | undefined, node: ReactNode) => (key !== undefined && places.has(key) ? at.set(key, [...(at.get(key) ?? []), node]) : outdated.push(node));
     for (const root of comments.filter((c) => c.inReplyTo === undefined || !comments.some((r) => r.id === c.inReplyTo))) {
       const thread = [root, ...comments.filter((c) => c.inReplyTo === root.id)];
-      place(root.line === null ? undefined : keys.get(`${root.side}:${root.line}`), <div key={root.id} className="pr-thread">{thread.map((c) => <Comment key={c.id} {...c} />)}</div>);
+      place(root.line === null ? undefined : keyOf({ side: root.side, line: root.line }), <div key={root.id} className="pr-thread">{thread.map((c) => <Comment key={c.id} {...c} />)}</div>);
     }
-    for (const comment of pending) place(keys.get(`${comment.side}:${comment.line}`), <PendingNote key={comment.id} url={url} comment={comment} />);
-    if (draft) place(draft.key, <CommentEditor key="draft" url={url} spot={draft} onDone={() => onDraft(null)} />);
-    const widgets = Object.fromEntries([...rows].map(([key, nodes]) => [key, <div key={key} className="pr-line-comments">{nodes}</div>]));
-    return { widgets, outdated };
+    for (const comment of pending) place(keyOf(comment), <PendingNote key={comment.id} url={url} comment={comment} />);
+    if (draft) places.add(keyOf(draft));
+    if (draft) place(keyOf(draft), <CommentEditor key="draft" url={url} spot={draft} onDone={() => onDraft(null)} />);
+    const notes: Notes = new Map([...at].map(([key, nodes]): [string, ReactNode] => [key, <div key={key} className="pr-line-comments">{nodes}</div>]));
+    return { notes, outdated };
   }, [file, url, comments, pending, draft, onDraft]);
   const footer = outdated.length > 0 && (
     <div className="pr-outdated">
@@ -286,12 +291,8 @@ const PullRequestFile = memo(function PullRequestFile({ file, path, url, comment
       {outdated}
     </div>
   );
-  return (
-    <div ref={node} className="changed-file-box" style={boxStyle(file, startsOpen(file))}>
-      <ChangedFile file={file} widgets={widgets} onLineClick={lineClick} footer={footer} lines={lines} onToggled={onToggled} />
-    </div>
-  );
-});
+  return <FileDiff file={file} notes={notes} onLineClick={lineClick} footer={footer} open={open} onOpenChange={(to) => setOpen(file.key, to)} onToggled={onToggled} />;
+}
 
 /** Changes the pull request's pending comments: once changed, those left. */
 function usePendingChange(url: string, change: () => Promise<PendingComment[]>, then?: () => void) {

@@ -6,7 +6,7 @@ import { shareNext } from "../shared/shareNext";
 import type { AgentThread, AiSettings, AppState, AppUpdate, BrowserState, Effort, PendingComment, ProjectDestination, ProjectSetup, RequestAnswer, Suggestion, TeamProjectLink, ThreadInfo, WorktreeStatus } from "../shared/types";
 import { api, errorMessage } from "./api";
 import type * as CodeEditor from "./CodeEditor";
-import { loadHighlighters } from "./diffColors";
+import { readKnown } from "./diff/read";
 import { heldMessages, useMaking, withMaking } from "./making";
 import { report, showError } from "./ui/ErrorPopups";
 
@@ -155,15 +155,18 @@ export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cw
  */
 export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
 
-/** A pull request's page, as its tab shows it: its files' highlighters loaded with it, so they show colored from their first frame. */
+/** A pull request and its diff's files (knownDiff), read in the worker. */
+export async function readWithFiles(ref: string, projectId: string | null) {
+  const pr = await api.getPullRequest(ref, projectId);
+  await readKnown(pr.diff);
+  return pr;
+}
+
+/** A pull request's page, as its tab shows it: its files read with it, so it's drawn whole. */
 export const prQuery = (url: string, projectId: string | null) =>
   queryOptions({
     queryKey: ["pr", url],
-    queryFn: async () => {
-      const pr = await api.getPullRequest(url, projectId);
-      await loadHighlighters(pr.diff);
-      return pr;
-    },
+    queryFn: () => readWithFiles(url, projectId),
     staleTime: 30_000,
   });
 /** A pull request read as what opens it is reached (pointed at, or by the keyboard). */

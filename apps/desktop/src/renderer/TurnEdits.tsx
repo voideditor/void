@@ -1,10 +1,10 @@
 import { ChevronRight } from "lucide-react";
 import { createContext, memo, useContext, useMemo, useState, type MouseEvent } from "react";
 import type { TurnEdits, TurnFile } from "../shared/turnEdits";
-import { diffQuery } from "./DiffView";
+import { readChange } from "./DiffView";
 import { FileIcon } from "./FileIcon";
 import { compact } from "./LineCounts";
-import { queryClient, useStableCallbacks } from "./queries";
+import { useStableCallbacks } from "./queries";
 import { holdHover } from "./ui/holdHover";
 import "./TurnEdits.css";
 
@@ -66,15 +66,15 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
   const [shut, setShut] = useState(false);
   if (!actions) return null;
   // Read as it's pointed at: picked, Changes shows the turn's diff in that frame.
-  const read = () => void queryClient.prefetchQuery(diffQuery(actions.cwd, edits.to)).catch(() => {});
+  const read = (file?: string) => void readChange(actions.cwd, edits.to, file).catch(() => {});
   const open = (file?: string) => actions.open(edits.to, file);
   const files = all ? edits.files : edits.files.slice(0, FIRST);
   return (
     <div className="turn-edits" role="group" aria-label={`Modified ${filesWord(edits.count)}`}>
       {/* What was done first (the user's calls: Dec 22, "Changed 2 files"; Dec 23, "Changed X files -> Modified X files"); all its lines at its end. */}
-      <div className="turn-edits-head" onPointerEnter={read} onClick={(e) => onRest(e) && open()}>
+      <div className="turn-edits-head" onPointerEnter={() => read()} onClick={(e) => onRest(e) && open()}>
         <span className="turn-edits-head-main">
-          <button type="button" className="turn-edits-open" onFocus={read} onClick={() => open()}>
+          <button type="button" className="turn-edits-open" onFocus={() => read()} onClick={() => open()}>
             <span className="turn-edits-title">{`Modified ${filesWord(edits.count)}`}</span>
           </button>
           <button type="button" className="row-expand" aria-label="Files" aria-expanded={!shut} onClick={() => setShut(!shut)}>
@@ -83,7 +83,7 @@ export const TurnEditsBlock = memo(function TurnEditsBlock({ edits }: { edits: T
         </span>
         <Counts added={edits.added} removed={edits.removed} />
       </div>
-      {!shut && files.map((file) => <EditedFile key={file.path} file={file} onRead={read} onOpen={() => open(file.path)} />)}
+      {!shut && files.map((file) => <EditedFile key={file.path} file={file} onRead={() => read(file.path)} onOpen={() => open(file.path)} />)}
       {!shut && edits.files.length > FIRST && (
         <button type="button" className="turn-edits-more" aria-expanded={all} onClick={(e) => { holdHover(e); setAll(!all); }}>
           <span>{all ? "See less" : "See more"}</span>

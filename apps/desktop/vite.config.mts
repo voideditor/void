@@ -28,6 +28,8 @@ export default defineConfig({
   root: "src/renderer",
   base: "./",
   plugins: [react(), keepEarlierChunks()],
+  // The diff worker's languages load as they're needed, each a chunk of its own, as the page's do.
+  worker: { format: "es" },
   build: {
     outDir: "../../dist/renderer",
     // Not emptied: an app still open on the last build keeps its chunks (keepEarlierChunks).

@@ -35,19 +35,55 @@
   flex: none;
 }
 
-/* react-diff-view's tables, in the app's colors: a line added or removed has one across its numbers and code, translucent to read on light and dark alike. */
+/* What's scrolled: its files, each its room alone till it's near the view (near.tsx). */
 .changes {
-  --diff-font-family: var(--font-mono);
-  --diff-text-color: var(--text);
-  --diff-selection-background-color: rgb(47 111 237 / 0.25);
-  --diff-gutter-insert-background-color: rgb(46 160 67 / 0.14);
-  --diff-code-insert-background-color: rgb(46 160 67 / 0.14);
-  --diff-gutter-delete-background-color: rgb(248 81 73 / 0.14);
-  --diff-code-delete-background-color: rgb(248 81 73 / 0.14);
   flex: 1;
   min-height: 0;
   overflow: auto;
   font-size: var(--text-sm);
+}
+
+/*
+ * A file's lines (diff/Lines.tsx): a table for each piece of them, its columns as wide in each, so they line up as one. A line
+ * added or removed has a color across its numbers and code, translucent to read on light and dark alike.
+ */
+.changes .diff {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.changes .diff::selection {
+  background-color: rgb(47 111 237 / 0.25);
+}
+
+.changes .diff td {
+  padding-block: 0;
+  vertical-align: top;
+}
+
+.changes .diff-line {
+  font-family: var(--font-mono);
+  line-height: 1.5;
+}
+
+.changes :is(.diff-gutter-insert, .diff-code-insert) {
+  background-color: rgb(46 160 67 / 0.14);
+}
+
+.changes :is(.diff-gutter-delete, .diff-code-delete) {
+  background-color: rgb(248 81 73 / 0.14);
+}
+
+.changes .diff-code {
+  padding-left: 0.5em;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* After a line cut short (a bundle's, of megabytes): how much of it isn't drawn. */
+.changes .diff-more {
+  color: var(--faint);
 }
 
 /* A file's row stays in view while its lines scroll under it; its buttons as far in from its end as from its top (docs/design.md, Hover buttons). */
@@ -157,7 +193,10 @@
 }
 
 .changes .diff-gutter {
+  padding-inline: 1ch;
   color: var(--muted);
+  text-align: right;
+  user-select: none;
   cursor: default;
 }
 
@@ -218,26 +257,18 @@
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M5 12h14M12 5v14'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
 }
 
-.changes .diff-widget-content {
+.changes .diff .diff-widget-content {
   padding: 0;
   border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
   background: var(--bg);
 }
 
-.changes .diff-decoration-content {
+.changes .diff .diff-decoration-content {
   padding: 2px 12px;
   background: var(--bubble);
   color: var(--muted);
-}
-
-/* Skip layout for a PR file or a Changes file not yet drawn. Once Changes draws a file, keep the sticky header
-   available to hit testing even before the browser updates :hover. Long bodies still defer the chunks below. */
-.changed-file-box {
-  content-visibility: auto;
-}
-
-/* A piece of a long file's lines: laid out and drawn only near the view; until then, as tall as it'd be unwrapped. */
-.diff-chunk {
-  content-visibility: auto;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  user-select: none;
 }

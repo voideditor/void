@@ -466,7 +466,7 @@ export const projectHandlers = {
   saveFile,
   listPullRequests: async (projectId) => {
     const folder = await projectPath(projectId);
-    return folder ? (await repoPullRequests(folder)).slice(0, 30) : [];
+    return folder ? repoPullRequests(folder) : [];
   },
   getPullRequest: async (ref, projectId) => pullRequest(ref, (await projectPath(projectId)) ?? null),
 } satisfies Partial<Handlers>;

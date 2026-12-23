@@ -147,6 +147,12 @@ export const fileQuery = (file: string) => queryOptions({ queryKey: ["file", fil
 /** A worktree's files, as the Files tab's tree lists them. */
 export const filesQuery = (cwd: string) => queryOptions({ queryKey: ["files", cwd], queryFn: () => api.listFiles(cwd) });
 
+/**
+ * The project's newest pull requests (none without a project): the PR tab lists some, read before it's drawn (Panes.tsx); a
+ * teammate's task's row finds its own in them (useTeammatePrs).
+ */
+export const prsQuery = (projectId: string | null) => queryOptions({ queryKey: ["prs", projectId], queryFn: () => (projectId === null ? [] : api.listPullRequests(projectId)) });
+
 /** A pull request's page, as its tab shows it: its files' highlighters loaded with it, so they show colored from their first frame. */
 export const prQuery = (url: string, projectId: string | null) =>
   queryOptions({

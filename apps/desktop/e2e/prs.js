@@ -61,6 +61,12 @@ fs.writeFileSync(path.join(FEATURE, ".github/workflows/release.yaml"), "on: push
 fs.writeFileSync(path.join(FEATURE, ".gitlab-ci.yml"), "test:\n  script: echo\n");
 git(FEATURE, "add", ".");
 git(FEATURE, "commit", "-qm", "ci");
+// A link a cloned repository could have, to workflows outside the worktree: the CI tab never reads through it (one into
+// /net/<host> would be mounted), so its list below has none of Gitea's. Git ignores it, so it's no change of the worktree's.
+fs.mkdirSync(path.join(WORK, "away", "workflows"), { recursive: true });
+fs.writeFileSync(path.join(WORK, "away", "workflows", "away.yml"), "name: Away\non: push\njobs: {}\n");
+fs.symlinkSync(path.join(WORK, "away"), path.join(FEATURE, ".gitea"));
+fs.appendFileSync(path.join(REPO, ".git", "info", "exclude"), ".gitea\n");
 fs.writeFileSync(path.join(FRESH, "notes.md"), "fresh work\n");
 git(FRESH, "add", ".");
 git(FRESH, "commit", "-qm", "fresh work");
@@ -575,7 +581,7 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
         { text: "release.yaml GitHub Actions · .github/workflows/release.yaml", href: "https://github.com/acme/demo/actions/workflows/release.yaml" },
         { text: ".gitlab-ci.yml GitLab CI · .gitlab-ci.yml", href: null },
       ]),
-    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub",
+    "it lists each CI file: a workflow by its name (or its file's), with a link to all its runs (not only this branch's); GitLab's has none, the repository being on GitHub; none read through a link (.gitea)",
     ci,
   );
   const ciPlace = await page.evaluate(() => {

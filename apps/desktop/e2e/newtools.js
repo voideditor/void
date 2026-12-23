@@ -700,6 +700,16 @@ const server = http.createServer((req, res) => {
   globs = await globbed("..*/*");
   check(globs.said === null && globs.call?.state === "output-error" && !listsKey(globs.call), "a pattern that only begins like .. is refused, unasked", globs);
   fs.rmSync(path.join(FEATURE, "out"));
+  // tinyglobby takes every "\" out of where it starts: "u\p/\.." starts in up/.., as words the worktree, on disk the folder
+  // above where the link leads (here, WORK, its files listed as the worktree's): refused, unasked.
+  fs.symlinkSync(DATA, path.join(FEATURE, "up"));
+  globs = await globbed("u\\p/\\../*");
+  check(globs.said === null && globs.call?.state === "output-error" && !listsKey(globs.call), "a pattern starting in a link's .. once its \\ are out is refused, unasked, nothing listed", globs);
+  fs.rmSync(path.join(FEATURE, "up"));
+  // One past 4096 characters is refused as it comes, nothing done with it (a long run of / in one took its square in time).
+  const sent = Date.now();
+  globs = await globbed(`a${"/".repeat(5000)}b`);
+  check(globs.said === null && globs.call?.state === "output-error" && Date.now() - sent < 10_000, "a 5000-character pattern is refused at once", { said: globs.said, state: globs.call?.state, ms: Date.now() - sent });
 
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();

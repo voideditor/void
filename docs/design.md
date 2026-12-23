@@ -90,7 +90,7 @@ new, and GitHub's for pull requests.
 | `--warning` | The yellow triangle on a failed tool call |
 | `--added`, `--removed` | Lines added and removed; reviews passed and failed |
 | `--busy` | Waiting on the user, or a reply going |
-| `--running` | The silver of Beacon, a running session's dot |
+| `--running` | A session's dot while its agents are at work, breathing |
 
 Pull requests (`--pr-*`, `--banner-*`), files' icons (`--seti-*`) and code (`--tok-*`) keep their own colors: GitHub's,
 VS Code's and GitHub's. Review bots (`--bot-red`, `--bot-orange`, `--bot-yellow`, `--bot-green`, `--bot-teal`, `--bot-blue`,
@@ -628,10 +628,11 @@ with no logo has. Its chat line uses the provider's name, not an MCP tool id: â€
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its dot, under
 its heading's icon (a box as wide as a row button, its center where the heading's icon's is), only while there's something
-to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, silver in a hue shift (`--running-from` to
-`--running-to`) flowing through it every 2.4s, lit at its top left, a faint glow of its own (`--running-glow`) breathing out
-and back as it flows. Every dot at work flows and breathes in step across boards and the sidebar, a dot's first frame too.
-For reduced motion it stays still, unlit by the glow. Asking you, `--dot-asking` (it wins over at work); done since you
+to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing slowly from
+full to a quarter and back every 3s, so it's plain it's alive (the user's call, Dec 22: "the pulse animation thing color looks
+too prominent should be less prominent color, and pulse should be slow ... and more visible"; till then silver flowing
+through a hue shift, a faint glow breathing). Every dot at work breathes in step across boards and the sidebar, a dot's first
+frame too. For reduced motion it stays still and full. Asking you, `--dot-asking` (it wins over at work); done since you
 last looked, `--dot-new`; none once you've seen it.
 Every session shows its dot alone, never a status's icon (the user's call, Dec 21: "completely remove priority and in
 progress/etc selector"); Repeats' shows its icon, the dot over it only while it's for you, asking you or new to you, not at

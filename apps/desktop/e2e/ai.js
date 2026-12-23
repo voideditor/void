@@ -736,7 +736,7 @@ const litIn = (page, selector) =>
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
       dot: dot?.dataset.activity ?? null,
-      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && (reduced ? style.animationName === "none" : style.animationName.startsWith("running-flow")),
+      beacon: !!style && style.backgroundColor !== "rgba(0, 0, 0, 0)" && (reduced ? style.animationName === "none" : style.animationName === "running-pulse"),
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,
@@ -744,7 +744,7 @@ const litIn = (page, selector) =>
   });
   check(
     working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
-    `status: while the reply streams, its session's first column shows Beacon without fading, nothing before its title, no spinner (${JSON.stringify(marks)})`,
+    `status: while the reply streams, its session's first column shows its at-work dot, breathing, nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");
   const finished = await statusIs("ready", 20000);

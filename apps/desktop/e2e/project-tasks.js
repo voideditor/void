@@ -543,13 +543,13 @@ const launch = async () => {
     await window.api.reply(chat);
   }, id);
   const running = page.locator(':is(.project-tasks, .kanban) .activity-dot[data-activity="running"]');
-  // Both of a dot's animations (its hue's flow, its glow) from the timeline's origin, every dot on the same frame.
+  // A dot's breathing from the timeline's origin, every dot on the same frame.
   const synced = () => until(() => running.evaluateAll((dots) => {
     if (dots.length !== 4) return false;
-    const frame = getComputedStyle(dots[0]).backgroundPosition;
+    const frame = getComputedStyle(dots[0]).opacity;
     return dots.every((dot) => {
-      const own = dot.getAnimations().filter((a) => a.animationName === "running-flow" || a.animationName === "running-glow");
-      return own.length === 2 && own.every((a) => a.startTime === 0) && getComputedStyle(dot).backgroundPosition === frame;
+      const own = dot.getAnimations().filter((a) => a.animationName === "running-pulse");
+      return own.length === 1 && own.every((a) => a.startTime === 0) && getComputedStyle(dot).opacity === frame;
     });
   }));
   await run(one);
@@ -557,7 +557,7 @@ const launch = async () => {
   await project().locator(":scope > .row .row-main").click();
   await page.locator(".kanban").waitFor();
   await run(two);
-  check(firstRunning && await synced(), "board and sidebar Beacons show the same frame even when sessions start at different times");
+  check(firstRunning && await synced(), "board and sidebar at-work dots breathe on the same frame even when sessions start at different times");
   await page.emulateMedia({ reducedMotion: "reduce" });
   const still = await until(() => running.evaluateAll((dots) => dots.length === 4 && dots.every((dot) => !dot.getAnimations().length)));
   check(still, "reduced motion keeps all running dots still");

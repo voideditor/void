@@ -99,9 +99,9 @@ tag their comments start with (their robot's `--muted`, as every icon's: Bot ico
 Labels (`--label-gray` … `--label-pink`: each a hue shift, a 134° gradient from its hue to its neighbour's, as are a row's
 `--dot-asking` and `--dot-new`) are the color a session's group has (called a group on screen, never a label); seven, no
 orange or blue, those being the asking and new-to-you dots' (the user's call, Dec 22: "they look identical to other states
-in the app"; a group saved in one takes its nearest, red or purple, or another no group has): a dot (`.label-dot`,
-`--dot` across) on its board row and its sidebar row (where its ⋯ is, while that's hidden), in the menus that pick one, and
-in the board's box (No group's ring while none's picked). A group's name is only in menus and tooltips, never on a row.
+in the app"; a group saved in one takes its nearest, red or purple, or another no group has). A sticky note (`.label-note`)
+shows that color on its board and sidebar rows and in the menus that pick one. A group's name is only in menus and
+tooltips, never on a row.
 
 ### Type
 
@@ -662,7 +662,7 @@ until the last one ends, even if the reply has finished. Past items and side cha
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a section's heading. On
-hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, its group's dot (where a priority was),
+hover or with the menu open, ⋯ replaces the time, keeping Just me visible. History, its group's note (where a priority was),
 who (a face, or Just me) and time each have a 24px column, even when empty, their centers 32px apart. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
 started (one an older version saved so) starts as a message is sent to it. On the board and in the sidebar, the
@@ -688,11 +688,11 @@ date are GitHub's, from its repository's PR list (their app shares it while it's
 by hand, so it says nothing of a merge), and only one not listed there is Open, or Merged once their task's Done. The line counts use each
 worktree's totals as shown in its tab (what it hasn't committed yet, since its last commit): the Main agent's, or its
 agents' added up, whichever's more (+N −M, `--text-sm`, `--added`
-and `--removed`, its digits tabular; no tooltip, they say what they are). Then its group's dot (Group dot, below). Then a
+and `--removed`, its digits tabular; no tooltip, they say what they are). Then its group's note (Group note, below). Then a
 teammate's Avatar (20, their name its tooltip). Your own sessions leave this column blank except for the Just me mark on
 private ones. The last column shows when you last wrote to it, 12 in from the row's end (24, right-aligned,
 `--text-sm` in `--faint`, refreshed every 20 s by `useNow`). Its
-buttons (See history, its group's dot, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
+buttons (See history, its group's note, its ⋯) show the pointing hand and the row the arrow, so a click on one reads apart
 from a click on the row, which opens the task. A bot's row (Bots)
 has the same columns, empty where it has nothing. Every row is a task of its own: none is ever under another's, nor has a
 branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
@@ -738,19 +738,22 @@ the next number: `billing-page-2`), its agents' branches (those with nothing lef
 request has only what's new (GitHub takes no more commits on a merged one); its earlier branches are kept as its own
 (`Worktree.past`), so their pull requests are still its, in See history.
 
-### Group dot — `.label-dot`, `LabelPicker`
+### Group note — `.label-note`, `LabelPicker`
 
 A session's group (the user's call, Dec 21: "groups should have both a color and a name, only color appears in the rows"):
 one each at most, every project's alike, kept on this computer (`labels.json`; called labels in the code, groups on
-screen). Its dot (`--dot` across, its color's hue shift: Labels, under Colors) in its row's group column, after its
-history, its status at the row's start (the user's call, Dec 22, back from trying them swapped: "i liked it more the
-original way"); your own row's
-a row button (`.task-label-button`, "Group" or "Group: Bugs" for screen readers): with none, No group's ring, only while
-its row's pointed at (hidden, not faded, so nothing else of the row's hover lags behind it); a teammate's, the dot alone
-(`.task-label-dot`), its name its tooltip. In the sidebar, the dot alone where its row's ⋯ is, while that's hidden (its
-group set from its menu's Group ›). Clicked, its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
-its dot, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
-Back, its name, its colors, seven, 18 across and 8 apart from where its name's words start (the user's call, Dec 22:
+screen). A filled sticky note (`LabelNote`, the user's pick, Dec 23) distinguishes it from a round activity dot. It's
+12px square (`--label-size`), corners a sixth of its side, in its group's hue shift (Labels, under Colors). The bottom
+right third folds up, shaded with 25% black (`--label-fold`). No group: `StickyNote` in outline, 14px in `--faint`.
+
+The note sits in its row's group column, after its history, its status at the row's start (the user's call, Dec 22, back
+from trying them swapped: "i liked it more the original way"). On your own row it's a row button (`.task-label-button`,
+"Group" or "Group: Bugs" for screen readers): with none, the outline only while its row's pointed at (hidden, not faded,
+so nothing else of the row's hover lags behind it); a teammate's, the note alone (`.task-label-note`), its name its tooltip.
+In the sidebar, the note alone where its row's ⋯ is, while that's hidden (its group set from its menu's Group ›).
+Click the board button for its picker (`LabelPicker`, a menu 240 wide): Search groups…, then No group and each group by
+its note, the one it's in picked out (dark when pointed at too), a pencil at its right while pointed at (its own page:
+Back, its name, its colors, seven notes, 18 across and 8 apart from where its name's words start (the user's call, Dec 22:
 "the colors are all the way up to the edge but have big spacing between"); its ⋯'s Delete group, red with a trash can, asked first while sessions are
 in it, "N sessions are in it. They’ll stay, in no group."), then New group… (Cancel and Create at its foot, or Enter), or
 New group “…” for a name typed that isn't one. A row's menu's Group › has the same: No group, each group, and a field to
@@ -1043,7 +1046,7 @@ Radix's menus, selects and context menus, and cmdk's lists: on `--input`, outlin
 tall (the user's calls: "menus need to be high info density"; Dec 20, the redesign's: "the size/spacing in the menu ... are
 better"; 28 till then), with `--radius-xs` corners, a key that picks one at the right in `--faint` (in a submenu too), as Keys draws it;
 a submenu's entry's key, if it has one, just before its chevron, as Effort's level is (Group G ›): pressed, it opens its
-submenu, the focus in it on its first entry, as → does (Group dot: the user's call, Dec 22). Every menu, select and list
+submenu, the focus in it on its first entry, as → does (Group note: the user's call, Dec 22). Every menu, select and list
 alike: the item pointed at (or come to by the keys) on `--hover`; the one picked, or on, on `--selected`, darker, and it
 stays so pointed at (the user's call, Dec 21), never a check; and as wide as what's in it, never narrowed to what opened it; longer than 420, or than the room there is
 (Radix's available height), it scrolls inside its border, never past the window's edge nor over most of the window: a list
@@ -1608,7 +1611,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   After the title, right-align the board’s uncommitted line counts and See history button. Omit either when
   absent. The rightmost slot shows ⋯ on hover or while the menu is open, never just for being the session shown (the
   user's call, Dec 22: "only do it on hover like everyting else"; Mathew's, Dec 20, had it there); while the ⋯ is hidden,
-  its group's dot (Group dot) is where it goes. The
+  its group's note (Group note) is where it goes. The
   title, counts and history stay
   in place. Every dot at work flows in step across all projects, including dots that appear later. Respect reduced motion.
   Both local and remote sidebar menus start with View on board (`ArrowUpRight`, V). It opens the project board,
@@ -1710,7 +1713,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   Priority (the user's call, Dec 21: "remove expansion of the input area completely on the board (no Name field, etc)").
   No group picker under the box (the user's calls, Dec 22: "remove the group picker thing under the chatbar it shoundt be there
   only in columns", "remove the label picker from the board"): a session it makes is in no group, put in one from its row's menu
-  (Group ›, or G then 1 to 9) or its dot on the board (Group dot). A click in the box around its words
+  (Group ›, or G then 1 to 9) or its note on the board (Group note). A click in the box around its words
   (its edge, the room by its buttons) puts the cursor in them, never losing it (every input box's: Composer's
   `focusNearest`); a click in the text places the caret there; a control keeps its action. A session's name is the
   model's: its first line stands in until the default model supplies an extremely brief title of one to four plain words,
@@ -1731,7 +1734,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   why does shift+enter not work in chat the same as it does in projectboard"); only their buttons differ.
   Just me is in Makes' color (the user's call, Dec 18: "should be just consistent look like how session option picker
   looks"). Makes is as wide as its picked choice's words, fitting them (the user's call, Dec 18: "it should fit naturally": kept as
-  wide as its widest choice, it left too much room after its mark). Below the box, its group's dot and the Worktree and Project
+  wide as its widest choice, it left too much room after its mark). Below the box, the Worktree and Project
   pickers sit on the left. The model and permissions stay together on the right and wrap if space runs out. Under the box,
   its pills' words are quieter than the box, `--muted`, `--text-sm` (the user's call, Dec 20, of the redesign's: "the
   colors/font of all the bottom row options are good"; their words and icons as they were). Every box's

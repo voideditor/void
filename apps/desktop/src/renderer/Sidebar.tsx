@@ -13,7 +13,7 @@ import { takesBots } from "./BoardBots";
 import { useOpenIn } from "./fileMenu";
 import { boardState, rowsOf, type BoardActions, type MenuContext, type Scope, type Statuses } from "./Kanban";
 import { menuOf, openRow, rowDetails, viewOnBoard } from "./rowMenus";
-import { LabelDot } from "./labels";
+import { LabelNote } from "./labels";
 import { ownsRow, toggleProject, useOpenProjects } from "./openProjects";
 import { NameInput } from "./NameInput";
 import { useNewProjectMenu } from "./newProject";
@@ -354,12 +354,12 @@ function TaskItem(props: { row: TaskRowData; selected: boolean; context: MenuCon
   }
   const menu = menuIn(row, context);
   const { lines, history } = rowDetails(row, context);
-  // Its label's dot where its ⋯ is, while the ⋯ isn't shown.
+  // Its group's sticky note where its ⋯ is, while the ⋯ isn't shown.
   const end = (
     <span className="row-end">
       {row.label && (
         <span className="row-mark">
-          <LabelDot color={row.label.color} />
+          <LabelNote color={row.label.color} />
         </span>
       )}
       <span className="row-buttons">

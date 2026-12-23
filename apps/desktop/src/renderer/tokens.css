@@ -67,9 +67,11 @@
   --bot-purple: #8250df;
   --bot-pink: #bf3989;
   /*
-   * Dots (labels', and a row's asking and new-to-you dots): each a hue shift, DeriveIt's, at 134° from its hue to its
+   * Group notes and a row's asking and new-to-you dots: each a hue shift, DeriveIt's, at 134° from its hue to its
    * neighbour's (the user's call, Dec 21: "i like hue shift a lot"). The same in light and dark.
    */
+  --label-size: 12px;
+  --label-fold: rgb(0 0 0 / 0.25);
   --label-gray: linear-gradient(134deg, #adb5bd, #868e96);
   --label-red: linear-gradient(134deg, #ff6b6b, #e64980);
   --label-yellow: linear-gradient(134deg, #ffd43b, #fab005);

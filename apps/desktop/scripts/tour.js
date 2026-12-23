@@ -71,8 +71,10 @@ write(WT, ".void/tests.json", JSON.stringify({
 write(WT, ".void/test-state.json", JSON.stringify({ "unit/cart": { state: "passed" }, "unit/checkout": { state: "failed", message: "Expected checkout([]) to throw 'empty'\n  at test/checkout.test.js:4:3" }, lint: { state: "passed" } }));
 
 fs.writeFileSync(path.join(DATA, "projects.json"), JSON.stringify([{ id: "p-shop", name: "shop", path: MAIN }, { id: "p-blog", name: "blog" }]));
-// Two groups, each by its dot in the box's group picker (kanban-box); no session's in one.
-fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: randomUUID(), name: "Checkout", color: "purple" }, { id: randomUUID(), name: "Bugs", color: "red" }]));
+// Two groups, their notes on the board, in the sidebar and in the group picker. Leave Round to cents ungrouped.
+const checkout = randomUUID();
+const bugs = randomUUID();
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: checkout, name: "Checkout", color: "purple" }, { id: bugs, name: "Bugs", color: "red" }]));
 fs.writeFileSync(path.join(DATA, "api-keys.json"), JSON.stringify({ anthropic: { encrypted: Buffer.from("sk-ant-e2e-fake-1234").toString("base64"), hint: "1234" } }));
 fs.writeFileSync(path.join(DATA, "chat-settings.json"), JSON.stringify({ autoApprove: true }));
 // Anthropic's models as models.dev has them, so Opus has its effort levels and its fast mode in the model menu.
@@ -87,7 +89,7 @@ const thread = (id, worktreePath, worktreeLabel, title, extra = {}) =>
   );
 const CHAT = randomUUID();
 // Its agent done since it was last shown: new to you, its row's blue dot.
-thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { finishedAt: at + 60_000, seenAt: at });
+thread(CHAT, WT, "checkout-flow", "Add the checkout flow", { labelId: checkout, finishedAt: at + 60_000, seenAt: at });
 // An unfinished checklist, paused between steps.
 const todos = [
   { content: "Round totals to cents", status: "completed" },
@@ -95,6 +97,7 @@ const todos = [
   { content: "Test half-cent amounts", status: "pending" },
 ];
 thread(randomUUID(), WT2, "fix-totals", "Fix totals", {
+  labelId: bugs,
   messages: [
     { id: randomUUID(), role: "user", text: "Totals should round to cents, half up.", createdAt: at },
     { id: randomUUID(), role: "assistant", text: "Totals round half up to cents now: **$10.005** is **$10.01**.", createdAt: at + 1, finished: true },
@@ -486,7 +489,7 @@ async function teamScreens() {
     await page.locator(".kanban .task-row").first().hover();
     await sleep(300);
     await shot("kanban-hover");
-    // Its group's dot clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
+    // Its group's note clicked: the picker; New group…, its page: its name and its colors (seven: no orange or blue, the
     // user's call, Dec 22).
     await page.locator(".kanban .task-row").first().locator(".task-label-button").click();
     await page.locator(".label-menu").waitFor();

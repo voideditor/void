@@ -9,7 +9,7 @@ import type { Statuses } from "./Kanban";
 import { LineCounts } from "./LineCounts";
 import { linesOf } from "./taskTabs";
 import { NameInput } from "./NameInput";
-import { LabelDot, LabelPicker } from "./labels";
+import { LabelNote, LabelPicker } from "./labels";
 import { PullRequestIcon } from "./PullRequestIcon";
 import { prsQuery, readPr, useReadMenu } from "./queries";
 import { OpeningRemote, readRemote } from "./remoteReads";
@@ -115,7 +115,7 @@ interface TaskRowProps {
   history: ReactNode;
   /** Its lines not committed (+N −M), its agents' branches' too. */
   lines: ReactNode;
-  /** Yours: its label's dot a button, its picker changing it (`labels`, all of them). */
+  /** Yours: its group's note a button, its picker changing it (`labels`, all of them). */
   relabel?: { labels: Label[]; onChange: (id: string | null) => void } | undefined;
 }
 
@@ -127,7 +127,7 @@ export function reachRow(row: Row): void {
 
 /**
  * A task's dot under its heading's icon, its title under its heading's name, then its uncommitted lines. Line counts end at
- * the same edge with or without history. Then its pull requests, its label's dot, who made it (or Just me) and when you
+ * the same edge with or without history. Then its pull requests, its group's note, who made it (or Just me) and when you
  * last wrote to it. The ⋯ covers the time on hover. No Run (the user's call, Dec 18).
  */
 export function TaskRow({ row, person, menu, renaming, selected, onRenamed, onOpen, history, lines, relabel }: TaskRowProps) {
@@ -270,15 +270,15 @@ export function RowHistory({ row, onOpen }: { row: Row; onOpen: (url: string) =>
 }
 
 /**
- * Its label's dot, where a priority was: yours, a button whose picker changes it (with none, a ring while the row's pointed
- * at, to give it one); a teammate's, the dot alone, its name its tooltip.
+ * Yours: a button whose picker changes the group (with none, an outline while the row's pointed at, to give it one).
+ * A teammate's: the sticky note alone, its name its tooltip.
  */
 function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskRowProps["relabel"] }) {
   const name = label ? `Group: ${label.name}` : "Group";
   if (relabel) {
     const button = (
       <button type="button" className="row-button task-label-button" aria-label={name} data-empty={label ? undefined : ""}>
-        <LabelDot color={label?.color} hollow={!label} />
+        <LabelNote color={label?.color} />
       </button>
     );
     return (
@@ -291,8 +291,8 @@ function RowLabel({ label, relabel }: { label: Label | undefined; relabel: TaskR
     <span className="task-label">
       {label && (
         <Tip label={label.name}>
-          <span className="task-label-dot" role="img" aria-label={name}>
-            <LabelDot color={label.color} />
+          <span className="task-label-note" role="img" aria-label={name}>
+            <LabelNote color={label.color} />
           </span>
         </Tip>
       )}

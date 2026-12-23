@@ -342,7 +342,7 @@ function kanbanRows() {
       title: box(title),
       lines: box(title?.querySelector(":scope > .line-counts")),
       history: box(row.querySelector(":scope > .task-history")),
-      // Its group's dot, where a priority was.
+      // Its group's note, where a priority was.
       groupCell: box(row.querySelector(":scope > .task-label")),
       creator: box(row.querySelector(":scope > .task-person")),
       added: text(title?.querySelector(":scope > .line-counts .added")),
@@ -432,8 +432,8 @@ function newChat() {
       // The box's + (AddFiles), first on its words' line, and its icon: the top of a column of icons down the box's left.
       plus: box(document.querySelector(".new-chat .composer-add")),
       plusIcon: box(document.querySelector(".new-chat .composer-add svg")),
-      // No group's dot under it (the user's call, Dec 22: "remove the group picker thing under the chatbar").
-      group: document.querySelector(".new-chat .label-dot") !== null,
+      // No group's note under it (the user's call, Dec 22: "remove the group picker thing under the chatbar").
+      group: document.querySelector(".new-chat .label-note") !== null,
     }
   );
 }
@@ -629,7 +629,7 @@ function checkKanban(theme, { rows, headings }) {
     counts.map((r) => [r.name, r.label.box.r, r.lines.x, r.lines.r, r.ghost, r.history, r.title.r]),
   );
   check(
-    // The group's dot after history, where a priority was.
+    // The group's note after history, where a priority was.
     rows.every((r) => [r.history, r.groupCell, r.creator, r.timeCell].every((cell, i) => cell?.w === 24 && cell.x === r.history.x + 32 * i)
       && (!r.prs || r.prs.cx === r.history.cx) && (!r.person || r.person.cx === r.creator.cx)),
     at("history, group, who and time columns are centered 32px apart with empty columns reserved"),
@@ -779,7 +779,7 @@ function checkNewChat(theme, nc) {
   const off = !nc
     ? ["no chats to go on with"]
     : !nc.plus || !nc.plusIcon || nc.group
-      ? [nc.group ? "a group's dot under the box" : "no + in the box"]
+      ? [nc.group ? "a group's note under the box" : "no + in the box"]
       : [
           ...offCenter(nc.items.map((i) => [`"${i.label.text}" logo`, i.icon, i.label])),
           ...offPixels(nc.items.flatMap((i) => [[`"${i.label.text}"`, i.box, "xyh"], [`"${i.label.text}" logo`, i.icon, "yh"]])),

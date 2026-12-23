@@ -1119,9 +1119,9 @@ svg {
   background: var(--running);
 }
 
+/* The dot leaving (its place's ::before) only fades (IconIn, below): a pulse would take its opacity over. */
 @media (prefers-reduced-motion: no-preference) {
-  .activity-dot[data-activity="running"],
-  [data-icon-was="running"]::before {
+  .activity-dot[data-activity="running"] {
     animation: running-pulse 3s ease-in-out infinite;
   }
 }

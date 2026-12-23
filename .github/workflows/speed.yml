@@ -1,7 +1,7 @@
 name: speed
 
 # Time desktop interactions (speed.js), a hundred chats and 28 previews (load.js), and large side tabs (load-side.js);
-# and measure what freezes the app (freeze.js: each action's longest frame and where its time went, nothing it fails on).
+# and check that nothing freezes (freeze.js: how long each action holds the page, on a turn of 549 files, and where its time went).
 # Each gets a Mac to itself, calibrates its timing limits on that runner, and posts times in the run summary. These
 # checks are excluded from the sharded e2e suite. Run on every pull request (the required speed check must report
 # even for docs-only changes), pushes to main that touch the app or the tests, and manual dispatch.

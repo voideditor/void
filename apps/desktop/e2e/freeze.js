@@ -1,13 +1,13 @@
-// What freezes the app, measured on a Mac of its own in CI (.github/workflows/speed.yml): what someone does who's used Void
+// Nothing freezes (docs/design.md), on a Mac of its own in CI (.github/workflows/speed.yml): what someone does who's used Void
 // for months, on what that leaves. A chat of about 28 MB (300 messages, most of it files read whole, tool output it shows a
-// line of), its last turn's edits some 60 files of the app's own code (12000 lines, one in five of them changed) and a
-// generated file of 1500 lines, all changed, as a big refactor's are. For each action: how long till it shows; the longest
-// frame meanwhile (the Long Animation Frames API: as long as a click or a key then waits) and what started it; the frames of
-// 50 ms or more and their blocking time in all; how long the main process's loop was held (it carries input to the window
-// too); and where both processes' time went, by our code (its nearest function in src/, by the build's source maps:
-// VOID_SOURCEMAP=1 at the build) and by what ran itself.
-// Measures, nothing it fails on yet: they're what the work to make nothing freeze goes by. Its profiles are kept in its
-// scratch folder (profiles/: open them in Chrome's DevTools, Performance), its numbers in freeze.json there.
+// line of), its last turn's changes a merge's: 549 files, some 90000 lines of diff (the biggest of the user's own turns, Dec 23;
+// one in eight of those changed 400 files or more), a lock file's last lines among them. For each action: how long till it
+// shows; how long the page was held at most (as long as a click or a key then waits: the Long Animation Frames API) and what
+// by; how long the main process's loop was (it carries input to the window too); and where both processes' time went, by our
+// code (its nearest function in src/, by the build's source maps: VOID_SOURCEMAP=1 at the build) and by what ran itself.
+// What's done with changes must never hold the page past HELD, however many there are. The rest (a long chat's) is measured,
+// for the work to come. Its profiles are kept in its scratch folder (profiles/: open them in Chrome's DevTools, Performance),
+// its numbers in freeze.json there.
 // Usage: node e2e/freeze.js
 const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
@@ -16,6 +16,11 @@ const { seed, launch, turnEdits } = require("./lib/world");
 const { installTimer, calibration } = require("./lib/timing");
 const { watch, sleep } = require("./lib/load");
 const { profiler, pageMapped } = require("./lib/profile");
+
+/** The longest the page may be held by what's done with changes, in ms, on the Mac the limits are for: a frame late or two, never felt. */
+const HELD = 50;
+/** calibration()'s time on that Mac (speed.js's REFERENCE). */
+const REFERENCE = 23;
 
 // ---- the data: the shop world (lib/world.js), and a task in it whose chat is long and whose last turn was big
 const world = seed("freeze");
@@ -27,25 +32,28 @@ const put = (file, text) => {
   fs.writeFileSync(path.join(BIG, file), text);
 };
 
-// The turns' files: the app's own .ts and .tsx, as real code to color, 60 to 700 lines each; the last turn's the first of
-// them till 12000 lines, and a generated file all changed; the turn before's the next, till 6000 more. Before each turn,
-// every tenth line from the fourth not there yet and every tenth from the eighth different.
+// The turns' files: the app's own .ts and .tsx, as real code to color, 60 to 300 lines each; the last turn's 548 of them (each
+// several times, under a name of its own) and a lock file's last lines; the turn before's, 31. Before each turn, every tenth
+// line from the fourth not there yet and every tenth from the eighth different.
 const SRC = path.join(__dirname, "..", "src");
-const [lastFiles, earlierFiles] = [[], []];
-let total = 0;
-for (const file of fs.readdirSync(SRC, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".d.ts")).sort()) {
+const own = fs.readdirSync(SRC, { recursive: true }).filter((f) => /\.tsx?$/.test(f) && !f.endsWith(".d.ts")).sort().flatMap((file) => {
   const text = fs.readFileSync(path.join(SRC, file), "utf8");
   const lines = text.split("\n").length;
-  if (lines < 60 || lines > 700) continue;
-  (total < 12000 ? lastFiles : earlierFiles).push({ file: path.join("src", file).split(path.sep).join("/"), text });
-  total += lines;
-  if (total >= 18000) break;
-}
-const sources = [...lastFiles, ...earlierFiles];
+  return lines >= 60 && lines <= 300 ? [{ file: file.split(path.sep).join("/"), text }] : [];
+});
+/** The `i`th of a turn's files: its folder and its name its own (`week3/renderer/scroll-3.ts`). */
+const copy = (i, folder) => {
+  const { file, text } = own[i % own.length];
+  const n = Math.floor(i / own.length);
+  return { file: `${folder}${n}/${file.replace(/(\.\w+)$/, `-${n}$1`)}`, text };
+};
+const lastFiles = Array.from({ length: 548 }, (_, i) => copy(i, "week"));
+const earlierFiles = Array.from({ length: 31 }, (_, i) => copy(i * 3, "before"));
+const sources = [...lastFiles.slice(0, 60), ...earlierFiles];
 const before = (text) => text.split("\n").flatMap((line, i) => (i % 10 === 3 ? [] : i % 10 === 7 ? [`${line} // was`] : [line])).join("\n");
-const generated = (salt) => Array.from({ length: 1500 }, (_, i) => `export const message${i} = { id: ${i}, text: "${salt} ${i}", seen: ${i % 3 === 0} };`).join("\n") + "\n";
-for (const { file, text } of sources) put(file, before(text));
-put("src/generated/messages.ts", generated("old"));
+const lock = (salt) => Array.from({ length: 5450 }, (_, i) => `  package-${i}@1.0.${i > 5430 ? salt : 0}:\n    resolution: {integrity: sha512-${"0123456789abcdef".repeat(5)}}`).join("\n") + "\n";
+for (const { file, text } of [...lastFiles, ...earlierFiles]) put(file, before(text));
+put("lock.yaml", lock(1));
 git(BIG, "add", "-A");
 git(BIG, "commit", "-qm", "Before the turns");
 /** A turn's files as it left them, its edits (Message.edits) kept by a checkpoint; committed after, as an agent's work is. */
@@ -59,7 +67,7 @@ const turn = (files, also = () => {}) => {
 };
 const earlierEdits = turn(earlierFiles);
 // Nothing's left uncommitted, so no Changes open with the chat by themselves.
-const edits = turn(lastFiles, () => put("src/generated/messages.ts", generated("new")));
+const edits = turn(lastFiles, () => put("lock.yaml", lock(2)));
 
 // The chat: 150 exchanges, each reply reading a file of 180 KB whole, with code and file names in its words; the last one's
 // turn the big one.
@@ -98,7 +106,7 @@ console.log(`The chat: ${messages.length} messages, ${mb} MB. Its last turn: ${l
 /** A turn's file well down its list (`share` of the way), the only one of its name (Changes' Files menu lists names). */
 const far = (turnEdits, share) => {
   const named = (f) => turnEdits.files.filter((g) => path.basename(g.path) === path.basename(f.path)).length === 1;
-  const unique = turnEdits.files.filter((f) => named(f) && f.status !== "deleted" && !f.path.includes("generated"));
+  const unique = turnEdits.files.filter((f) => named(f) && f.status !== "deleted" && f.path !== "lock.yaml");
   return unique[Math.min(unique.length - 1, Math.floor(unique.length * share))];
 };
 
@@ -110,7 +118,9 @@ const far = (turnEdits, share) => {
   const probe = await profiler(app, page, cdp, loop, path.join(WORK, "profiles"));
   await probe.quiet();
   const calibrated = await page.evaluate(calibration, 33);
-  console.log(`This Mac's calibration: ${calibrated} ms (speed.js's limits are for 23 ms). Frames watched: ${probe.kind}. The page's source maps: ${pageMapped() ? "yes" : "no (build with VOID_SOURCEMAP=1 for our functions' names)"}.`);
+  const slower = Math.max(1, calibrated / REFERENCE);
+  const most = Math.round(HELD * slower);
+  console.log(`This Mac's calibration: ${calibrated} ms (${REFERENCE} ms on the Mac the limits are for): each limit × ${slower.toFixed(2)}, ${most} ms. Frames watched: ${probe.kind}. The page's source maps: ${pageMapped() ? "yes" : "no (build with VOID_SOURCEMAP=1 for our functions' names)"}.`);
   console.log("Both processes are profiled throughout (a sample each 0.5 ms), which adds a little to every time.\n");
 
   const results = [];
@@ -127,9 +137,9 @@ const far = (turnEdits, share) => {
     }).catch((err) => ({ unreadable: err.message }));
   /**
    * `act` (what the user does, giving how long till it showed if it's timed, or words on how it went), measured till the page
-   * has been quiet a moment.
+   * has been quiet a moment. `never`: it may never hold the page past the limit.
    */
-  const measure = async (what, act) => {
+  const measure = async (what, act, { never = false } = {}) => {
     const name = `${String(results.length + 1).padStart(2, "0")}-${what.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40)}`;
     try {
       await probe.quiet();
@@ -138,7 +148,7 @@ const far = (turnEdits, share) => {
       await probe.quiet();
       const got = await probe.stop(name);
       const { shown = null, note = null } = typeof out === "number" ? { shown: out } : typeof out === "string" ? { note: out } : (out ?? {});
-      results.push({ what, shown, ...(note && { note }), ...got });
+      results.push({ what, shown, never, ...(note && { note }), ...got });
       report(results.at(-1));
     } catch (err) {
       failed++;
@@ -160,9 +170,11 @@ const far = (turnEdits, share) => {
   };
   const top = (list, n, least = 5) => list.filter(([, ms]) => ms >= least).slice(0, n).map(([label, ms]) => `${ms} ms ${label}`).join(" · ") || "nothing over 5 ms";
   const report = (r) => {
-    const frame = r.longest ? `longest frame ${r.longest.duration} ms (input waited ${r.longest.blocking} ms; layout ${r.longest.layout} ms${r.longest.by ? `; started by ${r.longest.by}` : ""})` : "no frame of 50 ms or more";
-    console.log(r.what);
-    console.log(`  ${r.shown === null ? "" : `shown in ${r.shown} ms · `}${frame} · ${r.frames} long frames, ${r.blocking} ms blocking in all · main process held ${r.main.max} ms`);
+    const over = r.never && r.held > most;
+    if (over) failed++;
+    const frame = r.longest ? `longest frame ${r.longest.duration} ms (layout ${r.longest.layout} ms${r.longest.by ? `; started by ${r.longest.by}` : ""})` : "no frame of 50 ms or more";
+    console.log(`${r.never ? (over ? "FAIL " : "ok   ") : ""}${r.what}`);
+    console.log(`  ${r.shown === null ? "" : `shown in ${r.shown} ms · `}page held ${r.held ? `${r.held} ms` : "under 50 ms"}${r.never ? ` (at most ${most})` : ""} · ${frame} · ${r.frames} long frames, ${r.blocking} ms blocking in all · main process held ${r.main.max} ms`);
     if (r.note) console.log(`  ${r.note}`);
     console.log(`  page, by our code: ${top(r.page.ours, 5)}`);
     console.log(`  page, itself:      ${top(r.page.itself, 5)}`);
@@ -184,7 +196,7 @@ const far = (turnEdits, share) => {
     const top = box?.querySelector(".diff") ? box.getBoundingClientRect().top : NaN;
     return top >= view.top - 60 && top < view.bottom - 40;
   };
-  const shownArgs = (file) => [path.basename(file.path), path.dirname(file.path)];
+  const shownArgs = (file) => [path.basename(file.path), path.dirname(file.path).replace(/^\.$/, "")];
   /** A file gone to (`act`, timed till it shows), and where it ended up: at the top, or how far below it, once all's quiet. */
   const goTo = async (act, file) => {
     const shown = await timed(act, fileShown, shownArgs(file));
@@ -220,17 +232,34 @@ const far = (turnEdits, share) => {
   await measure("back to its board", async () => timed(await clickOn(projectRow), boardShown));
   await measure(`the ${mb} MB chat opened again, pointed at first (read ahead)`, async () => timed(await clickOn(row), chatShown, TITLE));
 
-  // ---- a turn's files (its card shows four), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
+  // ---- a turn's files (its card shows four, then all), each gone to in Changes beside the chat; and ones far down, from Changes' Files menu
   const cardFile = (file) => page.locator(`.messages:not([hidden]) .turn-edits-file[data-path="${file.path}"]`);
+  const more = page.locator(".messages:not([hidden]) .turn-edits").last().locator(".turn-edits-more");
   const filesPill = page.locator('.side .review-bar button.pill[aria-label="Files"]');
   const menuItem = (file) => page.locator(".menu .menu-item", { has: page.locator(`.label:text-is("${path.basename(file.path)}")`) });
   const menuOpen = () => document.querySelectorAll(".menu .menu-item").length > 20;
+  const NEVER = { never: true };
+  /** A file of the turn's brought in sight in the open Files menu, as its first letters typed do: not all of a long one is drawn. */
+  const inMenu = async (file) => {
+    await page.keyboard.type(path.basename(file.path), { delay: 15 });
+    await menuItem(file).waitFor({ timeout: 10000 });
+    return menuItem(file);
+  };
+  const rowsShown = (n) => [...document.querySelectorAll(".messages:not([hidden]) .turn-edits")].at(-1).querySelectorAll(".turn-edits-file").length > n;
+  await measure(`the last turn's See more (${lines(edits)})`, async () => timed(await clickOn(more), rowsShown, 4), NEVER);
+  await more.click();
   const [first, second] = [edits.files[3], edits.files[1]];
-  await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => goTo(await clickOn(cardFile(first)), first));
-  await measure("another file under it picked, Changes on the turn already", async () => goTo(await clickOn(cardFile(second)), second));
-  await measure(`Changes' Files menu opened (${edits.count} files)`, async () => timed(await clickOn(filesPill), menuOpen));
+  await measure(`a file under the last turn picked (${lines(edits)}): Changes open beside the chat on the turn, gone to it`, async () => goTo(await clickOn(cardFile(first)), first), NEVER);
+  await measure("another file under it picked, Changes on the turn already", async () => goTo(await clickOn(cardFile(second)), second), NEVER);
+  await measure(`Changes' Files menu opened (${edits.count} files)`, async () => timed(await clickOn(filesPill), menuOpen), NEVER);
   const deep = far(edits, 0.75);
-  await measure("a file far down picked from it, gone to (the turn's colors worked out while it was idle)", async () => goTo(await clickOn(menuItem(deep)), deep));
+  await measure("a file far down picked from it, gone to", async () => goTo(await clickOn(await inMenu(deep)), deep), NEVER);
+  const locked = { path: "lock.yaml" };
+  await measure("the lock file's 11000 lines' last few, picked", async () => {
+    await filesPill.click();
+    await page.waitForFunction(menuOpen, null, { timeout: 10000 });
+    return goTo(await clickOn(await inMenu(locked)), locked);
+  }, NEVER);
   // The turn before: its card's file, then at once (nothing idle between) one far down it.
   const [earlier, earlierDeep] = [earlierEdits.files[2], far(earlierEdits, 0.8)];
   await measure(`a file under the turn before picked (${lines(earlierEdits)}), then at once one far down it from the Files menu (shown: that one's time)`, async () => {
@@ -240,15 +269,65 @@ const far = (turnEdits, share) => {
       await page.waitForFunction(menuOpen, null, { timeout: 10000 });
     });
     return step(`${earlierDeep.path} from it`, async () => goTo(await clickOn(menuItem(earlierDeep)), earlierDeep));
-  });
-  await measure("the changes scrolled back up through: 30 turns of the wheel, 600 px each, 50 ms apart", async () => {
+  }, NEVER);
+  await cardFile(second).click();
+  await page.waitForFunction(fileShown, shownArgs(second));
+  /** Whether any of the view is a part's room alone, not drawn (near.tsx), while `act` goes on. */
+  const neverBlank = async (act) => {
+    await page.evaluate(() => {
+      window.__blank = 0;
+      window.__watching = true;
+      const look = () => {
+        const view = document.querySelector(".side .review .changes").getBoundingClientRect();
+        for (const room of document.querySelectorAll(".side .review .changes [data-room]")) {
+          const at = room.getBoundingClientRect();
+          if (Math.min(at.bottom, view.bottom) - Math.max(at.top, view.top) > 1) window.__blank++;
+        }
+        if (window.__watching) requestAnimationFrame(() => setTimeout(look, 0));
+      };
+      look();
+    });
+    await act();
+    const blank = await page.evaluate(() => ((window.__watching = false), window.__blank));
+    if (blank) throw new Error(`the view was blank in ${blank} places`);
+    return "never blank";
+  };
+  await measure("the changes scrolled through: 40 turns of the wheel, 1500 px each, 40 ms apart", async () => {
     const box = await page.locator(".side .review .changes").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let i = 0; i < 30; i++) {
-      await page.mouse.wheel(0, -600);
-      await sleep(50);
+    return neverBlank(async () => {
+      for (let i = 0; i < 40; i++) {
+        await page.mouse.wheel(0, 1500);
+        await sleep(40);
+      }
+    });
+  }, NEVER);
+  const found = () => /^[1-9]\d*\/\d+\+?$/.test(document.querySelector('[data-pane="side"] .find-count')?.textContent ?? "");
+  await measure("⌘F in the changes: a word typed at once, found in all of them", async () => {
+    await page.locator(".side .review .changes").dispatchEvent("pointerdown");
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.webContents.send("app:command", "find", false)));
+    await page.locator('[data-pane="side"] .find-input').waitFor();
+    return timed(() => page.keyboard.insertText("useLayoutEffect"), found);
+  }, NEVER);
+  await measure("and on through 20 of what it found, 100 ms apart", async () => {
+    for (let i = 0; i < 20; i++) {
+      await page.keyboard.press("Enter");
+      await sleep(100);
     }
-  });
+    return page.locator('[data-pane="side"] .find-count').textContent();
+  }, NEVER);
+  await page.keyboard.press("Escape");
+  // As the turn's being made: the same changes not committed yet, a file of them edited every second.
+  git(BIG, "reset", "-q", "--soft", "HEAD~1");
+  await page.locator('.side .review-bar button.pill[aria-label="Changes shown"]').click();
+  await page.locator(".menu .menu-item", { hasText: "Uncommitted" }).click();
+  await page.waitForFunction((n) => document.querySelector('.side .review-bar button[aria-label="Files"] .pill-label')?.textContent === `${n} files` && document.querySelector(".side .review-bar .pill-label")?.textContent === "Uncommitted", edits.count, { timeout: 60000 });
+  await measure(`20 s of an agent editing them, not committed yet: a line more in one of the ${edits.count} files each second, read again every 5`, async () => {
+    for (let i = 0; i < 20; i++) {
+      fs.appendFileSync(path.join(BIG, edits.files[i * 7].path), `export const edited${i} = ${i};\n`);
+      await sleep(1000);
+    }
+  }, NEVER);
 
   // ---- the chat's box: typed in; then a message sent and replied to (the reply saves the whole chat)
   const box = page.locator(".thread-composer textarea");
@@ -271,13 +350,31 @@ const far = (turnEdits, share) => {
   });
   await measure("10 s of nothing, the chat and the turn's changes shown (what they poll)", () => sleep(10000));
 
+  // ---- the app's own log of its freezes (main/freezes.ts): the page held on purpose, noted, with what ran; and the main process
+  const logged = async (where) => {
+    const file = path.join(DATA, "freezes.jsonl");
+    for (let i = 0; i < 40; i++) {
+      const lines = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line)) : [];
+      const line = lines.findLast((l) => l.where === where && l.ms >= 500);
+      if (line) return line;
+      await sleep(100);
+    }
+    return null;
+  };
+  await page.evaluate(() => new Promise((done) => setTimeout(() => { const t = performance.now(); while (performance.now() - t < 700); done(); }, 50)));
+  await app.evaluate(() => { const t = Date.now(); while (Date.now() - t < 1200); });
+  const noted = { page: await logged("page"), main: await logged("main") };
+  const right = !!noted.page && Array.isArray(noted.page.by) && !!noted.page.version && !!noted.main;
+  if (!right) failed++;
+  console.log(`${right ? "ok   " : "FAIL "}the app notes its own freezes, the page's and the main process's: ${JSON.stringify(noted)}`);
+
   // ---- all of it, the longest frame first
   const done = results.filter((r) => !r.error);
   console.log("\nThe actions, the longest frame first:");
-  console.log("longest frame  blocking  main held  shown     action");
-  for (const r of [...done].sort((a, b) => (b.longest?.duration ?? 0) - (a.longest?.duration ?? 0))) {
+  console.log("page held  longest frame  main held  shown     action");
+  for (const r of [...done].sort((a, b) => b.held - a.held || (b.longest?.duration ?? 0) - (a.longest?.duration ?? 0))) {
     const cell = (n, w = 9) => `${n === null || n === undefined ? "–" : `${n} ms`}`.padStart(w);
-    console.log(`${cell(r.longest?.duration ?? 0, 13)}  ${cell(r.blocking, 8)}  ${cell(r.main.max)}  ${cell(r.shown, 8)}  ${r.what}`);
+    console.log(`${cell(r.held || null)}  ${cell(r.longest?.duration, 13)}  ${cell(r.main.max)}  ${cell(r.shown, 8)}  ${r.what}${r.never && r.held > most ? "  (too long)" : ""}`);
   }
   const sized = (e) => ({ files: e.count, added: e.added, removed: e.removed });
   fs.writeFileSync(path.join(WORK, "freeze.json"), JSON.stringify({ calibrated, chat: { messages: messages.length, mb: Number(mb) }, turns: [sized(edits), sized(earlierEdits)], results }, null, 2));
@@ -285,6 +382,7 @@ const far = (turnEdits, share) => {
   if (pageErrors.length) console.log(`\nErrors in the page:\n  ${pageErrors.slice(0, 10).join("\n  ")}`);
   console.log(`\nProfiles and freeze.json in ${WORK}`);
   await app.close();
+  console.log(failed ? `\n${failed} failed: held the page past ${most} ms, or didn't get there` : "\nall passed");
   process.exit(failed ? 1 : 0);
 })().catch((err) => {
   console.error(err);

@@ -30,9 +30,9 @@ disable buttons and change labels only after the user selects a path. Cancel mus
 - Read failures with `gh pr checks <pr>` and `gh run view <run> --log-failed`; a failed share's logs and screenshots are
   its artifact (`gh run download <run>`).
 - The timed tests aren't in that run: `speed.js` (how fast the app answers), `load.js` (a hundred chats, long threads and
-  many previews), `load-side.js` (large side tabs), and `freeze.js` (what freezes the app: each action's longest frame
-  on a 28 MB chat and a big turn's changes, and which of our functions its time went to; it measures, failing nothing).
-  Run them only in GitHub Actions. `.github/workflows/speed.yml` runs each on its own Mac, in parallel, on every pull
+  many previews), `load-side.js` (large side tabs), and `freeze.js` (nothing freezes: how long each action holds the page,
+  on a turn of 549 files and a 28 MB chat, and which of our functions its time went to; what's done with changes fails past
+  50 ms, on the Mac the limits are for). Run them only in GitHub Actions. `.github/workflows/speed.yml` runs each on its own Mac, in parallel, on every pull
   request and each push to main that changes the app; by hand, `gh workflow run speed.yml --ref <branch>`. freeze.js's
   CPU profiles are its run's artifact.
 - After a UI change, run the jitter sweep of the part it's in (`-f checks=jitter-boards`, `jitter-chat`, `jitter-side`,

@@ -199,6 +199,8 @@ async function profiler(app, page, cdp, loop, dir) {
       fs.writeFileSync(path.join(dir, `${name}-main.cpuprofile`), JSON.stringify(mainProfile));
       const longest = frames.reduce((a, f) => (f.duration > (a?.duration ?? 0) ? f : a), null);
       return {
+        // How long the page was held at most: how long a click or a key waited, had it come then (0: never past 50 ms).
+        held: Math.round(Math.max(0, ...frames.map((f) => (f.blocking > 0 ? f.blocking + 50 : 0)))),
         longest: longest && { duration: Math.round(longest.duration), blocking: Math.round(longest.blocking), layout: Math.round(longest.layout), by: longest.by },
         frames: frames.length,
         blocking: Math.round(frames.reduce((sum, f) => sum + f.blocking, 0)),

@@ -15,6 +15,7 @@ import { readDrafts } from "./composerDrafts";
 import { ConfirmProvider } from "./ConfirmDialog";
 import { TeamLimitDialog } from "./TeamLimitDialog";
 import { ConnectGitHubProvider } from "./ConnectGitHub";
+import { installFreezeLog } from "./freezes";
 import { onGettingStarted } from "./gettingStarted";
 import { installTextUndo } from "./textUndo";
 import { installScrollbars } from "./scroll";
@@ -25,6 +26,7 @@ import { VoidBraille } from "./ui/VoidBraille";
 import "./styles.css";
 
 document.documentElement.dataset.platform = platform;
+installFreezeLog();
 // Show the ring on Tab, and in a newly opened modal until the first pointer press (styles.css).
 document.addEventListener("keydown", (event) => {
   if (event.key === "Tab") document.documentElement.toggleAttribute("data-tabbing", true);

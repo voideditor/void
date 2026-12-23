@@ -375,6 +375,9 @@ const server = http.createServer((req, res) => {
     const title = page.locator(".asks .asks-title").last();
     await title.locator(".asks-outside").waitFor({ timeout: 15000 });
     const shown = await title.textContent();
+    // As it asks, the reply's activity line fades out and its row closes (.reply-left), moving the card: pointed at only once
+    // the line's gone, else the pointer's left off the path before its tooltip's delay is up and none opens.
+    await page.waitForFunction(() => !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.reply-pending, .reply-left)"), null, { timeout: 5000 });
     await title.locator(".asks-outside-path").hover();
     const tip = await page.locator(".tooltip").innerText({ timeout: 5000 }).catch(() => "");
     await page.mouse.move(0, 0);

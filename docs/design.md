@@ -829,7 +829,8 @@ updates and messages sent after the reply that wrote it (the user's call, Dec 22
 thinking"; till then, from Dec 22, it stayed above a message sent after that reply). Its line says Plan alone, never how far
 it's got (the user's call, Dec 22: "dont say plan5 of 8 done leave that off just say plan"), and never folds: its steps are
 always shown under it ("Plan 4 of 7 done shouldnt be collapsible"); an earlier version of it, in the reply that wrote it, is a
-line saying how far it had got ("Plan · 3 of 7 done"), which opens to its steps. The checklist
+line saying what was done, "Made a plan" while none of its steps is done (a first plan, or one begun again), else "Updated the
+plan" (the user's call, Dec 23, over "Plan · 3 of 7 done"), which opens to its steps as they were. The checklist
 scrolls internally above 70% of the window's height (the user's call, Dec 20: "a very tall max height").
 Its step icons are all gray (`--faint`): a solid disc with its check cut out done (`StepDoneIcon`; the user's call, Dec 22:
 "it shoud have solid checkmarks not hollow"), `CircleX` cancelled, `Circle` to do, a plain solid ring (the user's call, Dec

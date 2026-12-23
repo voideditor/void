@@ -96,10 +96,15 @@ const waitedFor = (i: Input) => {
 const filesOf = (i: Input) => (Array.isArray(i.files) ? i.files.map(str) : []);
 const todosOf = (i: Input) => (Array.isArray(i.todos) ? i.todos : []).filter(isRecord)
   .map((t) => ({ content: str(t.content), status: str(t.status) })).filter((t) => t.content.trim());
+/**
+ * A plan's version in the reply that wrote it, what was done first (the user's call, Dec 23: "is there a better way to say
+ * this?" of "Plan · 4 of 7 done"): Made a plan, while none of its steps is done (a first one, or one begun again); then
+ * Updated the plan. How far it's got is in its steps, opened.
+ */
 const plan: Describe = (i) => {
   const todos = todosOf(i);
-  if (!todos.length) return step(ListTodo, "Update", "the plan");
-  return named(ListTodo, `Plan · ${todos.filter((t) => t.status === "completed").length} of ${todos.length} done`);
+  if (!todos.length || todos.some((t) => t.status === "completed")) return step(ListTodo, "Update", "the plan");
+  return named(ListTodo, "Made a plan");
 };
 const questions: Describe = (i) => {
   const all = Array.isArray(i.questions) ? i.questions.filter(isRecord) : [];

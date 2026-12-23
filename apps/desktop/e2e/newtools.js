@@ -428,7 +428,7 @@ const server = http.createServer((req, res) => {
   await ask(A, tool("todo_write", plan(["completed", "completed", "pending"])));
   check((await planAtEnd(2)) && (await currentPlan.locator("..").evaluate(last)), "a new unfinished plan takes its place, at the end again, below the follow-up, open");
   check(
-    (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Plan · 1 of 3 done" &&
+    (await inline.count()) === 1 && (await inline.locator(".tool-call-title").innerText()) === "Updated the plan" &&
       (await inline.getAttribute("data-state")) === "closed" && (await inline.locator(".todo-step").count()) === 0,
     "only the earlier plan is folded into its reply",
   );
@@ -442,7 +442,7 @@ const server = http.createServer((req, res) => {
     { current: await currentPlan.count(), inline: await inline.count() },
   );
   ({ reply } = await ask(A, tool("todo_write", plan(["completed", "completed", "completed"]))));
-  const finished = reply.locator('.todo[data-state="closed"]', { hasText: "Plan · 3 of 3 done" });
+  const finished = reply.locator('.todo[data-state="closed"]', { hasText: "Updated the plan" });
   check(
     !(await page.locator(".messages:visible .chat-plan").count()) && (await inline.count()) === 3 && (await finished.isVisible()),
     "a completed plan folds into its own reply without bringing back an older plan at the bottom",

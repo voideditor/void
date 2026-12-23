@@ -260,7 +260,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
     return [css.opacity, css.outlineStyle, css.backgroundColor, css.color, css.padding, css.borderRadius, el.getAnimations().length, bubble.getAnimations().length];
   };
   assert.deepEqual(await sent("Second burst").evaluate(look), await sent("Review checkout").evaluate(look));
-  const helper = log.getByText("Background agent Helper says", { exact: true });
+  const helper = log.getByText("Received a message from Helper", { exact: true });
   assert.equal(await helper.count(), 0);
   await control.evaluate((c, id) => c.request(id), id);
   const card = log.locator(".messages-inner > .asks");
@@ -317,7 +317,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   const group = log.locator(".tool-group").nth(1);
   const toggle = group.locator(".tool-group-head");
   assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-  assert.equal(await log.getByText("Background agent Refunds says").count(), 0);
+  assert.equal(await log.getByText("Received a message from Refunds").count(), 0);
   await toggle.click();
   await group.locator(".tool-call-title").nth(updates.length).waitFor({ state: "attached" });
   assert.equal(await log.locator(".user-message", { hasText: "Background agent" }).count(), 0);
@@ -338,13 +338,16 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   assert.equal(await toggle.getAttribute("aria-expanded"), "true");
   await log.locator(".reply-pending", { hasText: "Thinking" }).waitFor();
   await plan(4);
-  await log.locator(".chat-plan").getByText("Plan · 4 of 5 done").waitFor();
+  // The plan at the chat's end, its line Plan alone: 4 of its 5 steps done.
+  await log.locator(".chat-plan .todo-step.completed").nth(3).waitFor();
   await thinkingAfterPlan.waitFor();
-  const titles = ["Read cart.ts", "Plan · 3 of 5 done", ...updates.map((s) => s.split("\n")[0].slice("[agent report] ".length)), "Read totals.ts"];
+  // Each line what happened first: the plan's earlier version, "Updated the plan"; a report, what was received and from whom.
+  const said = (who) => `Received a message from ${who}`;
+  const titles = ["Read cart.ts", "Updated the plan", "Received the result from Agent 1", said("Agent 4"), ...Array.from({ length: 14 }, (_, i) => said(i % 2 ? "Shipping" : "Refunds")), "Read totals.ts"];
   assert.deepEqual(await group.locator(".tool-call-title").allTextContents(), titles);
-  await group.getByText("Plan · 3 of 5 done").click();
+  await group.getByText("Updated the plan").click();
   assert.deepEqual(await group.locator(".todo-step.completed").allTextContents(), ["Totals", "Refunds", "Tax"]);
-  await group.getByText("Background agent Refunds says").first().click();
+  await group.getByText("Received a message from Refunds").first().click();
   await group.locator(".tool-call-report").getByText("Finding 0").waitFor();
   await toggle.click();
   assert.deepEqual(await log.locator(".user-message .message-text, .reply .tool-group-title").allTextContents(),
@@ -363,7 +366,7 @@ test("messages that steer a reply (the app's, agents', other chats'), taken in a
   await log.locator(".chat-plan").waitFor({ state: "detached" });
   assert.equal(await fees.locator(".tool-group-head").getAttribute("aria-expanded"), "true");
   await rows.nth(3).waitFor();
-  assert.deepEqual(await rows.allTextContents(), ["Plan · 4 of 5 done", "Read fees.ts", "Read rates.ts", "Plan · 5 of 5 done"]);
+  assert.deepEqual(await rows.allTextContents(), ["Updated the plan", "Read fees.ts", "Read rates.ts", "Updated the plan"]);
   await emit({ type: "compaction", state: "started" });
   await log.locator(".reply-pending").getByText("Compacting", { exact: true }).waitFor();
   assert.equal(await log.locator(".compacted:not(.tool-call)").count(), 0, "Compacting is the activity line's, not a line of its own");

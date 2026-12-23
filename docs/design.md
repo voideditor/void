@@ -1535,9 +1535,10 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   (its edge, the room by its buttons) puts the cursor in them, never losing it (every input box's: Composer's
   `focusNearest`); a click in the text places the caret there; a control keeps its action. A session's name is the
   model's: its first line stands in until the default model supplies an extremely brief title of one to four plain words,
-  naming only the key idea of what it asks (the user's calls, Dec 22; its prompt, `NAMING`, in Settings › Internal prompts
-  as Chat title), in sentence case (the user's call, Dec 19: "sessions should be sentence case too": asked of the
-  model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after). In the board row and task header, the first line and the new title crossfade in the same spot over
+  the shorter the better, naming only the key idea of what it asks (the user's calls, Dec 22; its prompt, `NAMING`, in
+  Settings › Internal prompts as Chat title), in sentence case (the user's call, Dec 19: "sessions should be sentence
+  case too": asked of the model; a name like Deploy to Vercel keeps its capital, so nothing lowercases its answer after).
+  In the board row and task header, the first line and the new title crossfade in the same spot over
   250ms. Background runs, bot runs and closed chats use the same transition. Reduced motion and switching tasks show the title
   immediately.
   Inside the box, its buttons: Just me (while it's on), the task type (Makes), dictation (where it's available) and Send.

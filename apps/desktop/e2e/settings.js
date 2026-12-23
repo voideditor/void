@@ -510,7 +510,7 @@ thread("aaaaaaaa-0000-4000-8000-000000000006", "Draft posts", "p-blog", DRAFTS, 
   await page.locator(".messages:not([hidden]) .message-text", { hasText: "Plan the store" }).waitFor();
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop a task: no system prompt, no instruction files");
   await shot("chat");
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await page.locator(".messages:not([hidden]) .message-text", { hasText: "Hi" }).waitFor();
   check((await page.locator(".messages:not([hidden]) :is(.instructions, .system-prompt-card)").count()) === 0, "atop an agent's chat: none either");
   // (Its branch's pill, under the box at its left, switches no mode: ChatBranch.)

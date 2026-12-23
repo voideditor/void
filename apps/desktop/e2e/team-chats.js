@@ -241,11 +241,11 @@ const threads = () =>
   await page.locator('.kanban .task-row[data-title="Add dark mode"]').click();
   const shared = page.locator('.remote-task[data-title="Add dark mode"]');
   await shared.locator(".message", { hasText: "Add a dark mode toggle" }).waitFor();
-  await shared.getByRole("tab", { name: "Agent 1", exact: true }).click();
+  await shared.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await shared.locator(".message", { hasText: "Wire the toggle" }).waitFor();
   check((await highlighted.count()) === 0, "Sam's agent leaves the sidebar unselected", await highlighted.allTextContents());
   check((await shared.locator(".thread-composer").count()) === 0, "the shared agent tab has no composer");
-  await shared.getByRole("tab", { name: "Main agent", exact: true }).click();
+  await shared.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).click();
   await shared.locator(".reply", { hasText: "theme provider behind it" }).waitFor();
   check(!(await shared.innerText()).includes("private result"), "the teammate sees the update without the tool result");
   check((await shared.locator(".thread-composer").count()) === 0, "the shared Main agent transcript has no composer");

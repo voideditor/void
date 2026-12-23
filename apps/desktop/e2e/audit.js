@@ -91,8 +91,8 @@ const byId = (id) => saved().find((t) => t.id === id);
   const style = (selector, ...props) => page.locator(selector).first().evaluate((el, props) => Object.fromEntries(props.map((p) => [p, getComputedStyle(el)[p]])), props);
   const words = () => page.evaluate(() => document.body.innerText);
   const menu = () => page.locator(".menu .menu-item .label").allInnerTexts();
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
   const board = async (name) => {
     await page.locator(".tree .row-main", { hasText: name }).click();
@@ -566,7 +566,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   }));
   check(chatTop.prompt === 0 && chatTop.first === "user-message", "24. No system prompt in a chat (it's in Settings); what it was asked is its first message (the user's, to edit)", chatTop);
   // Tabs: pointed at, --hover behind it, as rows; shown, --selected; nothing bolder or darker; their × only pointed at.
-  const tab = page.locator(".main-tab-item", { hasText: "Agent 1" });
+  const tab = page.locator(`.main-tab-item[data-place="Agent 1"]`);
   const tabLook = () => tab.evaluate((el) => ({ background: getComputedStyle(el).backgroundColor, color: getComputedStyle(el.querySelector(".main-tab")).color, weight: getComputedStyle(el.querySelector(".main-tab")).fontWeight, x: el.querySelector(".main-tab-close") ? getComputedStyle(el.querySelector(".main-tab-close")).opacity : null, line: getComputedStyle(el, "::after").content }));
   await page.mouse.move(700, 600);
   const away = await tabLook();
@@ -608,7 +608,7 @@ const byId = (id) => saved().find((t) => t.id === id);
   check((await page.locator(".make-reviewer").count()) === 0, "31. A new agent stays an agent: nothing in its chat makes it a reviewer");
   /** A tab, right-clicked: its menu's entries, none if none opens. */
   const tabMenu = async (label) => {
-    await page.locator(".main-tab-item", { hasText: label }).click({ button: "right" });
+    await page.locator(`.main-tab-item[data-place="${label}"]`).click({ button: "right" });
     // A right-click menu (Radix's) opens then, with no delay: drawn by the next frames, if there's one.
     await frames(2);
     const opened = (await page.locator(".menu").count()) > 0;
@@ -620,9 +620,10 @@ const byId = (id) => saved().find((t) => t.id === id);
   check(agentMenus.every((entries) => entries.length === 0), "32. Nor on its tab: an agent's tab has no menu (no Make reviewer), written to or not", agentMenus);
   // Agent 2 made by now (its branch, then its chat saved: threads.ts's saveAgent) and the page has it so (its tab's its
   // branch's), as one is long before it's closed: its × goes with its branch at once (removeAgent), not after its making.
-  const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "Agent 2"), 15000);
-  await until(async () => (await page.locator(".main-tab", { hasText: "Agent 2" }).getAttribute("data-view").catch(() => null)) === `agent:${second?.worktreePath}`, 5000);
-  await page.locator('.main-header button[aria-label="Close Agent 2"]').click();
+  // Named New session (main/chatNames.ts NEW_TAB) till its first message names it.
+  const second = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session"), 15000);
+  await until(async () => (await page.locator(`.main-tab-item[data-place="Agent 2"] .main-tab`).getAttribute("data-view").catch(() => null)) === `agent:${second?.worktreePath}`, 5000);
+  await page.locator('.main-header .main-tab-item[data-place="Agent 2"] .main-tab-close').click();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   const deleted = Date.now();
   await until(async () => !(await tabs()).includes("Agent 2"), 3000);

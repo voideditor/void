@@ -127,7 +127,7 @@ const saved = () => (fs.existsSync(path.join(DATA, "worktrees.json")) ? readJson
   const where = (t) => t && { worktreePath: t.worktreePath, label: t.worktreeLabel };
   /** Has the task shown's Main agent start a branch titled `title` (the mock model's "/tool start_agent"): its agent's chat, as saved. */
   const startBranch = async (title) => {
-    await page.locator(".main-header .main-tab", { hasText: "Main agent" }).click();
+    await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
     await page.fill(".thread-composer textarea", `/tool start_agent ${JSON.stringify({ title, prompt: "Wait for the user." })}`);
     await page.press(".thread-composer textarea", "Enter");
     const made = () => threads().find((t) => t.role === "agent" && t.title === title && t.worktreePath);

@@ -193,7 +193,8 @@ test("siblings can address each other, not control each other or reach another t
   const a = await store.need(page);
   const family = await familyOf(store, a);
   assert.equal(namedAgent(family, "Main").chat.id, id);
-  assert.equal(namedAgent(family, "Agent 2").chat.id, api);
+  // By name, never by place: tabs are named after their sessions, and dragged into any order.
+  assert.throws(() => namedAgent(family, "Agent 2"), /No available agent/);
   assert.equal(namedAgent(family, "API").relation, "your sibling");
   assert.throws(() => namedAgent(family, "Tests"), /More than one/);
   assert.throws(() => namedAgent(family, other), /No available agent/);

@@ -125,8 +125,8 @@ const compactions = (id) => saved(id).messages.flatMap((m) => (m.parts ?? []).fi
     await page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("demo")') }).locator(".row-main").click();
     await page.locator('.kanban .task-row[data-title="Long"]').click();
     await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Long");
-    if (tab !== "Main agent") await page.locator(".main-header .main-tab", { hasText: tab }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
+    if (tab !== "Main agent") await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
     await page.locator(".thread-composer textarea").waitFor();
   };
   const replying = (id) => page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), id);

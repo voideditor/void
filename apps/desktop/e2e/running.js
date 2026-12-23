@@ -145,16 +145,16 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   // ---- the task's agent: its tab's dot says it's at work, not a count in the Main agent's chat (the user's call, Dec 22)
   await ask(tool("start_agent", { title: "Draft a page", prompt: tool("bash", { command: "sleep 60.4473" }) }));
   const branch = resultOf("start_agent");
-  const tabLit = await until(() => page.locator(`.main-header .main-tab-item:has-text("Agent 1") .activity-dot${dot}`).isVisible(), 5000);
+  const tabLit = await until(() => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .activity-dot${dot}`).isVisible(), 5000);
   const background = strip.locator(".running-line");
   check(tabLit && (await strip.locator('[role="status"]').count()) === 0 && (await strip.allInnerTexts()).length === 1 && (await background.innerText()) === "1 background agent and 1 command running",
     "a task's agent at work: its tab's dot, and only the Background link in the Main agent's chat", await strip.allInnerTexts());
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   const agentChat = page.locator(`.thread[data-chat="${branch.id}"]`);
   await agentChat.locator(".thread-composer textarea").waitFor();
   const agentLines = await agentChat.locator(".running:visible").allInnerTexts();
   check(agentLines.length === 0, "the agent's own chat doesn't show its parent's counts", agentLines);
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
 
   // ---- the line clicked: the side column's Background tab, Running now, a card each, newest first, with Stop
   await background.click();

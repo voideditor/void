@@ -126,7 +126,7 @@ async function checkCopy(page, item, text) {
 }
 
 async function checkRemoteMainClose(page, selected) {
-  const tab = page.locator(".remote-task .main-tab-item", { hasText: "Main agent" });
+  const tab = page.locator(`.remote-task .main-tab-item[data-place="Main agent"]`);
   const close = tab.locator("button.main-tab-close");
   await close.waitFor();
   assert.ok(await close.isDisabled(), "a teammate's Main agent × is disabled");
@@ -548,7 +548,7 @@ async function checkRemoteThinking({ db, realtime }, viewer) {
     db.messages.push({ ...reply, id: uuid(), chat_id: child, done: false });
   });
   await cube.waitFor({ state: "detached" });
-  await chat.getByRole("tab", { name: "Agent 1" }).click();
+  await chat.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await cube.waitFor();
   realtime.writing(() => { shared.status = "ready"; });
   await cube.waitFor({ state: "detached" });
@@ -712,9 +712,9 @@ async function exercise(cloud) {
   await apps.get(owner).evaluate(({ BrowserWindow }, id) => BrowserWindow.getAllWindows()[0].webContents.send("chat:review", id), another.id);
   await until(() => queued(another).evaluate((el) => el === document.activeElement), "notification focusing its request");
   assert.equal(await host.locator(".chat-request:visible").count(), 2);
-  await host.locator(".main-tab", { hasText: "Agent 1" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first().click();
   await queued(another).waitFor({ state: "hidden" });
-  await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).first().click();
   await queued(another).waitFor();
   await host.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   assert.ok(!await queued(another).evaluate((el) => el === document.activeElement), "a notification only moves focus once");
@@ -793,7 +793,7 @@ async function exercise(cloud) {
   await viewer.locator(".remote-task").getByText("Agent 1", { exact: true }).first().click();
   await checkRemoteMainClose(viewer, "Agent 1");
   const agentRequest = await send("Check refund totals.");
-  const tab = host.locator(".main-tab", { hasText: "Agent 1" }).first();
+  const tab = host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first();
   await tab.locator(dot).waitFor();
   assert.equal(await queued(agentRequest).count(), 0);
   await row(host, "Chat requests").click();
@@ -855,7 +855,7 @@ async function exercise(cloud) {
   await viewer.locator(".remote-task .messages:visible .message", { hasText: next.text }).locator('.message-sender[aria-label="Priya Shah"]').waitFor();
   await capture(viewer, "agent");
   assert.equal(held.status, "pending");
-  await host.locator(".main-tab", { hasText: "Agent 1" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Agent 1"] .main-tab`).first().click();
   assert.equal(await host.locator(".chat-request.pending-request:visible").count(), 0);
   await declined(host, agentRequest);
   await row(host, "Chat requests").click();
@@ -884,7 +884,7 @@ async function exercise(cloud) {
   assert.equal(db.chat_inbox.length, 7);
   assert.deepEqual(db.tasks.map((r) => r.id), [task], "a restored copy must not take over the original device’s route");
   await host.locator('.task-row[data-title="Review checkout"]:visible').first().click();
-  await host.locator(".main-tab", { hasText: "Main agent" }).first().click();
+  await host.locator(`.main-tab-item[data-place="Main agent"] .main-tab`).first().click();
   await declined(host, another);
   await declined(host, held);
   assert.equal(await host.locator(".main-tab " + dot).count(), 0);

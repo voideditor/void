@@ -87,7 +87,7 @@ function installRecorder() {
   const sample = () => {
     const side = document.querySelector("[data-panel]#side")?.getBoundingClientRect();
     return JSON.stringify({
-      tab: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
+      tab: document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? null,
       chat: document.querySelector(".conversation .thread")?.dataset.chat ?? null,
       width: side ? Math.round(side.width) : null,
       tabs: [...document.querySelectorAll(".side-tab")].map((t) => `${t.querySelector(".label")?.textContent}${t.classList.contains("selected") ? "*" : ""}`).join(" "),
@@ -132,8 +132,8 @@ function installRecorder() {
     return got;
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   /** The column beside the chat: shown or not, its tabs (the one in front starred), its toggle pressed or not, and its width. */
   const side = () =>
     page.evaluate(() => ({
@@ -154,7 +154,7 @@ function installRecorder() {
     await page.locator(".side-new-option", { hasText: label }).click();
   };
   const showTab = async (label) => {
-    await page.locator(".main-header .main-tab", { hasText: label }).click();
+    await page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
     await until(async () => (await shownTab()) === label);
     await sleep(150);
   };
@@ -220,7 +220,7 @@ function installRecorder() {
   check(/agent\.txt/.test(agentChanges ?? ""), "Agent 1's Changes: its branch's (a file made there)", agentChanges);
 
   // ---- switching tabs: each one's column as it was left there, drawn in the frame it's clicked
-  const toManager = await switched("Main agent", () => page.locator(".main-header .main-tab", { hasText: "Main agent" }).click());
+  const toManager = await switched("Main agent", () => page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click());
   check(toManager.between.length === 0 && toManager.last.tabs === "Terminal*" && toManager.first.tabs === "Files Changes*", "the Main agent again: its column as it was left (its Terminal), in the frame it's clicked", toManager);
   await newTab();
   await choose("Changes");
@@ -228,7 +228,7 @@ function installRecorder() {
   await sleep(500);
   const managerChanges = await page.evaluate(() => [...document.querySelectorAll('[data-pane="side"] .changed-file-header')].map((h) => h.textContent).join("|"));
   check(!/agent\.txt/.test(managerChanges), "the Main agent's Changes: the task's worktree's, not its agent's branch's", managerChanges);
-  const toAgent = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
+  const toAgent = await switched("Agent 1", () => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click());
   check(toAgent.between.length === 0 && toAgent.last.tabs === "Files Changes*", "Agent 1 again: its column as it was left, in the frame it's clicked", toAgent);
 
   // ---- widths: the Main agent's column dragged narrower is its own; Agent 1's keeps its own
@@ -241,8 +241,8 @@ function installRecorder() {
   await page.mouse.up();
   await sleep(300);
   const managerWidth = (await side()).width;
-  const widthToAgent = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
-  const widthToManager = await switched("Main agent", () => page.locator(".main-header .main-tab", { hasText: "Main agent" }).click());
+  const widthToAgent = await switched("Agent 1", () => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click());
+  const widthToManager = await switched("Main agent", () => page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click());
   check(
     managerWidth < agentWidth - 100 && Math.abs(widthToAgent.last.width - agentWidth) <= 1 && Math.abs(widthToManager.last.width - managerWidth) <= 1 && widthToAgent.between.length === 0 && widthToManager.between.length === 0,
     "dragged narrower, the Main agent's column keeps its width; Agent 1's its own; each drawn at its width in the frame its tab's clicked",
@@ -299,14 +299,14 @@ function installRecorder() {
   const work = await until(() => page.evaluate(async (id) => (await window.api.getState()).work[id]?.find((w) => w.background && w.endedAt === null), chat2.id));
   const arrow = page.locator('.tree .row-expand[aria-label="Sessions"]').first();
   if ((await arrow.getAttribute("aria-expanded")) !== "true") await arrow.click();
-  const parent = page.locator(".project-tasks .row.selected", { hasText: MANAGER.title });
+  const parent = page.locator(".project-tasks .row:not(.sub)", { hasText: MANAGER.title });
   await parent.waitFor();
   check(!!work && !(await parent.locator('[data-activity="running"]').count()), "a side chat's background command doesn't light up its parent task");
   if (work) await page.evaluate(([id, run]) => window.api.stopTask(id, run), [chat2.id, work.id]);
   await arrow.click();
 
   // ---- Agent 1's own: Side Chat 1 in its column, replying in its branch
-  const toAgentChat = await switched("Agent 1", () => page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click());
+  const toAgentChat = await switched("Agent 1", () => page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click());
   check(toAgentChat.between.length === 0 && toAgentChat.last.sideChat === null && toAgentChat.first.sideChat === chat2.id, "from a side chat in front, Agent 1's column as it was, in the frame it's clicked", toAgentChat);
   await newTab();
   await choose("Side Chat");
@@ -315,14 +315,14 @@ function installRecorder() {
   check(agentChat?.title === "Side Chat 1" && agentChat.worktreePath === agent.worktreePath, "Agent 1's first side chat is its Side Chat 1, in its branch", agentChat && { title: agentChat.title, worktreePath: agentChat.worktreePath });
   await sayInSide(agentChat.id, '/tool bash {"command":"pwd"}');
   check(toolOutput(agentChat.id).includes(agent.worktreePath), "it replies in Agent 1's branch", toolOutput(agentChat.id));
-  const back = await switched("Main agent", () => page.locator(".main-header .main-tab", { hasText: "Main agent" }).click());
+  const back = await switched("Main agent", () => page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click());
   check(back.between.length === 0 && back.last.sideChat === chat2.id && back.last.tabs === "Terminal Changes Side Chat 1 Side Chat 2*", "the Main agent's column again, its Side Chat 2 in front as it was left", back);
 
   // ---- not an agent: + makes Agent 2, after Agent 1; the board has the task's row alone
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 2");
   const agent2 = await until(() => saved().find((t) => t.role === "agent" && t.id !== agent.id), 15000);
-  check(agent2?.title === "Agent 2" && same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]), "+ again: Agent 2 (side chats aren't agents)", { title: agent2?.title, tabs: await tabs() });
+  check(agent2?.title === "New session" && same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]), "+ again: another tab, New session till its first message (side chats aren't agents)", { title: agent2?.title, tabs: await tabs() });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   const rows = await page.locator(".kanban .task-row").evaluateAll((all) => all.map((r) => r.dataset.title));
@@ -367,7 +367,7 @@ function installRecorder() {
 
   // ---- gone with its chat: Agent 1's ×, its branch and its side chat; the task deleted, all of them
   await showTab("Agent 1");
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").getByRole("button", { name: "Delete" }).click();
   await until(() => !byId(agent.id), 10000);
   check(!byId(agent.id) && !byId(agentChat.id) && !fs.existsSync(agent.worktreePath), "Agent 1 deleted: its side chat with it", { agent: !!byId(agent.id), chat: !!byId(agentChat.id) });

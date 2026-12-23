@@ -265,7 +265,7 @@ const savedThreads = () => savedChats(DATA);
       .waitForFunction(
         ([task, label]) =>
           document.querySelector(".page-title .bar-title")?.textContent === task &&
-          document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === label &&
+          document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === label &&
           !document.querySelector(".new-chat"),
         [task, label],
         { timeout: 5000 },
@@ -284,7 +284,7 @@ const savedThreads = () => savedChats(DATA);
     return false;
   };
   /** Picks the shown task's tab `label`, over its chat. */
-  const pickTab = (label) => page.locator(".main-header .main-tab", { hasText: exact(label) }).click();
+  const pickTab = (label) => page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
   /** Shows shop's task's tab `label`: its row on the Kanban clicked (its own chat, Main agent), then, for an agent's, that tab picked. */
   const showTab = async (task, label = "Main agent") => {
     await openTask(task);
@@ -908,7 +908,7 @@ const savedThreads = () => savedChats(DATA);
     .then(() => true, () => false);
   await page.waitForTimeout(300);
   check(
-    closeAsked === "Close Main agent?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
+    closeAsked === "Close “Outline a talk”?" && wentBack && JSON.parse(fs.readFileSync(threadFile("Outline a talk"), "utf8")).archivedAt === undefined && (await kanbanTasks()).includes("Outline a talk"),
     "⌘W on a chat's page is its tab's ×: it asks first (Close Main agent?); let be, nothing's closed: Back, its row's still there",
     { closeAsked, wentBack, tasks: await kanbanTasks() },
   );
@@ -1108,7 +1108,7 @@ const savedThreads = () => savedChats(DATA);
 
   // A chat's Delete… asks in the app too: a task's agent's (Add login's, Fix login bug), from its tab's ×, as it has no row.
   await showTab("Add login", "Agent 1");
-  const closeAgent = page.locator('.main-header button[aria-label="Close Agent 1"]');
+  const closeAgent = page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close');
   await closeAgent.click();
   await alert.waitFor({ timeout: 5000 });
   const chatAsk = await alertText();

@@ -205,11 +205,11 @@ async function sweep(part, names, only = []) {
     screen("agent", async () => {
       await task("Add the checkout flow");
       await side(false);
-      await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
-      await page.waitForFunction(() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1");
+      await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
+      await page.waitForFunction(() => document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === "Agent 1");
       // Its own column (its branch's changes open beside it): closed.
       await side(false);
-    }, [() => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
+    }, [() => document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === "Agent 1" && !document.querySelector(".side") && !document.querySelector(".board-pane") && !document.querySelector(".page.settings"), null], ["main"], { group: "a task's chats" }),
     // The column beside the chat, each kind of tab.
     ...[["new", "New tab"], ["changes", "Changes"], ["files", "Files"], ["terminal", "Terminal"], ["browser", "Browser"], ["pr", "PR"], ["ci", "CI"], ["chat", "Side Chat"], ["running", "Background"]].map(([kind, choice]) =>
       screen(`side: ${choice}`, () => sideTab(kind, choice), onTask("Add the checkout flow", kind), [".side"], { group: "the column beside the chat" }),
@@ -273,9 +273,9 @@ async function sweep(part, names, only = []) {
     const message = (text) => chat.locator(".message", { hasText: text });
     await go("open a teammate's task", row, message("Plan the checkout"));
     for (const [tab, text] of [["Agent 1", "Build the cart"], ["Agent 2", "Test the receipt"], ["Main agent", "Plan the checkout"]]) {
-      const button = chat.locator(".main-tab", { hasText: tab });
+      const button = chat.locator(`.main-tab-item[data-place="${tab}"] .main-tab`);
       await go(tab, tab === "Agent 2" ? cold(button) : button, message(text));
-      check(await chat.locator(".main-tab-item.selected .label").textContent() === tab, `${tab} selected with its own transcript`);
+      check(await chat.locator(`.main-tab-item.selected`).getAttribute("data-place") === tab, `${tab} selected with its own transcript`);
     }
     await go("back to the project", projectRow("checkout"), row);
     for (const [name, project, old] of [["Side project", "studio", "checkout"], ["Acme", "checkout", "studio"]]) {

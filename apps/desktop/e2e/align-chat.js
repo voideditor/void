@@ -186,8 +186,8 @@ const HELPERS = () => {
     await projectRow.locator(".row-main").click();
     await page.locator(`.kanban .task-row[data-title="${task}"]`).click();
     await page.waitForFunction((task) => document.querySelector(".page-title .bar-title")?.textContent === task, task);
-    await page.getByRole("tab", { name: tab, exact: true }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab }).waitFor();
+    await page.locator(`.main-tab-item[data-place="${tab}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${tab}"]`).waitFor();
   };
 
   // ---- a conversation: tool calls' lines, a run of them, a checklist, files sent, a shell block, the composer

@@ -380,12 +380,12 @@ const reviewers = () => {
   const totals = await page.locator(".side .review-totals").innerText({ timeout: 10000 }).catch(() => null);
   const changesFirst = { front: (await column()).front, totals: totals?.replace(/\s+/g, " ") };
   check(same(changesFirst, { front: "Changes", totals: "+3 −0" }), "Changes opens in front with only the Main agent's uncommitted lines, not its commit or Agent 1's lines", changesFirst);
-  const agentTab = page.locator(".main-tab-item", { hasText: "Agent 1" });
+  const agentTab = page.locator(`.main-tab-item[data-place="Agent 1"]`);
   await agentTab.waitFor({ timeout: 5000 });
   await until(async () => (await page.locator(".main-tab-item .main-tab-lines").count()) === 2, 8000);
   await page.mouse.move(0, 0);
   const tabLines = await page.locator(".main-tab-item").evaluateAll((tabs) =>
-    tabs.map((t) => [t.querySelector(".label")?.textContent, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
+    tabs.map((t) => [t instanceof HTMLElement ? t.dataset.place : null, t.querySelector(".main-tab-lines .added")?.textContent ?? null, t.querySelector(".main-tab-lines .removed")?.textContent ?? null]),
   );
   // The counts sit 8px after the label and end 10px from the tab edge.
   const sideBySide = await page.locator(".main-tab-item .main-tab-lines").evaluateAll((all) =>
@@ -417,13 +417,13 @@ const reviewers = () => {
   );
   // The part of the counts clear of the × picks the tab, as its words do.
   await agentTab.locator(".main-tab").click();
-  await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Agent 1", 3000);
-  await page.locator(".main-tab-item", { hasText: "Main agent" }).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
-  const pickedByCounts = await until(async () => (await page.locator(".main-tab-item.selected .label").textContent()) === "Main agent", 3000);
-  check(!!pickedByCounts, "clicking the counts beside the × picks the tab", await page.locator(".main-tab-item.selected .label").textContent());
+  await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Agent 1", 3000);
+  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-end").click({ position: { x: 2, y: 10 } });
+  const pickedByCounts = await until(async () => (await page.locator(`.main-tab-item.selected`).getAttribute("data-place")) === "Main agent", 3000);
+  check(!!pickedByCounts, "clicking the counts beside the × picks the tab", await page.locator(`.main-tab-item.selected`).getAttribute("data-place"));
   // The Main agent's ×: asked first as a tab's × is, its red Replace a menu of the agents (Agent 1 here); Cancel keeps it.
-  await page.locator(".main-tab-item", { hasText: "Main agent" }).hover();
-  await page.locator(".main-tab-item", { hasText: "Main agent" }).locator(".main-tab-close").click();
+  await page.locator(`.main-tab-item[data-place="Main agent"]`).hover();
+  await page.locator(`.main-tab-item[data-place="Main agent"]`).locator(".main-tab-close").click();
   const closeAsk = page.getByRole("alertdialog");
   await closeAsk.waitFor({ timeout: 3000 });
   await closeAsk.getByRole("button", { name: "Replace" }).hover();
@@ -433,7 +433,7 @@ const reviewers = () => {
   if (await closeAsk.isVisible()) await closeAsk.getByRole("button", { name: "Cancel" }).click();
   await closeAsk.waitFor({ state: "detached" });
   check(
-    asked.title === "Close Main agent?" && same(asked.offered, ["Agent 1"]) && (await page.locator(".main-tab-item", { hasText: "Main agent" }).count()) === 1,
+    asked.title === "Close “Fix the totals”?" && same(asked.offered, ["Agent 1"]) && (await page.locator(`.main-tab-item[data-place="Main agent"]`).count()) === 1,
     "the Main agent's ×: Close Main agent?, its Replace a menu of its agents (Agent 1); Cancel keeps it",
     asked,
   );

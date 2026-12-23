@@ -335,7 +335,7 @@ const short = (sha) => sha.slice(0, 7);
 
   // ---- the task's reviews, in its side column's Background tab (no tab of their own): under Past, newest first, a card each
   // (its verdict, its bot's robot and name, Reviewer its tooltip, the commit and when)
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const board = async () => {
     await page.locator(".tree .row-main", { has: page.locator('.label:text-is("demo")') }).click();
     await page.locator(".kanban .board-title", { hasText: "demo" }).waitFor({ timeout: 10000 });

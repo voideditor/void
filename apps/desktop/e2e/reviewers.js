@@ -121,7 +121,7 @@ const results = (tool) => chat(ROOT).messages.flatMap((m) => m.parts ?? [])
     return got;
   };
   const state = () => page.evaluate(() => window.api.getState());
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   const send = async (text) => {
     await page.fill(".thread-composer textarea", text);
     await page.press(".thread-composer textarea", "Enter");

@@ -137,8 +137,8 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     return got;
   };
   const row = (title) => page.locator(`.kanban .task-row[data-title="${title}"]`);
-  const tabs = () => page.locator(".main-header .main-tab .label").allInnerTexts();
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").innerText().catch(() => null);
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => null);
   // What the page did meanwhile: a loading page shown, and work that held the page up (50ms or more at a time).
   await page.evaluate(() => {
     window.__seen = { loading: 0, long: [] };
@@ -193,14 +193,14 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
     agent && { agent: status(agent.worktreePath), task: status(TASK) },
   );
   check(same(await tabs(), ["Main agent", "Agent 1"]) && (await shownTab()) === "Agent 1", "once it's made, its tab as it was, still shown", await tabs());
-  const linesRead = await until(async () => (await page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }).locator(".main-tab-lines").count()) === 1, 15000);
+  const linesRead = await until(async () => (await page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`).locator(".main-tab-lines").count()) === 1, 15000);
   const floatSeen = await page.evaluate(() => (window.__floatWatch.disconnect(), window.__floatSeen));
   check(linesRead && floatSeen.commits > 0 && floatSeen.floating === 0, "nothing over its input box throughout, till its branch's status is read (its tab's lines)", { linesRead, ...floatSeen });
   await page.locator(".messages:not([hidden])").waitFor();
   check(agent?.messages.length === 0, "an agent added with + starts with an empty conversation");
 
   // ---- its ×, asked first: gone at once, nothing held up
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
   await seen();
   const asked = Date.now();
@@ -221,7 +221,7 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   const agentBranches = () => execFileSync("git", ["branch", "--list", "agent-*"], { cwd: REPO, env, encoding: "utf8" }).trim();
   await page.locator('.main-header button[aria-label="New agent"]').click();
   const pendingId = (await page.locator(".main-tab-item.selected .main-tab").getAttribute("data-view")).slice("agent:".length);
-  await page.locator('.main-header button[aria-label="Close Agent 1"]').click();
+  await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .main-tab-close').click();
   await page.locator(".alert").waitFor();
   await page.evaluate((manager) => {
     const seen = window.__closing = { frames: 0, wrong: 0 };
@@ -336,22 +336,22 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   await page.locator('.main-header button[aria-label="New agent"]').click();
   await until(async () => (await shownTab()) === "Agent 1", 3000);
   await page.locator(".messages:not([hidden])").waitFor();
-  await page.locator(".main-tab-item", { hasText: "Agent 1" }).click({ button: "right" });
+  await page.locator(`.main-tab-item[data-place="Agent 1"]`).click({ button: "right" });
   const agentMenu = await page.locator(".menu").waitFor({ timeout: 1000 }).then(() => true, () => false);
   if (agentMenu) await page.keyboard.press("Escape");
   check(same(await tabs(), ["Main agent", "Agent 1"]) && (await page.locator(".make-reviewer").count()) === 0 && !agentMenu, "a new agent: no line in its chat to make it a reviewer, no menu on its tab", { tabs: await tabs(), agentMenu });
 
   // ---- its tabs, each picked: that one shown, and its chat; then quickly, one after another: the last one's
   const showing = () => page.evaluate(() => document.querySelector(".chat-place .thread")?.getAttribute("data-chat") ?? null);
-  const policyAgent = await until(() => saved().find((t) => t.role === "agent" && t.title === "Agent 1" && branches()[t.worktreePath] === byId(POLICY.id)?.worktreePath), 15000);
+  const policyAgent = await until(() => saved().find((t) => t.role === "agent" && t.title === "New session" && branches()[t.worktreePath] === byId(POLICY.id)?.worktreePath), 15000);
   const ids = { "Main agent": POLICY.id, "Agent 1": policyAgent?.id };
   const picked = [];
   for (const label of ["Main agent", "Agent 1", "Main agent"]) {
-    await page.locator(".main-header .main-tab", { hasText: label }).click();
+    await page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
     await until(async () => (await shownTab()) === label && (await showing()) === ids[label], 3000);
     picked.push([label, (await shownTab()) === label && (await showing()) === ids[label]]);
   }
-  for (const label of ["Agent 1", "Main agent", "Agent 1", "Main agent", "Agent 1"]) await page.locator(".main-header .main-tab", { hasText: label }).click();
+  for (const label of ["Agent 1", "Main agent", "Agent 1", "Main agent", "Agent 1"]) await page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
   await until(async () => (await showing()) === ids["Agent 1"], 3000);
   check(picked.every(([, ok]) => ok) && (await shownTab()) === "Agent 1" && (await showing()) === ids["Agent 1"], "each tab picked shows, and its chat; picked quickly, the last one", { picked, shown: await shownTab() });
   await page.locator(".page-title .crumb").click();
@@ -364,20 +364,28 @@ exec "${execFileSync("which", ["git"], { encoding: "utf8" }).trim()}" "$@"
   check(noter?.taskId === WRITE.id && noter.worktreePath === NOTES && same(await tabs(), ["Main agent", "Agent 1"]), "+ in a plain folder: its agent there, linked to the session's chat, its tab", noter && { taskId: noter.taskId, worktreePath: noter.worktreePath, tabs: await tabs() });
   await page.fill(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "/tool@3000 list_agents {}");
   await page.press(`.thread[data-chat="${noter?.id}"] .thread-composer textarea`, "Enter");
-  const tabLit = await until(() => page.locator('.main-header .main-tab-item:has-text("Agent 1") .activity-dot[data-activity="running"]').count(), 3000);
-  await page.locator(".page-title .crumb").click();
-  const rowLit = await until(() => row(WRITE.title).locator('.activity-dot[data-activity="running"]').count(), 3000);
-  check(!!tabLit && !!rowLit && (await row("Agent 1").count()) === 0, "at work: its tab's dot, and the session's row, the only one (no row of the agent's)", { tabLit, rowLit });
-  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
-  // Its tab dragged onto the sidebar: a session of its own, linked to none; its row dragged onto the session's, its tab again,
-  // linked to it (sessionDrag.tsx).
-  await row(WRITE.title).click();
-  const sideRow = (title) => page.locator(`.project-tasks .row[data-title="${title}"]`);
+  const tabLit = await until(() => page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]').count(), 3000);
+  // Named by its first message now (main/chatNames.ts), as a session is.
   const noterNow = () => saved().find((t) => t.id === noter?.id);
-  await dragTo(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), sideRow(WRITE.title));
+  const subLit = await until(() => page.locator(`.project-tasks .row.sub[data-title="${noterNow()?.title}"] .activity-dot[data-activity="running"]`).count(), 3000);
+  await page.locator(".page-title .crumb").click();
+  check(!!tabLit && !!subLit && (await row(noterNow()?.title ?? "").count()) === 0, "at work: its tab's dot, and its row under the session's in the sidebar; on the board, the session's row alone", { tabLit, subLit });
+  await until(async () => !(await page.evaluate((id) => window.api.getState().then((s) => s.replying.includes(id)), noter?.id)), 15000);
+  // Its tab dragged onto its project in the sidebar, asked first (Separate): a session of its own, linked to none; its row
+  // dragged onto the session's, asked first (Merge): its tab again, linked to it (sessionDrag.tsx).
+  await row(WRITE.title).click();
+  const sideRow = (title) => page.locator(`.project-tasks .row:not(.sub)[data-title="${title}"]`);
+  const answer = async (action) => {
+    const dialog = page.getByRole("alertdialog");
+    await dialog.getByRole("button", { name: action, exact: true }).click({ timeout: 10000 });
+    await dialog.waitFor({ state: "detached" });
+  };
+  await dragTo(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), page.locator(".tree .row", { has: page.locator('.row-main .label:text-is("notes")') }));
+  await answer("Separate");
   const ownSession = await until(() => !noterNow()?.role && !noterNow()?.taskId && !noterNow()?.parentId, 5000);
-  await sideRow("Agent 1").waitFor({ timeout: 5000 });
-  await dragTo(page, sideRow("Agent 1"), sideRow(WRITE.title));
+  await sideRow(noterNow()?.title ?? "").waitFor({ timeout: 5000 });
+  await dragTo(page, sideRow(noterNow()?.title ?? ""), sideRow(WRITE.title));
+  await answer("Merge");
   const tabAgain = await until(() => noterNow()?.role === "agent" && noterNow()?.taskId === WRITE.id && noterNow()?.parentId === WRITE.id, 5000);
   check(!!ownSession && !!tabAgain, "in a plain folder, dragged out: a session of its own, linked to none; dragged back: its tab again, linked to the session", noterNow());
 

@@ -235,7 +235,7 @@ function installRecorder() {
       count: inner?.querySelectorAll(".message, .reply, .test-suite, .tests-refresh, .tests-summary").length ?? 0,
       tab: document.querySelector(".main-tab[data-state=active], .main-tab[aria-selected=true]")?.textContent ?? null,
       // The header's tabs over the chat: a task's agents', which have no rows, among them.
-      heads: [...document.querySelectorAll(".main-header .main-tab .label")].map((l) => l.textContent).join(" "),
+      heads: [...document.querySelectorAll(`.main-header .main-tab-item`)].map((l) => l.dataset.place).join(" "),
       open: inner?.querySelectorAll('[aria-expanded="true"]').length ?? 0,
       plan: rect(plan),
       tool: plan ? [...inner.querySelectorAll(".tool-group-title")].at(-1)?.textContent : null,
@@ -533,7 +533,7 @@ function installRecorder() {
     await page.waitForFunction(...shown(title));
   };
   // A header tab by its name; Chat, the chat's tab showing it as a conversation (an app chat's is named Main agent either way).
-  const tabButton = (name) => (name === "Chat" ? page.locator('.main-header .main-tab[data-view="chat"]') : page.locator(".main-header .main-tab", { hasText: name }));
+  const tabButton = (name) => (name === "Chat" ? page.locator('.main-header .main-tab[data-view="chat"]') : page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`));
   /** On the project's Kanban, its box set to a worktree, picked in its Worktree picker (the Kanban stays). */
   const pickWorktree = async (tree) => {
     await page.click('.kanban .new-chat button[aria-label="Worktree"]');
@@ -1059,7 +1059,7 @@ function installRecorder() {
   }
 
   // + on that task, and ⌘T: each its agent's tab and its chat at once, as they'll be saved.
-  const agentShown = (n) => [(n) => document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
+  const agentShown = (n) => [(n) => document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === `Agent ${n}` && !!document.querySelector(".chat-place .thread-composer"), n];
   // Its reply's activity line gone (.reply-left: fading out, then its row closing, a moment after the reply ends).
   await page.locator(".reply-left").waitFor({ state: "detached" });
   await show("+, on a task: its agent's tab and chat at once", await click(page.locator('.main-header button[aria-label="New agent"]')), agentShown(1));

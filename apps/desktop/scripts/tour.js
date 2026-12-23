@@ -1023,18 +1023,18 @@ async function teamScreens() {
   // A tab's agent at work, among more than one: Beacon before its name, as its task's row has it for them all (tabState); its
   // reply over while another tab's shown, new to you, the blue dot, till it's shown.
   if (!ONLY.length || ONLY.includes("task-tab-running")) {
-    const tab = (name) => page.locator(".main-header .main-tab", { hasText: name });
+    const tab = (name) => page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`);
     await tab("Agent 1").click();
     const composer = page.getByTestId("conversation").locator(".thread-composer textarea");
     await composer.fill('/tool bash {"command":"sleep 5"}');
     await composer.press("Enter");
     await tab("Main agent").click();
-    const beacon = page.locator('.main-header .main-tab-item:has-text("Agent 1") .activity-dot[data-activity="running"]');
+    const beacon = page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="running"]');
     await beacon.waitFor();
     await page.mouse.move(0, 0);
     await shot("task-tab-running");
     await beacon.waitFor({ state: "detached", timeout: 30000 });
-    await page.locator('.main-header .main-tab-item:has-text("Agent 1") .activity-dot[data-activity="new"]').waitFor();
+    await page.locator('.main-header .main-tab-item[data-place="Agent 1"] .activity-dot[data-activity="new"]').waitFor();
     await shot("task-tab-new");
     // Its reply seen, so nothing's new on the board after.
     await tab("Agent 1").click();

@@ -134,7 +134,7 @@ const threads = () =>
   const shown = () =>
     page.evaluate(() => ({
       title: document.querySelector(".page-title .bar-title")?.textContent ?? null,
-      tab: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent ?? null,
+      tab: document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place ?? null,
       back: document.querySelector(".page-title .crumb")?.textContent ?? null,
     }));
   const titled = (title) => page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title, { timeout: 15000 });

@@ -446,7 +446,7 @@ const mutedNow = (page) => page.evaluate(() => {
   const placed = {
     name: threads().find((t) => t.id === threadId)?.title,
     page: await page.locator(".page-title .bar-title").textContent(),
-    tab: await page.locator(".main-header .main-tab-item.selected .label").textContent(),
+    tab: await page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place"),
   };
   check(
     placed.name === view("README.md") && placed.page === "Earlier work on the login page" && placed.tab === "Agent 1",
@@ -569,7 +569,7 @@ const mutedNow = (page) => page.evaluate(() => {
   await app.close();
   ({ app, page } = await launch());
   await openWork();
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
   await page.waitForSelector(".tool-call", { timeout: 15000 });
   check((await page.locator(".tool-call").count()) >= 20, "after a restart, the chat shows its tool calls", await page.locator(".tool-call").count());
   ({ reply } = await ask(view("src/app.txt")));

@@ -140,7 +140,7 @@ const dataText = (url) => Buffer.from(url.slice(url.indexOf(",") + 1), "base64")
   const shows = (task, tab) =>
     page.waitForFunction(
       ([task, tab]) =>
-        document.querySelector(".page-title .bar-title")?.textContent === task && (!tab || document.querySelector(".main-header .main-tab-item.selected .label")?.textContent === tab),
+        document.querySelector(".page-title .bar-title")?.textContent === task && (!tab || document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place === tab),
       [task, tab],
       { timeout: 15000 },
     );

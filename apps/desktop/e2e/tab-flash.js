@@ -94,7 +94,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   await projectRow.locator(".row-main").click();
   await taskRow("Plan the store").click();
   // Its row is its first chat's, named for it; its others are its agents, a tab each over its chat (Claude Code's isn't one).
-  await page.locator(".main-header .main-tab", { hasText: "Agent 2" }).waitFor({ timeout: 15000 });
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 2"] .main-tab`).waitFor({ timeout: 15000 });
   // The column beside the chat starts closed, as each chat's does, nothing beside the chat (no board panel). Each tab's are left
   // as they start, so the chat's as wide on each: these checks are about the chat.
   await page.locator(".thread-composer textarea").waitFor({ timeout: 5000 }).catch(() => {});
@@ -111,7 +111,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       const msgs = document.querySelector(".messages:not([hidden])");
       const inner = document.querySelector(".messages-inner");
       return JSON.stringify({
-        tab: document.querySelector(".main-header .main-tab-item.selected .label")?.textContent,
+        tab: document.querySelector(`.main-header .main-tab-item.selected`)?.dataset.place,
         view: document.querySelector(".thread") ? "thread" : document.querySelector(".new-chat") ? "new" : "?",
         first: inner?.querySelector(".message")?.textContent?.slice(0, 30),
         count: inner?.querySelectorAll(".message, .reply").length,
@@ -138,7 +138,7 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
       await projectRow.locator(".row-main").click();
       await taskRow(title).waitFor();
     }
-    const target = tab === "Main agent" ? taskRow(title) : page.locator(".main-header .main-tab", { hasText: tab });
+    const target = tab === "Main agent" ? taskRow(title) : page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`);
     const box = await target.boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await sleep(300);
@@ -169,8 +169,8 @@ fs.writeFileSync(path.join(claudeDir, `${randomUUID()}.jsonl`), lines.map((e) =>
   // Leave three different positions. Check after the resize observers have seen the tab return, as well as on its first frame.
   const positions = [["Agent 1", 403], ["Agent 2", 0], ["Main agent", 987]];
   const pickTab = async (label) => {
-    await page.locator(".main-header .main-tab", { hasText: label }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: label }).waitFor();
+    await page.locator(`.main-header .main-tab-item[data-place="${label}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${label}"]`).waitFor();
   };
   const messages = page.locator(".chat-place .messages:not([hidden])");
   for (const [label, top] of positions) {

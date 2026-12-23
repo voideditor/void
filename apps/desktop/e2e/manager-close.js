@@ -82,13 +82,13 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await page.waitForSelector(".sidebar");
   await page.locator(".tree .row-main", { hasText: "shop" }).click();
   await page.locator('.kanban .task-row[data-title="Fix totals"]').click();
-  const tabs = () => page.locator(".main-header .main-tab-item .label").allInnerTexts();
+  const tabs = () => page.locator(`.main-header .main-tab-item`).evaluateAll((els) => els.map((el) => el.dataset.place));
   await until(async () => same(await tabs(), ["Main agent", "Agent 1", "Agent 2"]));
-  const manager = page.locator(".main-header .main-tab-item", { hasText: "Main agent" });
+  const manager = page.locator(`.main-header .main-tab-item[data-place="Main agent"]`);
   await checkTabOverlay(page, manager, check);
-  await checkTabOverlay(page, page.locator(".main-header .main-tab-item", { hasText: "Agent 1" }), check);
+  await checkTabOverlay(page, page.locator(`.main-header .main-tab-item[data-place="Agent 1"]`), check);
   await manager.getByRole("tab").press("Tab");
-  await page.getByRole("tooltip", { name: "Close Main agent" }).waitFor();
+  await page.getByRole("tooltip", { name: "Close Fix totals" }).waitFor();
   check(await manager.locator(".main-tab-close").evaluate((el) => el.matches(":focus-visible") && getComputedStyle(el).opacity === "1" && getComputedStyle(el).outlineStyle === "solid"),
     "keyboard focus reveals the × and gives it a ring and a tooltip");
   const close = async () => {
@@ -107,11 +107,11 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   await menu.waitFor({ timeout: 3000 });
   const offered = await menu.locator(".menu-item").allInnerTexts();
   check(
-    same(asked, { title: "Close Main agent?", detail: "Deletes its chat. The agent you pick takes over." }) && same(offered, ["Agent 1", "Agent 2"]),
-    "the Main agent's ×: Close Main agent?, its red Replace a menu of its agents, pointed at",
+    same(asked, { title: "Close “Fix totals”?", detail: "Deletes its chat. The tab you pick takes over as this session's own." }) && same(offered, ["Round the totals", "Check the tax"]),
+    "the session's own tab's ×: Close “Fix totals”?, its red Replace a menu of its other tabs, by name, pointed at",
     { asked, offered },
   );
-  await menu.locator(".menu-item", { hasText: "Agent 1" }).click();
+  await menu.locator(".menu-item", { hasText: "Round the totals" }).click();
   const taken = await until(async () => same(await tabs(), ["Main agent", "Agent 1"]) && words(MANAGER.id).includes("Agent one's word"));
   const after = { tabs: await tabs(), manager: words(MANAGER.id), agentGone: saved(AGENT1.id) === null, title: saved(MANAGER.id)?.title, role: saved(MANAGER.id)?.role ?? null };
   check(
@@ -127,7 +127,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   // ---- the last agent: picked the same way, no agents left
   ask = await close();
   await ask.getByRole("button", { name: "Replace" }).hover();
-  await page.locator(".menu.alert-menu .menu-item", { hasText: "Agent 1" }).click();
+  await page.locator(".menu.alert-menu .menu-item", { hasText: "Check the tax" }).click();
   // Its own chat deleted once it's handed over (the page may show the handover a moment before).
   const alone = await until(async () => same(await tabs(), ["Main agent"]) && words(MANAGER.id).includes("Agent two's word") && saved(AGENT2.id) === null);
   check(!!alone, "the last agent picked: the Main agent alone, its conversation that agent's", { tabs: await tabs(), manager: words(MANAGER.id) });
@@ -150,7 +150,7 @@ const words = (id) => (saved(id)?.messages ?? []).map((m) => m.text);
   const expand = page.locator('.tree .row-expand[aria-description="shop"]');
   if (await expand.getAttribute("aria-expanded") === "true") await expand.click();
   await page.locator('.kanban .task-row[data-title="Review catalog"]').click();
-  const otherClose = page.getByRole("button", { name: "Close Main agent" });
+  const otherClose = page.getByRole("button", { name: "Close Review catalog" });
   await otherClose.waitFor({ timeout: 5000 });
   check(await otherClose.isDisabled(), "a different account's local Main agent has a disabled ×");
   const highlighted = page.locator('.sidebar .row.selected, .sidebar-head-label[aria-pressed="true"]');

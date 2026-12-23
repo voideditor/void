@@ -926,8 +926,8 @@ function checkSettings(theme, page, s) {
     await openKanban(t.projectId === null ? "No project" : t.projectId === "p-notes" ? "Notes" : "demo");
     await taskRow(title).click();
     await page.waitForFunction((t) => document.querySelector(".page-title .bar-title")?.textContent === t, title);
-    if (tab) await page.locator(".main-header .main-tab", { hasText: tab }).click();
-    await page.locator(".main-header .main-tab-item.selected", { hasText: tab ?? "Main agent" }).waitFor();
+    if (tab) await page.locator(`.main-header .main-tab-item[data-place="${tab}"] .main-tab`).click();
+    await page.locator(`.main-header .main-tab-item.selected[data-place="${tab ?? "Main agent"}"]`).waitFor();
   };
   /** The tooltips shown on hovering it: away and back again, a few times, as one doesn't always open at once. */
   /** `locator`'s tooltip, hovered; `within`, hovered first, for a button that shows only while its row is. */

@@ -138,10 +138,10 @@ async function run(app, page) {
   check((await page.locator(`${SIDE} .find-input`).inputValue()) === "receipt" && (await count(SIDE)) === sideWas, "Changes again: its find as it was left", { value: await page.locator(`${SIDE} .find-input`).inputValue(), count: await count(SIDE) });
 
   // ---- the agent's chat and back; the board and back
-  await page.locator(".main-header .main-tab", { hasText: "Agent 1" }).click();
-  await page.locator(".main-header .main-tab-item.selected", { hasText: "Agent 1" }).waitFor();
+  await page.locator(`.main-header .main-tab-item[data-place="Agent 1"] .main-tab`).click();
+  await page.locator(`.main-header .main-tab-item.selected[data-place="Agent 1"]`).waitFor();
   check(!(await page.locator(`${MAIN} .find-bar`).count()), "the agent's chat: its own find, shut");
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).click();
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).click();
   await page.locator(`${MAIN} .find-bar`).waitFor({ timeout: 5000 });
   check((await page.locator(`${MAIN} .find-input`).inputValue()) === "Looking into part" && (await count(MAIN)) === mainWas, "the Main agent's again: as it was left, on the match it was on", { count: await count(MAIN), was: mainWas });
   check(!(await focusedIn(MAIN)), "shown again, it doesn't take the focus");

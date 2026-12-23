@@ -93,7 +93,9 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
       const back = [...document.querySelectorAll(".page-title .crumb")].filter((el) => el.checkVisibility()).map((el) => el.textContent).join(" › ");
       if (seen(".bot-page")) return { at: `bot ${text(".bot-page .page-title .bar-title")} / ${text(".bot-page .main-tab-item.selected .label")}`, back };
       if (seen(".kanban .board-title")) return { at: `board ${text(".kanban .board-title")}`, back };
-      return { at: `task ${text(".page-title .bar-title")} / ${text(".main-header .main-tab-item.selected .label")}`, back };
+      // Its tab by its place (Main agent, Agent 1…: ChatTabs data-place), as each's named after its session now.
+      const tab = seen(".main-header .main-tab-item.selected") instanceof HTMLElement ? seen(".main-header .main-tab-item.selected").dataset.place : null;
+      return { at: `task ${text(".page-title .bar-title")} / ${tab}`, back };
     });
   /** Waits till `at` shows (where()'s), giving what showed last. */
   const shows = async (wanted, ms = 5000) => {
@@ -149,7 +151,7 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await page.locator('button[aria-label="Side panel"]').first().click();
   await page.locator(".side-body").waitFor({ state: "detached", timeout: 3000 });
   const list = await shows(RUN);
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).locator("visible=true").click();
   const manager = await shows(RUN);
   await back();
   const afterTabs = await shows(BOT_RUNS);
@@ -166,14 +168,14 @@ thread(CHATS["run-totals"], path.join(DATA, "review-worktrees", "demo", "review-
   await page.keyboard.press("Escape");
   await page.locator(".alert").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
   const stayed = await shows(RUN);
-  await page.locator(".main-header .main-tab", { hasText: "Main agent" }).locator("visible=true").click();
+  await page.locator(`.main-header .main-tab-item[data-place="Main agent"] .main-tab`).locator("visible=true").click();
   await shows("task Fix the totals / Main agent");
   const box = page.locator(".conversation .composer textarea").locator("visible=true");
   await box.click();
   await box.press("Meta+ArrowLeft");
   const viaKeys = await shows(BOT_RUNS);
   check(
-    asked === "Close Main agent?" && stayed.ok && viaKeys.ok,
+    asked === "Close “Fix the totals”?" && stayed.ok && viaKeys.ok,
     "⌘W is its tab's ×, asking first (Escape: nothing closed, the page as it was); ⌘← with its input box empty goes back: the bot's page, on Runs",
     { asked, stayed, viaKeys },
   );

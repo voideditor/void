@@ -78,9 +78,9 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const toldSoFar = () => page.evaluate(() => window.told.length);
   /** The first thing the page was told of the chat after `from`, once it has been. */
   const toldOf = (id, from) => page.evaluate(([id, from]) => window.told.slice(from).find((t) => t.id === id)?.word, [id, from]);
-  const shownTab = () => page.locator(".main-header .main-tab-item.selected .label").textContent().catch(() => "");
+  const shownTab = () => page.locator(`.main-header .main-tab-item.selected`).getAttribute("data-place").catch(() => "");
   const openTab = async (name) => {
-    await page.locator(".main-header .main-tab", { hasText: name }).click();
+    await page.locator(`.main-header .main-tab-item[data-place="${name}"] .main-tab`).click();
     await until(async () => (await shownTab()) === name, `the ${name} tab`, 5000);
   };
   /** Types `text` in the open chat and sends it. */
@@ -118,10 +118,10 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   const pair = page.locator(".messages:not([hidden]) .tool-group").last();
   await pair.locator(".tool-group-head").click();
   const folds = await pair.locator(".tool-call-title").allTextContents();
-  check(same(folds, ["Agent 1 finished", "Agent 2 finished"]), "both reports in one group, named as their tabs are", folds);
-  await pair.getByRole("button", { name: "Agent 1 finished", exact: true }).click();
+  check(same(folds, ["Quick one finished", "Slow one finished"]), "both reports in one group, named as their tabs are (their sessions' names)", folds);
+  await pair.getByRole("button", { name: "Quick one finished", exact: true }).click();
   const opened = await pair.locator(".agent-message-body:visible").innerText();
-  check(opened.trim() !== "" && !opened.includes("Chat:") && (await pair.getByRole("button", { name: "Agent 1", exact: true }).count()) === 1,
+  check(opened.trim() !== "" && !opened.includes("Chat:") && (await pair.getByRole("button", { name: "Quick one", exact: true }).count()) === 1,
     "the first report opens to its final answer alone, its name the link to its chat", opened);
   await pair.locator(".tool-group-head").click();
 
@@ -136,10 +136,10 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
 
   // ---- a sibling can send directly, without taking over the recipient's final answer
   had = reports().length;
-  await send(tool("message_agent", { agent: "Agent 1", message: tool("message_agent", { agent: "Agent 2", message: "Check the footer" }) }));
+  await send(tool("message_agent", { agent: "Quick one", message: tool("message_agent", { agent: "Slow one", message: "Check the footer" }) }));
   await reported(had + 2, "both sibling results delivered to Main");
   const footer = saved(slow.id).messages.find((m) => m.text === "Check the footer");
-  check(footer?.fromAgent?.id === quick.id && footer.fromAgent.name === "Agent 1" && saved(slow.id).parentId === M, "a sibling can message by tab without becoming the parent", footer);
+  check(footer?.fromAgent?.id === quick.id && footer.fromAgent.name === "Quick one" && saved(slow.id).parentId === M, "a sibling can message by name without becoming the parent", footer);
   check(reports().slice(had).some((m) => m.text.startsWith("[agent report] Slow one finished") && m.text.includes("Check the footer")), "the original parent receives the sibling's result");
 
   // ---- a turn the user stops: a line for the Main agent, which starts no turn
@@ -226,18 +226,18 @@ const tool = (name, input) => `/tool ${name} ${JSON.stringify(input)}`;
   await reported(had + 1, "the quick one's message, then its report, each answered");
   const says = saved(M).messages.findLast((m) => m.fromAgent?.id === quick.id);
   const done = reports().at(-1);
-  check(says?.app && says.text === "Which color?" && says.fromAgent.name === "Agent 1", "its message has structured attribution and no report wrapper", says);
+  check(says?.app && says.text === "Which color?" && says.fromAgent.name === "Quick one", "its message has structured attribution and no report wrapper", says);
   check(done.text.startsWith("[agent report] Quick one finished") && done.createdAt > says.createdAt, "then its report, once its turn's over", done.text.slice(0, 80));
   const saysIndex = saved(M).messages.findIndex((m) => m.id === says.id);
   check(saved(M).messages[saysIndex + 1]?.role === "assistant" && saved(M).messages[saysIndex + 1].text.includes("> Which color?"), "its message starts a turn of the Main agent's", kinds(saved(M).messages.slice(saysIndex)));
   const saysFold = await page.locator(".messages:not([hidden]) .agent-report .tool-call-title").allTextContents();
-  check(saysFold.includes("Agent 1 says"), "in the Main agent's chat, a line: the agent named as its tab is, and says", saysFold);
+  check(saysFold.includes("Quick one says"), "in the Main agent's chat, a line: the agent named as its tab is, and says", saysFold);
 
   // ---- another chat reads a report as the app's, not the user's (read_chat); a turn the user begins in an agent's tab, none
   had = reports().length;
   const outgoing = page.locator(".messages:not([hidden]) .agent-message").last();
-  check(await outgoing.locator(".tool-call-title").textContent() === "Messaged Agent 1", "the outgoing label resolves a UUID to the same tab name");
-  const incoming = page.locator(".messages:not([hidden]) .agent-report").filter({ hasText: "Agent 1 says" }).last();
+  check(await outgoing.locator(".tool-call-title").textContent() === "Messaged Quick one", "the outgoing label resolves a UUID to the same tab name");
+  const incoming = page.locator(".messages:not([hidden]) .agent-report").filter({ hasText: "Quick one says" }).last();
   await incoming.locator(".chat-message-toggle").click();
   check(await incoming.locator(".agent-message-body").innerText() === "Which color?" && await incoming.locator(".chat-link").count() === 1, "the disclosure opens just the message, without a second link");
   await incoming.locator(".chat-link").click();

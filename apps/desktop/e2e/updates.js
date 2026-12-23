@@ -153,7 +153,7 @@ for (const mac of [true, false]) {
     assert.equal(state.dialogs.length, 1);
     const prompt = state.dialogs[0];
     assert.match(prompt.message, /1 active session /);
-    assert.equal(prompt.detail, "You can easily resume your sessions after updating.");
+    assert.equal(prompt.detail, "Your interrupted sessions will resume automatically after the update.");
     assert.deepEqual(prompt.buttons, ["Cancel", "Interrupt and Update"]);
     assert.equal(prompt.defaultId, 0);
     assert.equal(prompt.cancelId, 0);

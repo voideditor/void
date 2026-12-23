@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { glob } from "tinyglobby";
 import type { FileContents, FoundFile } from "../shared/types";
-import { elsewhere, lookAt, onDisk, top, walk, type Look } from "./agent/context";
+import { elsewhere, inFolder, lookAt, onDisk, top, walk, type Look } from "./agent/context";
 import { git } from "./git";
 
 /** The most files a worktree's explorer lists, and the most of a file its tab shows. */
@@ -86,7 +86,7 @@ async function lookFor(worktree: string, written: string[]): Promise<Record<stri
       const full = file.startsWith("~/") ? path.join(homedir(), file.slice(2)) : path.resolve(worktree, file);
       // In the worktree by its words: walked from its folder as it is on disk, the names above it not looked at again.
       const relative = path.relative(worktree, full);
-      const outside = relative.startsWith("..") || path.isAbsolute(relative);
+      const outside = !inFolder(worktree, full);
       const start = root !== null && !outside ? { at: root, names: relative.split(path.sep).filter(Boolean) } : null;
       const end = await walk(start ? path.join(start.at, relative) : full, worktree, look, start ?? top(full)).catch(() => null);
       if (end === null || typeof end === "string" || end.missing.length > 0 || elsewhere(end.at, worktree) || !(await look(end.at))?.isFile()) return;

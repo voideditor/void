@@ -92,6 +92,29 @@
   overflow-wrap: anywhere;
 }
 
+/* A file outside the worktree: on one line, its path cut short at its start, what's done before it and where it is after it
+   whole. Its folder (a .label, right to left, its words left to right in it) gives way first, its start going with an
+   ellipsis so its end shows beside the file's name, down to --path-least of it (all of a shorter one), so where the file is
+   never goes; then its file's name (a .label too), at its end. */
+.asks-outside {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: pre;
+}
+
+.asks-outside-path {
+  display: flex;
+  min-width: 0;
+}
+
+/* Two classes, to win over .label's min-width (styles.css, loaded after this). */
+.asks-outside-path > .asks-outside-folder {
+  flex: 1 1 0;
+  min-width: calc-size(max-content, min(size, var(--path-least)));
+  direction: rtl;
+}
+
 /* Only a send alongside other decisions sits inside a tabbed group. */
 .asks > .chat-request {
   margin: 12px;

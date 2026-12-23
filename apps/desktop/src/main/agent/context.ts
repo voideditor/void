@@ -1,9 +1,10 @@
 import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
+import { readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
 import { SAID_NO } from "../../shared/saidNo";
-import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
+import type { EnvRequest, KeyScope, MemoryScope, MessagePermission, OutsideUse, PluginRequest, QuestionRequest, RequestAnswer, Review, TextRequest } from "../../shared/types";
 import type { ProviderModel } from "../providers";
 
 /** What the system prompt says that's the chat's. */
@@ -64,8 +65,8 @@ export interface ToolContext extends PromptContext, Capabilities {
   requestTarget: { threadId: string; reviewer?: string };
   model: ProviderModel;
   signal: AbortSignal;
-  /** Asks the user before something that changes their machine; false if they decline. */
-  approve: (toolCallId: string, tool: string, summary: string) => Promise<boolean>;
+  /** Asks the user before something that changes their machine, or reaches outside the worktree (`outside`); false if they decline. */
+  approve: (toolCallId: string, tool: string, summary: string, outside?: OutsideUse) => Promise<boolean>;
   /** A message, questions, a plugin proposal, a reply in their own words or a secret, waited for even with Full access. */
   ask: (toolCallId: string, request: QuestionRequest | TextRequest | MessagePermission | PluginRequest | EnvRequest) => Promise<RequestAnswer>;
   env: EnvAccess | null;
@@ -128,10 +129,66 @@ export async function approve(ctx: ToolContext, toolCallId: string, tool: string
   if (!(await ctx.approve(toolCallId, tool, summary))) throw new Error(SAID_NO.declined);
 }
 
-/** The absolute path of `file`, which must be inside the worktree. */
-export function inside(ctx: WorktreeContext, file: string): string {
-  const full = path.resolve(ctx.cwd, file);
-  const relative = path.relative(ctx.cwd, full);
-  if (relative.startsWith("..") || path.isAbsolute(relative)) throw new Error(`${file} is outside this worktree (${ctx.cwd}).`);
-  return full;
+/**
+ * Where `file` is, as it is on disk: its absolute path, every link in it followed, and whether that's outside the worktree
+ * (a link in the worktree to a file outside it is). It's that path a use asks the user of and works on, so a link can't send
+ * a write anywhere its card didn't say. Outside the worktree, each use asks first, a read too, as a command would
+ * (approveOutside); it's never just refused.
+ */
+export async function located(ctx: WorktreeContext, file: string): Promise<{ full: string; outside: boolean }> {
+  const [full, root] = await Promise.all([onDisk(path.resolve(ctx.cwd, file)), realpath(ctx.cwd).catch(() => ctx.cwd)]);
+  const relative = path.relative(root, full);
+  return { full, outside: relative.startsWith("..") || path.isAbsolute(relative) };
+}
+
+/**
+ * `full` with each link in it followed, as far as there's anything there, then the rest as given: a link to what isn't there
+ * yet too (where a write through it would make it). Only a name that isn't there, or is there but isn't a link, is kept as
+ * given. Any other failure to read one (links in a loop, or more than the system follows, a path too long, no access) is an
+ * error, never a name kept unread, which its use would follow; so are more than 40 links. What's kept under a link is looked
+ * at again under where it leads: its target's text ("x/..") needn't be what the system would follow, so a name it didn't
+ * find under the link says nothing of what's under the target.
+ */
+async function onDisk(full: string): Promise<string> {
+  const rest: string[] = [];
+  let at = full;
+  for (let links = 0; ; ) {
+    const real = await realpath(at).catch(() => null);
+    if (real !== null) return path.join(real, ...rest);
+    const to = await readlink(at).catch((err: unknown) => {
+      if (err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "EINVAL")) return null;
+      throw err;
+    });
+    const up = path.dirname(at);
+    // A root that won't resolve (a drive or share that isn't there): the path as it's come to be.
+    if (to === null && up === at) return path.join(at, ...rest);
+    if (to === null) {
+      rest.unshift(path.basename(at));
+      at = up;
+    } else {
+      if (++links > 40) throw new Error(`Too many links in ${full}.`);
+      at = path.join(path.resolve(await realpath(up), to), ...rest.splice(0));
+    }
+  }
+}
+
+/** `file` as it is on disk, if that's in `folder` as it is (a link in it to elsewhere isn't); else null. */
+export async function realIn(folder: string, file: string): Promise<string | null> {
+  const [real, of] = await Promise.all([realpath(file).catch(() => null), realpath(folder).catch(() => null)]);
+  const relative = real && of ? path.relative(of, real) : "..";
+  return relative.startsWith("..") || path.isAbsolute(relative) ? null : real;
+}
+
+/** Bidirectional controls: on screen they turn the words after them around ("a\u{202E}txt.plist" reads "atsilp.txt"). */
+const BIDI = /[\u{61C}\u{200E}\u{200F}\u{202A}-\u{202E}\u{2066}-\u{2069}]/gu;
+
+/**
+ * Throws (so the model sees why) unless the user allows this use of a file outside the worktree. Its card says so, the path
+ * cut short, whole on hover (renderer/Asks.tsx); its notification, whole. `detail` follows there: "(3 lines)". Its path's
+ * bidirectional controls are shown as what they are (\u{202E}), never acted on, so it reads as the file it is.
+ */
+export async function approveOutside(ctx: ToolContext, toolCallId: string, tool: string, { detail, ...use }: OutsideUse & { detail?: string }): Promise<void> {
+  const shown = { ...use, path: use.path.replace(BIDI, (c) => `\\u{${c.charCodeAt(0).toString(16).toUpperCase()}}`) };
+  const summary = `${shown.verb} ${shown.path}, outside this worktree${detail ? ` ${detail}` : ""}`;
+  if (!(await ctx.approve(toolCallId, tool, summary, shown))) throw new Error(SAID_NO.declined);
 }

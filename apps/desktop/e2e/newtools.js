@@ -366,6 +366,101 @@ const server = http.createServer((req, res) => {
   ({ message } = await ask(C, tool("read_file", { path: "notes.txt", offset: 2, limit: 1 })));
   part = partOf(message, "tool-read_file");
   check(part?.output?.content === "     2\tone and a half" && part.output.totalLines === 6, "and text as numbered lines", part?.output);
+  // A file outside the worktree asks first, never just refused: its card says so, the path cut short (long here, its name too,
+  // so it is anywhere) and whole in its tooltip. Denied, it isn't read; allowed, it is.
+  const away = path.join(WORK, "notes kept outside the worktree for the read check", "older drafts of the release notes", "an outside note whose name alone is longer than the whole of its card's line, so that it is cut short too.txt");
+  fs.mkdirSync(path.dirname(away), { recursive: true });
+  fs.writeFileSync(away, "kept outside");
+  const outsideCard = async () => {
+    const title = page.locator(".asks .asks-title").last();
+    await title.locator(".asks-outside").waitFor({ timeout: 15000 });
+    const shown = await title.textContent();
+    // As it asks, the reply's activity line fades out and its row closes (.reply-left), moving the card: pointed at only once
+    // the line's gone, else the pointer's left off the path before its tooltip's delay is up and none opens.
+    await page.waitForFunction(() => !document.querySelector(".messages:not([hidden]) .messages-inner > :is(.reply-pending, .reply-left)"), null, { timeout: 5000 });
+    await title.locator(".asks-outside-path").hover();
+    const tip = await page.locator(".tooltip").innerText({ timeout: 5000 }).catch(() => "");
+    await page.mouse.move(0, 0);
+    check(shown === `Read ${away}, outside this worktree`, "its card: what's done, the path, outside this worktree", shown);
+    const cut = await title.locator(".asks-outside-path").evaluate((el) => {
+      const text = el.querySelector(".asks-outside-folder bdi").firstChild;
+      const box = el.firstElementChild.getBoundingClientRect();
+      const letter = (i) => {
+        const range = document.createRange();
+        range.setStart(text, i);
+        range.setEnd(text, i + 1);
+        return range.getBoundingClientRect();
+      };
+      return {
+        least: parseFloat(getComputedStyle(el).getPropertyValue("--path-least")),
+        parts: [...el.children].map((part) => [part.clientWidth, part.scrollWidth]),
+        startShown: letter(0).left >= box.left - 0.5,
+        endShown: letter(text.length - 1).right <= box.right + 0.5,
+      };
+    });
+    const [folder, name] = cut.parts;
+    check(folder[0] < folder[1] && !cut.startShown && cut.endShown && Math.abs(folder[0] - cut.least) <= 1 && name[0] < name[1],
+      "the path cut short where there isn't room: its folder first, at its start (its end, by the name, shows), down to the least of it (--path-least), then its name", cut);
+    check(tip === away, "and whole in a tooltip", tip);
+    await answer("Deny")();
+  };
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: outsideCard }));
+  part = partOf(message, "tool-read_file");
+  check(part?.state === "output-error" && part.errorText.includes("The user declined this.") && !message.text.includes("kept outside"), "a file outside the worktree asks first: denied, it isn't read", part);
+  ({ message } = await ask(C, tool("read_file", { path: away }), { during: answer("Allow") }));
+  part = partOf(message, "tool-read_file");
+  check(part?.output?.content === "     1\tkept outside", "allowed, it is", part?.output);
+  // A link in the worktree to a file outside it is that file: asked of by where it leads, and, allowed, written there.
+  const linkedTo = path.join(WORK, "settings kept outside.json");
+  const link = path.join(FEATURE, "linked.json");
+  fs.writeFileSync(linkedTo, "old");
+  fs.symlinkSync(linkedTo, link);
+  let asked = null;
+  await ask(C, tool("write_file", { path: "linked.json", content: "new" }), {
+    during: async () => {
+      asked = await page.locator(".asks .asks-title .asks-outside").last().textContent({ timeout: 15000 });
+      await answer("Allow")();
+    },
+  });
+  check(asked === `Write ${linkedTo}, outside this worktree` && fs.readFileSync(linkedTo, "utf8") === "new" && fs.lstatSync(link).isSymbolicLink(),
+    "a link in the worktree to a file outside it: asked of by where it leads, and written there", { asked, text: fs.readFileSync(linkedTo, "utf8") });
+  fs.rmSync(link);
+  // Nor can links lead a read out unasked. `file` read in this chat, denied if it asks: what its card said, if it did, its
+  // call, and whether it was read.
+  const readDenied = async (file) => {
+    const before = saved(C).messages.length;
+    const deny = page.locator('.asks button:text-is("Deny")').last();
+    let said = null;
+    const { message: answered } = await ask(C, tool("read_file", { path: file }), {
+      during: async () => {
+        await until(async () => (await deny.count()) > 0 || (saved(C).messages.length >= before + 2 && !(await replying(C))), 15000);
+        if (!(await deny.count())) return;
+        said = await page.locator(".asks .asks-title").last().textContent();
+        await deny.click();
+      },
+    });
+    const call = partOf(answered, "tool-read_file");
+    return { said, call, read: call?.state === "output-available" || JSON.stringify(answered).includes("PRIVATE-KEY") };
+  };
+  const loop = path.join(FEATURE, "loop");
+  const key = path.join(WORK, "id_rsa");
+  fs.mkdirSync(loop);
+  fs.writeFileSync(key, "PRIVATE-KEY");
+  // "s" its own folder, in the worktree, fifty times over (more links than the system follows), then a link out: an error.
+  fs.symlinkSync(".", path.join(loop, "s"));
+  fs.symlinkSync(key, path.join(loop, "key"));
+  let denied = await readDenied(`loop/${"s/".repeat(50)}key`);
+  check(!denied.read && denied.said === null && denied.call?.state === "output-error", "fifty links back into the worktree, then one out: an error, never read unasked", denied);
+  // A link up past a name that isn't there ("x/..", which the system won't follow though its words cancel), then one out:
+  // what's under the first looked at again where it leads, so it asks of the file it comes to.
+  fs.symlinkSync("x/..", path.join(loop, "up"));
+  fs.symlinkSync(WORK, path.join(loop, "out"));
+  denied = await readDenied("loop/up/out/id_rsa");
+  check(!denied.read && denied.said === `Read ${key}, outside this worktree`, "a link up past a missing name, then one out: asked of as where it leads, never read unasked", denied);
+  // A bidirectional control in a file's name (a\u{202E}txt.plist would read "atsilp.txt"): shown as what it is.
+  denied = await readDenied(path.join(WORK, "a\u{202E}txt.plist"));
+  check(denied.said === `Read ${WORK}/a\\u{202E}txt.plist, outside this worktree`, "a name's bidirectional control is shown as what it is, never acted on", denied);
+  fs.rmSync(loop, { recursive: true });
 
   // ---- todo_write: the current plan opens at the end of the scrolling chat. Earlier ones fold into their replies.
   await open("feature", "Read the docs");
@@ -448,7 +543,12 @@ const server = http.createServer((req, res) => {
   );
 
   // ---- notifications: when a chat waits on the user and they're in another app
-  check((await notes()).length === 1, "so far one notification: for the change that waited to be allowed", await notes());
+  const outsideRead = { title: "GPT chat", body: `Allow reading a file: Read ${away}, outside this worktree` };
+  const linkedWrite = { title: "GPT chat", body: `Allow a file change: Write ${linkedTo}, outside this worktree (1 lines)` };
+  const keyRead = { title: "GPT chat", body: `Allow reading a file: Read ${key}, outside this worktree` };
+  const controlRead = { title: "GPT chat", body: `Allow reading a file: Read ${WORK}/a\\u{202E}txt.plist, outside this worktree` };
+  check(JSON.stringify((await notes()).slice(1)) === JSON.stringify([outsideRead, outsideRead, linkedWrite, keyRead, controlRead]),
+    "so far six notifications: for the change that waited to be allowed, the file outside the worktree, twice, the link to one, where links led, and the name with a control in it", await notes());
   check(JSON.stringify((await notes())[0]) === JSON.stringify({ title: "Read the docs", body: "Allow a file change: Edit notes.txt" }), "named for the chat, saying what it needs", (await notes())[0]);
   await app.evaluate(() => (globalThis.notes = []));
   await ask(A, tool("ask_user_text", { awaiting: "Review the plan" }), { during: replyOnLine("Looks good") });

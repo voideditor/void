@@ -1,7 +1,7 @@
-// The board's task box, filters, order and priorities (docs/design.md, The Kanban): rows not dragged yet newest first in each
-// group, a row's priority changed from its icon (kept, not moving it: dragging orders rows); the title bar's filters (who
-// sees a task, who made it). Its arrows (and they alone: a line more is only a line) open it out: the title, priority and who's making it. The task picker is always available, including
-// Repeats, which runs a task now and again on its schedule.
+// The board's task box, filters, order and groups (docs/design.md, The board): every session in one Sessions list, newest
+// written to first; a row's group (its dot) changed from its dot or its menu's Group ›; the creator filter. The box: its
+// group's dot at its bottom left (no Name, Status or Priority: the user's call, Dec 21), the task picker (Session, and
+// Repeats, which runs a task now and again on its schedule).
 // Usage: node e2e/task-box.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -54,17 +54,19 @@ const chat = (n, title, extra) => ({
   updatedAt: at + n,
   readAt: at + n,
   visibility: "shared",
-  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at }],
+  messages: [{ id: `m-${n}`, role: "user", text: title, createdAt: at + n }],
   ...extra,
 });
 for (const t of [
-  chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "Old", createdAt: at }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at }] }),
+  chat(1, "Old shared task", { worktreePath: TASK, worktreeLabel: "old", creator: { id: "u1", name: "Ann Lee" }, messages: [{ id: "m-1", role: "user", text: "Old", createdAt: at + 1 }, { id: "r-1", role: "assistant", text: "Done.", createdAt: at + 1 }] }),
   chat(2, "Private chore", { unassigned: true, visibility: "private", creator: { id: "u2", name: "Bo Park" } }),
-  chat(3, "Low thing", { unassigned: true, priority: "low", creator: { id: "u1", name: "Ann Lee" } }),
+  chat(3, "Low thing", { unassigned: true, labelId: "l-bugs", creator: { id: "u1", name: "Ann Lee" } }),
   // Made in another team: kept, but on no board of this one's (these checks are in none).
   chat(4, "Other team's task", { unassigned: true, teamId: "t-other", creator: { id: "u1", name: "Ann Lee" } }),
 ])
   fs.writeFileSync(path.join(DATA, "threads", `${t.id}.json`), JSON.stringify(t));
+// The user's one group.
+fs.writeFileSync(path.join(DATA, "labels.json"), JSON.stringify([{ id: "l-bugs", name: "Bugs", color: "red" }]));
 const saved = () => savedChats(DATA);
 const titled = (title) => saved().find((t) => t.title === title);
 const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON.parse(fs.readFileSync(path.join(DATA, "recurring.json"), "utf8")) : []);
@@ -106,12 +108,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await row("Low thing").waitFor({ timeout: 15000 });
   check((await page.locator('.kanban [aria-label="Mode"], .kanban [aria-label="New Task Mode"]').count()) === 0, "the task box has no per-task mode picker");
 
-  // ---- rows not dragged yet newest first in their group; one saved with a priority keeps it
-  const loaded = (await page.evaluate(() => window.api.getState())).threads.find((t) => t.title === "Low thing");
+  // ---- one Sessions list, newest written to first, no statuses (the user's call, Dec 21: "all sessions should just go in
+  // Sessions"); a teammate's row in a group shows its dot, not a button (a group's picked on your own sessions alone)
+  const order = await inGroup("sessions");
+  const statusGroups = await page.locator('.kanban-group:not([data-group="sessions"], [data-group="bots"], [data-group="recurring"])').count();
+  const teammates = { dot: await row("Low thing").locator('.task-label-dot .label-dot[data-color="red"]').count(), button: await row("Low thing").locator(".task-label-button").count() };
   check(
-    same(await inGroup("backlog"), ["Low thing", "Private chore"]) && same(await inGroup("in_progress"), ["Old shared task"]) && loaded?.priority === "low",
-    "saved tasks not started are in the Backlog, newest first, the running one In progress; the saved Low priority kept",
-    { order: await inGroup("backlog"), priority: loaded?.priority },
+    same(order, ["Low thing", "Private chore", "Old shared task"]) && statusGroups === 0 && same(teammates, { dot: 1, button: 0 }),
+    "every session in one Sessions list, newest written to first, no status groups; a teammate's row in Bugs shows its red dot, not a button",
+    { order, statusGroups, teammates },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);
   check(everyTask.includes("Other team's task") && (await row("Other team's task").count()) === 0, "a board shows its team's tasks alone: one made in another team is kept, but not on it", everyTask);
@@ -144,62 +149,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await page.locator(".board-filters .facepile").click();
   await page.locator(".menu .menu-item", { hasText: "Everyone" }).click();
   check(same(await shown(), all), "Everyone: all again", await shown());
-
-  // ---- a row's priority: its icon only once it has one (none, nothing there); clicked, its menu, as every menu: the one
-  // picked by its background, no check, Linear's keys by each (0 none, 1 urgent to 4 low); 1, Urgent: saved, the row
-  // where it was (dragging orders rows, not priority)
-  const icons = { none: await row("Private chore").locator(".task-priority > *").count(), low: await row("Low thing").locator('.task-priority .priority-icon[data-priority="low"]').count() };
-  await row("Low thing").locator(".task-priority button").click();
-  const priorities = await menu();
-  const look = await page.evaluate(() => ({
-    keys: [...document.querySelectorAll(".menu .menu-item .menu-key")].map((k) => k.textContent),
-    checks: document.querySelectorAll(".menu .menu-check, .menu .menu-item > svg.lucide-check").length,
-    picked: [...document.querySelectorAll(".menu .menu-item[data-checked]")].map((i) => i.querySelector(".label")?.textContent),
-  }));
-  await page.keyboard.press("1");
-  const urgent = await until(() => titled("Low thing")?.priority === "urgent");
-  check(
-    icons.none === 0 && icons.low === 1 && same(priorities, ["No priority", "Urgent", "High", "Medium", "Low"]) && same(look.keys, ["0", "1", "2", "3", "4"]) && look.checks === 0 && same(look.picked, ["Low"]) && !!urgent && same(await inGroup("backlog"), ["Low thing", "Private chore"]),
-    "a row's priority icon only once it has one (Private chore's none: nothing there); Low thing's, clicked: No priority to Low, keys 0 to 4, the one picked by its background (no check); 1, Urgent saved, the row where it was",
-    { icons, priorities, look, saved: titled("Low thing")?.priority, order: await inGroup("backlog") },
-  );
-  // Its menu starts with Priority, where a row with none sets one; no Status there (its row's own button).
-  await row("Private chore").click({ button: "right" });
-  const rowMenu = await menu();
-  check(rowMenu[0] === "Priority" && !rowMenu.includes("Status"), "its right-click menu starts with Priority (where a row with none sets one); no Status (its row's own button)", rowMenu);
-  // Its Priority clicked (its submenu open, the focus still on Priority): 2, High, as in its own menu.
-  await page.locator(".menu .menu-item", { hasText: "Priority" }).first().click();
-  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
-  await page.keyboard.press("2");
-  const viaSub = await until(() => titled("Private chore")?.priority === "high", 3000);
-  check(!!viaSub, "its right-click menu's Priority, clicked: 2 picks High there", titled("Private chore")?.priority ?? null);
-  await page.keyboard.press("Escape");
-  // 0, No priority: its menu takes it away, as every other key picks its priority.
-  await row("Low thing").locator(".task-priority button").click();
-  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
-  await page.keyboard.press("0");
-  const cleared = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
-  check(!!cleared && (await row("Low thing").locator(".task-priority > *").count()) === 0, "0 in its menu: No priority, its icon gone", titled("Low thing")?.priority ?? null);
-  await page.keyboard.press("Escape");
-  // A task's header's Priority, clicked (the word, none set): 3, Medium.
-  await row("Low thing").click();
-  await page.locator(".page-title .task-facts .pill", { hasText: "Priority" }).click();
-  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
-  await page.keyboard.press("3");
-  const viaHeader = await until(() => titled("Low thing")?.priority === "medium", 3000);
-  check(!!viaHeader, "a task's header's Priority, clicked: 3 picks Medium", titled("Low thing")?.priority ?? null);
-  await page.keyboard.press("Escape");
-  // 0 there: No priority again, the pill saying so, its icon before it.
-  await page.locator(".page-title .task-facts .pill", { hasText: "Medium" }).click();
-  await page.locator(".menu .menu-item", { hasText: "No priority" }).waitFor({ timeout: 3000 });
-  await page.keyboard.press("0");
-  const headerNone = await until(() => titled("Low thing") && titled("Low thing").priority === undefined, 3000);
-  const headerLabel = (await page.locator(".page-title .task-facts .pill .pill-label").first().innerText()).trim();
-  const headerIcon = await page.locator(".page-title .task-facts .pill").first().locator(".priority-icon").count();
-  check(!!headerNone && headerLabel === "No priority" && headerIcon === 1, "0 in a task's header's Priority: No priority, said so, its icon before it", { priority: titled("Low thing")?.priority ?? null, headerLabel, headerIcon });
-  await page.keyboard.press("Escape");
-  await page.locator(".page-title .crumb").click();
-  await row("Low thing").waitFor({ timeout: 5000 });
 
   // ---- its placeholder, a question for what's picked (the user's words, Dec 20), nothing of its keys
   const hint = await page.locator(box).getAttribute("placeholder");
@@ -237,107 +186,32 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     placeholders,
   );
 
-  // ---- The task picker stays beside Send when the title and priority fields open.
-  const toggle = page.locator(".kanban .composer-more");
-  const props = page.locator(".kanban .composer-props");
-  const title = page.locator(".kanban .composer-title");
+  // ---- its group: a dot at its bottom left, No group's ring till one's picked; clicked, the picker (No group, each group,
+  // New group…); picked, the dot its color. No fold-out: no Name, Status or Priority (the user's call, Dec 21).
   const makes = page.locator('.kanban .composer-actions > [aria-label="Makes"]');
+  const boxGroup = page.locator(".kanban .composer-label");
+  const unpicked = {
+    label: await boxGroup.getAttribute("aria-label"),
+    ring: await boxGroup.locator(".label-dot[data-hollow]").count(),
+    fold: await page.locator('.kanban .composer [aria-label="Expand"], .kanban .composer-props, .kanban .composer input[aria-label="Name"]').count(),
+  };
+  await boxGroup.click();
+  await page.locator(".label-menu").waitFor();
+  const offered = await page.locator(".label-menu .menu-item .label").allInnerTexts();
+  await page.locator(".label-menu .menu-item", { hasText: "Bugs" }).click();
+  await page.locator(".label-menu").waitFor({ state: "detached" });
+  const grouped = { label: await boxGroup.getAttribute("aria-label"), red: await boxGroup.locator('.label-dot[data-color="red"]').count() };
+  check(
+    same(unpicked, { label: "Group", ring: 1, fold: 0 }) && same(offered, ["No group", "Bugs", "New group…"]) && same(grouped, { label: "Group: Bugs", red: 1 }),
+    "the box's group: No group's ring at its bottom left, no fold-out (Name, Status, Priority); clicked, No group, Bugs, New group…; Bugs picked, its red dot",
+    { unpicked, offered, grouped },
+  );
+  // A line more is only a line (Shift+Enter): nothing opens.
   await page.fill(box, "Write the release notes");
-  const folded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
   await page.press(box, "Shift+Enter");
   await page.keyboard.type("Keep them short.");
-  const stillFolded = { props: await props.count(), toggle: await toggle.getAttribute("aria-label") };
-  await toggle.click();
-  await props.waitFor({ timeout: 3000 });
-  check(
-    same(folded, { props: 0, toggle: "Expand" }) && same(stillFolded, folded) && (await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session",
-    "one line, folded (its arrows say Expand); Shift+Enter adds a line, the box still folded (Andrew's way: its arrows alone open it); its arrows open it out, Session still picked",
-    { folded, stillFolded },
-  );
-  // Settled, as its easing ends.
-  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
-  await page.locator(box).evaluate((input) => input.setSelectionRange(1, 1));
-  const expandedBox = await page.locator(".kanban .composer-box").boundingBox();
-  await page.mouse.click(expandedBox.x + expandedBox.width / 2, expandedBox.y + expandedBox.height - 3);
-  check(await page.locator(box).evaluate((input) => input === document.activeElement && input.selectionStart === input.value.length && input.selectionEnd === input.value.length), "clicking the bottom of the expanded box puts the caret after the draft");
-  const opened = {
-    placeholder: await title.getAttribute("placeholder"),
-    props: (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim()),
-    toggle: await toggle.getAttribute("aria-label"),
-  };
-  check(
-    same(opened, { placeholder: "Name", props: ["In progress", "No priority", "You"], toggle: "Collapse" }),
-    "opened out: Name atop, its Status (In progress at first), Priority and who's making it (You) along its bottom, its arrows turned in (Collapse)",
-    opened,
-  );
-  // A repeating one's no Status (its place is its schedule's, Repeats: the user's call, Dec 19, "for repeats u shouldnt be
-  // able to change its status in the chatbar"); its Priority it keeps. Session again, its Status again.
-  const choices = async () => (await props.locator(".pill .pill-label").allInnerTexts()).map((t) => t.trim());
-  const pickKind = async (label) => {
-    await makes.click();
-    await page.locator(".select-menu").waitFor();
-    await page.getByRole("option", { name: new RegExp(`^${label}`) }).click();
-    await page.locator(".select-menu").waitFor({ state: "detached" });
-  };
-  await pickKind("Repeats");
-  const asRepeats = await choices();
-  await pickKind("Session");
-  const asSession = await choices();
-  check(
-    same(asRepeats, ["No priority", "You"]) && same(asSession, ["In progress", "No priority", "You"]),
-    "a repeating session has Priority and You; a regular Session adds Status",
-    { asRepeats, asSession },
-  );
-  // A click in it around its fields: the cursor in the nearest by height, its title or its description, never lost (the
-  // user's call, Dec 19: "in the expanded view often clicking title or around it unfocuses it when it should focus the
-  // title or whatever is nearest of title/desc").
-  const spots = await page.evaluate(() => {
-    const r = (s) => document.querySelector(`.kanban .new-chat ${s}`).getBoundingClientRect();
-    const [kept, name, words, buttons] = [r(".composer-box"), r(".composer-title"), r(".composer-box > textarea"), r(".composer-actions")];
-    return {
-      "over the title": [name.left + 20, name.top - 3],
-      "under the title": [name.left + 20, name.bottom + 3],
-      "the box's edge, by the title": [kept.left + 6, (name.top + name.bottom) / 2],
-      "the box's edge, by the words": [kept.left + 6, words.top + 10],
-      "left of Send, under the words": [buttons.left - 20, (buttons.top + buttons.bottom) / 2],
-    };
-  });
-  const focusedAt = {};
-  for (const [spot, [x, y]] of Object.entries(spots)) {
-    await page.locator(box).focus();
-    await page.mouse.click(x, y);
-    focusedAt[spot] = await page.evaluate(() => {
-      const on = document.activeElement;
-      if (on?.matches(".composer-title")) return "title";
-      return on?.matches(".composer-box > textarea") ? "description" : (on?.tagName.toLowerCase() ?? null);
-    });
-  }
-  check(
-    same(focusedAt, { "over the title": "title", "under the title": "title", "the box's edge, by the title": "title", "the box's edge, by the words": "description", "left of Send, under the words": "description" }),
-    "opened out, a click around its fields puts the cursor in the nearest, its title or its description, never losing it",
-    focusedAt,
-  );
-  await title.fill("Release notes");
-  // Its Priority as the row's: No priority and its icon till one's picked, as every priority's; 2, High.
-  const boxIcons = () => page.locator('.kanban .pill[aria-label="Priority"] .priority-icon').count();
-  const iconBefore = await boxIcons();
-  await page.locator('.kanban .pill[aria-label="Priority"]').click();
-  await page.locator(".select-menu").waitFor();
-  await page.keyboard.press("2");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  const boxPicked = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), iconBefore, iconAfter: await boxIcons() };
-  check(same(boxPicked, { label: "High", iconBefore: 1, iconAfter: 1 }), "the box's Priority: No priority, its icon, till one's picked; 2, High, as on a row", boxPicked);
-  // 0 there: No priority again (it says so, its icon before it); then 2 again, for what's sent below.
-  await page.locator('.kanban .pill[aria-label="Priority"]').click();
-  await page.locator(".select-menu").waitFor();
-  await page.keyboard.press("0");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  const boxNone = { label: (await page.locator('.kanban .pill[aria-label="Priority"] .pill-label').innerText()).trim(), icon: await boxIcons() };
-  check(same(boxNone, { label: "No priority", icon: 1 }), "the box's Priority: 0, No priority again", boxNone);
-  await page.locator('.kanban .pill[aria-label="Priority"]').click();
-  await page.locator(".select-menu").waitFor();
-  await page.keyboard.press("2");
-  await page.locator(".select-menu").waitFor({ state: "detached" });
+  check((await page.inputValue(box)) === "Write the release notes\nKeep them short." && (await makes.innerText()).trim() === "Session", "Shift+Enter adds a line, Session still picked", await page.inputValue(box));
+
   // No Review bot (the user's call, Dec 22, tried: its board's Bots' + makes one). Each pointed at: picked out, no tooltip
   // (the user's call, Dec 20: "get rid of tooltips for the session/reviewbot/recurring picker menu"); Escape shuts the menu
   // at once.
@@ -362,51 +236,55 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     kinds,
   );
   await page.press(box, "Enter");
-  await page.locator(".page-title .bar-title", { hasText: "Release notes" }).waitFor({ timeout: 15000 });
-  const added = await until(() => {
-    const task = titled("Release notes");
-    return task?.messages[0] && task;
-  });
+  const sent = await until(() => saved().find((t) => t.messages?.[0]?.text?.endsWith("Write the release notes\nKeep them short.")), 15000);
+  await page.locator(".page-title .bar-title").waitFor({ timeout: 15000 });
   check(
-    !!added && !added.unassigned && added.priority === "high" && added.messages[0].text.endsWith("Write the release notes\nKeep them short."),
-    "Enter starts and opens a Session with the chosen name, priority and multiline description",
-    added && { unassigned: added.unassigned, priority: added.priority, text: added.messages[0].text },
+    !!sent && !sent.unassigned && sent.labelId === "l-bugs",
+    "Enter starts and opens a Session in the group picked, with its multiline description",
+    sent && { unassigned: sent.unassigned ?? null, labelId: sent.labelId ?? null, text: sent.messages[0].text },
   );
   await page.locator(".page-title .crumb").click();
-  await row("Release notes").waitFor({ timeout: 5000 });
-  check((await inGroup("in_progress")).includes("Release notes") && (await row("Release notes").locator(".task-run").count()) === 0, "The new Session appears in In progress and is already running");
-  await props.waitFor({ state: "detached" });
+  const made = page.locator(`.kanban .task-row[data-key="${sent?.id}"]`);
+  await made.waitFor({ timeout: 5000 });
+  const returned = {
+    first: (await page.locator('.kanban-group[data-group="sessions"] .task-row').first().getAttribute("data-key")) === sent?.id,
+    red: await made.locator('.task-label-button .label-dot[data-color="red"]').count(),
+    emptied: (await page.inputValue(box)) === "",
+    makes: (await makes.innerText()).trim(),
+    group: await boxGroup.getAttribute("aria-label"),
+  };
   check(
-    (await title.count()) === 0 && (await page.inputValue(box)) === "" && (await makes.innerText()).trim() === "Session",
-    "Sending clears the description, hides the extra fields and resets the picker to Session",
+    same(returned, { first: true, red: 1, emptied: true, makes: "Session", group: "Group: Bugs" }),
+    "back on the board: the new session first in Sessions, its red dot; the box emptied, back to Session, its group kept for the next",
+    returned,
   );
 
-  await toggle.click();
-  await props.waitFor({ timeout: 3000 });
-  const titleEmpty = (await title.inputValue()) === "";
-  await title.press("Backspace");
-  await sleep(300);
-  const stillOut = (await toggle.getAttribute("aria-expanded")) === "true" && (await props.count()) === 1;
-  await toggle.click();
-  await props.waitFor({ state: "detached", timeout: 3000 });
+  // ---- a row's group, on your own session: its dot a button; clicked, the picker, its group picked out; No group: saved, a
+  // ring for its dot (shown only while the row's pointed at). Its menu: Group › under Rename, no Priority or Status
+  await made.locator(".task-label-button").click();
+  await page.locator(".label-menu").waitFor();
+  const inIt = await page.locator(".label-menu .menu-item[data-checked] .label").allInnerTexts();
+  await page.locator(".label-menu .menu-item", { hasText: "No group" }).click();
+  await page.locator(".label-menu").waitFor({ state: "detached" });
+  const ungrouped = await until(() => saved().some((t) => t.id === sent?.id && t.labelId === undefined), 3000);
+  const ring = await made.locator(".task-label-button[data-empty] .label-dot[data-hollow]").count();
+  await made.click({ button: "right" });
+  const rowItems = await menu();
+  await page.keyboard.press("Escape");
+  await page.locator(".menu").waitFor({ state: "detached" });
   check(
-    titleEmpty && stillOut && (await title.count()) === 0 && (await toggle.getAttribute("aria-expanded")) === "false",
-    "the title starts empty again; Backspace in the box fully empty leaves it out (its arrows alone fold it: Andrew's way), and they fold it",
-    { titleEmpty, stillOut },
+    same(inIt, ["Bugs"]) && !!ungrouped && ring === 1 && rowItems.indexOf("Group") === rowItems.indexOf("Rename") + 1 && !rowItems.includes("Priority") && !rowItems.includes("Status"),
+    "a row's dot, clicked: the picker, Bugs picked out; No group: saved, a ring for its dot; its menu: Group under Rename, no Priority or Status",
+    { inIt, ungrouped: !!ungrouped, ring, rowItems },
   );
-  await toggle.click();
-  await props.waitFor({ timeout: 3000 });
-  // Toggle twice while closing. Once both animations settle, the fields should be fully visible again.
-  await toggle.dblclick();
-  await page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => {}))));
-  const reopened = { title: await page.locator(".kanban .composer-head").evaluate((el) => Math.round(el.getBoundingClientRect().height)), choices: await props.evaluate((el) => Math.round(el.getBoundingClientRect().height)) };
-  check(reopened.title >= 20 && reopened.choices >= 28, "Reopening options while they close shows the whole title and priority", reopened);
-  await toggle.click();
-  await props.waitFor({ state: "detached" });
+  // The box's group back to none, for what's made below.
+  await boxGroup.click();
+  await page.locator(".label-menu .menu-item", { hasText: "No group" }).click();
+  await page.locator(".label-menu").waitFor({ state: "detached" });
 
   // ---- Repeats: a task as any other (in the board's Repeats group), made now and opened, as a run task is, then asked
-  // its words again on its schedule. Its row a task's (its priority, its icon, Repeats', dragged into order, its menu:
-  // Priority, then Repeats, its schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
+  // its words again on its schedule. Its row a task's (its icon, Repeats', newest first; its menu: Repeats first, its
+  // schedule or Never). Stopping repeats keeps the task. Deleting the task stops repeats too.
   /** Into a menu's part as a hand goes (a jump straight there closes a submenu, as Radix reads it), then clicked. */
   const into = async (target) => {
     await target.waitFor();
@@ -425,7 +303,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     }));
   const recur = async (title, period, set = async () => {}) => {
     await pick("Makes", "Repeats");
-    check(!(await props.count()) && (await schedulePill.isVisible()), "Repeats shows its schedule below the box with options still hidden");
+    check(await schedulePill.isVisible(), "Repeats shows its schedule under the box");
     await schedulePill.click();
     await panel.waitFor();
     await panel.locator(".schedule-option", { hasText: period }).click();
@@ -495,7 +373,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
         rows: rows.map((r) => `${r.dataset.title} · ${r.dataset.every}`),
         // Repeats' icon where its status goes; nothing by its title, no tag.
         status: rows.filter((r) => r.dataset.status && r.querySelector(".task-state > .state-icon")?.dataset.state === "recurring" && ![...r.querySelectorAll(".task-title svg, .tag")].some((icon) => !icon.closest(".task-share-icon"))).length,
-        priority: rows.filter((r) => r.querySelector(".task-priority button")).length,
         // Its icon not a button (its schedule's place, not a status to pick: the user's call, Dec 19, "u shouldnt be able to
         // click on the status for repeats nor bots"), nor a bot's mark.
         buttons: rows.filter((r) => r.querySelector(".task-state > .task-status")).length,
@@ -509,22 +386,10 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return got.rows.length === 2 && got.bots === 1 && got;
   }, 5000);
   check(
-    !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.buttons === 0 && section.bots > 0 && section.botButtons === 0 && section.priority === 0 && section.recurringGroup === 1,
-    "on the board, in a Repeats group of their own: each a task's row, as any (no priority set, so none shown; newest first), Repeats' icon where its status goes, not a button (nor a bot's mark), nothing by its title, no tag",
+    !!section && same(section.groups, ["recurring"]) && same(section.rows, ["Check the logs · day", "Update dependencies · week"]) && section.status === 2 && section.buttons === 0 && section.bots > 0 && section.botButtons === 0 && section.recurringGroup === 1,
+    "on the board, in a Repeats group of their own: each a task's row, as any (newest first), Repeats' icon where its status goes, not a button (nor a bot's mark), nothing by its title, no tag",
     section,
   );
-  const from = await row("Update dependencies").locator(".task-title > .label").boundingBox();
-  const onto = await row("Check the logs").boundingBox();
-  await page.mouse.move(from.x + 10, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 10, from.y + from.height / 2 - 8, { steps: 3 });
-  await page.mouse.move(from.x + 10, onto.y + onto.height / 2, { steps: 12 });
-  await sleep(150);
-  await page.mouse.up();
-  // In order at once; its place kept once it's saved.
-  const twoOf = async () => (await inGroup("recurring")).filter((t) => t === "Update dependencies" || t === "Check the logs");
-  const dragged = await until(async () => same(await twoOf(), ["Update dependencies", "Check the logs"]) && typeof titled("Update dependencies")?.rank === "string", 5000);
-  check(!!dragged, "dragged into order, as any task: before the other, its place kept", { order: await twoOf(), rank: titled("Update dependencies")?.rank });
   await row("Check the logs").click({ button: "right" });
   const its = await menu();
   // Repeats: its schedule (Daily picked, now's time), when it's next asked under it. Hourly picked: changed at once, its
@@ -545,8 +410,8 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const hour = await until(() => recurring().find((r) => r.title === "Check the logs" && r.every === "hour" && r.minute === dayMinute && r.nextAt > Date.now() && r.nextAt <= Date.now() + 60 * 60_000), 5000);
   await page.keyboard.press("Escape");
   check(
-    held && its[0] === "Priority" && its[1] === "Repeats" && !its.includes("Status") && !its.includes("Stop repeating") && its.includes("Rename") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
-    "its menu: Priority, then Repeats (no Status: its row's own button), its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
+    held && its[0] === "Repeats" && its.indexOf("Group") === its.indexOf("Rename") + 1 && !its.includes("Priority") && !its.includes("Status") && !its.includes("Stop repeating") && its.includes("Delete…") && same(options, ["Never", "Minutes", "Hourly", "Daily", "Weekly", "Monthly"]) && daily.every === "Daily" && /^Next: (Today|Tomorrow) at /.test(nextLine) && !!hour && saveFirst === 0,
+    "its menu: Repeats first, Group under Rename (no Priority or Status), its schedule (its kinds down the left: Never, Minutes, Hourly, Daily picked, Weekly, Monthly; when it's next asked; no Save till something's changed); Hourly picked, nothing changes till Save; saved, its minute kept, next within the hour",
     { its, options, daily, nextLine, held, hour, saveFirst },
   );
   await page.locator(".board-more").click();
@@ -575,9 +440,9 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const gone = await until(async () => !(await row("Check the logs").getAttribute("data-every")) && (await shown()).includes("Check the logs") && (await row("Check the logs").evaluate((r) => r.closest(".kanban-group").dataset.group)) !== "recurring", 5000);
   check(!!none && !!gone && !!flashed, "Repeats › Never, saved: no longer asked again; a task as any, out of Repeats among the others, its row flashing where it went", { left: recurring(), flashed });
   await row("Check the logs").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Priority" }).waitFor();
+  await page.getByRole("menuitem", { name: "Rename" }).waitFor();
   const stoppedMenu = await menu();
-  check(stoppedMenu.includes("Priority") && stoppedMenu.includes("Rename") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops (its menu a task's as any: Priority, Rename…)", stoppedMenu);
+  check(stoppedMenu.includes("Group") && stoppedMenu.includes("Rename") && !stoppedMenu.includes("Repeats"), "A task loses its Repeats setting when its schedule stops (its menu a task's as any: Rename, Group…)", stoppedMenu);
   await page.keyboard.press("Escape");
   await page.locator(".menu").waitFor({ state: "detached" });
   await recur("Rotate the keys", "Hourly");
@@ -591,55 +456,20 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   const water = await recur("Water the plants", "Hourly");
   const asked = (t) => (t?.messages ?? []).filter((m) => m.role === "user" && m.text.includes("Water the plants")).length;
   const before = asked(titled("Water the plants"));
-  // Marked Done meanwhile (by its agent, say, or a teammate: in Repeats its row's icon isn't a button, the user's call,
-  // Dec 19): asked again, it stays in Done (only its Status moves it: the user's call, Dec 18).
-  if (water.task) await page.evaluate((id) => window.api.setStatus(id, "done"), water.task.id);
-  const markedDone = await until(() => !!titled("Water the plants")?.doneAt, 5000);
   fs.writeFileSync(path.join(DATA, "recurring.json"), JSON.stringify(recurring().map((r) => ({ ...r, nextAt: 0 }))));
   await page.evaluate(() => window.api.deleteRecurring("none"));
   const again = await until(() => {
     const t = titled("Water the plants");
-    return asked(t) === before + 1 && t.messages.at(-1)?.role === "assistant" && !!t.doneAt && t;
+    return asked(t) === before + 1 && t.messages.at(-1)?.role === "assistant" && t;
   }, 15000);
-  const stayed = await until(async () => (await row("Water the plants").evaluate((r) => r.closest(".kanban-group").dataset.group).catch(() => null)) === "done", 5000);
   check(
-    !!water.task && !!markedDone && !!again && !!stayed && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
-    "due again (marked Done meanwhile): asked its words again in its own chat, and replied to, still in Done; no other task made",
+    !!water.task && !!again && again.id === water.task.id && saved().filter((t) => t.title === "Water the plants").length === 1,
+    "due again: asked its words again in its own chat, and replied to; no other task made",
     { before, after: asked(titled("Water the plants")), tasks: saved().filter((t) => t.title === "Water the plants").length },
-  );
-
-  // ---- opened out, a Status (Linear's), In progress at first: picked, the session made starts there, at work all the same
-  // (the user's call, Dec 18: "let the user choose the linear status")
-  if ((await toggle.getAttribute("aria-label")) === "Expand") await toggle.click();
-  const status = page.locator('.kanban .pill[aria-label="Status"]');
-  await status.waitFor({ timeout: 5000 });
-  if ((await makes.innerText()).trim() !== "Session") {
-    await makes.click();
-    await page.locator(".select-menu .menu-item", { hasText: "Session" }).click();
-    await page.locator(".select-menu").waitFor({ state: "detached" });
-  }
-  const first = (await status.locator(".pill-label").innerText()).trim();
-  await status.click();
-  await page.locator(".select-menu").waitFor();
-  const statuses = await page.locator(".select-menu .menu-item .label").allInnerTexts();
-  await page.locator(".select-menu .menu-item", { hasText: "Todo" }).click();
-  await page.locator(".select-menu").waitFor({ state: "detached" });
-  const statusPicked = (await status.locator(".pill-label").innerText()).trim();
-  await page.fill(box, "Sort the spice rack");
-  await page.press(box, "Enter");
-  const todo = await until(() => {
-    const t = saved().find((c) => c.messages?.some((m) => m.role === "user" && m.text.includes("Sort the spice rack")));
-    return t && t.todo === true && t.shelved === true && !t.unassigned && t;
-  }, 10000);
-  check(
-    first === "In progress" && same(statuses, ["Backlog", "Todo", "In progress", "Done", "Canceled"]) && statusPicked === "Todo" && !!todo,
-    "opened out, its Status (In progress at first; Backlog, Todo, In progress, Done, Canceled): Todo picked, the session made starts in Todo, started all the same",
-    { first, statuses, statusPicked, todo: todo && { todo: todo.todo, shelved: todo.shelved, unassigned: todo.unassigned ?? null } },
   );
 
   // ---- ⌘↩: sent, and the board stays, its row on it (the user's call, Dec 20: "cmd+enter to send without going to the chat"),
   // the box emptied for the next
-  await page.locator(".page-title .crumb").click();
   await page.locator(".kanban").waitFor();
   await page.fill(box, "Tidy the readme");
   await page.press(box, "Meta+Enter");
@@ -652,8 +482,7 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   // "expanding/collapsing jitters just me ... should be just consistent look like how session option picker looks",
   // "if i navigate away to other page it should turn just me off"): beside its words while they're one line; once they're
   // more (a line break, or wider than the room beside the buttons), the words the box's whole width and the buttons a row
-  // of their own under them; Just me right before Makes, in its color, opened out or not, never moved by opening or
-  // folding; Just me off once its board's left.
+  // of their own under them; Just me right before Makes, in its color; Just me off once its board's left.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban .composer textarea").waitFor();
   const layout = () =>
@@ -682,126 +511,32 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     shapes,
   );
   // Its + (the user's call, Dec 19: "plus button should be on all chat bars ... also projectboard"): one line, before its
-  // words on their line (attachments.js checks it there); more than a line, or opened out, at the bottom left under them,
-  // level with Send, its middle as far in from the box's left (22) as Send's is from its right; opened out, its choices
-  // (In progress, No priority, You) following it.
+  // words on their line (attachments.js checks it there); more than a line, at the bottom left under them, level with Send,
+  // its middle as far in from the box's left (22) as Send's is from its right.
   const plusAt = () =>
     page.evaluate(() => {
       const kept = document.querySelector(".kanban .composer-box");
       const [b, a, w, s] = [kept, kept.querySelector(".composer-add"), kept.querySelector(":scope > textarea"), kept.querySelector(".composer-actions .send")].map((el) => el.getBoundingClientRect());
-      const choice = kept.querySelector(".composer-props .pill");
       const tenth = (n) => Math.round(n * 10) / 10;
-      // Where its first choice is from the +'s right edge: its box, and its icon.
-      const choices = choice && { box: tenth(choice.getBoundingClientRect().left - a.right), icon: tenth(choice.firstElementChild.getBoundingClientRect().left - a.right) };
-      return { in: tenth(a.left + a.width / 2 - b.left), sendIn: tenth(b.right - (s.left + s.width / 2)), under: a.top >= w.bottom - 1, level: tenth(a.top + a.height / 2 - (s.top + s.height / 2)), choices };
+      return { in: tenth(a.left + a.width / 2 - b.left), sendIn: tenth(b.right - (s.left + s.width / 2)), under: a.top >= w.bottom - 1, level: tenth(a.top + a.height / 2 - (s.top + s.height / 2)) };
     });
-  const easedOut = () => page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
   await page.fill(box, "Write them\nshort");
   const plusStacked = await plusAt();
-  await page.fill(box, "");
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor();
-  await easedOut();
-  const plusOpened = await plusAt();
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
-  await easedOut();
   await page.fill(box, "Write the release notes");
-  const atBottomLeft = (p) => near(p.in, 22) && near(p.sendIn, 22) && p.under && near(p.level, 0);
   check(
-    atBottomLeft(plusStacked) && plusStacked.choices === null && atBottomLeft(plusOpened) && (plusOpened.choices?.icon ?? 0) > 0,
-    "its +, more than a line or opened out: at the bottom left under the words, 22 in as Send is from the right, level with Send; opened out, its choices following it",
-    { plusStacked, plusOpened },
+    near(plusStacked.in, 22) && near(plusStacked.sendIn, 22) && plusStacked.under && near(plusStacked.level, 0),
+    "its +, more than a line: at the bottom left under the words, 22 in as Send is from the right, level with Send",
+    plusStacked,
   );
-  // Opening out and folding (the user's call, Dec 19: "the collapse/expand on projectboard is buggy and jumpy feeling now
-  // we have the multiline footer"): eased from just as it's drawn to just as it ends up, nothing jumping in its first
-  // frame or its last, its words one line (its + changing rows, the words their indent) or none (its placeholder drawn
-  // over them). Each easing caught (paused) at its start and its end, so it's checked alike however busy the machine is.
-  await page.evaluate(() => {
-    /** How the box is drawn: its height, its words' text (where it starts) and bottom, its placeholder's text, its +'s top. */
-    window.boxDrawn = () => {
-      const kept = document.querySelector(".kanban .composer-box");
-      const r = (el) => el.getBoundingClientRect();
-      const textAt = (el) => el && Math.round(r(el).left + parseFloat(getComputedStyle(el).paddingLeft));
-      const words = kept.querySelector(":scope > textarea");
-      return { height: Math.round(r(kept).height), words: [textAt(words), Math.round(r(words).bottom)], hint: textAt(kept.querySelector(".composer-hint")), plus: Math.round(r(kept.querySelector(".composer-add")).top) };
-    };
-  });
-  /**
-   * Opens it out or folds it, its easing caught at its first frame and its last: how it's drawn then, and just before. The
-   * click's render comes in a microtask after it (React's), still before a frame's drawn.
-   */
-  const easedEnds = () =>
-    page.evaluate(async () => {
-      const before = window.boxDrawn();
-      document.querySelector(".kanban .composer-more").click();
-      let runs = [];
-      for (let turn = 0; turn < 10 && runs.length === 0; turn++) {
-        await Promise.resolve();
-        runs = document.querySelector(".kanban .composer-box").getAnimations({ subtree: true });
-      }
-      for (const run of runs) {
-        run.pause();
-        run.currentTime = 0;
-      }
-      const first = window.boxDrawn();
-      for (const run of runs) run.currentTime = run.effect.getComputedTiming().endTime - 0.01;
-      const last = window.boxDrawn();
-      for (const run of runs) run.finish();
-      return { before, first, last, eased: runs.length };
-    });
-  /** Drawn alike, to a pixel. */
-  const alike = (a, b) => Object.keys(b).every((k) => (Array.isArray(b[k]) ? b[k].every((n, i) => near(a[k][i], n, 1)) : b[k] === null ? a[k] === null : near(a[k], b[k], 1)));
-  const smooth = {};
-  for (const [name, text] of [["one line", "Write the release notes"], ["empty", ""]]) {
-    await page.fill(box, text);
-    const opening = await easedEnds();
-    await page.locator(".kanban .composer-props").waitFor();
-    await easedOut();
-    const opened = await page.evaluate(() => window.boxDrawn());
-    const folding = await easedEnds();
-    await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
-    await easedOut();
-    const folded = await page.evaluate(() => window.boxDrawn());
-    smooth[name] = {
-      opening: opening.eased > 0 && alike(opening.first, opening.before) && alike(opening.last, opened),
-      folding: folding.eased > 0 && alike(folding.first, folding.before) && alike(folding.last, folded),
-      opened,
-      folded,
-      ends: { opening, folding },
-    };
-  }
-  check(
-    Object.values(smooth).every((s) => s.opening && s.folding),
-    "opening out and folding, its words one line or none: its first frame drawn just as it was before, its last just as it ends up (nothing jumps)",
-    smooth,
-  );
-  await page.fill(box, "Write the release notes");
   await page.locator(".board-more").click();
   await page.locator(".menu .menu-item", { hasText: "Just me" }).click();
   const justMe = page.locator('.kanban .composer-actions > .just-me:has(+ [aria-label="Makes"])');
   await justMe.waitFor({ timeout: 3000 });
-  const justMeAt = () =>
-    page.evaluate(() => {
-      const [chip, makes] = [".kanban .composer-actions > .just-me", '.kanban .composer-actions > [aria-label="Makes"]'].map((s) => document.querySelector(s));
-      const at = chip.getBoundingClientRect();
-      return { left: Math.round(at.left), top: Math.round(at.top), sameColor: getComputedStyle(chip).color === getComputedStyle(makes).color };
-    });
-  const settled = () => page.locator(".kanban .composer-box").evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
-  const justMeFolded = await justMeAt();
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor();
-  await settled();
-  const justMeOut = await justMeAt();
-  await page.locator(".kanban .composer-more").click();
-  await page.locator(".kanban .composer-props").waitFor({ state: "detached" });
-  await settled();
-  const justMeBack = await justMeAt();
-  check(
-    justMeFolded.sameColor && same(justMeOut, justMeFolded) && same(justMeBack, justMeFolded),
-    "Just me right before Makes, in its color, opened out or folded, where it was either way",
-    { justMeFolded, justMeOut, justMeBack },
-  );
+  const sameColor = await page.evaluate(() => {
+    const [chip, makes] = [".kanban .composer-actions > .just-me", '.kanban .composer-actions > [aria-label="Makes"]'].map((el) => document.querySelector(el));
+    return getComputedStyle(chip).color === getComputedStyle(makes).color;
+  });
+  check(sameColor, "Just me right before Makes, in its color");
   await row("Old shared task").click();
   await page.locator(".kanban").waitFor({ state: "detached" });
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
@@ -838,16 +573,6 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
     return task?.messages.at(-1)?.role === "assistant" && task.messages[0].parts?.some((p) => p.filename === "plan.txt");
   }, 30000);
   check(!!ranWithFile, "and it runs, with its file, never opened", titled("Read the plan")?.messages.map((m) => m.role) ?? null);
-  // A session named, ⌘↩ in its Name: made with that name, its page not opened; the box folded, the cursor in its description.
-  // (A review bot's made from its board's Bots' + now, not the box: the user's call, Dec 22.)
-  await page.fill(box, "Check documentation for outdated instructions");
-  await toggle.click();
-  await props.waitFor();
-  await title.fill("Documentation");
-  await title.press(inPlace);
-  const named = await row("Documentation").waitFor({ timeout: 5000 }).then(() => true, () => false);
-  const fromName = { made: named, ready: !!(await readyForNext()), folded: !!(await until(async () => (await props.count()) === 0, 3000)), makes: (await makes.innerText()).trim(), opened: await leftBoard() };
-  check(same(fromName, { made: true, ready: true, folded: true, makes: "Session", opened: false }), "⌘↩ in a session's Name: made with that name, its page not opened; the box folded, the cursor in its empty description", fromName);
   // Repeats: scheduled and made now, not opened; the box back to Session, a file in it still there (a repeating session takes none).
   await pick("Makes", "Repeats");
   await page.fill(box, "Sweep stale branches");

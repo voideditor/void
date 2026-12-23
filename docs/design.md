@@ -774,14 +774,16 @@ the sidebar's 14 before its words, as New's +); its status is at the row's other
 dashes, no hole (the user's call, Dec 23: "dont include the loop hole thing for the blank tag; and the dashes could really look
 better"), in `--faint` (`BlankTagIcon`), only while its row's pointed at or its picker's open (hidden, not faded, so nothing else
 of the row's hover lags behind it); a teammate's, its look alone (`.group-mark`), its title its tooltip. Clicked, the group
-picker (`LabelPicker`), lined up with the button's left edge, as a menu from a row's start is; not modal, so a click elsewhere
+picker (`LabelPicker`) under it, its first look (the blank tag) right under the button (the user's call, Dec 23: "the none tag is
+fully haligned with the tag buton"), as a menu from a row's start is lined up with it; not modal, so a click elsewhere
 (the next row's tag) shuts it and does what it does. A row's menu's Group › is the same picker.
 
 The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no search, no New, nothing to delete): every look at
 once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and
 the tags, then the status symbols, each an icon button (24, its look 14), the one picked by its background, no tooltip (the
 user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title,
-one field simply there all the while (no mode to start typing in). A look clicked is picked at once (its group made, its first
+one field simply there all the while (no mode to start typing in), `--hover` behind it while it's pointed at and not typed in
+(Dec 23: "on hover the name of the tag shoud have bg effect"). A look clicked is picked at once (its group made, its first
 time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), the picker open, its title in the field
 there to change (the user's call, Dec 23: "the default names of the tags should appear in title ... dont start it
 preselected"); the field's focused only as you click or tab into it, never for you (Dec 23: "it shouldnt autofocus the title

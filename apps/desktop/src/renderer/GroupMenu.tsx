@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, typ
 import { LABEL_COLORS, lookName, LOOKS, sameLook, titleOf, type Label, type Look } from "../shared/labels";
 import type { ThreadInfo } from "../shared/types";
 import { freeTag, groupOf, labelFor, renameLabel, setLabel } from "./labels";
-import { usePopupBounds } from "./popups";
+import { MENU_INSET, usePopupBounds } from "./popups";
 import type { MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { BlankTagIcon, GroupIcon } from "./ui/GroupIcon";
@@ -214,12 +214,23 @@ export function labelMenu(labels: Label[], chats: ThreadInfo[]): MenuEntry {
 }
 
 /**
- * The group picker from `trigger` (a row's tag), lined up with its left edge, as a menu from a button at a row's start is. Not
- * modal: a click elsewhere shuts it and does what it does (the next row's tag, its own picker). Opened from the keys, its picked
- * look's focused; clicked open, the focus stays.
+ * How far in a picker's first look is from its menu's edge (its border and padding, MENU_INSET; its row's, 4: ui.css): the menu
+ * that far out from its tag, so its blank tag's right under it (the user's call, Dec 23: "the none tag is fully haligned with
+ * the tag buton").
+ */
+const LOOK_IN = MENU_INSET + 4;
+
+/**
+ * The group picker from `trigger` (a row's tag), its first look (the blank tag, none) right under it (LOOK_IN), as a menu from a
+ * button at a row's start is lined up with it. Not modal: a click elsewhere shuts it and does what it does (the next row's tag,
+ * its own picker). Opened from the keys, its picked look's focused; clicked open, the focus stays.
  */
 export function LabelPicker({ labels, value, onChange, trigger }: { labels: Label[]; value: string | null; onChange: (id: string | null) => void; trigger: ReactElement }) {
   const bounds = usePopupBounds();
+  // Its blank tag under its tag wherever that is: its left edge free to come nearer the window's than another menu's (a sidebar
+  // row's tag, 14 in, puts it 5 in).
+  const edge = bounds.collisionPadding;
+  const padding = { top: edge, right: edge, bottom: edge, left: 0 };
   const [open, setOpen] = useState(false);
   const [byKeys, setByKeys] = useState(false);
   const picked = labels.find((l) => l.id === value) ?? null;
@@ -229,7 +240,7 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
         {trigger}
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content className="menu group-picker-menu" align="start" side="bottom" sideOffset={4} {...bounds} onOpenAutoFocus={(e) => e.preventDefault()}>
+        <Popover.Content className="menu group-picker-menu" align="start" alignOffset={-LOOK_IN} side="bottom" sideOffset={4} {...bounds} collisionPadding={padding} onOpenAutoFocus={(e) => e.preventDefault()}>
           <GroupPicker labels={labels} picked={picked} none={!picked} onPick={onChange} close={() => setOpen(false)} focus={byKeys} />
         </Popover.Content>
       </Popover.Portal>

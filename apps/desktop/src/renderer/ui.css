@@ -969,6 +969,7 @@ svg.group-icon {
   width: calc(10 * var(--control-sm) + 8px);
 }
 
+/* 4 in (its picker's LOOK_IN counts it, with its menu's border and padding). */
 .group-looks-row {
   display: flex;
   padding: 0 4px;
@@ -980,6 +981,12 @@ svg.group-icon {
 
 .group-picker > .input {
   margin-top: 4px;
+}
+
+/* Its title, pointed at, --hover behind its words (the user's call, Dec 23: "on hover the name of the tag shoud have bg effect"),
+   as anything you'd click is; typed in, as a field is. */
+.group-picker > .input:hover:not(:focus) {
+  background: var(--hover);
 }
 
 .task-share-icon,

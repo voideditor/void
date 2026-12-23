@@ -1440,7 +1440,7 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   or View on board for your own session on another device. Clicking a row opens the session. Double-click a local session's
   name to rename it in place and press Enter to save. Show ten at a time, with See more (in `--muted`, where a title
   starts) for ten more. An open list marks your active session with `--selected` and scrolls to show it. If the list is
-  closed or the session isn't listed (a teammate's, or archived), mark the project instead.
+  closed or your session isn't listed (archived), mark the project instead.
   Opening or messaging a teammate’s session leaves nothing selected in the sidebar and doesn't expand the project.
   Opening your session from a board or sending a message in it expands its project (`openProjects.ts`). Incoming replies leave
   the list as the user left it. Which projects are open is kept across restarts. At the bottom, Settings. Plugins is in Settings.

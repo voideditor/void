@@ -24,6 +24,18 @@ import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./
 
 const NEW_WORKTREE = "__new_worktree__";
 
+/** Each board's box's label, by its draft's key, while the app runs: kept for its next session, its board left and back. */
+const pickedLabels = new Map<string, string | null>();
+
+function usePickedLabel(key: string): [string | null, (id: string | null) => void] {
+  const [, redraw] = useState(0);
+  const pick = (id: string | null) => {
+    pickedLabels.set(key, id);
+    redraw((n) => n + 1);
+  };
+  return [pickedLabels.get(key) ?? null, pick];
+}
+
 /**
  * What the box makes: a Session or Repeats (a session on a schedule), those two alone (the user's calls, Dec 17: no Backlog;
  * every row a session; "rename recurring to repeats everywhere"). A review bot's made by its board's Bots' + (BoardBots; the
@@ -131,7 +143,7 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
   // Its label (the dot at its bottom left): the last one picked stays picked for the next session, till another is.
-  const [labelId, setLabelId] = useState<string | null>(null);
+  const [labelId, setLabelId] = usePickedLabel(draftKey(target));
   const labels = labelsOf(state);
   const label = labels.some((l) => l.id === labelId) ? labelId : null;
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;

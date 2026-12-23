@@ -108,14 +108,15 @@ const recurring = () => (fs.existsSync(path.join(DATA, "recurring.json")) ? JSON
   await row("Low thing").waitFor({ timeout: 15000 });
   check((await page.locator('.kanban [aria-label="Mode"], .kanban [aria-label="New Task Mode"]').count()) === 0, "the task box has no per-task mode picker");
 
-  // ---- one Sessions list, newest written to first, no statuses (the user's call, Dec 21: "all sessions should just go in
-  // Sessions"); a teammate's row in a group shows its dot, not a button (a group's picked on your own sessions alone)
+  // ---- one Sessions list, no statuses (the user's call, Dec 21: "all sessions should just go in Sessions"): each person's
+  // together, A–Z (none of these the user's), newest written to first in each; a teammate's row in a group shows its dot,
+  // not a button (a group's picked on your own sessions alone)
   const order = await inGroup("sessions");
   const statusGroups = await page.locator('.kanban-group:not([data-group="sessions"], [data-group="bots"], [data-group="recurring"])').count();
   const teammates = { dot: await row("Low thing").locator('.task-label-dot .label-dot[data-color="red"]').count(), button: await row("Low thing").locator(".task-label-button").count() };
   check(
-    same(order, ["Low thing", "Private chore", "Old shared task"]) && statusGroups === 0 && same(teammates, { dot: 1, button: 0 }),
-    "every session in one Sessions list, newest written to first, no status groups; a teammate's row in Bugs shows its red dot, not a button",
+    same(order, ["Low thing", "Old shared task", "Private chore"]) && statusGroups === 0 && same(teammates, { dot: 1, button: 0 }),
+    "every session in one Sessions list, Ann Lee's newest written to first, then Bo Park's; no status groups; a teammate's row in Bugs shows its red dot, not a button",
     { order, statusGroups, teammates },
   );
   const everyTask = (await page.evaluate(() => window.api.getState())).threads.map((t) => t.title);

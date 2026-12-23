@@ -450,16 +450,17 @@ const launch = async () => {
     return got.marked === "Task 20" && got.inView ? got : null;
   }, 3000);
   check(!!further && further.rows === 28, "another, further down, opened from its board with its project open: the list goes on as far as it (all 28 of mine), it marked and scrolled into view", further);
-  // ---- one not mine (Sam's session) opened from its board: not in the list, its project's row marked
+  // ---- one not mine (Sam's session) opened from its board: nothing marked in the sidebar, nor its project (a teammate's
+  // session leaves the sidebar be)
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
   await page.locator(".kanban").waitFor();
   await page.locator('.kanban .task-row[data-title="Sam\'s session"]').click();
   await page.waitForFunction(() => document.querySelector(".page-title .bar-title")?.textContent === "Sam's session");
   const notListed = await until(async () => {
     const got = { list: await listed(), project: await projectMarked() };
-    return got.project && !got.list.some((l) => l.startsWith("*")) ? got : null;
+    return !got.project && !got.list.some((l) => l.startsWith("*")) ? got : null;
   }, 3000);
-  check(!!notListed && !notListed.list.some((l) => l.endsWith(" Sam's session")), "one not mine (Sam's session) shown: not in the list, its project's row marked", notListed);
+  check(!!notListed && !notListed.list.some((l) => l.endsWith(" Sam's session")), "one not mine (Sam's session) shown: not in the list, nothing marked there, nor its project", notListed);
 
   // ---- a project's New session (its row's ⋯): its board, its box ready to type in
   await project().locator(":scope > .row").hover();

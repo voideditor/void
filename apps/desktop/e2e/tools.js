@@ -254,8 +254,8 @@ const mutedNow = (page) => page.evaluate(() => {
   let askedAgain = false;
   await ask([tool("bash", { command: "sleep 3" }), tool("bash", { command: "echo 3 > mid-3.txt" })].join("\n"), {
     during: async () => {
-      // Even just one live call has the cube. Its own line inside still says what's running.
-      const active = page.locator(".tool-group-head", { hasText: "Running tools" });
+      // Even just one live call has the cube, on the line naming it. Its own line inside still says what's running.
+      const active = page.locator(".tool-group-head", { hasText: "Running sleep" });
       await active.locator("canvas.void-braille").waitFor({ timeout: 15000 });
       await active.click();
       await page.locator(".tool-call .tool-call-head", { hasText: "Running sleep" }).locator(".lucide-square-terminal").waitFor({ timeout: 15000 });

@@ -585,7 +585,8 @@ const litIn = (page, selector) =>
   await page.evaluate((id) => window.api.setChatSettings(id, { autoApprove: true }), chatId);
   const runTool = async (command) => {
     await send(page, `/tool bash ${JSON.stringify({ command })}`);
-    await page.locator(".messages .tool-group-head", { hasText: "Running tools" }).waitFor({ timeout: 10000 });
+    // The reply's activity line names its call as it runs ("Running sleep").
+    await page.locator(".messages .tool-group-head", { hasText: /^Running / }).waitFor({ timeout: 10000 });
   };
   const input = page.locator(".composer textarea");
   const attach = async (name) => {

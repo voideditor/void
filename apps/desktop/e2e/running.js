@@ -166,7 +166,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
       all.map((c) => ({
         key: c.dataset.running, label: c.querySelector(".label")?.textContent, text: c.textContent,
         mono: c.querySelector(".running-preview") ? getComputedStyle(c.querySelector(".running-preview")).fontFamily : null,
-        state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector(".state-icon-progress"),
+        // At it, the at-work dot a session's row has (the user's call, Dec 22).
+        state: c.querySelector(".state-icon")?.getAttribute("aria-label"), busy: !!c.querySelector('.state-icon > .activity-dot[data-activity="running"]'),
         time: c.querySelector(".list-time")?.textContent, stop: !!c.querySelector('button[aria-label="Stop"]'),
         height: Math.round(c.getBoundingClientRect().height), top: Math.round(c.getBoundingClientRect().top), bottom: Math.round(c.getBoundingClientRect().bottom),
       })),
@@ -360,7 +361,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
   await page.locator(".side-new-option", { hasText: "Background" }).click();
   check(JSON.stringify(await page.locator(".side-tabs .side-tab .label").allInnerTexts()) === JSON.stringify(["Background"]) && (await page.locator(".side-body .running-page").count()) === 1, "the New tab's Background, with one open: it shows, on its list, and the new tab goes", await page.locator(".side-tabs .side-tab .label").allInnerTexts());
 
-  // ---- a short command: only the program after a prompt, what it printed, Done icon; its box only as tall as those lines
+  // ---- a short command: the whole command after a prompt (the user's call, Dec 22), what it printed, Done icon; its box only
+  // as tall as those lines
   await ask(tool("bash", { command: "echo short-one", run_in_background: true }));
   // It ends at once: its report starts the chat's next turn, after the reply that started it.
   await until(async () => !(await replying()) && saved().messages.some((m) => m.role === "user" && m.text?.startsWith('[agent report] Background command "echo short-one"')), 8000);
@@ -377,8 +379,8 @@ const resultOf = (name) => saved().messages.at(-1)?.parts?.find((p) => p.type ==
     head: document.querySelector(".side-body .running-item .run-head")?.innerText ?? "",
   }), terminal);
   check(
-    !!shortScreen && shortScreen.trimStart().startsWith("$ echo\nshort-one") && shortPage.rows <= 3 && !shortPage.head.includes("Done") && await head.getByRole("img", { name: "Done" }).isVisible(),
-    "a short command's page: the program after a prompt, all its output, Done icon; its box only as tall as its lines (3 rows at most)",
+    !!shortScreen && shortScreen.trimStart().startsWith("$ echo short-one\nshort-one") && shortPage.rows <= 3 && !shortPage.head.includes("Done") && await head.getByRole("img", { name: "Done" }).isVisible(),
+    "a short command's page: the whole command after a prompt, all its output, Done icon; its box only as tall as its lines (3 rows at most)",
     { shortScreen, ...shortPage },
   );
   await page.locator(".side-body .sub-bar > .crumb").click();

@@ -1,5 +1,6 @@
 import type { anthropic } from "@ai-sdk/anthropic";
 import type { Tool, ToolSet } from "ai";
+import type { Stats } from "node:fs";
 import { lstat, readlink, realpath } from "node:fs/promises";
 import path from "node:path";
 import type { Label } from "../../shared/labels";
@@ -175,6 +176,16 @@ const notThere = (err: unknown): null => {
   throw err;
 };
 
+/** A name looked at, not followed (lstat): null if it isn't there. One a call shares (findFiles') looks at each name once. */
+export type Look = (name: string) => Promise<Stats | null>;
+export const lookAt: Look = (name) => lstat(name).catch(notThere);
+
+/**
+ * Where onDisk's walk ends: the last name that's there (`at`, links followed) and those after it that aren't; or, on another
+ * computer, the path as given (never looked at).
+ */
+export type Walked = string | { at: string; missing: string[] };
+
 /**
  * `full` (absolute) with each link in it followed, as far as there's anything there, then the rest as given: a link to what
  * isn't there yet too (where a write through it would make it). Only a name that isn't there, or is there but isn't a link,
@@ -185,9 +196,25 @@ const notThere = (err: unknown): null => {
  * links are followed as any worktree's are): from there the path's as given, so long as it stays there.
  */
 export async function onDisk(full: string, home: string | null = null): Promise<string> {
+  const end = await walk(full, home, lookAt, top(full));
+  return typeof end === "string" ? end : path.join(await realpath(end.at), ...end.missing);
+}
+
+/** Where onDisk's walk of `full` starts: its root, and its names after it. */
+export function top(full: string): { at: string; names: string[] } {
+  const at = path.parse(full).root;
+  return { at, names: full.slice(at.length).split(NAMES).filter(Boolean) };
+}
+
+/**
+ * onDisk's walk, each name looked at with `look`, where it ends (Walked) given for its caller to finish. From `start`: the
+ * root (top), or a folder as onDisk has it (no link in it) with `full`'s names after it, the names above it not looked at
+ * again (findFiles: its worktree's).
+ */
+export async function walk(full: string, home: string | null, look: Look, start: { at: string; names: string[] }): Promise<Walked> {
   if (elsewhere(full, home)) return full;
-  let at = path.parse(full).root;
-  const rest = full.slice(at.length).split(NAMES).filter(Boolean);
+  let { at } = start;
+  const rest = [...start.names];
   const missing: string[] = [];
   for (let links = 0, name = rest.shift(); name !== undefined; name = rest.shift()) {
     if (name === "..") {
@@ -196,7 +223,7 @@ export async function onDisk(full: string, home: string | null = null): Promise<
     else if (name !== ".") {
       const next = path.join(at, name);
       if (elsewhere(next, home)) return away(next, rest, full);
-      const info = await lstat(next).catch(notThere);
+      const info = await look(next);
       if (!info) missing.push(name);
       else if (!info.isSymbolicLink()) at = next;
       else {
@@ -208,7 +235,7 @@ export async function onDisk(full: string, home: string | null = null): Promise<
       }
     }
   }
-  return path.join(await realpath(at), ...missing);
+  return { at, missing };
 }
 
 /** A path on from another computer's name, as given, never looked at: one that comes back off it ("..") is an error. */

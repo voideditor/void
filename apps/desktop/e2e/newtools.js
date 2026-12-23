@@ -669,6 +669,38 @@ const server = http.createServer((req, res) => {
     });
   }
 
+  // ---- glob: a pattern outside the worktree (../, absolute, or a link out) asks first, of the folder it starts in, as it is on
+  // disk; denied, nothing's listed; allowed, its files by their full paths. No link is walked, and a pattern that only begins
+  // like ".." (which tinyglobby would start above the worktree for) is refused.
+  /** `pattern` looked for in chat A, its card answered `button` if it asks: what the card said, if it did, and the call. */
+  const globbed = async (pattern, button = "Deny") => {
+    const before = saved(A).messages.length;
+    const pick = page.locator(`.asks button:text-is("${button}")`).last();
+    let said = null;
+    const { message: done } = await ask(A, tool("glob", { pattern }), {
+      during: async () => {
+        await until(async () => (await pick.count()) > 0 || (saved(A).messages.length >= before + 2 && !(await replying(A))), 15000);
+        if (!(await pick.count())) return;
+        said = await page.locator(".asks .asks-title").last().textContent();
+        await pick.click();
+      },
+    });
+    return { said, call: partOf(done, "tool-glob") };
+  };
+  const listsKey = (call) => JSON.stringify(call ?? null).includes("id_rsa");
+  fs.symlinkSync(WORK, path.join(FEATURE, "out"));
+  let globs = await globbed("../*");
+  check(globs.said === `List ${WORK}, outside this worktree` && globs.call?.state === "output-error" && !listsKey(globs.call), "glob ../* asks first, of the folder: denied, nothing's listed", globs);
+  globs = await globbed(`${WORK}/*`);
+  check(globs.said === `List ${WORK}, outside this worktree` && globs.call?.state === "output-error" && !listsKey(globs.call), "an absolute pattern too", globs);
+  globs = await globbed("out/*", "Allow");
+  check(globs.said === `List ${WORK}, outside this worktree` && !!globs.call?.output?.files?.includes(key), "one starting in a link out: asked of where it leads; allowed, its files by their full paths", globs);
+  globs = await globbed("**/id_rsa");
+  check(globs.said === null && globs.call?.output?.count === 0, "a link in the worktree isn't walked", globs);
+  globs = await globbed("..*/*");
+  check(globs.said === null && globs.call?.state === "output-error" && !listsKey(globs.call), "a pattern that only begins like .. is refused, unasked", globs);
+  fs.rmSync(path.join(FEATURE, "out"));
+
   check(logs.length === 0, "no errors or warnings in the page", logs);
   await app.close();
   server.close();

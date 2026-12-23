@@ -48,6 +48,16 @@ export const SYMBOLS: (Look & { name: string })[] = [
 ];
 
 /**
+ * A look's own name, its group's title till it's given one (the user's call, Dec 23: "the default names of the tags should appear
+ * in title should be preset to default (either the color name or the linera status name)"): its color's ("Red"), or its status's
+ * ("Backlog").
+ */
+export const lookName = (look: Look): string => (look.icon === "tag" ? `${look.color.charAt(0).toUpperCase()}${look.color.slice(1)}` : (SYMBOLS.find((s) => s.icon === look.icon)?.name ?? ""));
+
+/** A group's title: its name, else its look's own. */
+export const titleOf = (label: Label): string => label.name || lookName(label);
+
+/**
  * Every look a group can have, as its picker shows them (the user's call, Dec 23: "just shw all of the icon colors that you can
  * ever pick (linear, colors) in 1-2 rows and you can give each one a particular title"): a tag in each color, then the status
  * symbols.

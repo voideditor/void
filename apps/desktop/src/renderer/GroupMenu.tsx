@@ -1,14 +1,13 @@
 import clsx from "clsx";
 import { Popover } from "radix-ui";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement, type RefObject } from "react";
-import { LABEL_COLORS, LOOKS, sameLook, SYMBOLS, type Label, type Look } from "../shared/labels";
+import { LABEL_COLORS, lookName, LOOKS, sameLook, titleOf, type Label, type Look } from "../shared/labels";
 import type { ThreadInfo } from "../shared/types";
 import { freeTag, groupOf, labelFor, renameLabel, setLabel } from "./labels";
 import { usePopupBounds } from "./popups";
 import type { MenuEntry } from "./RightClickMenu";
 import { Tip } from "./Tip";
 import { BlankTagIcon, GroupIcon } from "./ui/GroupIcon";
-import { Keys } from "./ui/Keys";
 
 /**
  * The group picker (docs/design.md, Group tag), a row's tag's and its menu's Group ›'s alike: every look a group can have, at
@@ -29,29 +28,33 @@ type Picking = { labels: Label[]; picked: Label | null; none: boolean; onPick: (
 /** Shuts the menu `el`'s in, as Escape does (Radix's, on the document). */
 const shut = (el: Element) => el.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
-/** The tags, a row; under them, the status symbols, None at the row's end. */
-const TAGS = LABEL_COLORS.length;
+/**
+ * Every choice, as the picker shows them: none (the blank tag) and the tags, a row; under them, the status symbols. A choice's
+ * number is its place in the first row: 0, none; the tags', 1 to 9.
+ */
+const CHOICES: (Look | null)[] = [null, ...LOOKS];
+const ROW = LABEL_COLORS.length + 1;
 
 /** What a look is, said: "Red tag", or a status symbol's name ("Done"). */
-const lookWords = (look: Look) => (look.icon === "tag" ? `${look.color.charAt(0).toUpperCase()}${look.color.slice(1)} tag` : (SYMBOLS.find((s) => s.icon === look.icon)?.name ?? ""));
+const lookWords = (look: Look) => (look.icon === "tag" ? `${lookName(look)} tag` : lookName(look));
 
-/** A look's title: its group's, else what it is. */
-const titleOf = (labels: Label[], look: Look) => labelFor(labels, look)?.name || lookWords(look);
+/** A look's title, said: its group's, else what it is. */
+const lookTitle = (labels: Label[], look: Look) => {
+  const group = labelFor(labels, look);
+  return group ? titleOf(group) : lookWords(look);
+};
 
-/** Which of its choices a button is: a look, by its place in LOOKS, or None. */
+/** Which of its choices a button is: a look, by its place in LOOKS, or none. */
 const choiceOf = (el: EventTarget | null) => (el instanceof HTMLElement ? el.dataset.look : undefined);
 
 /** Where an arrow key takes the focus from a look (`at`, its place): to the one beside it, or above or below it. */
-const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - TAGS, ArrowDown: at + TAGS });
+const moves = (at: number): Partial<Record<string, number>> => ({ ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - ROW, ArrowDown: at + ROW });
 
 function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Picking) {
   const root = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   // A title typed with none picked: the look picked next takes it.
   const pending = useRef("");
-  // Clicked, a look's title is there to type at once; while it's typed in, no look's tooltip (Escape the picker's, not a tooltip's).
-  const [titling, setTitling] = useState(false);
-  const [typing, setTyping] = useState(false);
   /** `choice` picked: a look's group (made, its first time, with what's typed for it), or none. */
   const choose = (choice: string) => {
     const look = LOOKS[Number(choice)];
@@ -62,12 +65,10 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     if (titled.trim()) renameLabel(group.id, titled);
     onPick(group.id);
   };
-  /** Picked as a click picks: its title then to type, the picker open. */
+  /** Picked as a click picks: its title then there to type, the caret at its end, nothing picked out; the picker open. */
   const pickToTitle = (choice: string) => {
     choose(choice);
-    setTitling(true);
     field.current?.focus();
-    field.current?.select();
   };
   const buttons = () => [...(root.current?.querySelectorAll<HTMLButtonElement>("button[data-look]") ?? [])];
   // Open from the keys (a popover, or a submenu G opened, its focus on it), the picked one focused, the arrows then going round.
@@ -89,93 +90,101 @@ function GroupPicker({ labels, picked, none, onPick, close, focus = false }: Pic
     const all = buttons();
     const at = all.findIndex((b) => b === e.target);
     const to = moves(at)[e.key];
+    const keyed = all.find((b) => b.dataset.key === e.key)?.dataset.look;
     if (to !== undefined) all[Math.max(0, Math.min(all.length - 1, to))]?.focus();
-    else if (/^[1-9]$/.test(e.key)) {
-      choose(String(Number(e.key) - 1));
+    else if (keyed !== undefined) {
+      choose(keyed);
       close(e.currentTarget);
     } else if (e.key === "Enter" || e.key === " ") pickToTitle(choice);
     else return;
     e.preventDefault();
   };
-  const look = (l: Look, i: number) => {
-    const key = i < 9 ? String(i + 1) : undefined;
-    const title = titleOf(labels, l);
+  /**
+   * A choice's button (`at`, its place in CHOICES: a look's, or the blank tag's, none's), no tooltip over it (the user's call, Dec
+   * 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"): its title's in the field under the looks once it's
+   * picked, and read aloud by its label.
+   */
+  const option = (l: Look | null, at: number) => {
+    const choice = l ? String(at - 1) : "none";
+    const on = l ? !!picked && sameLook(picked, l) : none;
     return (
-      // Its title over the tags, under the status symbols: never over the other row's looks.
-      <Tip key={i} passive off={typing} side={i < TAGS ? "top" : "bottom"} label={<>{title}{key && <Keys keys={key} className="tip-keys" />}</>}>
-        <button
-          type="button"
-          className={clsx("icon-button small group-look", picked && sameLook(picked, l) && "on")}
-          aria-label={title}
-          aria-pressed={!!picked && sameLook(picked, l)}
-          data-look={i}
-          data-key={key}
-          // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, its title's there to type.
-          onClick={(e) => (e.detail === 0 ? (choose(String(i)), close(e.currentTarget)) : pickToTitle(String(i)))}
-        >
-          <GroupIcon look={l} />
-        </button>
-      </Tip>
+      <button
+        key={choice}
+        type="button"
+        className={clsx("icon-button small group-look", on && "on")}
+        aria-label={l ? lookTitle(labels, l) : "None"}
+        aria-pressed={on}
+        data-look={choice}
+        data-key={at < ROW ? String(at) : undefined}
+        // Pressed, the focus stays where it is (in the title, typed in): nothing blurs and refocuses as one look then another's clicked.
+        onMouseDown={(e) => e.preventDefault()}
+        // A look's number, pressed in its menu (Group's G, then 1): picked and shut, as an entry's key does; clicked, its title's there to type.
+        onClick={(e) => (e.detail === 0 ? (choose(choice), close(e.currentTarget)) : pickToTitle(choice))}
+      >
+        {l ? <GroupIcon look={l} /> : <BlankTagIcon />}
+      </button>
     );
   };
   return (
     <div ref={root} className="group-picker" role="group" aria-label="Group" onKeyDown={onKeyDown}>
-      <div className="group-looks-row">{LOOKS.slice(0, TAGS).map(look)}</div>
-      <div className="group-looks-row">
-        {LOOKS.slice(TAGS).map((l, i) => look(l, TAGS + i))}
-        <button type="button" className={clsx("group-none", none && "on")} aria-pressed={none} data-look="none" onClick={() => pickToTitle("none")}>
-          None
-        </button>
-      </div>
-      <TitleField key={picked?.id ?? "none"} inputRef={field} label={picked} labels={labels} focus={titling} pendingRef={pending} onTyping={setTyping} onTitle={(look) => choose(String(LOOKS.indexOf(look)))} close={close} />
+      <div className="group-looks-row">{CHOICES.slice(0, ROW).map(option)}</div>
+      <div className="group-looks-row">{CHOICES.slice(ROW).map((l, i) => option(l, ROW + i))}</div>
+      <TitleField inputRef={field} label={picked} labels={labels} pendingRef={pending} onTitle={(l) => choose(String(LOOKS.indexOf(l)))} close={close} />
     </div>
   );
 }
 
+/** What's typed in a picker's title, and for which group (none picked: for the look picked next). */
+type Draft = { id: string | undefined; text: string };
+
 /**
- * The picked group's title, simply there (no modes): what's typed is its title, kept as it's left (Enter, elsewhere, the picker
- * shut). With none picked, what's typed goes to the look picked next, or, Enter, to the first tag with no title (freeTag).
+ * The picked group's title, simply there (no modes), one field all the while the picker's open (the user's call, Dec 23: "the
+ * focus of the title box thing focuses and unfcosuses each time i click a tag its shit dont do that"): its title (titleOf: its
+ * name, else its look's own, "Red", "Backlog"), there to change, nothing picked out (the user's call, Dec 23: "the default names
+ * of the tags should appear in title ... allow user to change it obvoisouly and dont start it preselected"). What's typed is its
+ * title, kept as it's left (Enter, elsewhere, another look picked, the picker shut; blank, its look's own again). With none
+ * picked, what's typed goes to the look picked next, or, Enter, to the first tag with no title (freeTag).
  */
-function TitleField({ inputRef, label, labels, focus, pendingRef, onTyping, onTitle, close }: { inputRef: RefObject<HTMLInputElement | null>; label: Label | null; labels: Label[]; focus: boolean; pendingRef: RefObject<string>; onTyping: (typing: boolean) => void; onTitle: (look: Look) => void; close: (from: Element) => void }) {
-  const [name, setName] = useState(label?.name ?? "");
-  const typed = useRef(name);
+function TitleField({ inputRef, label, labels, pendingRef, onTitle, close }: { inputRef: RefObject<HTMLInputElement | null>; label: Label | null; labels: Label[]; pendingRef: RefObject<string>; onTitle: (look: Look) => void; close: (from: Element) => void }) {
   const id = label?.id;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const typed = useRef<Draft | null>(null);
+  // Another group picked: what was typed is the one before's (kept as it's left), its own title shown.
+  if (draft && draft.id !== id) setDraft(null);
+  const own = label ? titleOf(label) : "";
+  const text = draft && draft.id === id ? draft.text : own;
   const keep = () => {
-    if (id) renameLabel(id, typed.current);
+    const was = typed.current;
+    if (was?.id) renameLabel(was.id, was.text);
   };
   useEffect(
     () => () => {
-      if (id) renameLabel(id, typed.current);
+      const was = typed.current;
+      if (!was || was.id !== id) return;
+      if (was.id) renameLabel(was.id, was.text);
+      typed.current = null;
     },
     [id],
   );
-  // A look clicked: its title picked out, to type over.
-  useEffect(() => {
-    if (!focus) return;
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, [focus, inputRef]);
   return (
     <input
       ref={inputRef}
       className="input"
       aria-label="Title"
-      placeholder="Title"
-      value={name}
+      placeholder={label ? lookName(label) : "Title"}
+      value={text}
       onChange={(e) => {
-        setName((typed.current = e.target.value));
-        if (!id) pendingRef.current = e.target.value;
+        const next = { id, text: e.target.value };
+        typed.current = next;
+        setDraft(next);
+        if (!id) pendingRef.current = next.text;
       }}
-      onFocus={() => onTyping(true)}
-      onBlur={() => {
-        onTyping(false);
-        keep();
-      }}
+      onBlur={keep}
       onKeyDown={(e) => {
         if (e.key !== "Enter") return;
         e.preventDefault();
         const free = id ? undefined : freeTag(labels);
-        if (free && typed.current.trim()) onTitle(free);
+        if (free && text.trim()) onTitle(free);
         else keep();
         close(e.currentTarget);
       }}
@@ -227,7 +236,7 @@ export function LabelPicker({ labels, value, onChange, trigger }: { labels: Labe
  * teammate's, its look alone, its title its tooltip.
  */
 export function RowGroup({ label, relabel, className }: { label: Label | undefined; relabel: Relabel | undefined; className: string }) {
-  const title = label && (label.name || lookWords(label));
+  const title = label && titleOf(label);
   const name = title ? `Group: ${title}` : "Group";
   if (relabel) {
     const button = (

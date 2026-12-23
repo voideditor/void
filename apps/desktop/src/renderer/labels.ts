@@ -1,4 +1,4 @@
-import { LOOKS, sameLook, type Label, type Look } from "../shared/labels";
+import { lookName, LOOKS, sameLook, type Label, type Look } from "../shared/labels";
 import type { AppState, ThreadInfo } from "../shared/types";
 import { api } from "./api";
 import { queryClient, stateKey, updateState } from "./queries";
@@ -51,12 +51,15 @@ export function setLabel(threadIds: string[], labelId: string | null) {
   ).catch((err: unknown) => showError("Couldn’t change the group", err));
 }
 
-/** A look's group, made (titled `name`, maybe none) and saved after the others if it has none yet: it, to put sessions under. */
+/**
+ * A look's group, made (titled `name`, else its look's own name: "Red", "Backlog") and saved after the others if it has none
+ * yet: it, to put sessions under.
+ */
 export function groupOf(look: Look, name = ""): Label {
   const labels = latest() ?? [];
   const had = labelFor(labels, look);
   if (had) return had;
-  const label = { id: crypto.randomUUID(), name: name.trim(), color: look.color, icon: look.icon };
+  const label = { id: crypto.randomUUID(), name: name.trim() || lookName(look), color: look.color, icon: look.icon };
   saveLabels([...labels, label]);
   return label;
 }

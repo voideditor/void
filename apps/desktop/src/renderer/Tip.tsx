@@ -11,17 +11,15 @@ const isCut = (el: HTMLElement | null) => !!el && [el, ...el.querySelectorAll<HT
  * `children`' words are cut short, to say them whole (a menu's long model name). `align`: "end", its right edge at
  * `children`' (over a row as wide as the sidebar, as Projects is). `offset`: how far from `children` (6; a menu's row's,
  * 6 from its menu's edge). `keyboardOnly`: the tab's × already names the action on hover. `held`: shown all the while it's
- * true, pointed at or not (a chat's branch's, while its menu's open: what picking one does, beside it). `passive`: shut as the
- * pointer leaves `children`, never in the way of what's beside it, a click going through it (a group picker's looks). `off`:
- * not shown meanwhile (a picker's looks' while its title's typed in: Escape, then, its own).
+ * true, pointed at or not (a chat's branch's, while its menu's open: what picking one does, beside it).
  */
-export function Tip({ label, side = "top", align = "center", cut = false, openOnClick = false, keyboardOnly = false, offset = 6, held = false, passive = false, off = false, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; openOnClick?: boolean; keyboardOnly?: boolean; offset?: number; held?: boolean; passive?: boolean; off?: boolean; children: ReactElement }) {
+export function Tip({ label, side = "top", align = "center", cut = false, openOnClick = false, keyboardOnly = false, offset = 6, held = false, children }: { label: ReactNode; side?: "top" | "right" | "bottom" | "left"; align?: "start" | "center" | "end"; cut?: boolean; openOnClick?: boolean; keyboardOnly?: boolean; offset?: number; held?: boolean; children: ReactElement }) {
   const [pointed, setOpen] = useState(false);
-  const open = !off && (pointed || held);
+  const open = pointed || held;
   // Radix types it a button; whatever it is, its words are measured.
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <Tooltip.Root open={open} disableHoverableContent={passive} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)) && (!keyboardOnly || !!trigger.current?.matches(":focus-visible")))}>
+    <Tooltip.Root open={open} onOpenChange={(next) => setOpen(next && (!cut || isCut(trigger.current)) && (!keyboardOnly || !!trigger.current?.matches(":focus-visible")))}>
       <Tooltip.Trigger
         ref={trigger}
         asChild
@@ -38,7 +36,7 @@ export function Tip({ label, side = "top", align = "center", cut = false, openOn
       </Tooltip.Trigger>
       {open && (
         <Tooltip.Portal>
-          <TipContent className="tooltip" side={side} align={align} sideOffset={offset} data-passive={passive || undefined}>
+          <TipContent className="tooltip" side={side} align={align} sideOffset={offset}>
             {label}
           </TipContent>
         </Tooltip.Portal>

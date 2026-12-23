@@ -841,15 +841,16 @@
   grid-column: person;
 }
 
-.task-time,
-.task-more {
+.task-time {
   grid-column: time;
 }
 
-/* Its dots end where the time's words end. */
+/* Its ⋯ at its rightmost, its middle dot on its status's place, which it hides as it shows (the user's call, Dec 23: "the ...
+   should go in rightmost column"). */
 .list-item:is(.task-row, .bot-row) > .task-more {
-  justify-self: end;
-  margin-right: calc((14px - var(--control-sm)) / 2);
+  grid-column: state;
+  justify-self: center;
+  margin-inline: calc((14px - var(--control-sm)) / 2);
 }
 
 .task-title {
@@ -956,16 +957,16 @@ svg.group-icon {
 }
 
 /*
- * The group picker (GroupMenu.tsx): every look at once, a group each (the user's call, Dec 23), a row of tags, one in each color,
- * then the status symbols and None at the row's end; each look an icon button (24, its look 14), the picked one's background
- * --selected; under them, the picked one's title. The rows' looks start where the title's words do (the field's 8 in, past its
- * 1 of border).
+ * The group picker (GroupMenu.tsx): every look at once, a group each (the user's call, Dec 23), a row of the blank tag (none: the
+ * user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and the tags, one in each color, then the
+ * status symbols; each an icon button (24, its look 14), the picked one's background --selected; under them, the picked one's
+ * title. The rows' looks start where the title's words do (the field's 8 in, past its 1 of border).
  */
 .group-picker {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: calc(9 * var(--control-sm) + 8px);
+  width: calc(10 * var(--control-sm) + 8px);
 }
 
 .group-looks-row {
@@ -975,26 +976,6 @@ svg.group-icon {
 
 .group-look {
   cursor: pointer;
-}
-
-/* None: a word, no icon (the user's call, Dec 23: "the no group shouldnt have an icon"), at its row's end, as tall as a look. */
-.group-none {
-  display: flex;
-  align-items: center;
-  height: var(--control-sm);
-  margin-left: auto;
-  padding: 0 var(--inset-row);
-  border-radius: var(--radius-xs);
-  color: var(--text);
-  cursor: pointer;
-}
-
-.group-none:hover {
-  background: var(--hover);
-}
-
-.group-none.on {
-  background: var(--selected);
 }
 
 .group-picker > .input {
@@ -2231,12 +2212,6 @@ svg.group-icon {
  * on, one would fall on it and darken it.
  */
 /* Never a long line across the window: past 280, its words wrap (a path, anywhere it must). */
-/* A passive one (Tip's `passive`: a group picker's looks) takes no pointer: a click goes through it to what's under it. */
-.tooltip[data-passive],
-[data-radix-popper-content-wrapper]:has(> .tooltip[data-passive]) {
-  pointer-events: none;
-}
-
 .tooltip {
   z-index: 60;
   max-width: 280px;

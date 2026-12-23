@@ -929,12 +929,12 @@ svg {
   margin-bottom: auto;
 }
 
-/* Its rows in a level from their headings (the user's call, Dec 17: "tab all the rows on projectboard out so they dont all
-   align with the dropdown"): their icons where their headings' names start (past the arrow's room, 14, and its gap, 8,
-   8 in), their titles past those (another 14 and 8). */
+/* Its rows not a level in from their headings (the user's call, Dec 23: "besides the natural left tabbing from the icon, do not
+   tab it out in the projectboard ; text should naturally align from dropdown container to subitems"; a level in from Dec 17):
+   their icons where their headings' arrows are (8 in, an icon's room, 14), their titles where their headings' names start. */
 .kanban-tasks,
 .drag-stack {
-  --title-in: calc(var(--inset-row) + 14px + 8px + 14px + 8px);
+  --title-in: calc(var(--inset-row) + 14px + 8px);
 }
 
 /* No tasks (or none its filters leave): the line in its first heading's place (right under its filters), as tall, its words where that heading's name is. */
@@ -952,13 +952,13 @@ svg {
 
 /*
  * A status's line between your sessions and your teammates' (the user's call, Dec 22: "a divider on the board separating the
- * user's messages from other peoples'"): --border, from where its rows' icons start to where their times end, 4 over and
+ * user's messages from other peoples'"): --border, from where its rows' icons start to where their dots end, 4 over and
  * under it, as a menu's separator.
  */
 .kanban-divider {
   flex: none;
   height: 1px;
-  margin: 4px calc(var(--inset-row) + 4px) 4px calc(var(--inset-row) + 14px + 8px);
+  margin: 4px calc(var(--inset-row) + 4px) 4px var(--inset-row);
   border: 0;
   background: var(--border);
 }
@@ -1189,11 +1189,11 @@ svg {
 }
 
 /*
- * Pointed at (or a menu of its open), a row's ⋯ over its time, which hides
- * under it: exactly while the ⋯ shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never
- * leaves the time hidden with nothing over it. :where() lets the board's [data-dragging] rule keep the time visible.
+ * Pointed at (or a menu of its open), a row's ⋯ at its rightmost, over its status, which hides under it: exactly while the ⋯
+ * shows (.row-buttons), so a button of its focused once its menu's shut (its history's) never leaves the status hidden with
+ * nothing over it. Its time stays shown.
  */
-:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-time {
+:is(.task-row, .bot-row):where(:hover, [data-state="open"], :has(.row-button[aria-expanded="true"])):has(> .task-more) > .task-state {
   visibility: hidden;
 }
 

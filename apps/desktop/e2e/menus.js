@@ -231,8 +231,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   const [group, openIn, rename] = [await entryAt("Group"), await entryAt("Open in"), await entryAt("Rename")];
   /** Open in's submenu open (its editors, then Finder, always there). */
   const openInShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("Finder"));
-  /** Group's submenu open (None, always there). */
-  const groupShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && document.querySelectorAll('[role="menu"]')[1].textContent.includes("None"));
+  /** Group's submenu open (its picker, always there). */
+  const groupShown = () => page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 2 && !!document.querySelectorAll('[role="menu"]')[1].querySelector(".group-picker"));
   await page.mouse.move(group.x, group.y);
   await groupShown();
   let t0 = await watchLit();
@@ -257,8 +257,8 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
   await page.mouse.move(into.x, into.y, { steps: 10 });
   await sleep(150);
   const across = (await litSince(t0)).map((l) => l.label);
-  const still = await page.getByRole("menu").nth(1).textContent().catch(() => "");
-  check(!across.includes("Archive") && (await menus()) === 2 && still.includes("None"), "heading across to Group's submenu over Archive: Archive stays dark, the submenu open, the pointer in it", { across, still });
+  const still = await page.getByRole("menu").nth(1).locator(".group-picker").count().catch(() => 0);
+  check(!across.includes("Archive") && (await menus()) === 2 && still === 1, "heading across to Group's submenu over Archive: Archive stays dark, the submenu open, the pointer in it", { across, still });
   await page.mouse.move(rename.x, rename.y, { steps: 4 });
   await page.waitForFunction(() => document.querySelectorAll('[role="menu"]').length === 1);
   await page.mouse.move(700, 400);

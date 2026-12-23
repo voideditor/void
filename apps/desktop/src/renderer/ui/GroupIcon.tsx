@@ -6,7 +6,6 @@ import { tintOf, type Look } from "../../shared/labels";
  * a little after, the corner its control, as our robot's head is. 11.5 across in 14, as the status symbols are.
  */
 const TAG = "M1.25 3.45Q1.25 1.25 3.45 1.25H5.5Q7 1.25 8.06 2.31L11.05 5.3Q12.75 7 11.05 8.7L8.7 11.05Q7 12.75 5.3 11.05L2.31 8.06Q1.25 7 1.25 5.5Z";
-const HOLE = { cx: 3.75, cy: 3.75 };
 const HOLE_CUT = "M2.4 3.75a1.35 1.35 0 1 0 2.7 0a1.35 1.35 0 1 0-2.7 0Z";
 
 /**
@@ -63,12 +62,16 @@ export function GroupIcon({ look, size = 14 }: { look: Look; size?: number }) {
   }
 }
 
-/** No group's: the tag's outline, dashed, and its hole, in --faint: where a session's tag goes, to give it one. */
+/**
+ * No group's, in --faint, where a session's tag goes, to give it one, and the picker's first look (none): the tag's outline alone,
+ * no hole (the user's call, Dec 23: "dont include the loop hole thing for the blank tag; and the dashes could really look
+ * better"), its line the status rings' (1.5), in ten even dashes (1.8 long, 1.5 apart), one centered on its square corner and
+ * one on its tip, so they fall alike either side of it.
+ */
 export function BlankTagIcon({ size = 14 }: { size?: number }) {
   return (
     <svg className="group-icon blank" viewBox="0 0 14 14" width={size} height={size} fill="none" stroke="currentColor" aria-hidden>
-      <path d={TAG} strokeWidth={1.2} pathLength={20} strokeDasharray="1.1 0.9" />
-      <circle {...HOLE} r={1.2} strokeWidth={1} />
+      <path d={TAG} strokeWidth={1.5} pathLength={20} strokeDasharray="1.1 0.9" strokeDashoffset={-0.53} />
     </svg>
   );
 }

@@ -488,12 +488,11 @@ async function teamScreens() {
     await page.locator(".kanban .task-row:has(.group-button[data-empty])").first().hover();
     await sleep(300);
     await shot("kanban-hover");
-    // A group's tag clicked: its picker, every look at once (a tag in each color; the status symbols and None), a look pointed
-    // at, its title its tooltip; then its own look clicked, its title under them picked out, to type over.
+    // A group's tag clicked: its picker, every look at once (the blank tag, none, and a tag in each color; the status symbols),
+    // a look pointed at, no tooltip; then its own look clicked, its title under them there to change, the caret at its end.
     await page.locator(".kanban .task-row .group-button:not([data-empty])").first().click();
     await page.locator(".group-picker").waitFor();
     await page.locator('.group-picker .group-look[aria-label="Save for later"]').hover();
-    await page.locator(".tooltip").waitFor();
     await sleep(200);
     await shot("kanban-group-picker");
     await page.locator('.group-picker .group-look[aria-pressed="true"]').click();

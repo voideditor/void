@@ -607,8 +607,8 @@ nothing to open); `--selected` when it's the one shown. Rows in a list are 2 apa
 A row's ⋯ (and the other small buttons at its end: a changed file's Edit file, a plugin's Retry, Projects' +): 24 square, shown on
 hover (and while its menu is open), their space kept while hidden. The last one is as far in from the row's end as from
 the top and bottom of the row's background: (its height − 24) / 2, so 4 in a sidebar row's (32: Projects' + too),
-2 in a changed file's header (28) and 4 in a plugin's (32). On the board, ⋯ takes the timestamp's place,
-just right of the creator. An icon alone at a row's end (the team
+2 in a changed file's header (28) and 4 in a plugin's (32). On the board, as in the sidebar, ⋯ takes its status's place,
+at its right end (the user's call, Dec 23: "the ... should go in rightmost column"). An icon alone at a row's end (the team
 switcher's chevron) is placed by the same rule, its middle on the ⋯' column. Buttons with an action of their own
 show the pointing hand.
 
@@ -654,7 +654,8 @@ with no logo has. Its chat line uses the provider's name, not an MCP tool id: �
 
 A task on its project's board, as Linear has one and Claude's list: a row 36 tall at least (`--text-md`), as wide as its
 group's heading, every row's columns the same, 8 apart, each cell in its own column on the one line. First its group's tag or
-status symbol (Group tag, below), where its heading's name starts (its rows a level in), then its title; at its right end, 12
+status symbol (Group tag, below), where its heading's arrow is, then its title, where its heading's name starts (its rows not a
+level in); at its right end, 12
 in from it, its dot (the user's call, Dec 23: the tag "on the left of its title", the
 dot "at the row's rightmost side"), only while there's something
 to see (`ActivityDot`, `--dot`, 8 across, Claude's): its agents at work, a calm gray (`--running`), breathing slowly from
@@ -672,7 +673,8 @@ until the last one ends, even if the reply has finished. Past items and side cha
 A yellow `TriangleAlert` (14px, `--warning`, “Interrupted”) replaces the dot for an interrupted chat
 on an open task until the chat continues. A pending request for attention takes priority. Opening the row leads
 to the chat that needs attention or was interrupted. No icon on a section's heading. On
-hover or with the menu open, ⋯ replaces the time, keeping Just me visible, its status still at its end. History, who (a
+hover or with the menu open, ⋯ takes its status's place, at its right end (the user's call, Dec 23: "the ... should go in
+rightmost column"; till then over its time), its time and Just me still shown. History, who (a
 face, or Just me) and time each have a 24px column, even when empty, their centers 32px apart; its status a 14px one, 8
 past the time's. The title takes the
 remaining space and truncates with an ellipsis. No Run on a row (the user's call, Dec 18: "remove the overlayed playbutton ... just dont have that"): a task not
@@ -710,7 +712,7 @@ branch to it. Its background (`--hover`, `--radius-md`) is 1 in from its top and
 bottom, the rows touching. In Sessions and in Repeats, keep each person's sessions together: yours first (including your
 other computers), then teammates A–Z by name. No person headings or extra indent. One line separates yours from your
 teammates' (`.kanban-divider`, the user's call, Dec 22): 1px `--border`, 4 over and under it as a menu's separator, from
-where the rows' icons start to where their times end; none between one teammate and the next, nor in a section with only
+where the rows' icons start to where their dots end; none between one teammate and the next, nor in a section with only
 yours or only theirs. Each of the two parts shows ten at first, then See more (`.kanban-more`, the user's call, Dec 22): a
 row 36 tall, its words in `--muted` where titles start, as the sidebar's; a row's `--hover` when pointed at; clicked, fifty
 more (the user's call, Dec 22: "see more on the project board should show 50 more chats at a time"; the sidebar's shows ten
@@ -766,21 +768,26 @@ look, both kept: its picker picks the first).
 
 On a row, its look is before its title, where the row's icon goes (the board's first column, where its heading's name starts;
 the sidebar's 14 before its words, as New's +); its status is at the row's other end (Task row). Your own row's is a row button
-(`.group-button`, "Group" or "Group: Bugs" for screen readers): with none, the blank tag, the tag's outline dashed and its
-hole, in `--faint` (`BlankTagIcon`), only while its row's pointed at or its picker's open (hidden, not faded, so nothing else
+(`.group-button`, "Group" or "Group: Bugs" for screen readers): with none, the blank tag, the tag's outline alone in ten even
+dashes, no hole (the user's call, Dec 23: "dont include the loop hole thing for the blank tag; and the dashes could really look
+better"), in `--faint` (`BlankTagIcon`), only while its row's pointed at or its picker's open (hidden, not faded, so nothing else
 of the row's hover lags behind it); a teammate's, its look alone (`.group-mark`), its title its tooltip. Clicked, the group
 picker (`LabelPicker`), lined up with the button's left edge, as a menu from a row's start is; not modal, so a click elsewhere
 (the next row's tag) shuts it and does what it does. A row's menu's Group › is the same picker.
 
 The group picker is no list (Dec 23: "not be a dropdown row-like menu"; no search, no New, nothing to delete): every look at
-once, in two rows, the tags, then the status symbols and None at the row's end (a word, no icon: "the no group shouldnt have an
-icon", "just say None"), each an icon button (24, its look 14), the one picked by its background, its title its tooltip (over
-the tags, under the symbols, so never over the other row; shut as the pointer leaves it, a click going through it: `Tip`'s
-`passive`); under them, the picked one's title, a field simply there (no mode to start typing in). A look clicked is picked at
-once (its group made, untitled, its first time) and its title's there to type, picked out; what's typed is its title (blank:
-none), kept as the picker's left (Enter, which shuts it, elsewhere, Escape). With none picked, a title typed goes to the look
-picked next, or, Enter, to the first tag with no title. Opened from the keys (Enter on its tag; G in a row's menu), its picked
-look's focused, the arrows going round them, Enter picking one; the tags' numbers, 1 to 9, pick one and shut it: right-click,
+once, in two rows, the blank tag (none: the user's call, Dec 23, "blank tag sohuld be the 0th option yeah? no none butotn") and
+the tags, then the status symbols, each an icon button (24, its look 14), the one picked by its background, no tooltip (the
+user's call, Dec 23: "the tooltips o the tag picker are super buggy ... no tooltip k?"); under them, the picked one's title,
+one field simply there all the while (no mode to start typing in). A look clicked is picked at once (its group made, its first
+time, titled with its look's own name, its color's or its status's: "Red", "Backlog"), and its title's there to change, the
+caret at its end, nothing picked out (the user's call, Dec 23: "the default names of the tags should appear in title ... dont
+start it preselected"); a look pressed never takes the focus, so the title stays focused as one look then another's clicked
+(Dec 23: "focuses and unfcosuses each time i click a tag its shit dont do that"). What's typed is its title (blank: its look's
+own again), kept as it's left (Enter, which shuts it, elsewhere, Escape, another look picked). With none picked, a title typed
+goes to the look picked next, or, Enter, to the first tag with no group or none titled. Opened from the keys (Enter on its tag; G
+in a row's menu), its picked look's focused, the arrows going round them, Enter picking one; the numbers, 0 (none) and the
+tags' 1 to 9, pick one and shut it: right-click,
 G, 1, the first (the user's call, Dec 22: "right click and press G 1 and just have that label apply"), the sidebar's and the
 board's alike, its ⋯ too, and several picked at once.
 
@@ -1683,12 +1690,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   and its rows: headings and rows all 36 tall, touching, every line as far from the next (the user's call, Dec 17). The
   rows touch. Each heading is a button that folds or opens its section, nothing of it out in the
   column's margin: 8 in, its caret (Caret: right while it's folded, down while open) in an icon's room (14), no icon (the
-  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows a level in (the
-  user's call, Dec 17: "tab all the rows on projectboard out"), their icons where its name starts, 8 before the title (the
+  user's calls, Dec 17: the arrow in the icon's place), its name (500) and its count (`--faint`); its rows not a level in (the
+  user's call, Dec 23: "besides the natural left tabbing from the icon, do not tab it out in the projectboard ; text should
+  naturally align from dropdown container to subitems"; a level in from Dec 17), their icons where its arrow is, 8 before the title (the
   user's call, Dec 22: "too much space between leftmost icon and name of session can u reduce?"; from Dec 19, 13): a
   session's group's tag or status symbol (Group tag); a bot, its robot. At a row's right end, a session shows its dot (what
   its agents are doing: at work, asking you, done since you last looked; seen, nothing, its place blank: the user's call, Dec
-  17, after a day with a faint dot there); one in Repeats, its icon. Their titles a level past its name (22). First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
+  17, after a day with a faint dot there); one in Repeats, its icon. Their titles where its name starts. First its Bots, then Repeats, then Sessions (the user's call, Dec 19:
   "bots and repeats should appear above all the session dropdowns"), what says there are no sessions under those.
   Sessions has every session not in Repeats, whatever it's doing (the user's call, Dec 21: "All sessions should just go in
   'Sessions', not in in progress | backlog | etc"), newest written to first (Task row), none dragged: no statuses to move
@@ -2388,7 +2396,8 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
 - **About** follows Archived worktrees at the bottom of Settings. Void version shows the running version. Check for updates
   shows Checking… and then Up to date if there's no newer release. When there's an update, the row shows the download
   status (“Downloading 0.2.53… 42%”, its digits tabular; on a Mac then “Preparing 0.2.53…” while it's unpacked and its
-  signature checked), Check for updates waiting beside it, then the version that's ready to install, with Update. Update,
+  signature checked), Check for updates waiting beside it (never dimmed: checking or downloading, a click does nothing more,
+  the status saying what's under way), then the version that's ready to install, with Update. Update,
   here and the sidebar's (a round button over Settings), is offered only once it's ready, and a click never waits on a
   download or on preparing: it restarts at once (the user's call, Dec 22: “the long loading is really bad and
   unacceptable”). If installation fails, both the sidebar and Settings show “Couldn’t update” and let the user retry.

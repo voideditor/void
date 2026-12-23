@@ -700,14 +700,15 @@ function checkKanban(theme, { rows, headings }) {
           [`${h.group}'s height off ${named(r)}'s`, h.edges.h, r.row.h],
         ]),
       ),
-      // Its rows a level in (the user's call, Dec 17), their titles past its name (22); their group's tag where its name starts,
-      // its 14 the usual 8 before their titles (22 − 14; the user's call, Dec 22: "too much space between leftmost icon and name
-      // of session can u reduce?"; 5 further out, 13 before them, from Dec 19); their status at their right end, a Repeats icon
-      // filling its 14, a dot (8 across) by its middle 7 in.
-      ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s name over ${named(r)}'s group's tag`, h.label.left, r.lead.x])),
+      // Its rows not a level in (the user's call, Dec 23: "do not tab it out in the projectboard ; text should naturally align
+      // from dropdown container to subitems"; a level in from Dec 17): their titles where its name starts, their group's tag
+      // under its arrow, its 14 the usual 8 before their titles (the user's call, Dec 22: "too much space between leftmost icon
+      // and name of session can u reduce?"); their status at their right end, a Repeats icon filling its 14, a dot (8 across) by
+      // its middle 7 in.
+      ...offBy(under.filter((r) => r.lead).map((r) => [`${h.group}'s arrow over ${named(r)}'s group's tag`, h.caret.cx, r.lead.cx])),
       ...offBy(under.filter((r) => r.icon).map((r) => [`${named(r)}'s icon in its status's place`, r.state.x, r.icon.x])),
       ...offBy(under.filter((r) => r.dot).map((r) => [`${named(r)}'s dot in its status's middle`, r.state.cx, r.dot.cx])),
-      ...offBy(under.map((r) => [`${named(r)}'s title a level past ${h.group}'s name`, h.label.left + 22, r.label?.left ?? 0])),
+      ...offBy(under.map((r) => [`${named(r)}'s title under ${h.group}'s name`, h.label.left, r.label?.left ?? 0])),
       ...offPixels([[`${h.group}'s caret`, h.caret]]),
       ...(h.count ? offBy([[`${h.group}'s count off its name's baseline`, h.count.baseline, h.label.baseline]]) : [`${h.group}'s count missing`]),
     ];

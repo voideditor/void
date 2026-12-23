@@ -2111,9 +2111,8 @@ svg.interrupted-icon {
   outline-offset: -1px;
 }
 
-/* Pending words use secondary text. Keep initials and actions at full contrast. */
-.pending-request > .message > .message-text,
-.pending-request > .chat-message .chat-message-body {
+/* Pending words use secondary text (its message's, however deep in it). Keep initials and actions at full contrast. */
+.pending-request :is(.message > .message-text, .chat-message .chat-message-body) {
   color: var(--muted);
 }
 
@@ -2124,30 +2123,28 @@ svg.interrupted-icon {
 }
 
 /*
- * Each teammate request its own decision, always visible, all of it at the column's right, where the message is (the user's
- * calls, Dec 23: "should be right aligned so its clear whats going on", "the dot chat request thing should go above the
- * prospective message", "not enough space"): what it is over the message, then the message, then Copy, Decline and Accept,
- * 8 apart; each lined up with the message's right edge (its sender's face beside it, out in the margin).
+ * Each teammate request its own decision, always visible (RequestRow; the user's calls, Dec 23: "the dot chat request thing
+ * should go above the prospective message", "should go left aligned ... sgould look lie all other orange dot indicators look"):
+ * over it at the column's left, its dot and "Chat request" as everything waiting on the user has (.asks-head, 6 over what it's
+ * for), with as much room over it as between messages; its message at the column's right, as a message is, Copy, Decline and
+ * Accept under it, 8 down, lined up with its right edge, the ask boxes' buttons (Decline words alone, Accept filled), 4 apart.
  */
 .chat-request {
-  grid-template: "about" auto "message" auto "actions" auto / minmax(0, auto);
-  justify-items: end;
-  row-gap: 8px;
-  border-radius: var(--radius-lg);
+  display: flex;
+  flex-direction: column;
 }
 
-.chat-request > .chat-request-about {
-  grid-area: about;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.chat-request > .message-row {
+  grid-template: "message" auto "actions" auto / minmax(0, auto);
+  justify-items: end;
+  row-gap: 8px;
 }
 
 .chat-request-actions {
   grid-area: actions;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
 }
 
 /*

@@ -13,7 +13,7 @@ import type { OutgoingMessage, PickedAttachment, ProjectDestination, SeenUpTo, P
 
 /**
  * The ID of the message the page is already showing, and whether the chat's branch was merged. `queue`, a steer's (Steer.queue):
- * "now" (Enter), sent 10 s after the newest of its queue, the reply interrupted for them; "later" (⌘↩), once the turn's ended.
+ * "now" (Enter), sent 10 s after the newest of its queue, into the reply going; "later" (⌘↩), once the turn's ended.
  */
 type SendOptions = { id?: string | undefined; pastMerge?: boolean; appendTo?: string | undefined; queue?: "now" | "later" | undefined };
 

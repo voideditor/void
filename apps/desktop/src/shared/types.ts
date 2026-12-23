@@ -588,6 +588,11 @@ export interface AppState extends LabelsState {
   replying: string[];
   /** Those of them whose reply's been stopped and hasn't ended yet: Stop's a spinner meanwhile. */
   stopping: string[];
+  /**
+   * Those of them whose agent takes the user's messages as it goes (its loop's next step, a tool's result, or at once): what's
+   * sent goes into it, never stopping it (main/queues.ts flushNow).
+   */
+  steering: string[];
   /** When each of those replies began (ms since the epoch), by chat. */
   replyingSince: Record<string, number>;
   /** Subagents working in the background (start_background_agent's run_in_background), by chat. */
@@ -783,11 +788,8 @@ export type RegistryServer = {
   listing?: string;
 } & PluginIcons & ({ add: "remote" } | { add: "package"; command: string });
 
-export interface RegistryPage {
-  servers: RegistryServer[];
-  /** Where the next page starts; null at the last. */
-  next: string | null;
-}
+/** `next`: where the next page starts; null at the last. */
+export interface RegistryPage { servers: RegistryServer[]; next: string | null }
 
 /** Whether a plugin's tool runs without asking ("allow"), or asks the user each time. */
 export type ToolPermission = "allow" | "ask";

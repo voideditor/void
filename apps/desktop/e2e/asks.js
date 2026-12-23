@@ -346,7 +346,13 @@ const saved = (t) => JSON.parse(threadFile(t));
   await replyDone(A);
   const messages = saved(A).messages;
   const skippedCall = messages.flatMap((m) => m.parts ?? []).findLast((p) => p.type === "tool-ask_user_options");
-  check(skippedCall?.state === "output-error" && skippedCall.errorText === "The user stopped this.", "a message sent instead interrupts the reply: the waiting call ends stopped", skippedCall);
+  // Taken into the reply, nothing stopped for it (the user's call, Dec 23: "it should operate like a stanard cjhat"): the waiting
+  // call says the user wrote instead, their message next, and the message comes with it.
+  check(
+    skippedCall?.state === "output-available" && JSON.stringify(skippedCall.output).includes("wrote to you in the chat instead"),
+    "a message sent instead goes into the reply: the waiting call says the user wrote instead",
+    skippedCall && { state: skippedCall.state, output: skippedCall.output, error: skippedCall.errorText },
+  );
   check(messages.filter((m) => m.role === "user" && m.text === "Skip those and use the defaults").length === 1 &&
     messages.at(-1).text.includes("Skip those and use the defaults"), "the user's reply reaches the agent once");
   check(!(await transcript.locator(".asks, .steer-queue").count()) && (await bubbles.count()) === 2,
@@ -566,8 +572,8 @@ const saved = (t) => JSON.parse(threadFile(t));
     { reply: saved(C).messages.at(-1).text, notes, other },
   );
 
-  // Written in the input box instead: it interrupts the reply (docs/design.md, Interrupting a reply), its call ending stopped,
-  // titled with nothing, and the next turn answers it.
+  // Written in the input box instead: it goes into the reply (docs/design.md, Sending while a reply goes), its call saying the
+  // user wrote instead, titled with nothing, and the reply answers it.
   await open("Other work");
   await send(`/tool ask_user_text ${JSON.stringify({ question: NAME })}`);
   await waitingOn(NAME);
@@ -581,8 +587,8 @@ const saved = (t) => JSON.parse(threadFile(t));
   const skippedAsk = turnAfter.flatMap((m) => m.parts ?? []).find((p) => p.type === "tool-ask_user_text");
   const sent = turnAfter.find((m) => m.role === "user");
   check(
-    skippedAsk?.state === "output-error" && skippedAsk.errorText === "The user stopped this." && sent?.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
-    "its call ends stopped, and the message goes as the next turn, which answers it",
+    skippedAsk?.state === "output-available" && JSON.stringify(skippedAsk.output).includes("wrote to you in the chat instead") && sent?.text === "Not now, fix the tests first" && turnAfter.at(-1).text.includes("Not now, fix the tests first"),
+    "its call says the user wrote instead, and the message goes into the reply, which answers it",
     { ask: skippedAsk && { state: skippedAsk.state, error: skippedAsk.errorText }, kinds: turnAfter.map((m) => `${m.role}${m.steered ? " steered" : ""}: ${m.text.slice(0, 40)}`) },
   );
   // Its call's line, stopped, reads as its question, as any question's does; but no title over the message, no answer to it.

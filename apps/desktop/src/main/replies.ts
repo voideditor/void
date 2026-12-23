@@ -232,6 +232,15 @@ export const replyingThreads = (): string[] => [...replies.keys()];
 export const stoppingThreads = (): string[] =>
   [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.stopped && (!reply.interrupted || reply.halted) ? [id] : []));
 export const replyStarts = (): Record<string, number> => Object.fromEntries(streaming());
+/** Those of them whose agent takes the user's messages as it goes, not stopped (AppState.steering). */
+export const steeringThreads = (): string[] => [...replies].flatMap(([id, reply]) => (reply.state === "going" && reply.takesInput && !reply.stopped ? [id] : []));
+
+/** Whether `reply`'s agent takes the user's messages as it goes: its loop's, or its agent's from the moment it says how. */
+export function takingInput(reply: Steered, on: boolean): void {
+  if (!!reply.takesInput === on) return;
+  reply.takesInput = on;
+  emit("state:changed");
+}
 export const replyFailed = (threadId: string): boolean => failed.has(threadId);
 
 /** Whether a reply's going in the chat: being set up, or streaming. */

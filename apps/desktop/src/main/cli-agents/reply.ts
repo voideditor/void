@@ -11,6 +11,7 @@ import { NO_IMAGE } from "../agent/stream";
 import { oneAtATime } from "../layout";
 import type { AgentModelOf, ProviderModel } from "../providers";
 import { shellEnv } from "../shellEnv";
+import { takingInput } from "../replies";
 import { worktreeChanged } from "../status";
 import type { Store } from "../store";
 import { serve, type McpContent, type Tool } from "./bridge";
@@ -136,12 +137,18 @@ function delivery(steers: Steered | undefined, signal: AbortSignal, accepted: (m
   });
   const steerable: NonNullable<AgentTurn["steerable"]> = (given, when) => {
     take = given;
-    if (!steers || when !== "immediate") return;
+    if (!steers) return;
+    // Its way in said: the user's messages go into it (queues.ts flushNow), never stopping it.
+    takingInput(steers, true);
+    if (when !== "immediate") return;
     steers.onQueued = () => void steer().catch((err: unknown) => console.error("Couldn't deliver queued messages", err));
     steers.onQueued(); // Include messages saved while the agent was starting.
   };
   const finish = () => {
-    if (steers) delete steers.onQueued;
+    if (steers) {
+      delete steers.onQueued;
+      takingInput(steers, false);
+    }
     take = null;
     return serialize(async () => {});
   };

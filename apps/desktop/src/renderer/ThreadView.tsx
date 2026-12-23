@@ -50,7 +50,7 @@ type Send = (text: string, files: FileUIPart[], messageId?: string, how?: SteerH
 /**
  * The input box's words (the user's calls, Dec 22: "instead of steer or reply just say in both cases Send a message, cmd enter
  * adds to queue", "if agent isn't running doesn't make sense to say add to queue thing"): Send a message; while a reply goes,
- * that ⌘↩ (Ctrl+Enter off a Mac) queues it for the turn's end, where Enter's goes 10 s after the last, interrupting it.
+ * that ⌘↩ (Ctrl+Enter off a Mac) queues it for the turn's end, where Enter's goes into the reply 10 s after the last.
  */
 const SEND = "Send a message";
 const QUEUEING = `${SEND}, ${platform === "darwin" ? "⌘↩" : "Ctrl+Enter"} adds to queue`;
@@ -68,6 +68,8 @@ interface ThreadViewProps {
   thread: Thread;
   /** Its reply's stopped and not ended yet (AppState.stopping): shown as the stop leaves it meanwhile. */
   stopping?: boolean;
+  /** Its reply's agent takes the user's messages as it goes (AppState.steering): one sent goes into it, never stopping it. */
+  steering?: boolean;
   requests: UserRequest[];
   pendingMessages?: ReactNode;
   /** Saves the user's message and its files; the reply is asked for after. */
@@ -103,7 +105,7 @@ interface ThreadViewProps {
   repo?: ChatRepo | null;
 }
 
-export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, stopping, autoFocus = true, restore, repo }: ThreadViewProps) {
+export function ThreadView({ thread: saved, requests, pendingMessages, onSend, onSteer, onAnswer, onRun, onOpenFile, onOpenEdits, onSettingsChange, onOpenSettings, runningAgents, runningBots, work, onOpenWork, onOpenRunning, going, stopping, steering, autoFocus = true, restore, repo }: ThreadViewProps) {
   const { messages: received, status, error: replyError, sendMessage, setMessages } = useChat({ chat: chatFor(saved), throttle: 50 });
   // Its Chat kept while it's drawn (chat.ts), let go once it isn't and no reply's going in it.
   useLayoutEffect(() => drawChat(saved.id), [saved.id]);
@@ -162,7 +164,7 @@ export function ThreadView({ thread: saved, requests, pendingMessages, onSend, o
       <ResettingContext.Provider value={resetting}>
         <div className="thread" data-chat={thread.id} data-replying={replying || undefined}>
           <ChatPane scroll={chatScroll} chat={thread.id} worktree={thread.worktreePath} onOpenFile={onOpenFile}>
-            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} stopping={!!stopping} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
+            <ChatLog thread={thread} messages={messages} onRun={run} onOpenEdits={onOpenEdits} requests={requests} plan={plan} going={replying} working={working} stopping={!!stopping} steering={!!steering} given={asks.given} end={steers} mark={newMark} onGitHub={() => void submit(TRY_AGAIN).catch(() => {})}>
               {/* All that waits on the user in one box, one at a time (Asks). */}
               {asks.questions.length + asks.actions.length > 0 && <Asks asks={[...asks.questions, ...asks.actions]} />}
               {pendingMessages}
@@ -243,7 +245,7 @@ function useChatAsks({ thread, messages, replying, requests, onAnswer }: ChatAsk
   return { ...asks, given };
 }
 
-interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpenEdits" | "requests"> {
+interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpenEdits" | "requests" | "steering"> {
   messages: UIMessage[];
   /** Its reply stopped, not ended yet: shown as it'll be saved, its calls going ended Stopped. */
   stopping: boolean;
@@ -263,15 +265,17 @@ interface ChatLogProps extends Pick<ThreadViewProps, "thread" | "onRun" | "onOpe
   children: ReactNode;
 }
 
-function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, stopping, given, end, onGitHub, mark, children }: ChatLogProps) {
-  // The user's own messages being sent (Steer.sending), sent since the reply's prompt: the reply stops for them (main/queues.ts
-  // interruptFor), shown stopped from the frame they're shown sent. Not as they wait in a queue, the reply going on meanwhile
-  // (the user's call, Dec 23: Enter's wait 10 s, ⌘↩'s the turn's end). One kept by an edit for the reply it asks for (edits.ts),
-  // sent before, that reply takes in.
+function ChatLog({ thread, messages, onRun, onOpenEdits, requests, plan, going, working, stopping, steering = false, given, end, onGitHub, mark, children }: ChatLogProps) {
+  // The user's own messages being sent (Steer.sending), sent since the reply's prompt, to a reply whose agent has no way in as it
+  // goes: it stops for them (main/queues.ts interruptFor), shown stopped from the frame they're shown sent. One whose agent takes
+  // them in as it goes (steering) goes on (the user's call, Dec 23: "it should operate like a stanard cjhat"). Not as they wait in
+  // a queue, the reply going on meanwhile (Enter's wait 10 s, ⌘↩'s the turn's end). One kept by an edit for the reply it asks
+  // for (edits.ts), sent before, that reply takes in.
   const interrupting = useMemo(() => {
+    if (steering) return false;
     const since = thread.messages[thread.messages.map((m) => m.role).lastIndexOf("user")]?.createdAt ?? 0;
     return waiting(thread.steers, messages).some((s) => localInput(s) && s.sending && s.createdAt >= since);
-  }, [thread.messages, thread.steers, messages]);
+  }, [thread.messages, thread.steers, messages, steering]);
   // Stopping, or stopped with no reply going (its saved copy, its calls ended Stopped, on its way): no call shown going.
   const stopped = stopping || (!!thread.stopped && !going);
   const live = useMemo(() => {

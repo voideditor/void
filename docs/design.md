@@ -2571,24 +2571,29 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   With no reply going, a message goes at once, as ever. While one goes, what's sent waits in one of two queues, each message
   its own, never joined to another or to the prompt ("messages should be indepedent and not concatenated"):
   - Enter: the send-now queue. It goes 10 s after the newest of it came (Steer.queue "now"; "make queue time 10s not 5 For
-    everything"), the reply interrupted for it: it stops at once, as Stop stops it, its running calls ending Stopped, and the
-    queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
+    everything") into the reply going, taken in at its next step as another's message is (its loop's next step, a tool's
+    result, or at once: whenever its agent takes input as it goes, AppState.steering); nothing's stopped for it (the user's
+    call, Dec 23: "it should operate like a stanard cjhat and not need some weird response shit": a reply stopped for it left
+    the agent's own record a reply it never wrote, "No response requested.", which it then apologized for). Its turn ending
+    before it's taken in, it goes as the next. An agent with no way in as it goes is stopped for it: it stops at once, as
+    Stop stops it, its running calls ending Stopped, and the queue's messages go as the next turn. Its wait is never shown ("the 5 second counter tthing shouldnt be visible to
     user"); pointed at for the first time while it waits, the queue's wait begins again ("send now queue should reset timer
     again if users mouse moves over the queue the first time it moves over only").
   - ⌘↩ (Ctrl+Enter off a Mac): the later queue, the canonical one. It goes once the reply's turn has ended, the AI
     completely stopped (Steer.queue "later"); a turn interrupted for the send-now queue isn't that end: it waits for the
     next one's.
   As the queues wait, the reply's shown going on, its activity line saying what it's doing; once the send-now queue goes, its
-  messages are shown sent and the reply stopping (Steer.sending), in the same frame, Thinking into the next turn. The agent
+  messages are shown sent (Steer.sending) in the same frame, the reply going on; one stopped for them (its agent with no way
+  in) shown stopping in that frame, Thinking into the next turn. The agent
   waiting on the user's answer (a question, a message's draft, a plugin), the AI isn't running: Enter's message puts that
-  question away and goes at once, shown sent from the frame it's sent, before the agent's told the user wrote instead (it
-  would answer the put-away question first, without the message); ⌘↩'s leaves the question up, its turn ending once it's
+  question away and goes at once, shown sent from the frame it's sent, into the reply with what the question then says (the
+  user wrote instead, their message next), so the agent reads both together; ⌘↩'s leaves the question up, its turn ending once it's
   answered, and goes then. A stopped turn says no more, whatever its agent: what it streams as it winds down isn't kept.
   At the chat's end, under all that's been said, the send-now queue's messages, each its own bubble in the order they came,
   then the later queue's, a queue's 2 apart, almost on top of each other; every one grayed, the send-now queue's a little
   (`--dimmed-less`), the later one's more (`--dimmed`) (the user's calls, Dec 23). Both queues alike ("visually sendnow stack
   buttons same as sendlater"): each message, pointed at, has its × (`X`, Cancel) at its left, which takes it out of its queue
-  and puts it back in the input box, and its send (`ArrowUp`), which sends it at once, the reply interrupted for it ("instead
+  and puts it back in the input box, and its send (`ArrowUp`), which sends it at once, into the reply as the send-now queue goes ("instead
   of edit button should be x button"). Under each queue, always shown, words for all that's queued above them, both queues'
   as far as there (small ghost buttons, `--hover` behind them pointed at): **Cancel above**, which takes all of it out and puts
   it back in the box, and **Send above**, which sends all of it at once; with one message above, **Cancel** and **Send**
@@ -2667,10 +2672,13 @@ under it where a body follows), then its body (`.block-body`, 8 by 10 in).
   send again. Revoke sits flush with the right edge of the bubble and is the sender’s only action while
   the request is pending. Copy appears on hover once the request is resolved.
 - **Chat requests** wait near the end of their chat on the session’s computer, above any messages the owner queued.
-  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls, all of it at the
-  column's right where the message is: the orange dot and "Chat request" over the message, the controls under it, each 8
-  apart and lined up with the message's right edge (the user's calls, Dec 23: "should be right aligned so its clear whats
-  going on", "the dot chat request thing should go above the prospective message", "not enough space").
+  With Ask, each request has muted text, the sender’s initials and its own Accept and Decline controls. Over it at the
+  column's left, its orange dot and "Chat request", as everything waiting on the user shows (an ask's head, 6 over it); its
+  message at the column's right, Copy, Decline and Accept under it, 8 down and lined up with its right edge, the ask boxes'
+  buttons (Decline words alone, Accept filled). Answered, it's gone at once, back with why if that couldn't be (the user's
+  calls, Dec 23: "the dot chat request thing should go above the prospective message", "should go left aligned ... sgould
+  look lie all other orange dot indicators look", "chat request doesnt imediatelt disapper", "the accept/reject butotns are
+  not the same style as all other buttons in the app").
   A message typed by a teammate has Copy next to these controls.
   A request sent via an agent starts open so the recipient can read it before deciding. Accept and Decline stay
   visible if it’s folded. Once accepted, its row in the transcript starts folded like any other message between sessions.

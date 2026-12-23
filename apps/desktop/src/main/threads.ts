@@ -143,9 +143,10 @@ async function prepare([threadId, value, attached, options]: Parameters<Handlers
 
 /**
  * A message of its own, never joined to the prompt or the one before it, waiting in its queue (the user's call, Dec 23): send-now
- * (Enter) goes 10 s after the newest of it came, the reply interrupted for it; `later` (⌘↩) once the turn's ended. An agent
- * waiting on the user's answer (`asked`) has its question put away by Enter's, so it goes at once, the reply interrupted before
- * the agent's told they wrote instead; one for later leaves the question up, the turn's end waiting on it. As a reply the user
+ * (Enter) goes 10 s after the newest of it came, into the reply going (queues.ts flushNow); `later` (⌘↩) once the turn's ended.
+ * An agent waiting on the user's answer (`asked`) has its question put away by Enter's, so it goes at once, taken in with what
+ * the question then says (the user wrote instead, their message next: agent/user.ts); one for later leaves the question up, the
+ * turn's end waiting on it. As a reply the user
  * stopped ends, Enter's goes at once, its turn's next: nothing's left to wait for (the user's call, Dec 23: "stops and their
  * subsequent behavior should appear to happen instantly"). An edit's or reset's stop takes the user's own back to the box
  * (edits.ts), so one sent meanwhile waits for it.

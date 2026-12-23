@@ -6,7 +6,7 @@ import { shareNext } from "../shared/shareNext";
 import { isHiddenChat, NO_PROJECT, type AppState, type ClosedBackgroundAgent, type Message, type Project, type Steer, type ThreadInfo, type WorkItem, type Worktree } from "../shared/types";
 import { backgroundWork } from "./agent/agents";
 import { currentAccount } from "./account";
-import { interrupt, replyingThreads, replyStarts, replyTo, stoppingThreads } from "./ai";
+import { interrupt, replyingThreads, replyStarts, replyTo, steeringThreads, stoppingThreads } from "./ai";
 import { runningSubagents } from "./backgroundChats";
 import { isBackgroundWorktree } from "./backgroundWorktrees";
 import { cloudState, projectByRepo, remoteTasks } from "./cloud";
@@ -219,6 +219,7 @@ const readState = shareNext((): Promise<AppState> =>
       agentTabs: layout.agentTabs,
       replying: replyingThreads(),
       stopping: stoppingThreads(),
+      steering: steeringThreads(),
       replyingSince: replyStarts(),
       subagents: runningSubagents(),
       work: withBackground(workOf(), background),

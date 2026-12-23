@@ -579,6 +579,15 @@
 }
 
 /*
+ * Plugins searched: About, all there is under it, can be scrolled to the page's top as any section can (24 down, the page's
+ * own 32 under it). So the page is never too short for where it's scrolled, and the field typed in stays put as the list gets
+ * short; and About chosen leaves the list's end out of view, where it'd load page after page of what's found.
+ */
+.settings-page:has(.plugins-page[data-searching]) > .settings-section:last-child {
+  min-height: calc(100vh - 24px - 32px);
+}
+
+/*
  * Settings as Grok Build's are (the user's call, Dec 20: "see how grokbot styles their settings? we need to make ours
  * extremely similar to how they style it, no styling weirdness"; it reverses Dec 19's "i dont like this rounded box with
  * lines style"): each section's settings in a card, rounded 12, a shade off the page, a hairline round it; each of its rows

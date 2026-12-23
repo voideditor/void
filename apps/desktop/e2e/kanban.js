@@ -310,14 +310,14 @@ const readProjects = () => JSON.parse(fs.readFileSync(path.join(DATA, "projects.
   );
   // A row of yours with no group: its group's ring only while the row's pointed at, as something to point at (the user's
   // call, Dec 21: "make it only on hover and not on active").
-  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-label-button[data-empty]")).opacity);
+  const ring = () => row(T.title).evaluate((r) => getComputedStyle(r.querySelector(".task-label-button[data-empty]")).visibility);
   let ringAway = null;
   let ringOn = null;
-  await until(async () => (ringAway = await ring()) === "0", 3000);
+  await until(async () => (ringAway = await ring()) === "hidden", 3000);
   await row(T.title).locator(".task-title > .label").hover();
-  await until(async () => (ringOn = await ring()) === "1", 3000);
+  await until(async () => (ringOn = await ring()) === "visible", 3000);
   await page.mouse.move(2, 400);
-  check(ringAway === "0" && ringOn === "1", "a row with no group: its group's ring only while it's pointed at", { ringAway, ringOn });
+  check(ringAway === "hidden" && ringOn === "visible", "a row with no group: its group's ring only while it's pointed at", { ringAway, ringOn });
   await row("Private chore").hover();
   const privateHover = await rowFill("Private chore");
   const hover = await row("Private chore").evaluate((r) => {

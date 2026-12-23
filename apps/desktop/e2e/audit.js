@@ -128,7 +128,7 @@ const byId = (id) => saved().find((t) => t.id === id);
     const r = document.querySelector(".kanban .task-row");
     return {
       // A row with no group (these checks' tasks have none): nothing where its group goes, its row not pointed at.
-      noGroup: r?.querySelector(".task-label > .task-label-button")?.checkVisibility({ opacityProperty: true }) === false,
+      noGroup: r?.querySelector(".task-label > .task-label-button")?.checkVisibility({ visibilityProperty: true }) === false,
       // A task's state is its row's, in its first column: its dot alone (none with nothing new), a Repeats one its icon. No
       // icon by its title but Just me's, right after its change counts.
       onRows: [...document.querySelectorAll(".kanban .task-row .task-title svg")].filter((icon) => !icon.closest(".task-share-icon")).length,

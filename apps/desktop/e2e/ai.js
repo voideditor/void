@@ -713,7 +713,7 @@ const litIn = (page, selector) =>
   check((await page.$$eval(".messages-inner > .reply", (els) => els.at(-1)?.textContent ?? "")).includes("Keep going while I look away"), "back: reply finished");
   check(threads()[1].messages.length === 4, "back: reply saved");
 
-  // Chat status: while a reply streams in a chat that isn't open, its task's under Working on its project's Kanban (the
+  // Chat status: while a reply streams in a chat that isn't open, its task's Working, in Sessions on its project's Kanban (the
   // project's row in the sidebar has nothing), its row with no mark of its own, nothing before its title's column; once it's
   // done, out of Working. The task's row is named for its first chat (Hello there); the other chat, its agent, has no row of
   // its own: its state is the task's.
@@ -736,14 +736,14 @@ const litIn = (page, selector) =>
       group: row.closest(".kanban-group").dataset.group,
       first: row.firstElementChild.className,
       dot: dot?.dataset.activity ?? null,
-      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && style.animationName === (reduced ? "none" : "beacon"),
+      beacon: !!style && style.backgroundImage !== "none" && style.opacity === "1" && (reduced ? style.animationName === "none" : style.animationName.startsWith("running-flow")),
       // Before its name: nothing (its state's in its own column).
       before: title.slice(0, title.findIndex((el) => el.matches(".label"))).length,
       spinners: row.querySelectorAll(".spin, .activity").length,
     };
   });
   check(
-    working && JSON.stringify(marks) === JSON.stringify({ group: "in_progress", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
+    working && JSON.stringify(marks) === JSON.stringify({ group: "sessions", first: "task-state", dot: "running", beacon: true, before: 0, spinners: 0 }),
     `status: while the reply streams, its session's first column shows Beacon without fading, nothing before its title, no spinner (${JSON.stringify(marks)})`,
   );
   check((await projectRow.locator(".row-main > :not(.label)").count()) === 0, "status: the project's row in the sidebar has none: its name alone");

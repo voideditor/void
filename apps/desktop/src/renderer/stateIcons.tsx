@@ -113,15 +113,19 @@ export function syncIconAnimation(icon: Element, name: string) {
   }
 }
 
+/** The at-work dot's animations (styles.css): its hue flowing and its glow breathing, each a 2.4s cycle. */
+const RUNNING = ["running-flow", "running-glow"];
+
 // The ref aligns the first paint. animationstart covers CSS restarting on the same dot (e.g. reduced motion turned off).
 function syncBeacon(dot: HTMLSpanElement | null) {
-  if (dot) syncIconAnimation(dot, "beacon");
+  if (dot) for (const name of RUNNING) syncIconAnimation(dot, name);
 }
 
 /**
- * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (Beacon, a light circling a silver dot),
- * asking you (orange; it wins over at work), or done since you last looked (blue). Nothing once you've seen it: its place
- * blank (the user's call, Dec 17, after a faint dot there: "no longer put a dot if it should be blank").
+ * A row's dot, Claude's size (8 across), only while there's something to see: its agents at work (Beacon, silver flowing
+ * in a hue shift, lit, its glow breathing), asking you (orange; it wins over at work), or done since you last looked
+ * (blue). Nothing once you've seen it: its place blank (the user's call, Dec 17, after a faint dot there: "no longer put a
+ * dot if it should be blank").
  */
 export function ActivityDot({ activity, tab = false }: { activity: Activity | null; tab?: boolean }) {
   return activity && (

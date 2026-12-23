@@ -34,6 +34,9 @@ function kept(worktree: string, at: string, focus: readonly string[] | undefined
   return focus && !focus.includes(worktree) && last?.refs === at && Date.now() - last.at < STALE_MS ? last.status : null;
 }
 
+/** Each worktree's status as last read, however long ago: for what won't wait for git. */
+export const lastStatuses = (): Record<string, WorktreeStatus> => Object.fromEntries([...lastStatus].map(([worktree, { status }]) => [worktree, status]));
+
 /** Returning to Void, the user may have edited any worktree elsewhere. */
 export const clearStatusCache = () => lastStatus.clear();
 

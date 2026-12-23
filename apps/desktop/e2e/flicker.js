@@ -1009,8 +1009,8 @@ function installRecorder() {
         [...streaming, "said", "buttons", "placeholder"],
       );
       check(
-        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Interrupt" : "Reply")),
-        "the new chat offers Interrupt while replying, then Reply, in step with the send button",
+        after.every((f) => f.placeholder === (f.buttons.split(",").includes("Stop") ? "Steer" : "Reply")),
+        "the new chat offers Steer while replying, then Reply, in step with the send button",
         [...new Set(after.map((f) => `${f.buttons}: ${f.placeholder}`))],
       );
       const [first] = after;

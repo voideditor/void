@@ -33,7 +33,7 @@ import { fakeEncryptor, safeStorageEncryptor, Secrets } from "./secrets";
 import { shellEnv } from "./shellEnv";
 import { providerSignIn } from "./providerSignIn";
 import { inputsAfter, needsFollowUp, takeSteers } from "./steering";
-import { duringTurn, endTurn, type TurnStart } from "./turnEdits";
+import { beginTurn, endTurn, type TurnStart } from "./turnEdits";
 import { autoApprovedIn, defaultsOf, keepBefore, keepSettingsIn, save, saved } from "./chatSettings";
 import type { Store } from "./store";
 
@@ -283,13 +283,13 @@ export async function reply(id: string, requested = false, model?: string): Prom
     if (last?.role === "assistant" && last.id === cut) retry = last.id;
     const draft = (entry.draft = new ReplyDraft(app().store, thread));
     entry.take = inputsAfter(thread);
-    // Its files as they are kept as it's prepared, before its agent can change them (an edit can put them back; its edits count from them).
+    // Its files as they are kept as it's prepared, before its agent can change them (its edits count from them).
     const [prepared, from] = await Promise.all([prepare(thread, entry), checkpointed(thread)]);
     if (isClosing()) return;
     entry.since = Date.now();
     app().onChange();
     // It stays replying till settle knows whether another reply follows (asked for there), and only then is it told.
-    void duringTurn(thread, from, (start) => run({ ...prepared, start }, draft, retry)).finally(() => {
+    void run({ ...prepared, start: beginTurn(thread, from) }, draft, retry).finally(() => {
       if (isClosing()) return;
       entry.over = true;
       void settle(id, entry, thread.messages.length).finally(() => {

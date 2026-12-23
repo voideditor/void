@@ -1,6 +1,7 @@
 import type { FileUIPart, UIMessage } from "ai";
 import type { OwnSettings } from "./chatSettings";
 import type { WorkState } from "./kanban";
+import type { LabelsState } from "./labels";
 import type { Review, ReviewRun } from "./reviewRuns";
 import type { CloudState, MessagePermission, RemoteTask, TeammateRequest, TeammateSource } from "./teams";
 import type { WorkItem } from "./work";
@@ -179,13 +180,10 @@ export interface Message {
   finished?: true;
   /** A reply's (its last piece's): it ran out of steps before its agent ended it, and Resume goes on with it (docs/design.md, Working). */
   ranOut?: true;
-  /** The user's: its worktree's files as they were when it was sent, a checkpoint's commit (main/checkpoints.ts), which an edit of it can put back. */
+  /** The user's: its worktree's files as its reply started, a checkpoint's commit (main/checkpoints.ts), where that turn's edits count from. */
   checkpoint?: string;
-  /**
-   * The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back; and, if
-   * the edit put its files back, the checkpoint of the files as they were before it.
-   */
-  edit?: { previous: Message[]; files?: string };
+  /** The user's, made by editing one (main/edits.ts): the chat it replaced, that message on, which Undo edit brings back. */
+  edit?: { previous: Message[] };
   /** A reply's (its last piece's): the files its turn changed in its chat's worktree, shown under it (main/turnEdits.ts). */
   edits?: TurnEdits;
   /** The user's, sent while its chat's reply went: a steer, taken in, or sent as the reply ended (Steer). */
@@ -375,6 +373,8 @@ export interface ThreadHead {
   startedAt?: number;
   /** How soon it's wanted; unset, no priority. */
   priority?: Priority;
+  /** Its label (Label's id): its color's dot on its rows; unset, or a label since deleted, none. */
+  labelId?: string;
   /** A recurring task (its id): asked its words again every hour, day or week; on the board, in Recurring. */
   recurringId?: string;
   /**
@@ -550,7 +550,7 @@ export type ProjectSetup = "clone" | "folder" | "clone-to";
 /** A task shared with the team, or kept on this Mac. */
 export type Visibility = "shared" | "private";
 
-export interface AppState {
+export interface AppState extends LabelsState {
   /** Identity for local sessions, including when no team is connected. */
   accountId?: string;
   teammateRequests: TeammateRequest[];
@@ -616,7 +616,7 @@ export type SortableKind = "project" | "worktree";
 export interface Suggestion { path: string; label: string }
 
 /** Its own settings as the task box shows them; not given, the latest new tasks start with. */
-export interface CreateThreadInput extends OwnSettings {
+export interface CreateThreadInput extends OwnSettings, Pick<ThreadHead, "labelId"> {
   /** The page's ID for it, which shows it at once, as it's made (renderer/making.ts); else a new one. */
   id?: string;
   /** The page's ID for its message, as it shows it: saved by it, it can be edited from the first (UserBubble); else a new one. */

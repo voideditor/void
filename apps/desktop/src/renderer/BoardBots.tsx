@@ -2,8 +2,6 @@ import { Plus } from "lucide-react";
 import type { Project, RepoReviewer } from "../shared/types";
 import { NameInput } from "./NameInput";
 import { NameIn } from "./ui/NameIn";
-import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
-import { botPriorityMenu } from "./priorityMenu";
 import { MoreMenu, RightClickMenu, type MenuEntry } from "./RightClickMenu";
 import { BoardSection } from "./BoardSections";
 import { BotIcon as Robot } from "./stateIcons";
@@ -71,8 +69,6 @@ export function BoardBots({ bots, places, placeOf, folded, onFold, renaming, set
 }) {
   // A bot's menu is shared by the ⋯ button and right-click.
   const menuOf = (bot: RepoReviewer): MenuEntry[] => [
-    { label: "Priority", submenu: botPriorityMenu(bot) },
-    "separator",
     { label: "Rename", key: "r", run: () => setRenaming(bot.id) },
     "separator",
     { label: "Delete…", key: "d", danger: true, run: () => actions.removeBot(bot) },
@@ -94,7 +90,7 @@ export function BoardBots({ bots, places, placeOf, folded, onFold, renaming, set
 
 /**
  * A bot, a row as a task's is (its robot where a task's dot is, its name where its title is, renamed there as a task's is):
- * its priority in the same column, but no personal owner. Its ⋯ shows where a task's time would be.
+ * but no personal owner. Its ⋯ shows where a task's time would be.
  */
 function BotRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot: RepoReviewer; color: string | undefined; place: string | null; menu: MenuEntry[]; renaming: boolean; onRenamed: (name: string | null) => void; onOpen: () => void }) {
   const line = (
@@ -119,13 +115,6 @@ function BotRow({ bot, color, place, menu, renaming, onRenamed, onOpen }: { bot:
       <span className="task-title">
         {renaming ? <NameInput className="row-input" label="Name" value={bot.name} onDone={onRenamed} /> : <NameIn id={bot.id} className="label" text={bot.name} />}
         {place && <span className="task-place">{place}</span>}
-      </span>
-      <span className="task-priority">
-        {bot.priority && (
-          <MoreMenu entries={botPriorityMenu(bot)} label={`Priority: ${PRIORITY_LABEL[bot.priority]}`} className="row-button">
-            <PriorityIcon priority={bot.priority} />
-          </MoreMenu>
-        )}
       </span>
       <span className="task-time" />
       <span className="row-buttons task-more">

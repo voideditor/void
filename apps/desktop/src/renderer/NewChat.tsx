@@ -1,33 +1,40 @@
 import type { FileUIPart } from "ai";
-import { CornerDownRight, Folder, GitBranch, Maximize2, Minimize2, Plus, User, X } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
-import type { WorkState } from "../shared/kanban";
-import { NO_PROJECT, PRIORITIES, type AgentThread, type Priority, type Project, type Schedule, type Visibility } from "../shared/types";
+import { CornerDownRight, Folder, GitBranch, Plus, User, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { NO_PROJECT, type AgentThread, type Project, type Schedule, type Visibility } from "../shared/types";
 import { AgentIcon } from "./AgentIcon";
-import { api, errorMessage } from "./api";
-import { STATUS_OPTIONS } from "./boardStatus";
+import { errorMessage } from "./api";
 import { useBranchPicker } from "./branchPicker";
 import { agentKey } from "./ChatTabs";
 import { Composer } from "./Composer";
 import { draftKey, moveDraft, setDraft, useDraftOf } from "./composerDrafts";
 import { setIncognito, useIncognito } from "./incognito";
 import { ModelPicker } from "./ModelPicker";
-import { useEasing } from "./newChatEasing";
 import { useNewProjectMenu, type NewProjectAsk } from "./newProject";
-import { RepeatsIcon, SessionIcon, StateIcon } from "./stateIcons";
+import { ComposerLabel, labelsOf } from "./labels";
+import { RepeatsIcon, SessionIcon } from "./stateIcons";
 import { PermissionPicker } from "./PermissionPicker";
 import { Picker, SearchPicker } from "./Picker";
-import { PRIORITY_LABEL, PriorityIcon } from "./Priority";
 import { setDefaultModel, useAgentThreads, useSuggestions } from "./queries";
 import { PillMenu, type MenuEntry } from "./RightClickMenu";
 import { newSchedule, SchedulePill } from "./Schedule";
 import type { Box, Shell } from "./shell";
 import type { FilesAt, ShellActions } from "./shellActions";
 import { boardTarget, projectTarget, rememberBoardTarget, type Target } from "./target";
-import { Tip } from "./Tip";
-import { Avatar } from "./ui/Avatar";
 
 const NEW_WORKTREE = "__new_worktree__";
+
+/** Each board's box's label, by its draft's key, while the app runs: kept for its next session, its board left and back. */
+const pickedLabels = new Map<string, string | null>();
+
+function usePickedLabel(key: string): [string | null, (id: string | null) => void] {
+  const [, redraw] = useState(0);
+  const pick = (id: string | null) => {
+    pickedLabels.set(key, id);
+    redraw((n) => n + 1);
+  };
+  return [pickedLabels.get(key) ?? null, pick];
+}
 
 /**
  * What the box makes: a Session or Repeats (a session on a schedule), those two alone (the user's calls, Dec 17: no Backlog;
@@ -86,75 +93,45 @@ const HINT: Record<Kind, string> = {
   run: "What should we work on?",
   recurring: "What should I repeat?",
 };
-/** Linear's keys: 0 none, 1 urgent to 4 low. */
-const PRIORITY_OPTIONS = [
-  { value: "none", label: "No priority", icon: <PriorityIcon priority={undefined} />, keys: "0" },
-  ...PRIORITIES.map((p, i) => ({ value: p, label: PRIORITY_LABEL[p], icon: <PriorityIcon priority={p} />, keys: String(i + 1) })),
-];
 
-/** What the box sends: what it makes, its name (blank, the model names it), priority, where it starts (its Status) and who sees it. */
-export type NewTask = { title: string; priority?: Priority; status?: WorkState; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
+/** What the box sends: what it makes, its name (blank, the model names it), its label and who sees it. */
+export type NewTask = { title: string; labelId?: string; visibility: Visibility } & ({ kind: "run" } | { kind: "recurring"; schedule: Schedule });
 
-type Fields = { title: string; priority: Priority | undefined; status: WorkState; kind: Kind };
-const NO_FIELDS: Fields = { title: "", priority: undefined, status: "in_progress", kind: "run" };
+type Fields = { kind: Kind };
+const NO_FIELDS: Fields = { kind: "run" };
 
 export const firstLine = (text: string) => text.replace(/\n[\s\S]*/, "").trim().slice(0, 80);
 
-/**
- * The board keeps its draft, its words and files, by project and worktree (composerDrafts.ts). Showing the optional fields is
- * independent of the draft.
- */
+/** The board keeps its draft, its words and files, by project and worktree (composerDrafts.ts). */
 function useEditor(target: Target, onMoved: () => void) {
   const key = draftKey(target);
   const { text, files } = useDraftOf(key);
   const [typedFor, setTypedFor] = useState(key);
   const [fields, setFields] = useState<Fields>(() => (waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS));
-  const [open, setOpen] = useState(false);
-  const [closing, setClosing] = useState(false);
   if (key !== typedFor) {
     setTypedFor(key);
     setFields(waiting ? { ...NO_FIELDS, kind: waiting.kind } : NO_FIELDS);
-    setOpen(false);
-    setClosing(false);
     onMoved();
   }
-  const area = useEasing(open, closing, () => setClosing(false));
-  const focus = () => area.current?.querySelector("textarea")?.focus();
-  /** Opened out by the user (its arrows, and only they: Andrew's way, the user's call, Dec 17): eased. */
-  const openOut = () => {
-    setClosing(false);
-    setOpen(true);
-    void api.trackComposerExpanded();
-  };
-  /** Folded by the user: eased shut, as opening it eases it out. */
-  const fold = () => {
-    if (open) setClosing(true);
-    setOpen(false);
-  };
+  const area = useRef<HTMLDivElement>(null);
   /** What's in it, its board's draft: its words, and its files (as they were, if not given). */
   const write = (typed: string, attached?: FileUIPart[]) => setDraft(key, { text: typed, ...(attached && { files: attached }) });
-  // New picks what the box makes and returns focus to it after its menu closes, keeping the draft, folded or out as it was.
+  // New picks what the box makes and returns focus to it after its menu closes, keeping the draft.
   useAsked(target.projectId, ({ kind }) => {
     setFields((was) => ({ ...was, kind }));
     window.setTimeout(() => area.current?.querySelector("textarea")?.focus());
   });
   return {
-    area, text, files, fields, open, shown: open || closing, fold, write,
+    area, text, files, fields, write,
     change: (next: Partial<Fields>) => setFields((was) => ({ ...was, ...next })),
     clear: () => setFields(NO_FIELDS),
     /** Another place picked for it: what's typed and attached goes with it. */
     move: (to: Target) => moveDraft(key, draftKey(to)),
-    toggle: () => {
-      if (open) fold();
-      else openOut();
-      focus();
-    },
-    /** Typed in: a line more (⇧↩, or pasted) is a line more, nothing else; it opens out by its arrows alone (the user's call, Dec 17: Andrew's way). */
     type: (typed: string) => write(typed),
   };
 }
 
-/** The task type stays inside the box beside dictation and Send. More options shows the optional title and priority. */
+/** The task type stays inside the box beside dictation and Send; its label's dot at its bottom left. */
 export function NewChat({ shell: { state, view, justMeFor }, box: here, actions }: { shell: Shell; box: Box; actions: ShellActions }) {
   const { target } = here;
   const [busy, setBusy] = useState(false);
@@ -165,6 +142,10 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
   const [picked, setSchedule] = useState<Schedule | null>(null);
   const schedule = picked ?? newSchedule();
   const box = useEditor(target, () => setError(null));
+  // Its label (the dot at its bottom left): the last one picked stays picked for the next session, till another is.
+  const [labelId, setLabelId] = usePickedLabel(draftKey(target));
+  const labels = labelsOf(state);
+  const label = labels.some((l) => l.id === labelId) ? labelId : null;
   const making = isKind(box.fields.kind) ? box.fields.kind : NO_FIELDS.kind;
   const justMe = useJustMe(justMeFor);
   // Picking a project opens its board. Picking a worktree keeps the board. Both take the draft with them.
@@ -180,16 +161,12 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
     setBusy(true);
     setError(null);
     const { files } = box;
-    // Sent: a session's page shows at once, so the box clears and eases shut at once (what was typed and attached put back if
+    // Sent: a session's page shows at once, so the box clears at once (what was typed and attached put back if
     // it fails); a recurring one's shows once it's made, so till then it keeps what's typed (no frame between of the board
     // with its box emptied), and its files after, as it takes none.
-    const shut = () => {
-      box.fold();
-      box.write("", how === "run" ? [] : files);
-    };
+    const shut = () => box.write("", how === "run" ? [] : files);
     if (how === "run") shut();
-    const { title, priority, status } = box.fields;
-    const task = { title: title.trim(), visibility: justMe.on ? "private" : "shared", ...(priority && { priority }), ...(how === "run" && status !== "in_progress" && { status }) } as const;
+    const task = { title: "", visibility: justMe.on ? "private" : "shared", ...(label && { labelId: label }) } as const;
     const made: NewTask = how === "recurring" ? { ...task, kind: how, schedule } : { ...task, kind: how };
     try {
       await actions.makeTask(here, { text: typed, files, task: made, stay });
@@ -221,8 +198,6 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onRemoveFile={(file) => actions.changeFiles((all) => all.filter((f) => f !== file), filesAt)}
           onAttach={(added) => actions.changeFiles((all) => [...all, ...added], filesAt)}
           onError={setError}
-          head={box.shown && <input className="composer-title" aria-label="Name" value={box.fields.title} placeholder="Name" onChange={(e) => box.change({ title: e.target.value })} />}
-          props={box.shown && <TaskOptions fields={box.fields} onChange={box.change} me={state.cloud.me?.name} />}
           beside={justMe.pill}
           kindPicker={<KindPicker kind={making} onChange={(kind) => box.change({ kind })} />}
           trailing={
@@ -235,66 +210,12 @@ export function NewChat({ shell: { state, view, justMeFor }, box: here, actions 
           onSubmit={submit(making)}
           onSubmitAlt={submit(making, true)}
         >
-          <Expander open={box.open} onToggle={box.toggle} />
+          <ComposerLabel labels={labels} value={label} onChange={setLabelId} />
           <WorktreePicker target={target} project={project} session={making === "run"} onPick={(to) => move(to, "worktree")} />
           {(view.kind === "all" || onNoProject) && <ProjectPicker projects={state.projects.filter((p) => !p.remote)} target={target} onPick={(id) => move(boardTarget(state.projects, id), "project")} onAsk={(what) => actions.askNewProject(what, here)} />}
         </Composer>
       </div>
     </div>
-  );
-}
-
-/**
- * Its arrows, at its bottom left under it (`Maximize2`, turned in once it's out: `Minimize2`): open it out or fold it, eased;
- * the cursor stays in the description. The only way it opens out or folds (lines typed or pasted don't: Andrew's way, the
- * user's call, Dec 17); never off.
- */
-function Expander({ open, onToggle }: { open: boolean; onToggle: () => void }) {
-  return (
-    <Tip label={open ? "Collapse" : "Expand"}>
-      <button type="button" className="icon-button composer-more" aria-label={open ? "Collapse" : "Expand"} aria-expanded={open} onMouseDown={(e) => e.preventDefault()} onClick={onToggle}>
-        {open ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-      </button>
-    </Tip>
-  );
-}
-
-/**
- * Opened out, along its bottom: its Status (where it starts on its board, Linear's; In progress at first: running moves it
- * nowhere, the user's call, Dec 18), its Priority and who's making it (you: only to read). Just me stays by Makes. A
- * repeating one's no Status (its place is its schedule's, Repeats), only its Priority (the user's call, Dec 19: "for repeats
- * u shouldnt be able to change its status in the chatbar").
- */
-function TaskOptions({ fields, onChange, me }: { fields: Fields; onChange: (next: Partial<Fields>) => void; me: string | undefined }) {
-  const { status, priority, kind } = fields;
-  return (
-    <>
-      {kind === "run" && (
-        <Picker
-          label="Status"
-          icon={<StateIcon state={status} />}
-          value={status}
-          options={STATUS_OPTIONS}
-          onChange={(value) => {
-            const to = STATUS_OPTIONS.find((o) => o.value === value)?.value;
-            if (!to || to === status) return;
-            onChange({ status: to });
-            void api.trackComposerStatus(status, to);
-          }}
-        />
-      )}
-      <Picker
-        label="Priority"
-        icon={<PriorityIcon priority={priority} />}
-        value={priority ?? "none"}
-        options={PRIORITY_OPTIONS}
-        onChange={(value) => onChange({ priority: PRIORITIES.find((p) => p === value) })}
-      />
-      <span className="pill static" aria-label="Made by you">
-        <Avatar name={me ?? "You"} />
-        <span className="pill-label">You</span>
-      </span>
-    </>
   );
 }
 

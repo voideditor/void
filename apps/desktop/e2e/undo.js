@@ -1,7 +1,8 @@
 // Undo in every box the user types in (docs/design.md, Undo in text; renderer/textUndo.ts): typing taken back a run at a time,
 // not a character at a time (a pause, the caret moved, or typing turned to deleting ends a run); redo puts it back, the next
 // edit drops what's left to redo; the Edit menu's Undo the same; a box the app sets (a sent message cleared) starts again
-// there. In the board's box, a bot's instructions and an input (the box's Name), as a person types: words, a pause between.
+// there. In the board's box, a bot's instructions and an input (its group picker's search), as a person types: words, a pause
+// between.
 // Driven through the built app, hidden, --mock-ai, on lib/world.js's world.
 // Usage: node e2e/undo.js
 const { seed, launch } = require("./lib/world");
@@ -81,15 +82,16 @@ async function run(app, page) {
   const menu = await box.inputValue();
   check(menu === "one ", "the Edit menu's Undo: a word taken back, as ⌘Z does", menu);
 
-  // ---- an input (the box's Name, opened out): the same
-  await page.locator(".kanban .composer-more").click();
-  const name = page.locator(".kanban .composer-title");
-  await name.waitFor({ timeout: 3000 });
-  await name.click();
+  // ---- an input (the search of the box's group picker, its dot where the box's fold-out was): the same
+  await page.locator(".kanban .composer-label").click();
+  const search = page.locator(".label-menu .command-input");
+  await search.waitFor({ timeout: 3000 });
+  await search.click();
   await typeWords(page, ["Release ", "notes"]);
-  const named = await presses(page, name, "Meta+z", 2);
-  check(same(named, ["Release ", ""]), "an input (the box's Name): a word at a time too", named);
-  await page.locator(".kanban .composer-more").click();
+  const searched = await presses(page, search, "Meta+z", 2);
+  check(same(searched, ["Release ", ""]), "an input (the box's group search): a word at a time too", searched);
+  await page.keyboard.press("Escape");
+  await search.waitFor({ state: "detached", timeout: 3000 });
 
   // ---- a bot's instructions: the same
   await page.locator('.kanban .bot-row[data-bot="Code quality"]').click();

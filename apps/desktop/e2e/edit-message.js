@@ -1,11 +1,11 @@
 // Editing a message (docs/design.md, Editing a message): a message the user typed has a
 // pencil under it, shown as it's pointed at; clicked, the message is its edit box in place (Cancel and Send
-// inside at the bottom right, Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply asked for. As each reply
-// starts, the worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched);
-// if they've changed since the message edited was sent, sending asks first: click outside (back to the edit box), Chat only, or
-// Chat and files (put back as they were). Undo edit, under the message sent as edited, brings back the chat as it was, and
-// the files if the edit put them back. A message just sent is edited as any is, its reply going stopped first. A chat
-// deleted takes its checkpoints' refs with it. Driven through the built app, hidden, --mock-ai, in a real git worktree.
+// inside at the bottom right, Escape cancels). Sent, the chat goes back to before it and it's sent again as edited, its reply
+// asked for, nothing asked first: the worktree's files stay as they are (an edit never rewinds them). As each reply starts, the
+// worktree's files are kept on its message (a commit on a private ref, the branch and what's staged untouched). Undo edit,
+// under the message sent as edited, brings back the chat as it was, the files left as they are. A message just sent is edited
+// as any is, its reply going stopped first. A chat deleted takes its checkpoints' refs with it. Driven through the built app,
+// hidden, --mock-ai, in a real git worktree.
 // Usage: node e2e/edit-message.js
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -107,8 +107,8 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const settled = (count, id = CHAT) => until(async () => saved(id).messages.length === count && saved(id).messages.at(-1).role === "assistant" && !(await replying(id)), 30000);
   /**
    * Till the message an edit sent (`words`) is replied to ("Noted."), saved, none going: waited for by what it ends as, not a
-   * count, which the chat can have before the edit's in (Chat only), or between the reply it stopped and its rewind (that
-   * reply's stopped call kept, it's saved: none going, the last a reply's).
+   * count, which the chat can have before the edit's in, or between the reply it stopped and its rewind (that reply's stopped
+   * call kept, it's saved: none going, the last a reply's).
    */
   const repliedTo = (words) => until(async () => same(texts().slice(-2), [words, "> Noted."]) && !(await replying()), 30000);
   /** Sends `text`, waiting for its reply, saved. */
@@ -218,38 +218,24 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   const cancelled = { editing: await shown().locator(".message.editing").count(), text: await bubble("Second").locator(".message-text").innerText(), saved: texts().length };
   check(same(cancelled, { editing: 0, text: "Second (quiet)", saved: 6 }), "Escape cancels: the message as it was", cancelled);
 
-  // ---- sent, its files changed since: it asks first. Clicking outside goes back to the edit box.
+  // ---- sent, its files changed since it was: nothing asked; the chat back to before it, it sent again as edited and replied
+  // to; the files as they are, its reply's checkpoint theirs
+  const before = texts();
   await edit("First");
   await page.keyboard.type("First, edited (quiet)");
   await page.keyboard.press("Enter");
-  const asked = await until(alert, 5000);
-  check(
-    same(asked, { title: "Rewind the files too?", words: "Should we rewind just the chat, or also the files? You can always undo this.", buttons: ["Chat only", "Chat and files"] }),
-    "sent, with the files changed since it was: asked first, Chat only or Chat and files",
-    asked,
-  );
-  await page.locator(".alert-overlay").click({ position: { x: 40, y: 100 } });
-  const back = {
-    alert: await until(async () => !(await alert()), 2000),
-    text: await shown().locator(".message.editing textarea").inputValue().catch(() => null),
-    focused: await until(() => page.evaluate(() => document.activeElement?.matches(".message.editing textarea") ?? false), 2000),
-    saved: texts().length,
-  };
-  check(same(back, { alert: true, text: "First, edited (quiet)", focused: true, saved: 6 }), "Click outside: back to the edit box, as typed, focused, the chat as it was", back);
-
-  // ---- Chat and files: the chat back to before it, it sent again as edited and replied to; the files as they were then
-  const before = texts();
-  await page.keyboard.press("Enter");
-  await until(alert, 5000);
-  await page.locator(".alert-buttons button", { hasText: "Chat and files" }).click();
   await settled(4);
   const edited = saved().messages.at(-2);
   check(
-    same(texts(), ["Hello (quiet)", "> Noted.", "First, edited (quiet)", "> Noted."]) && edited.edit?.previous.length === 4 && /^[0-9a-f]{40}$/.test(edited.edit?.files ?? "") && edited.checkpoint === first.checkpoint,
-    "Chat and files: the chat back to before it, it sent again as plain text, and replied to",
-    { texts: texts(), edit: edited.edit && { previous: edited.edit.previous.length, files: edited.edit.files } },
+    !(await alert()) && same(texts(), ["Hello (quiet)", "> Noted.", "First, edited (quiet)", "> Noted."]) && same(Object.keys(edited.edit ?? {}), ["previous"]) && edited.edit.previous.length === 4,
+    "sent, the files changed since it was: nothing asked; the chat back to before it, it sent again as plain text, and replied to",
+    { texts: texts(), edit: edited.edit && Object.keys(edited.edit) },
   );
-  check(same(files(), { readme: "# Demo\n", a: null, b: null }) && git("rev-parse", "HEAD") === head && git("status", "--porcelain") === "", "and the files as they were when it was sent: changed ones back, new ones gone; the branch untouched", { files: files(), status: git("status", "--porcelain") });
+  check(
+    same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" }) && git("rev-parse", "HEAD") === head && edited.checkpoint !== first.checkpoint && git("show", `${edited.checkpoint}:b.txt`) === "after second",
+    "and the files as they are, never rewound: its reply's checkpoint has them so, the branch untouched",
+    { files: files(), checkpoint: edited.checkpoint },
+  );
   await away();
   const sent = bubble("First, edited");
   const undoPlacement = () => sent.locator(".undo-edit").evaluate((el) => {
@@ -268,32 +254,29 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
   check(same(undo, { text: "Undo edit", link: true, visible: true, right: 0, under: 4, beside: true }) && same(pointedUndo, undo) && same(shownNow, ["Hello (quiet)", "First, edited (quiet)"]),
     "Undo edit stays 4px below the bubble at its right edge, sharing the hover controls' row", { undo, pointedUndo, shownNow });
 
-  // ---- Undo edit: the chat as it was, and the files as they were before the edit
+  // ---- Undo edit: the chat as it was, the files as they are
   await bubble("First, edited").locator(".undo-edit").click();
   await until(() => same(texts(), before), 5000);
   check(same(texts(), before), "Undo edit: the chat as it was before the edit", texts());
-  check(same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" }), "and the files as they were before it", files());
+  check(same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after second\n" }), "and the files as they are", files());
   const afterUndo = await until(async () => (await shown().locator(".messages-inner > .user-message .message-text").allInnerTexts()).length === 3 && (await shown().locator(".undo-edit").count()) === 0, 5000);
   check(afterUndo, "shown so, no Undo edit (its last message wasn't an edit)");
 
-  // ---- the files as they were when it was sent: sent at once, nothing asked
-  fs.rmSync(path.join(REPO, "b.txt"));
+  // ---- edited again: sent at once, nothing asked
   await edit("Second");
   await page.keyboard.type("Second, edited (quiet)");
   await page.keyboard.press("Enter");
   const popups = () => page.locator(".error-popup").allInnerTexts();
   const atOnce = await until(async () => (await alert()) ?? ((await popups()).length > 0 ? await popups() : null) ?? (texts().at(-2) === "Second, edited (quiet)" && texts().at(-1) === "> Noted." && !(await replying()) ? "sent" : null), 15000);
-  check(atOnce === "sent" && !saved().messages.at(-2).edit?.files, "the files as they were when it was sent: sent at once, nothing asked, nothing put back", { atOnce, texts: texts() });
+  check(atOnce === "sent", "edited again: sent at once, nothing asked", { atOnce, texts: texts() });
 
-  // ---- Chat only: the chat back to before it, the files as they are; Undo edit brings back the chat alone
+  // ---- an edit of an edit, the files changed between: the files as they are; Undo edit brings back the chat alone
   fs.writeFileSync(path.join(REPO, "b.txt"), "after the edit\n");
   await edit("Second, edited");
   await page.keyboard.type("Second, again (quiet)");
   await page.keyboard.press("Enter");
-  await until(alert, 5000);
-  await page.locator(".alert-buttons button", { hasText: "Chat only" }).click();
   await repliedTo("Second, again (quiet)");
-  check(same(texts().slice(-2), ["Second, again (quiet)", "> Noted."]) && same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after the edit\n" }), "Chat only: the chat back to before it, the files as they are", { texts: texts(), files: files() });
+  check(!(await alert()) && same(texts().slice(-2), ["Second, again (quiet)", "> Noted."]) && same(files(), { readme: "# Demo, changed\n", a: "after first\n", b: "after the edit\n" }), "the chat back to before it, the files as they are", { texts: texts(), files: files() });
   await bubble("Second, again").locator(".undo-edit").click();
   await until(() => texts().at(-2) === "Second, edited (quiet)", 5000);
   const undone = await until(async () => (await shown().locator(".undo-edit").count()) === 1 && (await bubble("Second, edited").locator(".undo-edit").count()) === 1, 5000);
@@ -315,7 +298,7 @@ const files = () => ({ readme: file("README.md"), a: file("a.txt"), b: file("b.t
     { going, texts: texts(), previous: last.edit?.previous.map((m) => m.text.slice(0, 30)) },
   );
 
-  // ---- an older chat without checkpoints: it sends the edit without asking to restore files.
+  // ---- an older chat, from before checkpoints were kept: edited as any is.
   await page.locator(".page-title .crumb", { hasText: "demo" }).click();
   await page.locator('.kanban .task-row[data-title="Old edits"]').click();
   await edit("Hello");

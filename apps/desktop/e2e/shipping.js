@@ -1,5 +1,5 @@
 // An older project's local branch choice, the context and tools its Main agent receives,
-// and the user's control of task status. Usage: node e2e/shipping.js
+// and a task going on past its merged pull request. Usage: node e2e/shipping.js
 const assert = require("node:assert/strict");
 const { _electron: electron } = require("playwright-core");
 const { execFileSync } = require("node:child_process");
@@ -10,7 +10,6 @@ const APP = path.join(__dirname, "..");
 const ELECTRON = require("electron");
 const { TMP } = require("./lib/scratch");
 const { followProjectLink, closeSettingsAfterProject } = require("./lib/projectSettings");
-const { pickStatus } = require("./lib/rowButtons");
 const WORK = path.join(TMP, "shipping");
 const DATA = path.join(WORK, "data");
 const BIN = path.join(WORK, "bin");
@@ -61,7 +60,6 @@ fs.writeFileSync(
     ],
   }),
 );
-const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
 
 (async () => {
   const app = await electron.launch({ executablePath: ELECTRON, args: [APP, "--hidden", "--mock-ai"], env: { ...env, PATH: `${BIN}:${process.env.PATH}`, VOID_DATA_DIR: DATA } });
@@ -90,9 +88,9 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
     }
   };
 
-  // A task with its own commit starts in progress. Its project's saved local target still applies without a picker.
+  // A task with its own commit is in Sessions. Its project's saved local target still applies without a picker.
   await page.locator(".tree .row-main", { hasText: "demo" }).click();
-  await page.locator('.kanban-group[data-group="in_progress"] .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
+  await page.locator('.kanban-group[data-group="sessions"] .task-row[data-title="Write the notes"]').waitFor({ timeout: 15000 });
   const status = await page.evaluate(async (folder) => (await window.api.getStatus("p-demo"))[folder], TASK);
   assert.equal(status.merge, "unmerged");
   assert.deepEqual(status.total, { added: 1, removed: 0 });
@@ -127,18 +125,6 @@ const chat = () => JSON.parse(fs.readFileSync(file, "utf8"));
   for (const name of ["bash", "ask_user_options", "start_agent", "list_reviewers", "run_reviewers"]) assert.ok(offered.includes(name), name);
   assert.ok(!offered.includes("set_task_status"));
 
-  // Only the user moves the task to Done. A follow-up message preserves that choice.
-  await page.locator(".page-title .crumb").click();
-  await pickStatus(page, task, "Done");
-  const done = page.locator('.kanban-group[data-group="done"] .task-row[data-title="Write the notes"]');
-  await done.waitFor({ timeout: 8000 });
-  assert.equal(await task.count(), 1);
-  await page.waitForFunction(async (id) => typeof (await window.api.getState()).threads.find((t) => t.id === id)?.doneAt === "number", ROOT);
-  const { doneAt } = chat();
-  assert.equal(typeof doneAt, "number");
-  await done.click();
-  await turn("One more thing");
-  assert.equal(chat().doneAt, doneAt);
   // Continuing a merged task refreshes the saved base even though this clone fetches only main.
   const merged = git(origin, "commit-tree", "notes^{tree}", "-p", "release", "-m", "Merge notes").toString().trim();
   git(origin, "update-ref", "refs/heads/release", merged);

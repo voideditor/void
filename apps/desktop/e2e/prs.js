@@ -668,13 +668,17 @@ const ghCalls = () => (fs.existsSync(GH_LOG) ? fs.readFileSync(GH_LOG, "utf8").s
   await page.locator(".side").waitFor();
   check(JSON.stringify(await sideTabs()) === '["New tab"]', "the side panel button opens it on a new tab", await sideTabs());
 
-  // ---- Settings › Internal prompts contains only the read-only System prompt.
+  // ---- Settings › Internal prompts: what titles a new chat (the user's call, Dec 22: "1-4 plain words"),
+  // then the read-only System prompt.
   await page.locator(".sidebar .row-main", { hasText: "Settings" }).click();
   await page.locator(".settings-nav-item", { hasText: "Internal prompts" }).click();
+  const titlePrompt = page.locator('.internal-prompt[data-prompt="chat-title"]');
+  await titlePrompt.locator(".internal-prompt-trigger").click();
+  const titleText = await titlePrompt.locator(".internal-prompt-text").inputValue();
   const systemPrompt = page.locator('.internal-prompt[data-prompt="system-prompt"]');
   await systemPrompt.locator(".internal-prompt-trigger").click();
   const promptNames = await page.locator(".internal-prompt-name").allInnerTexts();
-  check(promptNames.length === 1 && promptNames[0] === "System prompt", "Internal prompts shows only the System prompt", promptNames);
+  check(same(promptNames, ["Chat title", "System prompt"]) && titleText.includes("one to four plain words"), "Internal prompts shows the Chat title prompt (one to four words), then the System prompt", { promptNames, titleText });
   const promptText = systemPrompt.locator(".internal-prompt-text");
   check(
     (await promptText.inputValue()).length > 0 &&

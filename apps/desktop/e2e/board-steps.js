@@ -292,6 +292,9 @@ const reviewers = () => {
     "the sidebar keeps the title, changes and history in place to the left of ⋯ on hover",
     { resting, pointed },
   );
+  // Pointed at there, a background as its ⋯ has (the user's call, Dec 22: "add it like a normal button there").
+  const sideBackground = await historyButton.evaluate((el) => getComputedStyle(el).backgroundColor);
+  check(sideBackground !== "rgba(0, 0, 0, 0)", "the sidebar's history pointed at: a background, as its ⋯ has", sideBackground);
   await historyButton.click();
   await page.locator(".menu .menu-item").first().waitFor();
   const sideHistory = await page.locator(".menu .menu-item .label").allInnerTexts();

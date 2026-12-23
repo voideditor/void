@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { NAMING } from "../../shared/internalPrompts";
 import { signInAgain } from "../../shared/settingsWords";
 import type { ModelOption } from "../../shared/types";
-import { BOT_NAMING, NAMING } from "../agent";
+import { BOT_NAMING } from "../agent";
 import { isImage, NO_IMAGE, type ToolResult } from "../agent/stream";
 import type { Prompt } from "../compaction";
 import type { ProviderModel } from "./connections";
